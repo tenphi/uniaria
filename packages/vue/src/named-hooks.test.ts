@@ -34,6 +34,8 @@ describe('named hooks', () => {
       const name = pascal(subpath);
       expect(entry[`use${name}`]).toBeTypeOf('function');
       expect(entry[`use${name}State`]).toBeTypeOf('function');
+      // Named for React DevTools; the state hook is useBehaviorState itself.
+      expect((entry[`use${name}`] as { name: string }).name).toBe(`use${name}`);
       expect(Object.keys(entry).sort()).toEqual(
         [`use${name}`, `use${name}State`].sort(),
       );

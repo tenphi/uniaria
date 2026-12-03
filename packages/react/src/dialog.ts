@@ -1,34 +1,17 @@
-/**
- * `@uniaria/react/dialog` — Dialog's named hooks: `useDialog(props)` is
- * `useBehavior(dialog, props)`, and `useDialogState(ui, selector)` is
- * `useBehaviorState` for it.
- */
+/** `@uniaria/react/dialog`: Dialog's named hooks. */
 
-import type { Instance, PropsOf, StateOf } from '@uniaria/core';
 import { dialog } from '@uniaria/core/dialog';
 
+import type { NamedHook, NamedStateHook } from './named-hooks';
+import { namedHook } from './named-hooks';
 import type { BehaviorHandle } from './use-behavior';
-import { useBehavior, useBehaviorState } from './use-behavior';
+import { useBehaviorState } from './use-behavior';
 
 /** What `useDialog` returns. */
 export type DialogHandle = BehaviorHandle<typeof dialog>;
 
-/**
- * Creates a Dialog for this component: spread `ui.parts.<name>` onto each part
- * element. Internal state never re-renders the component.
- */
-export function useDialog(props: PropsOf<typeof dialog> = {}): DialogHandle {
-  return useBehavior(dialog, props);
-}
+/** `useBehavior(dialog, props)`: spread `ui.parts.<name>` onto each part. */
+export const useDialog: NamedHook<typeof dialog> = namedHook('Dialog', dialog);
 
-/**
- * Reads one value of a Dialog's public state and re-renders only when it
- * changes (`Object.is`, or `isEqual`).
- */
-export function useDialogState<T>(
-  source: DialogHandle | Instance<typeof dialog>,
-  selector: (state: StateOf<typeof dialog>) => T,
-  isEqual?: (a: T, b: T) => boolean,
-): T {
-  return useBehaviorState(source, selector, isEqual);
-}
+/** `useBehaviorState` for Dialog: one value of its state. */
+export const useDialogState: NamedStateHook<typeof dialog> = useBehaviorState;

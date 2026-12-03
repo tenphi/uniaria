@@ -1,34 +1,17 @@
-/**
- * `@uniaria/react/radio` — Radio's named hooks: `useRadio(props)` is
- * `useBehavior(radio, props)`, and `useRadioState(ui, selector)` is
- * `useBehaviorState` for it.
- */
+/** `@uniaria/react/radio`: Radio's named hooks. */
 
-import type { Instance, PropsOf, StateOf } from '@uniaria/core';
 import { radio } from '@uniaria/core/radio';
 
+import type { NamedHook, NamedStateHook } from './named-hooks';
+import { namedHook } from './named-hooks';
 import type { BehaviorHandle } from './use-behavior';
-import { useBehavior, useBehaviorState } from './use-behavior';
+import { useBehaviorState } from './use-behavior';
 
 /** What `useRadio` returns. */
 export type RadioHandle = BehaviorHandle<typeof radio>;
 
-/**
- * Creates a Radio for this component: spread `ui.parts.<name>` onto each part
- * element. Internal state never re-renders the component.
- */
-export function useRadio(props: PropsOf<typeof radio> = {}): RadioHandle {
-  return useBehavior(radio, props);
-}
+/** `useBehavior(radio, props)`: spread `ui.parts.<name>` onto each part. */
+export const useRadio: NamedHook<typeof radio> = namedHook('Radio', radio);
 
-/**
- * Reads one value of a Radio's public state and re-renders only when it changes
- * (`Object.is`, or `isEqual`).
- */
-export function useRadioState<T>(
-  source: RadioHandle | Instance<typeof radio>,
-  selector: (state: StateOf<typeof radio>) => T,
-  isEqual?: (a: T, b: T) => boolean,
-): T {
-  return useBehaviorState(source, selector, isEqual);
-}
+/** `useBehaviorState` for Radio: one value of its state. */
+export const useRadioState: NamedStateHook<typeof radio> = useBehaviorState;

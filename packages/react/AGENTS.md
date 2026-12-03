@@ -9,7 +9,11 @@ for internal state". Local rules:
   collections) only wraps them. Each component's named hooks are an entry of
   their own (`src/button.ts`, `@uniaria/react/button`), registered in
   `tsdown.config.ts`, `package.json` `exports`, `src/ssr-safety.test.ts`,
-  `src/named-hooks.test.ts` and `.size-limit.js`.
+  `src/named-hooks.test.ts` and `.size-limit.js`. An entry is two typed
+  constants: `namedHook()` from `src/named-hooks.ts` builds the hook, and the
+  state hook is `useBehaviorState` itself, typed for the component, so an
+  entry costs a few dozen bytes. JSDoc is stripped from the emitted
+  JavaScript and kept in the declarations.
 - `mergeProps(...props)` combines part props with the consumer's: handlers
   run from the last props to the first and stop at a prevented default,
   refs combine through a cache per pair (a new ref each render would detach

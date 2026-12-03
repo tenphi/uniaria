@@ -1,36 +1,17 @@
-/**
- * `@uniaria/vue/select` — Select's named composables: `useSelect(props)` is
- * `useBehavior(select, props)`, and `useSelectState(ui, selector)` is
- * `useBehaviorState` for it. Call them in `setup()`.
- */
+/** `@uniaria/vue/select`: Select's named composables, for `setup()`. */
 
-import type { Instance, StateOf } from '@uniaria/core';
 import { select } from '@uniaria/core/select';
-import type { Ref } from 'vue';
 
-import type { BehaviorHandle, BehaviorProps } from './use-behavior';
-import { useBehavior } from './use-behavior';
+import type { NamedHook, NamedStateHook } from './named-hooks';
+import { namedHook } from './named-hooks';
+import type { BehaviorHandle } from './use-behavior';
 import { useBehaviorState } from './use-behavior-state';
 
 /** What `useSelect` returns. */
 export type SelectHandle = BehaviorHandle<typeof select>;
 
-/**
- * Creates a Select for this component: bind `ui.parts.<name>` onto each part
- * element with `v-bind`. Internal state never renders the component.
- */
-export function useSelect(props?: BehaviorProps<typeof select>): SelectHandle {
-  return useBehavior(select, props);
-}
+/** `useBehavior(select, props)`: bind `ui.parts.<name>` onto each part. */
+export const useSelect: NamedHook<typeof select> = namedHook('Select', select);
 
-/**
- * Reads one value of a Select's public state as a read-only ref that triggers
- * only when the value changes (`Object.is`, or `isEqual`).
- */
-export function useSelectState<T>(
-  source: SelectHandle | Instance<typeof select>,
-  selector: (state: StateOf<typeof select>) => T,
-  isEqual?: (a: T, b: T) => boolean,
-): Readonly<Ref<T>> {
-  return useBehaviorState(source, selector, isEqual);
-}
+/** `useBehaviorState` for Select: one value of its state, as a ref. */
+export const useSelectState: NamedStateHook<typeof select> = useBehaviorState;
