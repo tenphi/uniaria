@@ -1,0 +1,18 @@
+{
+  "name": "@uniaria/agent-benchmark",
+  "version": "0.0.0",
+  "private": true,
+  "description": "UI SDK's agent benchmark screen, built with UniAria's custom elements, for UI SDK's harness (agent bridge spec, Testing).",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@uniaria/core": "workspace:*",
+    "@uniaria/elements": "workspace:*"
+  },
+  "devDependencies": {
+    "vite": "^8.3.1"
+  }
+}

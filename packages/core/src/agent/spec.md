@@ -468,7 +468,9 @@ Each changes the runtime contract; the owner approved them with this spec
 - **Benchmark, by hand:** UI SDK's harness
   (`references/ui-sdk/benchmarks/agent`), unchanged, against the same
   settings screen built with UniAria's elements. It needs Claude Code and a
-  model, so it isn't in CI.
+  model, so it isn't in CI. The screen is `apps/agent-benchmark`; its
+  README has the run and the results (2026-12-03: one `act` and `done`,
+  $0.021, as on UI SDK's own screen).
 
 ## Delivery
 

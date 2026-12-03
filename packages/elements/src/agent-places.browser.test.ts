@@ -40,6 +40,7 @@ const collapsible = defineBehavior({
     root: { attrs: {} },
     trigger: {
       attrs: {
+        id: ids.trigger,
         'aria-expanded': String(props.isOpen.get()),
         'aria-controls': ids.panel,
       },
@@ -47,6 +48,7 @@ const collapsible = defineBehavior({
     },
     panel: {
       attrs: {
+        id: ids.panel,
         role: 'region',
         'aria-labelledby': ids.trigger,
         hidden: props.isOpen.get() ? undefined : '',

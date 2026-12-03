@@ -66,6 +66,19 @@ importers:
         specifier: ^3.40.0
         version: 3.40.0
 
+  apps/agent-benchmark:
+    dependencies:
+      '@uniaria/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@uniaria/elements':
+        specifier: workspace:*
+        version: link:../../packages/elements
+    devDependencies:
+      vite:
+        specifier: ^8.3.1
+        version: 8.3.1(@types/node@22.20.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+
   apps/docs:
     dependencies:
       '@tenphi/cookbook':
