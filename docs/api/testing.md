@@ -14,8 +14,10 @@ Use it to:
 
 - **Write an adapter** for another framework, and prove it with the same
   suites the React and custom-element adapters pass.
-- **Test your own components**: write suites for your definitions, or use
-  the real-input and spoken-output helpers in ordinary browser tests.
+- **Test your own components**: write suites for your definitions, use
+  the real-input and spoken-output helpers in ordinary browser tests, or
+  check a rendered widget against its WAI-ARIA pattern with
+  [`checkPattern`](#checking-a-pattern).
 
 It is a development dependency. To test a definition's logic without a
 browser, you don't need it: drive an instance with
@@ -26,7 +28,7 @@ browser, you don't need it: drive an instance with
 | Entry                       | Runs in                     | Exports                                                                                                                                                       |
 | --------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@uniaria/testing`          | Anywhere, Node included     | `defineConformance`; the templates `h`, `nested`, `rows` and `VIRTUALIZER`; `renderTemplate`, `templateParts`, `partSelector`, `partName`; the contract types |
-| `@uniaria/testing/browser`  | Vitest browser mode         | `runConformance`; `pointer`, `keyboard`, `touch`, `releaseInput`, `isTouchSupported`; `emulateMedia`; `spokenPhrases`                                         |
+| `@uniaria/testing/browser`  | Vitest browser mode         | `runConformance`; `pointer`, `keyboard`, `touch`, `releaseInput`, `isTouchSupported`; `emulateMedia`; `spokenPhrases`; `checkPattern` and the `Pattern` type  |
 | `@uniaria/testing/commands` | Node, in your Vitest config | `uniCommands`, `screenReaderCommands`                                                                                                                         |
 
 It needs Vitest 5 (a peer dependency) with browser mode and its Playwright
@@ -349,6 +351,115 @@ it('keeps the focus ring in forced colors', async () => {
   await emulateMedia({ forcedColors: 'active' });
   expect(matchMedia('(forced-colors: active)').matches).toBe(true);
 });
+```
+
+## Checking a pattern
+
+`checkPattern(root, pattern)` checks a rendered widget against its
+[WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/patterns/)
+pattern, the way a keyboard and screen-reader user meets it. It works on any
+widget, built on UniAria or not, and throws one error that lists every
+problem it found, each with its element and the rule it breaks, or resolves
+when there are none.
+
+```ts
+checkPattern(root: Element, pattern: Pattern): Promise<void>
+```
+
+`root` is the widget's element or one around it; a trigger that names its
+popup with `aria-controls` finds a popup rendered elsewhere. Open a menu or a
+dialog before checking it.
+
+It checks, in order:
+
+- **Structure:** roles, required states (`aria-selected`, `aria-checked`,
+  `aria-expanded`), accessible names, id references that point at an element
+  in the page (`aria-controls`, `aria-labelledby`, `aria-describedby`,
+  `aria-activedescendant`, `aria-owns`), widgets a composite can't own, and
+  one tab stop per composite.
+- **Keys:** the pattern's keys, pressed with real input from the focused
+  element: arrows by `aria-orientation`, swapped right to left; Home and End;
+  typeahead; Escape; Enter and Space.
+- **Focus:** after every key, focus must not fall to `<body>` or land inside
+  `inert` or `aria-hidden` content. A key that drops focus to the body stops
+  the check, since every later key would go there.
+
+| Pattern                 | Checks                                                                                                                                                                      |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `listbox`               | Options with `aria-selected`; arrows, Home and End; Space selects (toggles in a multi-select list); typeahead. A combobox's list needs no tab stop of its own.              |
+| `menu`                  | An open menu and its button (`aria-haspopup`, `aria-expanded`); arrows, Home, End and typeahead; Escape closes it back to the button; Enter opens it and activates an item. |
+| `menubar`               | Wrapping arrows, Home and End; the arrow across the bar opens an item's menu with focus inside, and Escape closes it.                                                       |
+| `tabs`                  | A named tab list, one selected tab on the tab stop, panels labelled by their tabs; wrapping arrows, Home and End; Enter and Space activate.                                 |
+| `radio-group`           | One checked radio on the tab stop; Space checks; every arrow moves, checks and wraps.                                                                                       |
+| `toolbar`               | Arrows along its orientation, Home and End; a name when the page has more than one toolbar.                                                                                 |
+| `tree`                  | Branches with `aria-expanded`; Up, Down, Home and End; Right and Left expand, enter, leave and collapse a branch; typeahead.                                                |
+| `dialog`, `alertdialog` | An open, named dialog with focus inside; Tab and Shift+Tab wrap inside a modal one; Escape closes it and gives focus back. An alert dialog has `aria-describedby`.          |
+| `disclosure`            | Buttons with `aria-expanded`, which Enter and Space toggle.                                                                                                                 |
+| `accordion`             | Header buttons in headings, each expanded one naming its panel; Enter and Space toggle.                                                                                     |
+| `combobox`              | A named tab stop with `aria-expanded`; Down opens its popup; Down and Up move the active option while DOM focus stays on it; Escape closes the popup.                       |
+| `slider`                | Every slider's name and value; arrows raise and lower it, Home and End go to its bounds.                                                                                    |
+| `switch`                | Every switch's name and `aria-checked`, which Space toggles.                                                                                                                |
+| `checkbox`              | Every checkbox's name and checked state, which Space toggles.                                                                                                               |
+
+It holds widgets to more than the APG's letter in three places:
+
+- **Home and End are required** in a listbox, tabs and a toolbar, where the
+  APG makes them optional.
+- **A modal dialog needs `aria-modal="true"`**: one that makes the page
+  behind it inert, so screen readers know the rest is out of reach. A
+  `<dialog>` opened with `showModal()` is modal without it, since the browser
+  says so itself.
+- **A tab list needs a name.**
+
+It puts focus and state back where it can: arrows return to the item that
+had focus, toggles are pressed again, and a popup a key closed is opened
+again. A menu check presses Enter on an item, which runs its action, so give
+the menu actions that are safe in a test. Focus going back to a trigger on
+Escape is checked when the trigger names its popup with `aria-controls`; a
+dialog trigger that names none, as in the APG's examples, gets only the
+body check, so assert where focus went yourself.
+
+Names and roles are approximations read from the DOM and computed styles
+(`role` and the implicit roles of common elements; `aria-labelledby`,
+`aria-label`, labels, content and `title`), since a page can't read the
+browser's accessibility tree. To check what is actually spoken, use
+[spoken output](#spoken-output).
+
+It needs Vitest browser mode with `uniCommands` registered, as `keyboard`
+does (see [Running suites](#running-suites)). Call `releaseInput()` after
+each test.
+
+```ts
+import '@uniaria/elements/listbox';
+import { checkPattern, releaseInput } from '@uniaria/testing/browser';
+import { afterEach, it } from 'vitest';
+
+afterEach(releaseInput);
+
+it('follows the listbox pattern', async () => {
+  document.body.innerHTML = `
+    <uni-listbox>
+      <div data-uni="listbox">
+        <span data-element="Label">Fruit</span>
+        <div data-element="List">
+          <div data-element="Option" data-key="apple">Apple</div>
+          <div data-element="Option" data-key="banana">Banana</div>
+          <div data-element="Option" data-key="cherry">Cherry</div>
+        </div>
+      </div>
+    </uni-listbox>`;
+  await checkPattern(document.querySelector('uni-listbox')!, 'listbox');
+});
+```
+
+A widget that breaks the pattern fails with every problem at once. For a
+hand-written toolbar of three buttons, Bold, Italic and Underline, whose
+arrows move focus but Home and End don't, checked from Italic:
+
+```text
+checkPattern found 2 problems with the toolbar pattern:
+- button "Italic": Home should move focus to the first control, button "Bold", but focus stayed (APG toolbar).
+- button "Italic": End should move focus to the last control, button "Underline", but focus stayed (APG toolbar).
 ```
 
 ## Spoken output

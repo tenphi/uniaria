@@ -310,6 +310,33 @@ it('toggles with the mouse and the keyboard', async () => {
 });
 ```
 
+Checking attributes by hand misses what you didn't think to check: a
+missing name, a wrong role, a key that does nothing. End with
+[`checkPattern`](../api/testing.md#checking-a-pattern), which checks the
+rendered widget against its WAI-ARIA pattern. It reads the roles, states,
+names and id references, presses the pattern's keys with real input, checks
+that focus never falls to the body, and throws one error that lists every
+problem it found:
+
+```ts
+// disclosure.browser.test.ts, continued
+import { checkPattern } from '@uniaria/testing/browser';
+
+it('follows the disclosure pattern', async () => {
+  document.body.innerHTML = `
+    <acme-disclosure>
+      <h3><button data-element="Trigger" type="button">Shipping</button></h3>
+      <div data-element="Panel" hidden>Ships in two business days.</div>
+    </acme-disclosure>`;
+  await checkPattern(document.querySelector('acme-disclosure')!, 'disclosure');
+});
+```
+
+Without the trigger's text, it fails with
+`button: has no accessible name; give it aria-label or aria-labelledby (APG disclosure).`
+It knows 15 patterns, from `listbox`, `tabs` and `menu` to `dialog`,
+`combobox` and `slider`.
+
 To check that every adapter behaves the same, write a conformance suite with
 `defineConformance` and run it against each; see [Testing](../api/testing.md).
 

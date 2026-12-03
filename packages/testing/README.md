@@ -9,7 +9,8 @@ Firefox and WebKit.
 
 Use it to write an adapter for another framework and prove it with the suites
 the React and custom-element adapters pass, or to test components of your own
-with real input and spoken output.
+with real input and spoken output, and check them against their WAI-ARIA
+pattern with `checkPattern`.
 
 > **Pre-release.** The API can change in any 0.x version.
 
@@ -23,11 +24,11 @@ It needs Vitest 5 in browser mode with the Playwright provider. Real screen
 readers need [`@guidepup/guidepup`](https://www.guidepup.dev), an optional
 peer.
 
-| Entry                       | Runs in                     | Has                                                                  |
-| --------------------------- | --------------------------- | -------------------------------------------------------------------- |
-| `@uniaria/testing`          | Anywhere, Node included     | `defineConformance`, the markup templates and the contract types     |
-| `@uniaria/testing/browser`  | Vitest browser mode         | `runConformance`, real input, `emulateMedia` and `spokenPhrases`     |
-| `@uniaria/testing/commands` | Node, in your Vitest config | `uniCommands` and `screenReaderCommands`, the Node side of the above |
+| Entry                       | Runs in                     | Has                                                                              |
+| --------------------------- | --------------------------- | -------------------------------------------------------------------------------- |
+| `@uniaria/testing`          | Anywhere, Node included     | `defineConformance`, the markup templates and the contract types                 |
+| `@uniaria/testing/browser`  | Vitest browser mode         | `runConformance`, real input, `emulateMedia`, `spokenPhrases` and `checkPattern` |
+| `@uniaria/testing/commands` | Node, in your Vitest config | `uniCommands` and `screenReaderCommands`, the Node side of the above             |
 
 ## Documentation
 

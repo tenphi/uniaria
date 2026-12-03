@@ -7,8 +7,8 @@ contract". Local rules:
   - `.` is safe anywhere, including the `node` project: templates (`h`), the
     contract types and `defineConformance`. Driving a definition without a
     framework needs nothing from here: `createInstance` is in the runtime.
-  - `./browser` runs suites (`runConformance`) and holds real input and
-    spoken output. Browser tests only.
+  - `./browser` runs suites (`runConformance`) and holds real input,
+    spoken output and `checkPattern`. Browser tests only.
   - `./commands` holds the Node-side Playwright commands (`uniCommands`),
     registered in the browser project of `vitest.config.ts`.
 - The runner owns everything adapter-neutral: containers, part lookup, the
@@ -17,6 +17,11 @@ contract". Local rules:
   and expose state.
 - Real input goes through Playwright, never synthetic `dispatchEvent`, so
   scenarios see the browser's own event sequences.
+- `src/pattern/` is `checkPattern`, adapted from UI SDK's (Apache 2.0): each
+  file keeps its license notice. Its keys go through the same real input
+  (`pattern/input.ts`), not UI SDK's synthetic events. Its own tests use
+  hand-written widgets; UniAria's elements are checked in
+  `packages/elements/src/check-pattern.browser.test.ts`.
 - Touch goes through DevTools (`Input.dispatchTouchEvent`), which only
   Chromium takes; scenarios that touch declare `needs: ['touch']` and are
   skipped elsewhere. Don't turn on Playwright's `hasTouch`: it applies to
