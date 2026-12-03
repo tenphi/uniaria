@@ -54,3 +54,6 @@ references/
 # Agents' git worktrees
 .claude/worktrees/
 /.harnesspm/
+
+# What the agent evaluation's runs wrote.
+apps/agent-eval/runs/
