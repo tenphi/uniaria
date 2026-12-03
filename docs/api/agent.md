@@ -18,22 +18,22 @@ import { agentTools, createAgent, registerTools } from '@uniaria/core/agent';
 createAgent(options?: AgentOptions): Agent
 ```
 
-| Option    | Type                                     | Description                                                                                                                           |
-| --------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Option    | Type                                                             | Description                                                                                                                            |
+| --------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `allow`   | `(step: AgentAction, { signal }) => boolean \| Promise<boolean>` | Asked before every step, and before each overlay a press opens. `false` refuses the step. `signal` aborts when the step stops waiting. |
-| `timeout` | `number`                                 | How long a step waits for `allow`, in ms. 5 minutes by default.                                                                       |
+| `timeout` | `number`                                                         | How long a step waits for `allow`, in ms. 5 minutes by default.                                                                        |
 
 The bridge reads every UniAria component on the page, in every adapter,
 including ones that started before it was created.
 
 ### Agent
 
-| Member                       | Returns                                     | Description                                                                                                                                 |
-| ---------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `snapshot()`                 | `AgentComponent[]`                          | The components a person can reach now, in page order. A page with more than 100 ends with `{ ref: 'more', component: 'more', more }`.     |
-| `act({ steps }, { signal }?)` | `Promise<ActResult>`                        | Runs the steps in order and stops at the first that fails. With `signal` aborted, a step waiting on `allow` fails as cancelled.             |
-| `query(input)`               | `Promise<AgentComponent[] \| { error }>`    | Components whose label or row holds `text`, of `kind`, or one list's items (`within`), 50 at a time from `from`.                            |
-| `tools`                      | `typeof agentTools`                         | The three tools, for a model API.                                                                                                           |
+| Member                        | Returns                                  | Description                                                                                                                           |
+| ----------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `snapshot()`                  | `AgentComponent[]`                       | The components a person can reach now, in page order. A page with more than 100 ends with `{ ref: 'more', component: 'more', more }`. |
+| `act({ steps }, { signal }?)` | `Promise<ActResult>`                     | Runs the steps in order and stops at the first that fails. With `signal` aborted, a step waiting on `allow` fails as cancelled.       |
+| `query(input)`                | `Promise<AgentComponent[] \| { error }>` | Components whose label or row holds `text`, of `kind`, or one list's items (`within`), 50 at a time from `from`.                      |
+| `tools`                       | `typeof agentTools`                      | The three tools, for a model API.                                                                                                     |
 
 `act` and `query` run one at a time, in the order they were called.
 
@@ -41,21 +41,21 @@ including ones that started before it was created.
 
 ### AgentComponent
 
-| Key         | Type                               | Description                                                                                       |
-| ----------- | ---------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `ref`       | `string`                           | `c<N>`, the component's while it is on the page.                                                  |
-| `component` | `string`                           | Its kind: `input`, `select`, `dialog`. See [Components](../guide/agents.md#components).           |
-| `actions`   | `string[]`                         | What it takes now. None while it's disabled.                                                      |
-| `label`     | `string`                           | Its accessible name.                                                                              |
-| `row`       | `string`                           | The other text on its row (`li`, `tr`, `[role=row]`).                                             |
-| state       | `unknown`                          | `value`, `checked`, `pressed`, `open`; `min`, `max`, `step`, `placeholder`, `query`, `multiple`, `required`, `errors` when they say something. |
-| `items`     | `{ value, label }[]`               | Its items, when there are ten or fewer.                                                           |
-| `more`      | `number`                           | How many items it has, when there are more: `query` with `within` lists them.                    |
-| `text`      | `string[]`                         | What an open overlay says: its title, description and content.                                   |
-| `buttons`   | `string[]`                         | The buttons inside an open overlay, for `press`.                                                  |
-| `section`   | `string`                           | The labelled regions around it, `"Billing > Email"`, when another component has its name.         |
-| `confirm`   | `string`                           | What `data-agent-confirm` says, when a person must make its change.                               |
-| `disabled`  | `true`                             | A person can't change it now.                                                                     |
+| Key         | Type                 | Description                                                                                                                                    |
+| ----------- | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ref`       | `string`             | `c<N>`, the component's while it is on the page.                                                                                               |
+| `component` | `string`             | Its kind: `input`, `select`, `dialog`. See [Components](../guide/agents.md#components).                                                        |
+| `actions`   | `string[]`           | What it takes now. None while it's disabled.                                                                                                   |
+| `label`     | `string`             | Its accessible name.                                                                                                                           |
+| `row`       | `string`             | The other text on its row (`li`, `tr`, `[role=row]`).                                                                                          |
+| state       | `unknown`            | `value`, `checked`, `pressed`, `open`; `min`, `max`, `step`, `placeholder`, `query`, `multiple`, `required`, `errors` when they say something. |
+| `items`     | `{ value, label }[]` | Its items, when there are ten or fewer.                                                                                                        |
+| `more`      | `number`             | How many items it has, when there are more: `query` with `within` lists them.                                                                  |
+| `text`      | `string[]`           | What an open overlay says: its title, description and content.                                                                                 |
+| `buttons`   | `string[]`           | The buttons inside an open overlay, for `press`.                                                                                               |
+| `section`   | `string`             | The labelled regions around it, `"Billing > Email"`, when another component has its name.                                                      |
+| `confirm`   | `string`             | What `data-agent-confirm` says, when a person must make its change.                                                                            |
+| `disabled`  | `true`               | A person can't change it now.                                                                                                                  |
 
 ### AgentStep and ActResult
 
@@ -66,7 +66,13 @@ kind, one of its actions, and the arguments.
 interface ActResult {
   ok: boolean;
   error?: { step: number; message: string };
-  steps: { step: number; ref: string; result?: unknown; changes?: AgentChange[]; gone?: string[] }[];
+  steps: {
+    step: number;
+    ref: string;
+    result?: unknown;
+    changes?: AgentChange[];
+    gone?: string[];
+  }[];
   open?: AgentComponent[]; // the components the call acted on that are still open
   appeared: AgentComponent[]; // new on the page during the call
   values: Record<string, unknown>; // `${ref} ${label}` → value, the touched fields first
@@ -79,10 +85,10 @@ what `allow` receives, is the step resolved to its component:
 
 ## Marks
 
-| Attribute                   | Effect                                                                                     |
-| --------------------------- | ------------------------------------------------------------------------------------------ |
-| `data-agent-hidden`         | The element and everything in it is left out, and a step naming it fails.                 |
-| `data-agent-secret`         | Values inside read `"[redacted]"`, and failures say nothing of them.                      |
+| Attribute                   | Effect                                                                                      |
+| --------------------------- | ------------------------------------------------------------------------------------------- |
+| `data-agent-hidden`         | The element and everything in it is left out, and a step naming it fails.                   |
+| `data-agent-secret`         | Values inside read `"[redacted]"`, and failures say nothing of them.                        |
 | `data-agent-confirm="what"` | A step that changes something inside needs `allow` to answer `true`; `confirm` is the text. |
 
 Password, one-time code and card fields (by `type` or `autocomplete`) are
