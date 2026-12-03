@@ -39,7 +39,9 @@ unchanged.
   and `agentTools` (`agent.ts:51-119`, `agent.ts:4022-4069`). UI SDK is in
   beta, so the version is pinned, the pin moves with its releases
   (Resolved questions 6), and a fixture test fails when its protocol moves
-  (Testing).
+  (Testing). 0.1.0-beta.24 came out on 2026-12-03 and passes the 14-day
+  release-age policy on 2026-12-17; until then its fixture is recorded from
+  its npm package by hand (Testing).
 - **Tracked in:** #87.
 - **Entry:** `@uniaria/core/agent`, opt-in. A page that doesn't import it
   pays only for the registry the binder keeps (Runtime changes 2).
@@ -212,13 +214,19 @@ export const toggleSwitch = defineBehavior({
 ```ts
 interface AgentSurface<State, Api> {
   /** The kind agents see in `component`. The definition's name by default. */
-  readonly kind?: string | ((state: State) => string);
-  /** What the snapshot reports, by the protocol's key. */
-  readonly state?: Readonly<Record<string, (state: State) => unknown>>;
+  readonly kind?: string | ((state: State, api: Api) => string);
+  /** What the snapshot reports, by the protocol's key; `api` reads the rest. */
+  readonly state?: Readonly<
+    Record<string, (state: State, api: Api) => unknown>
+  >;
   /** The actions it takes, by the protocol's name. */
   readonly actions?: Readonly<Record<string, AgentActionSpec<Api>>>;
-  /** Its items as `{ value, label }`, from its data, never its elements. */
-  readonly items?: (api: Api) => readonly AgentItem[];
+  /** Its items as `{ value, label }`, from its data, never its elements; a
+   * group's from the instances it owns. */
+  readonly items?: (
+    api: Api,
+    members: readonly AgentMember[],
+  ) => readonly AgentItem[];
   /** The part whose accessible name labels it, when it isn't the default. */
   readonly labelPart?: string;
   /** A closed list: a value must be one of its items. */
@@ -247,7 +255,21 @@ interface AgentItem {
 }
 
 type AgentArg = 'boolean' | 'number' | 'text' | 'item' | 'items';
+
+/** An instance this one owns, such as a radio group's radio. */
+interface AgentMember {
+  readonly props: Readonly<Record<string, unknown>>;
+  readonly state: unknown;
+  readonly label: string | undefined;
+  readonly isDisabled: boolean;
+}
 ```
+
+The `agent` field comes after `connect()` in a definition: TypeScript types
+its callbacks from what `setup()` and `expose()` return only once it has
+read them, in the order they come. `api` reads what the public state doesn't
+hold, such as NumberField's `min` and `max` and Dialog's role. `item` takes
+one item, or a list while the component holds a list (a multiple Select).
 
 Booleans read as predicates in this interface, as everywhere in UniAria
 (`isClosed`, `isSecret`, `isShown`); the protocol's JSON keeps UI SDK's
@@ -302,8 +324,9 @@ items that render only while it's open (`listItems`, `agent.ts:3398-3462`).
 ### Labels, rows and sections
 
 - **Label:** the accessible name of the definition's `labelPart`, else the
-  first of its `label`, `input`, `trigger`, `title` and `root` parts that
-  has one: `aria-labelledby`, `aria-label`, a `<label>`, then text content,
+  first of its `label`, `input`, `title`, `trigger` and `root` parts that
+  has one, shown parts first, so an open dialog is named by its title and a
+  closed one by its trigger: `aria-labelledby`, `aria-label`, a `<label>`, then text content,
   capped at 80 characters (`ui-sdk:page/observe/marks.ts:90-140`). UniAria's
   parts carry their ARIA references already, so this reads what a screen
   reader reads.
@@ -316,10 +339,9 @@ items that render only while it's open (`listItems`, `agent.ts:3398-3462`).
 
 UI SDK's change callbacks receive `source: "agent"` for every change a step
 sets off, so an app can log, gate or undo an agent's changes on their own
-(`ui-sdk:foundation/kernel/details.ts:302-305`). UniAria's change callbacks
-receive only the value today. Until they take details, an agent's change
-reaches the app as any other does, and `allow` is the app's only hook. Once
-they do (#86, Resolved questions 2), steps run with the source `agent`.
+(`ui-sdk:foundation/kernel/details.ts:302-305`). UniAria's do too: a step
+runs inside `withChangeSource('agent', …)` (change details spec), so every
+change it sets off, a press's included, reports the source `agent`.
 
 ### Safety
 
@@ -412,8 +434,8 @@ Each changes the runtime contract; the owner approved them with this spec
    state inline, as Checkbox's and Switch's `input` handler does, the work
    moves into an `api` function the handler and the agent surface both
    call. Behavior doesn't change; conformance scenarios check it.
-4. **Change source, later.** The source `agent` in change callbacks waits
-   for change details (#86, Resolved questions 2).
+4. **Change source.** Steps run with the source `agent` in change
+   callbacks, through change details (#86, Resolved questions 2).
 
 ## Testing
 
@@ -430,7 +452,9 @@ Each changes the runtime contract; the owner approved them with this spec
   version's. The snapshot and act results of a settings page compared,
   field by field, with UI SDK's for the same page, recorded in CI from
   `@ui-sdk/core` and `@ui-sdk/web` at the pinned version (Resolved
-  questions 5).
+  questions 5). Until the pinned version passes the release-age policy,
+  the tools' fixture (`tools.fixture.ts`) is recorded from its npm package
+  by hand, and the page comparison waits for the development dependencies.
 - **Benchmark, by hand:** UI SDK's harness
   (`references/ui-sdk/benchmarks/agent`), unchanged, against the same
   settings screen built with UniAria's elements. It needs Claude Code and a
@@ -438,15 +462,21 @@ Each changes the runtime contract; the owner approved them with this spec
 
 ## Delivery
 
-1. **Runtime:** the `agent` field, the registry and the shared paths
-   (Runtime changes 1 to 3), with their tests.
-2. **`snapshot` and `act`:** every component under Components, the marks,
-   `allow`, secrets, and the fixtures.
-3. **`query`, closed places and off-page entries:** `query({ closed: true
-})`, opening tabs behind a step (`reveals`), the `more` and `closed`
+1. **Runtime, `snapshot`, `act` and `query`:** the `agent` field, the
+   registry and the shared paths (Runtime changes 1 to 4); every component
+   under Components; the marks, `allow` and secrets; `query` by text, kind
+   and list (`within`, `from`); `registerTools`; the tools' fixture; and the
+   docs pages (`docs/guide/agents.md`, `docs/api/agent.md`).
+2. **Conformance scenarios:** a `snapshot` and `act` scenario per
+   component, through React, Vue and custom elements, in a pull request of
+   their own.
+3. **Closed places and off-page entries:** `query({ closed: true })`,
+   opening tabs behind a step (`reveals`), the `closed` entry, off-page
    entries, refs taken back on remount, and `subscribe()`.
-4. **`registerTools`, the docs page** (`docs/guide/agents.md`) and the
-   benchmark run.
+4. **The pinned development dependencies and the benchmark run:** the page
+   comparison with `@ui-sdk/core` and `@ui-sdk/web` once 0.1.0-beta.24 is
+   14 days old, and UI SDK's settings benchmark against UniAria's
+   elements.
 
 ## Not included
 

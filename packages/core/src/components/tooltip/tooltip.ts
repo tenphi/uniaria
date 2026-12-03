@@ -656,4 +656,15 @@ export const tooltip = defineBehavior({
       text: { attrs: state, properties: { textContent: api.text() } },
     };
   },
+  // The agent bridge's tooltip (agent bridge spec, Components).
+  agent: {
+    kind: 'tooltip',
+    state: { open: (state) => state.isOpen },
+    actions: {
+      setOpen: {
+        args: ['boolean'],
+        run: (api, [isOn]) => (isOn ? api.open() : api.close()),
+      },
+    },
+  },
 });

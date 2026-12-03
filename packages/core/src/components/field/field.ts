@@ -615,4 +615,7 @@ export const field = defineBehavior({
       },
     };
   },
+  // Listed on its own only while it shows errors (agent bridge spec,
+  // Finding components): its control carries its label otherwise.
+  agent: { isShown: (state) => state.isErrorShown },
 });

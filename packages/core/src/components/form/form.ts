@@ -1594,4 +1594,7 @@ export const form = defineBehavior({
     };
     return { root, error };
   },
+  // Not listed: its fields are, and its submit button is a Button (agent
+  // bridge spec, Finding components).
+  agent: { isShown: () => false },
 });

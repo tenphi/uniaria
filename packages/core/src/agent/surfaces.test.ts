@@ -1,0 +1,219 @@
+import { describe, expect, it } from 'vitest';
+
+import { checkbox } from '../components/checkbox/checkbox';
+import { checkboxGroup } from '../components/checkbox-group/checkbox-group';
+import { combobox } from '../components/combobox/combobox';
+import { dialog } from '../components/dialog/dialog';
+import { field } from '../components/field/field';
+import { form } from '../components/form/form';
+import { listbox } from '../components/listbox/listbox';
+import { numberField } from '../components/number-field/number-field';
+import { popover } from '../components/popover/popover';
+import { radio } from '../components/radio/radio';
+import { radioGroup } from '../components/radio-group/radio-group';
+import { select } from '../components/select/select';
+import { toggleSwitch } from '../components/switch/switch';
+import { textField } from '../components/text-field/text-field';
+import { toggleButton } from '../components/toggle-button/toggle-button';
+import { tooltip } from '../components/tooltip/tooltip';
+import type { AgentSurface, AnyDefinition } from '../runtime';
+import { createInstance } from '../runtime';
+
+const FRUIT = [
+  { key: 'apple', textValue: 'Apple' },
+  { key: 'banana', textValue: 'Banana' },
+];
+
+/** What the bridge reads of a definition's surface on an instance now. */
+function surface(
+  definition: AnyDefinition,
+  props: Record<string, unknown> = {},
+) {
+  const instance = createInstance(definition, { props: props as never });
+  const agent = (definition as { agent?: AgentSurface<unknown, unknown> })
+    .agent!;
+  const kind = () =>
+    typeof agent.kind === 'function'
+      ? agent.kind(instance.getState(), instance.api)
+      : agent.kind;
+  const reported = () =>
+    Object.fromEntries(
+      Object.entries(agent.state ?? {}).map(([key, read]) => [
+        key,
+        read(instance.getState(), instance.api),
+      ]),
+    );
+  const run = (action: string, ...args: unknown[]) =>
+    instance.batch(() => agent.actions![action]!.run(instance.api, args));
+  const items = () => agent.items?.(instance.api, []);
+  return { instance, agent, kind, reported, run, items };
+}
+
+// The kinds and actions the spec's Components table lists, UI SDK's names.
+describe('each surface declares the protocol the spec lists', () => {
+  it.each([
+    [toggleButton, 'toggle', ['pressed'], ['setPressed']],
+    [textField, 'input', ['value'], ['setValue', 'clear']],
+    [
+      numberField,
+      'number-input',
+      ['value', 'min', 'max', 'step'],
+      ['setValue', 'increment', 'decrement', 'clear'],
+    ],
+    [checkbox, 'checkbox', ['checked'], ['setChecked']],
+    [toggleSwitch, 'switch', ['checked'], ['setChecked']],
+    [checkboxGroup, 'checkbox', ['value'], ['setValue']],
+    [radioGroup, 'radio', ['value'], ['setValue']],
+    [listbox, 'listbox', ['value', 'multiple'], ['setValue', 'clear']],
+    [
+      select,
+      'select',
+      ['open', 'value', 'multiple'],
+      ['setOpen', 'setValue', 'clear'],
+    ],
+    [
+      combobox,
+      'combobox',
+      ['open', 'value', 'query'],
+      ['setOpen', 'setValue', 'clear', 'setQuery'],
+    ],
+    [dialog, 'dialog', ['open'], ['setOpen']],
+    [popover, 'popover', ['open'], ['setOpen']],
+    [tooltip, 'tooltip', ['open'], ['setOpen']],
+  ] as const)('%s', (definition, kind, state, actions) => {
+    const {
+      reported,
+      agent,
+      kind: kindNow,
+    } = surface(definition as AnyDefinition);
+    expect(kindNow()).toBe(kind);
+    expect(Object.keys(reported())).toEqual(state);
+    expect(Object.keys(agent.actions ?? {})).toEqual(actions);
+  });
+
+  it('lists a radio as its group item, a field only with errors, never a form', () => {
+    const isShown = (definition: AnyDefinition, state: object) =>
+      surface(definition).agent.isShown?.(state);
+    expect(isShown(radio, {})).toBe(false);
+    expect(isShown(form, {})).toBe(false);
+    expect(isShown(field, { isErrorShown: true })).toBe(true);
+    expect(isShown(field, { isErrorShown: false })).toBe(false);
+  });
+
+  it('says an alert dialog is an alert-dialog', () => {
+    expect(surface(dialog, { role: 'alertdialog' }).kind()).toBe(
+      'alert-dialog',
+    );
+  });
+});
+
+describe('actions run through the definition, as a person changes it', () => {
+  it('sets a switch and a toggle button', () => {
+    const wifi = surface(toggleSwitch);
+    expect(wifi.run('setChecked', true)).toBe(true);
+    expect(wifi.reported()).toEqual({ checked: true });
+    const bold = surface(toggleButton);
+    bold.run('setPressed', true);
+    expect(bold.reported()).toEqual({ pressed: true });
+  });
+
+  it('refuses a change to a read-only checkbox', () => {
+    const terms = surface(checkbox, { isReadOnly: true });
+    expect(terms.run('setChecked', true)).toBe(false);
+    expect(terms.reported()).toEqual({ checked: false });
+  });
+
+  it('sets and clears a text field', () => {
+    const name = surface(textField, { defaultValue: 'Acme' });
+    expect(name.run('setValue', 'Initech')).toBe(true);
+    expect(name.reported()).toEqual({ value: 'Initech' });
+    name.run('clear');
+    expect(name.reported()).toEqual({ value: '' });
+  });
+
+  it('sets, steps and snaps a number', () => {
+    const seats = surface(numberField, {
+      defaultValue: 2,
+      minValue: 1,
+      maxValue: 10,
+      step: 2,
+    });
+    expect(seats.reported()).toEqual({ value: 2, min: 1, max: 10, step: 2 });
+    seats.run('setValue', 5);
+    expect(seats.reported().value).toBe(5);
+    seats.run('increment');
+    expect(seats.reported().value).toBe(7);
+    // Off its steps from the minimum, as a person's commit snaps it.
+    seats.run('setValue', 4.4);
+    expect(seats.reported().value).toBe(5);
+  });
+
+  it("chooses a list's items by key and reports one value or a list", () => {
+    const fruit = surface(listbox, { items: FRUIT });
+    expect(fruit.items()).toEqual([
+      { value: 'apple', label: 'Apple', isDisabled: false },
+      { value: 'banana', label: 'Banana', isDisabled: false },
+    ]);
+    fruit.run('setValue', 'banana');
+    expect(fruit.reported()).toEqual({ value: 'banana', multiple: false });
+    const many = surface(listbox, {
+      items: FRUIT,
+      selectionMode: 'multiple',
+    });
+    many.run('setValue', ['apple', 'banana']);
+    expect(many.reported()).toEqual({
+      value: ['apple', 'banana'],
+      multiple: true,
+    });
+    many.run('clear');
+    expect(many.reported().value).toEqual([]);
+  });
+
+  it('sets a select without opening it', () => {
+    const fruit = surface(select, { items: FRUIT });
+    fruit.run('setValue', 'apple');
+    expect(fruit.reported()).toMatchObject({ open: false, value: 'apple' });
+  });
+
+  it("sets a combobox's value and shows its text", () => {
+    const fruit = surface(combobox, { items: FRUIT });
+    fruit.run('setValue', 'banana');
+    expect(fruit.reported()).toMatchObject({
+      value: 'banana',
+      query: 'Banana',
+    });
+  });
+
+  it('sets the value of a radio group and a checkbox group', () => {
+    const plan = surface(radioGroup);
+    plan.run('setValue', 'pro');
+    expect(plan.reported()).toEqual({ value: 'pro' });
+    const channels = surface(checkboxGroup);
+    channels.run('setValue', ['email', 'push']);
+    expect(channels.reported()).toEqual({ value: ['email', 'push'] });
+  });
+
+  it("reads a group's items from its members", () => {
+    const plan = surface(radioGroup);
+    expect(
+      plan.agent.items?.(plan.instance.api, [
+        {
+          props: { value: 'free' },
+          state: {},
+          label: 'Free',
+          isDisabled: false,
+        },
+        {
+          props: { value: 'pro' },
+          state: {},
+          label: undefined,
+          isDisabled: true,
+        },
+        { props: {}, state: {}, label: 'No value', isDisabled: false },
+      ]),
+    ).toEqual([
+      { value: 'free', label: 'Free', isDisabled: false },
+      { value: 'pro', label: 'pro', isDisabled: true },
+    ]);
+  });
+});

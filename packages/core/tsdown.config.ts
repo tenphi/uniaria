@@ -48,6 +48,7 @@ export default defineConfig({
     'combobox/index': 'src/components/combobox/index.ts',
     'form/index': 'src/components/form/index.ts',
     'virtual/index': 'src/virtual/index.ts',
+    'agent/index': 'src/agent/index.ts',
   },
   format: 'esm',
   platform: 'neutral',

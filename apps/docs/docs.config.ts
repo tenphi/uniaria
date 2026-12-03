@@ -46,6 +46,7 @@ export default defineDocsConfig({
             items: [
               '/guide/server-rendering',
               '/guide/accessibility',
+              '/guide/agents',
               '/guide/browser-support',
             ],
           },
@@ -100,7 +101,7 @@ export default defineDocsConfig({
           '/api',
           {
             label: '@uniaria/core',
-            items: ['/api/core', '/api/dom', '/api/collections'],
+            items: ['/api/core', '/api/dom', '/api/collections', '/api/agent'],
           },
           {
             label: 'Adapters',

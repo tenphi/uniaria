@@ -35,6 +35,7 @@ import type { DomHandlers, DomPartProps, PositionArea } from '../../dom';
 import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { NO_ITEM_PARTS, button } from '../button/button';
+import { collectionItems, listValue, toKeys } from '../agent';
 import { formFieldProps, readFormProps } from '../field/binding';
 import { field } from '../field/field';
 import { formLink } from '../form/link';
@@ -793,6 +794,17 @@ export const select = defineBehavior({
       // As Enter on the trigger opens it (spec, Actions).
       open: () => open('first'),
       close: () => close(),
+      /**
+       * Sets the value at once: the agent bridge's path (agent bridge
+       * spec, Runtime changes 3). Refused while disabled or read-only.
+       */
+      choose: (next: readonly string[], change: ChangeOptions): boolean => {
+        if (labelling.api.isDisabled() || labelling.api.isReadOnly()) {
+          return false;
+        }
+        setValue(next, change);
+        return true;
+      },
     };
   },
   expose({ props, api }) {
@@ -952,5 +964,29 @@ export const select = defineBehavior({
       }),
     };
     return result as PartProps;
+  },
+  // The agent bridge's select (agent bridge spec, Components): its value
+  // is set without opening it, since its options are data.
+  agent: {
+    kind: 'select',
+    state: {
+      open: (state) => state.isOpen,
+      value: (state) =>
+        listValue(state.value, state.selectionMode === 'multiple'),
+      multiple: (state) => state.selectionMode === 'multiple',
+    },
+    actions: {
+      setOpen: {
+        args: ['boolean'],
+        run: (api, [isOn]) => (isOn ? api.open() : api.close()),
+      },
+      setValue: {
+        args: ['item'],
+        run: (api, [keys]) => api.choose(toKeys(keys), changeOf('action')),
+      },
+      clear: { run: (api) => api.choose([], changeOf('clear')) },
+    },
+    items: (api) => collectionItems(api.list.api.collection()),
+    isClosed: true,
   },
 });

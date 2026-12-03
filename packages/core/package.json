@@ -120,6 +120,11 @@
       "types": "./dist/virtual/index.d.ts",
       "default": "./dist/virtual/index.js"
     },
+    "./agent": {
+      "uniaria-source": "./src/agent/index.ts",
+      "types": "./dist/agent/index.d.ts",
+      "default": "./dist/agent/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [

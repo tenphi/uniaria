@@ -58,10 +58,14 @@
  * every control inside it (probed; listeners on the document are not
  * reported). One pair of listeners per event type and root serves every host
  * in it, and none after a handler stops propagation.
+ *
+ * A started instance with a part element is on the page registry
+ * (`./registry`), which the agent bridge lists components from.
  */
 
 import type { AnyDefinition, Instance, PartProps } from '../runtime';
 import { isDevelopment, warn } from './dev';
+import { pageInstances } from './registry';
 
 export interface BinderOptions {
   /** The custom-element host to delegate part listeners for. */
@@ -303,6 +307,8 @@ export function createBinder<D extends AnyDefinition>(
   options: BinderOptions = {},
 ): Binder {
   const { host } = options;
+  // The registry holds instances of any definition.
+  const onPage = instance as unknown as Instance;
   if (isDevelopment()) warnLeftOut(instance.leftOutParts);
   const bound = new Map<string, Bound>();
   const items = new Map<string, BoundItem>();
@@ -504,7 +510,10 @@ export function createBinder<D extends AnyDefinition>(
         }
         instance.attach(part as never, element);
       });
-      if (unsubscribe && entry) write(part, entry);
+      if (unsubscribe && entry) {
+        write(part, entry);
+        pageInstances().add(onPage);
+      }
     },
     attachItem(part, key, element) {
       const current = items.get(itemEntryId(part, key));
@@ -546,8 +555,12 @@ export function createBinder<D extends AnyDefinition>(
       unsubscribe = instance.subscribe(apply);
       for (const entry of bound.values()) observeId(entry.element);
       apply();
+      // On the page once it has an element (agent bridge spec, Runtime
+      // changes 2); a custom element's parts can attach later.
+      if (bound.size > 0) pageInstances().add(onPage);
     },
     stop() {
+      pageInstances().delete(onPage);
       unsubscribe?.();
       unsubscribe = undefined;
       idObserver?.disconnect();

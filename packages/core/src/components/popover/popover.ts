@@ -505,4 +505,16 @@ export const popover = defineBehavior({
       close: withState(api.closeButton.connect().root),
     };
   },
+  // The agent bridge's popover (agent bridge spec, Components): a press on a
+  // button inside opens it first.
+  agent: {
+    kind: 'popover',
+    state: { open: (state) => state.isOpen },
+    actions: {
+      setOpen: {
+        args: ['boolean'],
+        run: (api, [isOn]) => (isOn ? api.open() : api.close()),
+      },
+    },
+  },
 });

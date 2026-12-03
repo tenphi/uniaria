@@ -52,6 +52,7 @@ import {
 import type { DomPartProps } from '../../dom';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
+import { collectionItems, listValue, toKeys } from '../agent';
 import { field } from '../field/field';
 import type { OptionTooltipSource } from '../tooltip/link';
 import { linkOptionTooltip, optionTooltipLink } from '../tooltip/link';
@@ -799,6 +800,14 @@ export const listbox = defineBehavior({
 
     return {
       ...api,
+      /**
+       * Sets the selection at once: the agent bridge's path (agent bridge
+       * spec, Runtime changes 3). Refused while disabled or read-only.
+       */
+      setValue: (next: readonly string[], change: ChangeOptions): boolean =>
+        props.isDisabled() || props.isReadOnly()
+          ? false
+          : props.value.set(next, change),
       field: labelling,
       virtual,
       collection,
@@ -1011,5 +1020,24 @@ export const listbox = defineBehavior({
       style: api.virtual.optionStyle(key),
     };
     return result as PartProps;
+  },
+  // The agent bridge's listbox (agent bridge spec, Components): its
+  // options are its items, from its data.
+  agent: {
+    kind: 'listbox',
+    state: {
+      value: (state) =>
+        listValue(state.value, state.selectionMode === 'multiple'),
+      multiple: (state) => state.selectionMode === 'multiple',
+    },
+    actions: {
+      setValue: {
+        args: ['item'],
+        run: (api, [keys]) => api.setValue(toKeys(keys), changeOf('action')),
+      },
+      clear: { run: (api) => api.setValue([], changeOf('clear')) },
+    },
+    items: (api) => collectionItems(api.collection()),
+    isClosed: true,
   },
 });

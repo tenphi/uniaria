@@ -8,6 +8,7 @@
 
 import type { PressEvent } from '../../dom';
 import { changeOf } from '../../dom';
+import type { ChangeOptions } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { button } from '../button/button';
 import { linkTooltip, relationAttributes, tooltipLink } from '../tooltip/link';
@@ -38,6 +39,12 @@ export const toggleButton = defineBehavior({
   },
   setup(ctx) {
     const { props } = ctx;
+    /**
+     * Presses it in or out: the one path for a person's press and an
+     * agent's (agent bridge spec, Runtime changes 3).
+     */
+    const select = (isOn: boolean, change: ChangeOptions): boolean =>
+      props.isSelected.set(isOn, change);
     const inner = ctx.use(button, () => ({
       isDisabled: props.isDisabled(),
       isFocusableWhenDisabled: props.isFocusableWhenDisabled(),
@@ -50,10 +57,7 @@ export const toggleButton = defineBehavior({
       // Toggle first, so `press` handlers see the new value (React Aria's
       // order: `selectedChange`, then `press`).
       onPress: (detail) => {
-        props.isSelected.set(
-          !props.isSelected.get(),
-          changeOf('press', detail),
-        );
+        select(!props.isSelected.get(), changeOf('press', detail));
         ctx.emit('press', detail);
       },
     }));
@@ -63,7 +67,7 @@ export const toggleButton = defineBehavior({
       focus: 'root',
       text: ['label', 'description'],
     });
-    return { button: inner, tooltip };
+    return { button: inner, tooltip, select };
   },
   expose({ props, api }) {
     return { ...api.button.state(), isSelected: props.isSelected.get() };
@@ -92,5 +96,16 @@ export const toggleButton = defineBehavior({
       frame: { ...frame, attrs: { ...frame.attrs, ...selected } },
       extras: { ...extras, attrs: { ...extras.attrs, ...selected } },
     };
+  },
+  // The agent bridge's toggle (agent bridge spec, Components).
+  agent: {
+    kind: 'toggle',
+    state: { pressed: (state) => state.isSelected },
+    actions: {
+      setPressed: {
+        args: ['boolean'],
+        run: (api, [isOn]) => api.select(isOn as boolean, changeOf('action')),
+      },
+    },
   },
 });

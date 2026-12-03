@@ -81,6 +81,7 @@ export const disclosure = defineBehavior({
 | `owner`        | `{ definition, attribute }`         | The component this one works inside, such as a checkbox's group. See [owners and links](#owners-and-links).                                                                                                                                   |
 | `links`        | `readonly LinkKey[]`                | Links this component takes, each through a prop named after the key, such as `tooltip`.                                                                                                                                                       |
 | `provides`     | `readonly LinkKey[]`                | Links this component answers, such as Tooltip's `tooltipLink`.                                                                                                                                                                                |
+| `agent`        | `AgentSurface<State, Api>`          | What the [agent bridge](../guide/agents.md) lists and runs. Write it after `connect()`. See [agent surface](#agent-surface).                                                                                                                  |
 
 `defineBehavior` throws when:
 
@@ -584,6 +585,45 @@ shown. [Form](../components/form.mdx#actions) lists `submit`, `reset`,
   function under that name, and `defineElement` throws when the name would
   shadow an element member such as `focus` or `click`.
 
+## Agent surface
+
+The `agent` field tells the [agent bridge](../guide/agents.md) how an agent
+sees the component and changes it. It is data: nothing reads it unless the
+page imports `@uniaria/core/agent`. Write it after `connect()`: TypeScript
+types its callbacks from what `setup()` and `expose()` return only once it
+has read them.
+
+```ts
+agent: {
+  kind: 'switch',
+  state: { checked: (state) => state.isSelected },
+  actions: {
+    setChecked: {
+      args: ['boolean'],
+      run: (api, [isOn]) => api.select(isOn as boolean, changeOf('action')),
+    },
+  },
+},
+```
+
+| Field       | Type                                        | Description                                                                                                                                                              |
+| ----------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `kind`      | `string \| (state, api) => string`          | What agents see in `component`, like `select`. The definition's name by default.                                                                                         |
+| `state`     | `Record<string, (state, api) => unknown>`   | What the snapshot reports, by the protocol's key: `value`, `checked`, `pressed`, `open`, and `min`, `max`, `step`, `query` or `multiple`, shown when they say something. |
+| `actions`   | `Record<string, { args?, run(api, args) }>` | The actions it takes, like `setValue`. `run` changes state through the same `api` function a person's input calls; returning `false` says nothing changed.               |
+| `items`     | `(api, members) => AgentItem[]`             | Its items as `{ value, label, isDisabled? }`, from its data. `members` are the instances it owns, like a radio group's radios, with their props, state and labels.       |
+| `labelPart` | `string`                                    | The part whose accessible name labels it, when it isn't the `label`, `input`, `title`, `trigger` or `root` part.                                                         |
+| `isClosed`  | `boolean`                                   | A value must be one of its items.                                                                                                                                        |
+| `isSecret`  | `boolean`                                   | Its value reads `"[redacted]"`, as a password's does.                                                                                                                    |
+| `isShown`   | `(state) => boolean`                        | Whether it is listed now, like a field only while it shows errors.                                                                                                       |
+
+In development, the bridge warns about an action without `run()` the first
+time it reads the surface. An action's `args` are the kinds the bridge checks and converts a step's
+arguments to before `run`: `boolean`, `number` (text that reads as a number
+too, inside `min` and `max`), `text` (no longer than the input's
+`maxlength`), `item` (an item's value or label, as its value; a list while
+the component holds a list) and `items`.
+
 ## createInstance
 
 ```ts
@@ -678,6 +718,8 @@ browser. See [Testing](./testing.md).
 | `ResetOptions<T>`                               | The options of a bindable's [`reset()`](#resetting-a-bindable).                                            |
 | `LinkKey<Name, Api>`, `Linked<Api>`, `Owned<D>` | A link key, and what `ctx.link()` and `ctx.owner()` return.                                                |
 | `Composed<D>`, `ComposeOptions`, `LinkOf<D>`    | What [`ctx.use()`](#composition) returns and takes, and the link keys a definition takes.                  |
+| `AgentSurface<State, Api>`, `AgentActionSpec`   | The [agent surface](#agent-surface) and one of its actions.                                                |
+| `AgentArg`, `AgentItem`, `AgentMember`          | An action's argument kind, an item, and an owned instance as `items` reads it.                             |
 
 Each component subpath also exports `<Name>Props` and `<Name>State`, which are
 `PropsOf` and `StateOf` of its definition.

@@ -370,6 +370,8 @@ export const dialog = defineBehavior({
       isEntering: presence.isEntering,
       isExiting: presence.isExiting,
       open: () => open(),
+      /** An alert dialog, which agents see as `alert-dialog`. */
+      isAlert: () => props.role() === 'alertdialog',
       close: () => {
         isOpen.set(false);
       },
@@ -432,5 +434,17 @@ export const dialog = defineBehavior({
       description: { attrs: { id: ids.description, ...state } },
       close: withState(api.closeButton.connect().root),
     };
+  },
+  // The agent bridge's dialog (agent bridge spec, Components): a press on a
+  // button inside opens it first.
+  agent: {
+    kind: (_state, api) => (api.isAlert() ? 'alert-dialog' : 'dialog'),
+    state: { open: (state) => state.isOpen },
+    actions: {
+      setOpen: {
+        args: ['boolean'],
+        run: (api, [isOn]) => (isOn ? api.open() : api.close()),
+      },
+    },
   },
 });

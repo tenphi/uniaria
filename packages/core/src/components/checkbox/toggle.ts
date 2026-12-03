@@ -184,6 +184,20 @@ export function createToggle(ctx: ToggleContext, options: ToggleOptions = {}) {
     });
   };
 
+  /**
+   * Selects or clears it: the one path for a person's toggle and an agent's
+   * (agent bridge spec, Runtime changes 3). Refused while disabled or
+   * read-only. Returns whether it is `isOn` now; a controlled value comes
+   * back through props later.
+   */
+  const select = (isOn: boolean, change: ChangeOptions): boolean => {
+    if (isDisabled() || isReadOnly()) return isSelected() === isOn;
+    const selection = external();
+    if (!selection) return props.isSelected.set(isOn, change);
+    selection.setSelected(isOn, change);
+    return isSelected() === isOn;
+  };
+
   // `input` fires only for a toggle that happened, never for a cancelled
   // click. React's `onChange` on a checkbox runs on `click` instead, and a
   // cancelled click leaves React's value tracker wrong.
@@ -191,16 +205,15 @@ export function createToggle(ctx: ToggleContext, options: ToggleOptions = {}) {
     const input = inputEvent.target as HTMLInputElement;
     if (input !== partElement(ctx, 'input')) return;
     const change = changeOf('press', inputEvent, input);
-    const selection = external();
-    if (selection) {
+    if (external()) {
       // A controlled group follows the same rule as a controlled input.
       settleAfterChange(input);
-      selection.setSelected(input.checked, change);
+      select(input.checked, change);
       return;
     }
     // A controlled toggle the consumer hasn't accepted, or a cancelled one,
     // goes back after the event.
-    if (!props.isSelected.set(input.checked, change)) settleAfterChange(input);
+    if (!select(input.checked, change)) settleAfterChange(input);
   };
 
   // Read-only and a focusable disabled control: the browser puts back
@@ -264,6 +277,7 @@ export function createToggle(ctx: ToggleContext, options: ToggleOptions = {}) {
   return {
     field: labelling,
     isSelected,
+    select,
     isDisabled,
     isInert,
     isReadOnly,

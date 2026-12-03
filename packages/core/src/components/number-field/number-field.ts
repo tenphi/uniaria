@@ -771,6 +771,27 @@ export const numberField = defineBehavior({
       field: labelling,
       increment,
       decrement,
+      /**
+       * Sets the number as a commit does, snapped and rounded as the field
+       * shows it: the agent bridge's path (agent bridge spec, Runtime
+       * changes 3). Refused while disabled or read-only.
+       */
+      setNumber: (value: number | null, change: ChangeOptions): boolean => {
+        if (isDisabled() || isReadOnly()) return false;
+        const next =
+          value === null ? null : parser().parse(format(snap(value)));
+        settle(next, text(), change);
+        return true;
+      },
+      /** One step, as a stepper's press: the agent bridge's path. */
+      step: (direction: Direction): boolean =>
+        stepBy(direction, stepSize(), undefined),
+      /** The bounds and step, for the agent bridge. */
+      limits: () => ({
+        min: min() ?? null,
+        max: max() ?? null,
+        step: step() ?? null,
+      }),
       committed,
       text,
       canStep,
@@ -909,5 +930,25 @@ export const numberField = defineBehavior({
       error: withState(parts.error),
       errorText: withState(parts.errorText),
     };
+  },
+  // The agent bridge's number input (agent bridge spec, Components).
+  agent: {
+    kind: 'number-input',
+    state: {
+      value: (state) => state.value,
+      min: (_state, api) => api.limits().min,
+      max: (_state, api) => api.limits().max,
+      step: (_state, api) => api.limits().step,
+    },
+    actions: {
+      setValue: {
+        args: ['number'],
+        run: (api, [value]) =>
+          api.setNumber(value as number, changeOf('action')),
+      },
+      increment: { run: (api) => api.step(1) },
+      decrement: { run: (api) => api.step(-1) },
+      clear: { run: (api) => api.setNumber(null, changeOf('clear')) },
+    },
   },
 });
