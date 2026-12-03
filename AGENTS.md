@@ -649,7 +649,9 @@ Cookbook 0.34.1's Tasty lint plugin pulls in, were a one-time owner exception
 Approved development dependencies for testing: `@guidepup/virtual-screen-reader`,
 `@guidepup/guidepup`, `@guidepup/playwright`, and `react-aria` in
 `@uniaria/react` for the comparison with React Aria only (owner request,
-2026-10-15). **Any other dependency needs the
+2026-10-15). `@ui-sdk/core` and `@ui-sdk/web`, at the version the agent
+bridge pins, record its protocol fixtures and nothing else (owner,
+2026-12-03, the agent bridge spec). **Any other dependency needs the
 owner's approval**, including small utility packages, Lit, state libraries
 (nanostores, signals) and Zag.js packages.
 

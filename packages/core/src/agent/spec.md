@@ -1,6 +1,6 @@
 # Agent bridge spec
 
-Status: draft <!-- draft | approved by @tenphi on YYYY-MM-DD -->
+Status: approved by @tenphi on 2026-12-03
 
 ## Summary
 
@@ -33,12 +33,14 @@ JSON in and out, the same marks and the same WebMCP registration. An agent,
 a tool definition or a harness written for UI SDK drives a UniAria page
 unchanged.
 
-- **Compatible with:** `@ui-sdk/core` 0.1.0-beta.24 (`references/ui-sdk` at
-  `0bb3e62`), the types and the tools it labels `@stable`:
-  `AgentComponent`, `AgentStep`, `AgentAction`, `AgentChange` and
-  `agentTools` (`agent.ts:51-119`, `agent.ts:4022-4069`). UI SDK is in beta,
-  so the version is pinned and a fixture test fails when its protocol moves
+- **Compatible with:** `@ui-sdk/core`'s bridge, read at 0.1.0-beta.24
+  (`references/ui-sdk` at `0bb3e62`): the types and the tools it labels
+  `@stable`, `AgentComponent`, `AgentStep`, `AgentAction`, `AgentChange`
+  and `agentTools` (`agent.ts:51-119`, `agent.ts:4022-4069`). UI SDK is in
+  beta, so the version is pinned, the pin moves with its releases
+  (Resolved questions 6), and a fixture test fails when its protocol moves
   (Testing).
+- **Tracked in:** #87.
 - **Entry:** `@uniaria/core/agent`, opt-in. A page that doesn't import it
   pays only for the registry the binder keeps (Runtime changes 2).
 - **Builds on:** the DOM binder (`dom/binder.ts`), the part markers, each
@@ -160,9 +162,10 @@ One registered instance is one entry, with these exceptions:
 
 - **A composed definition** (`ctx.use()`) runs on its composer's instance,
   so Select is one entry, not Select, Listbox and Popover.
-- **An owned control folds into its owner.** Radios are their RadioGroup's
-  items, and the checkboxes of a CheckboxGroup its items, as UI SDK lists a
-  radio group and a checkbox group (Open questions 3).
+- **Groups, as UI SDK has them** (Resolved questions 3). A RadioGroup is one
+  entry, with its radios as items. A CheckboxGroup is an entry with a list
+  value and its checkboxes as items, and each checkbox in it is also listed
+  on its own.
 - **TextInput** inside a field is that field's. On its own, rendered with
   `useBehavior`, it is an `input`.
 - **Form** isn't listed. Its fields are, and its submit button is a Button.
@@ -316,7 +319,7 @@ sets off, so an app can log, gate or undo an agent's changes on their own
 (`ui-sdk:foundation/kernel/details.ts:302-305`). UniAria's change callbacks
 receive only the value today. Until they take details, an agent's change
 reaches the app as any other does, and `allow` is the app's only hook. Once
-they do (Open questions 2), steps run with the source `agent`.
+they do (#86, Resolved questions 2), steps run with the source `agent`.
 
 ### Safety
 
@@ -346,7 +349,7 @@ they do (Open questions 2), steps run with the source `agent`.
 | NumberField          | `number-input`             | `value`, `min`, `max`                   | `setValue`, `increment`, `decrement`       | —              |
 | Checkbox             | `checkbox`                 | `checked` ← `isSelected`                | `setChecked`                               | —              |
 | Switch               | `switch`                   | `checked` ← `isSelected`                | `setChecked`                               | —              |
-| CheckboxGroup        | `checkbox-group`           | `value`                                 | `setValue`                                 | its checkboxes |
+| CheckboxGroup        | `checkbox`                 | `value` (a list)                        | `setValue`                                 | its checkboxes |
 | RadioGroup           | `radio`                    | `value`                                 | `setValue`                                 | its radios     |
 | Listbox              | `listbox`                  | `value`, `multiple`                     | `setValue`, `clear`                        | `items`        |
 | Select               | `select`                   | `open`, `value`                         | `setOpen`, `setValue`, `clear`             | `items`        |
@@ -358,10 +361,12 @@ they do (Open questions 2), steps run with the source `agent`.
 | Field                | `field`                    | `errors`                                | —                                          | —              |
 | Tabs (once it lands) | `tabs`                     | `value`                                 | `setValue`                                 | its tabs       |
 
-The kinds are UI SDK's names for the same widgets, so an agent's step like
+The kinds are UI SDK's names for the same widgets (Resolved questions 1),
+so an agent's step like
 `{ "ref": "dialog", "action": "press", "args": ["Delete"] }` finds a UniAria
-dialog too (Open questions 1). The page keeps UniAria's names in its
-markers (`data-uni="text-field"`).
+dialog too. A CheckboxGroup reports `checkbox`, as UI SDK's checkbox group
+does, and tells itself apart by its list value and its items. The page
+keeps UniAria's names in its markers (`data-uni="text-field"`).
 
 Every entry also reports, where it applies, `disabled`, `required`,
 `errors` (the text of its Field's error part), `placeholder`, `step` and
@@ -390,7 +395,8 @@ The subpath goes in `tsdown.config.ts`, `package.json` `exports`,
 
 ## Runtime changes
 
-Each changes the runtime contract, so each needs the owner's approval.
+Each changes the runtime contract; the owner approved them with this spec
+(2026-12-03).
 
 1. **`agent` in `defineBehavior()`.** An optional `AgentSurface` (What a
    definition declares). It types its `state` against the definition's
@@ -407,7 +413,7 @@ Each changes the runtime contract, so each needs the owner's approval.
    moves into an `api` function the handler and the agent surface both
    call. Behavior doesn't change; conformance scenarios check it.
 4. **Change source, later.** The source `agent` in change callbacks waits
-   for change details (Open questions 2).
+   for change details (#86, Resolved questions 2).
 
 ## Testing
 
@@ -422,7 +428,9 @@ Each changes the runtime contract, so each needs the owner's approval.
 - **Protocol fixtures:** the tools' names, schemas and descriptions, and
   the messages under Text is protocol too, compared with the pinned UI SDK
   version's. The snapshot and act results of a settings page compared,
-  field by field, with UI SDK's for the same page (Open questions 5).
+  field by field, with UI SDK's for the same page, recorded in CI from
+  `@ui-sdk/core` and `@ui-sdk/web` at the pinned version (Resolved
+  questions 5).
 - **Benchmark, by hand:** UI SDK's harness
   (`references/ui-sdk/benchmarks/agent`), unchanged, against the same
   settings screen built with UniAria's elements. It needs Claude Code and a
@@ -444,7 +452,7 @@ Each changes the runtime contract, so each needs the owner's approval.
 
 - UI SDK's history, staging and undo (`ui-sdk:page/history/`), which write
   values back through the bridge. They can follow once change details
-  exist.
+  exist (#86).
 - Controls that aren't UniAria components. UI SDK lists only its own
   components too; a plain `<button>` is reached through `press` on the
   component around it.
@@ -453,30 +461,38 @@ Each changes the runtime contract, so each needs the owner's approval.
 - A `window` global. The app decides where its agent finds the bridge, as
   UI SDK's benchmark puts it on `window.__agent` itself.
 
-## Open questions
+## Resolved questions
 
-1. **Kinds: UI SDK's names or UniAria's?** This spec reports UI SDK's
-   (`input`, `number-input`, `radio`, `toggle`) because steps and the
-   tools' descriptions name widgets by kind ("dialog"), and an agent used to
-   UI SDK pages expects them. UniAria's own names stay on the page. The
-   alternative reports `text-field`, `number-field`, `radio-group` and
-   `toggle-button`, and loses kind matches like "input".
-2. **Change details.** UI SDK gives every change callback a second
-   argument, `{ reason, event, source, cancel() }`. It is what lets an app
-   tell an agent's change from a person's, and it is worth having for
-   people alone (why a popover closed, a veto without going controlled).
-   It changes every component's callbacks, so it needs its own spec.
-3. **Groups.** Should a radio or a checkbox in a group fold into its
-   group, as here and in UI SDK, or also be listed on its own?
-4. **Where it lives.** A subpath of `@uniaria/core`, as here, shares the
-   binder's registry and the one version. A separate `@uniaria/agent`
-   package would keep the core's exports unchanged, at the cost of
-   exporting the registry from the core.
-5. **Fixtures from UI SDK.** Recording UI SDK's snapshot and act results
-   for the settings page in CI needs `@ui-sdk/core` and `@ui-sdk/web` as
-   development dependencies, which aren't on the approved list. Without
-   them, the fixtures are recorded by hand from the reference clone and
-   updated with each pinned version.
-6. **Following UI SDK.** Its bridge is in beta and changes often. Review the
-   protocol at each UI SDK minor release and move the pin, or freeze it at
-   0.1.0-beta.24 until its 1.0?
+Decided by @tenphi on 2026-12-03. Questions 2 and 3 were left to the
+agent's recommendation, which they follow.
+
+1. **Kinds are UI SDK's** (owner, 2026-12-03). `component` reports UI SDK's
+   name for the same widget (`input`, `number-input`, `radio`, `toggle`,
+   and `checkbox` for a checkbox group), so a step that names a kind, and an
+   agent used to UI SDK pages, finds UniAria's components. UniAria's own
+   names stay on the page (`data-uni`) and may be re-assessed apart from
+   this spec. Booleans drop `is` only in the protocol's JSON (`checked`,
+   `open`): UniAria's own API keeps its predicates (owner, 2026-12-03).
+2. **Change details get their own spec** (#86). A second argument to every
+   change callback, `{ reason, event, source, cancel() }`, changes every
+   component's callbacks. Until it lands, an agent's change reaches the app
+   as any other does, and `allow` is the app's hook.
+3. **Groups as UI SDK has them.** A RadioGroup is one entry with its radios
+   as items, since a radio can't be turned off on its own: UI SDK's radios
+   are its radio group's parts (`ui-sdk:components/radio/radio.ts:162`). A
+   CheckboxGroup is an entry with a list value and its checkboxes as items,
+   and each checkbox is listed too, so a step can name "Push" or set
+   "Channels". UI SDK's checkbox group is its own primitive
+   (`ui-sdk:components/checkbox/checkbox-group.ts:360`), and nothing in its
+   registry leaves a grouped checkbox out.
+4. **`@uniaria/core/agent`** (owner, 2026-12-03): a subpath of the core,
+   sharing the binder's registry and the one version.
+5. **UI SDK as a development dependency** (owner, 2026-12-03).
+   `@ui-sdk/core` and `@ui-sdk/web` record the protocol fixtures in CI, at
+   the pinned version, and nothing else uses them. They're on the approved
+   list in the root AGENTS.md.
+6. **The pin moves** (owner, 2026-12-03). A UI SDK minor release is
+   reviewed against the protocol, and so is, while UI SDK is in beta, a
+   release that changes the bridge's stable types, its tools or its
+   messages (the fixtures show it). The pin moves to it once it is 14 days
+   old, as the release-age policy in `pnpm-workspace.yaml` requires.
