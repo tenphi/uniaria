@@ -1,0 +1,21 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "uniaria",
+  "description": "UniAria: how to build with its headless components, and the docs of the installed version",
+  "homepage": "https://uniaria.tenphi.me",
+  "repository": "https://github.com/tenphi/uniaria",
+  "keywords": [
+    "uniaria",
+    "headless",
+    "accessibility",
+    "components",
+    "react",
+    "vue",
+    "custom-elements"
+  ],
+  "extensions": {
+    "dev.harnesspm": {
+      "docs": "../docs"
+    }
+  }
+}

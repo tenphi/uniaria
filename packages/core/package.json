@@ -128,10 +128,15 @@
     "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "docs",
+    "harness"
   ],
   "scripts": {
     "build": "tsdown",
+    "harness:docs": "node scripts/agent-docs.mjs",
+    "harness:check": "node scripts/agent-docs.mjs && harnesspm check harness",
+    "prepack": "pnpm harness:check",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.core.json"
   },
   "repository": {
