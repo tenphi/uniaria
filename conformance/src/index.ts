@@ -9,6 +9,7 @@
  * See conformance/AGENTS.md before changing anything here.
  */
 
+import { agentConformance } from './agent/agent.conformance';
 import { autocompleteConformance } from './autocomplete/autocomplete.conformance';
 import { buttonConformance } from './button/button.conformance';
 import { buttonItemsConformance } from './button/items.conformance';
@@ -39,6 +40,7 @@ import { tooltipConformance } from './tooltip/tooltip.conformance';
 import { tooltipItemsConformance } from './tooltip/items.conformance';
 
 export {
+  agentConformance,
   autocompleteConformance,
   buttonConformance,
   buttonItemsConformance,
@@ -166,6 +168,8 @@ export const suites = [
   autocompleteConformance,
   // The Form spec (phase 7).
   formConformance,
+  // The agent bridge spec (phase 7), across every component.
+  ...agentConformance,
   // The inline popover spec (phase 8).
   popoverInlineConformance,
   // The Tabs spec (phase 9).
