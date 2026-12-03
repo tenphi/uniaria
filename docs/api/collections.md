@@ -9,6 +9,7 @@ the two entries on this page, and so can your own definitions.
 
 - [`@uniaria/core/collections`](#list-collections) turns items into a list
   with the lookups keyboard navigation and selection need, and implements
+  [selection](#selection), [arrow keys](#arrow-keys) and
   [typeahead](#typeahead). It has no DOM code, so it runs anywhere.
 - [`@uniaria/core/virtual`](#virtualization) is the engine a virtualized list
   takes. Only lists that virtualize import it.
@@ -95,6 +96,57 @@ appears twice keeps its first item; the rest are dropped and listed in
 | `previous(key, isWrapping?)` | The enabled option before `key`, the same way.                                                                                  |
 | `range(a, b)`                | The enabled options from `a` to `b`, both included, in display order, for Shift-selection.                                      |
 | `enabledKeys()`              | Every enabled option, in display order.                                                                                         |
+
+## Selection
+
+```ts
+import { createSelection } from '@uniaria/core/collections';
+```
+
+`createSelection(options)` is the selection model Listbox runs on: what a
+press, Enter or Space on an item does, ranges from an anchor with Shift, and
+select-all. It owns no value: it reads `value()` and asks `setValue()`, so
+the value stays your bindable, controlled or not.
+
+```ts
+const selection = createSelection<ChangeOptions>({
+  collection,
+  isMultiple: () => props.selectionMode() === 'multiple',
+  value: () => props.value.get(),
+  setValue: (next, change) => props.value.set(next, change),
+  isReadOnly: props.isReadOnly,
+  isDisabled: props.isDisabled,
+});
+
+selection.toggle('bold', changeOf('option', event)); // true: it acted
+selection.extendTo('strike', focusedKey, changeOf('navigation', event));
+selection.selectAll(changeOf('navigation', event));
+```
+
+| Member                            | Description                                                                                                                                                                                             |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `toggle(key, change?)`            | Single mode selects `key`; multiple mode toggles it, a new key last. Returns whether it acted: `false` for a disabled item or while read-only or disabled.                                              |
+| `extendTo(target, from, change?)` | Multiple mode: selects from the anchor to `target`, replacing the range last made from the same anchor; `from`, the item focused before, is the anchor when there is none yet. Disabled items stay out. |
+| `selectAll(change?)`              | Multiple mode: adds every enabled item.                                                                                                                                                                 |
+| `isSelected(key)`                 | Whether `key` is in `value()`.                                                                                                                                                                          |
+
+`setValue()` is called only when the keys differ, with the `change` you
+passed, so a bindable reports it with its details (see
+[State](../guide/state.md#why-a-value-changed)).
+
+## Arrow keys
+
+```ts
+import { arrowDirection } from '@uniaria/core/collections';
+
+arrowDirection('ArrowRight', { axis: 'horizontal', isRtl: true }); // -1
+```
+
+`arrowDirection(key, { axis, isRtl })` is `1` for an arrow that moves
+forward, `-1` backward, and `null` for any other key. `axis` is `vertical`
+(Up and Down), `horizontal` (Left and Right) or `both`, as a radio group
+takes all four; right to left, Left and Right swap. Listbox, RadioGroup and
+[`createRovingFocus`](./dom.md#createrovingfocus) share it.
 
 ## Typeahead
 

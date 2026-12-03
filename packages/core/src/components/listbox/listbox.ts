@@ -28,7 +28,9 @@
  */
 
 import {
+  arrowDirection,
   createListCollection,
+  createSelection,
   createTypeahead,
   findByText,
 } from '../../collections';
@@ -312,10 +314,6 @@ export const listbox = defineBehavior({
     // it there (its focus-visible).
     const highlightedKey = ctx.state<string | null>(null);
     const isHighlightVisible = ctx.state(false);
-    // Range selection (Selection): where ranges start, and where the last
-    // one ended, so the next range from the same anchor replaces it.
-    let anchor: string | null = null;
-    let rangeEnd: string | null = null;
     /** The option focused before a pointer press moved focus. */
     let focusBeforePress: string | null = null;
     /**
@@ -410,77 +408,27 @@ export const listbox = defineBehavior({
       if (isDisabled) hoveredKey.set(null);
     });
 
-    const setValue = (next: readonly string[], change: ChangeOptions) => {
-      if (
-        next.length === value().length &&
-        next.every((key, index) => key === value()[index])
-      ) {
-        return;
-      }
-      props.value.set(next, change);
-    };
+    // Selection (Selection): presses, ranges from an anchor, select-all.
+    const selection = createSelection<ChangeOptions>({
+      collection,
+      isMultiple,
+      value,
+      setValue: (next, change) => props.value.set(next, change),
+      isReadOnly: props.isReadOnly,
+      isDisabled: props.isDisabled,
+    });
 
     /** A press, Enter or Space on an option (Selection). */
     const activate = (key: string, change: ChangeOptions) => {
-      if (!isEnabled(key) || props.isReadOnly()) return;
-      const current = value();
-      if (!isMultiple()) {
-        setValue([key], change);
-        anchor = rangeEnd = key;
-      } else if (selected().has(key)) {
-        // Toggling off leaves the anchor, as in React Aria.
-        setValue(
-          current.filter((each) => each !== key),
-          change,
-        );
-      } else {
-        setValue([...current, key], change);
-        anchor = rangeEnd = key;
-      }
-      ctx.emit('action', key);
+      if (selection.toggle(key, change)) ctx.emit('action', key);
     };
 
-    /**
-     * Selects from the anchor to `target`, replacing the range last made
-     * from the same anchor. With no anchor yet, `from` (the option focused
-     * before) is the anchor.
-     */
     const extendTo = (
       target: string,
       from: string | null,
       change: ChangeOptions,
-    ) => {
-      if (!isMultiple() || props.isReadOnly() || props.isDisabled()) return;
-      const list = collection();
-      const start = anchor ?? from ?? target;
-      if (anchor === null) rangeEnd = null;
-      const previous = new Set(
-        rangeEnd === null ? [] : list.range(start, rangeEnd),
-      );
-      const next = value().filter((key) => !previous.has(key));
-      const kept = new Set(next);
-      for (const key of list.range(start, target)) {
-        if (!kept.has(key)) next.push(key);
-      }
-      anchor = start;
-      rangeEnd = target;
-      setValue(next, change);
-    };
-
-    const selectAll = (change: ChangeOptions) => {
-      if (props.isReadOnly() || props.isDisabled()) return;
-      const current = value();
-      const has = new Set(current);
-      setValue(
-        [
-          ...current,
-          ...collection()
-            .enabledKeys()
-            .filter((key) => !has.has(key)),
-        ],
-        change,
-      );
-    };
+    ) => selection.extendTo(target, from, change);
+    const selectAll = (change: ChangeOptions) => selection.selectAll(change);
 
     /**
      * Moves focus after a key, scrolling the option into view (Focus).
@@ -599,19 +547,15 @@ export const listbox = defineBehavior({
         !keyEvent.altKey && !keyEvent.ctrlKey && !keyEvent.metaKey;
       const wrap = props.shouldFocusWrap();
 
-      let forward = isVertical() ? 'ArrowDown' : 'ArrowRight';
-      let backward = isVertical() ? 'ArrowUp' : 'ArrowLeft';
-      if (!isVertical()) {
-        // Right to left, the horizontal arrows swap, as in RadioGroup.
-        const element = partElement(ctx, 'list');
-        const listView = element?.ownerDocument.defaultView;
-        if (
-          element &&
-          listView?.getComputedStyle(element).direction === 'rtl'
-        ) {
-          [forward, backward] = [backward, forward];
-        }
-      }
+      // Right to left, the horizontal arrows swap, as in RadioGroup.
+      const element = partElement(ctx, 'list');
+      const direction = arrowDirection(keyEvent.key, {
+        axis: isVertical() ? 'vertical' : 'horizontal',
+        isRtl:
+          !isVertical() &&
+          element?.ownerDocument.defaultView?.getComputedStyle(element)
+            .direction === 'rtl',
+      });
 
       const go = (target: string | null) => {
         keyEvent.preventDefault();
@@ -620,13 +564,13 @@ export const listbox = defineBehavior({
         moveTo(target);
       };
 
+      if (direction !== null) {
+        if (isPlain) {
+          go(direction > 0 ? list.next(key, wrap) : list.previous(key, wrap));
+        }
+        return;
+      }
       switch (keyEvent.key) {
-        case forward:
-          if (isPlain) go(list.next(key, wrap));
-          return;
-        case backward:
-          if (isPlain) go(list.previous(key, wrap));
-          return;
         case 'Home':
         case 'End': {
           if (keyEvent.altKey) return;

@@ -653,6 +653,96 @@ function Rating(props: { name?: string; isRequired?: boolean }) {
 - **A native control.** Around an `<input>` or a `<select>`, Field follows
   the value itself: map `control` onto it and leave out `setValue`.
 
+## A composite of items
+
+A toolbar, a tab list or a row of chips is one Tab stop with arrow keys
+between its items. The items are data, rendered as item parts, and
+`createRovingFocus` from `@uniaria/core/dom` does the focus: one item in the
+Tab order, the arrows (right to left too), Home, End and wrapping.
+
+```ts
+// toolbar.ts
+import { createListCollection } from '@uniaria/core/collections';
+import { createRovingFocus } from '@uniaria/core/dom';
+import { defineBehavior, prop } from '@uniaria/core';
+
+export interface Tool {
+  readonly key: string;
+  readonly label: string;
+  readonly isDisabled?: boolean;
+}
+
+export const toolbar = defineBehavior({
+  name: 'toolbar',
+  parts: ['root'],
+  itemParts: ['item'],
+  props: {
+    items: prop<readonly Tool[]>([]),
+    label: prop<string | undefined>(undefined, { type: 'string' }),
+  },
+  setup(ctx) {
+    const collection = ctx.memo(
+      () => [ctx.props.items()] as const,
+      (items) =>
+        createListCollection(items, {
+          getKey: (tool) => tool.key,
+          getTextValue: (tool) => tool.label,
+          isDisabled: (tool) => tool.isDisabled ?? false,
+          getChildren: () => undefined,
+        }),
+    );
+    const roving = createRovingFocus(ctx, {
+      collection,
+      element: (key) => ctx.itemElement('item', key) as HTMLElement | null,
+      root: () => ctx.element('root') as Element | null,
+    });
+    return { roving };
+  },
+  expose: () => ({}),
+  connect: ({ props }) => ({
+    root: { attrs: { role: 'toolbar', 'aria-label': props.label() } },
+  }),
+  connectItem: ({ api }, _part, key) => api.roving.itemProps(key),
+});
+```
+
+```tsx
+const ui = useBehavior(toolbar, { items: tools, label: 'Formatting' });
+return (
+  <div {...ui.parts.root}>
+    {tools.map((tool) => (
+      <button key={tool.key} {...ui.getItemProps('item', tool.key)}>
+        {tool.label}
+      </button>
+    ))}
+  </div>
+);
+```
+
+As an element, the items are in the markup, each marked with its key:
+
+```html
+<acme-toolbar label="Formatting">
+  <div data-uni="toolbar">
+    <button data-element="Item" data-key="bold">Bold</button>
+    <button data-element="Item" data-key="italic">Italic</button>
+  </div>
+</acme-toolbar>
+```
+
+The rest comes from the same building blocks:
+
+- **A tab list** passes `initialKey: () => selected.get()` and
+  `onMove: (key, event) => selected.set(key, changeOf('navigation', event))`,
+  so Tab enters at the selected tab and selection follows focus.
+- **A toggle group** adds `createSelection` from `@uniaria/core/collections`:
+  `selection.toggle(key, changeOf('press', event))` on an item's press, with
+  single or multiple mode and Shift ranges. See
+  [Selection](../api/collections.md#selection).
+- **Vertical or both axes**: `axis: () => 'vertical'`. `arrowDirection()`
+  is the rule itself, for keys of your own. See
+  [Arrow keys](../api/collections.md#arrow-keys).
+
 ## Going further
 
 - **Events.** Declare one with `event<Detail>()` under `events` and report it
