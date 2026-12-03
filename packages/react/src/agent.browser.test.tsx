@@ -22,12 +22,20 @@ function render(node: ReactNode): HTMLElement {
   return container!;
 }
 
+/** Forgets the components earlier tests left, which the bridge remembers. */
+const forget = () => {
+  delete (globalThis as Record<symbol, unknown>)[
+    Symbol.for('@uniaria/agent-memory/v1')
+  ];
+};
+
 afterEach(() => {
   root?.unmount();
   root = undefined;
   container?.remove();
   container = undefined;
   document.body.replaceChildren();
+  forget();
 });
 
 const FRUIT = [

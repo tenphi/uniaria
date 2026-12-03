@@ -379,8 +379,12 @@ export const popover = defineBehavior({
       requestClose('escape', keyEvent);
     };
 
-    /** Development checks for a popover that just opened. */
+    /**
+     * Development checks for a popover that just opened, unless it closed
+     * again first: an agent's press can close it in the same task.
+     */
     function checkOpen(root: HTMLElement) {
+      if (!isOpen.get()) return;
       const hasName =
         partElement(ctx, 'title') !== null ||
         props.labelledBy() !== undefined ||

@@ -120,6 +120,29 @@ const unregister = registerTools(agent, {
 What is hidden from a person is left out: a closed dialog's contents, an
 element under `aria-hidden`, an overlay on its way out.
 
+A component that left the page, or that a person can no longer see, like a
+field in a dialog that closed, follows with `offPage: true` and the state it
+had, so an agent checks it without opening anything. A component that comes
+back, like a field that remounts, takes its ref again.
+
+### Closed sections and tabs
+
+A component whose definition says it `reveals` others, such as a tab list or
+a collapsible section, hides what it holds while it's closed. The snapshot
+ends with `{ ref: "closed", closed: [...] }`, the places that are closed. A
+step names a component in one by its label, and the bridge opens the way to
+it first, asking `allow` for each place it opens, and leaves it open:
+
+```ts
+await agent.act({
+  steps: [{ ref: 'Billing > Auto renew', action: 'setChecked', args: [false] }],
+});
+```
+
+Put the place first when two hold the same label, as above. `query({ closed:
+true })` reads what every closed place holds, opening each to look and going
+back.
+
 ## Running a task
 
 `act()` runs steps in order and stops at the first that fails:
@@ -202,6 +225,21 @@ const region = useSelect({
 
 On a custom element, the change event's `source` says the same.
 
+`subscribe()` hears every change on the page, a person's or an agent's, with
+the component's ref and label, the protocol's key (`checked`, `value`,
+`open`), the value before and after, and the reason and source:
+
+```ts
+const stop = agent.subscribe((change) => {
+  log.push(
+    `${change.label}: ${change.key} ${change.previous} → ${change.value} (${change.source})`,
+  );
+});
+```
+
+A private value reads `"[redacted]"` there too, and a component an agent
+can't see reports only opening and closing.
+
 ## Components
 
 | Component     | Kind (`component`)             | State                     | Actions                                    |
@@ -261,8 +299,6 @@ takes `press` when its root is a button. See
 
 ## Not included
 
-- **What a closed tab or section holds.** The bridge reads what is on the
-  page; `query`'s `closed` reads nothing more yet.
 - **Undo and history.** An app that wants them keeps them from the change
   callbacks, where `source` says which changes were the agent's.
 - **Controls that aren't UniAria components.** A plain `<button>` inside a

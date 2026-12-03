@@ -1,0 +1,57 @@
+/* Just enough to lay the screen out; the benchmark measures no look. */
+[hidden] {
+  display: none !important;
+}
+body {
+  font:
+    14px/1.4 system-ui,
+    sans-serif;
+  margin: 16px;
+}
+.banner {
+  font-size: 12px;
+  color: GrayText;
+  margin-bottom: 8px;
+}
+.screen {
+  display: grid;
+  gap: 12px;
+}
+.row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.members {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.members .name {
+  min-width: 140px;
+}
+.field {
+  display: grid;
+  gap: 4px;
+  max-width: 280px;
+}
+.choice {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+[data-element='Tab'][aria-selected='true'] {
+  font-weight: bold;
+}
+[data-uni='popover'],
+[data-element='Popover'] {
+  border: 1px solid;
+  padding: 4px;
+  background: Canvas;
+}
+.popup .item {
+  display: block;
+  width: 100%;
+  text-align: start;
+}

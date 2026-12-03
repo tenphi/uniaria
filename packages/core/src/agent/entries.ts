@@ -64,26 +64,136 @@ export interface Entry {
   readonly reported: Readonly<Record<string, unknown>>;
 }
 
-// Refs are kept per realm and shared by every copy of the bridge, so a ref
-// an agent read stays the component's.
-const REFS = Symbol.for('@uniaria/agent-refs/v1');
-interface Refs {
-  count: number;
-  readonly byInstance: WeakMap<Instance, string>;
-}
-interface RefHolder {
-  [REFS]?: Refs;
+// What the bridge remembers, per realm and shared by every copy of it
+// (agent bridge spec, Refs and order): each instance's ref, the refs of
+// components that left by what named them, so the same component coming
+// back takes its ref again, and what those showed when they left.
+const MEMORY = Symbol.for('@uniaria/agent-memory/v1');
+
+/** One component the bridge has read, while its instance is on the page. */
+interface Seen {
+  readonly ref: string;
+  readonly instance: Instance;
+  /** `kind|label|row|sections`: what names it on screen. */
+  key: string;
+  kind: string;
+  label: string | undefined;
+  row: string | undefined;
+  sections: readonly string[];
+  reported: Readonly<Record<string, unknown>>;
+  /** Whether an agent could have read it: one hidden all along isn't kept. */
+  wasListed: boolean;
+  isPrivate: boolean;
+  /** Its place among the listed components when last listed. */
+  order: number;
 }
 
-function refOf(instance: Instance): string {
-  const holder = globalThis as RefHolder;
-  const refs = (holder[REFS] ??= { count: 0, byInstance: new WeakMap() });
-  let ref = refs.byInstance.get(instance);
-  if (!ref) {
-    ref = `c${++refs.count}`;
-    refs.byInstance.set(instance, ref);
+interface Memory {
+  count: number;
+  readonly byInstance: WeakMap<Instance, Seen>;
+  readonly live: Map<string, Seen>;
+  /** Refs of components that left, by key, oldest first; the last 500 keys. */
+  readonly retired: Map<string, string[]>;
+  /** What components that left showed, by ref; the last 50. */
+  readonly offPage: Map<string, OffPage>;
+}
+
+/** A component off the page, with the state it had. */
+export interface OffPage {
+  readonly component: AgentComponent;
+  readonly sections: readonly string[];
+  readonly order: number;
+}
+
+interface MemoryHolder {
+  [MEMORY]?: Memory;
+}
+
+const RETIRED_LIMIT = 500;
+const OFF_PAGE_LIMIT = 50;
+
+function memory(): Memory {
+  const holder = globalThis as MemoryHolder;
+  return (holder[MEMORY] ??= {
+    count: 0,
+    byInstance: new WeakMap(),
+    live: new Map(),
+    retired: new Map(),
+    offPage: new Map(),
+  });
+}
+
+const keyOf = (
+  kind: string,
+  label: string | undefined,
+  row: string | undefined,
+  sections: readonly string[],
+) => `${kind}|${label}|${row}|${sections.join('>')}`;
+
+/**
+ * The ref of an instance: the one it has, else one a component with the
+ * same key left behind, else a new `c<N>`.
+ */
+function refOf(instance: Instance, key: string): string {
+  const mind = memory();
+  const known = mind.byInstance.get(instance);
+  if (known) return known.ref;
+  const queue = mind.retired.get(key);
+  const back = queue?.shift();
+  if (queue && !queue.length) mind.retired.delete(key);
+  if (back) mind.offPage.delete(back);
+  return back ?? `c${++mind.count}`;
+}
+
+/** Keeps what a component that left showed, if it held a value. */
+function keepOffPage(seen: Seen): void {
+  const mind = memory();
+  if (!seen.wasListed || seen.isPrivate || mind.offPage.has(seen.ref)) return;
+  const keys = Object.keys(seen.reported).filter(
+    (key) => key === 'value' || key === 'checked' || key === 'pressed',
+  );
+  if (!keys.length) return;
+  const component: AgentComponent = {
+    ref: seen.ref,
+    component: seen.kind,
+    offPage: true,
+    actions: [],
+  };
+  if (seen.label) component.label = seen.label;
+  if (seen.row) component.row = seen.row;
+  for (const key of keys) component[key] = seen.reported[key] ?? null;
+  mind.offPage.set(seen.ref, {
+    component,
+    sections: seen.sections,
+    order: seen.order,
+  });
+  if (mind.offPage.size > OFF_PAGE_LIMIT) {
+    mind.offPage.delete(mind.offPage.keys().next().value!);
   }
-  return ref;
+}
+
+/** Forgets an instance that left the page, keeping its ref for its key. */
+function retire(seen: Seen): void {
+  const mind = memory();
+  mind.live.delete(seen.ref);
+  if (!seen.wasListed || seen.isPrivate) return;
+  const queue = mind.retired.get(seen.key) ?? [];
+  // Deleted first, so the key moves to the newest end.
+  mind.retired.delete(seen.key);
+  mind.retired.set(seen.key, [...queue, seen.ref]);
+  if (mind.retired.size > RETIRED_LIMIT) {
+    mind.retired.delete(mind.retired.keys().next().value!);
+  }
+  keepOffPage(seen);
+}
+
+/** What left the page, in the order it was on the page. */
+export function leftPage(): readonly OffPage[] {
+  return [...memory().offPage.values()].sort(
+    (a, b) =>
+      a.order - b.order ||
+      Number(a.component.ref.slice(1)) - Number(b.component.ref.slice(1)),
+  );
 }
 
 const checked = new WeakSet<Surface>();
@@ -227,15 +337,18 @@ function read(instance: Instance): Entry | undefined {
     typeof surface?.kind === 'function'
       ? surface.kind(state, instance.api)
       : (surface?.kind ?? instance.definition.name);
+  const label = labelOf(parts, new Set(shown), surface?.labelPart);
+  const row = rowOf(rowElement, elements);
+  const sections = sectionsOf(anchor, elements);
   return {
     instance,
     surface,
-    ref: refOf(instance),
+    ref: refOf(instance, keyOf(kind, label, row, sections)),
     kind,
-    label: labelOf(parts, new Set(shown), surface?.labelPart),
-    row: rowOf(rowElement, elements),
+    label,
+    row,
     rowElement,
-    sections: sectionsOf(anchor, elements),
+    sections,
     parts,
     elements,
     shown,
@@ -292,8 +405,13 @@ export interface Page {
  * ones an agent can reach, in document order of their first shown part.
  */
 export function scanPage(): Page {
+  // Those that left first, so one coming back in their place takes its ref.
+  const instances = pageInstances();
+  for (const seen of [...memory().live.values()]) {
+    if (!instances.has(seen.instance)) retire(seen);
+  }
   const all = new Map<Instance, Entry>();
-  for (const instance of pageInstances()) {
+  for (const instance of instances) {
     const entry = read(instance);
     if (entry) all.set(instance, entry);
   }
@@ -302,7 +420,60 @@ export function scanPage(): Page {
       (entry) => entry.isListed && !entry.isOffLimits && entry.shown.length > 0,
     )
     .sort((a, b) => composedOrder(a.shown[0]!, b.shown[0]!));
+  remember(all, listed);
   return { listed, all };
+}
+
+/**
+ * Updates what the bridge remembers: each instance's key and state while
+ * listed; one that left the page keeps its ref for its key and its last
+ * state, and so does one still there but hidden now, like a field in a
+ * closed dialog.
+ */
+function remember(
+  all: ReadonlyMap<Instance, Entry>,
+  listed: readonly Entry[],
+): void {
+  const mind = memory();
+  const isListed = new Set(listed);
+  for (const entry of all.values()) {
+    let seen = mind.byInstance.get(entry.instance);
+    if (!seen) {
+      seen = {
+        ref: entry.ref,
+        instance: entry.instance,
+        key: '',
+        kind: entry.kind,
+        label: undefined,
+        row: undefined,
+        sections: [],
+        reported: {},
+        wasListed: false,
+        isPrivate: false,
+        order: Infinity,
+      };
+      mind.byInstance.set(entry.instance, seen);
+    }
+    mind.live.set(seen.ref, seen);
+    seen.isPrivate = entry.isSecret || entry.isOffLimits;
+    if (isListed.has(entry)) {
+      seen.key = keyOf(entry.kind, entry.label, entry.row, entry.sections);
+      seen.kind = entry.kind;
+      seen.label = entry.label;
+      seen.row = entry.row;
+      seen.sections = entry.sections;
+      seen.reported = entry.reported;
+      seen.wasListed = true;
+      seen.order = listed.indexOf(entry);
+      mind.offPage.delete(seen.ref);
+    } else {
+      keepOffPage(seen);
+    }
+  }
+  // On the page with no element now: gone, as far as an agent can tell.
+  for (const seen of [...mind.live.values()]) {
+    if (!all.has(seen.instance)) retire(seen);
+  }
 }
 
 /** The instances `entry` owns, as its surface reads them. */

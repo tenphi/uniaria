@@ -33,9 +33,16 @@ including ones that started before it was created.
 | `snapshot()`                  | `AgentComponent[]`                       | The components a person can reach now, in page order. A page with more than 100 ends with `{ ref: 'more', component: 'more', more }`. |
 | `act({ steps }, { signal }?)` | `Promise<ActResult>`                     | Runs the steps in order and stops at the first that fails. With `signal` aborted, a step waiting on `allow` fails as cancelled.       |
 | `query(input)`                | `Promise<AgentComponent[] \| { error }>` | Components whose label or row holds `text`, of `kind`, or one list's items (`within`), 50 at a time from `from`.                      |
+| `subscribe(listener)`         | `() => void`                             | Calls `listener` with every [change](#observedchange) on the page until the returned function runs.                                   |
 | `tools`                       | `typeof agentTools`                      | The three tools, for a model API.                                                                                                     |
 
 `act` and `query` run one at a time, in the order they were called.
+
+A snapshot lists the components on the page first, then those that left it
+(`offPage: true`, with the state they had), then, on a page with closed
+places, `{ ref: 'closed', component: 'closed', closed, note }`: the labels
+of the sections and tabs a step can open. `query({ closed: true })` reads
+what those hold too.
 
 ## The protocol
 
@@ -82,6 +89,14 @@ interface ActResult {
 An `AgentChange` is `{ component, label?, key, value }`. An `AgentAction`,
 what `allow` receives, is the step resolved to its component:
 `{ ref, component, label?, action, args, confirm? }`.
+
+### ObservedChange
+
+What `subscribe()` reports: `{ ref, component, id, label?, row?, key, value,
+previous, reason, source }`. `key` is the protocol's (`checked`, `value`,
+`open`, `query`), `reason` the
+[change's reason](../guide/state.md#why-a-value-changed), and `source`
+`agent` for a step's change.
 
 ## Marks
 

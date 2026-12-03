@@ -72,6 +72,7 @@ uniaria/
 │   └── styles/                     Optional default styles; spec.md there
 ├── conformance/                    Scenarios; owner approval required (see Conformance)
 ├── apps/docs/                      The documentation site (Cookbook); see Documentation
+├── apps/agent-benchmark/           UI SDK's agent benchmark screen, built with the elements
 ├── docs/                           The site's pages (Markdown and MDX)
 │   └── _internal/                  Not published: the spec template, and
 │                                   interaction-layer.md (what dom/ must do; status)

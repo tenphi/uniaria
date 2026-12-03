@@ -89,6 +89,26 @@ export interface ActResult {
   values: Record<string, unknown>;
 }
 
+/** A change a person or an agent made to a component, as `subscribe` reports it. */
+export interface ObservedChange {
+  /** The component's ref, as in `snapshot`. */
+  ref: string;
+  component: string;
+  /** The instance's id. */
+  id: string;
+  label?: string;
+  row?: string;
+  /** What changed, under the protocol's name: `value`, `checked`, `open`. */
+  key: string;
+  value: unknown;
+  /** The value before, redacted the same way, so a log can undo it. */
+  previous: unknown;
+  /** Why it changed, as the change details say: `press`, `option`, `action`. */
+  reason: string;
+  /** Who changed it: `mouse`, `keyboard`, `touch`, `pen`, `virtual`, `programmatic` or `agent`. */
+  source: string;
+}
+
 /** What `query` takes. */
 export interface AgentQuery {
   text?: string;

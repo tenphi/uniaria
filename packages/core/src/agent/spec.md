@@ -178,6 +178,8 @@ One registered instance is one entry, with these exceptions:
 
 - Refs are `c<N>` from one counter per realm, given when an instance is
   first listed and kept while it runs (a `WeakMap` from instance to ref).
+  What the bridge remembers (refs, keys, off-page entries) lives on
+  `globalThis` under `Symbol.for('@uniaria/agent-memory/v1')`.
 - When a listed instance stops, its ref is kept under its kind, label, row
   and sections, and the next instance with the same key takes it back, so a
   field that remounts keeps its ref. The last 500 keys are kept
@@ -436,6 +438,14 @@ Each changes the runtime contract; the owner approved them with this spec
    call. Behavior doesn't change; conformance scenarios check it.
 4. **Change source.** Steps run with the source `agent` in change
    callbacks, through change details (#86, Resolved questions 2).
+5. **Changes for `subscribe()`.** An instance reports each change to one of
+   its own bindables, after its change callback and unless it was
+   cancelled, to observers kept on `globalThis` under
+   `Symbol.for('@uniaria/changes/v1')` (`runtime/observe.ts`). A composed
+   definition's bindables report through their composer's, so a change
+   reports once; with no observer, a change costs one lookup. The bridge
+   turns each into the protocol's keys by reading the surface's `state`
+   with the value before and after.
 
 ## Testing
 
@@ -458,7 +468,9 @@ Each changes the runtime contract; the owner approved them with this spec
 - **Benchmark, by hand:** UI SDK's harness
   (`references/ui-sdk/benchmarks/agent`), unchanged, against the same
   settings screen built with UniAria's elements. It needs Claude Code and a
-  model, so it isn't in CI.
+  model, so it isn't in CI. The screen is `apps/agent-benchmark`; its
+  README has the run and the results (2026-12-03: one `act` and `done`,
+  $0.021, as on UI SDK's own screen).
 
 ## Delivery
 
