@@ -541,8 +541,11 @@ export function describe(page: Page, entry: Entry): AgentComponent {
   }
   out.actions = Object.keys(entry.surface?.actions ?? {});
   // An overlay that isn't a list opens itself to press one of its buttons.
+  // A tooltip holds no buttons (the APG's tooltip pattern).
   const presses =
-    'setOpen' in (entry.surface?.actions ?? {}) && !entry.surface?.items;
+    'setOpen' in (entry.surface?.actions ?? {}) &&
+    !entry.surface?.items &&
+    entry.kind !== 'tooltip';
   if (buttons.length || presses || (!out.actions.length && ownButton(entry))) {
     out.actions.push('press');
   }

@@ -14,6 +14,7 @@ import './radio-group';
 import './select';
 import './switch';
 import './text-field';
+import './tooltip';
 
 afterEach(async () => {
   await releaseInput();
@@ -217,6 +218,22 @@ describe('snapshot', () => {
     expect(byLabel(components, 'Internal flag')).toBeUndefined();
     expect(byLabel(components, 'Display name')?.value).toBe('[redacted]');
     expect(byLabel(components, 'Password')?.value).toBe('[redacted]');
+  });
+
+  it('lists a tooltip with setOpen alone: it holds no buttons', () => {
+    render(`
+      <uni-tooltip>
+        <button data-uni-part="tooltip-trigger">Save</button>
+        <div data-uni="tooltip">Saves the draft</div>
+      </uni-tooltip>`);
+    expect(createAgent().snapshot()).toMatchObject([
+      {
+        component: 'tooltip',
+        label: 'Save',
+        open: false,
+        actions: ['setOpen'],
+      },
+    ]);
   });
 
   it('shows a disabled component with no actions', () => {
