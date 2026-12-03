@@ -4,6 +4,7 @@
  * or a group. Exported as `toggleSwitch`, since `switch` is a reserved word.
  */
 
+import { changeOf } from '../../dom';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { connectToggle, createToggle, toggleState } from '../checkbox/toggle';
 import { formFieldProps } from '../field/binding';
@@ -68,5 +69,17 @@ export const toggleSwitch = defineBehavior({
   },
   connect({ api }) {
     return connectToggle(api, { input: { role: 'switch' } });
+  },
+  // The agent bridge's switch (agent bridge spec, Components): set through
+  // `select()`, as a person's toggle is.
+  agent: {
+    kind: 'switch',
+    state: { checked: (state) => state.isSelected },
+    actions: {
+      setChecked: {
+        args: ['boolean'],
+        run: (api, [isOn]) => api.select(isOn as boolean, changeOf('action')),
+      },
+    },
   },
 });

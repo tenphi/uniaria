@@ -31,6 +31,7 @@ import type { DomHandlers, DomPartProps } from '../../dom';
 import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
 import { NO_ITEM_PARTS, button } from '../button/button';
+import { collectionItems, listValue, toKeys } from '../agent';
 import { field } from '../field/field';
 import { listbox, optionTooltipSource } from '../listbox/listbox';
 import { renderedKeysChange, virtualProps } from '../listbox/virtual-list';
@@ -607,7 +608,7 @@ export const autocomplete = defineBehavior({
     // Typing, after TextInput took the text (Filtering, Keyboard): every
     // `input` filters and clears the highlight, even when the text is the
     // value already; in popup mode it opens the list on non-blank text.
-    const onInput = (inputEvent: Event) => {
+    const afterTyping = (change: ChangeOptions, isInserting: boolean) => {
       const typed = text();
       filtering.set('on');
       highlight(null, false);
@@ -617,22 +618,34 @@ export const autocomplete = defineBehavior({
         // With no empty part, nothing matching closes the list (Filtering).
         const canShow = !isEmpty || list.api.hasEmpty();
         if (props.isOpen.get()) {
-          if (!canShow) close(changeOf('typing', inputEvent));
+          if (!canShow) close(change);
         } else if (
           props.popupTrigger() !== 'manual' &&
           typed.trim() !== '' &&
           canShow
         ) {
-          open('typing', changeOf('typing', inputEvent));
+          open('typing', change);
         }
       }
-      if (
-        props.shouldHighlightFirstMatch() &&
-        isShown() &&
-        isInsertion((inputEvent as InputEvent).inputType ?? '')
-      ) {
+      if (props.shouldHighlightFirstMatch() && isShown() && isInserting) {
         highlightFirstMatch(true);
       }
+    };
+    const onInput = (inputEvent: Event) => {
+      afterTyping(
+        changeOf('typing', inputEvent),
+        isInsertion((inputEvent as InputEvent).inputType ?? ''),
+      );
+    };
+    /**
+     * Types `typed` as a person does, filtering and opening the list: the
+     * agent bridge's path (agent bridge spec, Runtime changes 3).
+     */
+    const type = (typed: string, change: ChangeOptions): boolean => {
+      if (isDisabled() || isReadOnly()) return false;
+      const isTaken = editing.api.setText(typed, change);
+      afterTyping(changeOf('typing'), true);
+      return isTaken;
     };
 
     /** Drops typed text a controlled value hasn't caught up with. */
@@ -942,6 +955,14 @@ export const autocomplete = defineBehavior({
       open: () => open('button'),
       close: () => close(),
       showAll: () => filtering.set('off'),
+      type,
+      isMultiple: () => props.selectionMode() === 'multiple',
+      /**
+       * Sets the value at once: the agent bridge's path (agent bridge
+       * spec, Runtime changes 3). Refused while disabled or read-only.
+       */
+      choose: (next: readonly string[], change: ChangeOptions): boolean =>
+        isDisabled() || isReadOnly() ? false : value.set(next, change),
     };
   },
   expose({ props, api }) {
@@ -1094,5 +1115,27 @@ export const autocomplete = defineBehavior({
       attrs: { ...item.attrs, hidden: flag(isHidden) },
     };
     return result as PartProps;
+  },
+  // The agent bridge's autocomplete (agent bridge spec, Components): every
+  // option is an item, matching what is typed or not.
+  agent: {
+    kind: 'autocomplete',
+    state: {
+      open: (state) => state.isOpen,
+      value: (state, api) => listValue(state.value, api.isMultiple()),
+    },
+    actions: {
+      setOpen: {
+        args: ['boolean'],
+        run: (api, [isOn]) => (isOn ? api.open() : api.close()),
+      },
+      setValue: {
+        args: ['item'],
+        run: (api, [keys]) => api.choose(toKeys(keys), changeOf('action')),
+      },
+      clear: { run: (api) => api.choose([], changeOf('clear')) },
+    },
+    items: (api) => collectionItems(api.collection()),
+    isClosed: true,
   },
 });

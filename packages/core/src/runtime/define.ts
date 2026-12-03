@@ -20,6 +20,9 @@
  * - `links` / `provides` — links named by a small key rather than a
  *   definition, such as a button's link to its tooltip (Tooltip spec,
  *   Resolved questions 2): `ctx.link()` reads the linked instance.
+ * - `agent` — what the agent bridge lists and runs (agent bridge spec,
+ *   Runtime changes 1). Data only: nothing reads it unless the bridge is
+ *   imported.
  */
 
 import type {
@@ -32,6 +35,7 @@ import type {
   StateName,
 } from './schema';
 import { capitalize, kebabCase, resolveSchema } from './schema';
+import type { AgentSurface } from './agent';
 import type { ChangeDetails, ChangeOptions } from './change';
 import type { Instance } from './instance';
 
@@ -434,6 +438,14 @@ export interface BehaviorConfig<
    * custom element. Everything else `setup()` returns stays internal.
    */
   readonly actions?: readonly (keyof Api & string)[];
+  /**
+   * What the agent bridge lists and runs (agent bridge spec, What a
+   * definition declares): the kind, the state under the protocol's names,
+   * the actions through `api` and the items. Write it after `connect()`:
+   * TypeScript types its callbacks from `setup()` and `expose()` only once
+   * it has read them, in the order they come.
+   */
+  readonly agent?: AgentSurface<State, Api>;
   setup(ctx: SetupContext<Part, P, E>): Api;
   expose(ctx: ViewContext<Part, P, Api>): State;
   connect(ctx: ViewContext<Part, P, Api>): ConnectedParts<Part>;

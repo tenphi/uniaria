@@ -15,8 +15,10 @@ import {
   createHover,
   mergeHandlers,
   partEffect,
+  partElement,
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
+import type { ChangeOptions } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
@@ -80,10 +82,19 @@ export const textInput = defineBehavior({
     const resync = ctx.state(0);
     const writeAgain = () => resync.set(resync.get() + 1);
 
-    const onInput = (event: Event) => {
-      const typed = (event.target as HTMLInputElement).value;
+    /**
+     * Sets the text: the one path for typing and an agent (agent bridge
+     * spec, Runtime changes 3). Typing keeps a controlled value's draft on
+     * screen until the owner answers; a text set at once has no draft, so
+     * the field shows what the owner took. Returns whether the value took.
+     */
+    const setText = (
+      typed: string,
+      change: ChangeOptions,
+      isTyping = false,
+    ): boolean => {
       const isControlled = props.value.isControlled();
-      if (isControlled) {
+      if (isControlled && isTyping) {
         pending.push(typed);
         draft.set(typed);
       }
@@ -92,7 +103,7 @@ export const textInput = defineBehavior({
       // doesn't take goes back through the pending drafts.
       let isCanceled = false;
       const isTaken = props.value.set(typed, {
-        ...changeOf('input', event),
+        ...change,
         cancel: () => {
           isCanceled = true;
         },
@@ -100,7 +111,15 @@ export const textInput = defineBehavior({
       if (isCanceled) {
         drop();
         writeAgain();
-      } else if (!isTaken && !isControlled) writeAgain();
+      } else if (!isTaken && (!isControlled || !isTyping)) writeAgain();
+      return isTaken && !isCanceled;
+    };
+    const onInput = (event: Event) => {
+      setText(
+        (event.target as HTMLInputElement).value,
+        changeOf('input', event),
+        true,
+      );
     };
 
     // Form reset goes back to the default, as a native field does: an
@@ -138,6 +157,9 @@ export const textInput = defineBehavior({
 
     return {
       text,
+      setText,
+      /** Whether its element is a `<textarea>`, which agents see as one. */
+      isTextarea: () => partElement(ctx, 'root')?.localName === 'textarea',
       /**
        * Drops the draft and writes the value back at once: for a composer
        * that refuses an edit (NumberField) or settles the text (Combobox).
@@ -186,5 +208,18 @@ export const textInput = defineBehavior({
       properties: { value: api.isComposing() ? undefined : api.text() },
     };
     return { root };
+  },
+  // On its own, an input (agent bridge spec, Finding components); in a
+  // field, the field's surface lists it.
+  agent: {
+    kind: (_state, api) => (api.isTextarea() ? 'textarea' : 'input'),
+    state: { value: (state) => state.value },
+    actions: {
+      setValue: {
+        args: ['text'],
+        run: (api, [text]) => api.setText(text as string, changeOf('action')),
+      },
+      clear: { run: (api) => api.setText('', changeOf('clear')) },
+    },
   },
 });

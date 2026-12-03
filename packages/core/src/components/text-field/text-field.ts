@@ -217,4 +217,18 @@ export const textField = defineBehavior({
       errorText: withState(parts.errorText),
     };
   },
+  // The agent bridge's input or textarea (agent bridge spec, Components):
+  // its text, set as typing sets it.
+  agent: {
+    kind: (_state, api) => (api.text.api.isTextarea() ? 'textarea' : 'input'),
+    state: { value: (state) => state.value },
+    actions: {
+      setValue: {
+        args: ['text'],
+        run: (api, [text]) =>
+          api.text.api.setText(text as string, changeOf('action')),
+      },
+      clear: { run: (api) => api.text.api.setText('', changeOf('clear')) },
+    },
+  },
 });

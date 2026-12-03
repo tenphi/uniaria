@@ -14,6 +14,7 @@ import {
 } from '../../dom';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
+import { memberItems, toKeys } from '../agent';
 import { formFieldProps, readFormProps } from '../field/binding';
 import { field } from '../field/field';
 import { formLink } from '../form/link';
@@ -177,6 +178,7 @@ export const checkboxGroup = defineBehavior({
       value,
       isSelected: (item: string) => value().includes(item),
       setSelected,
+      setValue,
       adopt,
       /** A checkbox is required while the group is and nothing is selected. */
       isItemRequired: () => props.isRequired() && value().length === 0,
@@ -232,5 +234,19 @@ export const checkboxGroup = defineBehavior({
       error: withState(parts.error),
       errorText: withState(parts.errorText),
     };
+  },
+  // The agent bridge's checkbox group (agent bridge spec, Resolved
+  // questions 3): a list value, with its checkboxes as items.
+  agent: {
+    kind: 'checkbox',
+    state: { value: (state) => state.value },
+    actions: {
+      setValue: {
+        args: ['items'],
+        run: (api, [keys]) => api.setValue(toKeys(keys), changeOf('action')),
+      },
+    },
+    items: (_api, members) => memberItems(members),
+    isClosed: true,
   },
 });

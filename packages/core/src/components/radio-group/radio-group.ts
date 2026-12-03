@@ -16,6 +16,7 @@ import {
 import type { DomPartProps } from '../../dom';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
+import { memberItems } from '../agent';
 import { formFieldProps, readFormProps } from '../field/binding';
 import { field } from '../field/field';
 import { formLink } from '../form/link';
@@ -302,6 +303,7 @@ export const radioGroup = defineBehavior({
       submitAttrs: () => ({ ...labelling.api.submitAttrs(), name: name() }),
       isSelected: (item: string) => value() === item,
       select,
+      setValue,
       adopt,
       register,
       isTabStop,
@@ -369,5 +371,20 @@ export const radioGroup = defineBehavior({
       error: withState(parts.error),
       errorText: withState(parts.errorText),
     };
+  },
+  // The agent bridge's radio group (agent bridge spec, Resolved questions
+  // 3): one entry, with its radios as items.
+  agent: {
+    kind: 'radio',
+    state: { value: (state) => state.value },
+    actions: {
+      setValue: {
+        args: ['item'],
+        run: (api, [key]) =>
+          api.setValue(key === null ? null : String(key), changeOf('action')),
+      },
+    },
+    items: (_api, members) => memberItems(members),
+    isClosed: true,
   },
 });

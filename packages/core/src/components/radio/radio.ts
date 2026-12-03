@@ -316,4 +316,6 @@ export const radio = defineBehavior({
       description: withState(parts.description),
     };
   },
+  // Its group lists it as an item (agent bridge spec, Resolved questions 3).
+  agent: { isShown: () => false },
 });

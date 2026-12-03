@@ -9,7 +9,7 @@
  * modes, required and invalid states and error.
  */
 
-import { isDevelopment, partElement, warn } from '../../dom';
+import { changeOf, isDevelopment, partElement, warn } from '../../dom';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import type { ChangeOptions } from '../../runtime';
 import { checkboxGroup } from '../checkbox-group/checkbox-group';
@@ -174,5 +174,17 @@ export const checkbox = defineBehavior({
       },
       properties: { indeterminate: isIndeterminate },
     });
+  },
+  // The agent bridge's checkbox (agent bridge spec, Components): set through
+  // `select()`, as a person's toggle is.
+  agent: {
+    kind: 'checkbox',
+    state: { checked: (state) => state.isSelected },
+    actions: {
+      setChecked: {
+        args: ['boolean'],
+        run: (api, [isOn]) => api.select(isOn as boolean, changeOf('action')),
+      },
+    },
   },
 });

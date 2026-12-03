@@ -135,4 +135,20 @@ const styles = [
   rolldown: false,
 }));
 
-export default [...adapters, ...elements, ...styles];
+/**
+ * The agent bridge, which a page imports only to hand its components to an
+ * agent (agent bridge spec).
+ * @type {Check[]}
+ */
+const agent = [
+  {
+    name: '@uniaria/core/agent',
+    path: 'packages/core/dist/agent/index.js',
+    import: {
+      'packages/core/dist/agent/index.js':
+        '{ createAgent, registerTools, agentTools }',
+    },
+  },
+];
+
+export default [...adapters, ...elements, ...styles, ...agent];

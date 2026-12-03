@@ -71,6 +71,13 @@ export type {
   StateOf,
   ViewContext,
 } from './define';
+export type {
+  AgentActionSpec,
+  AgentArg,
+  AgentItem,
+  AgentMember,
+  AgentSurface,
+} from './agent';
 export { createChangeDetails, withChangeSource } from './change';
 export type {
   ChangeDetails,

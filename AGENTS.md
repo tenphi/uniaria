@@ -38,7 +38,7 @@ whole file before changing anything; it is the binding summary of the design.
 
 | Package                | Path                | Contents                                                                                                                                                                  | Published |
 | ---------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| `@uniaria/core`        | `packages/core`     | Runtime (`.`), the DOM binder and interactions (`./dom`), collections (`./collections`), the virtualizer (`./virtual`), one subpath per component (`./button`, …)         | Yes       |
+| `@uniaria/core`        | `packages/core`     | Runtime (`.`), DOM binder (`./dom`), collections (`./collections`), virtualizer (`./virtual`), agent bridge (`./agent`), one subpath per component (`./button`, …)        | Yes       |
 | `@uniaria/react`       | `packages/react`    | Generic `useBehavior(definition, props)` and `useBehaviorState(instance, selector)`, `mergeProps`, named hooks per component (`./button`: `useButton`); peer `react` ≥ 18 | Yes       |
 | `@uniaria/vue`         | `packages/vue`      | The same two composables for Vue, called in `setup()`, and named ones per component (`./button`); peer `vue` ≥ 3.5; its own `spec.md`                                     | Yes       |
 | `@uniaria/elements`    | `packages/elements` | Generic `defineElement(definition, options)`; light DOM, `uni-` prefix by default; one registering entry per component that has an element (`./button`)                   | Yes       |
@@ -274,6 +274,13 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
   instance every adapter drives. Node tests use it directly: call part
   handlers from `instance.connect()` and read `attrs` and `getState()`
   without a framework or a DOM.
+- A definition's `agent` field (owner, 2026-12-03, the agent bridge spec,
+  `packages/core/src/agent/spec.md`) tells the agent bridge its kind, its
+  state under UI SDK's names and its actions. It comes after `connect()`,
+  and every action runs through the `api` function a person's input calls:
+  move work a part handler does inline into one (Checkbox's `select()`).
+  The bridge lists every started instance with an element from the page
+  registry the binder keeps (`dom/registry.ts`).
 - Interactions (`createPress`, `createFocus`) live in `dom/` and take the
   `setup()` context. Definitions type part props with `DomPartProps` and read
   part elements with `partElement(ctx, part)`. Development warnings go

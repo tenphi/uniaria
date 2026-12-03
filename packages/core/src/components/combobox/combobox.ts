@@ -26,6 +26,7 @@ import type { DomHandlers, DomPartProps, PositionArea } from '../../dom';
 import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { autocomplete } from '../autocomplete/autocomplete';
+import { collectionItems, toKeys } from '../agent';
 import { formFieldProps, readFormProps } from '../field/binding';
 import { formLink } from '../form/link';
 import type { Name } from '../form/values';
@@ -529,6 +530,18 @@ export const combobox = defineBehavior({
       // As a press on the button opens it (spec, Actions).
       open: () => search.actions.open(),
       close: () => search.actions.close(),
+      /**
+       * Chooses the value at once and shows its text: the agent bridge's
+       * path (agent bridge spec, Runtime changes 3).
+       */
+      choose: (next: readonly string[], change: ChangeOptions): boolean => {
+        if (isDisabled() || isReadOnly()) return false;
+        search.api.revertText();
+        search.actions.showAll();
+        setValue(next, change);
+        setText(settledText(), change);
+        return true;
+      },
     };
   },
   expose({ api }) {
@@ -610,5 +623,33 @@ export const combobox = defineBehavior({
   },
   connectItem({ api }, part, key) {
     return api.search.connectItem(part, key);
+  },
+  // The agent bridge's combobox (agent bridge spec, Components): its query
+  // is typed as a person types it.
+  agent: {
+    kind: 'combobox',
+    state: {
+      open: (state) => state.isOpen,
+      value: (state) => state.value[0] ?? null,
+      query: (state) => state.inputValue,
+    },
+    actions: {
+      setOpen: {
+        args: ['boolean'],
+        run: (api, [isOn]) => (isOn ? api.open() : api.close()),
+      },
+      setValue: {
+        args: ['item'],
+        run: (api, [keys]) => api.choose(toKeys(keys), changeOf('action')),
+      },
+      clear: { run: (api) => api.choose([], changeOf('clear')) },
+      setQuery: {
+        args: ['text'],
+        run: (api, [text]) =>
+          api.search.api.type(text as string, changeOf('action')),
+      },
+    },
+    items: (api) => collectionItems(api.search.api.collection()),
+    isClosed: true,
   },
 });
