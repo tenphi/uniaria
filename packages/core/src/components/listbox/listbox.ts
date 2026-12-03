@@ -34,20 +34,21 @@ import {
 } from '../../collections';
 import type { ListCollection } from '../../collections';
 import {
+  changeOf,
   createFocusWithin,
   createItemPress,
   holdsFocusable,
   isComposing,
   isDevelopment,
   isMac,
-  modalityTrackerFor,
   mergeHandlers,
+  modalityTrackerFor,
   partEffect,
   partElement,
   warn,
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
-import type { PartProps } from '../../runtime';
+import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
 import { field } from '../field/field';
 import type { OptionTooltipSource } from '../tooltip/link';
@@ -409,28 +410,31 @@ export const listbox = defineBehavior({
       if (isDisabled) hoveredKey.set(null);
     });
 
-    const setValue = (next: readonly string[]) => {
+    const setValue = (next: readonly string[], change: ChangeOptions) => {
       if (
         next.length === value().length &&
         next.every((key, index) => key === value()[index])
       ) {
         return;
       }
-      props.value.set(next);
+      props.value.set(next, change);
     };
 
     /** A press, Enter or Space on an option (Selection). */
-    const activate = (key: string) => {
+    const activate = (key: string, change: ChangeOptions) => {
       if (!isEnabled(key) || props.isReadOnly()) return;
       const current = value();
       if (!isMultiple()) {
-        setValue([key]);
+        setValue([key], change);
         anchor = rangeEnd = key;
       } else if (selected().has(key)) {
         // Toggling off leaves the anchor, as in React Aria.
-        setValue(current.filter((each) => each !== key));
+        setValue(
+          current.filter((each) => each !== key),
+          change,
+        );
       } else {
-        setValue([...current, key]);
+        setValue([...current, key], change);
         anchor = rangeEnd = key;
       }
       ctx.emit('action', key);
@@ -441,7 +445,11 @@ export const listbox = defineBehavior({
      * from the same anchor. With no anchor yet, `from` (the option focused
      * before) is the anchor.
      */
-    const extendTo = (target: string, from: string | null) => {
+    const extendTo = (
+      target: string,
+      from: string | null,
+      change: ChangeOptions,
+    ) => {
       if (!isMultiple() || props.isReadOnly() || props.isDisabled()) return;
       const list = collection();
       const start = anchor ?? from ?? target;
@@ -456,19 +464,22 @@ export const listbox = defineBehavior({
       }
       anchor = start;
       rangeEnd = target;
-      setValue(next);
+      setValue(next, change);
     };
 
-    const selectAll = () => {
+    const selectAll = (change: ChangeOptions) => {
       if (props.isReadOnly() || props.isDisabled()) return;
       const current = value();
       const has = new Set(current);
-      setValue([
-        ...current,
-        ...collection()
-          .enabledKeys()
-          .filter((key) => !has.has(key)),
-      ]);
+      setValue(
+        [
+          ...current,
+          ...collection()
+            .enabledKeys()
+            .filter((key) => !has.has(key)),
+        ],
+        change,
+      );
     };
 
     /**
@@ -605,7 +616,7 @@ export const listbox = defineBehavior({
       const go = (target: string | null) => {
         keyEvent.preventDefault();
         if (target === null) return;
-        if (isRange) extendTo(target, key);
+        if (isRange) extendTo(target, key, changeOf('navigation', keyEvent));
         moveTo(target);
       };
 
@@ -623,7 +634,9 @@ export const listbox = defineBehavior({
           keyEvent.preventDefault();
           if (target === null) return;
           // Only Ctrl+Shift (Cmd+Shift) extends; Shift alone moves.
-          if (isRange && isMod) extendTo(target, key);
+          if (isRange && isMod) {
+            extendTo(target, key, changeOf('navigation', keyEvent));
+          }
           moveTo(target);
           return;
         }
@@ -634,7 +647,7 @@ export const listbox = defineBehavior({
         case 'Enter':
           if (!isPlain) return;
           keyEvent.preventDefault();
-          if (!keyEvent.repeat) activate(key);
+          if (!keyEvent.repeat) activate(key, changeOf('option', keyEvent));
           return;
         case ' ':
           if (typeahead.isSearching(keyEvent.timeStamp)) break;
@@ -642,15 +655,15 @@ export const listbox = defineBehavior({
           keyEvent.preventDefault();
           if (keyEvent.repeat) return;
           if (isRange) {
-            extendTo(key, key);
+            extendTo(key, key, changeOf('option', keyEvent));
             if (!props.isReadOnly()) ctx.emit('action', key);
-          } else activate(key);
+          } else activate(key, changeOf('option', keyEvent));
           return;
         case 'a':
         case 'A':
           if (isMod && !keyEvent.altKey && !keyEvent.shiftKey && isMultiple()) {
             keyEvent.preventDefault();
-            selectAll();
+            selectAll(changeOf('navigation', keyEvent));
             return;
           }
           break;
@@ -694,11 +707,11 @@ export const listbox = defineBehavior({
       shouldPreventFocusOnPress: isVirtual,
       onPress(key, pressEvent) {
         if (pressEvent.shiftKey && isMultiple()) {
-          extendTo(key, focusBeforePress);
+          extendTo(key, focusBeforePress, changeOf('option', pressEvent));
           if (!props.isReadOnly()) ctx.emit('action', key);
           return;
         }
-        activate(key);
+        activate(key, changeOf('option', pressEvent));
       },
     });
     follow(press.pressedKey);

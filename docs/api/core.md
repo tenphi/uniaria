@@ -244,8 +244,8 @@ and the few members the definition lists as [actions](#actions). Everything
 
 ### Bindables in setup
 
-A bindable reads as `{ get(), set(value), isControlled(), reset(options?),
-getDefault(), bind(source) }`.
+A bindable reads as `{ get(), set(value, change?), isControlled(),
+reset(options?), getDefault(), bind(source) }`.
 
 - **Uncontrolled**, `set()` commits the value, notifies, and calls the
   consumer's change callback.
@@ -253,6 +253,19 @@ getDefault(), bind(source) }`.
   the consumer passes a new one. Never assume a requested change took effect:
   read `get()` again.
 - `set()` with the current value does nothing.
+- **The change's details.** `set(value, change)` takes what asked for it:
+  `changeOf(reason, event?, element?)` from `@uniaria/core/dom` gives the
+  reason, the DOM event and the source worked out from it (see
+  [State](../guide/state.md#why-a-value-changed)). A composed definition's
+  callback gets details: pass them on, `set(value, details)`, and cancelling
+  the outer change cancels them. Without `change`, the reason is `action`
+  and the source `programmatic`.
+- **`set()` returns whether the value took**: `false` when the consumer
+  cancelled it, or when it is controlled and only requested. Put back what
+  the browser already changed on an element when it didn't take, as
+  Checkbox does with its input's `checked`.
+- `withChangeSource(source, run)` makes every change `run` sets off report
+  `source`; the agent bridge runs its steps with `agent`.
 - **Bound**, `bind(() => source | null)` reads and writes the value through
   the `{ get(), set(value) }` the function returns, read on every access:
   the value is controlled, `set()` writes the source and then calls the
@@ -265,8 +278,12 @@ getDefault(), bind(source) }`.
 setup(ctx) {
   const { isOpen } = ctx.props;
   return {
-    open: () => isOpen.set(true),
-    close: () => isOpen.set(false),
+    open: (event?: Event) => {
+      isOpen.set(true, changeOf('trigger', event));
+    },
+    close: () => {
+      isOpen.set(false);
+    },
   };
 },
 ```
@@ -633,7 +650,7 @@ it('opens uncontrolled and reports the change', () => {
   expect(instance.connect().trigger.attrs['aria-controls']).toBe(
     'shipping-panel',
   );
-  expect(onExpandedChange).toHaveBeenCalledWith(true);
+  expect(onExpandedChange).toHaveBeenCalledWith(true, expect.anything());
 });
 ```
 
@@ -650,6 +667,9 @@ browser. See [Testing](./testing.md).
 | `ActionsOf<D>`                                  | The public [actions](#actions): the members of `ApiOf<D>` listed in `actions`.                             |
 | `PartOf<D>`, `ItemPartOf<D>`                    | The part and item-part names.                                                                              |
 | `Instance<D>`                                   | A running component. See [Instance](#instance).                                                            |
+| `ChangeDetails`                                 | A change callback's second argument: `reason`, `source`, `event`, `cancel()`, `isCanceled`.                |
+| `ChangeReason`, `ChangeSource`                  | The [reasons and sources](../guide/state.md#why-a-value-changed) a change reports.                         |
+| `ChangeOptions`                                 | What `Bindable.set()` takes: from `changeOf()`, or a composed definition's details passed on.              |
 | `Definition`, `AnyDefinition`                   | A definition; `AnyDefinition` for code generic over definitions.                                           |
 | `PartProps`                                     | Framework-neutral part props.                                                                              |
 | `SetupContext`, `ViewContext`                   | What `setup()` and `expose()` or `connect()` receive.                                                      |

@@ -16,6 +16,7 @@ import { createListCollection } from '../../collections';
 import type { ListCollection } from '../../collections';
 import {
   announce,
+  changeOf,
   clearAnnouncer,
   createFocusWithin,
   isComposing,
@@ -27,7 +28,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomHandlers, DomPartProps } from '../../dom';
-import type { PartProps } from '../../runtime';
+import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
 import { NO_ITEM_PARTS, button } from '../button/button';
 import { field } from '../field/field';
@@ -338,7 +339,8 @@ export const autocomplete = defineBehavior({
       textInput,
       () => ({
         value: inputValue.get(),
-        onValueChange: (typed: string) => inputValue.set(typed),
+        onValueChange: (typed: string, details: ChangeDetails) =>
+          inputValue.set(typed, details),
         get isDisabled() {
           return isDisabled();
         },
@@ -414,7 +416,8 @@ export const autocomplete = defineBehavior({
         getChildren: shownChildren,
         disabledKeys: props.disabledKeys(),
         value: value.get(),
-        onValueChange: (next: readonly string[]) => value.set(next),
+        onValueChange: (next: readonly string[], details: ChangeDetails) =>
+          value.set(next, details),
         selectionMode: props.selectionMode(),
         get isDisabled() {
           return isDisabled();
@@ -532,7 +535,7 @@ export const autocomplete = defineBehavior({
     );
 
     let opening: Opening = 'typing';
-    const open = (how: Opening) => {
+    const open = (how: Opening, change?: ChangeOptions) => {
       if (!isPopup() || isDisabled() || props.isOpen.get()) return;
       // Opened again after typing that matches nothing, the list shows
       // every option (Filtering).
@@ -540,10 +543,10 @@ export const autocomplete = defineBehavior({
         filtering.set('off');
       }
       opening = how;
-      props.isOpen.set(true);
+      props.isOpen.set(true, change);
     };
-    const close = () => {
-      if (isPopup() && props.isOpen.get()) props.isOpen.set(false);
+    const close = (change?: ChangeOptions) => {
+      if (isPopup() && props.isOpen.get()) props.isOpen.set(false, change);
     };
 
     // Watchers run in the order they're composed: a composer that composes
@@ -614,13 +617,13 @@ export const autocomplete = defineBehavior({
         // With no empty part, nothing matching closes the list (Filtering).
         const canShow = !isEmpty || list.api.hasEmpty();
         if (props.isOpen.get()) {
-          if (!canShow) close();
+          if (!canShow) close(changeOf('typing', inputEvent));
         } else if (
           props.popupTrigger() !== 'manual' &&
           typed.trim() !== '' &&
           canShow
         ) {
-          open('typing');
+          open('typing', changeOf('typing', inputEvent));
         }
       }
       if (
@@ -650,14 +653,14 @@ export const autocomplete = defineBehavior({
             // nothing opens or closes, and the caret moves.
             if (!isPopup() || isDown === isNowShown) return;
             keyEvent.preventDefault();
-            if (isDown) open('alt');
-            else close();
+            if (isDown) open('alt', changeOf('trigger', keyEvent));
+            else close(changeOf('trigger', keyEvent));
             return;
           }
           if (keyEvent.shiftKey) return;
           keyEvent.preventDefault();
           if (!isNowShown) {
-            open(isDown ? 'first' : 'last');
+            open(isDown ? 'first' : 'last', changeOf('trigger', keyEvent));
             return;
           }
           const wrap = props.shouldFocusWrap();
@@ -692,7 +695,9 @@ export const autocomplete = defineBehavior({
           if (keyEvent.altKey) return;
           if (current !== null) {
             keyEvent.preventDefault();
-            if (!keyEvent.repeat) list.api.activate(current);
+            if (!keyEvent.repeat) {
+              list.api.activate(current, changeOf('option', keyEvent));
+            }
           }
           // With nothing highlighted, the composer's, or a form submits.
           return;
@@ -702,7 +707,7 @@ export const autocomplete = defineBehavior({
             // Closed, the composer's (Combobox reverts the text).
             if (!isNowShown) return;
             keyEvent.preventDefault();
-            close();
+            close(changeOf('escape', keyEvent));
             return;
           }
           // Inline: the text clears, then Escape is the page's, so a dialog
@@ -710,7 +715,7 @@ export const autocomplete = defineBehavior({
           if (text() === '' || isReadOnly()) return;
           keyEvent.preventDefault();
           revertText();
-          inputValue.set('');
+          inputValue.set('', changeOf('clear', keyEvent));
           highlight(null, false);
           return;
       }
@@ -729,17 +734,20 @@ export const autocomplete = defineBehavior({
       }
     };
 
-    const onInputFocus = () => {
+    const onInputFocus = (focusEvent: FocusEvent) => {
       if (!isPopup() || isFocusingFromPress) return;
-      if (props.popupTrigger() === 'focus') open('focus');
+      if (props.popupTrigger() === 'focus') {
+        open('focus', changeOf('focus', focusEvent));
+      }
     };
 
     // The button never takes focus. A mouse or pen toggles on press start,
     // below; touch and screen readers on release (Pointer and touch).
-    const toggle = (how: Opening) => {
+    const toggle = (how: Opening, event: unknown) => {
       focusInput();
-      if (props.isOpen.get()) close();
-      else open(how);
+      const change = changeOf('trigger', event);
+      if (props.isOpen.get()) close(change);
+      else open(how, change);
     };
     const trigger = ctx.use(
       button,
@@ -750,8 +758,10 @@ export const autocomplete = defineBehavior({
         shouldPreventFocusOnPress: true,
         shouldExcludeFromTabOrder: true,
         onPress: (pressEvent: { pointerType: string }) => {
-          if (pressEvent.pointerType === 'touch') toggle('button');
-          else if (pressEvent.pointerType === 'virtual') toggle('virtual');
+          if (pressEvent.pointerType === 'touch') toggle('button', pressEvent);
+          else if (pressEvent.pointerType === 'virtual') {
+            toggle('virtual', pressEvent);
+          }
         },
       }),
       { parts: { root: 'button', ...NO_ITEM_PARTS } },
@@ -761,7 +771,7 @@ export const autocomplete = defineBehavior({
         return;
       }
       if (isDisabled()) return;
-      toggle('button');
+      toggle('button', pointerEvent);
     };
 
     /**
@@ -830,7 +840,7 @@ export const autocomplete = defineBehavior({
       if (isFocusWithin) return;
       const input = inputElement();
       if (input && input.ownerDocument.activeElement === input) return;
-      if (isPopup()) close();
+      if (isPopup()) close(changeOf('blur', undefined, inputElement()));
       else highlight(null, false);
     });
 
@@ -847,7 +857,10 @@ export const autocomplete = defineBehavior({
         if (resetEvent.defaultPrevented) return;
         ctx.batch(() => {
           filtering.set('auto');
-          inputValue.reset({ fallback: initial });
+          inputValue.reset({
+            fallback: initial,
+            change: changeOf('reset', resetEvent),
+          });
         });
       };
       form.addEventListener('reset', onReset);
@@ -927,7 +940,7 @@ export const autocomplete = defineBehavior({
       onButtonPointerDown,
       // As a press on the button opens it (Actions).
       open: () => open('button'),
-      close,
+      close: () => close(),
       showAll: () => filtering.set('off'),
     };
   },

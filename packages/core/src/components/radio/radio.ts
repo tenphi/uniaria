@@ -159,7 +159,7 @@ export const radio = defineBehavior({
       const input = inputEvent.target as HTMLInputElement;
       const value = props.value();
       if (input !== partElement(ctx, 'input') || value === undefined) return;
-      if (input.checked) group()?.api.select(value, input);
+      if (input.checked) group()?.api.select(value, input, inputEvent);
     };
 
     // Read-only and a focusable disabled radio: the browser restores the

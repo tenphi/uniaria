@@ -1,0 +1,167 @@
+# Change details spec
+
+Status: approved by @tenphi on 2026-12-03 (blanket approval for issues #86
+to #92)
+
+## Summary
+
+A change callback receives only the new value today:
+`onSelectedChange(isSelected)`, `onOpenChange(isOpen)`. An app can't tell
+why the value changed (Escape, a press outside, the trigger, a form reset),
+who changed it (a keyboard, a pointer, a screen reader, code or an agent),
+and it can veto a change only by making the value controlled. The pieces
+exist in separate places: press events carry `pointerType`, Popover's and
+Dialog's `dismiss` events carry a `reason`, and the modality tracker knows
+`keyboard`, `pointer` and `virtual`.
+
+Every bindable's change callback gets a second argument, the change's
+details, as UI SDK's do (`references/ui-sdk/packages/core/src/foundation/kernel/details.ts`):
+
+```ts
+onOpenChange?: (isOpen: boolean, details: ChangeDetails) => void;
+```
+
+It is additive: a callback that takes one argument keeps working. It also
+gives the agent bridge (`../agent/spec.md`, Change source) the source
+`agent`. Tracked in #86.
+
+## API
+
+```ts
+interface ChangeDetails {
+  /** What asked for the change (Reasons). */
+  readonly reason: ChangeReason;
+  /** The DOM event behind it, when there is one. */
+  readonly event?: unknown;
+  /** Who asked (Sources). */
+  readonly source: ChangeSource;
+  /** Vetoes the change (Cancelling). */
+  cancel(): void;
+  readonly isCanceled: boolean;
+}
+
+type ChangeSource =
+  'keyboard' | 'mouse' | 'touch' | 'pen' | 'virtual' | 'programmatic' | 'agent';
+```
+
+`event` is `unknown` because the core runtime has no DOM types; it is the
+native event (React's and Vue's adapters pass native events already). An
+app narrows it: `details.event instanceof KeyboardEvent`.
+
+Booleans read as predicates (`isCanceled`), as everywhere in UniAria.
+
+## Reasons
+
+One vocabulary for every component. The overlays' reasons are the ones
+their `dismiss` events already report.
+
+| Reason       | What asked for the change                                                 |
+| ------------ | ------------------------------------------------------------------------- |
+| `press`      | The control itself: a checkbox, switch, radio or toggle button toggled.   |
+| `input`      | Text typed, pasted or deleted in an input.                                |
+| `option`     | An option chosen: pressed, or Enter or Space on it.                       |
+| `navigation` | The keyboard moved the selection (a radio group's arrows).                |
+| `step`       | A step up or down: a stepper, an arrow key, Page Up or Down, Home or End. |
+| `commit`     | Typed text taken as the value: a number field's on blur or Enter.         |
+| `clear`      | Cleared: Escape in a combobox's input, or a clear button.                 |
+| `trigger`    | The trigger opened or closed an overlay.                                  |
+| `hover`      | A tooltip opened or closed with the pointer.                              |
+| `focus`      | A tooltip opened or closed with focus.                                    |
+| `escape`     | Escape closed it.                                                         |
+| `outside`    | A press outside closed it.                                                |
+| `blur`       | Focus left it.                                                            |
+| `scroll`     | Its anchor scrolled out of view.                                          |
+| `close`      | A close part, or a dialog's `method="dialog"` form.                       |
+| `parent`     | The overlay it was opened from closed.                                    |
+| `browser`    | The browser closed it (a light-dismiss UniAria didn't start).             |
+| `typing`     | Typing in a combobox or autocomplete opened its list.                     |
+| `reset`      | A form reset.                                                             |
+| `action`     | A public action: `open()`, `close()`, `setValue()`.                       |
+
+Each component's page lists the reasons its callbacks report.
+
+## Sources
+
+The runtime never takes a source from the consumer. It is, in order:
+
+1. `agent` while the agent bridge runs a step (`withChangeSource('agent',
+run)` around it): every change the step sets off, nested ones included.
+2. From the event: a `KeyboardEvent` is `keyboard`; a pointer or mouse event
+   is its `pointerType` (`mouse`, `touch`, `pen`); a click with no pointer
+   behind it is `virtual`, the click a screen reader sends (`isVirtualClick`).
+   A press reports its press event's `pointerType`.
+3. Without an event, or for an `input`, `change` or `focus` event, the
+   modality tracker's last input: `keyboard`, `virtual`, or for a pointer
+   `mouse` (`touch` while the tracker sees the mouse events iOS emulates
+   after a tap).
+4. `programmatic` for an action, a reset by code and a form's write.
+
+`virtual` is for analytics and focus decisions: components never behave
+differently for it.
+
+## Cancelling
+
+- `cancel()` vetoes an **uncontrolled** change: the value goes back before
+  the store flushes, so no state attribute changes and nothing renders.
+  Where the browser changed the element first (a checkbox's `checked`, a
+  radio's, an input's `value`), the element goes back after the event, as
+  it already does when a controlled owner refuses a change.
+- A **controlled** value changes only when its owner passes it back, so a
+  change callback is already a request. `cancel()` records it
+  (`isCanceled`) and changes nothing more.
+- A value **bound to a form** belongs to the form: the form has its value,
+  and cancelling it is the form's (Form spec). `cancel()` records it.
+- A **composed** definition's change reaches the composer's callback with
+  the same reason, event and source, and cancelling the composer's change
+  cancels the composed one.
+- Listeners see the new value, as before: the change commits, the callback
+  runs, and a cancelled change goes back inside the same batch.
+
+## Components
+
+| Component                       | Value           | Reasons                                                                                       |
+| ------------------------------- | --------------- | --------------------------------------------------------------------------------------------- |
+| Checkbox, Switch, CheckboxGroup | selected, value | `press`, `reset`                                                                              |
+| ToggleButton                    | `isSelected`    | `press`                                                                                       |
+| RadioGroup                      | `value`         | `press`, `navigation` (arrow keys), `reset`                                                   |
+| TextInput, TextField            | `value`         | `input`, `reset`                                                                              |
+| NumberField                     | `value`         | `step`, `commit` (typed text on blur, Enter or paste), `reset`                                |
+| Listbox                         | `value`         | `option`, `navigation` (Shift+arrows, Ctrl+A), `reset`                                        |
+| Select                          | `value`         | `option`, `navigation` (arrows and typing on the closed trigger), `input` (autofill), `reset` |
+| Combobox, Autocomplete          | `value`         | `option`, `blur`, `reset`                                                                     |
+| Combobox, Autocomplete          | `inputValue`    | `input`, `option`, `clear`, `blur`, `reset`                                                   |
+| Select, Combobox, Autocomplete  | `isOpen`        | `trigger`, `typing`, `focus`, `escape`, `outside`, `blur`, `option`, `reset`, `action`        |
+| Popover, Dialog                 | `isOpen`        | `trigger`, `escape`, `outside`, `blur`, `scroll`, `close`, `parent`, `browser`, `action`      |
+| Tooltip                         | `isOpen`        | `hover`, `focus`, `trigger`, `escape`, `action`                                               |
+| Field                           | `value`         | `input`, `action`                                                                             |
+
+## Runtime changes
+
+1. `Bindable.set(value, change?)` takes the change's `reason`, `event` and,
+   from a composed definition, its details; it returns whether the value is
+   now the one asked for (`false` when cancelled, controlled or refused).
+   Without `change`, the reason is `action` and the source `programmatic`.
+2. `Bindable.reset(options)` reports the reason `reset`, with the reset
+   event's source when `options.event` is given.
+3. `withChangeSource(source, run)` in the runtime: the bridge's `agent`.
+4. `ChangeDetails`, `ChangeReason`, `ChangeSource` and `ChangeOptions` are
+   exported from `@uniaria/core`; `changeOf(reason, event?, element?)` from
+   `@uniaria/core/dom` builds the options with the source.
+5. Custom elements: a change event (`openchange`, `selectedchange`,
+   `valuechange`) is cancelable and carries `reason` and `source` as
+   properties; `detail` is still the value. `preventDefault()` cancels.
+
+## Testing
+
+- Node: the runtime's details, cancel and composition rules on
+  `createInstance()`.
+- Browser, every engine: each component's reasons and sources with real
+  input, cancelling an uncontrolled change (state, attributes, the native
+  element put back), and the custom elements' cancelable events.
+
+## Not included
+
+- Details on events that aren't changes (`press`, `focusChange`,
+  `dismiss`), which have details of their own.
+- A typed reason union per callback. `ChangeReason` is the whole
+  vocabulary; each page lists its component's.

@@ -6,8 +6,13 @@
  * read-only modes, and its required and invalid states and error.
  */
 
-import { createFocusWithin, partEffect, partElement } from '../../dom';
-import type { PartProps } from '../../runtime';
+import {
+  changeOf,
+  createFocusWithin,
+  partEffect,
+  partElement,
+} from '../../dom';
+import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { formFieldProps, readFormProps } from '../field/binding';
 import { field } from '../field/field';
@@ -98,19 +103,24 @@ export const checkboxGroup = defineBehavior({
         ? adopted.get()
         : current;
     };
-    const setValue = (next: readonly string[]) => {
+    const setValue = (next: readonly string[], change?: ChangeOptions) => {
       isPristine = false;
-      props.value.set(next);
+      return props.value.set(next, change);
     };
 
     // A newly selected value goes last, as in React Aria.
-    const setSelected = (item: string, isSelected: boolean) => {
+    const setSelected = (
+      item: string,
+      isSelected: boolean,
+      change?: ChangeOptions,
+    ) => {
       const current = value();
       if (current.includes(item) === isSelected) return;
       setValue(
         isSelected
           ? [...current, item]
           : current.filter((selected) => selected !== item),
+        change,
       );
     };
 
@@ -144,6 +154,7 @@ export const checkboxGroup = defineBehavior({
           // Before the report, so its listeners read the adopted values.
           if (!props.value.isControlled()) isPristine = true;
           props.value.reset({
+            change: changeOf('reset', resetEvent),
             fallback: initial,
             isEqual: isSame,
             readDefault: (raw) =>

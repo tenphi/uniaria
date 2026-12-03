@@ -8,9 +8,9 @@
  * the editing.
  */
 
-import { partEffect, partElement } from '../../dom';
+import { changeOf, partEffect, partElement } from '../../dom';
 import type { DomPartProps } from '../../dom';
-import type { PartProps } from '../../runtime';
+import type { ChangeDetails, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { formFieldProps, readFormProps } from '../field/binding';
 import { field } from '../field/field';
@@ -104,7 +104,8 @@ export const textField = defineBehavior({
       textInput,
       () => ({
         value: props.value.get(),
-        onValueChange: (value: string) => props.value.set(value),
+        onValueChange: (value: string, details: ChangeDetails) =>
+          props.value.set(value, details),
         // The field's own, or its form's.
         isDisabled: labelling.api.isDisabled(),
         isReadOnly: labelling.api.isReadOnly(),
@@ -138,7 +139,10 @@ export const textField = defineBehavior({
       if (!form) return;
       const onReset = (event: Event) => {
         if (event.defaultPrevented) return;
-        props.value.reset({ fallback: initial });
+        props.value.reset({
+          fallback: initial,
+          change: changeOf('reset', event),
+        });
       };
       form.addEventListener('reset', onReset);
       return () => form.removeEventListener('reset', onReset);

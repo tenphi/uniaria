@@ -19,6 +19,7 @@
 
 import { createTypeahead, findByText } from '../../collections';
 import {
+  changeOf,
   createFocusWithin,
   focusableWalker,
   isComposing,
@@ -31,7 +32,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomHandlers, DomPartProps, PositionArea } from '../../dom';
-import type { PartProps } from '../../runtime';
+import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { NO_ITEM_PARTS, button } from '../button/button';
 import { formFieldProps, readFormProps } from '../field/binding';
@@ -215,7 +216,8 @@ export const select = defineBehavior({
         getChildren: props.getChildren(),
         disabledKeys: props.disabledKeys(),
         value: value.get(),
-        onValueChange: (next: readonly string[]) => setValue(next),
+        onValueChange: (next: readonly string[], details: ChangeDetails) =>
+          setValue(next, details),
         selectionMode: props.selectionMode(),
         get isDisabled() {
           return isDisabled();
@@ -237,7 +239,9 @@ export const select = defineBehavior({
         }) => ctx.emit('renderedKeysChange', detail),
         // Choosing an option closes the list in single mode (Selection).
         onAction: () => {
-          if (!isMultiple()) close();
+          if (!isMultiple()) {
+            close(changeOf('option', undefined, partElement(ctx, 'list')));
+          }
         },
       }),
       { parts: { root: null, label: null, description: null, error: null } },
@@ -257,14 +261,16 @@ export const select = defineBehavior({
       return edge === 'last' ? options.last() : options.first();
     };
 
-    const open = (edge: 'first' | 'last') => {
+    const open = (edge: 'first' | 'last', change?: ChangeOptions) => {
       if (isDisabled()) return;
       openEdge = edge;
-      isOpen.set(true);
+      isOpen.set(true, change);
       // A consumer that keeps it closed leaves nothing for a later open.
       if (!isOpen.get()) openEdge = 'first';
     };
-    const close = () => isOpen.set(false);
+    const close = (change?: ChangeOptions) => {
+      isOpen.set(false, change);
+    };
 
     // Before Popover's, so they run first in a flush: the list's tab stop is
     // set before Popover focuses the list on open, and focus is back on the
@@ -291,7 +297,8 @@ export const select = defineBehavior({
       popover,
       () => ({
         isOpen: isOpen.get(),
-        onOpenChange: (next: boolean) => isOpen.set(next),
+        onOpenChange: (next: boolean, details: ChangeDetails) =>
+          isOpen.set(next, details),
         get isDisabled() {
           return isDisabled();
         },
@@ -344,8 +351,9 @@ export const select = defineBehavior({
             return;
           }
           focusTrigger();
-          if (isOpen.get()) close();
-          else open('first');
+          const change = changeOf('trigger', pressEvent);
+          if (isOpen.get()) close(change);
+          else open('first', change);
         },
       }),
       {
@@ -387,18 +395,23 @@ export const select = defineBehavior({
     // The closed trigger (Keyboard): typing and ArrowLeft and ArrowRight
     // select without opening, in single mode.
     const typeahead = createTypeahead();
-    const choose = (key: string | null) => {
+    const choose = (key: string | null, keyEvent: KeyboardEvent) => {
       if (key === null || isReadOnly()) return;
-      if (!isSameKeys([key], value.get())) setValue([key]);
+      if (!isSameKeys([key], value.get())) {
+        setValue([key], changeOf('navigation', keyEvent));
+      }
     };
-    const step = (direction: 1 | -1) => {
+    const step = (direction: 1 | -1, keyEvent: KeyboardEvent) => {
       const options = collection();
       const current = value.get()[0];
       if (current === undefined || !options.get(current)) {
-        choose(options.first());
+        choose(options.first(), keyEvent);
         return;
       }
-      choose(direction > 0 ? options.next(current) : options.previous(current));
+      choose(
+        direction > 0 ? options.next(current) : options.previous(current),
+        keyEvent,
+      );
     };
 
     const onTriggerKeyDown = (keyEvent: KeyboardEvent) => {
@@ -414,7 +427,7 @@ export const select = defineBehavior({
       if (isOpening) {
         if (keyEvent.altKey) return;
         keyEvent.preventDefault();
-        if (!keyEvent.repeat) open('first');
+        if (!keyEvent.repeat) open('first', changeOf('trigger', keyEvent));
         return;
       }
       switch (keyEvent.key) {
@@ -423,7 +436,10 @@ export const select = defineBehavior({
           if (keyEvent.shiftKey) return;
           keyEvent.preventDefault();
           if (!keyEvent.repeat) {
-            open(keyEvent.key === 'ArrowUp' ? 'last' : 'first');
+            open(
+              keyEvent.key === 'ArrowUp' ? 'last' : 'first',
+              changeOf('trigger', keyEvent),
+            );
           }
           return;
         case 'ArrowLeft':
@@ -431,7 +447,7 @@ export const select = defineBehavior({
           if (!isSingle || isReadOnly()) return;
           if (keyEvent.shiftKey || keyEvent.altKey) return;
           keyEvent.preventDefault();
-          step(keyEvent.key === 'ArrowRight' ? 1 : -1);
+          step(keyEvent.key === 'ArrowRight' ? 1 : -1, keyEvent);
           return;
       }
       if (!isSingle || isReadOnly()) return;
@@ -447,7 +463,7 @@ export const select = defineBehavior({
       });
       if (!result.isHandled) return;
       keyEvent.preventDefault();
-      choose(result.key);
+      choose(result.key, keyEvent);
     };
 
     // Press, drag and release (Pointer and touch): where the mouse or pen
@@ -465,7 +481,7 @@ export const select = defineBehavior({
       // doesn't focus the trigger, or its mousedown would take focus back.
       focusTrigger();
       if (isOpen.get()) {
-        close();
+        close(changeOf('trigger', pointerEvent));
         return;
       }
       endDrag?.();
@@ -487,7 +503,7 @@ export const select = defineBehavior({
         document.removeEventListener('pointerup', onEnd);
         document.removeEventListener('pointercancel', onEnd);
       };
-      open('first');
+      open('first', changeOf('trigger', pointerEvent));
     };
     ctx.effect(() => () => endDrag?.());
 
@@ -499,7 +515,9 @@ export const select = defineBehavior({
         pointerEvent.clientX - from.x,
         pointerEvent.clientY - from.y,
       );
-      if (distance >= DRAG_DISTANCE) list.api.activate(key);
+      if (distance >= DRAG_DISTANCE) {
+        list.api.activate(key, changeOf('option', pointerEvent));
+      }
     };
 
     /**
@@ -513,7 +531,7 @@ export const select = defineBehavior({
       const popup = partElement(ctx, 'popover');
       if (!element || !popup || !isOpen.get()) return;
       keyEvent.preventDefault();
-      close();
+      close(changeOf('blur', keyEvent));
       const walker = focusableWalker(element.ownerDocument.body, {
         isTabbable: true,
         accept: (candidate) => !popup.contains(candidate),
@@ -638,11 +656,15 @@ export const select = defineBehavior({
      * has the new value. A controlled value the consumer didn't take goes
      * back.
      */
-    const setValue = (next: readonly string[]) => {
+    const setValue = (next: readonly string[], change?: ChangeOptions) => {
       const element = hiddenSelect();
       if (element) syncHiddenSelect(element, next);
-      value.set(next);
-      if (element && value.isControlled()) syncHiddenSelect(element);
+      // A controlled value the consumer didn't take, or a cancelled one,
+      // goes back in the hidden select.
+      const isTaken = value.set(next, change);
+      if (element && (!isTaken || value.isControlled())) {
+        syncHiddenSelect(element);
+      }
     };
     const hiddenSnapshot = ctx.memo(
       () => [collection(), value.get(), props.selectionMode()] as const,
@@ -661,14 +683,16 @@ export const select = defineBehavior({
         style.setProperty(name, setting);
       }
       // Browser autofill.
-      const onChange = () =>
+      const onChange = (changeEvent: Event) =>
         ctx.batch(() => {
           const keys = Array.from(
             element.selectedOptions,
             (option) => option.value,
           ).filter(Boolean);
           const next = isMultiple() ? keys : keys.slice(0, 1);
-          if (!isSameKeys(next, value.get())) setValue(next);
+          if (!isSameKeys(next, value.get())) {
+            setValue(next, changeOf('input', changeEvent));
+          }
           syncHiddenSelect(element);
         });
       // The browser focuses the first invalid control it reports (a submit,
@@ -698,6 +722,7 @@ export const select = defineBehavior({
         if (resetEvent.defaultPrevented || initial === undefined) return;
         ctx.batch(() => {
           value.reset({
+            change: changeOf('reset', resetEvent),
             fallback: initial,
             isEqual: isSameKeys,
             beforeReport: (next) => syncHiddenSelect(element, next),
@@ -767,7 +792,7 @@ export const select = defineBehavior({
       onLabelClick,
       // As Enter on the trigger opens it (spec, Actions).
       open: () => open('first'),
-      close,
+      close: () => close(),
     };
   },
   expose({ props, api }) {

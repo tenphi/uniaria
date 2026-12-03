@@ -65,6 +65,12 @@ export interface ModalityTracker {
    */
   isRestingMove(event: PointerEvent): boolean;
   /**
+   * The `timeStamp` of the last `keydown` or `keyup`, any key: a click a
+   * key set off (Space on a checkbox) comes right after it, so it isn't
+   * taken for a screen reader's (change details spec, Sources).
+   */
+  lastKeyTime(): number;
+  /**
    * Called on keyboard input, pointer down, focus with no input before it,
    * and `set()`. Pointer moves change the modality without notifying, so a
    * visible focus ring stays until the next press.
@@ -146,6 +152,7 @@ function createTracker(view: Window): ModalityTracker {
   // The window lost focus; the browser restores focus when it comes back.
   let hasBlurredWindow = false;
   let lastTouchUp = -Infinity;
+  let lastKey = -Infinity;
   // Where the last pointer move put the pointer (numbers only, so no removed
   // element stays referenced), and the moves that didn't move it.
   let lastMove = '';
@@ -171,6 +178,7 @@ function createTracker(view: Window): ModalityTracker {
 
   const onKey = (event: KeyboardEvent) => {
     hasInputBeforeFocus = true;
+    lastKey = event.timeStamp;
     if (isNavigationKey(event)) notify('keyboard', event);
   };
 
@@ -272,6 +280,7 @@ function createTracker(view: Window): ModalityTracker {
     isEmulatingMouse: () =>
       view.performance.now() - lastTouchUp < EMULATED_MOUSE_WINDOW,
     isRestingMove: (event) => restingMoves.has(event),
+    lastKeyTime: () => lastKey,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

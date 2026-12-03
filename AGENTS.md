@@ -312,6 +312,13 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
   the change callback, and `reset()` does nothing. Field binds a field's
   value to its form this way: the form holds it under the field's `name`.
 - The core reads props only through getters and never keeps a copy.
+- Every change reports its details (owner, 2026-12-03, the change details
+  spec, `packages/core/src/components/change-details.md`): a definition
+  passes `changeOf(reason, event)` to `Bindable.set()`, and a composed
+  definition's callback passes its details on. `set()` returns whether the
+  value took; where the browser changed an element first, put it back when
+  it didn't, as for a refused controlled change. Public actions stay
+  parameterless and report `action`.
 
 ### Composition between instances
 

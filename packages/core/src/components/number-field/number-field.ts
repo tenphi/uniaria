@@ -30,6 +30,7 @@ import { NumberFormatter, NumberParser } from '@internationalized/number';
 
 import {
   announce,
+  changeOf,
   clearAnnouncer,
   isAndroid,
   isComposing,
@@ -40,7 +41,7 @@ import {
   partElement,
 } from '../../dom';
 import type { DomHandlers, DomPartProps, PressEvent } from '../../dom';
-import type { PartProps } from '../../runtime';
+import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { NO_ITEM_PARTS, button } from '../button/button';
 import { formFieldProps, readFormProps } from '../field/binding';
@@ -306,10 +307,13 @@ export const numberField = defineBehavior({
      * Reports a new value with the hidden input already holding it. A
      * controlled value the consumer didn't take goes back after.
      */
-    const report = (value: number | null) => {
+    const report = (value: number | null, change: ChangeOptions) => {
       writeHidden(value);
-      props.value.set(value);
-      if (props.value.isControlled()) writeAgain();
+      // A controlled value the consumer didn't take, or a cancelled one,
+      // goes back after.
+      if (!props.value.set(value, change) || props.value.isControlled()) {
+        writeAgain();
+      }
     };
 
     // The text typed since the last commit; without one the input shows the
@@ -393,33 +397,37 @@ export const numberField = defineBehavior({
      * Shows `value` and reports it, for a commit or a step, and announces
      * the new text when it isn't what was typed.
      */
-    const settle = (value: number | null, before: string) => {
+    const settle = (
+      value: number | null,
+      before: string,
+      change: ChangeOptions,
+    ) => {
       const after = format(value);
       ctx.batch(() => {
         draft.set(undefined);
-        if (!Object.is(value, committed())) report(value);
+        if (!Object.is(value, committed())) report(value, change);
       });
       if (after !== before) say(after);
     };
 
     /** Commits typed or pasted text (spec → Value, Commit). */
-    const commit = (input: string) => {
-      if (!input.trim()) return settle(null, input);
+    const commit = (input: string, change: ChangeOptions) => {
+      if (!input.trim()) return settle(null, input, change);
       const value = parser().parse(input);
-      if (Number.isNaN(value)) return settle(committed(), input);
+      if (Number.isNaN(value)) return settle(committed(), input, change);
       // Rounded to the precision the format shows, so the value is what
       // the field displays.
-      settle(parser().parse(format(snap(value))), input);
+      settle(parser().parse(format(snap(value))), input, change);
     };
     // Untouched text is never judged: a consumer's value stays as given.
-    const commitDraft = () => {
+    const commitDraft = (event: Event) => {
       const current = draft.get();
-      if (current !== undefined) commit(current);
+      if (current !== undefined) commit(current, changeOf('commit', event));
     };
 
-    const stepBy = (direction: Direction, size: number) => {
+    const stepBy = (direction: Direction, size: number, event: unknown) => {
       if (!canStep(direction)) return false;
-      settle(target(direction, size), text());
+      settle(target(direction, size), text(), changeOf('step', event));
       return true;
     };
 
@@ -427,34 +435,38 @@ export const numberField = defineBehavior({
       if (event.defaultPrevented || isComposing(event)) return;
       if (isDisabled() || isReadOnly()) return;
       // Enter commits and still submits the form.
-      if (event.key === 'Enter') return commitDraft();
+      if (event.key === 'Enter') return commitDraft(event);
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
         return;
       }
       switch (event.key) {
         case 'ArrowUp':
-          stepBy(1, stepSize());
+          stepBy(1, stepSize(), event);
           break;
         case 'ArrowDown':
-          stepBy(-1, stepSize());
+          stepBy(-1, stepSize(), event);
           break;
         case 'PageUp':
-          stepBy(1, pageSize());
+          stepBy(1, pageSize(), event);
           break;
         case 'PageDown':
-          stepBy(-1, pageSize());
+          stepBy(-1, pageSize(), event);
           break;
         case 'Home': {
           // Without that bound the caret moves, as in any text box.
           const low = min();
           if (low === undefined) return;
-          settle(low, text());
+          settle(low, text(), changeOf('step', event));
           break;
         }
         case 'End': {
           const high = max();
           if (high === undefined) return;
-          settle(snapToStep(high, min(), max(), stepSize()), text());
+          settle(
+            snapToStep(high, min(), max(), stepSize()),
+            text(),
+            changeOf('step', event),
+          );
           break;
         }
         default:
@@ -506,7 +518,7 @@ export const numberField = defineBehavior({
       event.preventDefault();
       const pasted = event.clipboardData?.getData('text/plain').trim() ?? '';
       if (pasted) typedSystem.set(parser().getNumberingSystem(pasted));
-      commit(pasted);
+      commit(pasted, changeOf('commit', event));
     };
 
     // The text, IME, hover and focus on the input. An edit `beforeinput`
@@ -565,7 +577,7 @@ export const numberField = defineBehavior({
         if (event.ctrlKey) return;
         if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
         event.preventDefault();
-        stepBy(event.deltaY < 0 ? 1 : -1, stepSize());
+        stepBy(event.deltaY < 0 ? 1 : -1, stepSize(), event);
       };
       input.addEventListener('wheel', onWheel, { passive: false });
       return () => input.removeEventListener('wheel', onWheel);
@@ -582,11 +594,11 @@ export const numberField = defineBehavior({
       timer = undefined;
       isHeld = false;
     };
-    const repeat = (direction: Direction, delay: number) => {
+    const repeat = (direction: Direction, delay: number, press: PressEvent) => {
       timer = setTimeout(() => {
-        if (!stepBy(direction, stepSize())) return release();
+        if (!stepBy(direction, stepSize(), press)) return release();
         didRepeat = true;
-        repeat(direction, REPEAT);
+        repeat(direction, REPEAT, press);
       }, delay);
     };
     ctx.effect(() => release);
@@ -614,14 +626,16 @@ export const numberField = defineBehavior({
             isHeld = true;
             didRepeat = false;
             if (event.pointerType === 'touch') {
-              return repeat(direction, TOUCH_HOLD_DELAY);
+              return repeat(direction, TOUCH_HOLD_DELAY, event);
             }
-            if (stepBy(direction, stepSize())) repeat(direction, HOLD_DELAY);
+            if (stepBy(direction, stepSize(), event)) {
+              repeat(direction, HOLD_DELAY, event);
+            }
           },
           onPressEnd: release,
           onPress: (event: PressEvent) => {
             if (event.pointerType === 'touch' && !didRepeat) {
-              stepBy(direction, stepSize());
+              stepBy(direction, stepSize(), event);
             }
           },
         }),
@@ -702,6 +716,7 @@ export const numberField = defineBehavior({
         ctx.batch(() => {
           draft.set(undefined);
           props.value.reset({
+            change: changeOf('reset', event),
             fallback: initial,
             readDefault: (raw) => numberOf(raw, parser()),
             beforeReport: writeHidden,

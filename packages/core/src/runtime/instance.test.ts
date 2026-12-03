@@ -14,6 +14,7 @@ import type {
   ResetOptions,
   StateOf,
 } from './define';
+import type { ChangeDetails } from './change';
 import { createInstance } from './instance';
 import { bindable, event, prop } from './schema';
 
@@ -88,7 +89,10 @@ describe('defineBehavior', () => {
         readonly isDisabled?: boolean;
         readonly label?: string | undefined;
       } & { readonly defaultOpen?: boolean } & {
-        readonly onOpenChange?: (value: boolean) => void;
+        readonly onOpenChange?: (
+          value: boolean,
+          details: ChangeDetails,
+        ) => void;
       } & { readonly onToggle?: (detail: { isOpen: boolean }) => void }
     >();
     expectTypeOf<StateOf<typeof disclosure>>().toEqualTypeOf<{
@@ -322,7 +326,7 @@ describe('createInstance', () => {
       click(instance);
 
       expect(instance.getState().isOpen).toBe(false);
-      expect(onOpenChange).toHaveBeenCalledWith(false);
+      expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything());
     });
 
     it('follows its default until the first uncontrolled change', () => {
@@ -345,7 +349,7 @@ describe('createInstance', () => {
 
       click(instance);
 
-      expect(onOpenChange).toHaveBeenCalledWith(true);
+      expect(onOpenChange).toHaveBeenCalledWith(true, expect.anything());
       expect(instance.getState().isOpen).toBe(false);
       expect(instance.connect().trigger.attrs['aria-expanded']).toBe('false');
 
@@ -361,7 +365,7 @@ describe('createInstance', () => {
       expect(onOpenChange).not.toHaveBeenCalled();
       instance.api.setOpen(true);
       instance.api.setOpen(true);
-      expect(onOpenChange.mock.calls).toEqual([[true]]);
+      expect(onOpenChange.mock.calls.map(([value]) => value)).toEqual([true]);
     });
 
     it('reads its current value from outside through getValue()', () => {
@@ -432,7 +436,7 @@ describe('createInstance', () => {
       expect(instance.api.resetText({ fallback: 'ignored' })).toBe('a');
 
       expect(instance.getState().text).toBe('a');
-      expect(onTextChange.mock.calls).toEqual([['a']]);
+      expect(onTextChange.mock.calls.map(([value]) => value)).toEqual(['a']);
       expect(instance.getSnapshot()).toBe(version + 1);
     });
 
@@ -456,7 +460,7 @@ describe('createInstance', () => {
       onTextChange.mockClear();
 
       expect(instance.api.resetText()).toBe('');
-      expect(onTextChange.mock.calls).toEqual([['']]);
+      expect(onTextChange.mock.calls.map(([value]) => value)).toEqual(['']);
     });
 
     it('only asks a controlled value for its default, else the fallback', () => {
@@ -466,18 +470,22 @@ describe('createInstance', () => {
       });
 
       expect(instance.api.resetText({ fallback: 'mounted' })).toBe('mounted');
-      expect(onTextChange.mock.calls).toEqual([['mounted']]);
+      expect(onTextChange.mock.calls.map(([value]) => value)).toEqual([
+        'mounted',
+      ]);
       expect(instance.getState().text).toBe('mine');
 
       instance.setProps({ text: 'mine', defaultText: 'default', onTextChange });
       onTextChange.mockClear();
       instance.api.resetText({ fallback: 'mounted' });
-      expect(onTextChange.mock.calls).toEqual([['default']]);
+      expect(onTextChange.mock.calls.map(([value]) => value)).toEqual([
+        'default',
+      ]);
 
       instance.setProps({ text: 'mine', onTextChange });
       onTextChange.mockClear();
       instance.api.resetText();
-      expect(onTextChange.mock.calls).toEqual([['']]);
+      expect(onTextChange.mock.calls.map(([value]) => value)).toEqual(['']);
       expect(instance.getState().text).toBe('mine');
     });
 
@@ -532,18 +540,18 @@ describe('createInstance', () => {
       instance.api.setText(' a ');
       onTextChange.mockClear();
       expect(instance.api.resetText({ readDefault })).toBe('a');
-      expect(onTextChange.mock.calls).toEqual([['a']]);
+      expect(onTextChange.mock.calls.map(([value]) => value)).toEqual(['a']);
       expect(instance.getState().text).toBe(' a ');
 
       // A controlled value's default too, but not the fallback.
       instance.setProps({ text: 'x', defaultText: ' a ', onTextChange });
       onTextChange.mockClear();
       instance.api.resetText({ fallback: ' f ', readDefault });
-      expect(onTextChange.mock.calls).toEqual([['a']]);
+      expect(onTextChange.mock.calls.map(([value]) => value)).toEqual(['a']);
       instance.setProps({ text: 'x', onTextChange });
       onTextChange.mockClear();
       instance.api.resetText({ fallback: ' f ', readDefault });
-      expect(onTextChange.mock.calls).toEqual([[' f ']]);
+      expect(onTextChange.mock.calls.map(([value]) => value)).toEqual([' f ']);
     });
 
     it('runs beforeReport right before the change callback, and only then', () => {
@@ -789,8 +797,12 @@ describe('actions', () => {
     props: { isOpen: bindable(false) },
     actions: ['open', 'close'],
     setup(ctx) {
-      const open = () => ctx.props.isOpen.set(true);
-      const close = () => ctx.props.isOpen.set(false);
+      const open = () => {
+        ctx.props.isOpen.set(true);
+      };
+      const close = () => {
+        ctx.props.isOpen.set(false);
+      };
       return { open, close, internal: () => 'internal' };
     },
     expose: ({ props }) => ({ isOpen: props.isOpen.get() }),
@@ -827,7 +839,7 @@ describe('actions', () => {
       props: { isOpen: false, onOpenChange },
     });
     instance.actions.open();
-    expect(onOpenChange).toHaveBeenCalledWith(true);
+    expect(onOpenChange).toHaveBeenCalledWith(true, expect.anything());
     expect(instance.getState().isOpen).toBe(false);
   });
 
@@ -902,13 +914,13 @@ describe('ctx.use', () => {
       props: { onToggle, onExpandedChange },
     });
     clickItem(instance);
-    expect(onExpandedChange).toHaveBeenCalledWith(true);
+    expect(onExpandedChange).toHaveBeenCalledWith(true, expect.anything());
     expect(onToggle).toHaveBeenCalledWith({ isOpen: true });
     expect(instance.getState().isOpen).toBe(true);
 
     instance.setProps({ isExpanded: false, onExpandedChange });
     clickItem(instance);
-    expect(onExpandedChange).toHaveBeenLastCalledWith(true);
+    expect(onExpandedChange).toHaveBeenLastCalledWith(true, expect.anything());
     expect(instance.getState().isOpen).toBe(false);
   });
 
@@ -1057,7 +1069,9 @@ describe('ctx.use', () => {
       actions: ['open'],
       setup(ctx) {
         return {
-          open: () => ctx.props.isOpen.set(true),
+          open: () => {
+            ctx.props.isOpen.set(true);
+          },
           internal: () => 'internal',
         };
       },
@@ -1185,7 +1199,9 @@ describe('ctx.use', () => {
       onValueChange.mockClear();
 
       expect(instance.api.inner.api.reset()).toBe('default');
-      expect(onValueChange.mock.calls).toEqual([['default']]);
+      expect(onValueChange.mock.calls.map(([value]) => value)).toEqual([
+        'default',
+      ]);
       expect(instance.getState().value).toBe('default');
     });
   });

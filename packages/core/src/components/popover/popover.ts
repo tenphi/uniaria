@@ -21,6 +21,7 @@
  */
 
 import {
+  changeOf,
   createFocusScope,
   createLayer,
   createPosition,
@@ -38,8 +39,8 @@ import {
   warn,
   watchLeavingView,
 } from '../../dom';
-import type { DomPartProps, PositionArea } from '../../dom';
-import type { PartProps } from '../../runtime';
+import type { DomPartProps, PositionArea, PressEvent } from '../../dom';
+import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { NO_ITEM_PARTS, TRIGGER_PARTS, button } from '../button/button';
 import { linkTooltip, relationAttributes, tooltipLink } from '../tooltip/link';
@@ -152,17 +153,20 @@ export const popover = defineBehavior({
     // A close for scrolling doesn't restore focus, which would scroll back.
     let isClosedByScroll = false;
 
-    const open = () => {
+    const open = (change?: ChangeOptions) => {
       isClosedByScroll = false;
-      isOpen.set(true);
+      isOpen.set(true, change);
     };
-    /** A close the user asked for: reported, then requested. */
-    const requestClose = (reason: PopoverDismissReason) => {
+    /**
+     * A close the user asked for: reported, then requested, with the same
+     * reason (change details spec).
+     */
+    const requestClose = (reason: PopoverDismissReason, event?: unknown) => {
       if (!isOpen.get()) return;
       isClosedByScroll = reason === 'scroll';
       ctx.batch(() => {
         ctx.emit('dismiss', { reason });
-        isOpen.set(false);
+        isOpen.set(false, changeOf(reason, event, partElement(ctx, 'root')));
       });
     };
     const canEscape = () =>
@@ -181,13 +185,18 @@ export const popover = defineBehavior({
         // gives it the right role and keys.
         elementType: triggerElement()?.localName ?? 'button',
         isDisabled: props.isDisabled(),
-        onPress: () => (isOpen.get() ? requestClose('trigger') : open()),
+        onPress: (pressEvent: PressEvent) =>
+          isOpen.get()
+            ? requestClose('trigger', pressEvent)
+            : open(changeOf('trigger', pressEvent)),
       }),
       { parts: TRIGGER_PARTS },
     );
     const closeButton = ctx.use(
       button,
-      () => ({ onPress: () => requestClose('close') }),
+      () => ({
+        onPress: (pressEvent: PressEvent) => requestClose('close', pressEvent),
+      }),
       { parts: { root: 'close', ...NO_ITEM_PARTS } },
     );
     const tooltip = linkTooltip(ctx, {
@@ -367,7 +376,7 @@ export const popover = defineBehavior({
       if (!isEscape(keyEvent) || keyEvent.defaultPrevented) return;
       if (!isOpen.get() || !canEscape()) return;
       keyEvent.preventDefault();
-      requestClose('escape');
+      requestClose('escape', keyEvent);
     };
 
     /** Development checks for a popover that just opened. */
@@ -405,8 +414,10 @@ export const popover = defineBehavior({
       isExiting: presence.isExiting,
       placement: position.side,
       onTriggerKeyDown,
-      open,
-      close: () => isOpen.set(false),
+      open: () => open(),
+      close: () => {
+        isOpen.set(false);
+      },
     };
   },
   expose({ props, api }) {

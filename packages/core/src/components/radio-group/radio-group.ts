@@ -6,9 +6,14 @@
  * Tab. The radios stay Radio instances (`../radio/radio.ts`).
  */
 
-import { createFocusWithin, partEffect, partElement } from '../../dom';
+import {
+  changeOf,
+  createFocusWithin,
+  partEffect,
+  partElement,
+} from '../../dom';
 import type { DomPartProps } from '../../dom';
-import type { PartProps } from '../../runtime';
+import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { formFieldProps, readFormProps } from '../field/binding';
 import { field } from '../field/field';
@@ -97,9 +102,9 @@ export const radioGroup = defineBehavior({
         ? adopted.get()
         : current;
     };
-    const setValue = (next: string | null) => {
+    const setValue = (next: string | null, change?: ChangeOptions) => {
       isPristine = false;
-      props.value.set(next);
+      return props.value.set(next, change);
     };
 
     // Bumped to write the value to every radio again: each reads the group,
@@ -128,10 +133,19 @@ export const radioGroup = defineBehavior({
       });
     };
 
-    /** A radio's `input`: the browser checked it. */
-    const select = (item: string, input: HTMLInputElement) => {
-      if (props.value.isControlled()) settleAfterChange(input);
-      if (value() !== item) setValue(item);
+    // The arrow key whose click checks the next radio, while it runs.
+    let navigation: KeyboardEvent | null = null;
+
+    /**
+     * A radio's `input`: the browser checked it. A controlled change the
+     * consumer hasn't accepted, or a cancelled one, goes back after it.
+     */
+    const select = (item: string, input: HTMLInputElement, event?: Event) => {
+      const change = navigation
+        ? changeOf('navigation', navigation, input)
+        : changeOf('press', event, input);
+      const isTaken = value() === item || setValue(item, change);
+      if (!isTaken || props.value.isControlled()) settleAfterChange(input);
     };
 
     // The values of the radios linked now, so the group stays reachable by
@@ -203,6 +217,7 @@ export const radioGroup = defineBehavior({
           // Before the report, so its listeners read the adopted radio.
           if (!props.value.isControlled()) isPristine = true;
           props.value.reset({
+            change: changeOf('reset', resetEvent),
             fallback: initial,
             readDefault: (raw) =>
               raw === null && !props.value.isControlled() ? adopted.get() : raw,
@@ -273,7 +288,12 @@ export const radioGroup = defineBehavior({
       next.focus();
       // A native click: `input` and `change` fire, and read-only or a
       // focusable disabled radio cancels it as it would a pointer's.
-      next.click();
+      navigation = keyEvent;
+      try {
+        next.click();
+      } finally {
+        navigation = null;
+      }
     };
     // The root takes the keys of the radios inside it; a radio linked from
     // outside it passes its own. React bubbles a portalled radio's keys to

@@ -11,6 +11,7 @@
 
 import { isDevelopment, partElement, warn } from '../../dom';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
+import type { ChangeOptions } from '../../runtime';
 import { checkboxGroup } from '../checkbox-group/checkbox-group';
 import { formFieldProps } from '../field/binding';
 import { formLink } from '../form/link';
@@ -87,8 +88,8 @@ export const checkbox = defineBehavior({
         owner && value !== undefined
           ? {
               isSelected: () => owner.api.isSelected(value),
-              setSelected: (isSelected: boolean) =>
-                owner.api.setSelected(value, isSelected),
+              setSelected: (isSelected: boolean, change: ChangeOptions) =>
+                owner.api.setSelected(value, isSelected, change),
             }
           : undefined,
     );
