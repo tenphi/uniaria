@@ -37,14 +37,13 @@ word in JavaScript. Its element and markers still say `switch`:
 <Tab label="React">
 
 ```tsx
-import { toggleSwitch } from '@uniaria/core/switch';
-import { useBehavior } from '@uniaria/react';
+import { useSwitch } from '@uniaria/react/switch';
 
 export function WifiSwitch(props: {
   isOn: boolean;
   onChange(isOn: boolean): void;
 }) {
-  const wifi = useBehavior(toggleSwitch, {
+  const wifi = useSwitch({
     labelElementType: 'span',
     isSelected: props.isOn,
     onSelectedChange: props.onChange,
@@ -66,12 +65,11 @@ export function WifiSwitch(props: {
 
 ```vue
 <script setup lang="ts">
-import { toggleSwitch } from '@uniaria/core/switch';
-import { useBehavior } from '@uniaria/vue';
+import { useSwitch } from '@uniaria/vue/switch';
 
 const isOn = defineModel<boolean>({ required: true });
 
-const wifi = useBehavior(toggleSwitch, () => ({
+const wifi = useSwitch(() => ({
   labelElementType: 'span',
   isSelected: isOn.value,
   onSelectedChange: (isSelected) => (isOn.value = isSelected),
@@ -230,7 +228,7 @@ To render something from state in React or Vue, select it, and the component
 renders again only when that value changes (in Vue, it is a ref):
 
 ```tsx
-const isOn = useBehaviorState(wifi, (state) => state.isSelected);
+const isOn = useSwitchState(wifi, (state) => state.isSelected);
 ```
 
 On the custom element, read `element.instance.getState()`. The `isSelected`

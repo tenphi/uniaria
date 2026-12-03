@@ -1,9 +1,38 @@
 import { describe, expect, it } from 'vitest';
 
-/** The adapter must import in Node without a DOM (design decision 7). */
+/**
+ * The adapter must import in Node without a DOM (design decision 7), and so
+ * must each component's entry of named hooks.
+ */
+const entries = {
+  '@uniaria/vue': () => import('./index'),
+  '@uniaria/vue/button': () => import('./button'),
+  '@uniaria/vue/toggle-button': () => import('./toggle-button'),
+  '@uniaria/vue/field': () => import('./field'),
+  '@uniaria/vue/text-input': () => import('./text-input'),
+  '@uniaria/vue/text-field': () => import('./text-field'),
+  '@uniaria/vue/number-field': () => import('./number-field'),
+  '@uniaria/vue/checkbox': () => import('./checkbox'),
+  '@uniaria/vue/checkbox-group': () => import('./checkbox-group'),
+  '@uniaria/vue/switch': () => import('./switch'),
+  '@uniaria/vue/radio': () => import('./radio'),
+  '@uniaria/vue/radio-group': () => import('./radio-group'),
+  '@uniaria/vue/dialog': () => import('./dialog'),
+  '@uniaria/vue/popover': () => import('./popover'),
+  '@uniaria/vue/tooltip': () => import('./tooltip'),
+  '@uniaria/vue/listbox': () => import('./listbox'),
+  '@uniaria/vue/select': () => import('./select'),
+  '@uniaria/vue/autocomplete': () => import('./autocomplete'),
+  '@uniaria/vue/combobox': () => import('./combobox'),
+  '@uniaria/vue/form': () => import('./form'),
+};
+
 describe('SSR safety', () => {
-  it('imports @uniaria/vue without a DOM', async () => {
+  it('runs without a DOM', () => {
     expect(typeof document).toBe('undefined');
-    await expect(import('./index')).resolves.toBeDefined();
+  });
+
+  it.each(Object.entries(entries))('imports %s', async (_name, load) => {
+    await expect(load()).resolves.toBeDefined();
   });
 });

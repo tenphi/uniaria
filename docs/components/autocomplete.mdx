@@ -39,8 +39,7 @@ with list autocomplete, its list always expanded.
 <Tab label="React">
 
 ```tsx
-import { autocomplete } from '@uniaria/core/autocomplete';
-import { useBehavior } from '@uniaria/react';
+import { useAutocomplete } from '@uniaria/react/autocomplete';
 
 const fruits = [
   { key: 'apple', textValue: 'Apple' },
@@ -49,7 +48,7 @@ const fruits = [
 ];
 
 export function FruitFilter() {
-  const fruit = useBehavior(autocomplete, {
+  const fruit = useAutocomplete({
     items: fruits,
     selectionMode: 'multiple',
   });
@@ -75,8 +74,7 @@ export function FruitFilter() {
 
 ```vue
 <script setup lang="ts">
-import { autocomplete } from '@uniaria/core/autocomplete';
-import { useBehavior } from '@uniaria/vue';
+import { useAutocomplete } from '@uniaria/vue/autocomplete';
 
 const fruits = [
   { key: 'apple', textValue: 'Apple' },
@@ -84,7 +82,7 @@ const fruits = [
   { key: 'cherry', textValue: 'Cherry' },
 ];
 
-const fruit = useBehavior(autocomplete, {
+const fruit = useAutocomplete({
   items: fruits,
   selectionMode: 'multiple',
 });
@@ -182,7 +180,7 @@ const byKeyword = (textValue: string, inputValue: string, item: Fruit) =>
 ```tsx
 const [query, setQuery] = useState('');
 const cities = useCitySearch(query); // your data
-const city = useBehavior(autocomplete, {
+const city = useAutocomplete({
   items: cities,
   filter: false,
   onInputChange: setQuery,
@@ -216,7 +214,7 @@ the next search afresh:
 
 ```tsx
 const [query, setQuery] = useState('');
-const search = useBehavior(autocomplete, {
+const search = useAutocomplete({
   items: pages,
   inputValue: query,
   onInputChange: setQuery,
@@ -254,7 +252,7 @@ Neither the text nor the selection is a form value of its own:
 ```tsx
 const [value, setValue] = useState<readonly string[]>([]);
 const [inputValue, setInputValue] = useState('');
-const fruit = useBehavior(autocomplete, {
+const fruit = useAutocomplete({
   items: fruits,
   value,
   onValueChange: setValue,
@@ -270,7 +268,7 @@ const fruit = useBehavior(autocomplete, {
 <script setup lang="ts">
 const value = ref<readonly string[]>([]);
 const inputValue = ref('');
-const fruit = useBehavior(autocomplete, () => ({
+const fruit = useAutocomplete(() => ({
   items: fruits,
   value: value.value,
   onValueChange: (keys) => (value.value = keys),
@@ -304,7 +302,7 @@ current value either way: `inputValue` reads the input's text.
 The option count is English by default. Replace it whole:
 
 ```tsx
-const fruit = useBehavior(autocomplete, {
+const fruit = useAutocomplete({
   items: fruits,
   optionCountAnnouncement: (count) =>
     count === 1 ? '1 Option verfügbar' : `${count} Optionen verfügbar`,
@@ -425,7 +423,7 @@ custom element it is a method
 Select what you render, and the component renders again only when it changes:
 
 ```tsx
-const isEmpty = useBehaviorState(fruit, (state) => state.isEmpty);
+const isEmpty = useAutocompleteState(fruit, (state) => state.isEmpty);
 ```
 
 On the custom element, read `element.instance.getState()`. See

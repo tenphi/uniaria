@@ -18,11 +18,10 @@ Pass a definition and its props to `useBehavior`, then spread each part's
 props onto your element:
 
 ```tsx
-import { toggleSwitch } from '@uniaria/core/switch';
-import { useBehavior } from '@uniaria/react';
+import { useSwitch } from '@uniaria/react/switch';
 
 export function WifiSwitch() {
-  const wifi = useBehavior(toggleSwitch, {
+  const wifi = useSwitch({
     defaultSelected: true,
     labelElementType: 'span',
   });

@@ -181,8 +181,7 @@ root have theirs (`dialogTriggerStyles`, `popoverTriggerStyles`):
 
 ```tsx
 import { configure, tasty } from '@tenphi/tasty';
-import { checkbox } from '@uniaria/core/checkbox';
-import { useBehavior } from '@uniaria/react';
+import { useCheckbox } from '@uniaria/react/checkbox';
 import { checkboxStyles } from '@uniaria/styles/checkbox';
 import { uniaria } from '@uniaria/styles/tasty';
 
@@ -192,7 +191,7 @@ configure({ plugins: [uniaria()] });
 const CheckboxRoot = tasty({ styles: checkboxStyles });
 
 export function Terms() {
-  const terms = useBehavior(checkbox, { labelElementType: 'span' });
+  const terms = useCheckbox({ labelElementType: 'span' });
   return (
     <CheckboxRoot {...terms.parts.root}>
       <label {...terms.parts.wrapper}>

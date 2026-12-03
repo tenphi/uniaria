@@ -34,14 +34,13 @@ with the native input's role and state in place of `role="checkbox"` and
 <Tab label="React">
 
 ```tsx
-import { checkbox } from '@uniaria/core/checkbox';
-import { useBehavior } from '@uniaria/react';
+import { useCheckbox } from '@uniaria/react/checkbox';
 
 export function TermsCheckbox(props: {
   isInvalid: boolean;
   onAcceptedChange(isAccepted: boolean): void;
 }) {
-  const terms = useBehavior(checkbox, {
+  const terms = useCheckbox({
     labelElementType: 'span',
     isRequired: true,
     isInvalid: props.isInvalid,
@@ -65,13 +64,12 @@ export function TermsCheckbox(props: {
 
 ```vue
 <script setup lang="ts">
-import { checkbox } from '@uniaria/core/checkbox';
-import { useBehavior } from '@uniaria/vue';
+import { useCheckbox } from '@uniaria/vue/checkbox';
 
 const props = defineProps<{ isInvalid: boolean }>();
 const emit = defineEmits<{ acceptedChange: [isAccepted: boolean] }>();
 
-const terms = useBehavior(checkbox, () => ({
+const terms = useCheckbox(() => ({
   labelElementType: 'span',
   isRequired: true,
   isInvalid: props.isInvalid,
@@ -145,7 +143,7 @@ A click toggles the checkbox natively in both, with no script:
 <Tab label="React">
 
 ```tsx
-const newsletter = useBehavior(checkbox, { defaultSelected: true });
+const newsletter = useCheckbox({ defaultSelected: true });
 return (
   <div {...newsletter.parts.root}>
     <input {...newsletter.parts.input} name="newsletter" />
@@ -160,7 +158,7 @@ return (
 
 ```vue
 <script setup lang="ts">
-const newsletter = useBehavior(checkbox, { defaultSelected: true });
+const newsletter = useCheckbox({ defaultSelected: true });
 </script>
 
 <template>
@@ -205,7 +203,7 @@ true: you clear it. A "select all" checkbox computes both from its rows.
 <Tab label="React">
 
 ```tsx
-const all = useBehavior(checkbox, {
+const all = useCheckbox({
   labelElementType: 'span',
   isSelected: selected.length === toppings.length,
   isIndeterminate: selected.length > 0 && selected.length < toppings.length,
@@ -221,7 +219,7 @@ const all = useBehavior(checkbox, {
 const toppings = ['cheese', 'olives', 'basil'];
 const selected = ref<string[]>([]);
 
-const all = useBehavior(checkbox, () => ({
+const all = useCheckbox(() => ({
   labelElementType: 'span',
   isSelected: selected.value.length === toppings.length,
   isIndeterminate:
@@ -369,7 +367,7 @@ To render something from state in React or Vue, select it, and the component
 renders again only when that value changes (Vue gives a ref):
 
 ```ts
-const isAccepted = useBehaviorState(terms, (state) => state.isSelected);
+const isAccepted = useCheckboxState(terms, (state) => state.isSelected);
 ```
 
 On the custom element, read `element.instance.getState()`. The `isSelected`

@@ -13,8 +13,9 @@ Each component's behavior is written once, in plain TypeScript, as a
 _definition_. Three small adapters bind every definition to a framework:
 
 - [`@uniaria/react`](../api/react.md): `useBehavior(definition, props)`
-  returns props to spread onto your elements.
-- [`@uniaria/vue`](../api/vue.md): the same composable, with props to bind
+  returns props to spread onto your elements, and each component has a hook
+  named after it (`useButton` from `@uniaria/react/button`).
+- [`@uniaria/vue`](../api/vue.md): the same composables, with props to bind
   with `v-bind`.
 - [`@uniaria/elements`](../api/elements.md): the components are also
   light-DOM custom elements, such as `<uni-button>`, that wrap your markup.

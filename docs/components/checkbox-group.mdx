@@ -35,15 +35,15 @@ for a group of checkboxes.
 
 ```tsx
 import type { ReactNode } from 'react';
-import { checkbox } from '@uniaria/core/checkbox';
-import { checkboxGroup } from '@uniaria/core/checkbox-group';
-import { OwnerProvider, useBehavior } from '@uniaria/react';
+import { OwnerProvider } from '@uniaria/react';
+import { useCheckbox } from '@uniaria/react/checkbox';
+import { useCheckboxGroup } from '@uniaria/react/checkbox-group';
 
 export function Notifications(props: {
   value: readonly string[];
   onValueChange(value: readonly string[]): void;
 }) {
-  const group = useBehavior(checkboxGroup, {
+  const group = useCheckboxGroup({
     name: 'notify',
     isRequired: true,
     isInvalid: props.value.length === 0,
@@ -63,7 +63,7 @@ export function Notifications(props: {
 }
 
 function Channel(props: { value: string; children: ReactNode }) {
-  const channel = useBehavior(checkbox, {
+  const channel = useCheckbox({
     value: props.value,
     labelElementType: 'span',
   });
@@ -83,13 +83,12 @@ function Channel(props: { value: string; children: ReactNode }) {
 ```vue
 <!-- Notifications.vue -->
 <script setup lang="ts">
-import { checkboxGroup } from '@uniaria/core/checkbox-group';
-import { useBehavior } from '@uniaria/vue';
+import { useCheckboxGroup } from '@uniaria/vue/checkbox-group';
 import Channel from './Channel.vue';
 
 const value = defineModel<readonly string[]>({ required: true });
 
-const group = useBehavior(checkboxGroup, () => ({
+const group = useCheckboxGroup(() => ({
   name: 'notify',
   isRequired: true,
   isInvalid: value.value.length === 0,
@@ -111,12 +110,11 @@ const group = useBehavior(checkboxGroup, () => ({
 ```vue
 <!-- Channel.vue -->
 <script setup lang="ts">
-import { checkbox } from '@uniaria/core/checkbox';
-import { useBehavior } from '@uniaria/vue';
+import { useCheckbox } from '@uniaria/vue/checkbox';
 
 const props = defineProps<{ value: string }>();
 
-const channel = useBehavior(checkbox, () => ({
+const channel = useCheckbox(() => ({
   value: props.value,
   labelElementType: 'span',
 }));
@@ -197,7 +195,7 @@ A checkbox finds its group in one of three ways:
   shadow root.
 - **Elsewhere, in React or Vue.** Pass the group's instance as the
   checkbox's `owner` prop:
-  `useBehavior(checkbox, { value: 'sms', owner: group.instance })`.
+  `useCheckbox({ value: 'sms', owner: group.instance })`.
 
 A checkbox can move in or out of a group at any time. See
 [Composition](../guide/composition.md).
@@ -208,7 +206,7 @@ A "select all" checkbox stays outside the group, with no `value`, and you
 compute its state from the group's value:
 
 ```tsx
-const all = useBehavior(checkbox, {
+const all = useCheckbox({
   labelElementType: 'span',
   isSelected: value.length === channels.length,
   isIndeterminate: value.length > 0 && value.length < channels.length,
@@ -318,7 +316,7 @@ To render something from state in React or Vue, select it, and the component
 renders again only when that value changes (in Vue, it is a ref):
 
 ```tsx
-const count = useBehaviorState(group, (state) => state.value.length);
+const count = useCheckboxGroupState(group, (state) => state.value.length);
 ```
 
 On the custom element, read `element.instance.getState()`. The `value`

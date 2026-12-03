@@ -39,8 +39,7 @@ except that focus moves into the list while it is open (see
 <Tab label="React">
 
 ```tsx
-import { select } from '@uniaria/core/select';
-import { useBehavior } from '@uniaria/react';
+import { useSelect } from '@uniaria/react/select';
 
 const fruits = [
   { key: 'apple', textValue: 'Apple' },
@@ -49,7 +48,7 @@ const fruits = [
 ];
 
 export function FruitSelect() {
-  const fruit = useBehavior(select, {
+  const fruit = useSelect({
     items: fruits,
     placeholder: 'Pick a fruit',
     isRequired: true,
@@ -82,8 +81,7 @@ export function FruitSelect() {
 
 ```vue
 <script setup lang="ts">
-import { select } from '@uniaria/core/select';
-import { useBehavior } from '@uniaria/vue';
+import { useSelect } from '@uniaria/vue/select';
 
 const fruits = [
   { key: 'apple', textValue: 'Apple' },
@@ -91,7 +89,7 @@ const fruits = [
   { key: 'cherry', textValue: 'Cherry' },
 ];
 
-const fruit = useBehavior(select, {
+const fruit = useSelect({
   items: fruits,
   placeholder: 'Pick a fruit',
   isRequired: true,
@@ -178,7 +176,7 @@ render the value yourself:
 <Tab label="React">
 
 ```tsx
-const selected = useBehaviorState(fruit, (state) => state.value[0]);
+const selected = useSelectState(fruit, (state) => state.value[0]);
 return (
   <button {...fruit.parts.trigger}>
     {selected ? <FruitBadge fruit={selected} /> : 'Pick a fruit'}
@@ -191,8 +189,8 @@ return (
 
 ```vue
 <script setup lang="ts">
-const fruit = useBehavior(select, { items: fruits });
-const selected = useBehaviorState(fruit, (state) => state.value[0]);
+const fruit = useSelect({ items: fruits });
+const selected = useSelectState(fruit, (state) => state.value[0]);
 </script>
 
 <template>
@@ -233,19 +231,18 @@ over the frame hovers the trigger.
 
 ```tsx
 import { useState } from 'react';
-import { button } from '@uniaria/core/button';
-import { select } from '@uniaria/core/select';
-import { useBehavior } from '@uniaria/react';
+import { useButton } from '@uniaria/react/button';
+import { useSelect } from '@uniaria/react/select';
 
 export function FruitSelect() {
   const [value, setValue] = useState<readonly string[]>([]);
-  const fruit = useBehavior(select, {
+  const fruit = useSelect({
     items: fruits,
     placeholder: 'Pick a fruit',
     value,
     onValueChange: setValue,
   });
-  const clear = useBehavior(button, { onPress: () => setValue([]) });
+  const clear = useButton({ onPress: () => setValue([]) });
   return (
     <div {...fruit.parts.root}>
       <span {...fruit.parts.label}>Fruit</span>
@@ -275,18 +272,17 @@ export function FruitSelect() {
 ```vue
 <script setup lang="ts">
 import { ref } from 'vue';
-import { button } from '@uniaria/core/button';
-import { select } from '@uniaria/core/select';
-import { useBehavior } from '@uniaria/vue';
+import { useButton } from '@uniaria/vue/button';
+import { useSelect } from '@uniaria/vue/select';
 
 const value = ref<readonly string[]>([]);
-const fruit = useBehavior(select, () => ({
+const fruit = useSelect(() => ({
   items: fruits,
   placeholder: 'Pick a fruit',
   value: value.value,
   onValueChange: (keys) => (value.value = keys),
 }));
-const clear = useBehavior(button, { onPress: () => (value.value = []) });
+const clear = useButton({ onPress: () => (value.value = []) });
 </script>
 
 <template>
@@ -383,21 +379,20 @@ the option.
 <Tab label="React">
 
 ```tsx
-import { select } from '@uniaria/core/select';
-import { tooltip } from '@uniaria/core/tooltip';
-import { useBehavior } from '@uniaria/react';
+import { useSelect } from '@uniaria/react/select';
+import { useTooltip } from '@uniaria/react/tooltip';
 
 export function FruitSelect() {
-  const valueTip = useBehavior(tooltip, {
+  const valueTip = useTooltip({
     shouldOpenOnlyWhenTruncated: true,
     relation: 'none',
   });
-  const optionTip = useBehavior(tooltip, {
+  const optionTip = useTooltip({
     shouldOpenOnlyWhenTruncated: true,
     relation: 'none',
     positionArea: 'right',
   });
-  const fruit = useBehavior(select, {
+  const fruit = useSelect({
     items: fruits,
     tooltip: valueTip.instance,
     optionTooltip: optionTip.instance,
@@ -427,20 +422,19 @@ export function FruitSelect() {
 
 ```vue
 <script setup lang="ts">
-import { select } from '@uniaria/core/select';
-import { tooltip } from '@uniaria/core/tooltip';
-import { useBehavior } from '@uniaria/vue';
+import { useSelect } from '@uniaria/vue/select';
+import { useTooltip } from '@uniaria/vue/tooltip';
 
-const valueTip = useBehavior(tooltip, {
+const valueTip = useTooltip({
   shouldOpenOnlyWhenTruncated: true,
   relation: 'none',
 });
-const optionTip = useBehavior(tooltip, {
+const optionTip = useTooltip({
   shouldOpenOnlyWhenTruncated: true,
   relation: 'none',
   positionArea: 'right',
 });
-const fruit = useBehavior(select, {
+const fruit = useSelect({
   items: fruits,
   tooltip: valueTip.instance,
   optionTooltip: optionTip.instance,
@@ -540,7 +534,7 @@ ArrowLeft and ArrowRight on the closed trigger change nothing in multiple mode.
 ```tsx
 const [value, setValue] = useState<readonly string[]>([]);
 const [isOpen, setOpen] = useState(false);
-const fruit = useBehavior(select, {
+const fruit = useSelect({
   items: fruits,
   value,
   onValueChange: setValue,
@@ -556,7 +550,7 @@ const fruit = useBehavior(select, {
 <script setup lang="ts">
 const value = ref<readonly string[]>([]);
 const isOpen = ref(false);
-const fruit = useBehavior(select, () => ({
+const fruit = useSelect(() => ({
   items: fruits,
   value: value.value,
   onValueChange: (keys) => (value.value = keys),
@@ -706,7 +700,7 @@ change to you.
 Select what you render, and the component renders again only when it changes:
 
 ```tsx
-const isOpen = useBehaviorState(fruit, (state) => state.isOpen);
+const isOpen = useSelectState(fruit, (state) => state.isOpen);
 ```
 
 On the custom element, read `element.instance.getState()`. See
