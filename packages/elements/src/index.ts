@@ -12,6 +12,7 @@
 
 export { defineElement } from './define-element';
 export type {
+  UniChangeEvent,
   DefineElementOptions,
   ElementProperties,
   UniElement,

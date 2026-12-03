@@ -32,6 +32,8 @@ import type {
   ViewContext,
 } from './define';
 import { linkTarget, partMarker } from './define';
+import type { ChangeOptions } from './change';
+import { createChangeDetails } from './change';
 import type { BindableSpec, EventsSchema, PropsSchema } from './schema';
 import { callbackName } from './schema';
 import { createStore } from './store';
@@ -176,7 +178,7 @@ interface ItemEffect {
   readonly cleanups: Map<string, () => void>;
 }
 
-type Callback = ((value: unknown) => void) | undefined;
+type Callback = ((value: unknown, details?: unknown) => void) | undefined;
 
 let counter = 0;
 
@@ -480,17 +482,31 @@ export function createInstance<D extends AnyDefinition>(
           source = next;
           changed();
         },
-        set(value) {
-          if (Object.is(value, get())) return;
-          store.batch(() => {
+        set(value, change?: ChangeOptions) {
+          if (Object.is(value, get())) return true;
+          return store.batch(() => {
             const target = bound();
+            // The uncontrolled value before, to go back to if cancelled.
+            const before = { inner, isDirty };
+            let isCommitted = false;
             if (target) target.set(value);
             else if (readProps()[key] === undefined) {
               inner = value;
               isDirty = true;
+              isCommitted = true;
               changed();
             }
-            (readProps()[onChange] as Callback)?.(value);
+            const details = createChangeDetails(change);
+            (readProps()[onChange] as Callback)?.(value, details);
+            // A cancelled uncontrolled change goes back before the flush;
+            // a controlled or bound one is the owner's (change details spec,
+            // Cancelling).
+            if (details.isCanceled && isCommitted) {
+              inner = before.inner;
+              isDirty = before.isDirty;
+              changed();
+            }
+            return Object.is(get(), value);
           });
         },
         reset({
@@ -498,6 +514,7 @@ export function createInstance<D extends AnyDefinition>(
           readDefault = (value) => value,
           isEqual = Object.is,
           beforeReport,
+          change,
         }: ResetOptions<unknown> = {}) {
           // A bound value is its source's, which resets it.
           if (bound()) return get();
@@ -516,14 +533,26 @@ export function createInstance<D extends AnyDefinition>(
                 ? fallback
                 : readDefault(defaultValue);
           return store.batch(() => {
-            if (!isControlledNow && isDirty) {
+            const before = { inner, isDirty };
+            const isCommitted = !isControlledNow && isDirty;
+            if (isCommitted) {
               isDirty = false;
               inner = undefined;
               changed();
             }
             if (!isEqual(previous, next)) {
               beforeReport?.(next);
-              (readProps()[onChange] as Callback)?.(next);
+              const details = createChangeDetails({
+                ...change,
+                reason: 'reset',
+              });
+              (readProps()[onChange] as Callback)?.(next, details);
+              if (details.isCanceled && isCommitted) {
+                inner = before.inner;
+                isDirty = before.isDirty;
+                changed();
+                return get();
+              }
             }
             return next;
           });

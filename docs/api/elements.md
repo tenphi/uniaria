@@ -128,6 +128,11 @@ through events:
   `valuechange`): a `CustomEvent` that bubbles, with the value in `detail`.
   It isn't `composed`, so it doesn't leave a shadow root you put the element
   in. The `on<Event>` callbacks of the React API don't exist on elements.
+- **Change events** (`openchange`, `selectedchange`, `valuechange`) are
+  cancelable and carry the change's `reason` and `source` as properties:
+  `event.preventDefault()` cancels the change, and an uncontrolled value goes
+  back. Type a listener's event as `UniChangeEvent<T>`. See
+  [State](../guide/state.md#why-a-value-changed).
 
 ### Controlled and uncontrolled
 

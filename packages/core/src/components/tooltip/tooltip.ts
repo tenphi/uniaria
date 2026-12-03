@@ -22,6 +22,7 @@
  */
 
 import {
+  changeOf,
   createPosition,
   createPresence,
   elementEffect,
@@ -38,6 +39,7 @@ import {
   watchLeavingView,
 } from '../../dom';
 import type { DomPartProps, PositionArea } from '../../dom';
+import type { ChangeReason } from '../../runtime';
 import { bindable, defineBehavior, prop } from '../../runtime';
 import type {
   TooltipDriver,
@@ -208,7 +210,8 @@ export const tooltip = defineBehavior({
     const shown: ShownTooltip = {
       close() {
         shouldSkipExit = true;
-        requestClose();
+        // Another tooltip took over.
+        requestClose('hover');
         // Controlled and kept open: it closes later with its closing phase.
         if (isOpen.get()) shouldSkipExit = false;
       },
@@ -220,7 +223,7 @@ export const tooltip = defineBehavior({
       const view = windowOf();
       if (view) stopWaiting(view, waiting);
     };
-    const open = () => {
+    const open = (reason: ChangeReason = 'action', event?: unknown) => {
       clearTimers();
       if (props.isDisabled() || isOpen.get()) return;
       // Measured again: the layout may have changed while it waited.
@@ -231,17 +234,19 @@ export const tooltip = defineBehavior({
         fillText(shown);
         isInstant.set(view !== null && isWarm(view));
         shouldSkipExit = false;
-        isOpen.set(true);
+        isOpen.set(true, changeOf(reason, event, partElement(ctx, 'root')));
       });
     };
-    const requestClose = () => {
+    const requestClose = (reason: ChangeReason = 'action', event?: unknown) => {
       clearTimers();
-      if (isOpen.get()) isOpen.set(false);
+      if (isOpen.get()) {
+        isOpen.set(false, changeOf(reason, event, partElement(ctx, 'root')));
+      }
     };
     /** Escape or a press: closed until the pointer or focus leaves. */
-    const dismiss = () => {
+    const dismiss = (reason: ChangeReason, event?: unknown) => {
       isSuppressed = true;
-      requestClose();
+      requestClose(reason, event);
     };
 
     const onHoverStart = () => {
@@ -250,12 +255,12 @@ export const tooltip = defineBehavior({
       // Text that fits starts no delay and doesn't warm the page up.
       if (isFitting()) return;
       const view = windowOf();
-      if (!view || isWarm(view)) return open();
+      if (!view || isWarm(view)) return open('hover');
       clearTimeout(openTimer);
       waitForTooltip(view, waiting);
       openTimer = setTimeout(() => {
         stopWaiting(view, waiting);
-        open();
+        open('hover');
       }, props.delay());
     };
     /** The pointer left the trigger or the tooltip. */
@@ -267,7 +272,7 @@ export const tooltip = defineBehavior({
       isSuppressed = false;
       if (isFocusHeld || !isOpen.get()) return;
       clearTimeout(closeTimer);
-      closeTimer = setTimeout(requestClose, props.closeDelay());
+      closeTimer = setTimeout(() => requestClose('hover'), props.closeDelay());
     };
 
     // Hover on what it describes: a mouse or a pen, unless only focus
@@ -284,13 +289,15 @@ export const tooltip = defineBehavior({
         isHoveringTrigger = false;
         onHoverEnd();
       };
+      // A press on the trigger closes it, until the pointer leaves.
+      const onDown = (event: PointerEvent) => dismiss('trigger', event);
       element.addEventListener('pointerenter', onEnter);
       element.addEventListener('pointerleave', onLeave);
-      element.addEventListener('pointerdown', dismiss);
+      element.addEventListener('pointerdown', onDown);
       return () => {
         element.removeEventListener('pointerenter', onEnter);
         element.removeEventListener('pointerleave', onLeave);
-        element.removeEventListener('pointerdown', dismiss);
+        element.removeEventListener('pointerdown', onDown);
         isHoveringTrigger = false;
       };
     });
@@ -334,15 +341,15 @@ export const tooltip = defineBehavior({
         if (isRestoringFocus(element)) return;
         if (modalityTrackerFor(element)?.isFocusVisible() === false) return;
         isFocusHeld = true;
-        if (!isSuppressed) open();
+        if (!isSuppressed) open('focus');
       };
       const onBlur = () => {
         isFocusHeld = false;
         isSuppressed = false;
-        if (!isHoveringTrigger && !isHoveringTooltip) requestClose();
+        if (!isHoveringTrigger && !isHoveringTooltip) requestClose('focus');
       };
       const onKeyDown = (event: KeyboardEvent) => {
-        if (!KEPT_KEYS.has(event.key)) dismiss();
+        if (!KEPT_KEYS.has(event.key)) dismiss('trigger', event);
       };
       // Started early, so it has seen the input before this focus.
       modalityTrackerFor(element);
@@ -350,13 +357,14 @@ export const tooltip = defineBehavior({
       element.addEventListener('focus', onFocus);
       element.addEventListener('blur', onBlur);
       element.addEventListener('keydown', onKeyDown);
-      element.addEventListener('pointerdown', dismiss);
+      const onDown = (event: PointerEvent) => dismiss('trigger', event);
+      element.addEventListener('pointerdown', onDown);
       return () => {
         view?.removeEventListener('blur', onWindowBlur);
         element.removeEventListener('focus', onFocus);
         element.removeEventListener('blur', onBlur);
         element.removeEventListener('keydown', onKeyDown);
-        element.removeEventListener('pointerdown', dismiss);
+        element.removeEventListener('pointerdown', onDown);
         isFocusHeld = false;
       };
     });
@@ -374,7 +382,7 @@ export const tooltip = defineBehavior({
         if (!isOpen.get()) return;
         const shown = shownText();
         if (props.shouldOpenOnlyWhenTruncated() && shown.length === 0) {
-          requestClose();
+          requestClose('action');
         } else fillText(shown);
       });
     };
@@ -420,18 +428,18 @@ export const tooltip = defineBehavior({
           isSuppressed = false;
           if (!next) {
             isFocusHeld = false;
-            if (!isHoveringTrigger && !isHoveringTooltip) requestClose();
+            if (!isHoveringTrigger && !isHoveringTooltip) requestClose('focus');
             return;
           }
           isFocusHeld = true;
           if (isOpen.get()) moveTo(next);
           else {
             item.set(next);
-            open();
+            open('focus');
           }
         },
         dismiss() {
-          if (isCurrent()) dismiss();
+          if (isCurrent()) dismiss('trigger');
         },
         release() {
           if (!isCurrent()) return;
@@ -441,7 +449,7 @@ export const tooltip = defineBehavior({
             isSuppressed = false;
             driven.set(null);
             item.set(null);
-            requestClose();
+            requestClose('focus');
           });
         },
       };
@@ -459,7 +467,7 @@ export const tooltip = defineBehavior({
         const onKeyDown = (event: KeyboardEvent) => {
           if (!isEscape(event) || event.defaultPrevented) return;
           event.preventDefault();
-          dismiss();
+          dismiss('escape', event);
         };
         document.addEventListener('keydown', onKeyDown, true);
         return () => document.removeEventListener('keydown', onKeyDown, true);
@@ -489,7 +497,7 @@ export const tooltip = defineBehavior({
         props.isDisabled() ||
         (!driven.get() && !hoverElement() && !focusElement()),
       (isGone) => {
-        if (isGone) requestClose();
+        if (isGone) requestClose('action');
       },
     );
     // Opened by a controlled `isOpen`, or open from the start until the
@@ -596,7 +604,7 @@ export const tooltip = defineBehavior({
       text: () => text.get(),
       placement: position.side,
       open,
-      close: requestClose,
+      close: () => requestClose(),
     };
   },
   expose({ props, api }) {

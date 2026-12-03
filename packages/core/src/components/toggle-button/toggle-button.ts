@@ -7,6 +7,7 @@
  */
 
 import type { PressEvent } from '../../dom';
+import { changeOf } from '../../dom';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { button } from '../button/button';
 import { linkTooltip, relationAttributes, tooltipLink } from '../tooltip/link';
@@ -49,7 +50,10 @@ export const toggleButton = defineBehavior({
       // Toggle first, so `press` handlers see the new value (React Aria's
       // order: `selectedChange`, then `press`).
       onPress: (detail) => {
-        props.isSelected.set(!props.isSelected.get());
+        props.isSelected.set(
+          !props.isSelected.get(),
+          changeOf('press', detail),
+        );
         ctx.emit('press', detail);
       },
     }));

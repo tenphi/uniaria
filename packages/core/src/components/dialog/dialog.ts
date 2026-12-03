@@ -12,6 +12,7 @@
  */
 
 import {
+  changeOf,
   createFocusScope,
   createLayer,
   createPresence,
@@ -25,8 +26,8 @@ import {
   restoreFocus,
   warn,
 } from '../../dom';
-import type { DomPartProps } from '../../dom';
-import type { PartProps } from '../../runtime';
+import type { DomPartProps, PressEvent } from '../../dom';
+import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { NO_ITEM_PARTS, TRIGGER_PARTS, button } from '../button/button';
 import { linkTooltip, relationAttributes, tooltipLink } from '../tooltip/link';
@@ -114,17 +115,29 @@ export const dialog = defineBehavior({
     // The value the next native `close()` reports as `returnValue`.
     let returnValue = '';
 
-    const open = () => {
+    const open = (change?: ChangeOptions) => {
       returnValue = '';
-      isOpen.set(true);
+      isOpen.set(true, change);
     };
-    /** A close the user asked for: reported, then requested. */
-    const requestClose = (reason: DialogDismissReason, value = '') => {
+    /**
+     * A close the user asked for: reported, then requested. A
+     * `method="dialog"` form's close is the change reason `close`.
+     */
+    const requestClose = (
+      reason: DialogDismissReason,
+      value = '',
+      event?: unknown,
+    ) => {
       if (!isOpen.get()) return;
       returnValue = value;
+      const change = changeOf(
+        reason === 'submit' ? 'close' : reason,
+        event,
+        partElement(ctx, 'root'),
+      );
       ctx.batch(() => {
         ctx.emit('dismiss', { reason, returnValue: value });
-        isOpen.set(false);
+        isOpen.set(false, change);
       });
     };
     const canEscape = () =>
@@ -132,12 +145,19 @@ export const dialog = defineBehavior({
 
     const trigger = ctx.use(
       button,
-      () => ({ isDisabled: props.isDisabled(), onPress: open }),
+      () => ({
+        isDisabled: props.isDisabled(),
+        onPress: (pressEvent: PressEvent) =>
+          open(changeOf('trigger', pressEvent)),
+      }),
       { parts: TRIGGER_PARTS },
     );
     const closeButton = ctx.use(
       button,
-      () => ({ onPress: () => requestClose('close') }),
+      () => ({
+        onPress: (pressEvent: PressEvent) =>
+          requestClose('close', '', pressEvent),
+      }),
       { parts: { root: 'close', ...NO_ITEM_PARTS } },
     );
     const tooltip = linkTooltip(ctx, {
@@ -228,14 +248,16 @@ export const dialog = defineBehavior({
         const onCancel = (cancelEvent: Event) => {
           if (cancelEvent.target !== element || !cancelEvent.cancelable) return;
           cancelEvent.preventDefault();
-          if (canEscape() && isTopLayer(element)) requestClose('escape');
+          if (canEscape() && isTopLayer(element)) {
+            requestClose('escape', '', cancelEvent);
+          }
         };
         // The browser closed it anyway. A `close` queued by UniAria's own
         // `close()` finds the dialog open again or the listener gone.
         const onClose = (closeEvent: Event) => {
           if (closeEvent.target !== element || element.open) return;
           isClosedByBrowser = true;
-          requestClose('browser');
+          requestClose('browser', '', closeEvent);
           // Controlled and still open: open it again, as a refused toggle.
           if (isOpen.get()) show();
         };
@@ -248,7 +270,7 @@ export const dialog = defineBehavior({
           const submitter = submitEvent.submitter as HTMLButtonElement | null;
           if (methodOf(form, submitter) !== 'dialog') return;
           submitEvent.preventDefault();
-          requestClose('submit', submitter?.value ?? '');
+          requestClose('submit', submitter?.value ?? '', submitEvent);
         };
         element.addEventListener('keydown', onKeyDown);
         element.addEventListener('cancel', onCancel);
@@ -347,8 +369,10 @@ export const dialog = defineBehavior({
       isRendered,
       isEntering: presence.isEntering,
       isExiting: presence.isExiting,
-      open,
-      close: () => isOpen.set(false),
+      open: () => open(),
+      close: () => {
+        isOpen.set(false);
+      },
     };
   },
   expose({ props, api }) {

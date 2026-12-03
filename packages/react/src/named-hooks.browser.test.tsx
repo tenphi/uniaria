@@ -109,8 +109,9 @@ describe('named hooks', () => {
   });
 
   it('useSwitchState reads one value of the state', async () => {
+    const onSelectedChange = vi.fn();
     function Wifi() {
-      const wifi = useSwitch({ defaultSelected: false });
+      const wifi = useSwitch({ defaultSelected: false, onSelectedChange });
       const isSelected = useSwitchState(wifi, (state) => state.isSelected);
       return (
         <label {...wifi.parts.root}>
@@ -127,6 +128,11 @@ describe('named hooks', () => {
     await keyboard.press(' ');
     await vi.waitFor(() =>
       expect(container.querySelector('output')!.textContent).toBe('on'),
+    );
+    // The change callback gets the change's details too.
+    expect(onSelectedChange).toHaveBeenCalledWith(
+      true,
+      expect.objectContaining({ reason: 'press', source: 'keyboard' }),
     );
     expect(useButtonState).toBeTypeOf('function');
   });

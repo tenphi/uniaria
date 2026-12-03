@@ -71,5 +71,12 @@ export type {
   StateOf,
   ViewContext,
 } from './define';
+export { createChangeDetails, withChangeSource } from './change';
+export type {
+  ChangeDetails,
+  ChangeOptions,
+  ChangeReason,
+  ChangeSource,
+} from './change';
 export { createInstance } from './instance';
 export type { Instance, InstanceOptions } from './instance';

@@ -41,10 +41,11 @@ describe('named composables', () => {
   });
 
   it('useSwitchState follows one value of the state', async () => {
+    const onSelectedChange = vi.fn();
     const container = mount(
       defineComponent({
         setup() {
-          const wifi = useSwitch({ defaultSelected: false });
+          const wifi = useSwitch({ defaultSelected: false, onSelectedChange });
           const isSelected = useSwitchState(wifi, (state) => state.isSelected);
           return () =>
             h('label', wifi.parts.root, [
@@ -60,6 +61,10 @@ describe('named composables', () => {
     await keyboard.press(' ');
     await vi.waitFor(() =>
       expect(container.querySelector('output')!.textContent).toBe('on'),
+    );
+    expect(onSelectedChange).toHaveBeenCalledWith(
+      true,
+      expect.objectContaining({ reason: 'press', source: 'keyboard' }),
     );
   });
 });

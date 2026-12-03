@@ -75,6 +75,7 @@ export { isInView, watchLeavingView } from './in-view';
 export { createPresence } from './presence';
 export type { Presence, PresenceOptions } from './presence';
 export { isRestoringFocus, restoreFocus } from './restore-focus';
+export { changeOf, sourceOf } from './change';
 export { createItemPress, createPress, isVirtualClick } from './press';
 export { createScrollLock, lockScroll } from './scroll-lock';
 export type { ScrollLockOptions } from './scroll-lock';

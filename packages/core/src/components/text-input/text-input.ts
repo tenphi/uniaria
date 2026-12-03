@@ -9,7 +9,13 @@
  * names it, and maps its `root` part onto its own input.
  */
 
-import { createFocus, createHover, mergeHandlers, partEffect } from '../../dom';
+import {
+  changeOf,
+  createFocus,
+  createHover,
+  mergeHandlers,
+  partEffect,
+} from '../../dom';
 import type { DomPartProps } from '../../dom';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 
@@ -76,11 +82,25 @@ export const textInput = defineBehavior({
 
     const onInput = (event: Event) => {
       const typed = (event.target as HTMLInputElement).value;
-      if (props.value.isControlled()) {
+      const isControlled = props.value.isControlled();
+      if (isControlled) {
         pending.push(typed);
         draft.set(typed);
       }
-      props.value.set(typed);
+      // A cancelled edit, here or by a composer the change passed on to,
+      // puts the value back in the element. A controlled one the owner
+      // doesn't take goes back through the pending drafts.
+      let isCanceled = false;
+      const isTaken = props.value.set(typed, {
+        ...changeOf('input', event),
+        cancel: () => {
+          isCanceled = true;
+        },
+      });
+      if (isCanceled) {
+        drop();
+        writeAgain();
+      } else if (!isTaken && !isControlled) writeAgain();
     };
 
     // Form reset goes back to the default, as a native field does: an
@@ -99,7 +119,10 @@ export const textInput = defineBehavior({
         if (resetEvent.defaultPrevented) return;
         ctx.batch(() => {
           drop();
-          props.value.reset({ fallback: initial });
+          props.value.reset({
+            fallback: initial,
+            change: changeOf('reset', resetEvent),
+          });
         });
         // The native reset runs after this event and puts back the value
         // attribute, so the value is written again after it.

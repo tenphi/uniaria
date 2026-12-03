@@ -1,0 +1,107 @@
+/**
+ * A change's details (change details spec, `../components/change-details.md`):
+ * every bindable's change callback gets them as its second argument, with
+ * why the value changed, who asked, the DOM event behind it, and a way to
+ * veto it.
+ *
+ * The runtime is DOM-free: `dom/` works out a source from an event
+ * (`changeOf()`), and the runtime only defaults to `programmatic` and lets
+ * `withChangeSource()` override every source while it runs, as the agent
+ * bridge does for its steps.
+ */
+
+/** What asked for a change. Each component's page lists its own. */
+export type ChangeReason =
+  | 'press'
+  | 'input'
+  | 'option'
+  | 'navigation'
+  | 'step'
+  | 'commit'
+  | 'clear'
+  | 'trigger'
+  | 'hover'
+  | 'focus'
+  | 'escape'
+  | 'outside'
+  | 'blur'
+  | 'scroll'
+  | 'close'
+  | 'parent'
+  | 'browser'
+  | 'typing'
+  | 'reset'
+  | 'action';
+
+/** Who asked for a change. */
+export type ChangeSource =
+  'keyboard' | 'mouse' | 'touch' | 'pen' | 'virtual' | 'programmatic' | 'agent';
+
+/** The second argument of every change callback. */
+export interface ChangeDetails {
+  /** What asked for the change. */
+  readonly reason: ChangeReason;
+  /** The DOM event behind it, when there is one. */
+  readonly event?: unknown;
+  /** Who asked. */
+  readonly source: ChangeSource;
+  /**
+   * Vetoes the change: an uncontrolled value goes back before anything
+   * renders. A controlled one, or one bound to a form, changes only when its
+   * owner changes it, so this only records the veto.
+   */
+  cancel(): void;
+  /** Whether `cancel()` was called. */
+  readonly isCanceled: boolean;
+}
+
+/**
+ * What a definition passes to `Bindable.set()`: the reason and the event,
+ * with the source `changeOf()` worked out, or the details of a composed
+ * definition's change, passed on.
+ */
+export interface ChangeOptions {
+  readonly reason?: ChangeReason;
+  readonly event?: unknown;
+  readonly source?: ChangeSource;
+  /** Present on details passed on: cancelling the new ones cancels these. */
+  cancel?(): void;
+}
+
+let override: ChangeSource | null = null;
+
+/**
+ * Runs `run` with every change it sets off reporting `source`, nested
+ * changes included. The agent bridge runs its steps with `agent`.
+ */
+export function withChangeSource<T>(source: ChangeSource, run: () => T): T {
+  const previous = override;
+  override = source;
+  try {
+    return run();
+  } finally {
+    override = previous;
+  }
+}
+
+/** The details for one change, from what the definition passed. */
+export function createChangeDetails(
+  options: ChangeOptions | undefined,
+  fallbackReason: ChangeReason = 'action',
+): ChangeDetails {
+  let isCanceled = false;
+  const passedOn = options?.cancel ? options : null;
+  return {
+    reason: options?.reason ?? fallbackReason,
+    ...(options?.event === undefined ? {} : { event: options.event }),
+    source: override ?? options?.source ?? 'programmatic',
+    cancel() {
+      if (isCanceled) return;
+      isCanceled = true;
+      passedOn?.cancel?.();
+    },
+    get isCanceled() {
+      return isCanceled;
+    },
+  };
+}

@@ -14,6 +14,7 @@
 
 import type { ListCollection } from '../../collections';
 import {
+  changeOf,
   isComposing,
   isDevelopment,
   mergeHandlers,
@@ -22,7 +23,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomHandlers, DomPartProps, PositionArea } from '../../dom';
-import type { PartProps } from '../../runtime';
+import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { autocomplete } from '../autocomplete/autocomplete';
 import { formFieldProps, readFormProps } from '../field/binding';
@@ -183,7 +184,8 @@ export const combobox = defineBehavior({
       popover,
       () => ({
         isOpen: isOpen.get(),
-        onOpenChange: (next: boolean) => isOpen.set(next),
+        onOpenChange: (next: boolean, details: ChangeDetails) =>
+          isOpen.set(next, details),
         isNonModal: true,
         shouldFocusOnOpen: false,
         shouldRestoreFocus: false,
@@ -247,16 +249,19 @@ export const combobox = defineBehavior({
         getChildren: props.getChildren(),
         disabledKeys: props.disabledKeys(),
         value: value.get(),
-        onValueChange: (next: readonly string[]) => setValue(next),
+        onValueChange: (next: readonly string[], details: ChangeDetails) =>
+          setValue(next, details),
         // A getter: the value's text reads Autocomplete's options, and they
         // read these props.
         get inputValue() {
           return committedText();
         },
-        onInputChange: (next: string) => props.inputValue.set(next),
+        onInputChange: (next: string, details: ChangeDetails) =>
+          props.inputValue.set(next, details),
         hasPopup: true,
         isOpen: isOpen.get(),
-        onOpenChange: (next: boolean) => isOpen.set(next),
+        onOpenChange: (next: boolean, details: ChangeDetails) =>
+          isOpen.set(next, details),
         popupTrigger: props.popoverTrigger(),
         filter: props.filter(),
         isDisabled: props.isDisabled(),
@@ -318,8 +323,8 @@ export const combobox = defineBehavior({
 
     /** The text on screen, the draft included. */
     const text = () => search.api.text();
-    const setText = (next: string) => {
-      if (next !== text()) props.inputValue.set(next);
+    const setText = (next: string, change?: ChangeOptions) => {
+      if (next !== text()) props.inputValue.set(next, change);
     };
 
     // A value from elsewhere (the consumer, items arriving) writes its text
@@ -328,23 +333,27 @@ export const combobox = defineBehavior({
       if (!search.api.isFiltering()) setText(next);
     });
 
-    const close = () => {
-      if (isOpen.get()) isOpen.set(false);
+    const close = (change?: ChangeOptions) => {
+      if (isOpen.get()) isOpen.set(false, change);
     };
 
     /** An option chosen by a press or Enter (Selection). */
     const onChosen = (key: string) => {
+      const change = changeOf('option', undefined, inputElement());
       search.api.revertText();
       search.actions.showAll();
-      setText(search.api.collection().get(key)?.textValue ?? settledText());
-      close();
+      setText(
+        search.api.collection().get(key)?.textValue ?? settledText(),
+        change,
+      );
+      close(change);
     };
 
     /** The typed text back to the value's. */
-    const revert = () => {
+    const revert = (change: ChangeOptions) => {
       search.api.revertText();
       search.actions.showAll();
-      setText(settledText());
+      setText(settledText(), change);
     };
 
     /**
@@ -352,12 +361,12 @@ export const combobox = defineBehavior({
      * the option it names, becomes a custom value, clears the value, or
      * reverts (Selection, Resolved questions 3).
      */
-    const settle = () => {
+    const settle = (change: ChangeOptions) => {
       search.api.revertText();
       const typed = text();
       const wasFiltering = search.api.isFiltering();
       if (!wasFiltering && typed === settledText()) return;
-      if (isReadOnly() || isDisabled()) return revert();
+      if (isReadOnly() || isDisabled()) return revert(change);
       const query = typed.trim();
       let next: readonly string[] | null = null;
       if (query === '') {
@@ -382,9 +391,9 @@ export const combobox = defineBehavior({
         else if (props.allowsCustomValue()) next = [query];
       }
       search.actions.showAll();
-      if (next === null) return setText(settledText());
-      if (!isSameKeys(next, value.get())) setValue(next);
-      setText(textOf(next));
+      if (next === null) return setText(settledText(), change);
+      if (!isSameKeys(next, value.get())) setValue(next, change);
+      setText(textOf(next), change);
     };
 
     // The keys Autocomplete leaves to its composer (composition spec,
@@ -397,8 +406,8 @@ export const combobox = defineBehavior({
         case 'Enter':
           // Nothing highlighted. Not prevented, so a form submits with the
           // settled value.
-          settle();
-          close();
+          settle(changeOf('option', keyEvent));
+          close(changeOf('option', keyEvent));
           return;
         case 'Escape':
           // Open, Autocomplete closed the list. Closed, typed text goes
@@ -407,7 +416,7 @@ export const combobox = defineBehavior({
           if (keyEvent.shiftKey || isOpen.get()) return;
           if (text() === settledText()) return;
           keyEvent.preventDefault();
-          revert();
+          revert(changeOf('clear', keyEvent));
           return;
       }
     };
@@ -420,7 +429,7 @@ export const combobox = defineBehavior({
       if (isFocusWithin) return;
       const input = inputElement();
       if (input && input.ownerDocument.activeElement === input) return;
-      settle();
+      settle(changeOf('blur', undefined, input));
     };
 
     // Form reset goes back to the default and its text, as NumberField's
@@ -444,10 +453,13 @@ export const combobox = defineBehavior({
       }
     };
     /** Sets the value with the hidden input already holding it. */
-    const setValue = (next: readonly string[]) => {
+    const setValue = (next: readonly string[], change?: ChangeOptions) => {
       writeHidden(next);
-      value.set(next);
-      putBack();
+      // A cancelled change goes back in the hidden input, as a refused
+      // controlled one does.
+      if (!value.set(next, change)) {
+        resync.set(resync.get() + 1);
+      } else putBack();
     };
     partEffect(ctx, 'input', (element) => {
       initial ??= value.get();
@@ -459,14 +471,15 @@ export const combobox = defineBehavior({
         ctx.batch(() => {
           search.api.revertText();
           search.actions.showAll();
-          close();
+          close(changeOf('reset', resetEvent));
           const restored = value.reset({
+            change: changeOf('reset', resetEvent),
             fallback: initial,
             isEqual: isSameKeys,
             beforeReport: writeHidden,
           });
           putBack();
-          setText(textOf(restored));
+          setText(textOf(restored), changeOf('reset', resetEvent));
         });
         // The native reset runs after this event and puts back the hidden
         // input's value attribute, so its value is written again after it.

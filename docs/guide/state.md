@@ -95,6 +95,68 @@ On elements, the starting value often comes from your markup instead: a
 checkbox reads its input's `checked` attribute, a text field its input's
 `value`. Each component page lists what it reads.
 
+## Why a value changed
+
+Every change callback gets a second argument, the change's details:
+
+```tsx
+const menu = usePopover({
+  onOpenChange: (isOpen, details) => {
+    // Kept open while the form inside has unsaved changes.
+    if (!isOpen && details.reason === 'outside' && isDirty()) details.cancel();
+  },
+});
+```
+
+| Detail       | What it tells you                                                                                                                 |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| `reason`     | What asked for the change: `press`, `input`, `option`, `navigation`, `step`, `trigger`, `escape`, `outside`, `reset`, `action`, … |
+| `source`     | Who asked: `keyboard`, `mouse`, `touch`, `pen`, `virtual` (a screen reader), `programmatic` (code) or `agent`                     |
+| `event`      | The DOM event behind it, when there is one                                                                                        |
+| `cancel()`   | Vetoes the change                                                                                                                 |
+| `isCanceled` | Whether it was cancelled                                                                                                          |
+
+- **Cancelling an uncontrolled change** puts the value back before anything
+  renders: no state attribute changes, and an element the browser had
+  already changed (a checkbox's `checked`, an input's text) goes back too.
+  Listeners still see the new value while the callback runs.
+- **A controlled value** changes only when you pass it back, so its change is
+  a request already; `cancel()` only records it. A value bound to a form is
+  the form's.
+- **`action`** with the source `programmatic` is a change your own code asked
+  for: `open()`, `close()`, `setValue()`. `virtual` is for analytics and focus
+  decisions: components never behave differently for it.
+
+On a custom element, a change event is cancelable and carries the same
+details as properties: `event.reason`, `event.source`. `event.detail` is
+still the value, and `event.preventDefault()` cancels the change:
+
+```js
+popover.addEventListener('openchange', (event) => {
+  if (!event.detail && event.reason === 'outside' && isDirty()) {
+    event.preventDefault();
+  }
+});
+```
+
+Each component reports these reasons:
+
+| Component                       | Value           | Reasons                                                                                       |
+| ------------------------------- | --------------- | --------------------------------------------------------------------------------------------- |
+| Checkbox, Switch, CheckboxGroup | selected, value | `press`, `reset`                                                                              |
+| ToggleButton                    | `isSelected`    | `press`                                                                                       |
+| RadioGroup                      | `value`         | `press`, `navigation` (arrow keys), `reset`                                                   |
+| TextInput, TextField            | `value`         | `input`, `reset`                                                                              |
+| NumberField                     | `value`         | `step`, `commit` (typed text on blur, Enter or paste), `reset`                                |
+| Listbox                         | `value`         | `option`, `navigation` (Shift+arrows, Ctrl+A), `reset`                                        |
+| Select                          | `value`         | `option`, `navigation` (arrows and typing on the closed trigger), `input` (autofill), `reset` |
+| Combobox, Autocomplete          | `value`         | `option`, `blur`, `reset`                                                                     |
+| Combobox, Autocomplete          | `inputValue`    | `input`, `option`, `clear`, `blur`, `reset`                                                   |
+| Select, Combobox, Autocomplete  | `isOpen`        | `trigger`, `typing`, `focus`, `escape`, `outside`, `blur`, `option`, `reset`, `action`        |
+| Popover, Dialog                 | `isOpen`        | `trigger`, `escape`, `outside`, `blur`, `scroll`, `close`, `parent`, `browser`, `action`      |
+| Tooltip                         | `isOpen`        | `hover`, `focus`, `trigger`, `escape`, `action`                                               |
+| Field                           | `value`         | `input`, `action`                                                                             |
+
 ## Events
 
 Components report what happened through events, typed per component:

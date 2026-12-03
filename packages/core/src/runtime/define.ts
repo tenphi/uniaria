@@ -32,6 +32,7 @@ import type {
   StateName,
 } from './schema';
 import { capitalize, kebabCase, resolveSchema } from './schema';
+import type { ChangeDetails, ChangeOptions } from './change';
 import type { Instance } from './instance';
 
 /**
@@ -113,9 +114,16 @@ export interface Bindable<T> {
   get(): T;
   /**
    * Requests a change. Uncontrolled: commits it and notifies. Controlled:
-   * only calls the change callback; the value changes when props do.
+   * only calls the change callback; the value changes when props do. The
+   * callback gets the change's details (change details spec): `change`
+   * gives the reason and the event, from `changeOf()` in `dom/`, or a
+   * composed definition's details to pass on; without it the reason is
+   * `action` and the source `programmatic`. A cancelled uncontrolled change
+   * goes back inside the same batch. Returns whether the value is now
+   * `value`: `false` when cancelled, controlled or refused, so a definition
+   * puts back what the browser changed on the element.
    */
-  set(value: T): void;
+  set(value: T, change?: ChangeOptions): boolean;
   isControlled(): boolean;
   /**
    * Puts the value back as a form's reset does a control's (owner,
@@ -169,6 +177,11 @@ export interface ResetOptions<T> {
   /** Whether two values are the same, so nothing is reported. `Object.is` by default. */
   readonly isEqual?: (a: T, b: T) => boolean;
   /**
+   * The reset's event and source, from `changeOf()` in `dom/`; the reason
+   * is always `reset`.
+   */
+  readonly change?: ChangeOptions;
+  /**
    * Runs right before the change callback, with the value it gets: a
    * component writes its form field here, so a listener's `FormData` holds
    * the value, as a native control's does in its `change`.
@@ -215,7 +228,7 @@ export type InputProps<P extends PropsSchema, E extends EventsSchema> = {
     K in keyof P & string as P[K] extends BindableSpec<infer _T, infer _Event>
       ? `on${Capitalize<ChangeEventOf<K, P[K]>>}`
       : never
-  ]?: (value: ValueOf<P[K]>) => void;
+  ]?: (value: ValueOf<P[K]>, details: ChangeDetails) => void;
 } & {
   readonly [K in keyof E & string as `on${Capitalize<K>}`]?: (
     detail: DetailOf<E[K]>,

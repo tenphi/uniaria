@@ -9,6 +9,7 @@
  */
 
 import {
+  changeOf,
   createFocus,
   createHover,
   createPressFocus,
@@ -19,6 +20,7 @@ import {
 import type { DomPartProps } from '../../dom';
 import type {
   BindableSpec,
+  ChangeOptions,
   EventSpec,
   PartProps,
   PropSpec,
@@ -73,7 +75,7 @@ type ToggleContext = SetupContext<
 /** The selected state when something else holds it: a checkbox's group. */
 export interface ExternalSelection {
   isSelected(): boolean;
-  setSelected(isSelected: boolean): void;
+  setSelected(isSelected: boolean, change: ChangeOptions): void;
 }
 
 /** Where the state comes from when it isn't only the props. */
@@ -188,15 +190,17 @@ export function createToggle(ctx: ToggleContext, options: ToggleOptions = {}) {
   const onInput = (inputEvent: Event) => {
     const input = inputEvent.target as HTMLInputElement;
     if (input !== partElement(ctx, 'input')) return;
+    const change = changeOf('press', inputEvent, input);
     const selection = external();
     if (selection) {
       // A controlled group follows the same rule as a controlled input.
       settleAfterChange(input);
-      selection.setSelected(input.checked);
+      selection.setSelected(input.checked, change);
       return;
     }
-    if (props.isSelected.isControlled()) settleAfterChange(input);
-    props.isSelected.set(input.checked);
+    // A controlled toggle the consumer hasn't accepted, or a cancelled one,
+    // goes back after the event.
+    if (!props.isSelected.set(input.checked, change)) settleAfterChange(input);
   };
 
   // Read-only and a focusable disabled control: the browser puts back
@@ -222,7 +226,10 @@ export function createToggle(ctx: ToggleContext, options: ToggleOptions = {}) {
       if (!external()) {
         ctx.batch(() => {
           isRefusing = false;
-          props.isSelected.reset({ fallback: initial });
+          props.isSelected.reset({
+            fallback: initial,
+            change: changeOf('reset', resetEvent),
+          });
         });
       }
       // The native reset runs after this event and sets `checked` from the

@@ -14,6 +14,7 @@
 
 import {
   announce,
+  changeOf,
   isDevelopment,
   partEffect,
   partElement,
@@ -204,7 +205,7 @@ export const field = defineBehavior({
       native.set(nativeKindOf(element));
       return () => native.set(null);
     });
-    const onNativeChange = () => {
+    const onNativeChange = (event: Event) => {
       const kind = native.get();
       const control = partElement(ctx, 'control');
       if (handed || !kind || !control) return;
@@ -218,7 +219,7 @@ export const field = defineBehavior({
       ) {
         return;
       }
-      props.value.set(value);
+      props.value.set(value, changeOf('input', event, control));
     };
     // A multiple select's selection is on its options, not in a property
     // `connect()` can write, so Field sets each option's `selected` while a

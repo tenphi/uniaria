@@ -48,6 +48,9 @@
 import type {
   ActionsOf,
   AnyDefinition,
+  ChangeDetails,
+  ChangeReason,
+  ChangeSource,
   Instance,
   ItemsAdoption,
   LinkKey,
@@ -108,6 +111,16 @@ export type ElementProperties<D extends AnyDefinition> = {
         ? never
         : K
   ]: PropsOf<D>[K];
+};
+
+/**
+ * A value's change event (`selectedchange`, `openchange`, `valuechange`):
+ * `detail` is the value, `reason` and `source` say why and who (change
+ * details spec), and `preventDefault()` cancels the change.
+ */
+export type UniChangeEvent<T = unknown> = CustomEvent<T> & {
+  readonly reason: ChangeReason;
+  readonly source: ChangeSource;
 };
 
 export type UniElement<D extends AnyDefinition> = HTMLElement &
@@ -326,12 +339,35 @@ export function defineElement<D extends AnyDefinition>(
 
     constructor() {
       super();
+      // A value's change event is cancelable and carries the change's
+      // reason and source; `preventDefault()` cancels the change (change
+      // details spec). `detail` is still the value.
+      const changeEvents = new Set(
+        definition.schema.props.flatMap((info) =>
+          info.changeEvent ? [info.changeEvent] : [],
+        ),
+      );
       for (const event of definition.schema.events) {
-        this.#callbacks[callbackName(event)] = (detail) => {
-          this.dispatchEvent(
-            new CustomEvent(domEventName(event), { detail, bubbles: true }),
-          );
-        };
+        this.#callbacks[callbackName(event)] = changeEvents.has(event)
+          ? (value: unknown, details?: ChangeDetails) => {
+              const changeEvent = new CustomEvent(domEventName(event), {
+                detail: value,
+                bubbles: true,
+                cancelable: true,
+              });
+              if (details) {
+                Object.assign(changeEvent, {
+                  reason: details.reason,
+                  source: details.source,
+                });
+              }
+              if (!this.dispatchEvent(changeEvent)) details?.cancel();
+            }
+          : (detail: unknown) => {
+              this.dispatchEvent(
+                new CustomEvent(domEventName(event), { detail, bubbles: true }),
+              );
+            };
       }
       this.instance = createInstance(definition, {
         props: this.#props(),

@@ -286,11 +286,13 @@ focus on descendants that are parts of their own.
 Focus-visible state comes from one tracker per window that records whether
 the user last used a keyboard, a pointer or assistive technology (`virtual`).
 
-| Export                                   | Description                                                                                                                                                                          |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `modalityTracker(view)`                  | The window's tracker: `get()` (`'keyboard'`, `'pointer'`, `'virtual'` or `null` before any input), `set(modality)`, `isFocusVisible()`, `isEmulatingMouse()`, `subscribe(listener)`. |
-| `modalityTrackerFor(element)`            | The tracker of the element's window, or `null`.                                                                                                                                      |
-| `isFocusVisibleKey(event, isTextInput?)` | Whether a key event should make focus visible: typing in a text field doesn't, except Tab and Escape.                                                                                |
+| Export                                   | Description                                                                                                                                                                                           |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `modalityTracker(view)`                  | The window's tracker: `get()` (`'keyboard'`, `'pointer'`, `'virtual'` or `null` before any input), `set(modality)`, `isFocusVisible()`, `isEmulatingMouse()`, `lastKeyTime()`, `subscribe(listener)`. |
+| `modalityTrackerFor(element)`            | The tracker of the element's window, or `null`.                                                                                                                                                       |
+| `isFocusVisibleKey(event, isTextInput?)` | Whether a key event should make focus visible: typing in a text field doesn't, except Tab and Escape.                                                                                                 |
+| `changeOf(reason, event?, element?)`     | The options to pass `Bindable.set()`: the reason, the DOM event, and the source worked out from it (see [State](../guide/state.md#why-a-value-changed)).                                              |
+| `sourceOf(event?, element?)`             | The source alone: the event's pointer type or keyboard, a screen reader's click, else the tracker's last input, else `'programmatic'`.                                                                |
 
 The tracker starts with the first interaction that asks for it and never
 stops. Like React Aria, it wraps `HTMLElement.prototype.focus` once per
