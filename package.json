@@ -1,7 +1,7 @@
 {
   "name": "uniaria-monorepo",
   "private": true,
-  "description": "UniAria \u2014 framework-agnostic headless UI behavior with React and custom-element adapters",
+  "description": "UniAria — framework-agnostic headless UI behavior with React and custom-element adapters",
   "type": "module",
   "scripts": {
     "build": "pnpm --filter \"./packages/*\" build",
@@ -17,6 +17,7 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "check:harness": "pnpm -C packages/core harness:check",
     "check:conformance": "node scripts/check-conformance-separation.mjs",
     "references": "node scripts/fetch-references.mjs",
     "hygiene": "pnpm lint && pnpm format:check && pnpm typecheck",
@@ -24,7 +25,8 @@
     "changeset": "changeset",
     "version": "changeset version",
     "release": "pnpm build && changeset publish",
-    "size": "pnpm build && size-limit"
+    "size": "pnpm build && size-limit",
+    "postinstall": "node -e \"try{require.resolve('@harnesspm/cli/package.json');process.exit(1)}catch{}\" || harnesspm sync"
   },
   "repository": {
     "type": "git",
@@ -40,6 +42,7 @@
     "@changesets/changelog-github": "^1.0.1",
     "@changesets/cli": "^3.0.3",
     "@eslint/js": "^10.0.1",
+    "@harnesspm/cli": "^0.19.1",
     "@size-limit/preset-small-lib": "^14.2.0",
     "@tenphi/eslint-plugin-tasty": "^1.21.1",
     "@types/node": "^22.20.4",

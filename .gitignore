@@ -3,6 +3,8 @@ node_modules/
 
 # Build output
 dist/
+# The docs @uniaria/core ships to agents, written from docs/ on pack.
+packages/core/docs/
 
 # Logs
 *.log
@@ -51,3 +53,4 @@ references/
 
 # Agents' git worktrees
 .claude/worktrees/
+/.harnesspm/

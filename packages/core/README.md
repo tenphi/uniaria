@@ -48,6 +48,14 @@ optional ones.
 [Getting started](https://uniaria.tenphi.me/guide/getting-started/) and every component's page
 are on [uniaria.tenphi.me](https://uniaria.tenphi.me).
 
+## For coding agents
+
+The package ships a harness for coding agents: a short rule on how to use
+UniAria's components and the docs of the installed version, as Markdown with
+an `llms.txt` index. A project gets them in its `AGENTS.md` with
+`npx -y @harnesspm/cli init`; a project that doesn't use
+[harnesspm](https://harnesspm.tenphi.me) gets nothing by itself.
+
 ## License
 
 [MIT](https://github.com/tenphi/uniaria/blob/main/LICENSE)

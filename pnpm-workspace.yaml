@@ -34,6 +34,7 @@ minimumReleaseAgeExclude:
   # Owner-approved first-party namespaces are exempt from the release-age gate.
   - '@tenphi/*'
   - '@uniaria/*'
+  - '@harnesspm/*'
 # Install scripts run only when listed true here. esbuild's (through Astro)
 # just checks its platform binary, which pnpm installs anyway.
 allowBuilds:

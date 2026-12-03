@@ -80,6 +80,7 @@ export default defineConfig(
   {
     files: [
       'scripts/**/*.mjs',
+      'packages/*/scripts/**/*.mjs',
       '*.config.{js,ts}',
       'packages/*/bench/**/*.ts',
       'apps/*/scripts/**/*.mjs',
