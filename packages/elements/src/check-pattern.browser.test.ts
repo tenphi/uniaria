@@ -1,0 +1,268 @@
+/**
+ * UniAria's own components against their WAI-ARIA patterns with
+ * `checkPattern`, as custom elements, in the markup their documentation
+ * shows.
+ */
+
+import { checkPattern, releaseInput } from '@uniaria/testing/browser';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import './checkbox';
+import './combobox';
+import './dialog';
+import './listbox';
+import './popover';
+import './radio';
+import './radio-group';
+import './select';
+import './switch';
+
+afterEach(async () => {
+  await releaseInput();
+  document.body.replaceChildren();
+});
+
+function render(html: string): HTMLElement {
+  const container = document.createElement('div');
+  container.innerHTML = html;
+  document.body.append(container);
+  return container;
+}
+
+/** Waits for what an element schedules once it connects. */
+const settle = () =>
+  new Promise<void>((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+  );
+
+describe('checkPattern on UniAria elements', () => {
+  it('listbox', async () => {
+    const root = render(`
+      <uni-listbox disabled-keys='["cherry"]'>
+        <div data-uni="listbox">
+          <span data-element="Label">Fruit</span>
+          <div data-element="List">
+            <div data-element="Option" data-key="apple">Apple</div>
+            <div data-element="Option" data-key="banana">Banana</div>
+            <div data-element="Option" data-key="cherry">Cherry</div>
+            <div data-element="Option" data-key="kiwi">Kiwi</div>
+            <div data-element="Option" data-key="mango">Mango</div>
+          </div>
+        </div>
+      </uni-listbox>`);
+    await settle();
+    await checkPattern(root, 'listbox');
+  });
+
+  it('multi-select listbox', async () => {
+    const root = render(`
+      <uni-listbox selection-mode="multiple">
+        <div data-uni="listbox">
+          <span data-element="Label">Toppings</span>
+          <div data-element="List">
+            <div data-element="Option" data-key="cheese">Cheese</div>
+            <div data-element="Option" data-key="mushrooms">Mushrooms</div>
+            <div data-element="Option" data-key="olives">Olives</div>
+          </div>
+        </div>
+      </uni-listbox>`);
+    await settle();
+    await checkPattern(root, 'listbox');
+  });
+
+  it('radio group', async () => {
+    const root = render(`
+      <uni-radio-group name="plan">
+        <div data-uni="radio-group">
+          <span data-element="Label">Plan</span>
+          <uni-radio value="free">
+            <label data-uni="radio">
+              <input data-element="Input" type="radio" />
+              <span data-element="Label">Free</span>
+            </label>
+          </uni-radio>
+          <uni-radio value="pro">
+            <label data-uni="radio">
+              <input data-element="Input" type="radio" checked />
+              <span data-element="Label">Pro</span>
+            </label>
+          </uni-radio>
+          <uni-radio value="team">
+            <label data-uni="radio">
+              <input data-element="Input" type="radio" />
+              <span data-element="Label">Team</span>
+            </label>
+          </uni-radio>
+          <uni-radio value="enterprise" disabled>
+            <label data-uni="radio">
+              <input data-element="Input" type="radio" />
+              <span data-element="Label">Enterprise</span>
+            </label>
+          </uni-radio>
+        </div>
+      </uni-radio-group>`);
+    await settle();
+    await checkPattern(root, 'radio-group');
+  });
+
+  it('switch', async () => {
+    const root = render(`
+      <uni-switch>
+        <label data-uni="switch">
+          <span data-element="Label">Wi-Fi</span>
+          <input data-element="Input" type="checkbox" name="wifi" checked />
+          <span data-element="Indicator"><span data-element="Thumb"></span></span>
+        </label>
+      </uni-switch>`);
+    await settle();
+    await checkPattern(root, 'switch');
+  });
+
+  it('checkbox', async () => {
+    const root = render(`
+      <uni-checkbox>
+        <div data-uni="checkbox">
+          <label data-element="Wrapper">
+            <input data-element="Input" type="checkbox" />
+            <span data-element="Indicator"></span>
+            <span data-element="Label">Accept the terms</span>
+          </label>
+          <p data-element="Description">We keep them short.</p>
+        </div>
+      </uni-checkbox>`);
+    await settle();
+    await checkPattern(root, 'checkbox');
+  });
+
+  it('dialog, opened', async () => {
+    const root = render(`
+      <uni-dialog>
+        <button data-uni-part="dialog-trigger">Delete file…</button>
+        <dialog data-uni="dialog">
+          <h2 data-element="Title">Delete “report.pdf”?</h2>
+          <p data-element="Description">It stays in the trash for 30 days.</p>
+          <button data-element="Close">Cancel</button>
+          <button>Delete</button>
+        </dialog>
+      </uni-dialog>`);
+    await settle();
+    root.querySelector('uni-dialog')!.open();
+    await settle();
+    await checkPattern(root, 'dialog');
+    // The trigger names no dialog, as in the APG's examples, so the check
+    // can't tell where focus returns: Escape gives it back to the trigger.
+    expect(document.activeElement).toBe(root.querySelector('button'));
+  });
+
+  it('combobox', async () => {
+    const root = render(`
+      <uni-combobox>
+        <div data-uni="combobox">
+          <label data-element="Label">Fruit</label>
+          <div data-element="Anchor">
+            <input data-element="Input" placeholder="Type to search" />
+            <button data-element="Button"></button>
+          </div>
+          <div data-element="Popover">
+            <div data-element="List">
+              <div data-element="Option" data-key="apple">Apple</div>
+              <div data-element="Option" data-key="banana">Banana</div>
+              <div data-element="Option" data-key="cherry">Cherry</div>
+            </div>
+          </div>
+        </div>
+      </uni-combobox>`);
+    await settle();
+    await checkPattern(root, 'combobox');
+  });
+
+  it('checkbox group, each of its checkboxes', async () => {
+    const root = render(`
+      <uni-checkbox-group name="notify">
+        <div data-uni="checkbox-group">
+          <span data-element="Label">Notifications</span>
+          <uni-checkbox value="email">
+            <label data-uni="checkbox">
+              <input data-element="Input" type="checkbox" checked />
+              <span data-element="Label">Email</span>
+            </label>
+          </uni-checkbox>
+          <uni-checkbox value="sms">
+            <label data-uni="checkbox">
+              <input data-element="Input" type="checkbox" />
+              <span data-element="Label">SMS</span>
+            </label>
+          </uni-checkbox>
+        </div>
+      </uni-checkbox-group>`);
+    await settle();
+    await checkPattern(root, 'checkbox');
+  });
+
+  it('popover, opened, as a dialog', async () => {
+    const root = render(`
+      <uni-popover>
+        <button data-uni-part="popover-trigger">Size</button>
+        <div data-uni="popover">
+          <h3 data-element="Title">Image size</h3>
+          <label>Width <input value="1280" /></label>
+          <button data-element="Close">Apply</button>
+        </div>
+      </uni-popover>`);
+    await settle();
+    root.querySelector('uni-popover')!.open();
+    await settle();
+    await checkPattern(root, 'dialog');
+  });
+
+  it('non-modal popover, opened, as a dialog', async () => {
+    const root = render(`
+      <uni-popover non-modal>
+        <button data-uni-part="popover-trigger">Share</button>
+        <div data-uni="popover">
+          <h3 data-element="Title">Share</h3>
+          <button>Copy link</button>
+        </div>
+      </uni-popover>
+      <button>After</button>`);
+    await settle();
+    root.querySelector('uni-popover')!.open();
+    await settle();
+    await checkPattern(root, 'dialog');
+  });
+
+  const SELECT = `
+    <uni-select placeholder="Pick a fruit">
+      <div data-uni="select">
+        <span data-element="Label">Fruit</span>
+        <button data-element="Trigger"><span data-element="Value"></span></button>
+        <div data-element="Popover">
+          <div data-element="List">
+            <div data-element="Option" data-key="apple">Apple</div>
+            <div data-element="Option" data-key="banana">Banana</div>
+            <div data-element="Option" data-key="cherry">Cherry</div>
+          </div>
+        </div>
+      </div>
+    </uni-select>`;
+
+  it('select, whose open list is a listbox', async () => {
+    const root = render(SELECT);
+    await settle();
+    root.querySelector('uni-select')!.open();
+    await settle();
+    await checkPattern(root.querySelector('[role=listbox]')!, 'listbox');
+  });
+
+  // Select moves DOM focus into its list where the APG's select-only
+  // combobox keeps it on the trigger with aria-activedescendant, a
+  // deliberate deviation (Select spec, Resolved questions 1): VoiceOver on
+  // iOS and TalkBack ignore aria-activedescendant. That is the one problem.
+  it('select, as a combobox, differs only where its spec deviates', async () => {
+    const root = render(SELECT);
+    await settle();
+    await expect(checkPattern(root, 'combobox')).rejects.toThrow(
+      /^checkPattern found 1 problem with the combobox pattern:\n- button#\S+\[role=combobox\]: ArrowDown moved DOM focus to div#\S+-banana\[role=option\]; it stays on the combobox/,
+    );
+  });
+});
