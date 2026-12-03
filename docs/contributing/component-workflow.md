@@ -180,9 +180,10 @@ release-age policy and the virtualization scenarios.
 
 The approved development dependencies for testing are
 `@guidepup/virtual-screen-reader`, `@guidepup/guidepup`,
-`@guidepup/playwright`, and `react-aria` in `@uniaria/react`, used only for
-the comparison with React Aria. **Any other dependency needs the owner's
-approval**, including small utility packages, Lit, state libraries
+`@guidepup/playwright`, `react-aria` in `@uniaria/react`, used only for
+the comparison with React Aria, and `@ui-sdk/core` and `@ui-sdk/web`, used
+only for the agent bridge's protocol fixtures. **Any other dependency needs
+the owner's approval**, including small utility packages, Lit, state libraries
 (nanostores, signals) and Zag.js packages.
 
 The web platform has a policy too. Use only features that are Baseline

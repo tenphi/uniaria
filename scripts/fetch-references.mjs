@@ -29,6 +29,7 @@ const REFERENCES = [
     name: 'accessible-components-library',
     repo: 'TetraLogical/accessible-components-library',
   },
+  { name: 'ui-sdk', repo: 'vercel-labs/ui' },
 ];
 
 const root = join(import.meta.dirname, '..', 'references');

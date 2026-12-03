@@ -649,7 +649,9 @@ Cookbook 0.34.1's Tasty lint plugin pulls in, were a one-time owner exception
 Approved development dependencies for testing: `@guidepup/virtual-screen-reader`,
 `@guidepup/guidepup`, `@guidepup/playwright`, and `react-aria` in
 `@uniaria/react` for the comparison with React Aria only (owner request,
-2026-10-15). **Any other dependency needs the
+2026-10-15). `@ui-sdk/core` and `@ui-sdk/web`, at the version the agent
+bridge pins, record its protocol fixtures and nothing else (owner,
+2026-12-03, the agent bridge spec). **Any other dependency needs the
 owner's approval**, including small utility packages, Lit, state libraries
 (nanostores, signals) and Zag.js packages.
 
@@ -878,13 +880,14 @@ its latest default branch and discards local changes, so never edit them.
 | `catalyst`                      | [github/catalyst](https://github.com/github/catalyst)                                                       | MIT                       | `src/`: GitHub's light-DOM elements, which wire children and events with `data-target` and `data-action` instead of shadow DOM.                                                                                                                                                                                                                                                                                                                                                                               |
 | `auto-complete-element`         | [github/auto-complete-element](https://github.com/github/auto-complete-element)                             | MIT                       | `src/`: a light-DOM element linked to its popup list by id (`for`), the id-reference pattern for parts in another branch.                                                                                                                                                                                                                                                                                                                                                                                     |
 | `accessible-components-library` | [TetraLogical/accessible-components-library](https://github.com/TetraLogical/accessible-components-library) | ISC                       | `src/documentation/compatibility.md`: dated screen-reader and browser quirks (NVDA and a checkbox group's `aria-describedby`, VoiceOver and `aria-expanded`, `hidden="until-found"`). `src/components/<name>/README.md` and `features/*.feature`: WCAG 2.2 requirements, Gherkin scenarios and tested assistive technologies for Dialog, Tabs, Accordion, Disclosure and text inputs. `src/tests/_shared-assertions/`: focus-indicator, target-size, reflow and forced-colours checks, for `@uniaria/styles`. |
+| `ui-sdk`                        | [vercel-labs/ui](https://github.com/vercel-labs/ui)                                                         | Apache 2.0                | Vercel's headless behaviors, built for agents. Its agent bridge, the model for UniAria's: `packages/core/src/page/agent/agent.ts` (`snapshot()` lists components and their actions, `act()` runs them), the `agent` field of the definitions in `packages/core/src/components/`, the registry in `packages/core/src/page/observe/`, edge cases in `packages/*/test/agent*` and the docs in `apps/docs/content/docs/agents/`. Also its change details (`reason`, `source`, `cancel()`).                        |
 
 - Read them for behavior, edge cases and test ideas, then write UniAria code
   from the approved spec. Never import from `references/`, add it to a
   tsconfig or build config, or copy files wholesale.
 - Code adapted from a reference keeps its license notice in the file header
-  (Apache 2.0 for React Spectrum and Spectrum Web Components, BSD for Lit,
-  ISC for TetraLogical's library, MIT for the others).
+  (Apache 2.0 for React Spectrum, Spectrum Web Components and UI SDK, BSD for
+  Lit, ISC for TetraLogical's library, MIT for the others).
 - The clones track default branches, not the versions UniAria installs. For the
   exact behavior of a dependency, read it in `node_modules`.
 - To add a repository, add it to `scripts/fetch-references.mjs` and this
