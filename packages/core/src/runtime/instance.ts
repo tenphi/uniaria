@@ -34,6 +34,7 @@ import type {
 import { linkTarget, partMarker } from './define';
 import type { ChangeOptions } from './change';
 import { createChangeDetails } from './change';
+import { reportChange } from './observe';
 import type { BindableSpec, EventsSchema, PropsSchema } from './schema';
 import { callbackName } from './schema';
 import { createStore } from './store';
@@ -484,6 +485,7 @@ export function createInstance<D extends AnyDefinition>(
         },
         set(value, change?: ChangeOptions) {
           if (Object.is(value, get())) return true;
+          const previous = get();
           return store.batch(() => {
             const target = bound();
             // The uncontrolled value before, to go back to if cancelled.
@@ -505,6 +507,9 @@ export function createInstance<D extends AnyDefinition>(
               inner = before.inner;
               isDirty = before.isDirty;
               changed();
+            }
+            if (scoped === definition && !details.isCanceled) {
+              reportChange({ instance, key, value, previous, details });
             }
             return Object.is(get(), value);
           });
@@ -552,6 +557,9 @@ export function createInstance<D extends AnyDefinition>(
                 isDirty = before.isDirty;
                 changed();
                 return get();
+              }
+              if (scoped === definition) {
+                reportChange({ instance, key, value: next, previous, details });
               }
             }
             return next;

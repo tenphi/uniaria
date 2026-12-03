@@ -614,6 +614,7 @@ agent: {
 | `items`     | `(api, members) => AgentItem[]`             | Its items as `{ value, label, isDisabled? }`, from its data. `members` are the instances it owns, like a radio group's radios, with their props, state and labels.       |
 | `labelPart` | `string`                                    | The part whose accessible name labels it, when it isn't the `label`, `input`, `title`, `trigger` or `root` part.                                                         |
 | `isClosed`  | `boolean`                                   | A value must be one of its items.                                                                                                                                        |
+| `reveals`   | `boolean`                                   | It hides other components while closed, as a tab list or a collapsible section does. A step opens it to reach what it holds: its `setValue` item, or `setOpen`.          |
 | `isSecret`  | `boolean`                                   | Its value reads `"[redacted]"`, as a password's does.                                                                                                                    |
 | `isShown`   | `(state) => boolean`                        | Whether it is listed now, like a field only while it shows errors.                                                                                                       |
 

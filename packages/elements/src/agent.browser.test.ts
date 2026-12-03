@@ -16,9 +16,17 @@ import './switch';
 import './text-field';
 import './tooltip';
 
+/** Forgets the components earlier tests left, which the bridge remembers. */
+const forget = () => {
+  delete (globalThis as Record<symbol, unknown>)[
+    Symbol.for('@uniaria/agent-memory/v1')
+  ];
+};
+
 afterEach(async () => {
   await releaseInput();
   document.body.replaceChildren();
+  forget();
 });
 
 function render(html: string): HTMLElement {

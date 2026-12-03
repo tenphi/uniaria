@@ -20,6 +20,7 @@
 
 import type { AgentItem, Instance } from '../runtime';
 import { withChangeSource } from '../runtime';
+import { observeChanges } from '../runtime/observe';
 import {
   buttonsOf,
   describe,
@@ -28,6 +29,7 @@ import {
   isInert,
   itemElements,
   itemsOf,
+  leftPage,
   ownButton,
   redact,
   scanPage,
@@ -56,6 +58,7 @@ import type {
   AgentQuery,
   AgentStep,
   Allow,
+  ObservedChange,
 } from './types';
 
 /** What `createAgent()` takes. */
@@ -81,6 +84,12 @@ export interface Agent {
   ): Promise<ActResult>;
   /** Finds components and list items without listing the page. */
   query(input: AgentQuery): Promise<AgentComponent[] | { error: string }>;
+  /**
+   * Calls `listener` with every change to a component, a person's or an
+   * agent's, until the returned function runs. A change to a component an
+   * agent can't see isn't reported, apart from it opening or closing.
+   */
+  subscribe(listener: (change: ObservedChange) => void): () => void;
   /** `agentTools`: what the three take, for an agent that finds the bridge. */
   readonly tools: typeof agentTools;
 }
@@ -130,13 +139,28 @@ const moreOf = (more: number): AgentComponent => ({
 
 // The errors of a step that named something the page doesn't have.
 const guessed = new WeakSet<Error>();
-const wrongGuess = (message: string) => {
-  const error = new Error(message);
+const wrongGuess = (message: string, cause?: unknown) => {
+  const error = new Error(message, cause === undefined ? {} : { cause });
   guessed.add(error);
   return error;
 };
 // The errors of a step `allow` never answered: sending it again asks again.
 const unanswered = new WeakSet<Error>();
+// The errors that say a name is nowhere on the page, which closed places
+// are then looked through for.
+const unfound = new WeakSet<Error>();
+
+// The most closed places one step opens to look for its component.
+const REACH = 24;
+
+// The last entry of a list on a page with closed tabs or sections.
+const closedOf = (closed: string[]): AgentComponent => ({
+  ref: 'closed',
+  component: 'closed',
+  closed,
+  note: 'act finds a component in these by its label and opens the tab or section itself, so one act can hold every step. query with closed: true lists what they hold.',
+  actions: [],
+});
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -419,7 +443,9 @@ export function createAgent(options: AgentOptions = {}): Agent {
     const cover = over
       ? ` ${nameIn(over)} is open over the rest of the page${buttons.length ? `, with the buttons ${buttons.join(', ')}` : ''}: finish it or close it before a step on what it covers.`
       : '';
-    throw wrongGuess(`${none}${cover}`);
+    const missing = wrongGuess(`${none}${cover}`);
+    unfound.add(missing);
+    throw missing;
   };
 
   /** Whether `find` names one component now. */
@@ -460,12 +486,289 @@ export function createAgent(options: AgentOptions = {}): Agent {
     return others.length ? undefined : inner?.ref;
   };
 
+  /**
+   * A closed place a component can be behind: an item of a component that
+   * reveals others, as a tab does, that isn't chosen, or a closed one that
+   * opens, as a collapsible section does.
+   */
+  interface Place {
+    readonly ref: string;
+    readonly item: { readonly value: unknown; readonly label: string };
+    /** Choosing it closes the one chosen now, as another tab does. */
+    readonly isSwap: boolean;
+  }
+
+  const places = (known?: ReadonlySet<string>): Place[] => {
+    const page = live();
+    return page.listed.flatMap((entry): Place[] => {
+      if (
+        !entry.surface?.reveals ||
+        known?.has(entry.ref) ||
+        isDisabled(page, entry)
+      ) {
+        return [];
+      }
+      const actions = entry.surface.actions ?? {};
+      if (!('setValue' in actions)) {
+        return 'setOpen' in actions && entry.reported.open === false
+          ? [
+              {
+                ref: entry.ref,
+                item: { value: true, label: entry.label ?? entry.kind },
+                isSwap: false,
+              },
+            ]
+          : [];
+      }
+      const value = entry.reported.value;
+      const held = Array.isArray(value) ? value : [value];
+      return itemsOf(page, entry)
+        .filter((item) => !item.isDisabled && !held.includes(item.value))
+        .map((item) => ({
+          ref: entry.ref,
+          item: { value: item.value, label: item.label },
+          isSwap: !Array.isArray(value),
+        }));
+    });
+  };
+
+  // What a look behind closed places found, per step: the labels each
+  // place holds, by its path, and the way to each.
+  const held = new Map<string, string[]>();
+  const routes = new Map<string, Place[]>();
+  let isSurveyed = false;
+  let isPartial = false;
+  // The components behind what's closed, while a query reads them.
+  let noted: AgentComponent[] | undefined;
+
+  /**
+   * Opens a place once `allow` lets it, and returns how it goes back. A
+   * place inside `data-agent-confirm` takes a step of its own instead.
+   */
+  const enter = async (place: Place) => {
+    const holder = listed().find((entry) => entry.ref === place.ref);
+    const actions = holder?.surface?.actions;
+    if (!holder || !actions) return undefined;
+    if (confirmOf(holder.elements)) return undefined;
+    const isOpening = !('setValue' in actions);
+    const action = isOpening ? 'setOpen' : 'setValue';
+    const was = isOpening ? false : holder.reported.value;
+    const step: AgentAction = {
+      ref: holder.ref,
+      component: holder.kind,
+      ...(holder.label === undefined ? {} : { label: holder.label }),
+      action,
+      args: [place.item.value],
+    };
+    if (!(await allowed(step))) return undefined;
+    const now = current(holder);
+    if (!now) return undefined;
+    const set = (value: unknown) =>
+      asAgent(holder.instance, () =>
+        actions[action]!.run(holder.instance.api, [value]),
+      );
+    const key = isOpening ? 'open' : 'value';
+    const isShut = () => {
+      const fresh = current(holder);
+      return !fresh || sameValue(fresh.reported[key], was);
+    };
+    set(place.item.value);
+    await frames();
+    for (
+      let tries = 0;
+      tries < PATIENCE && isShut() && !callerSignal?.aborted;
+      tries++
+    ) {
+      await frames();
+    }
+    if (isShut()) return undefined;
+    return async () => {
+      set(isOpening ? false : was);
+      await frames();
+    };
+  };
+
+  /**
+   * Every way to what `look` finds through closed places, and the places
+   * each brings, depth first, at most `REACH` places in all.
+   */
+  const behind = async (
+    look: () => boolean,
+    known?: ReadonlySet<string>,
+    left = { tries: REACH },
+    trail: string[] = [],
+  ): Promise<Place[][]> => {
+    const ways: Place[][] = [];
+    const before = new Set(listed().map((entry) => entry.ref));
+    const closed = places(known);
+    for (const isSwap of [false, true]) {
+      for (const place of closed.filter((each) => each.isSwap === isSwap)) {
+        if (left.tries-- <= 0 || callerSignal?.aborted) {
+          isPartial = true;
+          break;
+        }
+        const back = await enter(place);
+        if (!back) {
+          isPartial = true;
+          continue;
+        }
+        try {
+          const path = [...trail, place.item.label];
+          const page = live();
+          const brought = page.listed.filter(
+            (entry) => !before.has(entry.ref) && !isInert(entry),
+          );
+          isPartial ||= !brought.length;
+          held.set(
+            path.join(' > '),
+            brought.flatMap((entry) => entry.label ?? []),
+          );
+          routes.set(path.join(' > '), [
+            ...(routes.get(trail.join(' > ')) ?? []),
+            place,
+          ]);
+          noted?.push(
+            ...brought.map((entry) => ({
+              ...describe(page, entry),
+              offPage: true,
+              section: (entry.sections.length ? entry.sections : path).join(
+                ' > ',
+              ),
+            })),
+          );
+          if (look()) {
+            ways.push([place]);
+          } else if (!known) {
+            const inner = await behind(look, before, left, path);
+            ways.push(...inner.map((way) => [place, ...way]));
+          }
+        } finally {
+          await back();
+        }
+      }
+      if (ways.length) break;
+    }
+    isSurveyed ||= !known && !ways.length;
+    return ways;
+  };
+
+  /** The labels behind what's closed, for a step that named nothing. */
+  const outline = async () => {
+    if (!isSurveyed) {
+      // A look nobody answers leaves the outline at what it had read.
+      await behind(() => false).catch(() => undefined);
+    }
+    const lines = [...held]
+      .filter(([, labels]) => labels.length)
+      .map(
+        ([place, labels]) =>
+          `${place}: ${labels.slice(0, 8).join(', ')}${labels.length > 8 ? ` and ${labels.length - 8} more` : ''}`,
+      );
+    return lines.length ? ` Behind what is closed: ${lines.join('. ')}.` : '';
+  };
+
+  /**
+   * A name with where it is before it, like "Billing > Auto renew": every
+   * word of the place is in the labelled regions around the component, or
+   * in the label or kind of a component around it.
+   */
+  const scoped = (ref: string) => {
+    const parts = ref.split('>').map((name) => name.trim());
+    const name = parts.pop()!;
+    const words = wordsOf(parts.join(' ')).trim().split(' ');
+    if (!name || !words[0]) return undefined;
+    return {
+      name,
+      place: parts.join(' > '),
+      within: (found: Entry) => {
+        const around = wordsOf(found.sections.join(' '));
+        if (words.every((word) => around.includes(` ${word} `))) return true;
+        const kind = fold(parts.join(' '));
+        return listed().some(
+          (entry) =>
+            entry !== found &&
+            (fold(entry.kind) === kind ||
+              fold(entry.kind).endsWith(`-${kind}`) ||
+              words.every((word) =>
+                wordsOf(entry.label ?? '').includes(` ${word} `),
+              )) &&
+            entry.elements.some((element) =>
+              found.elements.some(
+                (part) => element !== part && element.contains(part),
+              ),
+            ),
+        );
+      },
+    };
+  };
+
+  /**
+   * `find`, then by its place when the name has one, then behind closed
+   * places, where the one way to the component opens again. A name two
+   * places share is refused, not guessed.
+   */
+  const reveal = async (
+    ref: string,
+    action?: string,
+    text?: string,
+  ): Promise<Entry> => {
+    const scope = scoped(ref);
+    // A name with its place matches a whole label, never words in a row.
+    const whole =
+      scope && ((found: Entry) => fold(found.label ?? '') === fold(ref));
+    try {
+      return find(ref, action, text, whole);
+    } catch (missing) {
+      if (!unfound.has(missing as Error)) throw missing;
+      const name = scope?.name ?? ref;
+      if (scope) {
+        try {
+          return find(name, action, text, scope.within);
+        } catch (outside) {
+          if (!unfound.has(outside as Error)) throw outside;
+        }
+      }
+      const fresh = (found: Entry) =>
+        !isInert(found) && (scope?.within(found) ?? true);
+      const [way, ...others] = await behind(() => {
+        try {
+          find(name, action, text, fresh);
+          return true;
+        } catch {
+          return false;
+        }
+      });
+      const namedWay = (each: Place[]) =>
+        each.map((place) => place.item.label).join(' > ');
+      if (others.length) {
+        throw new Error(
+          `"${name}" is in ${others.length + 1} closed sections: ${[way!, ...others].map(namedWay).join(', ')}. Put the one you mean first, like "${way!.at(-1)!.item.label} > ${name}".`,
+          { cause: missing },
+        );
+      }
+      if (!way) {
+        if (scope) {
+          throw wrongGuess(
+            `No "${name}" in a section or tab named like "${scope.place}".`,
+            missing,
+          );
+        }
+        throw missing;
+      }
+      for (const place of way) await enter(place);
+      return find(name, action, text, fresh);
+    }
+  };
+
   /** Components with one name each say where they are; a row's text is brief after its first. */
   const apart = (components: AgentComponent[]): AgentComponent[] => {
     const nameOfComponent = (component: AgentComponent) =>
       `${component.component}|${component.label}|${component.row}`;
     const all = components.map(nameOfComponent);
     const byRef = new Map(listed().map((entry) => [entry.ref, entry]));
+    const offSections = new Map(
+      leftPage().map(({ component, sections }) => [component.ref, sections]),
+    );
     return components.map((component, at) => {
       const entry = byRef.get(component.ref);
       const previous = byRef.get(components[at - 1]?.ref ?? '');
@@ -477,9 +780,10 @@ export function createAgent(options: AgentOptions = {}): Agent {
           : component.row;
       const once = row === component.row ? component : { ...component, row };
       const name = nameOfComponent(component);
-      return entry?.sections.length &&
-        all.indexOf(name) !== all.lastIndexOf(name)
-        ? { ...once, section: entry.sections.join(' > ') }
+      const sections = entry?.sections ?? offSections.get(component.ref);
+      if (once.section !== undefined || !sections?.length) return once;
+      return component.offPage || all.indexOf(name) !== all.lastIndexOf(name)
+        ? { ...once, section: sections.join(' > ') }
         : once;
     });
   };
@@ -543,6 +847,17 @@ export function createAgent(options: AgentOptions = {}): Agent {
           touched.has(entry.ref) ||
           !was ||
           differs(was[key], entry.reported[key]),
+      });
+    }
+    for (const { component, sections } of leftPage()) {
+      const key = fieldKey(Object.keys(component));
+      if (!key) continue;
+      fields.push({
+        ref: component.ref,
+        label: component.label ?? component.component,
+        ...(sections.length ? { section: sections.at(-1)! } : {}),
+        value: component[key],
+        isFirst: touched.has(component.ref),
       });
     }
     const kept = new Set(fields.filter((field) => field.isFirst));
@@ -930,7 +1245,7 @@ export function createAgent(options: AgentOptions = {}): Agent {
       args = [ref];
       ref = holder;
     }
-    const entry = find(
+    const entry = await reveal(
       ref,
       action,
       action === 'press' && typeof args[0] === 'string' ? args[0] : undefined,
@@ -1215,6 +1530,11 @@ export function createAgent(options: AgentOptions = {}): Agent {
         };
         break;
       }
+      // What an earlier step's look found is stale once the page moved on.
+      held.clear();
+      routes.clear();
+      isSurveyed = false;
+      isPartial = false;
       try {
         const prior = capture();
         const { ref, result } = await perform(
@@ -1233,9 +1553,10 @@ export function createAgent(options: AgentOptions = {}): Agent {
         });
       } catch (thrown) {
         const rest = steps.length - index - 1;
+        const closed = guessed.has(thrown as Error) ? await outline() : '';
         error = {
           step: index,
-          message: `${messageOf(thrown)}${index ? ' The steps before this one stay done.' : ''}${rest && !callerSignal?.aborted && !unanswered.has(thrown as Error) ? ` Send it again with the ${rest === 1 ? 'step' : `${rest} steps`} after it, ${rest + 1} steps in one call.` : ''}`,
+          message: `${messageOf(thrown)}${closed}${index ? ' The steps before this one stay done.' : ''}${rest && !callerSignal?.aborted && !unanswered.has(thrown as Error) ? ` Send it again with the ${rest === 1 ? 'step' : `${rest} steps`} after it, ${rest + 1} steps in one call.` : ''}`,
         };
         break;
       }
@@ -1342,8 +1663,32 @@ export function createAgent(options: AgentOptions = {}): Agent {
       }
     }
     const words = text ? wordsOf(text) : undefined;
+    const isNamed = (component: AgentComponent) =>
+      !words ||
+      (!!words.trim() &&
+        wordsOf(`${component.label ?? ''} ${component.row ?? ''}`).includes(
+          words,
+        ));
+    const isOfKind = (component: AgentComponent) =>
+      !kind ||
+      component.component === kind ||
+      component.component.endsWith(`-${kind}`);
+    // What closed places hold, read by opening each and going back.
+    const behindClosed: AgentComponent[] = [];
+    if (closed) {
+      noted = behindClosed;
+      held.clear();
+      routes.clear();
+      try {
+        await behind(() => false);
+      } catch (stopped) {
+        return { error: `${messageOf(stopped)} What is closed wasn't read.` };
+      } finally {
+        noted = undefined;
+      }
+    }
     const found: AgentComponent[] = [];
-    for (const entry of page.listed) {
+    for (const entry of live().listed) {
       const component = describe(page, entry);
       if (
         kind &&
@@ -1365,6 +1710,15 @@ export function createAgent(options: AgentOptions = {}): Agent {
         const items = matching(itemsOf(page, entry), text);
         if (items.length) found.push(withItems(component, items));
       }
+    }
+    const read = new Set(behindClosed.map((component) => component.ref));
+    for (const component of [
+      ...behindClosed,
+      ...leftPage()
+        .map((off) => off.component)
+        .filter((component) => !read.has(component.ref)),
+    ]) {
+      if (isOfKind(component) && isNamed(component)) found.push(component);
     }
     return capped(apart(found));
   };
@@ -1421,8 +1775,13 @@ export function createAgent(options: AgentOptions = {}): Agent {
       const shown = page.listed
         .filter((entry) => !echoesTrigger(entry, page.listed))
         .map((entry) => describe(page, entry));
-      const all = apart(shown);
-      if (all.length <= LIMIT) return all;
+      const all = apart([
+        ...shown,
+        ...leftPage().map(({ component }) => component),
+      ]);
+      const closed = places().map((place) => place.item.label);
+      const last = closed.length ? [closedOf(closed)] : [];
+      if (all.length <= LIMIT) return [...all, ...last];
       // Open overlays stay, since they're in front of the person.
       const open = new Set(all.filter((component) => component.open === true));
       const rest = all
@@ -1432,6 +1791,7 @@ export function createAgent(options: AgentOptions = {}): Agent {
       return [
         ...all.filter((component) => kept.has(component)),
         moreOf(all.length - kept.size),
+        ...last,
       ];
     },
     act: (input, callOptions) =>
@@ -1442,6 +1802,34 @@ export function createAgent(options: AgentOptions = {}): Agent {
         () => cancelledAct(input),
       ),
     query: (input) => inTurn(() => query(input ?? {})),
+    subscribe: (listener) =>
+      observeChanges(({ instance, key, value, previous, details }) => {
+        const entry = live().all.get(instance);
+        if (!entry || entry.isOffLimits || !entry.surface?.state) return;
+        const isListed = live().listed.includes(entry);
+        // A change becomes the protocol's keys it moves: `isSelected` is a
+        // switch's `checked` and a toggle button's `pressed`.
+        const as = (held: unknown) => ({ ...entry.state, [key]: held });
+        for (const name of stateKeys(entry)) {
+          const read = entry.surface.state[name]!;
+          const now = read(as(value), instance.api);
+          const was = read(as(previous), instance.api);
+          if (!differs(was, now)) continue;
+          if (!isListed && name !== 'open') continue;
+          listener({
+            ref: entry.ref,
+            component: entry.kind,
+            id: instance.id,
+            ...(entry.label === undefined ? {} : { label: entry.label }),
+            ...(entry.row === undefined ? {} : { row: entry.row }),
+            key: name,
+            value: redact(entry, now, name),
+            previous: redact(entry, was, name),
+            reason: details.reason,
+            source: details.source,
+          });
+        }
+      }),
     tools: agentTools,
   };
   allowing.set(agent, {

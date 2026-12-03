@@ -20,4 +20,5 @@ export type {
   AgentQuery,
   AgentStep,
   Allow,
+  ObservedChange,
 } from './types';
