@@ -281,6 +281,35 @@ anything inside it has focus, unchanged while focus moves inside. It listens
 on the part element itself, so it has no handlers to spread, and it sees
 focus on descendants that are parts of their own.
 
+### createRovingFocus
+
+```ts
+createRovingFocus(ctx, options: RovingFocusOptions): RovingFocus
+```
+
+Roving focus for a composite of items, such as a toolbar or a tab list: one
+item is in the Tab order, and the arrow keys, Home and End move focus
+between the enabled items, as the WAI-ARIA Authoring Practices' roving
+tabindex describes. The items are data (a
+[list collection](./collections.md#list-collections)), rendered as item
+parts: spread `itemProps(key)` into `connectItem()`.
+
+| Option               | Description                                                                                                 |
+| -------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `collection()`       | The items. Disabled ones are skipped.                                                                       |
+| `element(key)`       | An item's element: `ctx.itemElement('item', key)`.                                                          |
+| `root()`             | The element whose reading direction the arrows follow; right to left, Left and Right swap.                  |
+| `axis()`             | `horizontal` (default), `vertical` or `both`.                                                               |
+| `isWrapping()`       | Moving past an end wraps to the other.                                                                      |
+| `initialKey()`       | Where Tab enters before any item had focus, such as a tab list's selected tab; else the first enabled item. |
+| `onMove(key, event)` | After a key moved focus: a tab list selects the tab there.                                                  |
+
+It returns `tabStop()`, `focusedKey()`, `focus(key)`, and `itemProps(key)`:
+the item's `tabindex` and its `focusin`, `focusout` and `keydown`
+handlers. A new tab stop rewrites only the two items it changes. See
+[Custom components](../guide/custom-components.md#a-composite-of-items) for a
+toolbar built on it.
+
 ### Input modality
 
 Focus-visible state comes from one tracker per window that records whether

@@ -11,6 +11,10 @@ export type {
   TypeaheadInput,
   TypeaheadResult,
 } from './typeahead';
+export { arrowDirection } from './navigation';
+export type { ArrowAxis, ArrowOptions } from './navigation';
+export { createSelection } from './selection';
+export type { Selection, SelectionOptions } from './selection';
 export { createListCollection } from './list';
 export type {
   ListAccessors,

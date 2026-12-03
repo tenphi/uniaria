@@ -6,6 +6,7 @@
  * Tab. The radios stay Radio instances (`../radio/radio.ts`).
  */
 
+import { arrowDirection } from '../../collections';
 import {
   changeOf,
   createFocusWithin,
@@ -22,13 +23,6 @@ import { formLink } from '../form/link';
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 
 type Orientation = 'horizontal' | 'vertical';
-
-const NEXT: Readonly<Record<string, number>> = {
-  ArrowDown: 1,
-  ArrowRight: 1,
-  ArrowUp: -1,
-  ArrowLeft: -1,
-};
 
 export const radioGroup = defineBehavior({
   name: 'radio-group',
@@ -267,20 +261,17 @@ export const radioGroup = defineBehavior({
       if (from.name !== name()) return;
       if (keyEvent.altKey || keyEvent.ctrlKey || keyEvent.metaKey) return;
       if (keyEvent.key === 'Tab') return leaveOnTab(from);
-      let step = NEXT[keyEvent.key];
-      if (step === undefined) return;
-      keyEvent.preventDefault();
-      // Right to left, the horizontal arrows swap, as in React Aria.
-      const isHorizontalKey =
-        keyEvent.key === 'ArrowLeft' || keyEvent.key === 'ArrowRight';
+      // All four arrows move. Right to left, in a horizontal group, the
+      // horizontal arrows swap, as in React Aria.
       const view = root.ownerDocument.defaultView;
-      if (
-        isHorizontalKey &&
-        props.orientation() === 'horizontal' &&
-        view?.getComputedStyle(root).direction === 'rtl'
-      ) {
-        step = -step;
-      }
+      const step = arrowDirection(keyEvent.key, {
+        axis: 'both',
+        isRtl:
+          props.orientation() === 'horizontal' &&
+          view?.getComputedStyle(root).direction === 'rtl',
+      });
+      if (step === null) return;
+      keyEvent.preventDefault();
       const enabled = radios(from).filter((radio) => !radio.disabled);
       const index = enabled.indexOf(from);
       if (index < 0 || enabled.length < 2) return;

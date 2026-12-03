@@ -77,6 +77,8 @@ export type { Presence, PresenceOptions } from './presence';
 export { isRestoringFocus, restoreFocus } from './restore-focus';
 export { changeOf, sourceOf } from './change';
 export { createItemPress, createPress, isVirtualClick } from './press';
+export { createRovingFocus } from './roving-focus';
+export type { RovingFocus, RovingFocusOptions } from './roving-focus';
 export { createScrollLock, lockScroll } from './scroll-lock';
 export type { ScrollLockOptions } from './scroll-lock';
 export type {
