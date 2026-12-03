@@ -34,5 +34,9 @@ export default defineConfig({
   // Hooks and a context, so client-only: the directive lets a React Server
   // Component import from here and render `OwnerProvider`. A banner, as
   // Rolldown recommends; it warns about a directive in the source.
-  outputOptions: { banner: "'use client';" },
+  outputOptions: {
+    banner: "'use client';",
+    // JSDoc stays in the declarations, where editors read it.
+    comments: { jsdoc: false, legal: true, annotation: true },
+  },
 });

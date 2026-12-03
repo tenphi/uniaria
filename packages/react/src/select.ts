@@ -1,34 +1,17 @@
-/**
- * `@uniaria/react/select` — Select's named hooks: `useSelect(props)` is
- * `useBehavior(select, props)`, and `useSelectState(ui, selector)` is
- * `useBehaviorState` for it.
- */
+/** `@uniaria/react/select`: Select's named hooks. */
 
-import type { Instance, PropsOf, StateOf } from '@uniaria/core';
 import { select } from '@uniaria/core/select';
 
+import type { NamedHook, NamedStateHook } from './named-hooks';
+import { namedHook } from './named-hooks';
 import type { BehaviorHandle } from './use-behavior';
-import { useBehavior, useBehaviorState } from './use-behavior';
+import { useBehaviorState } from './use-behavior';
 
 /** What `useSelect` returns. */
 export type SelectHandle = BehaviorHandle<typeof select>;
 
-/**
- * Creates a Select for this component: spread `ui.parts.<name>` onto each part
- * element. Internal state never re-renders the component.
- */
-export function useSelect(props: PropsOf<typeof select> = {}): SelectHandle {
-  return useBehavior(select, props);
-}
+/** `useBehavior(select, props)`: spread `ui.parts.<name>` onto each part. */
+export const useSelect: NamedHook<typeof select> = namedHook('Select', select);
 
-/**
- * Reads one value of a Select's public state and re-renders only when it
- * changes (`Object.is`, or `isEqual`).
- */
-export function useSelectState<T>(
-  source: SelectHandle | Instance<typeof select>,
-  selector: (state: StateOf<typeof select>) => T,
-  isEqual?: (a: T, b: T) => boolean,
-): T {
-  return useBehaviorState(source, selector, isEqual);
-}
+/** `useBehaviorState` for Select: one value of its state. */
+export const useSelectState: NamedStateHook<typeof select> = useBehaviorState;

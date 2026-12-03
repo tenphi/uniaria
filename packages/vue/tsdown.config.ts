@@ -31,4 +31,6 @@ export default defineConfig({
   dts: true,
   sourcemap: true,
   clean: true,
+  // JSDoc stays in the declarations, where editors read it.
+  outputOptions: { comments: { jsdoc: false, legal: true, annotation: true } },
 });

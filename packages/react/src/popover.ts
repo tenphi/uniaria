@@ -1,34 +1,20 @@
-/**
- * `@uniaria/react/popover` — Popover's named hooks: `usePopover(props)` is
- * `useBehavior(popover, props)`, and `usePopoverState(ui, selector)` is
- * `useBehaviorState` for it.
- */
+/** `@uniaria/react/popover`: Popover's named hooks. */
 
-import type { Instance, PropsOf, StateOf } from '@uniaria/core';
 import { popover } from '@uniaria/core/popover';
 
+import type { NamedHook, NamedStateHook } from './named-hooks';
+import { namedHook } from './named-hooks';
 import type { BehaviorHandle } from './use-behavior';
-import { useBehavior, useBehaviorState } from './use-behavior';
+import { useBehaviorState } from './use-behavior';
 
 /** What `usePopover` returns. */
 export type PopoverHandle = BehaviorHandle<typeof popover>;
 
-/**
- * Creates a Popover for this component: spread `ui.parts.<name>` onto each part
- * element. Internal state never re-renders the component.
- */
-export function usePopover(props: PropsOf<typeof popover> = {}): PopoverHandle {
-  return useBehavior(popover, props);
-}
+/** `useBehavior(popover, props)`: spread `ui.parts.<name>` onto each part. */
+export const usePopover: NamedHook<typeof popover> = namedHook(
+  'Popover',
+  popover,
+);
 
-/**
- * Reads one value of a Popover's public state and re-renders only when it
- * changes (`Object.is`, or `isEqual`).
- */
-export function usePopoverState<T>(
-  source: PopoverHandle | Instance<typeof popover>,
-  selector: (state: StateOf<typeof popover>) => T,
-  isEqual?: (a: T, b: T) => boolean,
-): T {
-  return useBehaviorState(source, selector, isEqual);
-}
+/** `useBehaviorState` for Popover: one value of its state. */
+export const usePopoverState: NamedStateHook<typeof popover> = useBehaviorState;

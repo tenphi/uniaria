@@ -1,34 +1,17 @@
-/**
- * `@uniaria/react/form` — Form's named hooks: `useForm(props)` is
- * `useBehavior(form, props)`, and `useFormState(ui, selector)` is
- * `useBehaviorState` for it.
- */
+/** `@uniaria/react/form`: Form's named hooks. */
 
-import type { Instance, PropsOf, StateOf } from '@uniaria/core';
 import { form } from '@uniaria/core/form';
 
+import type { NamedHook, NamedStateHook } from './named-hooks';
+import { namedHook } from './named-hooks';
 import type { BehaviorHandle } from './use-behavior';
-import { useBehavior, useBehaviorState } from './use-behavior';
+import { useBehaviorState } from './use-behavior';
 
 /** What `useForm` returns. */
 export type FormHandle = BehaviorHandle<typeof form>;
 
-/**
- * Creates a Form for this component: spread `ui.parts.<name>` onto each part
- * element. Internal state never re-renders the component.
- */
-export function useForm(props: PropsOf<typeof form> = {}): FormHandle {
-  return useBehavior(form, props);
-}
+/** `useBehavior(form, props)`: spread `ui.parts.<name>` onto each part. */
+export const useForm: NamedHook<typeof form> = namedHook('Form', form);
 
-/**
- * Reads one value of a Form's public state and re-renders only when it changes
- * (`Object.is`, or `isEqual`).
- */
-export function useFormState<T>(
-  source: FormHandle | Instance<typeof form>,
-  selector: (state: StateOf<typeof form>) => T,
-  isEqual?: (a: T, b: T) => boolean,
-): T {
-  return useBehaviorState(source, selector, isEqual);
-}
+/** `useBehaviorState` for Form: one value of its state. */
+export const useFormState: NamedStateHook<typeof form> = useBehaviorState;
