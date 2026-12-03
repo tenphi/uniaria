@@ -34,14 +34,13 @@ practice on
 <Tab label="React">
 
 ```tsx
-import { textField } from '@uniaria/core/text-field';
-import { useBehavior } from '@uniaria/react';
+import { useTextField } from '@uniaria/react/text-field';
 
 export function EmailField(props: {
   error?: string;
   onEmailChange(email: string): void;
 }) {
-  const email = useBehavior(textField, {
+  const email = useTextField({
     isRequired: true,
     isInvalid: props.error !== undefined,
     onValueChange: props.onEmailChange,
@@ -64,13 +63,12 @@ export function EmailField(props: {
 
 ```vue
 <script setup lang="ts">
-import { textField } from '@uniaria/core/text-field';
-import { useBehavior } from '@uniaria/vue';
+import { useTextField } from '@uniaria/vue/text-field';
 
 const props = defineProps<{ error?: string }>();
 const emit = defineEmits<{ emailChange: [email: string] }>();
 
-const email = useBehavior(textField, () => ({
+const email = useTextField(() => ({
   isRequired: true,
   isInvalid: props.error !== undefined,
   onValueChange: (value) => emit('emailChange', value),
@@ -166,7 +164,7 @@ typed, for example to upper case:
 
 ```tsx
 const [code, setCode] = useState('');
-const coupon = useBehavior(textField, {
+const coupon = useTextField({
   value: code,
   onValueChange: (next) => setCode(next.toUpperCase()),
 });
@@ -178,7 +176,7 @@ const coupon = useBehavior(textField, {
 ```vue
 <script setup lang="ts">
 const code = ref('');
-const coupon = useBehavior(textField, () => ({
+const coupon = useTextField(() => ({
   value: code.value,
   onValueChange: (next) => (code.value = next.toUpperCase()),
 }));
@@ -308,7 +306,7 @@ Typing, hovering and focusing never render your component again. To render
 something from state in React or Vue, select it (Vue gives a ref):
 
 ```ts
-const isFocused = useBehaviorState(email, (state) => state.isFocused);
+const isFocused = useTextFieldState(email, (state) => state.isFocused);
 ```
 
 On the custom element, read `element.instance.getState()`. See

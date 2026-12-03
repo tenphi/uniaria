@@ -23,11 +23,10 @@ pnpm add @uniaria/core @uniaria/react
 Each component's definition comes from its own subpath:
 
 ```ts
-import { button } from '@uniaria/core/button';
-import { useBehavior } from '@uniaria/react';
+import { useButton } from '@uniaria/react/button';
 
 export function SaveButton({ onSave }: { onSave(): void }) {
-  const save = useBehavior(button, { onPress: onSave });
+  const save = useButton({ onPress: onSave });
   return <button {...save.parts.root}>Save</button>;
 }
 ```

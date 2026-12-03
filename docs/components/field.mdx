@@ -50,11 +50,10 @@ There is no WAI-ARIA pattern for a field. Field follows the APG practice on
 <Tab label="React">
 
 ```tsx
-import { field } from '@uniaria/core/field';
-import { useBehavior } from '@uniaria/react';
+import { useField } from '@uniaria/react/field';
 
 export function CountryField(props: { error?: string }) {
-  const country = useBehavior(field, {
+  const country = useField({
     name: 'country',
     isRequired: true,
     isInvalid: props.error !== undefined,
@@ -81,12 +80,11 @@ export function CountryField(props: { error?: string }) {
 
 ```vue
 <script setup lang="ts">
-import { field } from '@uniaria/core/field';
-import { useBehavior } from '@uniaria/vue';
+import { useField } from '@uniaria/vue/field';
 
 const props = defineProps<{ error?: string }>();
 
-const country = useBehavior(field, () => ({
+const country = useField(() => ({
   name: 'country',
   isRequired: true,
   isInvalid: props.error !== undefined,
@@ -175,7 +173,7 @@ gives Field its errors. Field follows the control's value, and an `errorText`
 part inside the error shows the first error:
 
 ```tsx
-const country = useBehavior(field, { name: 'country', isRequired: true });
+const country = useField({ name: 'country', isRequired: true });
 
 <p {...country.parts.error}>
   <span {...country.parts.errorText} />
@@ -204,16 +202,15 @@ rich text editor) needs two things from you:
 <Tab label="React">
 
 ```tsx
-import { field } from '@uniaria/core/field';
-import { useBehavior, useBehaviorState } from '@uniaria/react';
+import { useField, useFieldState } from '@uniaria/react/field';
 
 export function DueDateField() {
-  const due = useBehavior(field, {
+  const due = useField({
     name: 'due',
     isRequired: true,
     labelElementType: 'span',
   });
-  const value = useBehaviorState(due, (state) => state.value as Date | null);
+  const value = useFieldState(due, (state) => state.value as Date | null);
   return (
     <div {...due.parts.root}>
       <span {...due.parts.label}>Due date</span>
@@ -236,15 +233,14 @@ export function DueDateField() {
 
 ```vue
 <script setup lang="ts">
-import { field } from '@uniaria/core/field';
-import { useBehavior, useBehaviorState } from '@uniaria/vue';
+import { useField, useFieldState } from '@uniaria/vue/field';
 
-const due = useBehavior(field, {
+const due = useField({
   name: 'due',
   isRequired: true,
   labelElementType: 'span',
 });
-const value = useBehaviorState(due, (state) => state.value as Date | null);
+const value = useFieldState(due, (state) => state.value as Date | null);
 </script>
 
 <template>
@@ -312,7 +308,7 @@ linking, the same error announcements and the same form binding. Render them
 on the component, with no Field around it:
 
 ```tsx
-const plan = useBehavior(radioGroup, { name: 'plan', isRequired: true });
+const plan = useRadioGroup({ name: 'plan', isRequired: true });
 
 <div {...plan.parts.root}>
   <span {...plan.parts.label}>Plan</span>
@@ -323,7 +319,7 @@ const plan = useBehavior(radioGroup, { name: 'plan', isRequired: true });
   </p>
 </div>;
 
-const fruit = useBehavior(combobox, { items: fruits, name: 'fruit' });
+const fruit = useCombobox({ items: fruits, name: 'fruit' });
 
 <div {...fruit.parts.root}>
   <label {...fruit.parts.label}>Fruit</label>
@@ -438,11 +434,11 @@ control, which a form takes as typing in a native one. Around a native
 `input`, `select` or `textarea`, Field follows the control's value itself.
 
 You rarely need it: the state attributes below cover styling. In React or
-Vue, select a value with `useBehaviorState` (Vue gives a ref), and the
+Vue, select a value with `useFieldState` (Vue gives a ref), and the
 component renders again only when it changes:
 
 ```ts
-const isErrorShown = useBehaviorState(email, (state) => state.isErrorShown);
+const isErrorShown = useFieldState(email, (state) => state.isErrorShown);
 ```
 
 On the custom element, read `element.instance.getState()`. See

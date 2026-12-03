@@ -19,10 +19,9 @@ props onto your element with `v-bind`:
 
 ```vue
 <script setup lang="ts">
-import { toggleSwitch } from '@uniaria/core/switch';
-import { useBehavior } from '@uniaria/vue';
+import { useSwitch } from '@uniaria/vue/switch';
 
-const wifi = useBehavior(toggleSwitch, {
+const wifi = useSwitch({
   defaultSelected: true,
   labelElementType: 'span',
 });

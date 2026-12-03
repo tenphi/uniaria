@@ -102,8 +102,7 @@ a sub-element's styles is the root's; `@own()` reads the part's own:
 
 ```tsx
 import { tasty } from '@tenphi/tasty';
-import { checkbox } from '@uniaria/core/checkbox';
-import { useBehavior } from '@uniaria/react';
+import { useCheckbox } from '@uniaria/react/checkbox';
 
 const CheckboxRoot = tasty({
   as: 'label',
@@ -117,7 +116,7 @@ const CheckboxRoot = tasty({
 });
 
 export function Terms() {
-  const terms = useBehavior(checkbox, { labelElementType: 'span' });
+  const terms = useCheckbox({ labelElementType: 'span' });
   return (
     <CheckboxRoot {...terms.parts.root}>
       <input {...terms.parts.input} name="terms" />

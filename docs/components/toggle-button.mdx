@@ -32,14 +32,13 @@ It follows the toggle-button variant of the WAI-ARIA
 <Tab label="React">
 
 ```tsx
-import { toggleButton } from '@uniaria/core/toggle-button';
-import { useBehavior } from '@uniaria/react';
+import { useToggleButton } from '@uniaria/react/toggle-button';
 
 export function BoldButton(props: {
   isBold: boolean;
   onBoldChange(isBold: boolean): void;
 }) {
-  const bold = useBehavior(toggleButton, {
+  const bold = useToggleButton({
     isSelected: props.isBold,
     onSelectedChange: props.onBoldChange,
     shouldPreventFocusOnPress: true,
@@ -53,12 +52,11 @@ export function BoldButton(props: {
 
 ```vue
 <script setup lang="ts">
-import { toggleButton } from '@uniaria/core/toggle-button';
-import { useBehavior } from '@uniaria/vue';
+import { useToggleButton } from '@uniaria/vue/toggle-button';
 
 const isBold = defineModel<boolean>({ required: true });
 
-const bold = useBehavior(toggleButton, () => ({
+const bold = useToggleButton(() => ({
   isSelected: isBold.value,
   onSelectedChange: (isSelected) => (isBold.value = isSelected),
   shouldPreventFocusOnPress: true,
@@ -110,7 +108,7 @@ value you set yourself never fires `selectedchange`. See
 
 ```tsx
 const [isMuted, setMuted] = useState(false);
-const mute = useBehavior(toggleButton, {
+const mute = useToggleButton({
   isSelected: isMuted,
   onSelectedChange: setMuted,
 });
@@ -122,7 +120,7 @@ const mute = useBehavior(toggleButton, {
 ```vue
 <script setup lang="ts">
 const isMuted = ref(false);
-const mute = useBehavior(toggleButton, () => ({
+const mute = useToggleButton(() => ({
   isSelected: isMuted.value,
   onSelectedChange: (isSelected) => (isMuted.value = isSelected),
 }));
@@ -163,8 +161,8 @@ it that can't be inside it, such as a button that opens its settings. See
 <Tab label="React">
 
 ```tsx
-const subtitles = useBehavior(toggleButton, { defaultSelected: true });
-const language = useBehavior(button, { onPress: openLanguages });
+const subtitles = useToggleButton({ defaultSelected: true });
+const language = useButton({ onPress: openLanguages });
 return (
   <div {...subtitles.parts.frame}>
     <button {...subtitles.parts.root}>
@@ -189,8 +187,8 @@ return (
 
 ```vue
 <script setup lang="ts">
-const subtitles = useBehavior(toggleButton, { defaultSelected: true });
-const language = useBehavior(button, { onPress: openLanguages });
+const subtitles = useToggleButton({ defaultSelected: true });
+const language = useButton({ onPress: openLanguages });
 </script>
 
 <template>
@@ -321,7 +319,7 @@ To render something from state in React or Vue, select it, and the component
 renders again only when that value changes (Vue gives a ref):
 
 ```ts
-const isBold = useBehaviorState(bold, (state) => state.isSelected);
+const isBold = useToggleButtonState(bold, (state) => state.isSelected);
 ```
 
 On the custom element, read `element.instance.getState()`. The `isSelected`

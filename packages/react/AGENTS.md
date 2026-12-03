@@ -6,7 +6,14 @@ for internal state". Local rules:
 - One generic `useBehavior(definition, props)` and one generic
   `useBehaviorState(instance, selector, isEqual?)`. No component-specific
   behavior here; optional sugar (`useButton`, `useButtonState`, JSX-children
-  collections) only wraps them.
+  collections) only wraps them. Each component's named hooks are an entry of
+  their own (`src/button.ts`, `@uniaria/react/button`), registered in
+  `tsdown.config.ts`, `package.json` `exports`, `src/ssr-safety.test.ts`,
+  `src/named-hooks.test.ts` and `.size-limit.js`.
+- `mergeProps(...props)` combines part props with the consumer's: handlers
+  run from the last props to the first and stop at a prevented default,
+  refs combine through a cache per pair (a new ref each render would detach
+  the part), classes join, styles merge, and `undefined` replaces nothing.
 - Internal state never re-renders. Render part props from the current
   snapshot with a `ref`, and let the DOM binder from `@uniaria/core/dom` write
   later changes. `useSyncExternalStore` appears only inside

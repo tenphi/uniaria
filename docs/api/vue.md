@@ -1,13 +1,15 @@
 ---
 title: Vue
-description: '@uniaria/vue: useBehavior and useBehaviorState.'
+description: '@uniaria/vue: named composables per component, useBehavior and useBehaviorState.'
 ---
 
 `@uniaria/vue` renders any UniAria definition in Vue with one composable. It
-has no component-specific code: every component on this site works through
-the same two exports.
+has no component-specific behavior: every component on this site works
+through the same two composables, and each component's entry names them for
+it ([named composables](#named-composables)).
 
 ```ts
+import { useSwitch, useSwitchState } from '@uniaria/vue/switch';
 import { useBehavior, useBehaviorState } from '@uniaria/vue';
 ```
 
@@ -18,6 +20,42 @@ current props, and after mount UniAria writes every change (hover, press,
 focus, an opening popover, the highlighted option) straight to the elements.
 Your component renders again only for its own reactive data and for state you
 [select](#usebehaviorstate). See [State](../guide/state.md).
+
+## Named composables
+
+Each component has two composables of its own, in an entry of its own:
+
+```vue
+<script setup lang="ts">
+import { useSwitch, useSwitchState } from '@uniaria/vue/switch';
+
+const wifi = useSwitch({ defaultSelected: true, labelElementType: 'span' });
+const isOn = useSwitchState(wifi, (state) => state.isSelected);
+</script>
+
+<template>
+  <label v-bind="wifi.parts.root" class="switch">
+    <input v-bind="wifi.parts.input" name="wifi" />
+    <span v-bind="wifi.parts.indicator" />
+    <span v-bind="wifi.parts.label">Wi-Fi {{ isOn ? 'on' : 'off' }}</span>
+  </label>
+</template>
+```
+
+`use<Name>(props?)` is [`useBehavior`](#usebehavior) with the component's
+definition, and `use<Name>State(ui, selector, isEqual?)` is
+[`useBehaviorState`](#usebehaviorstate) for it: the same handle, the same
+rules, types narrowed to the component. Each entry imports only its own
+definition, so an app bundles only the components it uses.
+
+The entries and names are the same as React's: `@uniaria/vue/<component>`
+exports `use<Component>` and `use<Component>State`, such as
+`@uniaria/vue/toggle-button` with `useToggleButton` and
+`useToggleButtonState`. Switch's are `useSwitch` and `useSwitchState`,
+whose definition is `toggleSwitch`. See the
+[full list](./react.md#named-hooks). Each entry also exports the handle's
+type, `<Name>Handle` (`SwitchHandle`). For a definition of your own, use
+`useBehavior` (see [Custom components](../guide/custom-components.md)).
 
 ## useBehavior
 
@@ -442,6 +480,7 @@ without a second render. Nuxt needs nothing more. See
 | Type                | Description                                                            |
 | ------------------- | ---------------------------------------------------------------------- |
 | `BehaviorHandle<D>` | What `useBehavior` returns.                                            |
+| `<Name>Handle`      | What a named composable returns (`SwitchHandle`).                      |
 | `BehaviorProps<D>`  | What `useBehavior` takes: a getter, a ref, a reactive object or props. |
 | `VuePartProps`      | Props for one part: attributes, handlers, `style` and `ref`.           |
 

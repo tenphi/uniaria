@@ -39,8 +39,15 @@ const ADAPTERS = {
   vue: { ignore: ['vue'] },
 };
 
-/** @param {string} subpath */
-const core = (subpath) => `packages/core/dist/${subpath}/index.js`;
+/**
+ * @param {string} adapter
+ * @param {string} subpath
+ */
+const named = (adapter, subpath) => `packages/${adapter}/dist/${subpath}.js`;
+
+/** @param {string} subpath The named hook: `useToggleButton`. */
+const hook = (subpath) =>
+  `use${subpath.replace(/(?:^|-)(\w)/g, (_, letter) => letter.toUpperCase())}`;
 
 /** @typedef {import('size-limit').Check} Check */
 
@@ -56,29 +63,25 @@ const adapters = Object.entries(ADAPTERS).flatMap(([name, { ignore }]) => {
       ignore,
     },
   ];
-  for (const [subpath, definition] of Object.entries(DEFINITIONS)) {
+  // Each component through its named hooks (`@uniaria/react/button`:
+  // `useButton`), which import its definition, as the docs show.
+  for (const subpath of Object.keys(DEFINITIONS)) {
     checks.push({
-      name: `@uniaria/${name} + ${subpath}`,
-      path: [adapter, core(subpath)],
-      import: {
-        [adapter]: '{ useBehavior }',
-        [core(subpath)]: `{ ${definition} }`,
-      },
+      name: `@uniaria/${name}/${subpath}`,
+      path: named(name, subpath),
+      import: { [named(name, subpath)]: `{ ${hook(subpath)} }` },
       ignore,
     });
   }
   checks.push({
-    name: `@uniaria/${name} + every component`,
-    path: [adapter, ...Object.keys(DEFINITIONS).map(core)],
-    import: {
-      [adapter]: '{ useBehavior }',
-      ...Object.fromEntries(
-        Object.entries(DEFINITIONS).map(([subpath, definition]) => [
-          core(subpath),
-          `{ ${definition} }`,
-        ]),
-      ),
-    },
+    name: `@uniaria/${name}, every component`,
+    path: Object.keys(DEFINITIONS).map((subpath) => named(name, subpath)),
+    import: Object.fromEntries(
+      Object.keys(DEFINITIONS).map((subpath) => [
+        named(name, subpath),
+        `{ ${hook(subpath)} }`,
+      ]),
+    ),
     ignore,
   });
   return checks;

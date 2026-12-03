@@ -6,7 +6,9 @@ for internal state", and this package's [spec](./spec.md). Local rules:
 - One generic `useBehavior(definition, props)` and one generic
   `useBehaviorState(source, selector, isEqual?)`, called in `setup()`. No
   component-specific behavior here, and no Vue component per UniAria
-  component.
+  component. Named composables per component (`useButton`,
+  `useButtonState`) only wrap them, each in an entry of its own
+  (`src/button.ts`), registered as React's are.
 - Internal state never renders. `parts` and `getItemProps` read the current
   `connect()` when the render reads them; the store isn't reactive, so that
   subscribes the render to nothing. `useBehaviorState` is the only way a

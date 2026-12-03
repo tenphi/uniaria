@@ -31,11 +31,10 @@ It follows the WAI-ARIA [Button pattern](https://www.w3.org/WAI/ARIA/apg/pattern
 <Tab label="React">
 
 ```tsx
-import { button } from '@uniaria/core/button';
-import { useBehavior } from '@uniaria/react';
+import { useButton } from '@uniaria/react/button';
 
 export function SaveButton(props: { isSaving: boolean; onSave(): void }) {
-  const save = useBehavior(button, {
+  const save = useButton({
     onPress: props.onSave,
     isDisabled: props.isSaving,
     isFocusableWhenDisabled: true,
@@ -51,13 +50,12 @@ export function SaveButton(props: { isSaving: boolean; onSave(): void }) {
 
 ```vue
 <script setup lang="ts">
-import { button } from '@uniaria/core/button';
-import { useBehavior } from '@uniaria/vue';
+import { useButton } from '@uniaria/vue/button';
 
 const props = defineProps<{ isSaving: boolean }>();
 const emit = defineEmits<{ save: [] }>();
 
-const save = useBehavior(button, () => ({
+const save = useButton(() => ({
   onPress: () => emit('save'),
   isDisabled: props.isSaving,
   isFocusableWhenDisabled: true,
@@ -101,7 +99,7 @@ still list them correctly.
 <Tab label="React">
 
 ```tsx
-const docs = useBehavior(button, { href: '/docs' });
+const docs = useButton({ href: '/docs' });
 return <a {...docs.parts.root}>Docs</a>;
 ```
 
@@ -113,7 +111,7 @@ it for client-side routing.
 
 ```vue
 <script setup lang="ts">
-const docs = useBehavior(button, { href: '/docs' });
+const docs = useButton({ href: '/docs' });
 </script>
 
 <template>
@@ -156,16 +154,15 @@ with its own name.
 <Tab label="React">
 
 ```tsx
-import { button } from '@uniaria/core/button';
-import { useBehavior } from '@uniaria/react';
+import { useButton } from '@uniaria/react/button';
 
 export function FruitFilter(props: {
   fruit: string;
   onPick(): void;
   onClear(): void;
 }) {
-  const filter = useBehavior(button, { onPress: props.onPick });
-  const clear = useBehavior(button, { onPress: props.onClear });
+  const filter = useButton({ onPress: props.onPick });
+  const clear = useButton({ onPress: props.onClear });
   return (
     <div {...filter.parts.frame}>
       <button {...filter.parts.root}>
@@ -191,14 +188,13 @@ export function FruitFilter(props: {
 
 ```vue
 <script setup lang="ts">
-import { button } from '@uniaria/core/button';
-import { useBehavior } from '@uniaria/vue';
+import { useButton } from '@uniaria/vue/button';
 
 defineProps<{ fruit: string }>();
 const emit = defineEmits<{ pick: []; clear: [] }>();
 
-const filter = useBehavior(button, { onPress: () => emit('pick') });
-const clear = useBehavior(button, { onPress: () => emit('clear') });
+const filter = useButton({ onPress: () => emit('pick') });
+const clear = useButton({ onPress: () => emit('clear') });
 </script>
 
 <template>
@@ -352,7 +348,7 @@ something from state in React or Vue, select it, and the component renders
 again only when that value changes (Vue gives a ref):
 
 ```ts
-const isPressed = useBehaviorState(save, (state) => state.isPressed);
+const isPressed = useButtonState(save, (state) => state.isPressed);
 ```
 
 On the custom element, read `element.instance.getState()`. See

@@ -16,8 +16,7 @@ an autocomplete with its list in a popover.
 In React, you pass the options as data and render each one yourself:
 
 ```tsx
-import { listbox } from '@uniaria/core/listbox';
-import { useBehavior } from '@uniaria/react';
+import { useListbox } from '@uniaria/react/listbox';
 
 const fruits = [
   { key: 'apple', textValue: 'Apple' },
@@ -26,7 +25,7 @@ const fruits = [
 ];
 
 function FruitList() {
-  const list = useBehavior(listbox, { items: fruits });
+  const list = useListbox({ items: fruits });
   return (
     <div {...list.parts.root}>
       <span {...list.parts.label}>Fruit</span>
@@ -50,8 +49,7 @@ In Vue, the same with `v-for`:
 
 ```vue
 <script setup lang="ts">
-import { listbox } from '@uniaria/core/listbox';
-import { useBehavior } from '@uniaria/vue';
+import { useListbox } from '@uniaria/vue/listbox';
 
 const fruits = [
   { key: 'apple', textValue: 'Apple' },
@@ -59,7 +57,7 @@ const fruits = [
   { key: 'cherry', textValue: 'Cherry', isDisabled: true },
 ];
 
-const list = useBehavior(listbox, { items: fruits });
+const list = useListbox({ items: fruits });
 </script>
 
 <template>
@@ -141,7 +139,7 @@ lists that don't virtualize don't load it.
 import { virtualizer } from '@uniaria/core/virtual';
 
 function Users({ users }: { users: readonly User[] }) {
-  const list = useBehavior(listbox, {
+  const list = useListbox({
     items: users,
     virtualizer,
     itemSize: 32,
@@ -158,8 +156,8 @@ function Users({ users }: { users: readonly User[] }) {
   );
 }
 
-function UserRows({ list }: { list: BehaviorHandle<typeof listbox> }) {
-  const keys = useBehaviorState(list, (state) => state.renderedKeys);
+function UserRows({ list }: { list: ListboxHandle }) {
+  const keys = useListboxState(list, (state) => state.renderedKeys);
   return keys.map((key) => (
     <div key={key} {...list.getItemProps('option', key)}>
       {usersByKey.get(key)!.name}
@@ -177,15 +175,14 @@ the child reads the keys the same way, as a ref:
 ```vue
 <!-- UserRows.vue -->
 <script setup lang="ts">
-import type { listbox } from '@uniaria/core/listbox';
-import type { BehaviorHandle } from '@uniaria/vue';
-import { useBehaviorState } from '@uniaria/vue';
+import { useListboxState } from '@uniaria/vue/listbox';
+import type { ListboxHandle } from '@uniaria/vue/listbox';
 
 const props = defineProps<{
-  list: BehaviorHandle<typeof listbox>;
+  list: ListboxHandle;
   names: ReadonlyMap<string, string>;
 }>();
-const keys = useBehaviorState(props.list, (state) => state.renderedKeys);
+const keys = useListboxState(props.list, (state) => state.renderedKeys);
 </script>
 
 <template>

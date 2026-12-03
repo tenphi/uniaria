@@ -35,13 +35,12 @@ modes it shares with Popover.
 <Tab label="React">
 
 ```tsx
-import { button } from '@uniaria/core/button';
-import { tooltip } from '@uniaria/core/tooltip';
-import { useBehavior } from '@uniaria/react';
+import { useButton } from '@uniaria/react/button';
+import { useTooltip } from '@uniaria/react/tooltip';
 
 export function SaveButton(props: { onSave(): void }) {
-  const hint = useBehavior(tooltip, {});
-  const save = useBehavior(button, {
+  const hint = useTooltip();
+  const save = useButton({
     onPress: props.onSave,
     tooltip: hint.instance,
   });
@@ -62,14 +61,13 @@ export function SaveButton(props: { onSave(): void }) {
 
 ```vue
 <script setup lang="ts">
-import { button } from '@uniaria/core/button';
-import { tooltip } from '@uniaria/core/tooltip';
-import { useBehavior } from '@uniaria/vue';
+import { useButton } from '@uniaria/vue/button';
+import { useTooltip } from '@uniaria/vue/tooltip';
 
 const emit = defineEmits<{ save: [] }>();
 
-const hint = useBehavior(tooltip);
-const save = useBehavior(button, {
+const hint = useTooltip();
+const save = useButton({
   onPress: () => emit('save'),
   tooltip: hint.instance,
 });
@@ -163,7 +161,7 @@ is the tooltip's `trigger` part. It gets the relation and nothing else.
 <Tab label="React">
 
 ```tsx
-const hint = useBehavior(tooltip, {});
+const hint = useTooltip();
 return (
   <>
     <a {...hint.parts.trigger} href="/pricing">
@@ -179,7 +177,7 @@ return (
 
 ```vue
 <script setup lang="ts">
-const hint = useBehavior(tooltip);
+const hint = useTooltip();
 </script>
 
 <template>
@@ -231,8 +229,8 @@ off.
 <Tab label="React">
 
 ```tsx
-const hint = useBehavior(tooltip, { relation: 'label' });
-const bold = useBehavior(toggleButton, { tooltip: hint.instance });
+const hint = useTooltip({ relation: 'label' });
+const bold = useToggleButton({ tooltip: hint.instance });
 return (
   <>
     <button {...bold.parts.root}>
@@ -248,8 +246,8 @@ return (
 
 ```vue
 <script setup lang="ts">
-const hint = useBehavior(tooltip, { relation: 'label' });
-const bold = useBehavior(toggleButton, { tooltip: hint.instance });
+const hint = useTooltip({ relation: 'label' });
+const bold = useToggleButton({ tooltip: hint.instance });
 </script>
 
 <template>
@@ -287,16 +285,15 @@ trigger already.
 <Tab label="React">
 
 ```tsx
-import { button } from '@uniaria/core/button';
-import { tooltip } from '@uniaria/core/tooltip';
-import { useBehavior } from '@uniaria/react';
+import { useButton } from '@uniaria/react/button';
+import { useTooltip } from '@uniaria/react/tooltip';
 
 export function ReportButton(props: { name: string; onOpen(): void }) {
-  const full = useBehavior(tooltip, {
+  const full = useTooltip({
     shouldOpenOnlyWhenTruncated: true,
     relation: 'none',
   });
-  const report = useBehavior(button, {
+  const report = useButton({
     onPress: props.onOpen,
     tooltip: full.instance,
   });
@@ -318,18 +315,17 @@ export function ReportButton(props: { name: string; onOpen(): void }) {
 
 ```vue
 <script setup lang="ts">
-import { button } from '@uniaria/core/button';
-import { tooltip } from '@uniaria/core/tooltip';
-import { useBehavior } from '@uniaria/vue';
+import { useButton } from '@uniaria/vue/button';
+import { useTooltip } from '@uniaria/vue/tooltip';
 
 defineProps<{ name: string }>();
 const emit = defineEmits<{ open: [] }>();
 
-const full = useBehavior(tooltip, {
+const full = useTooltip({
   shouldOpenOnlyWhenTruncated: true,
   relation: 'none',
 });
-const report = useBehavior(button, {
+const report = useButton({
   onPress: () => emit('open'),
   tooltip: full.instance,
 });
@@ -493,7 +489,7 @@ the root `inset: auto`, a `position-area` and fallbacks in your CSS. See
 <Tab label="React">
 
 ```tsx
-const hint = useBehavior(tooltip, { positionArea: 'right' });
+const hint = useTooltip({ positionArea: 'right' });
 ```
 
 </Tab>
@@ -501,7 +497,7 @@ const hint = useBehavior(tooltip, { positionArea: 'right' });
 
 ```vue
 <script setup lang="ts">
-const hint = useBehavior(tooltip, { positionArea: 'right' });
+const hint = useTooltip({ positionArea: 'right' });
 </script>
 ```
 
@@ -590,7 +586,7 @@ change to you.
 | `placement`  | `'top' \| 'bottom' \| 'left' \| 'right' \| undefined` | The side it was placed on, after fallbacks; `undefined` while it isn't shown. |
 
 ```tsx
-const placement = useBehaviorState(hint, (state) => state.placement);
+const placement = useTooltipState(hint, (state) => state.placement);
 ```
 
 On the custom element, read `element.instance.getState()`. See

@@ -36,8 +36,7 @@ as in its [list autocomplete example](https://www.w3.org/WAI/ARIA/apg/patterns/c
 <Tab label="React">
 
 ```tsx
-import { combobox } from '@uniaria/core/combobox';
-import { useBehavior } from '@uniaria/react';
+import { useCombobox } from '@uniaria/react/combobox';
 
 const fruits = [
   { key: 'apple', textValue: 'Apple' },
@@ -46,7 +45,7 @@ const fruits = [
 ];
 
 export function FruitCombobox() {
-  const fruit = useBehavior(combobox, { items: fruits });
+  const fruit = useCombobox({ items: fruits });
   return (
     <div {...fruit.parts.root}>
       <label {...fruit.parts.label}>Fruit</label>
@@ -77,8 +76,7 @@ export function FruitCombobox() {
 
 ```vue
 <script setup lang="ts">
-import { combobox } from '@uniaria/core/combobox';
-import { useBehavior } from '@uniaria/vue';
+import { useCombobox } from '@uniaria/vue/combobox';
 
 const fruits = [
   { key: 'apple', textValue: 'Apple' },
@@ -86,7 +84,7 @@ const fruits = [
   { key: 'cherry', textValue: 'Cherry' },
 ];
 
-const fruit = useBehavior(combobox, { items: fruits });
+const fruit = useCombobox({ items: fruits });
 </script>
 
 <template>
@@ -195,7 +193,7 @@ const byKeyword = (
 ```tsx
 const [query, setQuery] = useState('');
 const cities = useCitySearch(query); // your data
-const city = useBehavior(combobox, {
+const city = useCombobox({
   items: cities,
   filter: false,
   onInputChange: setQuery,
@@ -262,7 +260,7 @@ text, else empty.
 ```tsx
 const [value, setValue] = useState<readonly string[]>([]);
 const [inputValue, setInputValue] = useState('');
-const fruit = useBehavior(combobox, {
+const fruit = useCombobox({
   items: fruits,
   value,
   onValueChange: setValue,
@@ -284,7 +282,7 @@ const clear = () => {
 <script setup lang="ts">
 const value = ref<readonly string[]>([]);
 const inputValue = ref('');
-const fruit = useBehavior(combobox, () => ({
+const fruit = useCombobox(() => ({
   items: fruits,
   value: value.value,
   onValueChange: (keys) => (value.value = keys),
@@ -328,7 +326,7 @@ The button's name and the option count are English by default. Replace them
 whole:
 
 ```tsx
-const fruit = useBehavior(combobox, {
+const fruit = useCombobox({
   items: fruits,
   buttonLabel: 'Vorschläge anzeigen',
   optionCountAnnouncement: (count) =>
@@ -360,12 +358,12 @@ its `instance` as `optionTooltip`, or on the element name it by id with the
 <Tab label="React">
 
 ```tsx
-const full = useBehavior(tooltip, {
+const full = useTooltip({
   shouldOpenOnlyWhenTruncated: true,
   relation: 'none',
   positionArea: 'right',
 });
-const fruit = useBehavior(combobox, {
+const fruit = useCombobox({
   items: fruits,
   optionTooltip: full.instance,
 });
@@ -387,12 +385,12 @@ return (
 
 ```vue
 <script setup lang="ts">
-const full = useBehavior(tooltip, {
+const full = useTooltip({
   shouldOpenOnlyWhenTruncated: true,
   relation: 'none',
   positionArea: 'right',
 });
-const fruit = useBehavior(combobox, {
+const fruit = useCombobox({
   items: fruits,
   optionTooltip: full.instance,
 });
@@ -551,7 +549,7 @@ change to you.
 Select what you render, and the component renders again only when it changes:
 
 ```tsx
-const inputValue = useBehaviorState(fruit, (state) => state.inputValue);
+const inputValue = useComboboxState(fruit, (state) => state.inputValue);
 ```
 
 On the custom element, read `element.instance.getState()`. See

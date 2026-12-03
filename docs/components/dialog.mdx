@@ -38,11 +38,10 @@ covers what every overlay shares: the top layer, the layer stack and dismissal.
 <Tab label="React">
 
 ```tsx
-import { dialog } from '@uniaria/core/dialog';
-import { useBehavior } from '@uniaria/react';
+import { useDialog } from '@uniaria/react/dialog';
 
 export function DeleteFile(props: { onDelete(): void }) {
-  const confirm = useBehavior(dialog, {
+  const confirm = useDialog({
     onDismiss: (event) => {
       if (event.returnValue === 'delete') props.onDelete();
     },
@@ -68,12 +67,11 @@ export function DeleteFile(props: { onDelete(): void }) {
 
 ```vue
 <script setup lang="ts">
-import { dialog } from '@uniaria/core/dialog';
-import { useBehavior } from '@uniaria/vue';
+import { useDialog } from '@uniaria/vue/dialog';
 
 const emit = defineEmits<{ delete: [] }>();
 
-const confirm = useBehavior(dialog, {
+const confirm = useDialog({
   onDismiss: (event) => {
     if (event.returnValue === 'delete') emit('delete');
   },
@@ -149,7 +147,7 @@ export function RenameFile(props: {
   name: string;
   onRename(name: string): void;
 }) {
-  const rename = useBehavior(dialog, {});
+  const rename = useDialog();
   return (
     <>
       <button {...rename.parts.trigger}>Rename…</button>
@@ -189,13 +187,12 @@ mount, while the dialog is still closed), so mark the field with
 
 ```vue
 <script setup lang="ts">
-import { dialog } from '@uniaria/core/dialog';
-import { useBehavior } from '@uniaria/vue';
+import { useDialog } from '@uniaria/vue/dialog';
 
 defineProps<{ name: string }>();
 const emit = defineEmits<{ rename: [name: string] }>();
 
-const rename = useBehavior(dialog);
+const rename = useDialog();
 
 function submit(event: SubmitEvent) {
   const data = new FormData(event.currentTarget as HTMLFormElement);
@@ -268,7 +265,7 @@ destructive action to take focus.
 <Tab label="React">
 
 ```tsx
-const discard = useBehavior(dialog, {
+const discard = useDialog({
   role: 'alertdialog',
   isDismissable: false,
   onDismiss: (event) => {
@@ -301,7 +298,7 @@ return (
 <script setup lang="ts">
 const emit = defineEmits<{ discard: [] }>();
 
-const discard = useBehavior(dialog, {
+const discard = useDialog({
   role: 'alertdialog',
   isDismissable: false,
   onDismiss: (event) => {
@@ -361,7 +358,7 @@ dialog form only report the change; the dialog stays open until you set
 
 ```tsx
 const [isOpen, setOpen] = useState(false);
-const settings = useBehavior(dialog, { isOpen, onOpenChange: setOpen });
+const settings = useDialog({ isOpen, onOpenChange: setOpen });
 return (
   <>
     <MenuItem onAction={() => setOpen(true)}>Settings…</MenuItem>
@@ -377,7 +374,7 @@ return (
 <script setup lang="ts">
 const isOpen = ref(false);
 
-const settings = useBehavior(dialog, () => ({
+const settings = useDialog(() => ({
   isOpen: isOpen.value,
   onOpenChange: (open) => (isOpen.value = open),
 }));
@@ -426,13 +423,12 @@ the dialog, as the trigger does:
 <Tab label="React">
 
 ```tsx
-import { button } from '@uniaria/core/button';
-import { dialog } from '@uniaria/core/dialog';
-import { useBehavior } from '@uniaria/react';
+import { useButton } from '@uniaria/react/button';
+import { useDialog } from '@uniaria/react/dialog';
 
 export function FruitPicker(props: { fruit: string; onClear(): void }) {
-  const picker = useBehavior(dialog, {});
-  const clear = useBehavior(button, { onPress: props.onClear });
+  const picker = useDialog();
+  const clear = useButton({ onPress: props.onClear });
   return (
     <>
       <div {...picker.parts.triggerFrame}>
@@ -463,15 +459,14 @@ export function FruitPicker(props: { fruit: string; onClear(): void }) {
 
 ```vue
 <script setup lang="ts">
-import { button } from '@uniaria/core/button';
-import { dialog } from '@uniaria/core/dialog';
-import { useBehavior } from '@uniaria/vue';
+import { useButton } from '@uniaria/vue/button';
+import { useDialog } from '@uniaria/vue/dialog';
 
 defineProps<{ fruit: string }>();
 const emit = defineEmits<{ clear: [] }>();
 
-const picker = useBehavior(dialog);
-const clear = useBehavior(button, { onPress: () => emit('clear') });
+const picker = useDialog();
+const clear = useButton({ onPress: () => emit('clear') });
 </script>
 
 <template>
@@ -631,7 +626,7 @@ To skip rendering heavy content while the dialog is hidden, render the content,
 not the dialog, from state:
 
 ```tsx
-const isShown = useBehaviorState(
+const isShown = useDialogState(
   settings,
   (state) => state.isOpen || state.isExiting,
 );

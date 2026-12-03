@@ -36,15 +36,15 @@ landmark: name it by a visible heading.
 <Tab label="React">
 
 ```tsx
-import { form } from '@uniaria/core/form';
-import { OwnerProvider, useBehavior, useBehaviorState } from '@uniaria/react';
+import { OwnerProvider } from '@uniaria/react';
+import { useForm, useFormState } from '@uniaria/react/form';
 
 export function SignUp() {
-  const signup = useBehavior(form, {
+  const signup = useForm({
     defaultValues: { email: '', plan: null },
     handleSubmit: (values, { signal }) => api.signUp(values, signal),
   });
-  const error = useBehaviorState(signup, (state) => state.submitError);
+  const error = useFormState(signup, (state) => state.submitError);
 
   return (
     <OwnerProvider owner={signup}>
@@ -65,14 +65,13 @@ export function SignUp() {
 
 ```vue
 <script setup lang="ts">
-import { form } from '@uniaria/core/form';
-import { useBehavior, useBehaviorState } from '@uniaria/vue';
+import { useForm, useFormState } from '@uniaria/vue/form';
 
-const signup = useBehavior(form, () => ({
+const signup = useForm(() => ({
   defaultValues: { email: '', plan: null },
   handleSubmit: (values, { signal }) => api.signUp(values, signal),
 }));
-const error = useBehaviorState(signup, (state) => state.submitError);
+const error = useFormState(signup, (state) => state.submitError);
 </script>
 
 <template>
@@ -166,7 +165,7 @@ A bound field checks, in order, stopping at the first that fails:
 4. **`validate`,** for every value, empty included.
 
 ```ts
-const email = useBehavior(textField, {
+const email = useTextField({
   name: 'email',
   isRequired: true,
   validate: async (value, { signal }) =>
@@ -340,7 +339,7 @@ A field's `status` is `'unvalidated'`, `'validating'`, `'valid'` or
 until they change, so selecting one renders only for it:
 
 ```ts
-const email = useBehaviorState(signup, (state) => state.fields.email);
+const email = useFormState(signup, (state) => state.fields.email);
 ```
 
 A field's own state gains `value`, `errors`, `status`, `isTouched`,

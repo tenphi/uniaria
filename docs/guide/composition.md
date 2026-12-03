@@ -46,12 +46,12 @@ A child looks for its owner in this order:
 `OwnerProvider` around the children:
 
 ```tsx
-import { radio } from '@uniaria/core/radio';
-import { radioGroup } from '@uniaria/core/radio-group';
-import { OwnerProvider, useBehavior } from '@uniaria/react';
+import { OwnerProvider } from '@uniaria/react';
+import { useRadio } from '@uniaria/react/radio';
+import { useRadioGroup } from '@uniaria/react/radio-group';
 
 function PlanPicker() {
-  const plan = useBehavior(radioGroup, { defaultValue: 'pro' });
+  const plan = useRadioGroup({ defaultValue: 'pro' });
   return (
     <div {...plan.parts.root}>
       <span {...plan.parts.label}>Plan</span>
@@ -64,7 +64,7 @@ function PlanPicker() {
 }
 
 function Option({ value, children }: { value: string; children: string }) {
-  const option = useBehavior(radio, { value, labelElementType: 'span' });
+  const option = useRadio({ value, labelElementType: 'span' });
   return (
     <label {...option.parts.root}>
       <input {...option.parts.input} />
@@ -79,13 +79,13 @@ provider renders nothing again when the group's value changes. Each radio
 reads the group's state directly and UniAria updates its attributes.
 
 For a child rendered somewhere else, pass the owner instance instead:
-`useBehavior(radio, { value: 'pro', owner: plan.instance })`.
+`useRadio({ value: 'pro', owner: plan.instance })`.
 
 A tooltip is a link rather than an owner, and is passed by its own prop:
 
 ```tsx
-const hint = useBehavior(tooltip, { positionArea: 'top' });
-const save = useBehavior(button, {
+const hint = useTooltip({ positionArea: 'top' });
+const save = useButton({
   onPress: saveFile,
   tooltip: hint.instance,
 });
@@ -100,12 +100,11 @@ components:
 ```vue
 <!-- PlanPicker.vue -->
 <script setup lang="ts">
-import { radioGroup } from '@uniaria/core/radio-group';
-import { useBehavior } from '@uniaria/vue';
+import { useRadioGroup } from '@uniaria/vue/radio-group';
 
 import PlanOption from './PlanOption.vue';
 
-const plan = useBehavior(radioGroup, { defaultValue: 'pro' });
+const plan = useRadioGroup({ defaultValue: 'pro' });
 </script>
 
 <template>
@@ -120,11 +119,10 @@ const plan = useBehavior(radioGroup, { defaultValue: 'pro' });
 ```vue
 <!-- PlanOption.vue -->
 <script setup lang="ts">
-import { radio } from '@uniaria/core/radio';
-import { useBehavior } from '@uniaria/vue';
+import { useRadio } from '@uniaria/vue/radio';
 
 const props = defineProps<{ value: string }>();
-const option = useBehavior(radio, () => ({
+const option = useRadio(() => ({
   value: props.value,
   labelElementType: 'span',
 }));
@@ -141,9 +139,9 @@ const option = useBehavior(radio, () => ({
 Vue provides the stable instance, never state, so the group renders nothing
 again when its value changes. A radio teleported elsewhere with `<Teleport>`
 still finds it. For a child rendered in another branch, pass the owner
-instance: `useBehavior(radio, { value: 'pro', owner: plan.instance })`. A
+instance: `useRadio({ value: 'pro', owner: plan.instance })`. A
 tooltip goes by its own prop, as in React:
-`useBehavior(button, { tooltip: hint.instance })`.
+`useButton({ tooltip: hint.instance })`.
 
 ## On custom elements
 

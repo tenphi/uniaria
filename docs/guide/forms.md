@@ -66,7 +66,7 @@ Fields show validation state from `isInvalid` as well. Decide when a value is
 invalid (on blur, on submit, from the server) and pass it:
 
 ```tsx
-const email = useBehavior(textField, {
+const email = useTextField({
   isRequired: true,
   isInvalid: Boolean(errors.email),
 });

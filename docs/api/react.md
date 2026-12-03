@@ -1,14 +1,21 @@
 ---
 title: React
-description: '@uniaria/react: useBehavior, useBehaviorState and OwnerProvider.'
+description: '@uniaria/react: named hooks per component, useBehavior, useBehaviorState, mergeProps and OwnerProvider.'
 ---
 
 `@uniaria/react` renders any UniAria definition in React with one hook. It has
-no component-specific code: every component on this site works through the
-same three exports.
+no component-specific behavior: every component on this site works through the
+same generic hooks, and each component's entry names them for it
+([named hooks](#named-hooks)).
 
 ```ts
-import { OwnerProvider, useBehavior, useBehaviorState } from '@uniaria/react';
+import { useSwitch, useSwitchState } from '@uniaria/react/switch';
+import {
+  OwnerProvider,
+  mergeProps,
+  useBehavior,
+  useBehaviorState,
+} from '@uniaria/react';
 ```
 
 It needs React 18 or 19 (`react` is a peer dependency) and nothing else.
@@ -18,6 +25,59 @@ its current props, and after mount UniAria writes every change (hover, press,
 focus, an opening popover, the highlighted option) straight to the elements.
 Your component renders again only for props you pass and for state you
 [select](#usebehaviorstate). See [State](../guide/state.md).
+
+## Named hooks
+
+Each component has two hooks of its own, in an entry of its own:
+
+```tsx
+import { useSwitch, useSwitchState } from '@uniaria/react/switch';
+
+export function WifiSwitch() {
+  const wifi = useSwitch({ defaultSelected: true, labelElementType: 'span' });
+  const isOn = useSwitchState(wifi, (state) => state.isSelected);
+  return (
+    <label {...wifi.parts.root} className="switch">
+      <input {...wifi.parts.input} name="wifi" />
+      <span {...wifi.parts.indicator} />
+      <span {...wifi.parts.label}>Wi-Fi {isOn ? 'on' : 'off'}</span>
+    </label>
+  );
+}
+```
+
+`use<Name>(props)` is [`useBehavior`](#usebehavior) with the component's
+definition, and `use<Name>State(ui, selector, isEqual?)` is
+[`useBehaviorState`](#usebehaviorstate) for it: the same handle, the same
+rules, types narrowed to the component. `props` may be left out. Each entry
+imports only its own definition, so an app bundles only the components it
+uses.
+
+| Entry                           | Hooks                                       | Definition      |
+| ------------------------------- | ------------------------------------------- | --------------- |
+| `@uniaria/react/button`         | `useButton`, `useButtonState`               | `button`        |
+| `@uniaria/react/toggle-button`  | `useToggleButton`, `useToggleButtonState`   | `toggleButton`  |
+| `@uniaria/react/field`          | `useField`, `useFieldState`                 | `field`         |
+| `@uniaria/react/text-input`     | `useTextInput`, `useTextInputState`         | `textInput`     |
+| `@uniaria/react/text-field`     | `useTextField`, `useTextFieldState`         | `textField`     |
+| `@uniaria/react/number-field`   | `useNumberField`, `useNumberFieldState`     | `numberField`   |
+| `@uniaria/react/checkbox`       | `useCheckbox`, `useCheckboxState`           | `checkbox`      |
+| `@uniaria/react/checkbox-group` | `useCheckboxGroup`, `useCheckboxGroupState` | `checkboxGroup` |
+| `@uniaria/react/switch`         | `useSwitch`, `useSwitchState`               | `toggleSwitch`  |
+| `@uniaria/react/radio`          | `useRadio`, `useRadioState`                 | `radio`         |
+| `@uniaria/react/radio-group`    | `useRadioGroup`, `useRadioGroupState`       | `radioGroup`    |
+| `@uniaria/react/dialog`         | `useDialog`, `useDialogState`               | `dialog`        |
+| `@uniaria/react/popover`        | `usePopover`, `usePopoverState`             | `popover`       |
+| `@uniaria/react/tooltip`        | `useTooltip`, `useTooltipState`             | `tooltip`       |
+| `@uniaria/react/listbox`        | `useListbox`, `useListboxState`             | `listbox`       |
+| `@uniaria/react/select`         | `useSelect`, `useSelectState`               | `select`        |
+| `@uniaria/react/autocomplete`   | `useAutocomplete`, `useAutocompleteState`   | `autocomplete`  |
+| `@uniaria/react/combobox`       | `useCombobox`, `useComboboxState`           | `combobox`      |
+| `@uniaria/react/form`           | `useForm`, `useFormState`                   | `form`          |
+
+Each entry also exports the handle's type, `<Name>Handle` (`SwitchHandle`).
+For a definition of your own, use `useBehavior` (see
+[Custom components](../guide/custom-components.md)).
 
 ## useBehavior
 
@@ -117,9 +177,9 @@ async function save(draft: string) {
   root (`data-uni="switch"`), `data-uni-part` on a part outside it, and
   `data-element` on the other parts, which your CSS and Tasty select parts
   by. See [Styling](../guide/styling.md#parts).
-- **Your own handlers** go next to the spread as usual. If you pass the same
-  prop (`onKeyDown`) after the spread, it replaces UniAria's; call both
-  yourself if you need both.
+- **Your own handlers** go through [`mergeProps`](#mergeprops) when the part
+  has a handler of the same name: a plain `onKeyDown` after the spread
+  replaces UniAria's.
 - **Live values.** An input's `value` and a checkbox's `checked` are never
   controlled by React. React renders the starting value once, as
   `defaultValue` or `defaultChecked`, so the server HTML shows it, and UniAria
@@ -131,25 +191,13 @@ async function save(draft: string) {
 
 Each part's props include a `ref`, a stable callback that hands the element to
 UniAria. Keep it on the element: a `ref` written after the spread replaces it,
-and the part stops working. To get the element yourself, read
-`instance.element(part)` after mount, or wrap UniAria's ref in a stable
-callback of your own:
+and the part stops working. To get the element yourself, merge your ref with
+[`mergeProps`](#mergeprops), or read `instance.element(part)` after mount:
 
 ```tsx
-const save = useBehavior(button, {});
+const save = useButton();
 const own = useRef<HTMLButtonElement | null>(null);
-const ref = useCallback(
-  (element: HTMLButtonElement | null) => {
-    save.parts.root.ref(element);
-    own.current = element;
-  },
-  [save.parts.root.ref],
-);
-return (
-  <button {...save.parts.root} ref={ref}>
-    Save
-  </button>
-);
+return <button {...mergeProps(save.parts.root, { ref: own })}>Save</button>;
 ```
 
 ### Item parts
@@ -204,6 +252,55 @@ const isOpen = useBehaviorState(confirm, (state) => state.isOpen);
   shows doesn't cause a second render.
 - It works in any component that has the instance or the handle, so a child
   can render from its parent's state without rendering the parent.
+
+## mergeProps
+
+```ts
+mergeProps(...props: object[]): MergedProps
+```
+
+Combines props for one element, usually a part's and your own, in that
+order, so what you add joins UniAria's instead of replacing it:
+
+```tsx
+import { mergeProps } from '@uniaria/react';
+import { useButton } from '@uniaria/react/button';
+import { useRef } from 'react';
+import type { KeyboardEvent } from 'react';
+
+export function SaveButton(props: { isDirty: boolean; onSave(): void }) {
+  const save = useButton({ onPress: props.onSave });
+  const own = useRef<HTMLButtonElement | null>(null);
+  return (
+    <button
+      {...mergeProps(save.parts.root, {
+        className: 'save',
+        ref: own,
+        // Nothing to save: Enter neither presses the button nor submits.
+        onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => {
+          if (event.key === 'Enter' && !props.isDirty) event.preventDefault();
+        },
+      })}
+    >
+      Save
+    </button>
+  );
+}
+```
+
+- **Handlers** (`onKeyDown`, `onClick`, …) run from the last props to the
+  first: yours, passed after the part's, runs first, and calling
+  `event.preventDefault()` in it skips UniAria's, as a listener on a custom
+  element can.
+- **Refs** combine, and the combined ref keeps its identity across renders
+  while both refs do, so the part never detaches. A React 19 ref that returns
+  a cleanup gets its cleanup called.
+- **`className`** joins; **`style`** merges, later keys winning.
+- **Anything else:** the later value wins, but `undefined` never replaces a
+  value. An attribute UniAria owns still warns in development (see
+  [Attributes UniAria owns](#attributes-uniaria-owns)).
+
+It works on `getItemProps()` results as well, and on any props of your own.
 
 ## Owners and links
 
@@ -317,11 +414,13 @@ other: call it from a client component (`'use client'`). See
 
 ## Types
 
-| Type                    | Description                                                  |
-| ----------------------- | ------------------------------------------------------------ |
-| `BehaviorHandle<D>`     | What `useBehavior` returns.                                  |
-| `ReactPartProps`        | Props for one part: attributes, handlers, `style` and `ref`. |
-| `OwnerProviderProps<D>` | `owner` (an instance or a handle) and `children`.            |
+| Type                    | Description                                                                      |
+| ----------------------- | -------------------------------------------------------------------------------- |
+| `BehaviorHandle<D>`     | What `useBehavior` returns.                                                      |
+| `<Name>Handle`          | What a named hook returns: `BehaviorHandle` for its definition (`SwitchHandle`). |
+| `ReactPartProps`        | Props for one part: attributes, handlers, `style` and `ref`.                     |
+| `MergedProps<T>`        | What `mergeProps` returns: every argument's props, combined.                     |
+| `OwnerProviderProps<D>` | `owner` (an instance or a handle) and `children`.                                |
 
 Component props and state types come from each component's subpath:
 `ButtonProps` and `ButtonState` from `@uniaria/core/button`.

@@ -58,11 +58,10 @@ import { Callout, Card } from '@tenphi/cookbook/components';
 The same Switch, from React, from Vue and as a custom element:
 
 ```tsx
-import { toggleSwitch } from '@uniaria/core/switch';
-import { useBehavior } from '@uniaria/react';
+import { useSwitch } from '@uniaria/react/switch';
 
 function WifiSwitch() {
-  const wifi = useBehavior(toggleSwitch, {
+  const wifi = useSwitch({
     defaultSelected: true,
     labelElementType: 'span',
   });
@@ -80,10 +79,9 @@ function WifiSwitch() {
 
 ```vue
 <script setup lang="ts">
-import { toggleSwitch } from '@uniaria/core/switch';
-import { useBehavior } from '@uniaria/vue';
+import { useSwitch } from '@uniaria/vue/switch';
 
-const wifi = useBehavior(toggleSwitch, {
+const wifi = useSwitch({
   defaultSelected: true,
   labelElementType: 'span',
 });

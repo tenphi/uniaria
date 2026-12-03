@@ -39,31 +39,31 @@ named after the value without its `is` prefix: `isOpen` changes through
 In React:
 
 ```tsx
-import { checkbox } from '@uniaria/core/checkbox';
-import { dialog } from '@uniaria/core/dialog';
+import { useCheckbox } from '@uniaria/react/checkbox';
+import { useDialog } from '@uniaria/react/dialog';
 
 // Uncontrolled: seeded once by `default<Name>`, then owned by the component.
-const terms = useBehavior(checkbox, {
+const terms = useCheckbox({
   defaultSelected: false,
   onSelectedChange: (isSelected) => track('terms', isSelected),
 });
 
 // Controlled: you pass the value and update it from the change callback.
 const [isOpen, setOpen] = useState(false);
-const settings = useBehavior(dialog, { isOpen, onOpenChange: setOpen });
+const settings = useDialog({ isOpen, onOpenChange: setOpen });
 ```
 
 In Vue, the same props, with a getter for the controlled one; `defineModel()`
 turns it into your component's `v-model` (see [Vue](../api/vue.md#v-model)):
 
 ```ts
-const terms = useBehavior(checkbox, {
+const terms = useCheckbox({
   defaultSelected: false,
   onSelectedChange: (isSelected) => track('terms', isSelected),
 });
 
 const isOpen = ref(false);
-const settings = useBehavior(dialog, () => ({
+const settings = useDialog(() => ({
   isOpen: isOpen.value,
   onOpenChange: (open) => (isOpen.value = open),
 }));
@@ -125,11 +125,11 @@ rendering anything. Read it in code only when a render or a script needs it.
 when that value changes:
 
 ```tsx
-import { useBehavior, useBehaviorState } from '@uniaria/react';
+import { usePopover, usePopoverState } from '@uniaria/react/popover';
 
 function Menu() {
-  const menu = useBehavior(popover, {});
-  const isOpen = useBehaviorState(menu, (state) => state.isOpen);
+  const menu = usePopover();
+  const isOpen = usePopoverState(menu, (state) => state.isOpen);
 
   return (
     <>
@@ -155,13 +155,12 @@ that reads it renders again only when that value changes:
 
 ```vue
 <script setup lang="ts">
-import { popover } from '@uniaria/core/popover';
-import { useBehavior, useBehaviorState } from '@uniaria/vue';
+import { usePopover, usePopoverState } from '@uniaria/vue/popover';
 
 import ExpensiveContent from './ExpensiveContent.vue';
 
-const menu = useBehavior(popover);
-const isOpen = useBehaviorState(menu, (state) => state.isOpen);
+const menu = usePopover();
+const isOpen = usePopoverState(menu, (state) => state.isOpen);
 </script>
 
 <template>
