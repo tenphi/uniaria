@@ -533,15 +533,54 @@ screen readers keep tracking them. Repeating a message announces it again.
 Messages sent within 100 ms of the container's insertion wait and go in
 together, in order, because Safari ignores a region that new.
 
+## Keyboard shortcuts
+
+Write a shortcut once, as a string like `"mod+s"`, and use it three ways:
+
+```ts
+import {
+  ariaKeyshortcuts,
+  formatShortcut,
+  matchesShortcut,
+} from '@uniaria/core/dom';
+
+button.setAttribute('aria-keyshortcuts', ariaKeyshortcuts('mod+s'));
+hint.textContent = formatShortcut('mod+s'); // "⌘S" on a Mac, "Ctrl+S" elsewhere
+document.addEventListener('keydown', (event) => {
+  if (matchesShortcut(event, 'mod+s')) {
+    event.preventDefault();
+    save();
+  }
+});
+```
+
+| Export                                       | Description                                                                                                                                                                                                                                                             |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `matchesShortcut(event, shortcut, options?)` | Whether a key press matches the shortcut, with exactly its modifiers. A letter or digit whose layout types another character (Option+N on a Mac, a Cyrillic layout) matches by its physical key. A symbol matches whether or not the layout needs Shift for it (`"?"`). |
+| `formatShortcut(shortcut, options?)`         | The text to show next to an item: Apple's symbols in Apple's order on Apple platforms (`"⌘⇧N"` for `"mod+shift+n"`), short names elsewhere (`"Ctrl+Shift+N"`). It sits in a left-to-right isolate, so a right-to-left layout keeps its order.                           |
+| `ariaKeyshortcuts(shortcut, options?)`       | The `aria-keyshortcuts` value: `"Meta+Shift+N"` on Apple platforms, `"Control+Shift+N"` elsewhere.                                                                                                                                                                      |
+
+- **Keys.** `mod` is Command on Apple platforms and Control elsewhere. The
+  other modifiers are `shift`, `alt` (or `option`), `ctrl` and `meta` (or
+  `cmd`). Named keys include `enter`, `esc`, `tab`, `space`, `backspace`,
+  `delete`, `up`, `down`, `left`, `right`, `home`, `end`, `pageup` and
+  `pagedown`; any other key is its `event.key` (`f2`, `?`).
+- **Several shortcuts** for one action go in one string, apart by a space:
+  `"mod+shift+z mod+y"` matches either, `ariaKeyshortcuts()` lists both and
+  `formatShortcut()` shows the first.
+- **The platform** comes from the event's window, else the page's. On the
+  server there is none, so text rendered there assumes another platform:
+  pass `{ isApple }` where server and client must render the same text.
+
 ## Platform and support checks
 
-| Export                                                            | Description                                                                                                                                                                                                                                                            |
-| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `isMac(view)`, `isIOS(view)`, `isIPhone(view)`, `isAndroid(view)` | Platform checks, from `navigator.platform` (and the user agent for Android). iPadOS counts as iOS.                                                                                                                                                                     |
-| `supportsPopover(view)`                                           | The Popover API.                                                                                                                                                                                                                                                       |
-| `supportsAnchorPositioning(view)`                                 | CSS anchor positioning on a popover.                                                                                                                                                                                                                                   |
-| `isComposing(event)`                                              | An IME composition owns the key, including Safari's commit keydown after `compositionend`.                                                                                                                                                                             |
-| `isTruncated(element)`                                            | The element cuts its text off: it clips what overflows it, and its content is wider than its box, measured to a fraction of a pixel, or it wraps and is taller by more than a pixel (a line clamp). Never an element that isn't rendered. An overflow tooltip asks it. |
+| Export                                                                             | Description                                                                                                                                                                                                                                                            |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `isMac(view)`, `isIOS(view)`, `isIPhone(view)`, `isAndroid(view)`, `isApple(view)` | Platform checks, from `navigator.platform` (and the user agent for Android). iPadOS counts as iOS. `isApple` is macOS or iOS, where Command takes Control's place in shortcuts.                                                                                        |
+| `supportsPopover(view)`                                                            | The Popover API.                                                                                                                                                                                                                                                       |
+| `supportsAnchorPositioning(view)`                                                  | CSS anchor positioning on a popover.                                                                                                                                                                                                                                   |
+| `isComposing(event)`                                                               | An IME composition owns the key, including Safari's commit keydown after `compositionend`.                                                                                                                                                                             |
+| `isTruncated(element)`                                                             | The element cuts its text off: it clips what overflows it, and its content is wider than its box, measured to a fraction of a pixel, or it wraps and is taller by more than a pixel (a line clamp). Never an element that isn't rendered. An overflow tooltip asks it. |
 
 For tests, a window property under `Symbol.for('@uniaria/fallbacks/v1')`
 forces a fallback in a browser that has the feature:
