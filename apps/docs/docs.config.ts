@@ -90,6 +90,7 @@ export default defineDocsConfig({
               '/components/select',
               '/components/autocomplete',
               '/components/combobox',
+              '/components/tabs',
             ],
           },
         ],

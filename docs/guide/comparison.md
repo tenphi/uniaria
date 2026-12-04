@@ -117,7 +117,7 @@ against its WAI-ARIA pattern, is adapted from UI SDK's (see
 
 ## When to pick something else
 
-- **You need a component UniAria doesn't have yet**, such as a menu, tabs, a
+- **You need a component UniAria doesn't have yet**, such as a menu, a
   table, a tree, a date picker, toasts or drag and drop. React Aria has the
   widest set.
 - **You want ready-made components** with an API of their own rather than
