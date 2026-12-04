@@ -219,7 +219,7 @@ order.
 - **Item parts** of collections (a Listbox's `option`, `group`) are every
   element with that `data-element` and a `data-key`, keyed by it. An item
   part without a `data-key`, or with a key an earlier one has, is left alone,
-  with a warning in development.
+  with a warning in development (see [Marker warnings](#marker-warnings)).
 - **Items from markup.** A Listbox, Select or Combobox without an `items`
   property reads its items from its option parts: the key from `data-key`,
   the text from `data-text-value` or the element's own text, and groups from
@@ -245,6 +245,31 @@ Event listeners for parts are delegated from the element's root node (the
 document, or the shadow root it sits in), never added to the host element.
 For events that bubble they run in the bubble phase, so your own listeners
 on the path run first and can call `preventDefault()`.
+
+### Marker warnings
+
+A marker the element doesn't know is ignored, so a typo leaves the
+component without that part. In development, each time the element finds
+its parts, it warns in the console about markers that look like mistakes,
+once per page each:
+
+| Markup                                                                                        | Warning                                                                                  |
+| --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `data-element="Optoin"` or `"option"` in `<uni-select>`                                       | It isn't one of the select's parts. Did you mean `data-element="Option"`?                |
+| `data-element="Tab"` in `<uni-select>`                                                        | It is a part of tabs, not of select.                                                     |
+| `data-element="Trigger"` in `<uni-popover>`                                                   | The trigger sits outside the root, so it is marked `data-uni-part="popover-trigger"`.    |
+| `data-uni-part="popover-triger"` in `<uni-popover>`                                           | It isn't one of the popover's parts. Did you mean `data-uni-part="popover-trigger"`?     |
+| `data-uni="swtich"` in `<uni-switch>`                                                         | It isn't the root's marker, so the switch has no root. Did you mean `data-uni="switch"`? |
+| An item part (`data-element="Option"`) without a `data-key`, or with a key an earlier one has | It is left alone.                                                                        |
+
+A suggestion differs from what you wrote only in case, or by one letter
+in every four (two at most). Any other `data-element` is taken for your
+own sub-element, such as an icon you style, and isn't reported. Markers
+inside a nested UniAria element, or inside another component's root
+(`data-uni="checkbox"`, as a React checkbox inside a
+`<uni-checkbox-group>` renders), belong to that component and aren't
+reported against the outer one. "Another component" means one whose
+element is defined on the page. Production builds skip the check.
 
 ## Owners and links
 
