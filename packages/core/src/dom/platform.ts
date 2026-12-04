@@ -17,6 +17,14 @@ export function isIOS(view: Window): boolean {
   );
 }
 
+/**
+ * Apple's platforms, macOS and iOS, where Command takes Control's place in
+ * shortcuts.
+ */
+export function isApple(view: Window): boolean {
+  return isMac(view) || isIOS(view);
+}
+
 export function isIPhone(view: Window): boolean {
   return /^iPhone/i.test(view.navigator.platform);
 }
