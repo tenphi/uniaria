@@ -49,7 +49,7 @@ __screenshots__/
 specs/
 
 # Read-only reference repositories (`pnpm references`, AGENTS.md → Reference repos)
-references/
+/references/
 
 # Agents' git worktrees, and the per-machine settings harnesspm writes
 .claude/worktrees/
