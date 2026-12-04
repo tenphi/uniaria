@@ -1,10 +1,11 @@
 /**
  * The page the component tests mount into (spec: Testing → Components):
- * the default styles over the default surface, an input to Tab from, and
- * helpers that render through either adapter and read what it draws.
+ * the default styles over the default surface, an input to Tab from and to
+ * rest the mouse on, and helpers that render through either adapter and
+ * read what it draws.
  */
 
-import { keyboard } from '@uniaria/testing/browser';
+import { keyboard, pointer } from '@uniaria/testing/browser';
 import { StrictMode } from 'react';
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
@@ -20,7 +21,10 @@ export const page = {} as {
   sentinel: HTMLInputElement;
 };
 
-/** Loads the styles and adds the page's elements for the file's tests. */
+/**
+ * Loads the styles, adds the page's elements for the file's tests and
+ * rests the mouse on the input.
+ */
 export function setUpPage(): void {
   let unload: () => void;
   beforeAll(async () => {
@@ -31,6 +35,11 @@ export function setUpPage(): void {
     page.sentinel.setAttribute('aria-label', 'Before');
     page.container = document.createElement('div');
     document.body.append(page.sentinel, page.container);
+    // The mouse is the browser page's, not the file's: it is still where
+    // the previous file left it, which can be over the first part this
+    // file mounts, so its first test would read a hovered look. Each
+    // file's `afterEach` rests it here between tests.
+    await pointer.move(page.sentinel);
   });
   afterAll(() => {
     unload();
