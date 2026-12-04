@@ -1,6 +1,6 @@
 {
   "name": "@uniaria/core",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Framework-agnostic headless UI behavior: the runtime, interactions, behavior definitions and agent bridge behind the UniAria adapters",
   "type": "module",
   "sideEffects": false,

@@ -1,5 +1,13 @@
 # @uniaria/testing
 
+## 0.6.0
+
+### Patch Changes
+
+- [#131](https://github.com/tenphi/uniaria/pull/131) [`ed3fca5`](https://github.com/tenphi/uniaria/commit/ed3fca5a4a28e6ad9d3c5c091c30fab101f9e395) Thanks [@tenphi](https://github.com/tenphi)! - The pointer and touch commands press a target where it is while its centre shows, as a person does, and scroll it into view only when its centre is off screen or covered. Playwright's own check scrolled a target that was only partly shown, such as a tab cut short by a list that scrolls.
+- Updated dependencies [[`3800e15`](https://github.com/tenphi/uniaria/commit/3800e15297edfbb3701b82455a3055fd17a6bffd), [`d8ff7e0`](https://github.com/tenphi/uniaria/commit/d8ff7e0ec651af06b133e66efd5fec2bd1487303), [`ed3fca5`](https://github.com/tenphi/uniaria/commit/ed3fca5a4a28e6ad9d3c5c091c30fab101f9e395)]:
+  - @uniaria/core@0.6.0
+
 ## 0.5.1
 
 ### Patch Changes

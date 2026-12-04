@@ -1,5 +1,17 @@
 # @uniaria/core
 
+## 0.6.0
+
+### Minor Changes
+
+- [#135](https://github.com/tenphi/uniaria/pull/135) [`d8ff7e0`](https://github.com/tenphi/uniaria/commit/d8ff7e0ec651af06b133e66efd5fec2bd1487303) Thanks [@tenphi](https://github.com/tenphi)! - Add keyboard shortcut helpers to `@uniaria/core/dom`: `matchesShortcut(event, 'mod+s')` matches a key press (Command on Apple platforms, Control elsewhere, by physical key where the layout types another letter), `formatShortcut()` shows it ("⌘S", "Ctrl+S") and `ariaKeyshortcuts()` gives its `aria-keyshortcuts` value. Also `isApple(view)`.
+
+- [#131](https://github.com/tenphi/uniaria/pull/131) [`ed3fca5`](https://github.com/tenphi/uniaria/commit/ed3fca5a4a28e6ad9d3c5c091c30fab101f9e395) Thanks [@tenphi](https://github.com/tenphi)! - Add Tabs: one panel of content at a time, chosen from a list of tabs, following the WAI-ARIA Tabs pattern. `@uniaria/core/tabs` exports the `tabs` definition, `@uniaria/react/tabs` and `@uniaria/vue/tabs` the `useTabs` and `useTabsState` hooks, `@uniaria/elements/tabs` registers `<uni-tabs>`, which reads its tabs from the markup, and `@uniaria/styles` gives it a default look. Tabs are items with a key, a tab and a panel for each; one tab is always shown, the arrows, Home and End move between the tabs and select the one they reach (or only move focus, with `keyboardActivation: 'manual'`), and a panel whose key has no tab yet is left alone, so it shows. The agent bridge lists it as `tabs` and opens the tab a component is behind. The collection hooks now take only the accessors their component reads, so Tabs takes no `getTextValue`.
+
+### Patch Changes
+
+- [#136](https://github.com/tenphi/uniaria/pull/136) [`3800e15`](https://github.com/tenphi/uniaria/commit/3800e15297edfbb3701b82455a3055fd17a6bffd) Thanks [@tenphi](https://github.com/tenphi)! - A change a pointer press sets off, such as a click on a radio, reports `source: 'mouse'` even within 50 ms of a key event. It reported `keyboard`, since a change right after a key was taken for one the key set off, before checking that a pointer was pressed since.
+
 ## 0.5.1
 
 ### Patch Changes
