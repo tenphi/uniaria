@@ -1,3 +1,8 @@
 {
-  "$schema": "https://unpkg.com/@harnesspm/cli/schema/harnesspm.schema.json"
+  "$schema": "https://unpkg.com/@harnesspm/cli/schema/harnesspm.schema.json",
+  "trust": {
+    "@tenphi/eslint-plugin-tasty": true,
+    "@tenphi/glaze": true,
+    "@tenphi/tasty": true
+  }
 }

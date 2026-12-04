@@ -80,10 +80,7 @@ pnpm test
   against compromised releases. Its exceptions are listed there too
   (`minimumReleaseAgeExclude`): the first-party namespaces, `@tenphi/*` (the
   owner's own Cookbook, Tasty and Glaze, which build this site and the
-  default styles), `@uniaria/*` and `@harnesspm/*`; and a one-time owner
-  exception for `oxc-parser` 0.159.0, its `@oxc-parser/binding-*` packages
-  and `@oxc-project/types`, which Cookbook's Tasty lint plugin pulls in,
-  whose entries go once that release is 14 days old (2026-11-30). Install
+  default styles), `@uniaria/*` and `@harnesspm/*`. Install
   scripts run only for packages `allowBuilds` enables, and it enables none.
 - **`pnpm test:setup`** installs the Playwright builds of Chromium, Firefox
   and WebKit that the browser tests run in.
@@ -151,7 +148,8 @@ packages it builds on, through [harnesspm](https://harnesspm.tenphi.me)
   Never edit a block or `harnesspm.lock.json` by hand: change the source and
   run `pnpm exec harnesspm sync`. CI runs `harnesspm sync --check`. Whether a
   package's tools run (`trust` in `harnesspm.json`) is the owner's decision,
-  never an agent's.
+  never an agent's. The owner trusts Tasty, Glaze and the Tasty lint plugin,
+  so their scripts and the lint plugin's edit hook run here.
 
 ## Commits
 
