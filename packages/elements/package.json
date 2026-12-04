@@ -39,7 +39,9 @@
     "./src/combobox.ts",
     "./dist/combobox.js",
     "./src/form.ts",
-    "./dist/form.js"
+    "./dist/form.js",
+    "./src/tabs.ts",
+    "./dist/tabs.js"
   ],
   "exports": {
     ".": {
@@ -121,6 +123,11 @@
       "uniaria-source": "./src/form.ts",
       "types": "./dist/form.d.ts",
       "default": "./dist/form.js"
+    },
+    "./tabs": {
+      "uniaria-source": "./src/tabs.ts",
+      "types": "./dist/tabs.d.ts",
+      "default": "./dist/tabs.js"
     },
     "./radio": {
       "uniaria-source": "./src/radio.ts",

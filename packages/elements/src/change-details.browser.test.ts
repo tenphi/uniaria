@@ -8,6 +8,7 @@ import './radio';
 import './radio-group';
 import './select';
 import './switch';
+import './tabs';
 import './text-field';
 
 afterEach(async () => {
@@ -190,5 +191,50 @@ describe('change details on custom elements', () => {
       { value: 'pro', reason: 'navigation', source: 'keyboard' },
     ]);
     expect(pro!.checked).toBe(true);
+  });
+
+  it("reports a tab's press, its arrow keys, and Enter in manual activation", async () => {
+    const host = render(`
+      <uni-tabs>
+        <div data-uni="tabs">
+          <div data-element="List" aria-label="Installation">
+            <button data-element="Tab" data-key="npm">npm</button>
+            <button data-element="Tab" data-key="pnpm">pnpm</button>
+            <button data-element="Tab" data-key="yarn">yarn</button>
+          </div>
+        </div>
+      </uni-tabs>`);
+    const tab = (key: string) =>
+      host.querySelector<HTMLElement>(`[data-key="${key}"]`)!;
+    const changes = record(host, 'valuechange');
+    await pointer.click(tab('pnpm'));
+    await keyboard.press('ArrowRight');
+    host.setAttribute('keyboard-activation', 'manual');
+    await keyboard.press('Home');
+    await keyboard.press('Enter');
+    expect(changes).toEqual([
+      { value: 'pnpm', reason: 'option', source: 'mouse' },
+      { value: 'yarn', reason: 'navigation', source: 'keyboard' },
+      { value: 'npm', reason: 'option', source: 'keyboard' },
+    ]);
+  });
+
+  it('keeps the tab shown when its valuechange is prevented', async () => {
+    const host = render(`
+      <uni-tabs>
+        <div data-uni="tabs">
+          <div data-element="List" aria-label="Installation">
+            <button data-element="Tab" data-key="npm">npm</button>
+            <button data-element="Tab" data-key="pnpm">pnpm</button>
+          </div>
+        </div>
+      </uni-tabs>`);
+    host.addEventListener('valuechange', (event) => event.preventDefault());
+    const pnpm = host.querySelector<HTMLElement>('[data-key="pnpm"]')!;
+    await pointer.click(pnpm);
+    expect(pnpm.getAttribute('aria-selected')).toBe('false');
+    expect(
+      host.querySelector('[data-key="npm"]')!.getAttribute('aria-selected'),
+    ).toBe('true');
   });
 });

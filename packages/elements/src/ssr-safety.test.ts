@@ -25,6 +25,7 @@ const entries = {
   '@uniaria/elements/autocomplete': () => import('./autocomplete'),
   '@uniaria/elements/combobox': () => import('./combobox'),
   '@uniaria/elements/form': () => import('./form'),
+  '@uniaria/elements/tabs': () => import('./tabs'),
 };
 
 describe('SSR safety', () => {
@@ -73,5 +74,7 @@ describe('SSR safety', () => {
     expect(UniCombobox).toBeUndefined();
     const { UniForm } = await import('./form');
     expect(UniForm).toBeUndefined();
+    const { UniTabs } = await import('./tabs');
+    expect(UniTabs).toBeUndefined();
   });
 });

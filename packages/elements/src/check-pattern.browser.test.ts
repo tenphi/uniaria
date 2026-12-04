@@ -16,6 +16,7 @@ import './radio';
 import './radio-group';
 import './select';
 import './switch';
+import './tabs';
 
 afterEach(async () => {
   await releaseInput();
@@ -68,6 +69,29 @@ describe('checkPattern on UniAria elements', () => {
       </uni-listbox>`);
     await settle();
     await checkPattern(root, 'listbox');
+  });
+
+  it('tabs, automatic and manual', async () => {
+    for (const activation of ['automatic', 'manual']) {
+      const root = render(`
+        <uni-tabs keyboard-activation="${activation}" disabled-keys='["yarn"]'>
+          <div data-uni="tabs">
+            <div data-element="List" aria-label="Installation">
+              <button data-element="Tab" data-key="npm">npm</button>
+              <button data-element="Tab" data-key="pnpm">pnpm</button>
+              <button data-element="Tab" data-key="yarn">yarn</button>
+              <button data-element="Tab" data-key="bun">bun</button>
+            </div>
+            <div data-element="Panel" data-key="npm">Run npm install.</div>
+            <div data-element="Panel" data-key="pnpm">Run pnpm add.</div>
+            <div data-element="Panel" data-key="yarn">Run yarn add.</div>
+            <div data-element="Panel" data-key="bun">Run bun add.</div>
+          </div>
+        </uni-tabs>`);
+      await settle();
+      await checkPattern(root, 'tabs');
+      root.remove();
+    }
   });
 
   it('radio group', async () => {
