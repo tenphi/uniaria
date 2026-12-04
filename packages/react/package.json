@@ -1,7 +1,7 @@
 {
   "name": "@uniaria/react",
   "version": "0.4.0",
-  "description": "React adapter for UniAria: one generic useBehavior hook over any UniAria behavior definition",
+  "description": "React adapter for UniAria: a hook per component, mergeProps, and useBehavior for any UniAria behavior definition",
   "type": "module",
   "sideEffects": false,
   "exports": {
