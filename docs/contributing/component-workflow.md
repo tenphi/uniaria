@@ -202,8 +202,8 @@ The approved development dependencies for testing are
 `@guidepup/virtual-screen-reader`, `@guidepup/guidepup`,
 `@guidepup/playwright`, `react-aria` in `@uniaria/react`, used only for
 the comparison with React Aria, and `@ui-sdk/core` and `@ui-sdk/web`, at
-the version the agent bridge pins, used only to record its protocol
-fixtures. `@harnesspm/cli` at the root runs the
+the version the agent bridge pins, used only to compare the bridge with
+UI SDK's. `@harnesspm/cli` at the root runs the
 [agent harness](./index.md#agent-harness). **Any other dependency needs the
 owner's approval**, including small utility packages, Lit, state libraries
 (nanostores, signals) and Zag.js packages.

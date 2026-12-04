@@ -12,6 +12,9 @@ minimumReleaseAgeExclude:
   - '@tenphi/*'
   - '@uniaria/*'
   - '@harnesspm/*'
+  # UI SDK, whose agent protocol the bridge pins and which moves fast in
+  # beta (owner, 2026-12-04): development only, for its protocol fixtures.
+  - '@ui-sdk/*'
 # Install scripts run only when listed true here. esbuild's (through Astro)
 # just checks its platform binary, which pnpm installs anyway.
 allowBuilds:

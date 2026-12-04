@@ -673,9 +673,13 @@ export function describe(page: Page, entry: Entry): AgentComponent {
       out.more = items.length;
     }
   }
-  // What an empty field asks for, like "Name or email".
+  // What an empty field asks for, like "Name or email": an input's
+  // attribute, or the text a value part shows in its place (a Select's).
   if (out.placeholder === undefined && isEmpty(out.value)) {
-    const asks = entry.parts.get('input')?.getAttribute('placeholder');
+    const shown = entry.parts.get('value');
+    const asks =
+      entry.parts.get('input')?.getAttribute('placeholder') ??
+      (shown?.hasAttribute('data-placeholder') ? textOf(shown) : '');
     if (asks) out.placeholder = asks;
   }
   const text = ['title', 'description']

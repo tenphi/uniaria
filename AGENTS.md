@@ -665,7 +665,8 @@ Approved development dependencies for testing: `@guidepup/virtual-screen-reader`
 `@uniaria/react` for the comparison with React Aria only (owner request,
 2026-10-15). `@ui-sdk/core` and `@ui-sdk/web`, at the version the agent
 bridge pins, record its protocol fixtures and nothing else (owner,
-2026-12-03, the agent bridge spec). `@harnesspm/cli` at the root, for the
+2026-12-03, the agent bridge spec), exempt from the release age since UI
+SDK moves fast in beta (owner, 2026-12-04). `@harnesspm/cli` at the root, for the
 agent harness (owner, 2026-12-03, #89), exempt from the release age with
 the owner's other namespaces. **Any other dependency needs the
 owner's approval**, including small utility packages, Lit, state libraries

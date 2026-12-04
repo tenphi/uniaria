@@ -38,10 +38,9 @@ unchanged.
   `@stable`, `AgentComponent`, `AgentStep`, `AgentAction`, `AgentChange`
   and `agentTools` (`agent.ts:51-119`, `agent.ts:4022-4069`). UI SDK is in
   beta, so the version is pinned, the pin moves with its releases
-  (Resolved questions 6), and a fixture test fails when its protocol moves
-  (Testing). 0.1.0-beta.24 came out on 2026-12-03 and passes the 14-day
-  release-age policy on 2026-12-17; until then its fixture is recorded from
-  its npm package by hand (Testing).
+  (Resolved questions 6), and the tests that compare the bridge with
+  `@ui-sdk/core` and `@ui-sdk/web` at that version fail when its protocol
+  moves (Testing).
 - **Tracked in:** #87.
 - **Entry:** `@uniaria/core/agent`, opt-in. A page that doesn't import it
   pays only for the registry the binder keeps (Runtime changes 2).
@@ -462,9 +461,12 @@ Each changes the runtime contract; the owner approved them with this spec
   version's. The snapshot and act results of a settings page compared,
   field by field, with UI SDK's for the same page, recorded in CI from
   `@ui-sdk/core` and `@ui-sdk/web` at the pinned version (Resolved
-  questions 5). Until the pinned version passes the release-age policy,
-  the tools' fixture (`tools.fixture.ts`) is recorded from its npm package
-  by hand, and the page comparison waits for the development dependencies.
+  questions 5): `tools.test.ts` compares the tools with the package's
+  `agentTools`, and `packages/elements/src/agent-ui-sdk.browser.test.ts`
+  builds one settings page with each library's elements and compares their
+  snapshots, a task's `act` results and failing steps' messages. Where a
+  UniAria entry differs on purpose, the test says so: a Select lists its
+  items without opening, and has no search query.
 - **Benchmark, by hand:** UI SDK's harness
   (`references/ui-sdk/benchmarks/agent`), unchanged, against the same
   settings screen built with UniAria's elements. It needs Claude Code and a
@@ -477,7 +479,7 @@ Each changes the runtime contract; the owner approved them with this spec
 1. **Runtime, `snapshot`, `act` and `query`:** the `agent` field, the
    registry and the shared paths (Runtime changes 1 to 4); every component
    under Components; the marks, `allow` and secrets; `query` by text, kind
-   and list (`within`, `from`); `registerTools`; the tools' fixture; and the
+   and list (`within`, `from`); `registerTools`; the tools' comparison; and the
    docs pages (`docs/guide/agents.md`, `docs/api/agent.md`).
 2. **Conformance scenarios:** a `snapshot` and `act` scenario per
    component, through React, Vue and custom elements, in a pull request of
@@ -485,9 +487,9 @@ Each changes the runtime contract; the owner approved them with this spec
 3. **Closed places and off-page entries:** `query({ closed: true })`,
    opening tabs behind a step (`reveals`), the `closed` entry, off-page
    entries, refs taken back on remount, and `subscribe()`.
-4. **The pinned development dependencies and the benchmark run:** the page
-   comparison with `@ui-sdk/core` and `@ui-sdk/web` once 0.1.0-beta.24 is
-   14 days old, and UI SDK's settings benchmark against UniAria's
+4. **The pinned development dependencies and the benchmark run:** the
+   tools' and the page's comparison with `@ui-sdk/core` and `@ui-sdk/web`
+   at 0.1.0-beta.24, and UI SDK's settings benchmark against UniAria's
    elements.
 
 ## Not included
@@ -536,5 +538,6 @@ agent's recommendation, which they follow.
 6. **The pin moves** (owner, 2026-12-03). A UI SDK minor release is
    reviewed against the protocol, and so is, while UI SDK is in beta, a
    release that changes the bridge's stable types, its tools or its
-   messages (the fixtures show it). The pin moves to it once it is 14 days
-   old, as the release-age policy in `pnpm-workspace.yaml` requires.
+   messages (the comparisons show it), and the pin moves to it. UI SDK
+   moves fast in beta, so `@ui-sdk/*` is exempt from the release-age
+   policy in `pnpm-workspace.yaml` (owner, 2026-12-04).
