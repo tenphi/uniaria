@@ -1,5 +1,0 @@
----
-'@uniaria/testing': minor
----
-
-Add `checkPattern(root, pattern)` to `@uniaria/testing/browser`: it checks any rendered widget against its WAI-ARIA Authoring Practices pattern and throws one error that lists every problem. It checks roles, required states, accessible names, id references and one tab stop per composite, then presses the pattern's keys with real input (arrows by `aria-orientation` and right to left, Home and End, typeahead, Escape, Enter and Space) and checks that focus never falls to the body or into `inert` or `aria-hidden` content. It knows 15 patterns: `listbox`, `menu`, `menubar`, `tabs`, `radio-group`, `toolbar`, `tree`, `dialog`, `alertdialog`, `disclosure`, `accordion`, `combobox`, `slider`, `switch` and `checkbox`. It requires Home and End in a listbox, tabs and a toolbar, `aria-modal="true"` on a modal dialog other than a `<dialog>` opened with `showModal()`, and a name on every tab list. Like `keyboard`, it needs `uniCommands` registered in the Vitest browser project. Adapted from UI SDK's `checkPattern` (Apache 2.0).
