@@ -73,6 +73,7 @@ uniaria/
 ├── conformance/                    Scenarios; owner approval required (see Conformance)
 ├── apps/docs/                      The documentation site (Cookbook); see Documentation
 ├── apps/agent-benchmark/           UI SDK's agent benchmark screen, built with the elements
+├── apps/agent-eval/                Agents build with only the uniaria-build skill; tests judge them
 ├── docs/                           The site's pages (Markdown and MDX)
 │   └── _internal/                  Not published: the spec template, and
 │                                   interaction-layer.md (what dom/ must do; status)
@@ -919,7 +920,12 @@ it builds on, through [harnesspm](https://harnesspm.tenphi.me) (owner,
 
 - **What users get.** `@uniaria/core` publishes `harness/`: one short
   always-on rule (`harness/dev.harnesspm/rules/usage.md`; keep it under
-  700 bytes) and the docs of the installed version.
+  700 bytes), the `uniaria-build` skill (`harness/skills/uniaria-build/`:
+  a routing `SKILL.md` and references read on demand, #94) and the docs of
+  the installed version. `packages/core/scripts/check-skill.mjs` checks
+  every import, entry, docs page, pattern and state attribute the skill
+  names against the code, in `pnpm check:harness`. A change to the skill
+  is measured with `apps/agent-eval` (its README).
   `packages/core/scripts/agent-docs.mjs` writes those docs on pack, from
   the guide, component and API pages in `docs/`, as plain Markdown with an
   `llms.txt` index, into `packages/core/docs/` (gitignored). A new page in
@@ -1018,7 +1024,7 @@ At minimum:
 
 ## Workspaces
 
-These folders have harness rules of their own in their `AGENTS.md`: `apps/agent-benchmark`, `apps/docs`, `conformance`, `packages/core`, `packages/elements`, `packages/react`, `packages/styles`, `packages/testing`, `packages/vue`. Read a folder's `AGENTS.md` before you change files in it.
+These folders have harness rules of their own in their `AGENTS.md`: `apps/agent-benchmark`, `apps/agent-eval`, `apps/docs`, `conformance`, `packages/core`, `packages/elements`, `packages/react`, `packages/styles`, `packages/testing`, `packages/vue`. Read a folder's `AGENTS.md` before you change files in it.
 
 ## @harnesspm/cli
 

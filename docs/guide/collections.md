@@ -88,6 +88,13 @@ Your items can have any shape. Tell UniAria how to read them:
 | `isItemDisabled` | `item.isDisabled === true` | Whether the option is disabled.         |
 | `getChildren`    | `item.items`               | A group's options. Groups don't nest.   |
 
+In React and Vue, the named hooks of Listbox, Select, Combobox and
+Autocomplete take the item's type from `items`, so these props know it:
+`getKey: (fruit) => fruit.id`. With `useBehavior`, or on a custom element's
+properties, annotate it: `getKey: (fruit: Fruit) => fruit.id`. The props
+read groups and options alike, so when the two have different shapes, name
+both: `useListbox<Shelf | Fruit>({ items: shelves, … })`.
+
 `disabledKeys` disables options by key too. A disabled option can't be
 focused or selected, and the arrow keys skip it.
 

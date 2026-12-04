@@ -53,6 +53,19 @@ rules, types narrowed to the component. `props` may be left out. Each entry
 imports only its own definition, so an app bundles only the components it
 uses.
 
+The hooks of the collection components (`useListbox`, `useSelect`,
+`useCombobox`, `useAutocomplete`) take the item's type from `items`, so
+`getKey`, `getTextValue`, `isItemDisabled`, `getChildren` and `filter` know
+it without an annotation:
+
+```tsx
+const fruit = useSelect({
+  items: fruits, // { id: string; name: string }[]
+  getKey: (item) => item.id,
+  getTextValue: (item) => item.name,
+});
+```
+
 | Entry                           | Hooks                                       | Definition      |
 | ------------------------------- | ------------------------------------------- | --------------- |
 | `@uniaria/react/button`         | `useButton`, `useButtonState`               | `button`        |

@@ -98,7 +98,7 @@
     },
     "tasty-lint:rules/usage": {
       "kind": "rules",
-      "hash": "588cf492569ca9e8"
+      "hash": "6ebb48c23afa50d3"
     },
     "tasty-lint:scripts/check": {
       "kind": "scripts",
@@ -122,7 +122,11 @@
     },
     "uniaria:rules/usage": {
       "kind": "rules",
-      "hash": "370f3d22bf3d4c9b"
+      "hash": "d8f70bf85a7d61b8"
+    },
+    "uniaria:skills/uniaria-build": {
+      "kind": "skills",
+      "hash": "51bb8916484a297d"
     }
   },
   "patches": {

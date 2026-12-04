@@ -49,6 +49,8 @@ export default defineConfig(
       'apps/docs/.astro/**',
       'apps/docs/public/demo/**',
       '.claude/worktrees/**',
+      // What an evaluated agent wrote (apps/agent-eval).
+      'apps/agent-eval/runs/**',
     ],
   },
   eslint.configs.recommended,
@@ -84,6 +86,7 @@ export default defineConfig(
       '*.config.{js,ts}',
       'packages/*/bench/**/*.ts',
       'apps/*/scripts/**/*.mjs',
+      'apps/*/*.mjs',
       'apps/*/*.config.ts',
     ],
     languageOptions: { globals: globals.node },

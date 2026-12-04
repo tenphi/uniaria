@@ -6,8 +6,8 @@
  * entry is then a few lines, a few dozen bytes on top of its definition.
  */
 
-import type { AnyDefinition, Instance, StateOf } from '@uniaria/core';
-import type { Ref } from 'vue';
+import type { AnyDefinition, Instance, PropsOf, StateOf } from '@uniaria/core';
+import type { MaybeRefOrGetter, Ref } from 'vue';
 
 import type { BehaviorHandle, BehaviorProps } from './use-behavior';
 import { useBehavior } from './use-behavior';
@@ -15,6 +15,41 @@ import { useBehavior } from './use-behavior';
 /** A component's composable: `useButton(props?)`. */
 export type NamedHook<D extends AnyDefinition> = (
   props?: BehaviorProps<D>,
+) => BehaviorHandle<D>;
+
+/**
+ * A collection component's props, with `getKey`, `getTextValue`,
+ * `isItemDisabled`, `getChildren` and `filter` typed by the items it holds,
+ * so `getKey: (item) => item.id` knows the item (#103). Types only: the
+ * definition takes any items.
+ */
+export type CollectionProps<P, Item> = Omit<
+  P,
+  | 'items'
+  | 'getKey'
+  | 'getTextValue'
+  | 'isItemDisabled'
+  | 'getChildren'
+  | 'filter'
+> & {
+  readonly items?: readonly Item[] | undefined;
+  readonly getKey?: ((item: Item) => string) | undefined;
+  readonly getTextValue?: ((item: Item) => string) | undefined;
+  readonly isItemDisabled?: ((item: Item) => boolean) | undefined;
+  readonly getChildren?:
+    ((item: Item) => readonly Item[] | undefined) | undefined;
+} & ('filter' extends keyof P
+    ? {
+        readonly filter?:
+          | ((textValue: string, inputValue: string, item: Item) => boolean)
+          | false
+          | undefined;
+      }
+    : unknown);
+
+/** A collection component's composable, generic over its items: `useSelect({ items })`. */
+export type NamedCollectionHook<D extends AnyDefinition> = <Item = unknown>(
+  props?: MaybeRefOrGetter<CollectionProps<PropsOf<D>, Item>>,
 ) => BehaviorHandle<D>;
 
 /** A component's state composable: `useButtonState(ui, selector, isEqual?)`. */
