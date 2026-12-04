@@ -25,6 +25,7 @@ const entries = {
   '@uniaria/vue/autocomplete': () => import('./autocomplete'),
   '@uniaria/vue/combobox': () => import('./combobox'),
   '@uniaria/vue/form': () => import('./form'),
+  '@uniaria/vue/tabs': () => import('./tabs'),
 };
 
 describe('SSR safety', () => {

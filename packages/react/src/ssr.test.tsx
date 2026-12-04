@@ -9,6 +9,7 @@ import { radio } from '@uniaria/core/radio';
 import { radioGroup } from '@uniaria/core/radio-group';
 import { select } from '@uniaria/core/select';
 import { toggleSwitch } from '@uniaria/core/switch';
+import { tabs } from '@uniaria/core/tabs';
 import { textField } from '@uniaria/core/text-field';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -285,6 +286,54 @@ describe('Listbox on the server', () => {
     expect(root).toContain('data-uni="listbox"');
     expect(root).not.toContain('data-element');
     expect(html.match(/<p[^>]*>/)![0]).toMatch(/\shidden[\s=>]/);
+  });
+});
+
+const MANAGERS = [{ key: 'npm' }, { key: 'pnpm' }];
+
+function Install() {
+  const ui = useBehavior(tabs, {
+    items: MANAGERS,
+    defaultValue: 'pnpm',
+    listId: 'install',
+  });
+  const selectedKey = useBehaviorState(ui, (state) => state.selectedKey);
+  return (
+    <div {...ui.parts.root}>
+      <div {...ui.parts.list} aria-label="Installation">
+        {MANAGERS.map((item) => (
+          <button key={item.key} {...ui.getItemProps('tab', item.key)}>
+            {item.key}
+          </button>
+        ))}
+      </div>
+      {MANAGERS.map((item) => (
+        <section key={item.key} {...ui.getItemProps('panel', item.key)}>
+          {selectedKey === item.key ? `Run ${item.key}.` : null}
+        </section>
+      ))}
+    </div>
+  );
+}
+
+describe('Tabs on the server', () => {
+  it('renders the tab shown, its tab stop, and every other panel hidden', () => {
+    const html = renderToString(<Install />);
+    const [npm, pnpm] = html.match(/<button[^>]*>/g)!;
+    expect(npm).toContain('id="install-tab-npm"');
+    expect(npm).toContain('role="tab"');
+    expect(npm).toContain('aria-selected="false"');
+    expect(npm).toContain('tabindex="-1"');
+    expect(pnpm).toContain('aria-selected="true"');
+    expect(pnpm).toContain('tabindex="0"');
+    const [first, second] = html.match(/<section[^>]*>/g)!;
+    expect(first).toContain('role="tabpanel"');
+    expect(first).toMatch(/\shidden[\s=>]/);
+    expect(second).not.toMatch(/\shidden[\s=>]/);
+    expect(second).toContain('tabindex="0"');
+    expect(html).toContain('Run pnpm.');
+    expect(html).not.toContain('Run npm.');
+    expect(html.match(/<div[^>]*>/g)![1]).toContain('role="tablist"');
   });
 });
 

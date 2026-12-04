@@ -10,6 +10,7 @@ import { useAutocomplete } from './autocomplete';
 import { useCombobox } from './combobox';
 import { useListbox } from './listbox';
 import { useSelect } from './select';
+import { useTabs } from './tabs';
 
 interface Fruit {
   readonly id: string;
@@ -46,4 +47,7 @@ export function setupCollections(props: { readonly fruits: readonly Fruit[] }) {
   useSelect({ items: fruits, getKey: (fruit) => fruit.key });
   // @ts-expect-error The getter's accessor reads a property the item lacks.
   useSelect(() => ({ items: props.fruits, getKey: (fruit) => fruit.key }));
+  useTabs(() => ({ items: props.fruits, getKey: (fruit) => fruit.id }));
+  // @ts-expect-error Tabs read no text: they have no typeahead.
+  useTabs({ items: fruits, getTextValue: (fruit) => fruit.name });
 }

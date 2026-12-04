@@ -24,6 +24,7 @@ export default defineConfig({
     autocomplete: 'src/autocomplete.ts',
     combobox: 'src/combobox.ts',
     form: 'src/form.ts',
+    tabs: 'src/tabs.ts',
   },
   format: 'esm',
   platform: 'neutral',

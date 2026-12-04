@@ -8,6 +8,7 @@ import { useAutocomplete } from './autocomplete';
 import { useCombobox } from './combobox';
 import { useListbox } from './listbox';
 import { useSelect } from './select';
+import { useTabs } from './tabs';
 
 interface Fruit {
   readonly id: string;
@@ -83,4 +84,11 @@ export function useCollections() {
   useCombobox({ items: fruits, getKey: (group: { key: number }) => group.key });
   // @ts-expect-error Listbox has no filter.
   useListbox({ items: fruits, filter: false });
+  useTabs({
+    items: fruits,
+    getKey: (fruit) => fruit.id,
+    isItemDisabled: (fruit) => fruit.isSoldOut === true,
+  });
+  // @ts-expect-error Tabs read no text: they have no typeahead.
+  useTabs({ items: fruits, getTextValue: (fruit) => fruit.name });
 }
