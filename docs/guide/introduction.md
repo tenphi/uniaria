@@ -72,8 +72,10 @@ locale-aware numbers, and TanStack Virtual, bundled into the optional
   depends on it. UniAria itself sets a style only where a behavior can't work
   without it, such as `touch-action` on pressable elements, and such rules
   yield to yours.
-- **Not a form library.** Fields show validation state you give them; they
-  don't validate. See [Forms](./forms.md).
+- **Not a form library you have to use.** Fields work in a plain `<form>`,
+  or in none, and show the validation state you give them. The optional
+  [Form](../components/form.mdx) holds their values by name, checks them and
+  shows their errors. See [Forms](./forms.md).
 - **Not a set of framework components.** In React and Vue you get a hook or
   a composable that returns props, not `<Button>` components, so your design
   system decides the component API.
@@ -84,12 +86,20 @@ Base UI and Zag.js, and when one of them fits better, see
 
 ## Components
 
-UniAria covers Button (with link mode), ToggleButton, Field, TextField
-(inputs and text areas), NumberField, Checkbox, CheckboxGroup, Switch,
-RadioGroup, Dialog, Popover, Tooltip, Listbox, Autocomplete, Select and
-Combobox. TextInput, the input inside the text fields, has no element and is
-for your own definitions. See [Components](../components/index.mdx) and
+UniAria covers Button (with link mode), ToggleButton, Form, Field,
+TextField (inputs and text areas), NumberField, Checkbox, CheckboxGroup,
+Switch, RadioGroup, Dialog, Popover, Tooltip, Listbox, Autocomplete, Select
+and Combobox. TextInput, the input inside the text fields, has no element and
+is for your own definitions. See [Components](../components/index.mdx) and
 [Custom components](./custom-components.md#build-on-the-controls).
+
+## Agents
+
+The [agent bridge](./agents.md), `@uniaria/core/agent`, lets an AI agent
+read the components on a page and operate them, a whole task in one call,
+through the same definitions a person's input runs. For coding agents,
+`@uniaria/core` ships its docs and a skill for building with UniAria: see
+[Coding agents](./getting-started.mdx#coding-agents).
 
 ## Status
 

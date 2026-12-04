@@ -20,6 +20,10 @@ The bridge speaks [UI SDK](https://ui-sdk.dev)'s agent protocol: the same
 three tools, input, output and messages. An agent, a tool definition or a
 harness written for UI SDK drives a UniAria page unchanged.
 
+This page is about agents that operate a page. A coding agent that writes
+code with UniAria gets its docs and the `uniaria-build` skill instead: see
+[Coding agents](./getting-started.mdx#coding-agents).
+
 ## Set it up
 
 Create the bridge once, on the page, and hand its tools to your agent:

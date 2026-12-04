@@ -64,9 +64,12 @@ export function SaveButton({ onSave }: { onSave(): void }) {
 
 `save.parts.root` carries the attributes, event handlers, a `ref` and the
 marker `data-uni="button"`, which your CSS can select. Add your own
-attributes next to it, `className` included: `class` is all yours. Leave ARIA
-state and the `data-*` attributes to UniAria: it writes them itself, and
-warns in development when you pass one.
+attributes next to it, `className` included: `class` is all yours. A
+handler such as `onClick`, or a `ref`, written after the spread replaces
+UniAria's of the same name, so pass those through
+[`mergeProps`](../api/react.md#mergeprops) instead. Leave ARIA state and the
+`data-*` attributes to UniAria: it writes them itself, and warns in
+development when you pass one.
 
 A component with several parts gives you one set of props per part:
 
@@ -206,8 +209,24 @@ lowercase events, and set controlled values as properties:
 </uni-switch>
 ```
 
+## Coding agents
+
+`@uniaria/core` ships the docs of its version for coding agents, as Markdown
+with an index at `node_modules/@uniaria/core/docs/llms.txt`. Through
+[harnesspm](https://harnesspm.tenphi.me), it also gives your project's agents
+a short rule on using UniAria and the `uniaria-build` skill, for building
+interfaces and components with it. Set harnesspm up once in your project:
+
+```sh
+npx -y @harnesspm/cli init
+```
+
+It puts UniAria's rule and docs index in your `AGENTS.md`, and every install
+after that keeps them in step with the installed version.
+
 ## Next steps
 
 - [Styling](./styling.md): the attributes and variables your CSS can target.
 - [State](./state.md): controlled values, events and reading state.
 - [Components](../components/index.mdx): every component with a live demo.
+- [Agents](./agents.md): let an AI agent operate the components on your page.

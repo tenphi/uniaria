@@ -20,8 +20,9 @@ Vue provides and CSS inheritance intact.
 
 Overlays stay mounted while closed. Opening one changes attributes, not your
 component tree, so it renders nothing in React or Vue. To mount expensive content
-only while open, select `isOpen` with
-[`useBehaviorState`](./state.md#reading-state).
+only while open, select `isOpen` with the component's state hook, such as
+`usePopoverState`: [`useBehaviorState`](./state.md#reading-state) typed for
+the component.
 
 The Popover API is Baseline only since January 2025. In browsers without it,
 popovers open in place: `hidden` while closed, `position: fixed` while open.
