@@ -11,6 +11,7 @@ import { radio } from '@uniaria/core/radio';
 import { radioGroup } from '@uniaria/core/radio-group';
 import { tooltip } from '@uniaria/core/tooltip';
 
+import { useSelect } from './select';
 import { useBehavior } from './use-behavior';
 
 export function useBehaviors() {
@@ -25,4 +26,10 @@ export function useBehaviors() {
   useBehavior(radio, { value: 'a', owner: group.instance, tooltip: hint });
   // @ts-expect-error A component without an owner takes no `owner` prop.
   useBehavior(popover, { owner: group.instance });
+  // A collection hook infers the item, and takes an unset accessor.
+  useSelect({
+    items: [{ id: 'a', name: 'Apple' }],
+    getKey: (item) => item.id,
+    getTextValue: undefined,
+  });
 }

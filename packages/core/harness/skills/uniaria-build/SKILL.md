@@ -36,7 +36,7 @@ Most interfaces need only path 1. Every path then goes on:
 - **Default or controlled.** Start with `default<Name>` (`defaultValue`), or control `<name>` (`value`) with `on<Name>Change(value, details)`. A controlled value changes only when you pass it back. `details` has `reason`, `source`, `event` and `cancel()`.
 - **Name every control.** Render its `label` part, or give the root `aria-label` when there's no visible text.
 - **Overlays stay mounted.** Dialog, Popover, Tooltip and the popups of Select and Combobox live in the top layer: render them once, unconditionally, and open them through state, never with `{isOpen && …}` or a portal.
-- **Items are data.** Pass `items` with `getKey` and `getTextValue` (or `{ key, textValue }` objects), render each option with `getItemProps('option', key)` (`data-key` on elements), and key lists by item key, never by index. Annotate the item in the accessors, `getKey: (fruit: Fruit) => fruit.id`: they don't infer it from `items`.
+- **Items are data.** Pass `items` with `getKey` and `getTextValue` (or `{ key, textValue }` objects), render each option with `getItemProps('option', key)` (`data-key` on elements), and key lists by item key, never by index. The named hooks take the item's type from `items`, so `getKey: (fruit) => fruit.id` typechecks; with `useBehavior` or on elements, annotate it (`fruit: Fruit`).
 - **Don't hand-roll what UniAria ships.** A `div` with `role="dialog"`, `"listbox"`, `"combobox"`, `"radiogroup"`, `"switch"` or `"tooltip"` next to an installed UniAria package is almost always a bug: use the component.
 - **Comments are rare.** Only for a browser quirk, an APG rule or a trade-off, in one or two lines.
 
