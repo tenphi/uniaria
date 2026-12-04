@@ -341,12 +341,20 @@ form](./form.mdx#field-props-for-the-form).
 | `selectedchange` | `onSelectedChange` | `boolean` | The user toggled the checkbox (right before the native `change`), or a form reset asks for its default. |
 | `focuschange`    | `onFocusChange`    | `boolean` | The input gained or lost focus.                                                                         |
 
+`onSelectedChange(isSelected, details)` reports the reason `press`, `reset`,
+or `action` when an [agent](../guide/agents.md) sets it. See [Why a value
+changed](../guide/state.md#why-a-value-changed).
+
 `selectedchange` never fires for a value you set. A checkbox in a group
 reports through the group's `valuechange` instead. The custom element
-dispatches each event on itself, bubbling, with the value in `detail`. In
-React, UniAria's part props include the input's `onInput`, `onClick`,
-`onFocus` and `onBlur`: use the events above rather than replacing them. In
-Vue, a listener of your own runs beside UniAria's.
+dispatches each event on itself, bubbling, with the value in `detail`;
+`selectedchange` is cancelable and carries the same `reason` and `source` as
+properties, and `event.preventDefault()` cancels the change. In React,
+UniAria's part props include the input's `onInput`, `onClick`, `onFocus` and
+`onBlur`: use the events above rather than replacing them, and add your own
+handlers and refs with [`mergeProps`](../api/react.md#mergeprops) from
+`@uniaria/react`, which runs yours first. In Vue, a listener of your own runs
+beside UniAria's.
 
 ## State
 

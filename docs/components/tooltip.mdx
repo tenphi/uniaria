@@ -559,8 +559,15 @@ element marked `data-uni-part="tooltip-trigger"`.
 | ------------ | -------------- | --------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `openchange` | `onOpenChange` | `boolean` | Hover, focus, Escape, a press, scrolling or another tooltip opening asks to open or close it. Never when you set `isOpen`. |
 
-There is no `dismiss` event: a tooltip closes for too many ordinary reasons,
-like the pointer moving on, for a reason to help.
+`onOpenChange(isOpen, details)` reports the reason `hover`, `focus`,
+`trigger` (a press or a key on the trigger), `escape`, or `action` for
+`open()`, `close()` and a close because it was disabled or has nothing left
+to describe. See [Why a value changed](../guide/state.md#why-a-value-changed).
+
+There is no `dismiss` event: the reason says why it closed. The custom
+element dispatches `openchange` on itself, bubbling, with the value in
+`detail`; it is cancelable and carries the same `reason` and `source` as
+properties, and `event.preventDefault()` cancels the change.
 
 ## Actions
 

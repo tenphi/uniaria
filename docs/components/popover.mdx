@@ -491,9 +491,15 @@ interface PopoverDismissEvent {
 }
 ```
 
+`onOpenChange(isOpen, details)` reports the reason `trigger` when it opens,
+the dismissal's reason when it closes, or `action` for `open()` and `close()`.
+See [Why a value changed](../guide/state.md#why-a-value-changed).
+
 A close for `'scroll'` leaves focus alone, since moving it would scroll the
 page back. The custom element dispatches both events on itself, bubbling, with
-the value in `detail`.
+the value in `detail`; `openchange` is cancelable and carries the same
+`reason` and `source` as properties, and `event.preventDefault()` cancels the
+change.
 
 ## Actions
 

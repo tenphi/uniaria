@@ -599,8 +599,15 @@ interface DialogDismissEvent {
 | `submit`  | A `method="dialog"` form submission.                                                                                                                              |
 | `browser` | The browser closing it on its own: a close request Chromium won't let a page cancel (without a recent user action), or the open `<dialog>` removed from the page. |
 
+`onOpenChange(isOpen, details)` reports the reason `trigger` when it opens,
+the dismissal's reason when it closes (`close` for `submit`), or `action` for
+`open()` and `close()`. See [Why a value
+changed](../guide/state.md#why-a-value-changed).
+
 Setting `isOpen` yourself reports neither event. The custom element
-dispatches both events on itself, bubbling, with the value in `detail`.
+dispatches both events on itself, bubbling, with the value in `detail`;
+`openchange` is cancelable and carries the same `reason` and `source` as
+properties, and `event.preventDefault()` cancels the change.
 
 ## Actions
 

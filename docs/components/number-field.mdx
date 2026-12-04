@@ -488,12 +488,22 @@ count as unset.
 | `valuechange` | `onValueChange` | `number \| null` | A commit or a step changed the value, or a form reset asks for the default. Never for a value you set. |
 | `focuschange` | `onFocusChange` | `boolean`        | The input gained or lost focus.                                                                        |
 
+`onValueChange(value, details)` reports the reason `step` (the steppers, or
+the arrow, page, Home and End keys), `commit` (typed text on blur or Enter, or
+a paste), `reset`, or `action` and `clear` when an
+[agent](../guide/agents.md) sets or clears it; an agent's `increment` and
+`decrement` report `step`. See [Why a value
+changed](../guide/state.md#why-a-value-changed).
+
 The custom element dispatches each event on itself, bubbling, with the value
-in `detail`. In React, the input's `onFocus`, `onBlur`, `onKeyDown`,
-`onInput`, `onPaste`, `onPointerEnter`, `onPointerLeave`,
-`onCompositionStart` and `onCompositionEnd` come from UniAria, and passing
-your own replaces them. In Vue, listeners you add next to `v-bind` run as
-well as UniAria's.
+in `detail`; `valuechange` is cancelable and carries the same `reason` and
+`source` as properties, and `event.preventDefault()` cancels the change. In
+React, the input's `onFocus`, `onBlur`, `onKeyDown`, `onInput`, `onPaste`,
+`onPointerEnter`, `onPointerLeave`, `onCompositionStart` and
+`onCompositionEnd` come from UniAria, and passing your own after the spread
+replaces them: add yours with [`mergeProps`](../api/react.md#mergeprops) so
+both run. In
+Vue, listeners you add next to `v-bind` run as well as UniAria's.
 
 ## State
 
