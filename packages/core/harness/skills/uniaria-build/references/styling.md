@@ -13,18 +13,18 @@ Style through these, never through ids (they're generated) or element structure.
 
 ## The state
 
-| Attribute                                     | On while                                              |
-| --------------------------------------------- | ----------------------------------------------------- |
-| `data-hovered`                                | a mouse or pen is over it, never from touch           |
-| `data-pressed`                                | a pointer or key presses it                           |
-| `data-focus-visible`                          | it has focus from a keyboard or screen reader         |
-| `data-focused`, `data-focus-within`           | it, or something in it, has focus                     |
-| `data-selected`, `data-indeterminate`         | a checkbox, switch, radio, toggle or option is chosen |
-| `data-open`, `data-entering`, `data-exiting`  | an overlay is open, opening or closing                |
-| `data-disabled`, `data-readonly`              | it can't change                                       |
-| `data-required`, `data-invalid`               | a field is required, or shows an error                |
-| `data-placeholder`, `data-empty`              | a select has no value, a list has no options          |
-| `data-placement="top"`                        | where a positioned overlay landed                     |
+| Attribute                                    | On while                                              |
+| -------------------------------------------- | ----------------------------------------------------- |
+| `data-hovered`                               | a mouse or pen is over it, never from touch           |
+| `data-pressed`                               | a pointer or key presses it                           |
+| `data-focus-visible`                         | it has focus from a keyboard or screen reader         |
+| `data-focused`, `data-focus-within`          | it, or something in it, has focus                     |
+| `data-selected`, `data-indeterminate`        | a checkbox, switch, radio, toggle or option is chosen |
+| `data-open`, `data-entering`, `data-exiting` | an overlay is open, opening or closing                |
+| `data-disabled`, `data-readonly`             | it can't change                                       |
+| `data-required`, `data-invalid`              | a field is required, or shows an error                |
+| `data-placeholder`, `data-empty`             | a select has no value, a list has no options          |
+| `data-placement="top"`                       | where a positioned overlay landed                     |
 
 Every part of a component carries its state, so a label or an icon styles from it with no JavaScript. Draw focus rings on `data-focus-visible`, except on text fields, which show focus on `data-focused`. Prefer these to `:hover`, `:active` and `:focus-visible`: they behave the same on touch, keyboard and screen readers.
 
@@ -56,7 +56,9 @@ const CheckboxRoot = tasty({
   styles: {
     display: 'inline-flex',
     gap: '1x',
-    Indicator: { fill: { '': '#surface', '@own(hovered)': '#hover', selected: '#accent' } },
+    Indicator: {
+      fill: { '': '#surface', '@own(hovered)': '#hover', selected: '#accent' },
+    },
   },
 });
 ```

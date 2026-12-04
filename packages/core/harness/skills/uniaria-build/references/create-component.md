@@ -47,9 +47,17 @@ export const disclosure = defineBehavior({
       on: api.handlers,
     };
     const panel: DomPartProps = {
-      attrs: { id: ids.panel, hidden: flag(!isExpanded), 'data-expanded': flag(isExpanded) },
+      attrs: {
+        id: ids.panel,
+        hidden: flag(!isExpanded),
+        'data-expanded': flag(isExpanded),
+      },
     };
-    return { root: { attrs: { 'data-expanded': flag(isExpanded) } }, trigger, panel };
+    return {
+      root: { attrs: { 'data-expanded': flag(isExpanded) } },
+      trigger,
+      panel,
+    };
   },
 });
 ```

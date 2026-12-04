@@ -29,13 +29,13 @@ export default defineConfig({
 
 ## Which tool for what
 
-| To check                                       | Use                                                                 |
-| ---------------------------------------------- | ------------------------------------------------------------------- |
-| Mouse, touch and keys, as a person makes them  | `pointer`, `touch`, `keyboard` from `@uniaria/testing/browser`      |
-| A widget against its WAI-ARIA pattern          | `checkPattern(root, pattern)`                                       |
-| What a screen reader says                      | `spokenPhrases(container?)`                                         |
-| That an interaction re-renders nothing         | a render counter in the component, read before and after            |
-| That an agent can do the task                  | `createAgent().act()` (agent-ready.md)                              |
+| To check                                      | Use                                                            |
+| --------------------------------------------- | -------------------------------------------------------------- |
+| Mouse, touch and keys, as a person makes them | `pointer`, `touch`, `keyboard` from `@uniaria/testing/browser` |
+| A widget against its WAI-ARIA pattern         | `checkPattern(root, pattern)`                                  |
+| What a screen reader says                     | `spokenPhrases(container?)`                                    |
+| That an interaction re-renders nothing        | a render counter in the component, read before and after       |
+| That an agent can do the task                 | `createAgent().act()` (agent-ready.md)                         |
 
 Call `releaseInput()` after each test, so a held key or button doesn't leak into the next.
 
