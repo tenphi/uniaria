@@ -22,9 +22,23 @@ type MouseButton = 'left' | 'right' | 'middle';
 /** How far below a target `moveOutside` puts the pointer. */
 const OUTSIDE_OFFSET = 24;
 
+/**
+ * The target's box, scrolled into view only when a person couldn't press it
+ * where it is: its centre is off screen or covered. Playwright's own check
+ * also scrolls a target that is only partly shown, such as a tab cut short
+ * by a list that scrolls, which a person presses where it is.
+ */
 async function boxOf(context: BrowserCommandContext, selector: string) {
   const locator = (await context.frame()).locator(selector);
-  await locator.scrollIntoViewIfNeeded();
+  const isPressable = await locator.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const hit = element.ownerDocument.elementFromPoint(
+      rect.left + rect.width / 2,
+      rect.top + rect.height / 2,
+    );
+    return hit !== null && element.contains(hit);
+  });
+  if (!isPressable) await locator.scrollIntoViewIfNeeded();
   const box = await locator.boundingBox();
   if (!box) throw new Error(`Conformance input: "${selector}" has no box.`);
   return box;
