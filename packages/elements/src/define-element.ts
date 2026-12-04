@@ -29,6 +29,8 @@
  *   parts are every such element, keyed by the consumer's `data-key`; a prop
  *   that adopts `items` reads its collection from them while the consumer
  *   sets none, again whenever an item's text or `data-text-value` changes.
+ *   In development, each scan reports markers that look like mistakes,
+ *   once per page (`markers.ts`).
  * - Lifecycle: `connectedCallback` → `start()`, `disconnectedCallback` →
  *   `stop()`, `attributeChangedCallback` → `setProps()` then `sync()`.
  * - Owners (decision 11): every host answers owner requests for its
@@ -74,8 +76,9 @@ import {
   queryItemParts,
   queryParts,
   requestOwner,
-  warn,
 } from '@uniaria/core/dom';
+
+import { checkMarkers, registerMarkers, warnOnce } from './markers';
 
 export interface DefineElementOptions {
   /** Name prefix: `<prefix>-<definition name>`. Default: `uni`. */
@@ -220,6 +223,7 @@ export function defineElement<D extends AnyDefinition>(
   options: DefineElementOptions = {},
 ): UniElementConstructor<D> | undefined {
   if (typeof customElements === 'undefined') return undefined;
+  if (isDevelopment()) registerMarkers(definition);
   const name = options.name ?? `${options.prefix ?? 'uni'}-${definition.name}`;
   const existing = customElements.get(name);
   if (existing) return existing as unknown as UniElementConstructor<D>;
@@ -537,6 +541,7 @@ export function defineElement<D extends AnyDefinition>(
         if (definition.itemParts?.length) this.#scanItems();
       });
       if (this.#unprovide) this.#provideOnRoot();
+      if (isDevelopment()) checkMarkers(this, definition);
     }
 
     /** Attaches item parts by key, and reads adopted collections. */
@@ -546,7 +551,7 @@ export function defineElement<D extends AnyDefinition>(
         definition.itemParts!,
         isDevelopment()
           ? (element, reason) =>
-              warn(
+              warnOnce(
                 `${definition.name}: the ${element.getAttribute('data-element')} part ` +
                   (reason === 'no-key'
                     ? 'has no data-key, so it is left alone.'
