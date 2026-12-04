@@ -8,6 +8,15 @@ export default defineDocsConfig({
     description:
       'Accessible component behavior written once, for React, Vue, custom elements and any framework.',
     repository: 'https://github.com/tenphi/uniaria',
+    seo: {
+      // Rendered from `social/preview.html` by `pnpm social`.
+      image: {
+        src: '/social.jpg',
+        alt: 'UniAria. Accessible UI. Written once. Zero re-renders. Headless components for React, Vue and plain HTML, ready for AI agents. Beside it, an open select’s button with the role, ARIA and state attributes UniAria writes, and 0 re-renders.',
+        width: 2400,
+        height: 1260,
+      },
+    },
   },
   editLink: { baseUrl: 'https://github.com/tenphi/uniaria/edit/main/' },
   content: {
@@ -124,5 +133,19 @@ export default defineDocsConfig({
       },
     ],
   },
-  theme: { brand: { from: 'okhsl(200 75% 45%)' } },
+  theme: {
+    brand: { from: 'okhsl(200 75% 45%)' },
+    // The home page's title is three short lines, the longest "Zero
+    // re-renders." (16ch): a little smaller than Cookbook's, it fits its
+    // column at every width without breaking a line.
+    presets: { 'hero-title': { fontSize: 'clamp(2.25rem, 6.5vw, 4.5rem)' } },
+    styles: {
+      Hero: {
+        Title: { inlineSize: 'max 18ch' },
+        // A card of code (`HomeHeroStyles`): it comes after the text on
+        // narrow screens too, and is a little wider.
+        Visual: { order: '2', inlineSize: 'min(100%, 24rem)', color: '#text' },
+      },
+    },
+  },
 });

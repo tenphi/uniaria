@@ -60,8 +60,4 @@ for internal state", and this package's [spec](./spec.md). Local rules:
 
 - Always-on rule: Linting Tasty styles — After you change styles, Exceptions. Read it with `help @tenphi/eslint-plugin-tasty` (tasty-lint:rules/usage)
 
-## @uniaria/core (this project)
-
-- Always-on rule: UniAria components — Using a component, Writing your own. Read it with `help @uniaria/core` (uniaria:rules/usage)
-
 <!-- END:harnesspm -->

@@ -13,14 +13,19 @@ builds them is `apps/docs/`.
 `apps/docs` is a private workspace package, `@uniaria/docs`, that needs Node
 22.19 or later. Its files:
 
-| File                     | What it does                                                                                                                                                     |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `astro.config.ts`        | An Astro config with one integration, `cookbook()`.                                                                                                              |
-| `docs.config.ts`         | The site: `root: '../..'` (the repository), the title, description and repository link, edit links to `main`, the content sources, the navigation and the theme. |
-| `tasty.config.ts`        | What the Tasty ESLint rules accept: Cookbook's tokens, units, states and presets, plus whatever the site's theme adds.                                           |
-| `demo/<page>.ts`         | One bundle entry per component page, importing the element entries its demos use.                                                                                |
-| `scripts/build-demo.mjs` | Builds those entries into `public/demo/<page>.js`.                                                                                                               |
-| `public/demo/`           | The built demo bundles. Generated, gitignored, and skipped by ESLint and Prettier.                                                                               |
+| File                         | What it does                                                                                                                                                     |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `astro.config.ts`            | An Astro config with one integration, `cookbook()`.                                                                                                              |
+| `docs.config.ts`             | The site: `root: '../..'` (the repository), the title, description and repository link, edit links to `main`, the content sources, the navigation and the theme. |
+| `tasty.config.ts`            | What the Tasty ESLint rules accept: Cookbook's tokens, units, states and presets, plus whatever the site's theme adds.                                           |
+| `demo/<page>.ts`             | One bundle entry per component page, importing the element entries its demos use.                                                                                |
+| `scripts/build-demo.mjs`     | Builds those entries into `public/demo/<page>.js`.                                                                                                               |
+| `public/demo/`               | The built demo bundles. Generated, gitignored, and skipped by ESLint and Prettier.                                                                               |
+| `social/preview.html`        | The social preview: the home page's hero as a 1200×630 card, in plain HTML and CSS, outside the site.                                                            |
+| `scripts/social-preview.mjs` | Renders that card into `public/social.jpg` (`pnpm -C apps/docs social`), which `docs.config.ts` sets as every page's social image.                               |
+
+The social preview is committed. Render it again after a change to the
+card, the home page's hero or the theme's colors.
 
 `docs.config.ts` reads every `docs/**/*.{md,mdx}` file with `base: 'docs'`,
 so a file's route is its path under `docs/` without the extension:

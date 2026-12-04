@@ -1039,4 +1039,8 @@ These folders have harness rules of their own in their `AGENTS.md`: `apps/agent-
 - Tool: `tasty-lint:check` — Lint files or folders with only the tasty/* rules, as the project's Oxlint or ESLint config sets them (else the recommended preset, or --strict), and print each problem with its rule's page (tasty-lint:scripts/check)
 - Edit files with your file tools, not shell commands such as `sed`, so the hook that checks each edit runs (tasty-lint:hooks/check-edit)
 
+## @uniaria/core (this project)
+
+- Always-on rule: UniAria components — Using a component, Writing your own. Read it with `help @uniaria/core` (uniaria:rules/usage)
+
 <!-- END:harnesspm -->

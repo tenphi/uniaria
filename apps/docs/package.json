@@ -6,6 +6,7 @@
   "description": "The UniAria documentation site, built with Cookbook from the repository's docs/ folder.",
   "scripts": {
     "demo": "node scripts/build-demo.mjs",
+    "social": "node scripts/social-preview.mjs",
     "dev": "pnpm demo && astro dev",
     "build": "pnpm demo && astro build",
     "preview": "astro preview",
@@ -19,6 +20,7 @@
     "astro": "^7.3.2"
   },
   "devDependencies": {
+    "@uniaria/core": "workspace:*",
     "@uniaria/elements": "workspace:*",
     "@uniaria/styles": "workspace:*",
     "typescript": "^6.0.3",
