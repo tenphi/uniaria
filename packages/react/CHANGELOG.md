@@ -1,5 +1,27 @@
 # @uniaria/react
 
+## 0.5.0
+
+### Minor Changes
+
+- [#93](https://github.com/tenphi/uniaria/pull/93) [`75b5482`](https://github.com/tenphi/uniaria/commit/75b5482a46a7c6f69e1754fdab9ca3fe5763eb1b) Thanks [@tenphi](https://github.com/tenphi)! - Add named hooks for every component, each in its own entry:
+  `useButton(props)` and `useButtonState(ui, selector)` from
+  `@uniaria/react/button`, and the same composables from `@uniaria/vue/button`.
+  They wrap `useBehavior` and `useBehaviorState` with the component's
+  definition, so an app imports only the components it uses. Add `mergeProps`
+  to `@uniaria/react`: it combines part props with your own, running your
+  handler first (`preventDefault()` skips UniAria's), combining refs, joining
+  class names and merging styles, where a prop after the spread used to replace
+  UniAria's.
+
+### Patch Changes
+
+- [#96](https://github.com/tenphi/uniaria/pull/96) [`a0d59bb`](https://github.com/tenphi/uniaria/commit/a0d59bb056c1a3e9058dbc63c8b180b851ccb73f) Thanks [@tenphi](https://github.com/tenphi)! - Make each component's named hooks entry smaller: `useButtonState` is now `useBehaviorState` itself, typed for the component, and `useButton` comes from one shared factory, so an entry is a few lines. JSDoc stays in the type declarations and is no longer copied into the published JavaScript. The React package unpacks to 103 kB instead of 124 kB, the Vue package to 91 kB instead of 115 kB; app bundles are unchanged.
+
+- [#104](https://github.com/tenphi/uniaria/pull/104) [`b1cc799`](https://github.com/tenphi/uniaria/commit/b1cc799781673bac97391522d6a7a198d185368e) Thanks [@tenphi](https://github.com/tenphi)! - `useListbox`, `useSelect`, `useCombobox` and `useAutocomplete` take the item's type from `items`, so `getKey: (item) => item.id` and the other accessors typecheck without annotating the item.
+- Updated dependencies [[`1bd8c4f`](https://github.com/tenphi/uniaria/commit/1bd8c4fabbf904eb1abb3a2acad1008bb85ccffa), [`7a3ddc6`](https://github.com/tenphi/uniaria/commit/7a3ddc60077d8f0f9bd1398bbc4e1c2c1c9771b7), [`5edf994`](https://github.com/tenphi/uniaria/commit/5edf994a2c6c75c919f1667323bd25681e6f57c8), [`b1cc799`](https://github.com/tenphi/uniaria/commit/b1cc799781673bac97391522d6a7a198d185368e), [`484b1fa`](https://github.com/tenphi/uniaria/commit/484b1fa3f845e7a3bdc0ecc578c11e32d47d30bd), [`1bd8c4f`](https://github.com/tenphi/uniaria/commit/1bd8c4fabbf904eb1abb3a2acad1008bb85ccffa), [`a397790`](https://github.com/tenphi/uniaria/commit/a397790c7d9d7dc996f1c7026d897dd5ad33742f)]:
+  - @uniaria/core@0.5.0
+
 ## 0.4.0
 
 ### Patch Changes

@@ -1,5 +1,16 @@
 # @uniaria/testing
 
+## 0.5.0
+
+### Minor Changes
+
+- [#98](https://github.com/tenphi/uniaria/pull/98) [`2419546`](https://github.com/tenphi/uniaria/commit/2419546c11c078bec1829902393a17d133872e6d) Thanks [@tenphi](https://github.com/tenphi)! - Add `checkPattern(root, pattern)` to `@uniaria/testing/browser`: it checks any rendered widget against its WAI-ARIA Authoring Practices pattern and throws one error that lists every problem. It checks roles, required states, accessible names, id references and one tab stop per composite, then presses the pattern's keys with real input (arrows by `aria-orientation` and right to left, Home and End, typeahead, Escape, Enter and Space) and checks that focus never falls to the body or into `inert` or `aria-hidden` content. It knows 15 patterns: `listbox`, `menu`, `menubar`, `tabs`, `radio-group`, `toolbar`, `tree`, `dialog`, `alertdialog`, `disclosure`, `accordion`, `combobox`, `slider`, `switch` and `checkbox`. It requires Home and End in a listbox, tabs and a toolbar, `aria-modal="true"` on a modal dialog other than a `<dialog>` opened with `showModal()`, and a name on every tab list. Like `keyboard`, it needs `uniCommands` registered in the Vitest browser project. Adapted from UI SDK's `checkPattern` (Apache 2.0).
+
+### Patch Changes
+
+- Updated dependencies [[`1bd8c4f`](https://github.com/tenphi/uniaria/commit/1bd8c4fabbf904eb1abb3a2acad1008bb85ccffa), [`7a3ddc6`](https://github.com/tenphi/uniaria/commit/7a3ddc60077d8f0f9bd1398bbc4e1c2c1c9771b7), [`5edf994`](https://github.com/tenphi/uniaria/commit/5edf994a2c6c75c919f1667323bd25681e6f57c8), [`b1cc799`](https://github.com/tenphi/uniaria/commit/b1cc799781673bac97391522d6a7a198d185368e), [`484b1fa`](https://github.com/tenphi/uniaria/commit/484b1fa3f845e7a3bdc0ecc578c11e32d47d30bd), [`1bd8c4f`](https://github.com/tenphi/uniaria/commit/1bd8c4fabbf904eb1abb3a2acad1008bb85ccffa), [`a397790`](https://github.com/tenphi/uniaria/commit/a397790c7d9d7dc996f1c7026d897dd5ad33742f)]:
+  - @uniaria/core@0.5.0
+
 ## 0.4.0
 
 ### Patch Changes
