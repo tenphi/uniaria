@@ -11,7 +11,10 @@
  * focus leaves. The arrows of the orientation, Home and End move focus,
  * wrapping and skipping disabled tabs, and in automatic activation select
  * the tab they reach; Enter and Space select the focused tab. A press
- * selects on release over the tab it started on (`createItemPress`).
+ * selects on release over the tab it started on (`createItemPress`). This
+ * is its own roving focus, not `createRovingFocus`, whose tab stop stays on
+ * the item focused last; the list itself takes `tabindex="-1"`, as Listbox's
+ * does, or Firefox makes a list that scrolls a tab stop of its own.
  *
  * A panel whose key is no item gets nothing, not even `hidden`, so panels
  * whose tabs a script adds later show until then (Panels). Item props are
