@@ -80,7 +80,8 @@ pnpm test
   against compromised releases. Its exceptions are listed there too
   (`minimumReleaseAgeExclude`): the first-party namespaces, `@tenphi/*` (the
   owner's own Cookbook, Tasty and Glaze, which build this site and the
-  default styles), `@uniaria/*` and `@harnesspm/*`. Install
+  default styles), `@uniaria/*` and `@harnesspm/*`, and `@ui-sdk/*`,
+  whose agent protocol the bridge pins and which moves fast in beta. Install
   scripts run only for packages `allowBuilds` enables, and it enables none.
 - **`pnpm test:setup`** installs the Playwright builds of Chromium, Firefox
   and WebKit that the browser tests run in.
