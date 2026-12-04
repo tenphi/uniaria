@@ -34,6 +34,19 @@ Components, API and Contributing. Each tab has a `label`, a `link` and
 `items`: routes, or `{ label, items }` groups that become sidebar sections.
 A new page needs an entry there to appear in the sidebar.
 
+### Docs for coding agents
+
+The pages in `docs/guide/`, `docs/components/` and `docs/api/` also ship to
+coding agents, inside `@uniaria/core` (see
+[Agent harness](./index.md#agent-harness)).
+`packages/core/scripts/agent-docs.mjs` writes them on pack as plain
+Markdown, with an `llms.txt` index, into `packages/core/docs/`: imports go,
+a live demo becomes its HTML in a code block, a tab becomes a bold heading,
+and links to `.mdx` pages point at the `.md` copies. `docs/contributing/`
+and `docs/_internal/` stay out. A new page in those folders ships with no
+other change. `pnpm check:harness` writes them too, and checks that every
+page the `uniaria-build` skill names is among them.
+
 ## Pages
 
 - **Frontmatter.** Every page has a `title`, which the sidebar shows, and a
@@ -88,9 +101,13 @@ order, skipping any that don't apply:
    Default and Description. Show a bindable value as its
    `value`/`defaultValue`-style pair and its change event.
 7. **Events:** the DOM event name, the callback prop React and Vue take, the
-   detail, and when it fires.
+   detail, and when it fires. For a value's change event, the change
+   reasons its callback reports (`press`, `escape`, `reset`, …), as the
+   [change details spec](https://github.com/tenphi/uniaria/blob/main/packages/core/src/components/change-details.md)
+   lists them for each component.
 8. **State:** the public state, and how to read it in React and Vue
-   (`useBehaviorState`) and on the element (`element.instance.getState()`).
+   (`use<Name>State`, such as `useCheckboxState`) and on the element
+   (`element.instance.getState()`).
 9. **Styling:** every data attribute and when it is present, the CSS custom
    properties UniAria writes, and any style UniAria sets inline for a
    behavior.
@@ -136,14 +153,21 @@ import javascript from './demos/button.js?raw';
 />
 ```
 
-The CSS is self-contained and small, since it doubles as a styling example:
+A demo of a component with default styles takes its look from
+`@uniaria/styles`: its bundle entry imports `uniaria-styles:<name>,…` (see
+below), and its CSS holds only the page's layout, on the default tokens'
+colors (`var(--uni-surface-color)`, `var(--uni-text-color)`). Every
+component page's demo does so today; start from the Button demo's `:root`
+and `body` rules. The CSS of a demo whose component has no default styles
+yet is self-contained and small, since it doubles as a styling example:
 `color-scheme: light dark`, system colors (`Canvas`, `CanvasText`,
-`GrayText`, `Highlight`, `color-mix(in srgb, …)`), the root selected by `data-uni` (`[data-uni='checkbox']`), the other parts
-by `data-element` inside it, a part outside the root by `data-uni-part`
-(`[data-uni-part='popover-trigger']`), and state attributes. Start from the Button demo's `:root` and `body` rules. No
-external resources and no frameworks. The JavaScript does only what the demo
-needs to show, such as logging events into an `<output>`, in plain modern
-browser JavaScript; ESLint checks `docs/**/*.js` with browser globals.
+`GrayText`, `Highlight`, `color-mix(in srgb, …)`), the root selected by
+`data-uni` (`[data-uni='checkbox']`), the other parts by `data-element`
+inside it, a part outside the root by `data-uni-part`
+(`[data-uni-part='popover-trigger']`), and state attributes. No external
+resources and no frameworks. The JavaScript does only what the demo needs
+to show, such as logging events into an `<output>`, in plain modern browser
+JavaScript; ESLint checks `docs/**/*.js` with browser globals.
 
 **The bundle** gives the demo its elements. `apps/docs/demo/<page>.ts`
 imports the element entries the page's demos register, such as
@@ -155,7 +179,12 @@ builds each entry with Vite into `apps/docs/public/demo/<page>.js`:
   demo runs in a sandboxed frame of its own;
 - built from the workspace sources through the `uniaria-source` export
   condition, so the site needs no package build;
-- with `process.env.NODE_ENV` set to `"production"`.
+- with `process.env.NODE_ENV` set to `"production"`;
+- with `import css from 'uniaria-styles:dialog,button'` resolved to the
+  default styles of those components and their tokens, which
+  `@uniaria/styles`' `buildCss()` builds in Node (`uniaria-styles:` alone
+  is the tokens only). The entry puts them first in the frame's `<head>`, so
+  the demo's own CSS comes after.
 
 ```sh
 pnpm -C apps/docs demo button dialog   # rebuild the named pages' bundles
@@ -178,7 +207,7 @@ interface: no CSS files, CSS modules, Astro `<style>` blocks or inline
 styles. The site's look comes from the theme in
 `docs.config.ts`, which today sets only the brand color (`theme.brand`).
 Change a built-in surface with a partial Tasty object in `theme.styles`, and
-style a custom component with `defineBehavior()` or `tasty()` from
+style a custom component with `defineComponent()` or `tasty()` from
 `@tenphi/cookbook/styling`. Cookbook's guides ship in the package, under
 `node_modules/@tenphi/cookbook/docs/`; read `customization-rules.md` first.
 The CSS inside a `Preview` frame is the demo's and is separate.

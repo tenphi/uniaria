@@ -1,8 +1,10 @@
 # @uniaria/react
 
-The React adapter for UniAria: one generic hook, `useBehavior`, binds any
-behavior definition from [`@uniaria/core`](https://www.npmjs.com/package/@uniaria/core)
-to your elements. React 18 or 19.
+The React adapter for UniAria. Each component of
+[`@uniaria/core`](https://www.npmjs.com/package/@uniaria/core) has two named
+hooks in an entry of its own, `use<Name>` and `use<Name>State`
+(`@uniaria/react/switch`: `useSwitch`, `useSwitchState`), and the generic
+`useBehavior` binds a behavior definition of your own. React 18 or 19.
 
 > **Pre-release.** The API can change in any 0.x version.
 
@@ -14,8 +16,8 @@ pnpm add @uniaria/core @uniaria/react
 
 ## Use
 
-Pass a definition and its props to `useBehavior`, then spread each part's
-props onto your element:
+Call the component's hook with its props, then spread each part's props
+onto your element:
 
 ```tsx
 import { useSwitch } from '@uniaria/react/switch';
@@ -37,7 +39,17 @@ export function WifiSwitch() {
 
 Hovering, pressing or toggling doesn't render your component again: UniAria
 writes the new state straight to the elements. When your render needs a
-value, select it with `useBehaviorState`.
+value, select it with the state hook, and your component renders again only
+when that value changes:
+
+```tsx
+const isOn = useSwitchState(wifi, (state) => state.isSelected);
+```
+
+For a definition of your own, `useBehavior(definition, props)` and
+`useBehaviorState` from `@uniaria/react` do the same. `mergeProps` combines
+a part's props with your own: handlers run in turn, refs combine, classes
+join and styles merge.
 
 ## Documentation
 

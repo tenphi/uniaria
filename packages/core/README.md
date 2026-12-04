@@ -7,6 +7,8 @@ TypeScript, and an adapter binds them to your elements:
 
 - [`@uniaria/react`](https://www.npmjs.com/package/@uniaria/react) for React
   18 and 19;
+- [`@uniaria/vue`](https://www.npmjs.com/package/@uniaria/vue) for Vue 3.5
+  and later;
 - [`@uniaria/elements`](https://www.npmjs.com/package/@uniaria/elements) for
   light-DOM custom elements, in plain HTML or any framework.
 
@@ -20,9 +22,12 @@ pnpm add @uniaria/core @uniaria/react
 
 ## Components
 
-Each component's definition comes from its own subpath:
+Each component's definition comes from its own subpath,
+`@uniaria/core/<name>` in kebab case (`@uniaria/core/text-field`). You
+rarely import it yourself: each adapter has an entry per component that
+brings it in.
 
-```ts
+```tsx
 import { useButton } from '@uniaria/react/button';
 
 export function SaveButton({ onSave }: { onSave(): void }) {
@@ -31,11 +36,15 @@ export function SaveButton({ onSave }: { onSave(): void }) {
 }
 ```
 
-Button, ToggleButton, Field, TextField, NumberField, Checkbox, CheckboxGroup,
-Switch, Radio, RadioGroup, Dialog, Popover, Tooltip, Listbox, Select and
-Combobox, at `@uniaria/core/<name>` in kebab case (`@uniaria/core/text-field`).
+The components are Button, ToggleButton, Field, TextField, NumberField,
+Checkbox, CheckboxGroup, Switch, Radio, RadioGroup, Dialog, Popover,
+Tooltip, Listbox, Select, Autocomplete, Combobox and Form, plus TextInput,
+the unlabelled text input that TextField, NumberField and Autocomplete
+compose, which has no element.
 `@uniaria/core/dom` has the page-wide settings, `@uniaria/core/collections`
-the item model, and `@uniaria/core/virtual` the virtualizer for long lists.
+the item model, `@uniaria/core/virtual` the virtualizer for long lists, and
+`@uniaria/core/agent` the agent bridge, which lets an AI agent read and
+operate the components on a page.
 
 UniAria writes ARIA and state attributes (`data-pressed`, `data-open`) on the
 parts, and marks them (`data-uni` on the root, `data-element` on the others),
@@ -51,10 +60,12 @@ are on [uniaria.tenphi.me](https://uniaria.tenphi.me).
 ## For coding agents
 
 The package ships a harness for coding agents: a short rule on how to use
-UniAria's components and the docs of the installed version, as Markdown with
-an `llms.txt` index. A project gets them in its `AGENTS.md` with
-`npx -y @harnesspm/cli init`; a project that doesn't use
-[harnesspm](https://harnesspm.tenphi.me) gets nothing by itself.
+UniAria's components, the `uniaria-build` skill for building interfaces and
+components with them, and the docs of the installed version, as Markdown
+with an `llms.txt` index. A project gets them in its `AGENTS.md` and its
+agents' skills with `npx -y @harnesspm/cli init`
+([harnesspm](https://harnesspm.tenphi.me)). Without harnesspm, any agent can
+still read the docs at `node_modules/@uniaria/core/docs/llms.txt`.
 
 ## License
 
