@@ -1,0 +1,550 @@
+/**
+ * Tabs, from the approved spec (`./spec.md`): a `role="tablist"` list whose
+ * tabs, and the panels they show, are item parts keyed by the item's key,
+ * as Listbox's options are. One tab is always shown: `value` while it names
+ * an enabled tab, else the first enabled tab, else the first tab, derived on
+ * every read and never reported (Resolved questions 4).
+ *
+ * Focus roves between the tabs. The tab stop is the shown tab while focus is
+ * outside the list, and the focused tab while it is in it (Resolved
+ * questions 8), so a value the consumer sets moves the tab stop only once
+ * focus leaves. The arrows of the orientation, Home and End move focus,
+ * wrapping and skipping disabled tabs, and in automatic activation select
+ * the tab they reach; Enter and Space select the focused tab. A press
+ * selects on release over the tab it started on (`createItemPress`). This
+ * is its own roving focus, not `createRovingFocus`, whose tab stop stays on
+ * the item focused last; the list itself takes `tabindex="-1"`, as Listbox's
+ * does, or Firefox makes a list that scrolls a tab stop of its own.
+ *
+ * A panel whose key is no item gets nothing, not even `hidden`, so panels
+ * whose tabs a script adds later show until then (Panels). Item props are
+ * cached per key, so every change a tab or panel shows is reported with
+ * `ctx.invalidateItems()`: the watches below name the keys whose selection,
+ * tab stop, focus, hover or press changed.
+ */
+
+import { arrowDirection, createListCollection } from '../../collections';
+import type { ListCollection } from '../../collections';
+import {
+  changeOf,
+  createFocusWithin,
+  createItemPress,
+  isComposing,
+  isDevelopment,
+  mergeHandlers,
+  modalityTrackerFor,
+  partEffect,
+  partElement,
+  warn,
+} from '../../dom';
+import type { DomPartProps } from '../../dom';
+import type { AgentItem, ChangeOptions, PartProps } from '../../runtime';
+import { bindable, defineBehavior, itemId, prop } from '../../runtime';
+
+const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
+
+/** Ids joined for an `aria-*` reference; `undefined` when there are none. */
+const references = (...ids: (string | undefined)[]): string | undefined =>
+  ids.filter(Boolean).join(' ') || undefined;
+
+type Orientation = 'horizontal' | 'vertical';
+type KeyboardActivation = 'automatic' | 'manual';
+
+/** The item shape the accessors read by default. */
+interface DefaultItem {
+  readonly key?: string;
+  readonly isDisabled?: boolean;
+  /** What an element reads from a tab's text in its markup. */
+  readonly textValue?: string;
+}
+
+const defaultGetKey = (item: never): string =>
+  String((item as DefaultItem).key);
+const defaultIsItemDisabled = (item: never): boolean =>
+  (item as DefaultItem).isDisabled === true;
+// Tabs have no typeahead (Keyboard), so no text accessor: an item read from
+// the markup carries its tab's text, which names it for agents.
+const textValueOf = (item: unknown): string =>
+  typeof item === 'object' && item !== null
+    ? ((item as DefaultItem).textValue ?? '')
+    : '';
+const noChildren = (): undefined => undefined;
+
+/** A tab's text, whitespace collapsed, or its `aria-label`. */
+const tabText = (element: HTMLElement | null): string =>
+  element?.getAttribute('aria-label') ||
+  (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+/**
+ * Runs `check` once the page has loaded and the parts the markup holds
+ * have attached, in development: for warnings about markup.
+ */
+function checkOnceLoaded(
+  ctx: { readonly env: { readonly document?: unknown } },
+  check: () => void,
+): () => void {
+  const doc = (ctx.env.document ?? globalThis.document) as Document | undefined;
+  if (doc?.readyState === 'loading') {
+    doc.addEventListener('DOMContentLoaded', check, { once: true });
+    return () => doc.removeEventListener('DOMContentLoaded', check);
+  }
+  const timer = setTimeout(check);
+  return () => clearTimeout(timer);
+}
+
+export const tabs = defineBehavior({
+  name: 'tabs',
+  parts: ['root', 'label', 'list'],
+  itemParts: ['tab', 'panel'],
+  props: {
+    // The element reads them from its tab parts while the consumer sets
+    // none (Resolved questions 5).
+    items: prop<readonly unknown[]>([], {
+      attribute: false,
+      adopt: { items: { item: 'tab' } },
+    }),
+    getKey: prop<(item: never) => string>(defaultGetKey, { attribute: false }),
+    isItemDisabled: prop<(item: never) => boolean>(defaultIsItemDisabled, {
+      attribute: false,
+    }),
+    disabledKeys: prop<readonly string[]>([], { type: 'json' }),
+    value: bindable<string | null>(null, { type: 'string' }),
+    keyboardActivation: prop<KeyboardActivation>('automatic'),
+    orientation: prop<Orientation>('horizontal'),
+    isDisabled: prop(false),
+    // The list's id where it has none of its own; item ids follow it.
+    listId: prop<string | undefined>(undefined, {
+      type: 'string',
+      idOf: 'list',
+    }),
+    labelledBy: prop<string | undefined>(undefined, { type: 'string' }),
+  },
+  setup(ctx) {
+    const { props } = ctx;
+    const focusWithin = createFocusWithin(ctx, {
+      part: 'list',
+      isDisabled: props.isDisabled,
+    });
+
+    // Built once per items; the accessors are read with them, as Listbox's.
+    const collection = ctx.memo(
+      () => [props.items(), props.disabledKeys()] as const,
+      (items, disabledKeys): ListCollection<unknown> => {
+        const list = createListCollection<unknown>(
+          items,
+          {
+            getKey: props.getKey() as (item: unknown) => string,
+            getTextValue: textValueOf,
+            isDisabled: props.isItemDisabled() as (item: unknown) => boolean,
+            getChildren: noChildren,
+          },
+          disabledKeys,
+        );
+        if (isDevelopment() && list.duplicates.length > 0) {
+          warn(
+            `tabs: keys ${list.duplicates.map((key) => `"${key}"`).join(', ')} ` +
+              'appear more than once; only the first of each is a tab.',
+          );
+        }
+        return list;
+      },
+    );
+    const isEnabled = (key: string) =>
+      !props.isDisabled() && collection().isEnabled(key);
+
+    // The tab shown (Selection): the value while it names an enabled tab,
+    // else the first enabled tab, else the first tab.
+    const selectedKey = ctx.memo(
+      () => [collection(), props.value.get()] as const,
+      (list, value): string | null =>
+        value !== null && list.isEnabled(value)
+          ? value
+          : (list.first() ?? list.options[0]?.key ?? null),
+    );
+
+    /** The tab with DOM focus. */
+    const focusedKey = ctx.state<string | null>(null);
+    const hoveredKey = ctx.state<string | null>(null);
+
+    // The focused tab while focus is in the list, else the shown tab; none
+    // while no tab can take focus (Focus).
+    const tabStop = (): string | null => {
+      if (props.isDisabled()) return null;
+      const list = collection();
+      const focused = focusedKey.get();
+      if (focused !== null && list.isEnabled(focused)) return focused;
+      const shown = selectedKey();
+      return shown !== null && list.isEnabled(shown) ? shown : null;
+    };
+
+    // Item ids are made from the list's id, whoever gave it.
+    const base = () => ctx.ids.list;
+    const tabElement = (key: string) =>
+      ctx.itemElement('tab', key) as HTMLElement | null;
+    const isRendered = (part: 'tab' | 'panel', key: string) =>
+      ctx.itemElement(part, key) !== null;
+
+    // The label names the list while it is rendered.
+    const hasLabel = ctx.state(false);
+    partEffect(ctx, 'label', () => {
+      hasLabel.set(true);
+      return () => hasLabel.set(false);
+    });
+
+    /** Selects a tab, unless it is shown already or can't be selected. */
+    const select = (key: string, change: ChangeOptions): boolean => {
+      if (key === selectedKey()) return true;
+      if (!isEnabled(key)) return false;
+      return props.value.set(key, change);
+    };
+
+    const press = createItemPress(ctx, {
+      element: tabElement,
+      isDisabled: (key) => !isEnabled(key),
+      onPress: (key, pressEvent) => {
+        select(key, changeOf('option', pressEvent));
+      },
+    });
+
+    // Each change a tab or panel shows names its keys (see the module notes).
+    const invalidate = (...keys: (string | null)[]) => {
+      ctx.invalidateItems(keys.filter((key): key is string => key !== null));
+    };
+    const follow = (read: () => string | null) =>
+      ctx.watch(read, (key, previous) => invalidate(key, previous));
+    follow(selectedKey);
+    follow(tabStop);
+    follow(focusedKey.get);
+    follow(hoveredKey.get);
+    follow(press.pressedKey);
+    ctx.watch(focusWithin.isFocusVisible, () => invalidate(focusedKey.get()));
+    ctx.watch(props.isDisabled, (isDisabled) => {
+      if (isDisabled) hoveredKey.set(null);
+    });
+
+    /**
+     * Moves focus to a tab after a key, and scrolls it into view for a list
+     * that scrolls (Keyboard). Returns whether the tab is there to take it.
+     */
+    const moveTo = (key: string): boolean => {
+      const element = tabElement(key);
+      if (!element) return false;
+      element.focus({ preventScroll: true });
+      ctx.afterFlush(() => {
+        tabElement(key)?.scrollIntoView({
+          block: 'nearest',
+          inline: 'nearest',
+        });
+      });
+      return true;
+    };
+
+    /** Keys on a focused tab (Keyboard). */
+    const onTabKeyDown = (key: string, keyEvent: KeyboardEvent) => {
+      if (keyEvent.defaultPrevented || isComposing(keyEvent)) return;
+      if (!isEnabled(key)) return;
+      // Alt+ArrowLeft is Back on Windows: modified keys stay the browser's.
+      if (keyEvent.altKey || keyEvent.ctrlKey || keyEvent.metaKey) return;
+      if (keyEvent.key === 'Enter' || keyEvent.key === ' ') {
+        // Manual activation selects here; automatic already has. Prevented
+        // either way, so a button's own click doesn't press it again.
+        keyEvent.preventDefault();
+        if (!keyEvent.repeat) select(key, changeOf('option', keyEvent));
+        return;
+      }
+      const list = collection();
+      const isVertical = props.orientation() === 'vertical';
+      // Right to left, the horizontal arrows swap: read from the list's
+      // direction when the key is pressed.
+      const element = partElement(ctx, 'list') ?? tabElement(key);
+      const direction = arrowDirection(keyEvent.key, {
+        axis: isVertical ? 'vertical' : 'horizontal',
+        isRtl:
+          !isVertical &&
+          element?.ownerDocument.defaultView?.getComputedStyle(element)
+            .direction === 'rtl',
+      });
+      let target: string | null;
+      if (direction !== null) {
+        target =
+          direction > 0 ? list.next(key, true) : list.previous(key, true);
+      } else if (keyEvent.key === 'Home') {
+        target = list.first();
+      } else if (keyEvent.key === 'End') {
+        target = list.last();
+      } else {
+        return;
+      }
+      keyEvent.preventDefault();
+      if (target === null || !moveTo(target)) return;
+      if (props.keyboardActivation() === 'automatic') {
+        select(target, changeOf('navigation', keyEvent));
+      }
+    };
+
+    const tabHandlers = (key: string) =>
+      mergeHandlers(
+        {
+          mousedown(mouseEvent) {
+            // A disabled tab keeps focus where it was rather than dropping
+            // it to the body.
+            if (!isEnabled(key)) mouseEvent.preventDefault();
+          },
+          focusin(focusEvent) {
+            if (focusEvent.target === tabElement(key)) focusedKey.set(key);
+          },
+          focusout(focusEvent) {
+            if (focusEvent.target !== tabElement(key)) return;
+            if (focusedKey.get() === key) focusedKey.set(null);
+          },
+          keydown: (keyEvent) => onTabKeyDown(key, keyEvent),
+          pointerenter(pointerEvent) {
+            if (pointerEvent.pointerType === 'touch' || !isEnabled(key)) return;
+            const element = tabElement(key);
+            if (
+              pointerEvent.pointerType === 'mouse' &&
+              element &&
+              modalityTrackerFor(element)?.isEmulatingMouse()
+            ) {
+              return;
+            }
+            hoveredKey.set(key);
+          },
+          pointerleave() {
+            if (hoveredKey.get() === key) hoveredKey.set(null);
+          },
+        },
+        press.handlers(key),
+      );
+
+    /**
+     * Focus on the list itself, from a click beside the tabs or a script,
+     * goes on to the tab stop, as Listbox's does.
+     */
+    const onListFocusIn = (focusEvent: FocusEvent) => {
+      if (focusEvent.target !== partElement(ctx, 'list')) return;
+      const key = tabStop();
+      if (key !== null) tabElement(key)?.focus({ preventScroll: true });
+    };
+
+    /** Moves focus to the tab now shown, unless focus went elsewhere. */
+    const focusShown = (from: HTMLElement | null) => {
+      const shown = selectedKey();
+      const element = shown === null ? null : tabElement(shown);
+      if (!element) return;
+      const doc = element.ownerDocument;
+      const active = doc.activeElement;
+      if (active !== from && active !== doc.body && active !== null) return;
+      element.focus({ preventScroll: true });
+    };
+
+    // The focused tab went away or became disabled: focus moves to the tab
+    // now shown (Focus), once the binder has written its tab stop.
+    ctx.watch(collection, (next) => {
+      const key = focusedKey.get();
+      if (key === null || next.isEnabled(key)) return;
+      const from = tabElement(key);
+      focusedKey.set(null);
+      ctx.afterFlush(() => focusShown(from));
+    });
+    // Its element went away while its item stayed: no focusout comes.
+    ctx.itemEffect('tab', (key) => () => {
+      if (focusedKey.get() !== key) return;
+      queueMicrotask(() => {
+        if (focusedKey.get() !== key || tabElement(key) !== null) return;
+        ctx.batch(() => focusedKey.set(null));
+        ctx.afterFlush(() => focusShown(null));
+      });
+    });
+    // A row that unmounts under a resting pointer gets no pointerleave.
+    ctx.itemEffect('tab', (key) => () => {
+      if (hoveredKey.get() === key) hoveredKey.set(null);
+    });
+
+    if (isDevelopment()) {
+      // The list needs a name (Anatomy).
+      ctx.effect(() =>
+        checkOnceLoaded(ctx, () => {
+          const list = partElement(ctx, 'list');
+          if (
+            !list ||
+            list.hasAttribute('aria-label') ||
+            list.getAttribute('aria-labelledby')
+          ) {
+            return;
+          }
+          warn(
+            'tabs: the list has no name. Render a label part, or give it ' +
+              'labelledBy or an aria-label.',
+          );
+        }),
+      );
+      // A panel whose key is no item is left alone (Panels).
+      let hasWarned = false;
+      ctx.itemEffect('panel', (key) =>
+        checkOnceLoaded(ctx, () => {
+          if (hasWarned || collection().get(key)) return;
+          hasWarned = true;
+          warn(
+            `tabs: the panel "${key}" has no tab, so it is left alone and ` +
+              'shown. Add an item with its key, or a tab part in the markup.',
+          );
+        }),
+      );
+    }
+
+    return {
+      collection,
+      selectedKey,
+      tabStop,
+      focusedKey: () => focusedKey.get(),
+      hoveredKey: () => hoveredKey.get(),
+      pressedKey: press.pressedKey,
+      isFocusWithin: focusWithin.isFocusWithin,
+      isFocusVisible: () =>
+        focusWithin.isFocusWithin() && focusWithin.isFocusVisible(),
+      hasLabel: () => hasLabel.get(),
+      base,
+      isRendered,
+      tabHandlers,
+      listHandlers: { focusin: onListFocusIn },
+      /** Selects a tab as a press does: the agent bridge's path. */
+      select,
+      /**
+       * `type="button"` on a `<button>` without a type of its own (Anatomy),
+       * so a tab inside a form doesn't submit it.
+       */
+      buttonType(key: string): string | undefined {
+        const element = tabElement(key);
+        if (element?.localName !== 'button') return undefined;
+        const type = element.getAttribute('type');
+        return type === null || type === 'button' ? 'button' : undefined;
+      },
+      /**
+       * The tabs as agents see them: each one's key and its text, the
+       * item's, else its tab's, as a screen reader reads it.
+       */
+      agentItems: (): AgentItem[] =>
+        collection().options.map((option) => ({
+          value: option.key,
+          label:
+            option.textValue || tabText(tabElement(option.key)) || option.key,
+          isDisabled: option.isDisabled || props.isDisabled(),
+        })),
+    };
+  },
+  expose({ props, api }) {
+    return {
+      value: props.value.get(),
+      selectedKey: api.selectedKey(),
+      focusedKey: api.tabStop(),
+      isDisabled: props.isDisabled(),
+      isFocusWithin: api.isFocusWithin(),
+      isFocusVisible: api.isFocusVisible(),
+    };
+  },
+  connect({ props, ids, api }) {
+    const orientation = props.orientation();
+    // Every named part, so the box around the tabs and the label can be
+    // styled by them.
+    const state = {
+      'data-orientation': orientation,
+      'data-disabled': flag(props.isDisabled()),
+      'data-focus-within': flag(api.isFocusWithin()),
+      'data-focus-visible': flag(api.isFocusVisible()),
+    };
+    const list: DomPartProps = {
+      attrs: {
+        id: ids.list,
+        role: 'tablist',
+        // Firefox makes a list that scrolls a tab stop of its own; the tabs
+        // are the stop, as in Listbox.
+        tabindex: '-1',
+        'aria-orientation': orientation,
+        'aria-labelledby': references(
+          api.hasLabel() ? ids.label : undefined,
+          props.labelledBy(),
+        ),
+        ...state,
+      },
+      on: api.listHandlers,
+    };
+    return {
+      root: { attrs: state },
+      label: { attrs: { id: ids.label, ...state } },
+      list,
+    };
+  },
+  connectItem({ props, api }, part, key) {
+    const item = api.collection().get(key);
+    // No tab for it yet: left alone, so it shows (Panels).
+    if (!item) return { attrs: {} };
+    const base = api.base();
+    const isShown = api.selectedKey() === key;
+    const isListDisabled = props.isDisabled();
+    const orientation = props.orientation();
+    if (part === 'panel') {
+      return {
+        attrs: {
+          id: itemId(base, 'panel', key),
+          role: 'tabpanel',
+          'aria-labelledby': api.isRendered('tab', key)
+            ? itemId(base, 'tab', key)
+            : undefined,
+          // A screen-reader user reaches the start of its content by Tab
+          // (Resolved questions 3).
+          tabindex: isShown ? '0' : undefined,
+          hidden: flag(!isShown),
+          'data-selected': flag(isShown),
+          'data-disabled': flag(isListDisabled),
+          'data-orientation': orientation,
+        },
+      };
+    }
+    const isDisabled = isListDisabled || item.isDisabled;
+    const isFocused = api.focusedKey() === key;
+    const tab: DomPartProps = {
+      attrs: {
+        id: itemId(base, 'tab', key),
+        role: 'tab',
+        type: api.buttonType(key),
+        'aria-selected': String(isShown),
+        'aria-controls': api.isRendered('panel', key)
+          ? itemId(base, 'panel', key)
+          : undefined,
+        tabindex: api.tabStop() === key ? '0' : '-1',
+        // Never `disabled`: the tab stays in the tree for browse mode.
+        'aria-disabled': isDisabled ? 'true' : undefined,
+        'data-selected': flag(isShown),
+        'data-focused': flag(isFocused),
+        'data-focus-visible': flag(isFocused && api.isFocusVisible()),
+        'data-hovered': flag(!isDisabled && api.hoveredKey() === key),
+        'data-pressed': flag(api.pressedKey() === key),
+        'data-disabled': flag(isDisabled),
+        'data-orientation': orientation,
+      },
+      on: api.tabHandlers(key),
+    };
+    return tab as PartProps;
+  },
+  // The agent bridge's tabs (agent bridge spec, Components): a closed list
+  // of its tabs that hides what the others hold, so a step may choose one
+  // to reach a component behind it (`reveals`).
+  agent: {
+    kind: 'tabs',
+    state: { value: (state) => state.selectedKey },
+    actions: {
+      setValue: {
+        args: ['item'],
+        run: (api, [key]) =>
+          key === null || key === undefined
+            ? false
+            : api.select(String(key), changeOf('action')),
+      },
+    },
+    items: (api) => api.agentItems(),
+    labelPart: 'list',
+    isClosed: true,
+    reveals: true,
+  },
+});

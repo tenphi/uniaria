@@ -9,7 +9,9 @@ description: Items as data, keys, selection, typeahead and virtualization in Lis
 [Combobox](../components/combobox.mdx) show a collection of options. They
 share one implementation: Autocomplete is a listbox behind a text input that
 filters it, Select is a listbox in a popover with a trigger, and Combobox is
-an autocomplete with its list in a popover.
+an autocomplete with its list in a popover. [Tabs](../components/tabs.mdx)
+take their items the same way, with a tab and a panel for each key, and no
+typeahead.
 
 ## Items are data
 
@@ -203,9 +205,9 @@ On a custom element, set `items` and `virtualizer` as properties and render
 the rows yourself on each `renderedkeyschange` event. The
 [Listbox page](../components/listbox.mdx) covers the details.
 
-## Your own toolbar or tab list
+## Your own toolbar or toggle group
 
-A toolbar, a tab list or a toggle group isn't a listbox, but it is built
+A toolbar or a toggle group isn't a listbox, but it is built
 from the same pieces: `createRovingFocus` from `@uniaria/core/dom` for one
 Tab stop with the arrow keys between the items, and `createSelection` from
 `@uniaria/core/collections` for what a press selects. See

@@ -26,6 +26,7 @@ const COMPONENTS = {
   autocomplete: 'autocomplete',
   combobox: 'combobox',
   form: 'form',
+  tabs: 'tabs',
 };
 
 /**

@@ -30,6 +30,7 @@ const entries = {
   '@uniaria/core/autocomplete': () => import('./components/autocomplete/index'),
   '@uniaria/core/combobox': () => import('./components/combobox/index'),
   '@uniaria/core/form': () => import('./components/form/index'),
+  '@uniaria/core/tabs': () => import('./components/tabs/index'),
   '@uniaria/core/virtual': () => import('./virtual/index'),
   '@uniaria/core/agent': () => import('./agent/index'),
 };

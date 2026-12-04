@@ -16,35 +16,34 @@ export type NamedHook<D extends AnyDefinition> = (
   props?: PropsOf<D>,
 ) => BehaviorHandle<D>;
 
-/**
- * A collection component's props, with `getKey`, `getTextValue`,
- * `isItemDisabled`, `getChildren` and `filter` typed by the items it holds,
- * so `getKey: (item) => item.id` knows the item (#103). Types only: the
- * definition takes any items.
- */
-export type CollectionProps<P, Item> = Omit<
-  P,
-  | 'items'
-  | 'getKey'
-  | 'getTextValue'
-  | 'isItemDisabled'
-  | 'getChildren'
-  | 'filter'
-> & {
-  readonly items?: readonly Item[] | undefined;
+/** The accessors a collection may take, typed by the items it holds. */
+interface CollectionAccessors<Item> {
   readonly getKey?: ((item: Item) => string) | undefined;
   readonly getTextValue?: ((item: Item) => string) | undefined;
   readonly isItemDisabled?: ((item: Item) => boolean) | undefined;
   readonly getChildren?:
     ((item: Item) => readonly Item[] | undefined) | undefined;
-} & ('filter' extends keyof P
-    ? {
-        readonly filter?:
-          | ((textValue: string, inputValue: string, item: Item) => boolean)
-          | false
-          | undefined;
-      }
-    : unknown);
+  readonly filter?:
+    | ((textValue: string, inputValue: string, item: Item) => boolean)
+    | false
+    | undefined;
+}
+
+/**
+ * A collection component's props, with the accessors it takes (`getKey`,
+ * `getTextValue`, `isItemDisabled`, `getChildren`, `filter`) typed by the
+ * items it holds, so `getKey: (item) => item.id` knows the item (#103).
+ * Types only: the definition takes any items.
+ */
+export type CollectionProps<P, Item> = Omit<
+  P,
+  'items' | keyof CollectionAccessors<Item>
+> & {
+  readonly items?: readonly Item[] | undefined;
+} & Pick<
+    CollectionAccessors<Item>,
+    Extract<keyof CollectionAccessors<Item>, keyof P>
+  >;
 
 /** A collection component's hook, generic over its items: `useSelect({ items })`. */
 export type NamedCollectionHook<D extends AnyDefinition> = <Item = unknown>(

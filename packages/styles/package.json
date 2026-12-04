@@ -97,6 +97,11 @@
       "types": "./dist/tooltip.d.ts",
       "default": "./dist/tooltip.js"
     },
+    "./tabs": {
+      "uniaria-source": "./src/components/tabs.ts",
+      "types": "./dist/tabs.d.ts",
+      "default": "./dist/tabs.js"
+    },
     "./build": {
       "uniaria-source": "./src/build.ts",
       "types": "./dist/build.d.ts",

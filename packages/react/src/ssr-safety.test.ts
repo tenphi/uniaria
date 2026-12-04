@@ -25,6 +25,7 @@ const entries = {
   '@uniaria/react/autocomplete': () => import('./autocomplete'),
   '@uniaria/react/combobox': () => import('./combobox'),
   '@uniaria/react/form': () => import('./form'),
+  '@uniaria/react/tabs': () => import('./tabs'),
 };
 
 describe('SSR safety', () => {

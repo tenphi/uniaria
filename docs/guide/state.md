@@ -159,6 +159,7 @@ Each component reports these reasons:
 | Popover                         | `isOpen`        | `trigger`, `escape`, `outside`, `blur`, `scroll`, `close`, `parent`, `browser`, `action`                              |
 | Dialog                          | `isOpen`        | `trigger`, `escape`, `outside`, `close` (a `method="dialog"` submit too), `browser`, `action`                         |
 | Tooltip                         | `isOpen`        | `hover`, `focus`, `trigger`, `escape`, `action`                                                                       |
+| Tabs                            | `value`         | `option` (a press, Enter or Space), `navigation` (arrows, Home and End), `action`                                     |
 | Field                           | `value`         | `input`, `action`                                                                                                     |
 
 A change an [agent](./agents.md) makes has the source `agent` and the reason

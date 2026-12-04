@@ -19,12 +19,13 @@
 | A modal window or a confirmation              | Dialog        | `dialog`         | `<uni-dialog>`                     |
 | A panel anchored to a trigger                 | Popover       | `popover`        | `<uni-popover>`                    |
 | A short hint on hover and focus               | Tooltip       | `tooltip`        | `<uni-tooltip>`                    |
+| One panel at a time, chosen from tabs         | Tabs          | `tabs`           | `<uni-tabs>`                       |
 | A label, description and error for a control  | Field         | `field`          | `<uni-field>`                      |
 | Values, checks, submit and reset              | Form          | `form`           | `<uni-form>`                       |
 
 The hook is `use` and the name in PascalCase: `useSelect` from `@uniaria/react/select` or `@uniaria/vue/select`, with `useSelectState` beside it. Read the component's page for its parts, props and state attributes before you render it: `components/<entry name>.md` in the docs index.
 
-Nothing here? A tabs, accordion, disclosure, menu or toolbar isn't shipped yet: follow create-component.md for that part.
+Nothing here? An accordion, disclosure, menu or toolbar isn't shipped yet: follow create-component.md for that part.
 
 ## 2. Render the parts
 

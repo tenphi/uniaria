@@ -7,6 +7,7 @@ import { announce, destroyAnnouncer } from '@uniaria/core/dom';
 import { field } from '@uniaria/core/field';
 import type { popover } from '@uniaria/core/popover';
 import type { select } from '@uniaria/core/select';
+import type { tabs } from '@uniaria/core/tabs';
 import type { tooltip } from '@uniaria/core/tooltip';
 import { createElement } from 'react';
 import { flushSync } from 'react-dom';
@@ -29,6 +30,7 @@ import './number-field';
 import './listbox';
 import './select';
 import './combobox';
+import './tabs';
 import { defineElement } from './define-element';
 import type { UniElement } from './define-element';
 
@@ -2828,5 +2830,132 @@ describe('<uni-combobox>', () => {
     await resetForm(form);
     expect(submitted.at(-1)).toEqual([['lemon'], ['lemon']]);
     expect(new FormData(form).getAll('fruit')).toEqual(['apple']);
+  });
+});
+
+describe('<uni-tabs>', () => {
+  const INSTALL = `
+    <uni-tabs default-value="pnpm" disabled-keys='["yarn"]'>
+      <div data-uni="tabs">
+        <div data-element="List" id="install" aria-label="Installation">
+          <button data-element="Tab" data-key="npm">npm</button>
+          <button data-element="Tab" data-key="pnpm">pnpm</button>
+          <button data-element="Tab" data-key="yarn">yarn</button>
+        </div>
+        <div data-element="Panel" data-key="npm">Run npm install.</div>
+        <div data-element="Panel" data-key="pnpm">Run pnpm add.</div>
+        <div data-element="Panel" data-key="yarn">Run yarn add.</div>
+      </div>
+    </uni-tabs>`;
+
+  const tabsIn = (container: HTMLElement) => {
+    const host = container.querySelector<UniElement<typeof tabs>>('uni-tabs')!;
+    const item = (part: string, key: string) =>
+      host.querySelector<HTMLElement>(
+        `[data-element="${part}"][data-key="${key}"]`,
+      )!;
+    return {
+      host,
+      list: host.querySelector<HTMLElement>(byElement('list'))!,
+      tab: (key: string) => item('Tab', key),
+      panel: (key: string) => item('Panel', key),
+    };
+  };
+
+  it('reads its tabs from the markup, keeps the list id and selects on a press', () => {
+    const { host, list, tab, panel } = tabsIn(mount(INSTALL));
+    const changes = details(host, 'valuechange');
+    expect(host.instance.getProps().items).toEqual([
+      { key: 'npm', textValue: 'npm' },
+      { key: 'pnpm', textValue: 'pnpm' },
+      { key: 'yarn', textValue: 'yarn' },
+    ]);
+    expect(list.id).toBe('install');
+    expect(list.getAttribute('role')).toBe('tablist');
+    expect(tab('pnpm').id).toBe('install-tab-pnpm');
+    expect(tab('pnpm').getAttribute('aria-selected')).toBe('true');
+    expect(tab('pnpm').getAttribute('type')).toBe('button');
+    expect(tab('yarn').getAttribute('aria-disabled')).toBe('true');
+    expect(panel('pnpm').hidden).toBe(false);
+    expect(panel('npm').hidden).toBe(true);
+    expect(panel('npm').getAttribute('aria-labelledby')).toBe(tab('npm').id);
+
+    tab('yarn').click();
+    tab('npm').click();
+    expect(host.value).toBe('npm');
+    expect(changes).toEqual(['npm']);
+    expect(panel('npm').hidden).toBe(false);
+    expect(panel('pnpm').hidden).toBe(true);
+  });
+
+  it('leaves panels alone until a script adds their tabs, then takes them', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { host, list, tab, panel } = tabsIn(
+      mount(`
+        <uni-tabs>
+          <div data-uni="tabs">
+            <div data-element="List" aria-label="Examples"></div>
+            <div data-element="Panel" data-key="react">React</div>
+            <div data-element="Panel" data-key="vue">Vue</div>
+          </div>
+        </uni-tabs>`),
+    );
+    for (const key of ['react', 'vue']) {
+      expect(panel(key).hidden).toBe(false);
+      expect(panel(key).hasAttribute('role')).toBe(false);
+    }
+    await vi.waitFor(() =>
+      expect(String(warn.mock.calls[0]?.[0])).toContain('"react" has no tab'),
+    );
+    warn.mockRestore();
+
+    for (const key of ['react', 'vue']) {
+      const button = document.createElement('button');
+      button.dataset.element = 'Tab';
+      button.dataset.key = key;
+      button.textContent = key;
+      list.append(button);
+    }
+    await vi.waitFor(() =>
+      expect(host.instance.getState().selectedKey).toBe('react'),
+    );
+    expect(panel('react').hidden).toBe(false);
+    expect(panel('vue').hidden).toBe(true);
+    expect(panel('vue').getAttribute('aria-labelledby')).toBe(tab('vue').id);
+    expect(tab('react').getAttribute('tabindex')).toBe('0');
+  });
+
+  it('keeps a nested <uni-tabs> in a panel its own', () => {
+    const container = mount(`
+      <uni-tabs>
+        <div data-uni="tabs">
+          <div data-element="List" aria-label="Outer">
+            <button data-element="Tab" data-key="a">A</button>
+          </div>
+          <div data-element="Panel" data-key="a">
+            <uni-tabs default-value="d">
+              <div data-uni="tabs">
+                <div data-element="List" aria-label="Inner">
+                  <button data-element="Tab" data-key="c">C</button>
+                  <button data-element="Tab" data-key="d">D</button>
+                </div>
+                <div data-element="Panel" data-key="c">C</div>
+                <div data-element="Panel" data-key="d">D</div>
+              </div>
+            </uni-tabs>
+          </div>
+        </div>
+      </uni-tabs>`);
+    const [outer, inner] =
+      container.querySelectorAll<UniElement<typeof tabs>>('uni-tabs');
+    expect(outer!.instance.getProps().items).toEqual([
+      { key: 'a', textValue: 'A' },
+    ]);
+    expect(inner!.instance.getState().selectedKey).toBe('d');
+    expect(
+      inner!
+        .querySelector('[data-element="Panel"][data-key="c"]')!
+        .hasAttribute('hidden'),
+    ).toBe(true);
   });
 });

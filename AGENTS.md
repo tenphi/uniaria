@@ -236,7 +236,7 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
 - Behaviors come in two levels, both public (owner, 2026-10-24, the
   composition spec, `packages/core/src/components/composition.md`).
   Controls are one widget each: Button, ToggleButton, TextInput, Listbox,
-  Autocomplete, Popover, Dialog. Fields are Field around a control, with a
+  Autocomplete, Popover, Dialog, Tabs. Fields are Field around a control, with a
   form value: TextField (Field and TextInput), NumberField (Field, TextInput
   and two Buttons), Select, Combobox, and the checkbox, switch and radio
   components. One Field per control: TextInput has no labelling, Listbox
@@ -732,7 +732,9 @@ the overlay contract Popover reuses; Tooltip after Popover, whose
 positioning and top-layer fallback it reuses. TextInput and Autocomplete
 joined on 2026-10-24 (owner, the composition spec), with TextField,
 NumberField and Combobox rebuilt on them. Form joined on 2026-10-24 (owner,
-the Form spec), with every field binding to it through Field.
+the Form spec), with every field binding to it through Field. Tabs joined on
+2026-10-26 (owner, the Tabs spec), a control and a collection, with its
+element `<uni-tabs>`.
 
 Button also covers navigation (link mode with `href`); there is no separate
 Link component. Field plus a text control is `<Name>Field` (TextField,

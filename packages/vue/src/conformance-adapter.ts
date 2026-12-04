@@ -22,6 +22,7 @@ import { radio } from '@uniaria/core/radio';
 import { radioGroup } from '@uniaria/core/radio-group';
 import { select } from '@uniaria/core/select';
 import { toggleSwitch } from '@uniaria/core/switch';
+import { tabs } from '@uniaria/core/tabs';
 import { textField } from '@uniaria/core/text-field';
 import { toggleButton } from '@uniaria/core/toggle-button';
 import { tooltip } from '@uniaria/core/tooltip';
@@ -69,6 +70,7 @@ const definitions: Readonly<Record<string, AnyDefinition>> = {
   autocomplete,
   combobox,
   form,
+  tabs,
 };
 
 /** Form values a consumer writes as starting values in a Vue template. */

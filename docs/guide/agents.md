@@ -263,6 +263,7 @@ can't see reports only opening and closing.
 | Dialog        | `dialog` or `alert-dialog`     | `open`, `text`, `buttons` | `setOpen`, `press`                         |
 | Popover       | `popover`                      | `open`, `text`, `buttons` | `setOpen`, `press`                         |
 | Tooltip       | `tooltip`                      | `open`                    | `setOpen`                                  |
+| Tabs          | `tabs`                         | `value`, the tab shown    | `setValue`, with its tabs as items         |
 | Field         | `field`, while it shows errors | `errors`                  | —                                          |
 
 A radio is its group's item, and a checkbox in a group is listed on its own

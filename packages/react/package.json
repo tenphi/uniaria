@@ -105,6 +105,11 @@
       "types": "./dist/form.d.ts",
       "default": "./dist/form.js"
     },
+    "./tabs": {
+      "uniaria-source": "./src/tabs.ts",
+      "types": "./dist/tabs.d.ts",
+      "default": "./dist/tabs.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [

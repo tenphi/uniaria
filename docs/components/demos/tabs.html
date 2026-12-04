@@ -1,0 +1,47 @@
+<uni-tabs id="install" default-value="pnpm">
+  <div data-uni="tabs">
+    <div data-element="List" aria-label="Installation">
+      <button data-element="Tab" data-key="npm">npm</button>
+      <button data-element="Tab" data-key="pnpm">pnpm</button>
+      <button data-element="Tab" data-key="yarn">yarn</button>
+      <button data-element="Tab" data-key="bun">bun</button>
+    </div>
+    <div data-element="Panel" data-key="npm">
+      <code>npm install @uniaria/elements</code>
+    </div>
+    <div data-element="Panel" data-key="pnpm">
+      <code>pnpm add @uniaria/elements</code>
+    </div>
+    <div data-element="Panel" data-key="yarn">
+      <code>yarn add @uniaria/elements</code>
+    </div>
+    <div data-element="Panel" data-key="bun">
+      <code>bun add @uniaria/elements</code>
+    </div>
+  </div>
+</uni-tabs>
+
+<uni-tabs
+  id="settings"
+  orientation="vertical"
+  keyboard-activation="manual"
+  disabled-keys='["billing"]'
+>
+  <div data-uni="tabs">
+    <h3 data-element="Label">Settings</h3>
+    <div data-element="List">
+      <button data-element="Tab" data-key="profile">Profile</button>
+      <button data-element="Tab" data-key="notifications">Notifications</button>
+      <button data-element="Tab" data-key="billing">Billing</button>
+    </div>
+    <div data-element="Panel" data-key="profile">
+      Your name and photo, as other people see them.
+    </div>
+    <div data-element="Panel" data-key="notifications">
+      What we email you about, and how often.
+    </div>
+    <div data-element="Panel" data-key="billing">Your plan and invoices.</div>
+  </div>
+</uni-tabs>
+
+<output id="log">Pick a tab with the mouse or the arrow keys.</output>

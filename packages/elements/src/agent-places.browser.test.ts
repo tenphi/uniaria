@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { defineElement } from './define-element';
 import './dialog';
 import './switch';
+import './tabs';
 import './text-field';
 
 const forget = () => {
@@ -165,6 +166,75 @@ describe('closed places', () => {
     expect(result.error?.message).toContain(
       'Behind what is closed: Billing: Auto renew.',
     );
+  });
+});
+
+describe('tabs', () => {
+  const SETTINGS = `
+    <uni-tabs>
+      <div data-uni="tabs">
+        <div data-element="List" aria-label="Settings">
+          <button data-element="Tab" data-key="general">General</button>
+          <button data-element="Tab" data-key="email">Email</button>
+          <button data-element="Tab" data-key="slack">Slack</button>
+        </div>
+        <div data-element="Panel" data-key="general">${SWITCH('Dark mode')}</div>
+        <div data-element="Panel" data-key="email">${SWITCH('Digest')}</div>
+        <div data-element="Panel" data-key="slack">${SWITCH('Mentions')}</div>
+      </div>
+    </uni-tabs>`;
+
+  const shownTab = (container: HTMLElement) =>
+    container.querySelector('[data-element="Tab"][aria-selected="true"]')!
+      .textContent;
+
+  it('lists its tabs, and the other tabs as closed places', () => {
+    render(SETTINGS);
+    const snapshot = createAgent().snapshot();
+    expect(snapshot).toContainEqual(
+      expect.objectContaining({
+        component: 'tabs',
+        label: 'Settings',
+        value: 'general',
+        actions: ['setValue'],
+      }),
+    );
+    expect(snapshot.some((component) => component.label === 'Digest')).toBe(
+      false,
+    );
+    expect(snapshot.at(-1)).toMatchObject({
+      ref: 'closed',
+      closed: ['Email', 'Slack'],
+    });
+  });
+
+  it('chooses a tab by its label', async () => {
+    const container = render(SETTINGS);
+    const result = await createAgent().act({
+      steps: [{ ref: 'Settings', action: 'setValue', args: ['Slack'] }],
+    });
+    expect(result.error).toBeUndefined();
+    expect(shownTab(container)).toBe('Slack');
+  });
+
+  it('opens the tab a component is behind, and leaves it shown', async () => {
+    const container = render(SETTINGS);
+    const result = await createAgent().act({
+      steps: [{ ref: 'Digest', action: 'setChecked', args: [true] }],
+    });
+    expect(result.error).toBeUndefined();
+    expect(shownTab(container)).toBe('Email');
+    const [, digest] = container.querySelectorAll('input');
+    expect(digest!.checked).toBe(true);
+  });
+
+  it('reads every tab with query({ closed: true }) and goes back', async () => {
+    const container = render(SETTINGS);
+    const found = await createAgent().query({ closed: true });
+    expect(found).toContainEqual(
+      expect.objectContaining({ label: 'Mentions', section: 'Slack' }),
+    );
+    expect(shownTab(container)).toBe('General');
   });
 });
 

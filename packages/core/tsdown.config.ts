@@ -47,6 +47,7 @@ export default defineConfig({
     'autocomplete/index': 'src/components/autocomplete/index.ts',
     'combobox/index': 'src/components/combobox/index.ts',
     'form/index': 'src/components/form/index.ts',
+    'tabs/index': 'src/components/tabs/index.ts',
     'virtual/index': 'src/virtual/index.ts',
     'agent/index': 'src/agent/index.ts',
   },

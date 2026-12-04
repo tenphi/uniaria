@@ -2,8 +2,8 @@
  * The project settings screen of UI SDK's agent benchmark, built with
  * UniAria's custom elements: the same fields, labels and save as the other
  * screens (`./settings`), each written the way UniAria's docs show. A
- * member's menu is a popover of buttons, and the tabs and the accordion are
- * the app's own definitions (`./places`).
+ * member's menu is a popover of buttons, the tabs are UniAria's, and the
+ * accordion is the app's own definition (`./places`).
  *
  * The screen's layout follows UI SDK's `benchmarks/agent/src/screens`
  * (https://github.com/vercel-labs/ui). Copyright Vercel, Inc. Licensed under
@@ -15,6 +15,7 @@ import '@uniaria/elements/dialog';
 import '@uniaria/elements/popover';
 import '@uniaria/elements/select';
 import '@uniaria/elements/switch';
+import '@uniaria/elements/tabs';
 import '@uniaria/elements/text-field';
 
 import './places';
@@ -62,9 +63,9 @@ export function mount(root: HTMLElement): void {
   root.innerHTML = `
     <main class="screen">
       <h1>Project settings</h1>
-      <bench-tabs id="tabs" default-value="general">
+      <uni-tabs id="tabs" default-value="general">
         <div data-uni="tabs">
-          <div class="row" data-element="List">
+          <div class="row" data-element="List" aria-label="Settings">
             <button data-element="Tab" data-key="general">General</button>
             <button data-element="Tab" data-key="members">Members</button>
             <button data-element="Tab" data-key="notifications">Notifications</button>
@@ -100,7 +101,7 @@ export function mount(root: HTMLElement): void {
             ${channels.map(channelSection).join('')}
           </div>
         </div>
-      </bench-tabs>
+      </uni-tabs>
 
       <uni-dialog id="confirm">
         <dialog class="dialog" data-uni="dialog" role="alertdialog">
@@ -118,14 +119,6 @@ export function mount(root: HTMLElement): void {
       </uni-button>
     </main>`;
 
-  const tabsHost = root.querySelector('#tabs') as HTMLElement & {
-    items: readonly { value: string; label: string }[];
-  };
-  tabsHost.items = [
-    { value: 'general', label: 'General' },
-    { value: 'members', label: 'Members' },
-    { value: 'notifications', label: 'Notifications' },
-  ];
   const select = root.querySelector('#visibility') as HTMLElement & {
     items: readonly { key: string; textValue: string }[];
     defaultValue: readonly string[];

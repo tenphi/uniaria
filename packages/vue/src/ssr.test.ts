@@ -9,6 +9,7 @@ import { radio } from '@uniaria/core/radio';
 import { radioGroup } from '@uniaria/core/radio-group';
 import { select } from '@uniaria/core/select';
 import { toggleSwitch } from '@uniaria/core/switch';
+import { tabs } from '@uniaria/core/tabs';
 import { textField } from '@uniaria/core/text-field';
 import type { Component } from 'vue';
 import { createSSRApp, defineComponent, h } from 'vue';
@@ -291,6 +292,59 @@ describe('Listbox on the server', () => {
     expect(root).toContain('data-uni="listbox"');
     expect(root).not.toContain('data-element');
     expect(result.match(/<p[^>]*>/)![0]).toMatch(/\shidden[\s=>]/);
+  });
+});
+
+const MANAGERS = [{ key: 'npm' }, { key: 'pnpm' }];
+
+const Install = defineComponent(() => {
+  const ui = useBehavior(tabs, {
+    items: MANAGERS,
+    defaultValue: 'pnpm',
+    listId: 'install',
+  });
+  const selectedKey = useBehaviorState(ui, (state) => state.selectedKey);
+  return () =>
+    h('div', ui.parts.root, [
+      h(
+        'div',
+        { ...ui.parts.list, 'aria-label': 'Installation' },
+        MANAGERS.map((item) =>
+          h(
+            'button',
+            { key: item.key, ...ui.getItemProps('tab', item.key) },
+            item.key,
+          ),
+        ),
+      ),
+      ...MANAGERS.map((item) =>
+        h(
+          'section',
+          { key: item.key, ...ui.getItemProps('panel', item.key) },
+          selectedKey.value === item.key ? `Run ${item.key}.` : undefined,
+        ),
+      ),
+    ]);
+});
+
+describe('Tabs on the server', () => {
+  it('renders the tab shown, its tab stop, and every other panel hidden', async () => {
+    const result = await html(Install);
+    const [npm, pnpm] = result.match(/<button[^>]*>/g)!;
+    expect(npm).toContain('id="install-tab-npm"');
+    expect(npm).toContain('role="tab"');
+    expect(npm).toContain('aria-selected="false"');
+    expect(npm).toContain('tabindex="-1"');
+    expect(pnpm).toContain('aria-selected="true"');
+    expect(pnpm).toContain('tabindex="0"');
+    const [first, second] = result.match(/<section[^>]*>/g)!;
+    expect(first).toContain('role="tabpanel"');
+    expect(first).toMatch(/\shidden[\s=>]/);
+    expect(second).not.toMatch(/\shidden[\s=>]/);
+    expect(second).toContain('tabindex="0"');
+    expect(result).toContain('Run pnpm.');
+    expect(result).not.toContain('Run npm.');
+    expect(result.match(/<div[^>]*>/g)![1]).toContain('role="tablist"');
   });
 });
 

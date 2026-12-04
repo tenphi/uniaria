@@ -21,6 +21,7 @@ const ENTRIES = {
   autocomplete: () => import('./autocomplete'),
   combobox: () => import('./combobox'),
   form: () => import('./form'),
+  tabs: () => import('./tabs'),
 };
 
 const pascal = (subpath: string) =>

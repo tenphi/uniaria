@@ -20,7 +20,7 @@ If no `@uniaria` package is installed, install `@uniaria/core` with one adapter:
 ## Pick your path
 
 1. **Build an interface from UniAria's components**, like a settings form or a picker: [references/build-interface.md](references/build-interface.md).
-2. **Build a component UniAria doesn't ship**, like a disclosure, tabs or a toolbar: [references/create-component.md](references/create-component.md).
+2. **Build a component UniAria doesn't ship**, like a disclosure, an accordion or a toolbar: [references/create-component.md](references/create-component.md).
 
 Most interfaces need only path 1. Every path then goes on:
 
@@ -37,7 +37,7 @@ Most interfaces need only path 1. Every path then goes on:
 - **Name every control.** Render its `label` part, or give the root `aria-label` when there's no visible text.
 - **Overlays stay mounted.** Dialog, Popover, Tooltip and the popups of Select and Combobox live in the top layer: render them once, unconditionally, and open them through state, never with `{isOpen && …}` or a portal.
 - **Items are data.** Pass `items` with `getKey` and `getTextValue` (or `{ key, textValue }` objects), render each option with `getItemProps('option', key)` (`data-key` on elements), and key lists by item key, never by index. The named hooks take the item's type from `items`, so `getKey: (fruit) => fruit.id` typechecks; with `useBehavior` or on elements, annotate it (`fruit: Fruit`).
-- **Don't hand-roll what UniAria ships.** A `div` with `role="dialog"`, `"listbox"`, `"combobox"`, `"radiogroup"`, `"switch"` or `"tooltip"` next to an installed UniAria package is almost always a bug: use the component.
+- **Don't hand-roll what UniAria ships.** A `div` with `role="dialog"`, `"listbox"`, `"combobox"`, `"radiogroup"`, `"switch"`, `"tablist"` or `"tooltip"` next to an installed UniAria package is almost always a bug: use the component.
 - **Comments are rare.** Only for a browser quirk, an APG rule or a trade-off, in one or two lines.
 
 ## When you're done
