@@ -8,6 +8,15 @@ export default defineDocsConfig({
     description:
       'Accessible component behavior written once, for React, Vue, custom elements and any framework.',
     repository: 'https://github.com/tenphi/uniaria',
+    seo: {
+      // Rendered from `social/preview.html` by `pnpm social`.
+      image: {
+        src: '/social.jpg',
+        alt: 'UniAria. Accessible UI. Written once. Zero re-renders. Headless components for React, Vue and plain HTML, ready for AI agents. Beside it, an open select’s button with the role, ARIA and state attributes UniAria writes, and 0 re-renders.',
+        width: 2400,
+        height: 1260,
+      },
+    },
   },
   editLink: { baseUrl: 'https://github.com/tenphi/uniaria/edit/main/' },
   content: {
