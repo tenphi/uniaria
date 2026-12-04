@@ -412,7 +412,11 @@ the control even outside a form, `form`, `validate`, `validationTrigger`,
 form](./form.mdx#field-props-for-the-form).
 
 Field reports `valueChange` for the user's changes and handles no keys: the
-control keeps its own.
+control keeps its own. `onValueChange(value, details)` reports the reason
+`input` for a native control's change, or `action` for `setValue`. See [Why a
+value changed](../guide/state.md#why-a-value-changed). On `<uni-field>`,
+`valuechange` is cancelable and carries the same `reason` and `source` as
+properties, and `event.preventDefault()` cancels the change.
 
 ## State
 

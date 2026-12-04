@@ -11,8 +11,8 @@ A component is one task, built in small commits, in this order:
    the spec.
 3. **Definition.** The behavior, iterated until the scenarios pass in both
    adapters.
-4. **Adapters and docs.** The element entry, React or Vue sugar if it is
-   needed, and the component's page with a live demo.
+4. **Adapters and docs.** The element entry, the React and Vue named hooks,
+   and the component's page with a live demo.
 
 The binding version of this workflow is in the
 [root `AGENTS.md`](https://github.com/tenphi/uniaria/blob/main/AGENTS.md)
@@ -94,6 +94,18 @@ decision it implements.
 - **Compose, don't duplicate.** A composite component composes other
   definitions with `ctx.use()`; separate instances link through owners. See
   [Architecture](./architecture.md#composition).
+- **Report every change's details.** Pass `changeOf(reason, event)` from
+  `dom/` to `Bindable.set()`, with a reason from the
+  [change details spec](https://github.com/tenphi/uniaria/blob/main/packages/core/src/components/change-details.md),
+  and pass a composed definition's details on. `set()` returns whether the
+  value took: where the browser changed an element first, put it back when
+  it didn't. See [Bindables](./architecture.md#bindables).
+- **Describe it for agents.** The definition's `agent` field, after
+  `connect()`, gives the agent bridge its kind, its state under UI SDK's
+  names and its actions
+  ([agent bridge spec](https://github.com/tenphi/uniaria/blob/main/packages/core/src/agent/spec.md)).
+  Every agent action runs through the `api` function a person's input
+  calls, so move work a part handler does inline into one.
 - **Register the subpath in three places:** an entry in
   `packages/core/tsdown.config.ts`, an `exports` entry in
   `packages/core/package.json` with the `uniaria-source` condition first,
@@ -115,9 +127,17 @@ decision it implements.
   `src/ssr-safety.test.ts`, plus a place in `sideEffects` in
   `packages/elements/package.json`, because importing it registers the
   element.
-- **React or Vue sugar** only if it is needed. `@uniaria/react` and
-  `@uniaria/vue` hold no component-specific behavior; sugar may only wrap
-  `useBehavior` and `useBehaviorState`.
+- **Named hooks.** Every component, TextInput included, gets an entry in
+  React and in Vue: `packages/react/src/<name>.ts` and
+  `packages/vue/src/<name>.ts` export `use<Name>`, built with `namedHook()`
+  from `src/named-hooks.ts`, `use<Name>State`, which is `useBehaviorState`
+  typed for the component, and the `<Name>Handle` type. Register each in
+  its package's `tsdown.config.ts`, `package.json` `exports`,
+  `src/ssr-safety.test.ts` and `src/named-hooks.test.ts`, and add the
+  component to the root `.size-limit.js` (`COMPONENTS`, or `DEFINITIONS`
+  for one without an element). The entries only name the generic hooks:
+  `@uniaria/react` and `@uniaria/vue` still hold no component-specific
+  behavior.
 - **Docs.** A page in `docs/components/<name>.mdx` with a live demo, listed
   in the site's navigation. See [Documentation](./documentation.md).
 
@@ -181,10 +201,18 @@ release-age policy and the virtualization scenarios.
 The approved development dependencies for testing are
 `@guidepup/virtual-screen-reader`, `@guidepup/guidepup`,
 `@guidepup/playwright`, `react-aria` in `@uniaria/react`, used only for
-the comparison with React Aria, and `@ui-sdk/core` and `@ui-sdk/web`, used
-only for the agent bridge's protocol fixtures. **Any other dependency needs
-the owner's approval**, including small utility packages, Lit, state libraries
+the comparison with React Aria, and `@ui-sdk/core` and `@ui-sdk/web`, at
+the version the agent bridge pins, used only to record its protocol
+fixtures. `@harnesspm/cli` at the root runs the
+[agent harness](./index.md#agent-harness). **Any other dependency needs the
+owner's approval**, including small utility packages, Lit, state libraries
 (nanostores, signals) and Zag.js packages.
+
+The documentation site's are approved too: `@tenphi/cookbook`, `astro` and
+`vite` in `apps/docs`, and `@tenphi/eslint-plugin-tasty` at the root. So
+are `@uniaria/styles`' (`@tenphi/tasty` and `@tenphi/glaze`, as optional
+peers and development dependencies) and `@uniaria/vue`'s (`vue`, a peer
+and a development dependency).
 
 The web platform has a policy too. Use only features that are Baseline
 widely available. A newer feature is allowed only behind feature detection

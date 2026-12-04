@@ -277,5 +277,7 @@ label.uni-checkbox,
 ## State in your framework
 
 When a style can't come from an attribute, such as a different icon for an
-open popover, read the state in your framework: `useBehaviorState` in React
-or Vue, or the element's events and `instance.getState()`. See [State](./state.md).
+open popover, read the state in your framework: in React or Vue, the
+component's state hook (`usePopoverState`), which is `useBehaviorState`
+typed for the component; on a custom element, its events and
+`instance.getState()`. See [State](./state.md).

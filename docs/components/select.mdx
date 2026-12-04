@@ -667,6 +667,22 @@ name: no `label` part, no `labelledBy` and no `aria-label` on the trigger.
 | `focuschange`        | `onFocusChange`        | `boolean`                                                  | Focus entered or left the select. The trigger and the popup count as one, so choosing an option reports nothing.                       |
 | `renderedkeyschange` | `onRenderedKeysChange` | `{ keys: readonly string[]; sections: readonly string[] }` | The set of options to render changed. Only virtualized lists need it.                                                                  |
 
+Each change callback gets the change's details second, with its reason (see
+[Why a value changed](../guide/state.md#why-a-value-changed)):
+
+- `onValueChange(value, details)`: `option`, `navigation` (ArrowLeft,
+  ArrowRight and typing on the closed trigger, or the range keys in the
+  list), `input` (autofill), `reset`, or `action` and `clear` when an
+  [agent](../guide/agents.md) sets or clears it.
+- `onOpenChange(isOpen, details)`: `trigger`, `option`, `escape`, `outside`,
+  `blur` (Tab), `scroll`, `parent`, `browser`, or `action` for `open()` and
+  `close()`.
+
+The element dispatches each event on itself, bubbling, with the detail in
+`event.detail`; `valuechange` and `openchange` are cancelable and carry the
+same `reason` and `source` as properties, and `event.preventDefault()`
+cancels the change.
+
 ## Actions
 
 | Action    | What it does                                                                                                                      |

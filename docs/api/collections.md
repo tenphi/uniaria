@@ -132,7 +132,9 @@ selection.selectAll(changeOf('navigation', event));
 
 `setValue()` is called only when the keys differ, with the `change` you
 passed, so a bindable reports it with its details (see
-[State](../guide/state.md#why-a-value-changed)).
+[State](../guide/state.md#why-a-value-changed)). For a toggle group built
+on it, see
+[A composite of items](../guide/custom-components.md#a-composite-of-items).
 
 ## Arrow keys
 
@@ -146,7 +148,9 @@ arrowDirection('ArrowRight', { axis: 'horizontal', isRtl: true }); // -1
 forward, `-1` backward, and `null` for any other key. `axis` is `vertical`
 (Up and Down), `horizontal` (Left and Right) or `both`, as a radio group
 takes all four; right to left, Left and Right swap. Listbox, RadioGroup and
-[`createRovingFocus`](./dom.md#createrovingfocus) share it.
+[`createRovingFocus`](./dom.md#createrovingfocus) share it. To build a
+toolbar or a tab list on them, see
+[A composite of items](../guide/custom-components.md#a-composite-of-items).
 
 ## Typeahead
 
@@ -256,10 +260,9 @@ In React, read `renderedKeys` in a child component, so a change of the
 rendered set renders only the rows:
 
 ```tsx
-import { listbox } from '@uniaria/core/listbox';
 import { virtualizer } from '@uniaria/core/virtual';
-import type { BehaviorHandle } from '@uniaria/react';
-import { useBehavior, useBehaviorState } from '@uniaria/react';
+import { useListbox, useListboxState } from '@uniaria/react/listbox';
+import type { ListboxHandle } from '@uniaria/react/listbox';
 
 const zones = Intl.supportedValuesOf('timeZone').map((zone) => ({
   key: zone,
@@ -267,7 +270,7 @@ const zones = Intl.supportedValuesOf('timeZone').map((zone) => ({
 }));
 
 export function TimeZones() {
-  const ui = useBehavior(listbox, { items: zones, virtualizer, itemSize: 32 });
+  const ui = useListbox({ items: zones, virtualizer, itemSize: 32 });
   return (
     <div {...ui.parts.root}>
       <span {...ui.parts.label}>Time zone</span>
@@ -280,8 +283,8 @@ export function TimeZones() {
   );
 }
 
-function Rows({ ui }: { ui: BehaviorHandle<typeof listbox> }) {
-  const keys = useBehaviorState(ui, (state) => state.renderedKeys);
+function Rows({ ui }: { ui: ListboxHandle }) {
+  const keys = useListboxState(ui, (state) => state.renderedKeys);
   return keys.map((key) => (
     <div key={key} {...ui.getItemProps('option', key)}>
       {key}

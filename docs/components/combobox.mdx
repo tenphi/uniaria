@@ -518,6 +518,24 @@ Development builds warn when the input has no name: no `label` part, no
 | `focuschange`        | `onFocusChange`        | `boolean`                                                  | Focus entered or left the root. The input, the button and the popup count as one.                                           |
 | `renderedkeyschange` | `onRenderedKeysChange` | `{ keys: readonly string[]; sections: readonly string[] }` | The set of options to render changed. Only virtualized lists need it.                                                       |
 
+Each change callback gets the change's details second, with its reason (see
+[Why a value changed](../guide/state.md#why-a-value-changed)):
+
+- `onValueChange(value, details)`: `option` (a press, or Enter), `blur` (the
+  text settling as focus leaves), `reset`, or `action` and `clear` when an
+  [agent](../guide/agents.md) sets or clears it.
+- `onInputChange(text, details)`: `input`, `option`, `clear` (Escape on the
+  closed list, or an agent clearing it), `blur`, `reset`, or `action` when a
+  value you or an agent set writes its text in, or an agent types.
+- `onOpenChange(isOpen, details)`: `trigger`, `typing`, `focus`, `option`,
+  `escape`, `outside`, `blur`, `scroll`, `parent`, `browser`, `reset`, or
+  `action` for `open()` and `close()`.
+
+The element dispatches each event on itself, bubbling, with the detail in
+`event.detail`; `valuechange`, `inputchange` and `openchange` are cancelable
+and carry the same `reason` and `source` as properties, and
+`event.preventDefault()` cancels the change.
+
 ## Actions
 
 | Action    | What it does                                                                                                                                                                             |

@@ -52,6 +52,11 @@ import { Callout, Card } from '@tenphi/cookbook/components';
   any CSS you like, or with Tasty. [Styling](./guide/styling.md). Or start
   from the optional [default styles](./guide/default-styles.md), written
   against the same attributes.
+- **Ready for AI agents.** The optional agent bridge lists the components on
+  a page as data with `snapshot()` and runs a whole task in one `act()`
+  call, through the same definitions a person's input runs. It speaks
+  [UI SDK](https://ui-sdk.dev)'s agent protocol, so an agent written for UI
+  SDK drives a UniAria page unchanged. [Agents](./guide/agents.md).
 
 ## What it looks like
 
@@ -119,14 +124,15 @@ starting state from your markup: the input's `checked` attribute here.
 
 ## Components
 
-The first release covers fifteen components.
+The first release covers seventeen components.
 
 <Card title="Buttons" href="/components/button/">
   Button (and links) and ToggleButton.
 </Card>
 
-<Card title="Forms" href="/components/field/">
-  Field, TextField, NumberField, Checkbox, CheckboxGroup, Switch and RadioGroup.
+<Card title="Forms" href="/components/form/">
+  Form, Field, TextField, NumberField, Checkbox, CheckboxGroup, Switch and
+  RadioGroup.
 </Card>
 
 <Card title="Overlays" href="/components/dialog/">
@@ -134,7 +140,8 @@ The first release covers fifteen components.
 </Card>
 
 <Card title="Collections" href="/components/listbox/">
-  Listbox, Select and Combobox, with typeahead and optional virtualization.
+  Listbox, Select, Autocomplete and Combobox, with typeahead and optional
+  virtualization.
 </Card>
 
 ## Next

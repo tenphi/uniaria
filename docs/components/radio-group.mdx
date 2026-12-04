@@ -325,14 +325,22 @@ Radio:
 | RadioGroup | `focuschange` | `onFocusChange` | `boolean`        | Focus entered or left the group, such as for a form that validates on blur.                   |
 | Radio      | `focuschange` | `onFocusChange` | `boolean`        | The radio's input gained or lost focus.                                                       |
 
+`onValueChange(value, details)` reports the reason `press`, `navigation` (an
+arrow key), `reset`, or `action` when an [agent](../guide/agents.md) sets it.
+See [Why a value changed](../guide/state.md#why-a-value-changed).
+
 `valuechange` never fires for a value you set. Each selection also fires the
 native `input` and `change` events on the radio, arrow keys included. The
 custom elements dispatch each event on themselves, bubbling, with the value
 in `detail`; a radio's `focuschange` bubbles through the group element too,
-so check `event.target` when you listen there. In React, UniAria's part props
+so check `event.target` when you listen there. `valuechange` is cancelable
+and carries the same `reason` and `source` as properties, and
+`event.preventDefault()` cancels the change. In React, UniAria's part props
 include the radio input's `onInput`, `onClick`, `onFocus` and `onBlur`, and
-the group root's `onKeyDown`: don't replace them. In Vue, listeners you add
-next to `v-bind` run as well as UniAria's.
+the group root's `onKeyDown`: don't replace them, and add your own handlers
+and refs with [`mergeProps`](../api/react.md#mergeprops) from
+`@uniaria/react`, which runs yours first. In Vue, listeners you add next to
+`v-bind` run as well as UniAria's.
 
 ## State
 

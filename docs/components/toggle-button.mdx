@@ -296,13 +296,19 @@ submits.
 | `press`          | `onPress`          | `PressEvent` | The button activates, after `selectedchange`.                                               |
 | `focuschange`    | `onFocusChange`    | `boolean`    | The root gained or lost focus.                                                              |
 
+`onSelectedChange(isSelected, details)` reports the reason `press`, or
+`action` when an [agent](../guide/agents.md) sets it. See [Why a value
+changed](../guide/state.md#why-a-value-changed).
+
 On activation the order is `pressstart`, `pressend`, `selectedchange`,
 `press`, so a `press` handler that reads the state sees the value just
 toggled. A cancelled press (released outside the root, or a scroll took over
 the touch) fires `pressstart` and `pressend` only and leaves the state alone.
 `PressEvent` is [Button's](./button.mdx), exported as a type from
 `@uniaria/core/toggle-button`. The custom element dispatches each event on
-itself, bubbling, with the detail in `detail`.
+itself, bubbling, with the detail in `detail`; `selectedchange` is cancelable
+and carries the same `reason` and `source` as properties, and
+`event.preventDefault()` cancels the change.
 
 ## State
 

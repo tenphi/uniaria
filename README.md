@@ -11,19 +11,29 @@ Styling stays with your design system: every part carries a marker
 
 Documentation: [uniaria.tenphi.me](https://uniaria.tenphi.me).
 
-| Package             | Purpose                                                       |
-| ------------------- | ------------------------------------------------------------- |
-| `@uniaria/core`     | Runtime, interactions, collections and behavior definitions   |
-| `@uniaria/react`    | React adapter: `useBehavior(definition, props)`               |
-| `@uniaria/vue`      | Vue adapter: `useBehavior(definition, props)`                 |
-| `@uniaria/elements` | Custom-elements adapter: `defineElement(definition, options)` |
-| `@uniaria/testing`  | Test instances, conformance runner, screen-reader helpers     |
-| `@uniaria/styles`   | Optional default styles: prebuilt CSS and Tasty style objects |
+| Package             | Purpose                                                                                      |
+| ------------------- | -------------------------------------------------------------------------------------------- |
+| `@uniaria/core`     | Runtime, interactions, collections, behavior definitions and the agent bridge                |
+| `@uniaria/react`    | React adapter: named hooks per component (`useSwitch`), `useBehavior(definition, props)`     |
+| `@uniaria/vue`      | Vue adapter: named composables per component (`useSwitch`), `useBehavior(definition, props)` |
+| `@uniaria/elements` | Custom-elements adapter: `defineElement(definition, options)`                                |
+| `@uniaria/testing`  | Test instances, conformance runner, screen-reader helpers, `checkPattern`                    |
+| `@uniaria/styles`   | Optional default styles: prebuilt CSS and Tasty style objects                                |
 
-The first release covers Button, ToggleButton, Field, TextField (inputs and
+The components are Button, ToggleButton, Field, TextField (inputs and
 textareas), Checkbox, CheckboxGroup, Switch, RadioGroup, Dialog, Popover,
-Tooltip, NumberField, Listbox, Select and Combobox, at React Aria-level
-accessibility.
+Tooltip, NumberField, Listbox, Select, Autocomplete, Combobox and Form, at
+React Aria-level accessibility.
+
+The agent bridge, `@uniaria/core/agent`, lets an AI agent read and operate
+the components on a page, one call per task, through
+[UI SDK](https://ui-sdk.dev)'s agent protocol
+([Agents](https://uniaria.tenphi.me/guide/agents/)).
+
+For coding agents, `@uniaria/core` ships a short rule, the `uniaria-build`
+skill and the docs of the installed version, which
+[harnesspm](https://harnesspm.tenphi.me) puts in a project's `AGENTS.md`
+and skills.
 
 UniAria is part of the same family as [Tasty](https://tasty.style) and
 [Glaze](https://github.com/tenphi/glaze). The name says what it is: one

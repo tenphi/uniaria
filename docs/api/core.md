@@ -36,6 +36,7 @@ adapters take.
 
 ```ts
 import { bindable, defineBehavior } from '@uniaria/core';
+import { changeOf } from '@uniaria/core/dom';
 
 export const disclosure = defineBehavior({
   name: 'disclosure',
@@ -45,7 +46,10 @@ export const disclosure = defineBehavior({
   },
   setup(ctx) {
     const { isExpanded } = ctx.props;
-    return { toggle: () => isExpanded.set(!isExpanded.get()) };
+    return {
+      toggle: (event: MouseEvent) =>
+        isExpanded.set(!isExpanded.get(), changeOf('press', event)),
+    };
   },
   expose: ({ props }) => ({ isExpanded: props.isExpanded.get() }),
   connect: ({ props, ids, api }) => ({
@@ -365,7 +369,8 @@ setup(ctx) {
   const { props } = ctx;
   const inner = ctx.use(button, () => ({
     isDisabled: props.isDisabled(),
-    onPress: () => props.isSelected.set(!props.isSelected.get()),
+    onPress: (event) =>
+      props.isSelected.set(!props.isSelected.get(), changeOf('press', event)),
   }));
   return { button: inner };
 },
@@ -683,7 +688,7 @@ it('opens uncontrolled and reports the change', () => {
     id: 'shipping',
   });
 
-  // This handler ignores its event.
+  // No DOM in Node: an empty object stands in for the click.
   instance.connect().trigger.on?.click?.({} as never);
 
   expect(instance.getState().isExpanded).toBe(true);

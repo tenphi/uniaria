@@ -391,8 +391,17 @@ pass `labelledBy`. An `aria-label` on the input names the input only.
 | `focuschange`        | `onFocusChange`        | `boolean`                                                  | Focus entered or left the root. The input and the list count as one.                                                                 |
 | `renderedkeyschange` | `onRenderedKeysChange` | `{ keys: readonly string[]; sections: readonly string[] }` | The set of options to render changed. Only virtualized lists need it.                                                                |
 
+Each change callback gets the change's details second, with its reason (see
+[Why a value changed](../guide/state.md#why-a-value-changed)):
+
+- `onValueChange(value, details)`: `option`, or `action` and `clear` when an
+  [agent](../guide/agents.md) sets or clears it.
+- `onInputChange(text, details)`: `input`, `clear` (Escape), or `reset`.
+
 The element dispatches each event on itself, bubbling, with the detail in
-`event.detail`.
+`event.detail`; `valuechange` and `inputchange` are cancelable and carry the
+same `reason` and `source` as properties, and `event.preventDefault()`
+cancels the change.
 
 ## Actions
 

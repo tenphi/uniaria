@@ -8,14 +8,14 @@ the three adapters bind it to React, to Vue and to custom elements; `@uniaria/te
 checks an adapter or a component against real input and screen readers;
 `@uniaria/styles` is an optional look for every component.
 
-| Package             | What it is                                                                       | Install it when                                                 |
-| ------------------- | -------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `@uniaria/core`     | The runtime, the DOM layer, collections and one definition per component         | Always: the adapters depend on it                               |
-| `@uniaria/react`    | `useBehavior`, `useBehaviorState` and `OwnerProvider`                            | You render with React                                           |
-| `@uniaria/vue`      | `useBehavior` and `useBehaviorState`                                             | You render with Vue                                             |
-| `@uniaria/elements` | `defineElement` and a registering entry per component element                    | You render HTML: plain pages, server templates, Svelte, Angular |
-| `@uniaria/testing`  | The conformance runner, the mount contract, real input and screen-reader helpers | You write an adapter or test your own components                |
-| `@uniaria/styles`   | Default styles: prebuilt CSS, a CSS builder, Tasty style objects and the palette | You want a look to start from                                   |
+| Package             | What it is                                                                                                    | Install it when                                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `@uniaria/core`     | The runtime, the DOM layer, collections and one definition per component                                      | Always: the adapters depend on it                               |
+| `@uniaria/react`    | A named hook per component (`useButton`), `useBehavior`, `useBehaviorState`, `mergeProps` and `OwnerProvider` | You render with React                                           |
+| `@uniaria/vue`      | A named composable per component (`useButton`), `useBehavior` and `useBehaviorState`                          | You render with Vue                                             |
+| `@uniaria/elements` | `defineElement` and a registering entry per component element                                                 | You render HTML: plain pages, server templates, Svelte, Angular |
+| `@uniaria/testing`  | The conformance runner, the mount contract, real input and screen-reader helpers                              | You write an adapter or test your own components                |
+| `@uniaria/styles`   | Default styles: prebuilt CSS, a CSS builder, Tasty style objects and the palette                              | You want a look to start from                                   |
 
 ## Entry points
 
@@ -26,15 +26,18 @@ Import from these paths, never from files inside a package.
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
 | `@uniaria/core`                 | `defineBehavior`, `prop`, `bindable`, `event`, `createInstance` and the runtime types                                                                                    | [Runtime](./core.md)                                             |
 | `@uniaria/core/dom`             | `configure` for page-wide settings; interactions, focus, layers, positioning and the announcer for definition authors; the binder and part discovery for adapter authors | [DOM layer](./dom.md)                                            |
-| `@uniaria/core/collections`     | `createListCollection`, `createTypeahead`, `findByText`                                                                                                                  | [Collections](./collections.md)                                  |
+| `@uniaria/core/collections`     | `createListCollection`, `createSelection`, `arrowDirection`, `createTypeahead`, `findByText`                                                                             | [Collections](./collections.md)                                  |
 | `@uniaria/core/virtual`         | `virtualizer`, the engine a virtualized Listbox, Autocomplete, Select or Combobox takes                                                                                  | [Collections](./collections.md#virtualization)                   |
+| `@uniaria/core/agent`           | `createAgent`, `registerTools`, `agentTools` and the protocol types, for an AI agent that operates the page                                                              | [Agent bridge](./agent.md)                                       |
 | `@uniaria/core/<component>`     | One definition, plus its `<Name>Props` and `<Name>State` types (table below)                                                                                             | The component's page                                             |
-| `@uniaria/react`                | `useBehavior`, `useBehaviorState`, `OwnerProvider`                                                                                                                       | [React](./react.md)                                              |
+| `@uniaria/react`                | `useBehavior`, `useBehaviorState`, `mergeProps`, `OwnerProvider`                                                                                                         | [React](./react.md)                                              |
+| `@uniaria/react/<component>`    | The component's named hooks, `use<Name>` and `use<Name>State`, and its `<Name>Handle` type                                                                               | [React](./react.md#named-hooks)                                  |
 | `@uniaria/vue`                  | `useBehavior`, `useBehaviorState`                                                                                                                                        | [Vue](./vue.md)                                                  |
+| `@uniaria/vue/<component>`      | The component's named composables, `use<Name>` and `use<Name>State`, and its `<Name>Handle` type                                                                         | [Vue](./vue.md#named-composables)                                |
 | `@uniaria/elements`             | `defineElement` and the element types                                                                                                                                    | [Custom elements](./elements.md)                                 |
 | `@uniaria/elements/<component>` | Registers `<uni-<component>>` on import, and exports its class and element type                                                                                          | [Custom elements](./elements.md#registering-entries)             |
 | `@uniaria/testing`              | `defineConformance`, the templates (`h`, `nested`, `rows`) and the mount contract types                                                                                  | [Testing](./testing.md)                                          |
-| `@uniaria/testing/browser`      | `runConformance`, real input and spoken output, for Vitest browser mode                                                                                                  | [Testing](./testing.md#running-suites)                           |
+| `@uniaria/testing/browser`      | `runConformance`, real input, spoken output and [`checkPattern`](./testing.md#checking-a-pattern), for Vitest browser mode                                               | [Testing](./testing.md#running-suites)                           |
 | `@uniaria/testing/commands`     | `uniCommands` and `screenReaderCommands`, the Playwright commands for your Vitest config                                                                                 | [Testing](./testing.md#running-suites)                           |
 | `@uniaria/styles/css`           | The prebuilt stylesheets: everything, `layered`, `tokens.css`, `components.css`, one per component and `positioning.css`                                                 | [Default styles](../guide/default-styles.md#prebuilt-css)        |
 | `@uniaria/styles/build`         | `buildCss()`, the stylesheets built with your tokens, palette and overrides, in Node                                                                                     | [Default styles](../guide/default-styles.md#customized-css)      |
@@ -53,6 +56,7 @@ for definitions that compose it.
 | ---------------- | --------------- | ---------------------- | ------------------------------------------------------------------------ |
 | `button`         | `button`        | `<uni-button>`         | [Button](../components/button.mdx)                                       |
 | `toggle-button`  | `toggleButton`  | `<uni-toggle-button>`  | [ToggleButton](../components/toggle-button.mdx)                          |
+| `form`           | `form`          | `<uni-form>`           | [Form](../components/form.mdx)                                           |
 | `field`          | `field`         | `<uni-field>`          | [Field](../components/field.mdx)                                         |
 | `text-input`     | `textInput`     | None                   | [Custom components](../guide/custom-components.md#build-on-the-controls) |
 | `text-field`     | `textField`     | `<uni-text-field>`     | [TextField](../components/text-field.mdx)                                |
@@ -72,7 +76,10 @@ for definitions that compose it.
 
 Switch's definition is `toggleSwitch` because `switch` is a reserved word.
 `@uniaria/core/tooltip` also exports `tooltipLink`, the key other components
-take a tooltip through (see [links](./core.md#owners-and-links)).
+take a tooltip through (see [links](./core.md#owners-and-links)), and
+`@uniaria/core/form` exports `formLink`, the key a field of your own finds
+its form through (see
+[A field of your own](../guide/custom-components.md#a-field-of-your-own)).
 
 ```ts
 import { checkbox } from '@uniaria/core/checkbox';
@@ -81,29 +88,32 @@ import type { CheckboxProps, CheckboxState } from '@uniaria/core/checkbox';
 
 ## Dependencies
 
-| Package             | Dependencies                                       | Peer dependencies                                                                      |
-| ------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `@uniaria/core`     | `@internationalized/number` (NumberField)          | None                                                                                   |
-| `@uniaria/react`    | `@uniaria/core`                                    | `react` `^18.0.0 \|\| ^19.0.0`                                                         |
-| `@uniaria/elements` | `@uniaria/core`                                    | None                                                                                   |
-| `@uniaria/testing`  | `@uniaria/core`, `@guidepup/virtual-screen-reader` | `vitest` `^5.0.0`; `@guidepup/guidepup` `^0.35.0`, optional (real screen readers only) |
+| Package             | Dependencies                                       | Peer dependencies                                                                                                                |
+| ------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `@uniaria/core`     | `@internationalized/number` (NumberField)          | None                                                                                                                             |
+| `@uniaria/react`    | `@uniaria/core`                                    | `react` `^18.0.0 \|\| ^19.0.0`                                                                                                   |
+| `@uniaria/vue`      | `@uniaria/core`                                    | `vue` `^3.5.0`                                                                                                                   |
+| `@uniaria/elements` | `@uniaria/core`                                    | None                                                                                                                             |
+| `@uniaria/testing`  | `@uniaria/core`, `@guidepup/virtual-screen-reader` | `vitest` `^5.0.0`; `@vitest/browser-playwright` `^5.0.0` and `@guidepup/guidepup` `^0.35.0` (real screen readers only), optional |
+| `@uniaria/styles`   | None                                               | `@tenphi/tasty` `^3.12.0` and `@tenphi/glaze` `^2.0.1 \|\| ^3.0.0`, optional                                                     |
 
 `@uniaria/core/virtual` bundles one pinned version of
 `@tanstack/virtual-core`, so there is nothing extra to install, and only code
 that imports `@uniaria/core/virtual` loads it. `@uniaria/elements` needs no
 framework. `@uniaria/react` needs `react` only; it doesn't import
-`react-dom`.
+`react-dom`. `@uniaria/styles`' prebuilt CSS needs neither of its peers: add
+Tasty and Glaze only for the outputs that use them.
 
 ## Format and versions
 
 - **ES modules only.** Every entry is ESM compiled to ES2022, with `.d.ts`
   types and source maps. There is no CommonJS build. The packages require
   Node 22 or later wherever Node loads them.
-- **Tree-shakable.** `@uniaria/core`, `@uniaria/react` and `@uniaria/testing`
-  have no side effects. In `@uniaria/elements` only the registering entries
-  do (they define an element), and they are listed in its `sideEffects`; in
-  `@uniaria/styles`, only the stylesheets.
-- **One version.** The five packages are released together under one version
+- **Tree-shakable.** `@uniaria/core`, `@uniaria/react`, `@uniaria/vue` and
+  `@uniaria/testing` have no side effects. In `@uniaria/elements` only the
+  registering entries do (they define an element), and they are listed in
+  its `sideEffects`; in `@uniaria/styles`, only the stylesheets.
+- **One version.** The six packages are released together under one version
   number. Install the same version of each.
 - **Several copies on one page.** Page-wide state (the layer stack, focus
   scopes, the input-modality tracker, the live announcer, scroll lock and the
@@ -123,6 +133,9 @@ without one.
   ARIA state and the starting values of form controls. Effects never run
   there. See [React](./react.md#server-rendering) and
   [Server rendering](../guide/server-rendering.md).
+- `@uniaria/vue` renders the same through `vue/server-renderer`, and Vue
+  hydrates it without a second render. See
+  [Vue](./vue.md#server-rendering).
 - `@uniaria/elements` defines nothing on the server: `defineElement` returns
   `undefined` where there is no `customElements`, and so does each registering
   entry's class export. The markup you render on the server is the markup the

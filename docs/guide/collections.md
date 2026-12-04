@@ -202,3 +202,11 @@ const keys = useListboxState(props.list, (state) => state.renderedKeys);
 On a custom element, set `items` and `virtualizer` as properties and render
 the rows yourself on each `renderedkeyschange` event. The
 [Listbox page](../components/listbox.mdx) covers the details.
+
+## Your own toolbar or tab list
+
+A toolbar, a tab list or a toggle group isn't a listbox, but it is built
+from the same pieces: `createRovingFocus` from `@uniaria/core/dom` for one
+Tab stop with the arrow keys between the items, and `createSelection` from
+`@uniaria/core/collections` for what a press selects. See
+[A composite of items](./custom-components.md#a-composite-of-items).

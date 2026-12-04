@@ -119,21 +119,27 @@ differently for it.
 
 ## Components
 
-| Component                       | Value           | Reasons                                                                                       |
-| ------------------------------- | --------------- | --------------------------------------------------------------------------------------------- |
-| Checkbox, Switch, CheckboxGroup | selected, value | `press`, `reset`                                                                              |
-| ToggleButton                    | `isSelected`    | `press`                                                                                       |
-| RadioGroup                      | `value`         | `press`, `navigation` (arrow keys), `reset`                                                   |
-| TextInput, TextField            | `value`         | `input`, `reset`                                                                              |
-| NumberField                     | `value`         | `step`, `commit` (typed text on blur, Enter or paste), `reset`                                |
-| Listbox                         | `value`         | `option`, `navigation` (Shift+arrows, Ctrl+A), `reset`                                        |
-| Select                          | `value`         | `option`, `navigation` (arrows and typing on the closed trigger), `input` (autofill), `reset` |
-| Combobox, Autocomplete          | `value`         | `option`, `blur`, `reset`                                                                     |
-| Combobox, Autocomplete          | `inputValue`    | `input`, `option`, `clear`, `blur`, `reset`                                                   |
-| Select, Combobox, Autocomplete  | `isOpen`        | `trigger`, `typing`, `focus`, `escape`, `outside`, `blur`, `option`, `reset`, `action`        |
-| Popover, Dialog                 | `isOpen`        | `trigger`, `escape`, `outside`, `blur`, `scroll`, `close`, `parent`, `browser`, `action`      |
-| Tooltip                         | `isOpen`        | `hover`, `focus`, `trigger`, `escape`, `action`                                               |
-| Field                           | `value`         | `input`, `action`                                                                             |
+| Component                       | Value           | Reasons                                                                                                               |
+| ------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Checkbox, Switch, CheckboxGroup | selected, value | `press`, `reset`                                                                                                      |
+| ToggleButton                    | `isSelected`    | `press`                                                                                                               |
+| RadioGroup                      | `value`         | `press`, `navigation` (arrow keys), `reset`                                                                           |
+| TextInput, TextField            | `value`         | `input`, `reset`                                                                                                      |
+| NumberField                     | `value`         | `step`, `commit` (typed text on blur, Enter or paste), `reset`                                                        |
+| Listbox                         | `value`         | `option`, `navigation` (Shift+arrows, Ctrl+A)                                                                         |
+| Select                          | `value`         | `option`, `navigation` (arrows and typing on the closed trigger), `input` (autofill), `reset`                         |
+| Select                          | `isOpen`        | `trigger`, `option`, `escape`, `outside`, `blur`, `scroll`, `parent`, `browser`, `action`                             |
+| Combobox                        | `value`         | `option`, `blur`, `reset`                                                                                             |
+| Combobox                        | `inputValue`    | `input`, `option`, `clear`, `blur`, `reset`, `action` (a value set in code writes its text)                           |
+| Combobox                        | `isOpen`        | `trigger`, `typing`, `focus`, `option`, `escape`, `outside`, `blur`, `scroll`, `parent`, `browser`, `reset`, `action` |
+| Autocomplete                    | `value`         | `option`                                                                                                              |
+| Autocomplete                    | `inputValue`    | `input`, `clear`, `reset`                                                                                             |
+| Popover                         | `isOpen`        | `trigger`, `escape`, `outside`, `blur`, `scroll`, `close`, `parent`, `browser`, `action`                              |
+| Dialog                          | `isOpen`        | `trigger`, `escape`, `outside`, `close` (a `method="dialog"` submit too), `browser`, `action`                         |
+| Tooltip                         | `isOpen`        | `hover`, `focus`, `trigger`, `escape`, `action`                                                                       |
+| Field                           | `value`         | `input`, `action`                                                                                                     |
+
+A change an agent makes has the source `agent` and the reason `action`: `clear` when it clears a value, and `step` for a number field's steppers.
 
 ## Runtime changes
 

@@ -58,8 +58,8 @@ in `packages/core/src/`.
   test project.
 
 `@uniaria/core` publishes the runtime as `.`, `dom/` as `./dom`,
-`collections/` as `./collections`, the virtualizer as `./virtual` and each
-component as its own subpath (`./button`).
+`collections/` as `./collections`, the virtualizer as `./virtual`, the agent
+bridge as `./agent` and each component as its own subpath (`./button`).
 
 ## The runtime
 
@@ -76,8 +76,10 @@ Each component is one `defineBehavior()` call in
 | `props`                      | The schema: `prop(default, options?)` for plain values, `bindable(default, { event? })` for stateful ones.                                    |
 | `events`                     | `event<Detail>()` for each event the component reports.                                                                                       |
 | `setup(ctx)`                 | Runs once per instance. Creates state, interactions, watchers and effects, and returns the actions and readers consumers see as `api`.        |
+| `actions`                    | The members of `api` consumers may call, each in a batch: `instance.actions`, the React and Vue handles' `actions`, methods on the element.   |
 | `expose(view)`               | The public state that selectors read. It is public API, and the spec documents it.                                                            |
 | `connect(view)`              | A pure function of the current state that returns the props of every part. It runs after every flush, so it stays cheap.                      |
+| `agent`                      | What the agent bridge lists and runs: the kind, the state under UI SDK's names, the actions and the items. See below.                         |
 | `owner`, `links`, `provides` | How the component finds other instances. See [Owners and links](#owners-and-links).                                                           |
 | `itemParts`, `connectItem`   | Parts repeated per collection item. See [Collections and item parts](#collections-and-item-parts).                                            |
 
@@ -99,6 +101,22 @@ attributes and properties, and the events. The adapters derive every name from i
 `defineBehavior()` throws when the name isn't kebab-case, when two props or
 events would produce the same React prop, and when item parts come without
 `connectItem()`.
+
+Only the overlays, Autocomplete, Form and Field have `actions`: `open` and
+`close` on Dialog, Popover, Tooltip, Select and Combobox; `open`, `close`
+and `showAll` on Autocomplete; Form's `submit`, `reset`, `validate`,
+`setValue` and the rest; and Field's `setValue` for a custom control. An
+action is public API.
+
+The `agent` field comes after `connect()`: TypeScript types its callbacks
+from what `setup()` and `expose()` return only once it has read them. Every
+agent action runs through the same `api` function a person's input calls,
+so work a part handler does inline moves into one (Checkbox's `select()`).
+Nothing reads the field unless the page imports `@uniaria/core/agent`, and
+the bridge lists every started instance with an element from the page
+registry the binder keeps (`dom/registry.ts`). See
+[Agent surface](../api/core.md#agent-surface) and the
+[agent bridge spec](https://github.com/tenphi/uniaria/blob/main/packages/core/src/agent/spec.md).
 
 A sketch of the shape, without the interactions a real component uses
 (`createPress`, `createFocus` and the rest of `dom/`):
@@ -182,8 +200,8 @@ with the DOM anyway.
 ### Bindables
 
 A bindable is a value that is controlled when the consumer passes it and
-uncontrolled otherwise. `setup()` sees it as `get()`, `set(value)`,
-`isControlled()` and `reset(options?)`.
+uncontrolled otherwise. `setup()` sees it as `get()`, `set(value, change?)`,
+`isControlled()`, `reset(options?)`, `getDefault()` and `bind(source)`.
 
 - **Uncontrolled:** `set()` commits the value, notifies and calls the change
   callback. `default<Name>` seeds the value until the first uncontrolled
@@ -200,6 +218,32 @@ uncontrolled otherwise. `setup()` sees it as `get()`, `set(value)`,
   ([Composition](#composition)). Never put back a value captured at mount
   on an uncontrolled bindable: a custom element's default often arrives
   after it connects.
+- **Bound:** `bind(() => source | null)` reads and writes the value through
+  the source the function returns, read on every access. While there is
+  one, the value is controlled, `set()` writes the source and then calls the
+  change callback, and `reset()` does nothing. Field binds a field's value
+  to its form this way.
+- **Change details.** Every change callback gets a second argument, the
+  change's details: its `reason`, its `source` (`keyboard`, `mouse`,
+  `virtual`, `programmatic`, `agent`, …), the DOM `event` behind it and
+  `cancel()`
+  ([change details spec](https://github.com/tenphi/uniaria/blob/main/packages/core/src/components/change-details.md)).
+  A definition passes `changeOf(reason, event)` from `dom/` to
+  `set(value, change)`, which works out the source from the event. Without
+  it, the reason is `action` and the source `programmatic`.
+- **`set()` returns whether the value took:** `false` when the consumer
+  cancelled it, or when it is controlled and only requested. Where the
+  browser changed an element first (a checkbox's `checked`), the definition
+  puts it back when the value didn't take, as for a refused controlled
+  change.
+- **A composed definition's details pass on.** The composing definition's
+  callback gets the composed one's details and passes them to its own
+  `set(value, details)`, so its consumer sees the same reason, event and
+  source, and cancelling the outer change cancels the inner one.
+- **Public actions report `action`.** They stay parameterless.
+  `withChangeSource(source, run)` makes every change `run` sets off, nested
+  ones included, report `source`: the agent bridge runs each step with
+  `agent`.
 - The runtime reads props only through getters and never keeps a copy.
 
 ### `setProps()` and `sync()`
@@ -370,8 +414,22 @@ state object, so it stays stable between changes. It skips the notification
 from the post-commit `sync()` when it already rendered the value that
 notification brings, since React records the rendered snapshot only in a
 passive effect and would otherwise render every prop change twice. Never
-subscribe a component to the whole store. The package holds no
-component-specific code; any per-component sugar may only wrap these hooks.
+subscribe a component to the whole store.
+
+The package holds no component-specific behavior, but each component has an
+entry of its own, `@uniaria/react/<name>`, with two named hooks.
+`use<Name>` is `useBehavior` with the component's definition, built by
+`namedHook()` in `src/named-hooks.ts` and named for React DevTools;
+`use<Name>State` is `useBehaviorState` itself, typed for the component. An
+entry is two typed constants, so it costs a few dozen bytes on top of its
+definition. The collection components' hooks take the item's type from
+`items`, so their accessors (`getKey`, `getTextValue`) know it.
+
+`mergeProps(...props)` combines part props with the consumer's own:
+handlers run from the last props to the first and stop at a prevented
+default, refs combine through a cache per pair (a new ref on each render
+would detach the part), classes join, styles merge, and `undefined`
+replaces nothing.
 
 ### Vue
 
@@ -401,7 +459,9 @@ lets fall through onto a part. `useBehaviorState` returns a `customRef` that
 reads the state when it is read and triggers only when the store's
 notification changes the value a render last read, so a prop change renders
 once. Owners go through `provide()`: every `useBehavior` provides its
-instance, and finds its owner by `inject()` during setup.
+instance, and finds its owner by `inject()` during setup. Each component
+has named composables in `@uniaria/vue/<name>` (`useButton`,
+`useButtonState`), built as React's are.
 
 ### Custom elements
 
@@ -424,7 +484,10 @@ TextInput, which only definitions compose, has a registering entry,
   present, except `"false"` on a prop that defaults to true. Properties a
   framework set before the element was defined are applied on upgrade.
 - **Events out.** Every event and change event is dispatched on the host as
-  a bubbling, non-composed `CustomEvent`, with the value in `detail`.
+  a bubbling, non-composed `CustomEvent`, with the value in `detail`. A
+  value's change event (`openchange`, `selectedchange`, `valuechange`) is
+  also cancelable and carries the change's `reason` and `source` as
+  properties; `preventDefault()` cancels the change.
 - **Lifecycle.** `connectedCallback` finds the parts, starts watching for new
   ones, answers owner requests, links to its owner, then starts the instance
   and the binder in one batch;
@@ -663,25 +726,29 @@ run in both modes.
 
 Whatever two copies of UniAria on one page must share is keyed with
 `Symbol.for('@uniaria/…')`, so duplicate installs agree. Most of it is stored
-on the window; the settings live on `globalThis`, and `@uniaria/host` is a
-static property of each element class:
+on the window; the settings, the change observers, the page registry and the
+agent bridge's memory live on `globalThis`, and `@uniaria/host` is a static
+property of each element class:
 
-| Key                                                    | Holds                                                                       | Where                            |
-| ------------------------------------------------------ | --------------------------------------------------------------------------- | -------------------------------- |
-| `@uniaria/layers/v1`                                   | The dismissable layer stack and its document listeners                      | `dom/layers.ts`                  |
-| `@uniaria/modality/v1`                                 | The input-modality tracker behind focus-visible                             | `dom/modality.ts`                |
-| `@uniaria/focus-scopes/v1`                             | The focus scopes and which one is active                                    | `dom/focus-scope.ts`             |
-| `@uniaria/hide-outside/v1`                             | What `hideOutside` hid, with reference counts                               | `dom/hide-outside.ts`            |
-| `@uniaria/scroll-lock/v1`                              | The scroll locks held                                                       | `dom/scroll-lock.ts`             |
-| `@uniaria/announcer/v1`, `@uniaria/announcer-hosts/v1` | The live announcer and the modal dialogs hosting it                         | `dom/announcer.ts`               |
-| `@uniaria/pressables/v1`                               | Every pressable element, so only the innermost one handles a press          | `dom/press.ts`                   |
-| `@uniaria/text-selection/v1`                           | Text selection turned off during touch presses                              | `dom/text-selection.ts`          |
-| `@uniaria/restoring-focus/v1`                          | The element an overlay is giving focus back to                              | `dom/restore-focus.ts`           |
-| `@uniaria/anchors/v1`                                  | A counter for unique anchor names in CSS mode                               | `dom/position.ts`                |
-| `@uniaria/settings/v1`                                 | The page-wide settings from `configure()`                                   | `dom/settings.ts`                |
-| `@uniaria/fallbacks/v1`                                | The development switch that forces a fallback: `{ popover: false }`         | `dom/support.ts`                 |
-| `@uniaria/tooltips/v1`                                 | The open tooltip and the warm-up timing                                     | `components/tooltip/registry.ts` |
-| `@uniaria/host`                                        | Marks UniAria element classes, so hosts around them leave their parts alone | `dom/parts.ts`                   |
+| Key                                                    | Holds                                                                              | Where                            |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------- | -------------------------------- |
+| `@uniaria/layers/v1`                                   | The dismissable layer stack and its document listeners                             | `dom/layers.ts`                  |
+| `@uniaria/modality/v1`                                 | The input-modality tracker behind focus-visible                                    | `dom/modality.ts`                |
+| `@uniaria/focus-scopes/v1`                             | The focus scopes and which one is active                                           | `dom/focus-scope.ts`             |
+| `@uniaria/hide-outside/v1`                             | What `hideOutside` hid, with reference counts                                      | `dom/hide-outside.ts`            |
+| `@uniaria/scroll-lock/v1`                              | The scroll locks held                                                              | `dom/scroll-lock.ts`             |
+| `@uniaria/announcer/v1`, `@uniaria/announcer-hosts/v1` | The live announcer and the modal dialogs hosting it                                | `dom/announcer.ts`               |
+| `@uniaria/pressables/v1`                               | Every pressable element, so only the innermost one handles a press                 | `dom/press.ts`                   |
+| `@uniaria/text-selection/v1`                           | Text selection turned off during touch presses                                     | `dom/text-selection.ts`          |
+| `@uniaria/restoring-focus/v1`                          | The element an overlay is giving focus back to                                     | `dom/restore-focus.ts`           |
+| `@uniaria/anchors/v1`                                  | A counter for unique anchor names in CSS mode                                      | `dom/position.ts`                |
+| `@uniaria/settings/v1`                                 | The page-wide settings from `configure()`                                          | `dom/settings.ts`                |
+| `@uniaria/fallbacks/v1`                                | The development switch that forces a fallback: `{ popover: false }`                | `dom/support.ts`                 |
+| `@uniaria/tooltips/v1`                                 | The open tooltip and the warm-up timing                                            | `components/tooltip/registry.ts` |
+| `@uniaria/changes/v1`                                  | Who observes every committed change, for the agent bridge's `subscribe()`          | `runtime/observe.ts`             |
+| `@uniaria/agents/v1`                                   | The page registry: every started instance with an element, which the bridge lists  | `dom/registry.ts`                |
+| `@uniaria/agent-memory/v1`                             | What the agent bridge remembers: each instance's ref, and the components that left | `agent/entries.ts`               |
+| `@uniaria/host`                                        | Marks UniAria element classes, so hosts around them leave their parts alone        | `dom/parts.ts`                   |
 
 Two of them patch the platform. The modality tracker wraps
 `HTMLElement.prototype.focus` once per window, as React Aria does, and the
@@ -702,9 +769,10 @@ any framework around it see plain DOM.
   consumer's tree: the live announcer, which an open modal dialog hosts
   because the page outside it is inert.
 - **Element-owned parts** are the exception the definition declares: the
-  consumer leaves them empty and UniAria writes their content, in both
-  adapters. Select's displayed value and the `<option>`s of its hidden
-  `<select>` are the two.
+  consumer leaves them empty and UniAria writes their content, in every
+  adapter. There are four: Select's displayed value (its text), the
+  `<option>`s of its hidden `<select>`, Tooltip's `text` (the text it shows)
+  and Field's `errorText` (the first error a form found).
 - **Attribute ownership is per part.** UniAria owns ARIA state, `data-state`
   and the other state attributes, and the part markers: `data-uni`,
   `data-uni-part` and `data-element`. The consumer owns content, `class` and

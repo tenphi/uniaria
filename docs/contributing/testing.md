@@ -134,9 +134,18 @@ runs it against a plain-DOM fixture adapter in every browser.
 
 A scenario declares the roadmap phase whose features it needs
 (`{ phase: 2 }`; 1 by default). An adapter's run declares the phase it has
-reached, `runConformance(adapter, suites, { phase: 5 })`, and later scenarios
+reached, `runConformance(adapter, suites, { phase: 7 })`, and later scenarios
 are reported as skipped, not failed. Raise the phase in the adapter's
 `conformance.browser.test.ts` as the roadmap advances.
+
+### The agent bridge
+
+`conformance/src/agent/` holds a suite per component for the agent bridge,
+in phase 7. Each one mounts the component and checks that `snapshot()`
+lists it with UI SDK's kind, its label, its state and its actions, and that
+`act()` changes it through its own change path: its change event fires as
+for a person, and an uncontrolled value renders nothing. The suites import
+the bridge, `@uniaria/core/agent`, as an app does.
 
 ### Every adapter
 
@@ -207,6 +216,20 @@ every push to `main` and every pull request.
 The spec's "Expected spoken output" section is where these checks come
 from.
 
+## WAI-ARIA patterns
+
+`checkPattern(root, pattern)` from `@uniaria/testing/browser` checks a
+rendered widget against its WAI-ARIA Authoring Practices pattern, named as
+the APG names it (`'listbox'`, `'combobox'`, `'dialog'`, …), the way a
+keyboard and screen-reader user meets it: roles, states and references
+first, then the pattern's keys, pressed with real input from the focused
+element. It collects every problem and throws them in one error.
+
+It is adapted from UI SDK's, in `packages/testing/src/pattern/`, where its
+own tests use hand-written widgets.
+`packages/elements/src/check-pattern.browser.test.ts` checks UniAria's
+elements, in the markup their documentation shows.
+
 ## Screenshots
 
 `packages/styles/src/screenshots.browser.test.ts` compares each component
@@ -233,8 +256,9 @@ match. When you remove a gallery, delete its references by hand.
 screen reader: VoiceOver on macOS and NVDA on Windows, both with headed
 Chromium, driven through `@guidepup/guidepup`. A scenario opts in with
 `needs: ['screenReader']`; those scenarios run only in this workflow, and
-only they run there. Each adapter has a `conformance.screen-reader.test.ts`
-that runs them with `{ phase: 5, screenReader: true }`.
+only they run there. React and the elements each have a
+`conformance.screen-reader.test.ts` that runs them with
+`{ phase: 7, screenReader: true }`.
 
 - **When.** Nightly at 03:00 UTC, and on demand from the Actions tab or with
   `gh workflow run screen-readers.yml`. A night with no new commit on `main`
@@ -262,3 +286,24 @@ that runs them with `{ phase: 5, screenReader: true }`.
 privacy and screen-reader settings, and a run takes over the machine's
 screen reader and keyboard. Check a change with a manual run of the workflow
 instead.
+
+## The agent harness
+
+`pnpm check:harness` keeps what `@uniaria/core` ships to coding agents in
+step with the code (see [Agent harness](./index.md#agent-harness)). It
+writes the docs, then `packages/core/scripts/check-skill.mjs` checks the
+`uniaria-build` skill: every `@uniaria/*` import in its examples is an
+entry that exports those names, every docs page it points to exists, every
+component in its table has a definition, an element and a named hook,
+every pattern it lists is one `checkPattern` takes, and every state
+attribute it lists is one a component writes. Last, `harnesspm check`
+validates the harness. CI runs it in the `checks` job.
+
+`apps/agent-eval` measures whether the skill works. A Claude Code agent
+builds a few interfaces in an empty folder, with only the skill and the
+docs, and browser tests judge what it wrote: its behavior, `checkPattern`
+and the agent bridge. It needs the Claude Code CLI, signed in, and each
+task costs a model run, so CI doesn't run it: run it when you change the
+skill. Its
+[README](https://github.com/tenphi/uniaria/blob/main/apps/agent-eval/README.md)
+has the commands and the results of each skill change.

@@ -421,11 +421,11 @@ definition it needs, so providing one that nothing inside asks for changes
 nothing.
 
 **Links** go through a prop named after the link: a component that takes a
-tooltip gets the tooltip's instance as `tooltip`:
+tooltip gets the tooltip's handle, or its instance, as `tooltip`:
 
 ```ts
-const hint = useBehavior(tooltip);
-const save = useBehavior(button, { tooltip: hint.instance });
+const hint = useTooltip();
+const save = useButton({ tooltip: hint });
 ```
 
 Vue components also answer lookups from the DOM: a custom element inside a

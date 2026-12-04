@@ -30,4 +30,4 @@ Sonnet through Claude Code, one run per task. The judge typechecks what the agen
 | 2026-12-03 | First version                        | 3/3           | 3/3, 2 type errors | 4/4           | $0.677 |
 | 2026-12-04 | "Annotate the item in the accessors" | 3/3, types ok | 3/3, types ok      | 4/4, types ok | $0.728 |
 
-The type errors were `getKey: (item) => item.id` with `item` as `never`: the collection accessors don't infer the item from `items` (#103).
+The type errors on 2026-12-03 were `getKey: (item) => item.id` with `item` as `never`: the collection accessors didn't infer the item from `items` (#103). Since #104 the collection components' named hooks (`useSelect`, `useCombobox`, `useListbox`, `useAutocomplete`) take the item's type from `items`.

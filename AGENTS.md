@@ -714,8 +714,10 @@ One component per task, small commits, in this order:
    `tsdown.config.ts` entry, `package.json` `exports`, and
    `src/ssr-safety.test.ts`.
 4. **Adapters and docs.** Element registering entry (TextInput has none),
-   React or Vue sugar only if needed, and the component's page in
-   `docs/components/` with a live demo (see Documentation).
+   a named-hook entry in React and in Vue (`@uniaria/react/<name>`,
+   `@uniaria/vue/<name>`), registered as their `AGENTS.md` says, and the
+   component's page in `docs/components/` with a live demo (see
+   Documentation).
 
 Naming: folder and subpath in kebab-case (`checkbox-group`,
 `@uniaria/core/checkbox-group`); definition export in camelCase
@@ -962,12 +964,10 @@ readable overview of this file for people; this file stays the binding one.
   `scripts` prop inlines `/demo/<page>.js` into the sandboxed frame.
   `apps/docs/demo/<page>.ts` imports the elements a page's demos register;
   `apps/docs/scripts/build-demo.mjs` bundles each from the workspace sources
-  into `apps/docs/public/demo/` (gitignored) before `dev` and `build`. A
-  demo of a component with default styles (Button and Checkbox so far)
-  imports `uniaria-styles:<name>,…`, which the script builds with
-  `@uniaria/styles`' `buildCss()`, and its CSS holds only the page's layout.
-  The others' CSS uses system colors and the state attributes until theirs
-  land.
+  into `apps/docs/public/demo/` (gitignored) before `dev` and `build`. Each
+  component's demo imports its default styles, `uniaria-styles:<name>,…`,
+  which the script builds with `@uniaria/styles`' `buildCss()`, so its CSS
+  holds only the page's layout.
 - **The site's own styling** is Tasty only: Cookbook's build rejects any other
   CSS. `eslint.config.js` lints `apps/docs` with the Tasty plugin's strict
   rules, against the tokens, states and presets `apps/docs/tasty.config.ts`

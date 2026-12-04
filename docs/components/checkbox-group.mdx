@@ -294,9 +294,15 @@ form](./form.mdx#field-props-for-the-form).
 | `valuechange` | `onValueChange` | `readonly string[]` | A checkbox in the group was toggled, or a form reset asks for the default. A newly selected value goes last. |
 | `focuschange` | `onFocusChange` | `boolean`           | Focus entered or left the group, such as for a form that validates on blur.                                  |
 
+`onValueChange(value, details)` reports the reason `press`, `reset`, or
+`action` when an [agent](../guide/agents.md) sets it. See [Why a value
+changed](../guide/state.md#why-a-value-changed).
+
 `valuechange` never fires for a value you set. The custom element dispatches
-each event on itself, bubbling, with the value in `detail`. The checkboxes'
-own `focuschange` events bubble through the group element too, so check
+each event on itself, bubbling, with the value in `detail`; `valuechange` is
+cancelable and carries the same `reason` and `source` as properties, and
+`event.preventDefault()` cancels the change. The checkboxes' own
+`focuschange` events bubble through the group element too, so check
 `event.target` when you listen there.
 
 ## State

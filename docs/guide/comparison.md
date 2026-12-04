@@ -98,6 +98,23 @@ markup you already write. Nothing else in UniAria depends on them. Radix
 Themes and React Spectrum, by contrast, are component libraries of their
 own, built on their headless layer.
 
+## Agents and UI SDK
+
+[UI SDK](https://ui-sdk.dev), Vercel's headless component library, ships an
+agent bridge that lets an AI agent operate a page through its components.
+UniAria's [agent bridge](./agents.md), `@uniaria/core/agent`, speaks the
+same protocol: the same three tools, input, output and messages, and UI
+SDK's names for each kind of widget. An agent, a tool definition or a harness
+written for UI SDK drives a UniAria page unchanged, in React, Vue or custom
+elements.
+
+Two more pieces follow UI SDK's lead. Every change callback gets the
+change's details, `reason`, `source` and `cancel()` (see
+[Why a value changed](./state.md#why-a-value-changed)), and an agent's
+changes report the source `agent`. `checkPattern`, which checks a widget
+against its WAI-ARIA pattern, is adapted from UI SDK's (see
+[Checking a pattern](../api/testing.md#checking-a-pattern)).
+
 ## When to pick something else
 
 - **You need a component UniAria doesn't have yet**, such as a menu, tabs, a

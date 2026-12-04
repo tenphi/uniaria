@@ -35,7 +35,7 @@ Start from the pattern and decide four things:
 ```ts
 // disclosure.ts
 import { bindable, defineBehavior, prop } from '@uniaria/core';
-import { createPress } from '@uniaria/core/dom';
+import { changeOf, createPress } from '@uniaria/core/dom';
 import type { DomPartProps } from '@uniaria/core/dom';
 
 const flag = (isOn: boolean) => (isOn ? '' : undefined);
@@ -52,7 +52,8 @@ export const disclosure = defineBehavior({
     const press = createPress(ctx, {
       part: 'trigger',
       isDisabled,
-      onPress: () => isExpanded.set(!isExpanded.get()),
+      onPress: (event) =>
+        isExpanded.set(!isExpanded.get(), changeOf('press', event)),
     });
     return { isPressed: press.isPressed, handlers: press.handlers };
   },
@@ -112,6 +113,12 @@ What each piece does:
 - **`isExpanded.set()`** commits the change and calls `onExpandedChange`
   while uncontrolled. While controlled it only calls `onExpandedChange`, and
   the panel changes when the consumer passes the new value.
+- **`changeOf('press', event)`** says why the value changed.
+  `onExpandedChange(value, details)` gets the reason `press` and the source
+  the press event gives (`mouse`, `touch`, `pen`, `keyboard` or `virtual`),
+  and can cancel the change. A `set()` without it reports the reason
+  `action` and the source `programmatic`, as your own code's would. See
+  [Why a value changed](./state.md#why-a-value-changed).
 - **`expose()`** is the public state. Keep it small: it is API.
 - **`connect()`** returns attributes and handlers for every part, from current
   state. It runs again after every change and UniAria writes only the
@@ -220,14 +227,16 @@ returns `undefined` on a server, so the module is safe to import anywhere.
 
   const shipping = document.querySelector('acme-disclosure');
   shipping.addEventListener('expandedchange', (event) => {
-    console.log('expanded:', event.detail);
+    console.log('expanded:', event.detail, event.reason, event.source);
   });
 </script>
 ```
 
 The element finds its parts by `data-element`, a root part by `data-uni`
 and a part outside the root by `data-uni-part`, at any depth, and writes the
-same attributes React and Vue do.
+same attributes React and Vue do. Its change event carries the details as
+properties, `event.reason` and `event.source`, and `event.preventDefault()`
+cancels the change.
 The `hidden` in the markup keeps the panel shut before the script runs;
 UniAria removes it when the panel opens. Add `default-expanded` to start open,
 or set the `isExpanded` property to control it. See
@@ -371,7 +380,8 @@ TextInput has no page of its own, so here is all of it:
 | Events | `focusChange`, when the input gains or loses focus                                                                                                                                        |
 | State  | `value`, `isFocused`, `isFocusVisible`, `isHovered`, `isDisabled`, `isReadOnly`                                                                                                           |
 
-React and Vue can render it alone with `useBehavior(textInput, props)`. On
+React and Vue can render it alone with `useTextInput(props)`, from
+`@uniaria/react/text-input` or `@uniaria/vue/text-input`. On
 custom elements, a TextField that renders only its input part is the input
 on its own.
 
@@ -399,7 +409,7 @@ export const hexInput = defineBehavior({
       textInput,
       () => ({
         value: value.get(),
-        onValueChange: (next: string) => value.set(next),
+        onValueChange: (next, details) => value.set(next, details),
       }),
       { parts: { root: 'input' } },
     );
@@ -425,6 +435,9 @@ export const hexInput = defineBehavior({
 
 - `{ parts: { root: 'input' } }` renders TextInput's `root` on this
   component's `input` part.
+- `value.set(next, details)` passes TextInput's change details on, so
+  `onValueChange` reports the reason (`input`) and source of the edit, and
+  cancelling it cancels TextInput's change too.
 - Typing, IME, a controlled value that a form library echoes back late,
   hover and focus all come from TextInput. Label the input as any other,
   with a `<label for>` or an `aria-label`, or wrap it in a TextField.
@@ -476,7 +489,7 @@ export const commandList = defineBehavior({
       () => ({
         items: commands(),
         inputValue: query.get(),
-        onInputChange: (next: string) => query.set(next),
+        onInputChange: (next, details) => query.set(next, details),
         onAction: (key: string) => {
           ctx.emit('run', key);
           query.set('');
@@ -552,8 +565,8 @@ content before and after the input, and Autocomplete's own `action` and
 `inputChange` are enough for a search box that runs a command and clears;
 `commandList` is a definition for the Enter it adds.
 
-Calling `useBehavior(textInput)` and `useBehavior(listbox)` in one React or
-Vue component instead, and spreading both on the input, doesn't work:
+Calling `useTextInput()` and `useListbox()` in one React or Vue component
+instead, and spreading both on the input, doesn't work:
 
 - **The props collide.** The later spread replaces the earlier one's
   handlers and attributes, so every adapter would have to merge them by
@@ -794,5 +807,9 @@ The rest comes from the same building blocks:
 - **Overlays and lists.** Focus scopes, the layer stack, presence and
   positioning are in the [DOM layer](../api/dom.md); collections, typeahead
   and virtualization in [Collections](../api/collections.md).
+- **Agents.** An `agent` field tells the agent bridge how an AI agent sees
+  your component and changes it, through the same functions a person's
+  input calls. See [Your own components](./agents.md#your-own-components)
+  and [Agent surface](../api/core.md#agent-surface).
 - **Development warnings.** Report misuse with `warn()` from
   `@uniaria/core/dom`, which logs only in development.

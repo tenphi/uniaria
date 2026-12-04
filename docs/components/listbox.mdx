@@ -159,9 +159,9 @@ instead of copying it:
 ```tsx
 const people = useListbox({
   items: users,
-  getKey: (user: User) => user.id,
-  getTextValue: (user: User) => user.name,
-  isItemDisabled: (user: User) => !user.isActive,
+  getKey: (user) => user.id,
+  getTextValue: (user) => user.name,
+  isItemDisabled: (user) => !user.isActive,
 });
 ```
 
@@ -566,8 +566,8 @@ import type { ListboxHandle } from '@uniaria/react/listbox';
 export function UserList({ users }: { users: readonly User[] }) {
   const list = useListbox({
     items: users,
-    getKey: (user: User) => user.id,
-    getTextValue: (user: User) => user.name,
+    getKey: (user) => user.id,
+    getTextValue: (user) => user.name,
     virtualizer,
     itemSize: 32,
   });
@@ -610,8 +610,8 @@ const props = defineProps<{ users: readonly User[] }>();
 
 const list = useListbox(() => ({
   items: props.users,
-  getKey: (user: User) => user.id,
-  getTextValue: (user: User) => user.name,
+  getKey: (user) => user.id,
+  getTextValue: (user) => user.name,
   virtualizer,
   itemSize: 32,
 }));
@@ -801,8 +801,14 @@ Development builds warn when the list has no name: no `label` part, no
 | `focuschange`        | `onFocusChange`        | `boolean`                                                  | Focus entered or left the list, for validating on blur.                                                                                     |
 | `renderedkeyschange` | `onRenderedKeysChange` | `{ keys: readonly string[]; sections: readonly string[] }` | The set of options to render changed. Only virtualized lists need it.                                                                       |
 
+`onValueChange(value, details)` reports the reason `option` (a press, Enter or
+Space), `navigation` (the range keys and Ctrl+A), or `action` and `clear` when
+an [agent](../guide/agents.md) sets or clears it. See [Why a value
+changed](../guide/state.md#why-a-value-changed).
+
 The element dispatches each event on itself, bubbling, with the detail in
-`event.detail`.
+`event.detail`; `valuechange` is cancelable and carries the same `reason` and
+`source` as properties, and `event.preventDefault()` cancels the change.
 
 ## State
 

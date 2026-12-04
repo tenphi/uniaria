@@ -115,3 +115,9 @@ UniAria can't decide everything a page needs:
   already says "required".
 - **Content.** Error messages that say how to fix the problem, dialog titles,
   link text that makes sense on its own.
+- **Widgets of your own.** A component you build follows its pattern only as
+  far as you build it. Check it in a browser test with
+  [`checkPattern`](../api/testing.md#checking-a-pattern) from
+  `@uniaria/testing/browser`: it reads the roles, states, names and id
+  references, presses the pattern's keys with real input, and lists every
+  problem it finds.

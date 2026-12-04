@@ -281,12 +281,19 @@ form](./form.mdx#field-props-for-the-form).
 | `valuechange` | `onValueChange` | `string`  | The user changed the text (every `input` event, input-method composition included), or a form reset asks for the default. Never for a value you set. |
 | `focuschange` | `onFocusChange` | `boolean` | The input gained or lost focus. A good moment to validate.                                                                                           |
 
+`onValueChange(value, details)` reports the reason `input`, `reset`, or
+`action` and `clear` when an [agent](../guide/agents.md) sets or clears it.
+See [Why a value changed](../guide/state.md#why-a-value-changed).
+
 The custom element dispatches each event on itself, bubbling, with the value
-in `detail`. In React, the input's `onFocus`, `onBlur`, `onInput`,
-`onPointerEnter`, `onPointerLeave`, `onCompositionStart` and
-`onCompositionEnd` come from UniAria, and passing your own replaces them: use
-the events above instead. `onChange`, `onKeyDown` and the rest are yours. In
-Vue, a listener of your own runs beside UniAria's.
+in `detail`; `valuechange` is cancelable and carries the same `reason` and
+`source` as properties, and `event.preventDefault()` cancels the change. In
+React, the input's `onFocus`, `onBlur`, `onInput`, `onPointerEnter`,
+`onPointerLeave`, `onCompositionStart` and `onCompositionEnd` come from
+UniAria, and passing your own after the spread replaces them: use the events
+above, or add yours with [`mergeProps`](../api/react.md#mergeprops) so both
+run. `onChange`, `onKeyDown` and the rest are yours. In Vue, a listener of your own
+runs beside UniAria's.
 
 ## State
 
