@@ -1,5 +1,11 @@
 # @uniaria/core
 
+## 0.5.1
+
+### Patch Changes
+
+- [#110](https://github.com/tenphi/uniaria/pull/110) [`1319b80`](https://github.com/tenphi/uniaria/commit/1319b808325c8b5f3d9f6f382a1f165c20d39e9a) Thanks [@tenphi](https://github.com/tenphi)! - The agent bridge reports an empty Select's `placeholder`, as UI SDK's does, so an agent sees what the select asks for.
+
 ## 0.5.0
 
 ### Minor Changes
