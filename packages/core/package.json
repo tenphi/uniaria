@@ -100,6 +100,11 @@
       "types": "./dist/form/index.d.ts",
       "default": "./dist/form/index.js"
     },
+    "./tabs": {
+      "uniaria-source": "./src/components/tabs/index.ts",
+      "types": "./dist/tabs/index.d.ts",
+      "default": "./dist/tabs/index.js"
+    },
     "./radio": {
       "uniaria-source": "./src/components/radio/index.ts",
       "types": "./dist/radio/index.d.ts",

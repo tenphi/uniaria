@@ -13,6 +13,7 @@ import { radio } from '../components/radio/radio';
 import { radioGroup } from '../components/radio-group/radio-group';
 import { select } from '../components/select/select';
 import { toggleSwitch } from '../components/switch/switch';
+import { tabs } from '../components/tabs/tabs';
 import { textField } from '../components/text-field/text-field';
 import { toggleButton } from '../components/toggle-button/toggle-button';
 import { tooltip } from '../components/tooltip/tooltip';
@@ -80,6 +81,7 @@ describe('each surface declares the protocol the spec lists', () => {
     [dialog, 'dialog', ['open'], ['setOpen']],
     [popover, 'popover', ['open'], ['setOpen']],
     [tooltip, 'tooltip', ['open'], ['setOpen']],
+    [tabs, 'tabs', ['value'], ['setValue']],
   ] as const)('%s', (definition, kind, state, actions) => {
     const {
       reported,
@@ -182,6 +184,29 @@ describe('actions run through the definition, as a person changes it', () => {
       value: 'banana',
       query: 'Banana',
     });
+  });
+
+  it('chooses a tab by key and reports the tab shown', () => {
+    const install = surface(tabs, {
+      items: [
+        { key: 'npm', textValue: 'npm' },
+        { key: 'pnpm' },
+        { key: 'yarn', isDisabled: true },
+      ],
+    });
+    expect(install.agent.reveals).toBe(true);
+    expect(install.agent.isClosed).toBe(true);
+    // Without a value, the first tab is shown; its text, else its key.
+    expect(install.reported()).toEqual({ value: 'npm' });
+    expect(install.items()).toEqual([
+      { value: 'npm', label: 'npm', isDisabled: false },
+      { value: 'pnpm', label: 'pnpm', isDisabled: false },
+      { value: 'yarn', label: 'yarn', isDisabled: true },
+    ]);
+    expect(install.run('setValue', 'pnpm')).toBe(true);
+    expect(install.reported()).toEqual({ value: 'pnpm' });
+    expect(install.run('setValue', 'yarn')).toBe(false);
+    expect(install.reported()).toEqual({ value: 'pnpm' });
   });
 
   it('sets the value of a radio group and a checkbox group', () => {
