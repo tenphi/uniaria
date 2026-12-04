@@ -3,9 +3,17 @@
  * it has reached.
  */
 
-import { suites } from '@uniaria/conformance';
+import { suites, tabsConformance } from '@uniaria/conformance';
 import { runConformance } from '@uniaria/testing/browser';
 
 import { vueAdapter } from './conformance-adapter';
 
-runConformance(vueAdapter, suites, { phase: 7 });
+// Tabs (phase 9) runs ahead of the inline popover (phase 8), which isn't
+// built yet: the other suites stay at phase 7 until it is, and then this is
+// one run at phase 9.
+runConformance(
+  vueAdapter,
+  suites.filter((suite) => suite !== tabsConformance),
+  { phase: 7 },
+);
+runConformance(vueAdapter, [tabsConformance], { phase: 9 });

@@ -18,6 +18,7 @@ import { popover } from '@uniaria/core/popover';
 import { radio } from '@uniaria/core/radio';
 import { radioGroup } from '@uniaria/core/radio-group';
 import { toggleSwitch } from '@uniaria/core/switch';
+import { tabs } from '@uniaria/core/tabs';
 import { field } from '@uniaria/core/field';
 import { listbox } from '@uniaria/core/listbox';
 import { numberField } from '@uniaria/core/number-field';
@@ -64,6 +65,7 @@ const definitions: Readonly<Record<string, AnyDefinition>> = {
   autocomplete,
   combobox,
   form,
+  tabs,
 };
 
 /** Form values a consumer would pass as defaults in React. */

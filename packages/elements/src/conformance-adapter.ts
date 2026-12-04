@@ -34,6 +34,7 @@ import './select';
 import './autocomplete';
 import './combobox';
 import './form';
+import './tabs';
 import type { UniElement } from './define-element';
 
 /**
