@@ -1,0 +1,97 @@
+<div class="demo">
+  <form id="settings" class="card" aria-labelledby="settings-title">
+    <h2 id="settings-title">Project settings</h2>
+    <uni-tabs default-value="general">
+      <div data-uni="tabs">
+        <div data-element="List" aria-label="Settings">
+          <button data-element="Tab" data-key="general">General</button>
+          <button data-element="Tab" data-key="notifications">
+            Notifications
+          </button>
+        </div>
+        <div data-element="Panel" data-key="general">
+          <uni-text-field>
+            <div data-uni="text-field">
+              <label data-element="Label">Project name</label>
+              <div data-element="Wrapper">
+                <input data-element="Input" name="name" value="Atlas" />
+              </div>
+            </div>
+          </uni-text-field>
+          <div class="pair">
+            <uni-select id="region">
+              <div data-uni="select">
+                <span data-element="Label">Region</span>
+                <button data-element="Trigger">
+                  <span data-element="Value"></span>
+                </button>
+                <div data-element="Popover">
+                  <div data-element="List">
+                    <div data-element="Option" data-key="fra">Frankfurt</div>
+                    <div data-element="Option" data-key="iad">Virginia</div>
+                    <div data-element="Option" data-key="nrt">Tokyo</div>
+                    <div data-element="Option" data-key="gru">São Paulo</div>
+                  </div>
+                </div>
+                <select data-element="HiddenSelect" name="region"></select>
+              </div>
+            </uni-select>
+            <uni-number-field min-value="1" max-value="50" default-value="5">
+              <div data-uni="number-field">
+                <label data-element="Label">Seats</label>
+                <div data-element="Wrapper">
+                  <button data-element="Decrement">−</button>
+                  <input data-element="Input" />
+                  <button data-element="Increment">+</button>
+                </div>
+                <input type="hidden" data-element="HiddenInput" name="seats" />
+              </div>
+            </uni-number-field>
+          </div>
+        </div>
+        <div data-element="Panel" data-key="notifications">
+          <uni-switch>
+            <label data-uni="switch">
+              <span data-element="Label">Weekly digest</span>
+              <input data-element="Input" type="checkbox" name="digest" />
+              <span data-element="Indicator">
+                <span data-element="Thumb"></span>
+              </span>
+            </label>
+          </uni-switch>
+          <uni-switch>
+            <label data-uni="switch">
+              <span data-element="Label">Mentions</span>
+              <input
+                data-element="Input"
+                type="checkbox"
+                name="mentions"
+                checked
+              />
+              <span data-element="Indicator">
+                <span data-element="Thumb"></span>
+              </span>
+            </label>
+          </uni-switch>
+        </div>
+      </div>
+    </uni-tabs>
+    <div class="actions">
+      <uni-button type="submit">
+        <button data-uni="button" data-variant="primary">Save</button>
+      </uni-button>
+      <output id="saved" class="soft">Not saved yet.</output>
+    </div>
+  </form>
+
+  <section class="card agent" aria-labelledby="agent-title">
+    <div class="head">
+      <h2 id="agent-title">An agent's task</h2>
+      <uni-button>
+        <button data-uni="button" id="run">Run it</button>
+      </uni-button>
+    </div>
+    <pre><code id="steps"></code></pre>
+    <ol id="log" class="log" aria-live="polite"></ol>
+  </section>
+</div>

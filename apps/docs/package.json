@@ -19,6 +19,7 @@
     "astro": "^7.3.2"
   },
   "devDependencies": {
+    "@uniaria/core": "workspace:*",
     "@uniaria/elements": "workspace:*",
     "@uniaria/styles": "workspace:*",
     "typescript": "^6.0.3",

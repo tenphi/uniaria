@@ -70,8 +70,4 @@ Read the root [AGENTS.md](../../AGENTS.md) first, then this package's
 - Docs: ../../.harnesspm/docs/tasty/llms.txt (tasty:docs)
 - Tool: `tasty:styles` — Print the CSS a Tasty styles object produces and report rendering warnings, including unknown token references when the --setup config defines tokens (tasty:scripts/styles)
 
-## @uniaria/core (this project)
-
-- Always-on rule: UniAria components — Using a component, Writing your own. Read it with `help @uniaria/core` (uniaria:rules/usage)
-
 <!-- END:harnesspm -->

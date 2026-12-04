@@ -124,5 +124,19 @@ export default defineDocsConfig({
       },
     ],
   },
-  theme: { brand: { from: 'okhsl(200 75% 45%)' } },
+  theme: {
+    brand: { from: 'okhsl(200 75% 45%)' },
+    // The home page's title is three short lines, the longest "Zero
+    // re-renders." (16ch): a little smaller than Cookbook's, it fits its
+    // column at every width without breaking a line.
+    presets: { 'hero-title': { fontSize: 'clamp(2.25rem, 6.5vw, 4.5rem)' } },
+    styles: {
+      Hero: {
+        Title: { inlineSize: 'max 18ch' },
+        // A card of code (`HomeHeroStyles`): it comes after the text on
+        // narrow screens too, and is a little wider.
+        Visual: { order: '2', inlineSize: 'min(100%, 24rem)', color: '#text' },
+      },
+    },
+  },
 });

@@ -1,14 +1,30 @@
 ---
 title: UniAria
-description: Accessible component behavior written once, for React, Vue, custom elements and any framework.
+description: Headless, accessible components written once for React, Vue and plain HTML. Interaction state goes straight to the DOM, and AI agents can operate every component in one call.
 template: splash
 seo:
-  title: UniAria — accessible component behavior, written once
+  title: UniAria — accessible components, written once, zero re-renders
 hero:
-  title: Accessible behavior, written once
-  tagline: UniAria is a headless component library. Each component's keyboard handling, focus management, ARIA and state are written once in plain TypeScript and used from React, from Vue, as custom elements, or from any framework. Your design system keeps the look, or starts from the optional default styles.
+  title: Accessible UI.<br>Written once.<br>Zero re-renders.
+  tagline: The headless behavior layer under your design system. Keyboard, focus, ARIA and state for React, Vue and plain HTML, from one definition. Interaction goes straight to the DOM, and an AI agent operates any component in one call.
   image:
-    html: '<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="currentColor"/><circle cx="32" cy="32" r="9" fill="#fff"/><circle cx="32" cy="12.5" r="4.5" fill="#fff" opacity=".85"/><circle cx="49" cy="42" r="4.5" fill="#fff" opacity=".85"/><circle cx="15" cy="42" r="4.5" fill="#fff" opacity=".85"/><path d="M32 17v6M45 39.5l-5.2-3M19 39.5l5.2-3" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".85"/></svg>'
+    html: |
+      <figure data-element="HeroDom">
+        <div data-element="Bar"><span>A select, open</span><span data-element="Renders">0 re-renders</span></div>
+        <code data-element="Code">
+          <span data-element="Line">  &lt;<span data-element="Tag">button</span> <span data-element="Attr">data-element</span>=<span data-element="Value">"Trigger"</span></span>
+          <span data-element="Add">+   role="combobox"</span>
+          <span data-element="Add">+   aria-haspopup="listbox"</span>
+          <span data-element="Add">+   aria-expanded="true"</span>
+          <span data-element="Add">+   aria-controls="region-list"</span>
+          <span data-element="Add">+   data-open</span>
+          <span data-element="Add">+   data-focus-visible</span>
+          <span data-element="Line">  &gt;</span>
+          <span data-element="Line">    Tokyo</span>
+          <span data-element="Line">  &lt;/<span data-element="Tag">button</span>&gt;</span>
+        </code>
+        <figcaption data-element="Caption">You write the markup. UniAria writes the + lines and keeps them current, without rendering your component.</figcaption>
+      </figure>
   actions:
     - text: Get started
       link: /guide/getting-started/
@@ -16,135 +32,448 @@ hero:
     - text: Browse components
       link: /components/
       variant: secondary
+    - text: For AI agents
+      link: /guide/agents/
+      variant: minimal
 sidebar:
   label: Overview
   order: 1
 ---
 
-import { Callout, Card } from '@tenphi/cookbook/components';
+import {
+  Callout,
+  Card,
+  CardGrid,
+  Preview,
+  Tab,
+  Tabs,
+} from '@tenphi/cookbook/components';
 
-<Callout kind="caution" title="Pre-release">
-  UniAria is at 0.x on npm: its APIs can change in any 0.x version.
-</Callout>
+import {
+  HomeHeroStyles,
+  HomeStat,
+  HomeStats,
+} from '../apps/docs/components/home';
+import css from './demos/home.css?raw';
+import html from './demos/home.html?raw';
+import javascript from './demos/home.js?raw';
 
-## Why UniAria
+<HomeHeroStyles />
 
-- **One implementation for every framework.** A component's behavior is one
-  definition: its parts, props and events, and what it does with them. Generic adapters bind it to
-  [React](./api/react.md), to [Vue](./api/vue.md) and to
-  [light-DOM custom elements](./api/elements.md), which work in any framework
-  or none.
-- **No re-renders for internal state.** Hover, press, focus, a highlighted
-  option, an opening popover: UniAria writes these straight to the DOM. A React
-  or Vue component renders again only for the state it
-  [selects](./guide/state.md#reading-state).
-- **Accessibility you can check.** Every component follows its
-  [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/patterns/)
-  pattern. The same conformance scenarios run in Chromium, Firefox and WebKit,
-  through every adapter, with a virtual screen reader on every push, and with
-  VoiceOver and NVDA every night. [How it's tested](./guide/accessibility.md).
-- **Native elements first.** A real `<button>`, `<input>` or `<dialog>` sits
-  under each component, and overlays open in the browser's top layer: no
-  portals, no moved nodes.
-- **Headless, with hooks for your CSS.** A component's root carries
-  `data-uni="<name>"` and its other parts `data-element`, all with state
-  attributes such as `data-pressed` and `data-focus-visible`. Style them with
-  any CSS you like, or with Tasty. [Styling](./guide/styling.md). Or start
-  from the optional [default styles](./guide/default-styles.md), written
-  against the same attributes.
-- **Ready for AI agents.** The optional agent bridge lists the components on
-  a page as data with `snapshot()` and runs a whole task in one `act()`
-  call, through the same definitions a person's input runs. It speaks
-  [UI SDK](https://ui-sdk.dev)'s agent protocol, so an agent written for UI
-  SDK drives a UniAria page unchanged. [Agents](./guide/agents.md).
+<HomeStats>
+  <HomeStat>
+    <strong data-element="Value">0</strong>
+    <span data-element="Label">re-renders</span>
 
-## What it looks like
+    while you hover, press or Tab through 1,000 React buttons. React Aria
+    renders 400 to 601 times.
 
-The same Switch, from React, from Vue and as a custom element:
+  </HomeStat>
+  <HomeStat>
+    <strong data-element="Value">1,032</strong>
+    <span data-element="Label">accessibility scenarios</span>
+
+    each run in React, Vue and custom elements, in Chromium, Firefox and WebKit,
+    on every push.
+
+  </HomeStat>
+  <HomeStat>
+    <strong data-element="Value">2</strong>
+    <span data-element="Label">tool calls</span>
+
+    for an AI agent to change a project's settings. With browser tools: 17, at
+    five times the cost.
+
+  </HomeStat>
+  <HomeStat>
+    <strong data-element="Value">18</strong>
+    <span data-element="Label">components</span>
+
+    for React, Vue and plain HTML, with optional styles in light, dark and high
+    contrast.
+
+  </HomeStat>
+</HomeStats>
+
+## Use it. Then hand it to an agent.
+
+A settings card in the [default styles](./guide/default-styles.md). Try it
+with the mouse or the keyboard: the tabs, the select and the number field
+follow their WAI-ARIA patterns, arrow keys and typeahead included.
+
+Then press **Run it**. The agent sends one `act()` call with five steps. Each
+step runs through the same code your clicks run, so validation, form values
+and change events behave as they do for you. The switch it needs sits in a
+closed tab: the agent doesn't have to know that, because the bridge opens the
+tab on its way.
+
+<Preview
+  title="A settings card, and an agent's task"
+  scripts={['/demo/home.js']}
+  html={html}
+  css={css}
+  javascript={javascript}
+/>
+
+## One definition. Every framework.
+
+A component's behavior is written once, in plain TypeScript: its keyboard,
+focus, ARIA and state. React, Vue and custom elements are thin adapters over
+that one definition, so a Select is the same Select in all three, and a fix
+lands in all three at once.
+
+<Tabs label="A select of regions">
+<Tab label="React">
 
 ```tsx
-import { useSwitch } from '@uniaria/react/switch';
+import { useSelect } from '@uniaria/react/select';
 
-function WifiSwitch() {
-  const wifi = useSwitch({
-    defaultSelected: true,
-    labelElementType: 'span',
+const regions = [
+  { id: 'fra', name: 'Frankfurt' },
+  { id: 'iad', name: 'Virginia' },
+  { id: 'nrt', name: 'Tokyo' },
+];
+
+export function RegionSelect() {
+  const region = useSelect({
+    items: regions,
+    getKey: (item) => item.id,
+    getTextValue: (item) => item.name,
   });
   return (
-    <label {...wifi.parts.root}>
-      <input {...wifi.parts.input} name="wifi" />
-      <span {...wifi.parts.indicator}>
-        <span data-element="Thumb" />
-      </span>
-      <span {...wifi.parts.label}>Wi-Fi</span>
-    </label>
+    <div {...region.parts.root}>
+      <span {...region.parts.label}>Region</span>
+      <button {...region.parts.trigger}>
+        <span {...region.parts.value} />
+      </button>
+      <div {...region.parts.popover}>
+        <div {...region.parts.list}>
+          {regions.map((item) => (
+            <div key={item.id} {...region.getItemProps('option', item.id)}>
+              {item.name}
+            </div>
+          ))}
+        </div>
+      </div>
+      <select {...region.parts.hiddenSelect} name="region" />
+    </div>
   );
 }
 ```
 
+</Tab>
+<Tab label="Vue">
+
 ```vue
 <script setup lang="ts">
-import { useSwitch } from '@uniaria/vue/switch';
+import { useSelect } from '@uniaria/vue/select';
 
-const wifi = useSwitch({
-  defaultSelected: true,
-  labelElementType: 'span',
+const regions = [
+  { id: 'fra', name: 'Frankfurt' },
+  { id: 'iad', name: 'Virginia' },
+  { id: 'nrt', name: 'Tokyo' },
+];
+
+const region = useSelect({
+  items: regions,
+  getKey: (item) => item.id,
+  getTextValue: (item) => item.name,
 });
 </script>
 
 <template>
-  <label v-bind="wifi.parts.root">
-    <input v-bind="wifi.parts.input" name="wifi" />
-    <span v-bind="wifi.parts.indicator">
-      <span data-element="Thumb" />
-    </span>
-    <span v-bind="wifi.parts.label">Wi-Fi</span>
-  </label>
+  <div v-bind="region.parts.root">
+    <span v-bind="region.parts.label">Region</span>
+    <button v-bind="region.parts.trigger">
+      <span v-bind="region.parts.value" />
+    </button>
+    <div v-bind="region.parts.popover">
+      <div v-bind="region.parts.list">
+        <div
+          v-for="item in regions"
+          :key="item.id"
+          v-bind="region.getItemProps('option', item.id)"
+        >
+          {{ item.name }}
+        </div>
+      </div>
+    </div>
+    <select v-bind="region.parts.hiddenSelect" name="region" />
+  </div>
 </template>
 ```
 
+</Tab>
+<Tab label="HTML">
+
 ```html
 <script type="module">
-  import '@uniaria/elements/switch';
+  import '@uniaria/elements/select';
 </script>
 
-<uni-switch>
-  <label data-uni="switch">
-    <input data-element="Input" type="checkbox" name="wifi" checked />
-    <span data-element="Indicator"><span data-element="Thumb"></span></span>
-    <span data-element="Label">Wi-Fi</span>
-  </label>
-</uni-switch>
+<uni-select>
+  <div data-uni="select">
+    <span data-element="Label">Region</span>
+    <button data-element="Trigger">
+      <span data-element="Value"></span>
+    </button>
+    <div data-element="Popover">
+      <div data-element="List">
+        <div data-element="Option" data-key="fra">Frankfurt</div>
+        <div data-element="Option" data-key="iad">Virginia</div>
+        <div data-element="Option" data-key="nrt">Tokyo</div>
+      </div>
+    </div>
+    <select data-element="HiddenSelect" name="region"></select>
+  </div>
+</uni-select>
 ```
 
-You write the markup and the CSS. UniAria writes `role="switch"`, the label
-and description links, `data-selected`, `data-focus-visible` and the other
-state attributes, and keeps them up to date. The custom element reads its
-starting state from your markup: the input's `checked` attribute here.
+The custom element works in any framework, or none, and reads its options
+from your markup.
+
+</Tab>
+</Tabs>
+
+You render the elements and own every class. UniAria writes the roles,
+`aria-*` attributes, ids, the keyboard and every `data-*` state, and keeps
+them current: the list opens in the browser's top layer, so nothing is
+portaled or moved, and the hidden `<select>` submits the value with your form.
+
+## State goes to the DOM, not through your renders
+
+In most libraries, hover, press, focus and a highlighted option are framework
+state, so each one renders your component again. UniAria writes them straight
+to the elements. A component renders again only for the state it reads:
+
+```tsx
+import { useSelectState } from '@uniaria/react/select';
+
+// Renders again when the selection changes, and for nothing else:
+// opening the list, moving through it, hover and focus render nothing.
+const selected = useSelectState(region, (state) => state.value[0]);
+```
+
+The difference shows in long lists, in pages with many components, and in
+design-system components whose render is expensive. A thousand buttons in
+React, against React Aria's:
+
+|                                     | React Aria | UniAria |
+| ----------------------------------- | ---------: | ------: |
+| Renders, hovering 200 buttons       |        400 |       0 |
+| Renders, clicking 100 buttons       |        598 |       0 |
+| Renders, pressing Tab 200 times     |        601 |       0 |
+| Script time, hovering 200 buttons   |    98.0 ms | 32.9 ms |
+| Script time, clicking 100 buttons   |    79.8 ms | 18.2 ms |
+| Script time, pressing Tab 200 times |    80.6 ms |  9.9 ms |
+| One button, gzip                    |    11.9 kB |  8.4 kB |
+
+Production builds in headless Chromium, medians of seven runs
+([the benchmark](https://github.com/tenphi/uniaria/blob/main/packages/react/bench/results.md)).
+A button that reads its hover state renders for it, as it should: 400 times.
+[Reading state](./guide/state.md#reading-state).
+
+## Style it from the DOM
+
+Every part carries a marker and its state as attributes, so plain CSS styles
+it, with no class names to pass and no render props. Positions come as CSS
+variables:
+
+<Tabs label="Styling a select">
+<Tab label="CSS">
+
+```css
+[data-uni='select'] [data-element='Trigger'][data-focus-visible] {
+  outline: 2px solid var(--focus);
+}
+[data-uni='select'] [data-element='Popover'] {
+  min-width: var(--anchor-width);
+  max-height: min(16rem, var(--available-height));
+}
+[data-uni='select'] [data-element='Option'][data-focused] {
+  background: var(--hover);
+}
+[data-uni='select'] [data-element='Option'][data-selected] {
+  font-weight: 600;
+}
+```
+
+</Tab>
+<Tab label="Tasty">
+
+```tsx
+import { tasty } from '@tenphi/tasty';
+
+// Spread `region.parts.root` on it: the parts are its sub-elements.
+const RegionSelectRoot = tasty({
+  styles: {
+    display: 'grid',
+    gap: '.5x',
+    Trigger: {
+      border: { '': '1bw #border', open: '1bw #accent' },
+    },
+    Option: {
+      fill: { '': '#clear', '@own(focused)': '#hover' },
+      color: { '': '#text', '@own(selected)': '#accent' },
+    },
+  },
+});
+```
+
+</Tab>
+</Tabs>
+
+Or start from [`@uniaria/styles`](./guide/default-styles.md): a complete look
+for every component, in light, dark and high contrast, written against the
+same attributes. The demo above wears it.
+
+## Ready for agents. Both kinds.
+
+### Agents that operate your page
+
+An agent driving a page through browser tools clicks and types one control at
+a time, and works out again how each widget opens, filters and chooses. The
+agent bridge gives it the components instead: `snapshot()` lists them as data,
+and `act()` runs a whole task in one call.
+
+```ts
+import { createAgent } from '@uniaria/core/agent';
+
+const agent = createAgent({
+  // Asked before every step: keep a person in charge of what matters.
+  allow: (step) => (step.confirm ? confirmWithPerson(step.confirm) : true),
+});
+
+// Hand the model the three tools, then run each call it makes.
+const tools = agent.tools;
+const result = await agent[call.name](call.input);
+```
+
+On UI SDK's agent benchmark, which asks an agent to change a project's
+settings, the same task on the same screen took:
+
+|            | Browser tools | Agent bridge |
+| ---------- | ------------: | -----------: |
+| Tool calls |            17 |            2 |
+| Text read  |         36.6k |         4.6k |
+| Time       |       22–29 s |          8 s |
+| Cost       |        $0.116 |       $0.021 |
+
+Sonnet through Claude Code, December 2026
+([the benchmark](https://github.com/tenphi/uniaria/blob/main/apps/agent-benchmark/README.md)).
+The bridge speaks [UI SDK](https://ui-sdk.dev)'s agent protocol, so an agent,
+a tool definition or a harness written for UI SDK drives a UniAria page
+unchanged. [Agents](./guide/agents.md).
+
+### Agents that write your code
+
+`@uniaria/core` ships the docs of its version and the `uniaria-build` skill to
+your coding agents, through [harnesspm](https://harnesspm.tenphi.me):
+
+```sh
+npx -y @harnesspm/cli init
+```
+
+With only that skill and those docs, an agent built a settings form, a
+searchable select and a disclosure UniAria doesn't ship. All 10 behavior
+tests passed, and the types checked
+([the evaluation](https://github.com/tenphi/uniaria/blob/main/apps/agent-eval/README.md)).
+
+## Accessibility you can check
+
+Every component follows its
+[WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/patterns/)
+pattern, on a native element wherever one exists. 1,032 conformance scenarios
+hold it there: each runs through React, Vue and the custom elements, in
+Chromium, Firefox and WebKit, with a virtual screen reader checking what is
+spoken, on every push. VoiceOver and NVDA run every night.
+
+The same checks test your own widgets, built on UniAria or not:
+
+```ts
+import { checkPattern } from '@uniaria/testing/browser';
+
+// Roles, states, names, id references, then the keyboard, the way a
+// keyboard and screen-reader user meets it. Every problem in one error.
+await checkPattern(document.querySelector('#formatting')!, 'toolbar');
+```
+
+[How UniAria is tested](./guide/accessibility.md).
+
+## Build what isn't in the box
+
+UniAria's own components are definitions like this one, composed from the
+same building blocks: a collection, roving focus, selection, press. Yours get
+what they get: every framework, server rendering, no re-renders and the agent
+bridge.
+
+```ts
+import { createListCollection } from '@uniaria/core/collections';
+import { createRovingFocus } from '@uniaria/core/dom';
+import { defineBehavior, prop } from '@uniaria/core';
+
+export const toolbar = defineBehavior({
+  name: 'toolbar',
+  parts: ['root'],
+  itemParts: ['item'],
+  props: {
+    items: prop<readonly { key: string; label: string }[]>([]),
+    label: prop<string | undefined>(undefined, { type: 'string' }),
+  },
+  setup(ctx) {
+    const collection = ctx.memo(
+      () => [ctx.props.items()] as const,
+      (items) =>
+        createListCollection(items, {
+          getKey: (tool) => tool.key,
+          getTextValue: (tool) => tool.label,
+          isDisabled: () => false,
+          getChildren: () => undefined,
+        }),
+    );
+    // One Tab stop, arrow keys between the items, Home, End, right to left.
+    const roving = createRovingFocus(ctx, {
+      collection,
+      element: (key) => ctx.itemElement('item', key) as HTMLElement | null,
+      root: () => ctx.element('root') as Element | null,
+    });
+    return { roving };
+  },
+  expose: () => ({}),
+  connect: ({ props }) => ({
+    root: { attrs: { role: 'toolbar', 'aria-label': props.label() } },
+  }),
+  connectItem: ({ api }, _part, key) => api.roving.itemProps(key),
+});
+```
+
+`useBehavior(toolbar, props)` in React or Vue, or `<uni-toolbar>` once
+`defineElement(toolbar)` registers it. [Custom components](./guide/custom-components.md).
 
 ## Components
 
-The first release covers seventeen components.
+<CardGrid>
+  <Card title="Buttons" href="/components/button/">
+    Button, which is a link too with an `href`, and ToggleButton.
+  </Card>
+  <Card title="Forms" href="/components/form/">
+    Form, Field, TextField, NumberField, Checkbox, CheckboxGroup, Switch and
+    RadioGroup.
+  </Card>
+  <Card title="Overlays" href="/components/dialog/">
+    Dialog, Popover and Tooltip, in the browser's top layer.
+  </Card>
+  <Card title="Collections" href="/components/listbox/">
+    Listbox, Select, Autocomplete, Combobox and Tabs, with typeahead and
+    optional virtualization.
+  </Card>
+</CardGrid>
 
-<Card title="Buttons" href="/components/button/">
-  Button (and links) and ToggleButton.
-</Card>
+## Start
 
-<Card title="Forms" href="/components/form/">
-  Form, Field, TextField, NumberField, Checkbox, CheckboxGroup, Switch and
-  RadioGroup.
-</Card>
-
-<Card title="Overlays" href="/components/dialog/">
-  Dialog, Popover and Tooltip, in the top layer.
-</Card>
-
-<Card title="Collections" href="/components/listbox/">
-  Listbox, Select, Autocomplete and Combobox, with typeahead and optional
-  virtualization.
-</Card>
-
-## Next
+<Callout kind="caution" title="Pre-release">
+  UniAria is at 0.x on npm: its APIs can change in any 0.x version.
+</Callout>
 
 Read the [introduction](./guide/introduction.md) for the ideas behind UniAria,
 see how it [compares with other libraries](./guide/comparison.md), or go
