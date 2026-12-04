@@ -20,6 +20,7 @@ import { radio } from '@uniaria/core/radio';
 import { radioGroup } from '@uniaria/core/radio-group';
 import { select } from '@uniaria/core/select';
 import { toggleSwitch } from '@uniaria/core/switch';
+import { tabs } from '@uniaria/core/tabs';
 import { textField } from '@uniaria/core/text-field';
 import { toggleButton } from '@uniaria/core/toggle-button';
 import { tooltip } from '@uniaria/core/tooltip';
@@ -54,6 +55,7 @@ const DEFINITIONS: Record<
   dialog,
   popover,
   tooltip,
+  tabs,
 };
 
 /** Elements of the consumer's own that the styles expect, by component. */
