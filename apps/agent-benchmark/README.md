@@ -3,7 +3,7 @@
 UI SDK's agent benchmark asks an agent to change a project's settings and counts what it took: tool calls, text read, time, tokens and cost (`references/ui-sdk/benchmarks/agent`). This app is the same settings screen built with UniAria's custom elements, so UI SDK's harness runs against it unchanged (agent bridge spec, Testing).
 
 - The fields, labels and save come from UI SDK's `settings.ts`.
-- A member's menu is a Popover of buttons. The tabs and the Email and Slack sections are small definitions of the app's own (`src/places.ts`), since UniAria has no Tabs or Accordion yet; their `agent` field says they reveal what they hold.
+- A member's menu is a Popover of buttons, and the tabs are UniAria's Tabs. The Email and Slack sections are a small definition of the app's own (`src/places.ts`), since UniAria has no Accordion yet; like Tabs', its `agent` field says it reveals what it holds.
 - With `?agent`, the page puts `createAgent()` on `window.__agent` and `agentTools` on `window.__agentTools`, as the harness expects.
 
 ## Run it
@@ -20,7 +20,7 @@ The harness finds this page on port 5410 by its `agent-benchmark` meta tag and s
 
 ## Results
 
-One run with Sonnet through Claude Code, on December 3, 2026, with the harness at UI SDK's `0bb3e62`. Every run was correct. All four rows are this screen; the harness names its rows after UI SDK's libraries.
+One run with Sonnet through Claude Code, on December 3, 2026, with the harness at UI SDK's `0bb3e62`, while the tabs were still the app's own definition. Every run was correct. All four rows are this screen; the harness names its rows after UI SDK's libraries.
 
 | Tools   | Tool calls | Text read | Time | Tokens | Cost   |
 | ------- | ---------- | --------- | ---- | ------ | ------ |
