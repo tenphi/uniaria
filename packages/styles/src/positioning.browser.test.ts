@@ -12,7 +12,7 @@ import '@uniaria/elements/select';
 import '@uniaria/elements/tooltip';
 
 import { configure } from '@uniaria/core/dom';
-import { pointer } from '@uniaria/testing/browser';
+import { emulateMedia, pointer } from '@uniaria/testing/browser';
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
 import { commands } from 'vitest/browser';
 
@@ -46,10 +46,16 @@ let removePositioning: (() => void) | undefined;
 beforeAll(async () => {
   configure({ positioning: 'css' });
   removePositioning = addStyle(await commands.uniStylesPositioningCss());
+  // These tests check where an overlay lands, not how it gets there. In
+  // WebKit, an anchor-positioned popup's opening transition can start again
+  // after `settle()` finished it, so a measurement caught it on the way
+  // (#105). Without motion nothing transitions.
+  await emulateMedia({ reducedMotion: 'reduce' });
 });
-afterAll(() => {
+afterAll(async () => {
   configure({ positioning: 'script' });
   removePositioning?.();
+  await emulateMedia({ reducedMotion: null });
 });
 afterEach(() => {
   unmount();

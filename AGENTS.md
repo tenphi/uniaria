@@ -658,10 +658,7 @@ and `vite` in `apps/docs`, and `@tenphi/eslint-plugin-tasty` at the root.
 as optional peers and development dependencies. `@uniaria/vue`'s (owner,
 2026-10-21): `vue`, a peer (`^3.5.0`) and a development dependency. The
 owner's own `@tenphi/*` packages are exempt from the 14-day release age
-(`minimumReleaseAgeExclude` in `pnpm-workspace.yaml`). `oxc-parser` 0.159.0,
-its `@oxc-parser/binding-*` packages and `@oxc-project/types`, which
-Cookbook 0.34.1's Tasty lint plugin pulls in, were a one-time owner exception
-(2026-11-24): their entries go once they are 14 days old, on 2026-11-30.
+(`minimumReleaseAgeExclude` in `pnpm-workspace.yaml`).
 
 Approved development dependencies for testing: `@guidepup/virtual-screen-reader`,
 `@guidepup/guidepup`, `@guidepup/playwright`, and `react-aria` in
@@ -940,7 +937,8 @@ it builds on, through [harnesspm](https://harnesspm.tenphi.me) (owner,
   `AGENTS.md`. Never edit a block or `harnesspm.lock.json` by hand: change
   the source and run `pnpm exec harnesspm sync`. CI runs `sync --check`.
   Whether a package's tools run (`trust` in `harnesspm.json`) is the
-  owner's decision, never an agent's.
+  owner's decision, never an agent's: the owner trusts Tasty, Glaze and the
+  Tasty lint plugin (2026-12-04).
 
 ## Documentation
 
@@ -1035,5 +1033,7 @@ These folders have harness rules of their own in their `AGENTS.md`: `apps/agent-
 ## @tenphi/eslint-plugin-tasty
 
 - Docs: .harnesspm/docs/tasty-lint/llms.txt (tasty-lint:docs)
+- Tool: `tasty-lint:check` — Lint files or folders with only the tasty/* rules, as the project's Oxlint or ESLint config sets them (else the recommended preset, or --strict), and print each problem with its rule's page (tasty-lint:scripts/check)
+- Edit files with your file tools, not shell commands such as `sed`, so the hook that checks each edit runs (tasty-lint:hooks/check-edit)
 
 <!-- END:harnesspm -->

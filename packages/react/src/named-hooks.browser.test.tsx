@@ -62,6 +62,8 @@ describe('mergeProps with part props', () => {
       />,
     ).querySelector('button')!;
     element.focus();
+    // WebKit once lost this key (#105): say whether the button had focus.
+    expect(document.activeElement).toBe(element);
     await keyboard.press('Enter');
     expect(calls).toEqual(['own', 'press']);
   });
