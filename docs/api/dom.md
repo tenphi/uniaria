@@ -521,30 +521,57 @@ describes. The items are data (a
 [list collection](./collections.md#list-collections)), rendered as item
 parts: spread `itemProps(key)` into `connectItem()`.
 
-| Option                      | Description                                                                                                                                                                                 |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `collection()`              | The items. Disabled ones are skipped, unless `isFocusableWhenDisabled()`.                                                                                                                   |
-| `element(key)`              | An item's element: `ctx.itemElement('item', key)`.                                                                                                                                          |
-| `root()`                    | The element whose reading direction the arrows follow; right to left, Left and Right swap.                                                                                                  |
-| `axis()`                    | `horizontal` (default), `vertical` or `both`.                                                                                                                                               |
-| `isWrapping()`              | Moving past an end wraps to the other.                                                                                                                                                      |
-| `initialKey()`              | Where Tab enters before any item had focus, such as a tab list's selected tab; else the first enabled item.                                                                                 |
-| `isFocusableWhenDisabled()` | Disabled items stay in the arrow order and can take focus, as the APG suggests for a toolbar or a menu. An enabled item still takes the tab stop first.                                     |
-| `move(key, event)`          | Replaces the arrows, Home and End: the item a key moves focus to, such as the row below in a grid. `null` leaves the key alone. Keys with Alt never reach it.                               |
-| `onMove(key, event)`        | After a key moved focus: a tab list selects the tab there.                                                                                                                                  |
-| `fallback(lost)`            | Where focus goes when the focused item leaves, instead of the next or the previous item (see [createFocusRecovery](#createfocusrecovery)); `null` lets it fall, `undefined` keeps the rule. |
+| Option                      | Description                                                                                                                                                                                                                      |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `collection()`              | The items. Disabled ones are skipped, unless `isFocusableWhenDisabled()`.                                                                                                                                                        |
+| `element(key)`              | An item's element: `ctx.itemElement('item', key)`.                                                                                                                                                                               |
+| `root()`                    | The element whose reading direction the arrows follow; right to left, Left and Right swap.                                                                                                                                       |
+| `axis()`                    | `horizontal` (default), `vertical` or `both`.                                                                                                                                                                                    |
+| `isWrapping()`              | Moving past an end wraps to the other.                                                                                                                                                                                           |
+| `initialKey()`              | Where Tab enters before any item had focus, such as a tab list's selected tab; else the first enabled item.                                                                                                                      |
+| `isFocusableWhenDisabled()` | Disabled items stay in the arrow order and can take focus, as the APG suggests for a toolbar or a menu. An enabled item still takes the tab stop first.                                                                          |
+| `move(key, event)`          | Replaces the arrows, Home and End: the item a key moves focus to, such as the row below in a grid. `null` leaves the key alone. Keys with Alt never reach it. A key the collection lacks yet waits for it to render (see below). |
+| `onMove(key, event)`        | After a key moved focus: a tab list selects the tab there.                                                                                                                                                                       |
+| `fallback(lost)`            | Where focus goes when the focused item leaves, instead of the next or the previous item (see [createFocusRecovery](#createfocusrecovery)); `null` lets it fall, `undefined` keeps the rule.                                      |
 
 It returns `tabStop()`, `focusedKey()`, `focus(key)`, and `itemProps(key)`:
 the item's `tabindex` and its `focusin`, `focusout` and `keydown`
 handlers. A new tab stop rewrites only the two items it changes. When the
 focused item is removed or disabled, focus moves to the next item that can
-take it, else the previous one, instead of falling to the page. Focus moves
+take it, else the previous one, instead of falling to the page. When the
+item focused last goes while focus is elsewhere, the tab stop moves to its
+neighbour the same way, rather than back to the first item. Focus moves
 without the browser's own scroll, which centers the item in Chromium, then
 scrolls the item just into view. A key an IME composition owns moves
 nothing. With `isFocusableWhenDisabled`, give disabled items `aria-disabled` rather than
 the `disabled` attribute, which takes them out of focus. See
 [Custom components](../guide/custom-components.md#a-composite-of-items) for a
 toolbar built on it.
+
+#### Items that render later
+
+An item that isn't rendered yet can still take focus: a virtualized row, or
+next month's day in a calendar. `focus(key)` on an item with no element, or
+one that can't take focus yet, remembers it: it becomes the tab stop once
+it is an item, and takes focus as soon as its element attaches. A `move`
+that names a key the collection lacks does the same and still calls
+`onMove(key, event)`, so the definition can show the page that has it.
+Focus follows only if nothing else took it meanwhile, and the wait ends
+after `PENDING_MS` (one second); an item that never rendered gives the tab
+stop back.
+
+```ts
+const roving = createRovingFocus(ctx, {
+  collection: days, // this month's days
+  element,
+  // Down from the last week names a day of next month.
+  move: (key, event) => (event.key === 'ArrowDown' ? addDays(key, 7) : null),
+  onMove: (key, event) => {
+    if (days().get(key)) return;
+    ctx.props.month.set(monthOf(key), changeOf('navigation', event));
+  },
+});
+```
 
 #### Grids and places on screen
 
@@ -605,7 +632,8 @@ createFocusRecovery(ctx, options: FocusRecoveryOptions): FocusRecovery
 Keeps focus in a composite of items when the item that has it goes: a chip
 deleted, a tab closed, an option disabled. Focus moves to the next item of
 the old order that can take it, else the previous one, else `container()`,
-without scrolling, as Listbox's does. `createRovingFocus` runs it already;
+without scrolling, as Listbox's does. When disabled items can take focus
+(`isItemFocusable`), an enabled one is preferred. `createRovingFocus` runs it already;
 use it on its own for items that move focus another way.
 
 It follows the data: after a change to `collection()` leaves the focused

@@ -4,7 +4,7 @@ import { userEvent } from 'vitest/browser';
 import { createListCollection } from '../collections';
 import { bindable, createInstance, defineBehavior, prop } from '../runtime';
 import { createBinder } from './binder';
-import { createRovingFocus } from './roving-focus';
+import { createRovingFocus, PENDING_MS } from './roving-focus';
 import type { RovingFocusOptions } from './roving-focus';
 
 interface Tool {
@@ -85,22 +85,24 @@ function render(
   document.body.append(root);
   binder.attach('root', root);
   const buttons = new Map<string, HTMLButtonElement>();
-  for (const tool of tools) {
+  /** Renders an item's element, as an adapter does. */
+  const add = (key: string) => {
     const button = document.createElement('button');
-    button.textContent = tool.key;
+    button.textContent = key;
     root.append(button);
-    binder.attachItem('item', tool.key, button);
-    buttons.set(tool.key, button);
+    binder.attachItem('item', key, button);
+    buttons.set(key, button);
     for (const type of ['focusin', 'focusout', 'keydown'] as const) {
       button.addEventListener(type, (event) => {
-        const on = instance.connectItem('item', tool.key).on as Record<
+        const on = instance.connectItem('item', key).on as Record<
           string,
           (event: Event) => void
         >;
         on[type]?.(event);
       });
     }
-  }
+  };
+  for (const tool of tools) add(tool.key);
   instance.start();
   binder.start();
   stops.push(() => {
@@ -125,7 +127,15 @@ function render(
     removeElement(key);
     setItems(items.filter((tool) => tool.key !== key));
   };
-  return { instance, buttons, tabIndexes, setItems, removeElement, remove };
+  return {
+    instance,
+    buttons,
+    tabIndexes,
+    setItems,
+    add,
+    removeElement,
+    remove,
+  };
 }
 
 describe('createRovingFocus', () => {
@@ -364,6 +374,33 @@ describe('createRovingFocus: focus recovery', () => {
     expect(document.activeElement).toBe(buttons.get('underline'));
   });
 
+  it('prefers an enabled item when disabled ones can take focus', async () => {
+    const { buttons, remove } = render({ isFocusableWhenDisabled: true });
+    buttons.get('bold')!.focus();
+    remove('bold');
+    await settle();
+    // Italic is next, but disabled.
+    expect(document.activeElement).toBe(buttons.get('underline'));
+  });
+
+  it('moves the tab stop to a neighbour when the item focused last goes', async () => {
+    const { instance, buttons, remove } = render({});
+    const outside = document.createElement('input');
+    document.body.append(outside);
+    buttons.get('underline')!.focus();
+    outside.focus();
+    remove('underline');
+    await settle();
+    expect(instance.api.roving.tabStop()).toBe('strike');
+    expect(buttons.get('strike')!.getAttribute('tabindex')).toBe('0');
+    // The last item: the previous enabled one, past the disabled one.
+    buttons.get('strike')!.focus();
+    outside.focus();
+    remove('strike');
+    expect(instance.api.roving.tabStop()).toBe('bold');
+    expect(document.activeElement).toBe(outside);
+  });
+
   it('sends focus where `fallback` says', async () => {
     const add = document.createElement('button');
     const lost: unknown[] = [];
@@ -380,5 +417,91 @@ describe('createRovingFocus: focus recovery', () => {
     await settle();
     expect(document.activeElement).toBe(add);
     expect(lost).toEqual([{ key: 'underline', index: 2 }]);
+  });
+});
+
+describe('createRovingFocus: an item that renders later', () => {
+  /** Two items a page: Down from the second names the next page's first. */
+  const pager = defineToolbar({
+    move: (key, event) =>
+      event.key === 'ArrowDown' ? ({ b: 'c', d: 'e' }[key] ?? key) : null,
+  });
+  const page = (...keys: string[]) => keys.map((key) => ({ key }));
+
+  it('focuses the item a move names once it renders', async () => {
+    const onSelectedChange = vi.fn();
+    const { buttons, setItems, add, removeElement, tabIndexes } = render(
+      { onSelectedChange },
+      page('a', 'b'),
+      'ltr',
+      pager,
+    );
+    buttons.get('b')!.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    // `onMove` hears it, so the definition can turn the page.
+    expect(onSelectedChange.mock.calls.at(-1)?.[0]).toBe('c');
+    expect(document.activeElement).toBe(buttons.get('b'));
+    // The next page renders, as a framework does after the change.
+    removeElement('a');
+    removeElement('b');
+    setItems(page('c', 'd'));
+    add('c');
+    add('d');
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(buttons.get('c')),
+    );
+    expect(tabIndexes().slice(2)).toEqual(['0', '-1']);
+  });
+
+  it('leaves focus that went elsewhere before the item rendered', async () => {
+    const { buttons, setItems, add } = render({}, page('a', 'b'), 'ltr', pager);
+    const outside = document.createElement('input');
+    document.body.append(outside);
+    buttons.get('b')!.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    outside.focus();
+    setItems(page('a', 'b', 'c'));
+    add('c');
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(document.activeElement).toBe(outside);
+  });
+
+  it('focuses an item `focus()` names once its element attaches', async () => {
+    const { instance, buttons, add, removeElement } = render(
+      {},
+      page('a', 'b', 'c'),
+      'ltr',
+    );
+    // A virtualized row: an item with no element yet.
+    removeElement('c');
+    buttons.get('a')!.focus();
+    instance.api.roving.focus('c');
+    expect(instance.api.roving.tabStop()).toBe('c');
+    expect(document.activeElement).toBe(buttons.get('a'));
+    add('c');
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(buttons.get('c')),
+    );
+  });
+
+  it('gives up after a while, and the tab stop goes back', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const { instance, buttons, add, removeElement } = render(
+        {},
+        page('a', 'b'),
+        'ltr',
+      );
+      removeElement('b');
+      buttons.get('a')!.focus();
+      instance.api.roving.focus('b');
+      expect(instance.api.roving.tabStop()).toBe('b');
+      vi.advanceTimersByTime(PENDING_MS);
+      expect(instance.api.roving.tabStop()).toBe('a');
+      add('b');
+      expect(document.activeElement).toBe(buttons.get('a'));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

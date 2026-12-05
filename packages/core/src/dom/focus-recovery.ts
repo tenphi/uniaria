@@ -3,6 +3,8 @@
  * holds focus leaves the collection (a chip deleted, a tab closed) or can no
  * longer take focus, focus moves to the next item of the old order that can,
  * else the previous one, else `container()`, instead of falling to the page.
+ * When disabled items can take focus, an enabled one is preferred, as in
+ * Cube UI Kit.
  * It is Listbox's rule; Listbox keeps its own code for it, since it also
  * moves its virtual focus and pins virtualized rows.
  *
@@ -69,18 +71,23 @@ export function createFocusRecovery(
   const target = (lost: LostFocus, keys: readonly string[]) => {
     const chosen = options.fallback?.(lost);
     if (chosen !== undefined) return chosen;
-    const elementOf = (key: string | undefined) => {
+    const list = options.collection();
+    const elementOf = (key: string | undefined, isEnabledOnly: boolean) => {
       if (key === undefined || key === lost.key || !canFocus(key)) return null;
+      if (isEnabledOnly && !list.isEnabled(key)) return null;
       const element = options.element(key);
       return element?.isConnected ? element : null;
     };
-    for (let index = lost.index + 1; index < keys.length; index++) {
-      const element = elementOf(keys[index]);
-      if (element) return element;
-    }
-    for (let index = lost.index - 1; index >= 0; index--) {
-      const element = elementOf(keys[index]);
-      if (element) return element;
+    // An enabled item first, when disabled ones can take focus too.
+    for (const isEnabledOnly of [true, false]) {
+      for (let index = lost.index + 1; index < keys.length; index++) {
+        const element = elementOf(keys[index], isEnabledOnly);
+        if (element) return element;
+      }
+      for (let index = lost.index - 1; index >= 0; index--) {
+        const element = elementOf(keys[index], isEnabledOnly);
+        if (element) return element;
+      }
     }
     return options.container?.() ?? null;
   };

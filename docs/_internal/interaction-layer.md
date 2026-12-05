@@ -126,9 +126,19 @@ a column count, and `spatialMove()` (`dom/spatial.ts`, scoring from UI SDK's
 keys, not `row:col` pairs, so a grid gets selection and recovery from the
 collection like any list. `shouldWrapRows` lets Left and Right go on to the
 next row, as a calendar's days do (React Aria's calendar moves by date).
-Not built: virtualizing a grid or a tree on roving focus, which needs the
-focused row kept rendered and a row that isn't rendered brought into view
-before focusing it; it waits for a component that virtualizes one.
+An item that isn't rendered yet is remembered and focused once its element
+attaches (UI SDK's pending move): `focus(key)` on an item with no element,
+or a `move` to a key the collection lacks, which still reaches `onMove` so
+a calendar turns the month. The attach flushes the store, so a watch hears
+it, and focus moves after the flush, once the binder wrote the `tabindex`;
+only while focus is where it was, on the body or nowhere, and for one
+second at most (UI SDK waits one task, which a virtualizer's render a frame
+later misses). The item focused last leaving while focus is elsewhere moves
+the tab stop to its neighbour (React Aria's `useListState`), and recovery
+prefers an enabled item when disabled ones take focus (Cube UI Kit). Not
+built: virtualizing a grid or a tree on roving focus, which also needs the
+focused row kept rendered and scrolled to; it waits for a component that
+virtualizes one.
 
 Panels (issue #118) are `createPresence` plus UI SDK's `bindPanel` ideas:
 `hidden="until-found"` behind detection (`supportsHiddenUntilFound`, not

@@ -18,7 +18,16 @@
  *   a grid's rows: it names the item a key moves focus to.
  * - When the focused item leaves the collection (a chip deleted) or can't
  *   take focus anymore, focus moves to the next item, else the previous one,
- *   instead of falling to the page (`createFocusRecovery`).
+ *   instead of falling to the page (`createFocusRecovery`). When the item
+ *   focused last leaves while focus is elsewhere, the tab stop moves to its
+ *   neighbour the same way, as React Aria's lists do, rather than back to
+ *   the first item.
+ * - An item `focus()` or a move names that isn't rendered yet (next month's
+ *   day, a virtualized row) is remembered: it takes the tab stop once it is
+ *   an item, and focus once its element attaches, unless focus went
+ *   somewhere else meanwhile (UI SDK's pending move). A move to a key the
+ *   collection lacks still reaches `onMove()`, so the definition can render
+ *   it. The wait ends after `PENDING_MS`.
  * - Focus moves without the browser's scroll, which centers the item in
  *   Chromium, then scrolls it just into view, as React Aria's collections
  *   do.
@@ -75,9 +84,19 @@ export interface RovingFocus {
   focusedKey(): string | null;
   /** An item's `tabindex` and handlers, for its part props. */
   itemProps(key: string): DomPartProps;
-  /** Moves focus to an item, which becomes the tab stop. */
+  /**
+   * Moves focus to an item, which becomes the tab stop. An item that isn't
+   * rendered or can't take focus yet takes it once it can.
+   */
   focus(key: string): void;
 }
+
+/**
+ * How long an item that isn't rendered yet is waited for. A framework
+ * renders a key press's update before the next task, but a virtualizer
+ * renders a row it scrolled to a frame or two later.
+ */
+export const PENDING_MS = 1000;
 
 export function createRovingFocus(
   ctx: InteractionContext & {
@@ -121,11 +140,111 @@ export function createRovingFocus(
     ...(options.fallback ? { fallback: options.fallback } : {}),
   });
 
-  const focus = (key: string) => {
-    const element = options.element(key);
-    if (!element) return;
+  /** The nearest key around `index` in `keys` that `isOk`, after it first. */
+  const nearest = (
+    keys: readonly string[],
+    index: number,
+    isOk: (key: string) => boolean,
+  ) => {
+    for (let at = index + 1; at < keys.length; at++) {
+      if (isOk(keys[at]!)) return keys[at]!;
+    }
+    for (let at = index - 1; at >= 0; at--) {
+      if (isOk(keys[at]!)) return keys[at]!;
+    }
+    return null;
+  };
+
+  // The item focused last left, or can't take focus anymore, while focus is
+  // elsewhere: the tab stop moves to its neighbour in the old order,
+  // preferring an enabled one. Recovery moves focus itself off a focused one.
+  ctx.watch(options.collection, (list, previous) => {
+    const remembered = last.get();
+    if (remembered === null || focused.get() === remembered) return;
+    if (canFocus(remembered)) return;
+    const option = previous.get(remembered);
+    if (!option) return;
+    last.set(
+      nearest(previous.keys, option.index, (key) => list.isEnabled(key)) ??
+        nearest(previous.keys, option.index, canFocus),
+    );
+  });
+
+  /** Focuses an element, and says whether it took focus. */
+  const focusOn = (element: HTMLElement) => {
     element.focus({ preventScroll: true });
+    // `:focus` holds inside a shadow root too, where the document's
+    // `activeElement` is the host.
+    if (!element.matches(':focus')) return false;
     element.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    return true;
+  };
+
+  /** The item focus moves to once it renders, and where focus was then. */
+  let pending: {
+    key: string;
+    from: Element | null;
+    timer: ReturnType<typeof setTimeout>;
+  } | null = null;
+  const stopWaiting = () => {
+    if (pending) clearTimeout(pending.timer);
+    pending = null;
+  };
+  ctx.effect(() => stopWaiting);
+
+  /** The document focus is in, from the root or an item. */
+  const documentOf = (): Document | null => {
+    const stop = tabStop();
+    const element =
+      options.root?.() ?? (stop === null ? null : options.element(stop));
+    return element?.ownerDocument ?? null;
+  };
+
+  const wait = (key: string, from: Element | null) => {
+    stopWaiting();
+    const before = last.get();
+    const waiting = {
+      key,
+      from,
+      timer: setTimeout(() => {
+        if (pending !== waiting) return;
+        pending = null;
+        // Never rendered: the tab stop goes back, so Tab still finds one.
+        if (last.get() === key && !options.element(key)) last.set(before);
+      }, PENDING_MS),
+    };
+    pending = waiting;
+    last.set(key);
+  };
+
+  // An item attaching flushes the store, so this hears the one waited for.
+  // It focuses after the flush, once the binder wrote its `tabindex`.
+  ctx.watch(
+    () => (pending === null ? null : options.element(pending.key)),
+    (element) => {
+      if (element) ctx.afterFlush(focusPending);
+    },
+  );
+
+  function focusPending() {
+    const waiting = pending;
+    if (!waiting) return;
+    const element = options.element(waiting.key);
+    if (!element?.isConnected || !canFocus(waiting.key)) return;
+    const doc = element.ownerDocument;
+    const active = doc.activeElement;
+    // The element focus left is often gone, like last month's day, which
+    // drops focus to the body.
+    const isUntouched =
+      active === null || active === doc.body || active === waiting.from;
+    if (!isUntouched || focusOn(element)) stopWaiting();
+  }
+
+  const focus = (key: string) => {
+    stopWaiting();
+    const element = options.element(key);
+    if (element && focusOn(element)) return;
+    wait(key, (element?.ownerDocument ?? documentOf())?.activeElement ?? null);
   };
 
   /** The item the arrows, Home and End move to, or `undefined` for another key. */
@@ -169,7 +288,15 @@ export function createRovingFocus(
       : arrowTarget(key, event);
     if (target === undefined || (options.move && target === null)) return;
     event.preventDefault();
-    if (target === null || target === key || !canFocus(target)) return;
+    if (target === null || target === key) return;
+    if (options.collection().get(target) === undefined) {
+      // No item yet, like next month's day: the definition renders it.
+      const doc = (event.target as Node | null)?.ownerDocument;
+      wait(target, doc?.activeElement ?? null);
+      options.onMove?.(target, event);
+      return;
+    }
+    if (!canFocus(target)) return;
     focus(target);
     options.onMove?.(target, event);
   };
