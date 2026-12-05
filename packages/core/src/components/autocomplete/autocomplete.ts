@@ -32,7 +32,11 @@ import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
 import { NO_ITEM_PARTS, button } from '../button/button';
 import { collectionItems, listValue, toKeys } from '../agent';
-import { field } from '../field/field';
+import {
+  labelControl,
+  labellingProps,
+  validityProps,
+} from '../field/labelling';
 import { listbox, optionTooltipSource } from '../listbox/listbox';
 import { renderedKeysChange, virtualProps } from '../listbox/virtual-list';
 import { textInput } from '../text-input/text-input';
@@ -192,9 +196,7 @@ export const autocomplete = defineBehavior({
     }),
     isDisabled: prop(false),
     isReadOnly: prop(false, { attribute: 'readonly' }),
-    isRequired: prop(false),
-    // Unset, a field in a form shows the form's state.
-    isInvalid: prop<boolean | undefined>(undefined, { type: 'boolean' }),
+    ...validityProps,
     shouldFocusWrap: prop(false),
     locale: prop<string | undefined>(undefined, { type: 'string' }),
     buttonLabel: prop('Show suggestions', { attribute: false }),
@@ -212,13 +214,7 @@ export const autocomplete = defineBehavior({
       attribute: false,
       idOf: 'list',
     }),
-    // The element reads the label's tag.
-    labelElementType: prop('label', {
-      attribute: false,
-      adopt: { part: 'label', tag: true },
-    }),
-    labelledBy: prop<string | undefined>(undefined, { type: 'string' }),
-    describedBy: prop<string | undefined>(undefined, { type: 'string' }),
+    ...labellingProps('label'),
     // Listbox's virtualization, forwarded to the list.
     ...virtualProps,
   },
@@ -239,20 +235,10 @@ export const autocomplete = defineBehavior({
     const inputElement = () =>
       partElement(ctx, 'input') as HTMLInputElement | null;
 
-    const labelling = ctx.use(
-      field,
-      () => ({
-        isInvalid: props.isInvalid(),
-        isRequired: props.isRequired(),
-        isDisabled: props.isDisabled(),
-        isReadOnly: props.isReadOnly(),
-        controlId: props.inputId(),
-        labelElementType: props.labelElementType(),
-        labelledBy: props.labelledBy(),
-        describedBy: props.describedBy(),
-      }),
-      { parts: { control: 'input' } },
-    );
+    const labelling = labelControl(ctx, {
+      control: 'input',
+      controlId: props.inputId,
+    });
     // Its own, or the form's of the field that binds it (Combobox). The
     // controls below take them as getters: a composed definition runs its
     // props on every prop read, and these read Field's.

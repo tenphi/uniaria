@@ -37,7 +37,11 @@ import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { NO_ITEM_PARTS, button } from '../button/button';
 import { collectionItems, listValue, toKeys } from '../agent';
 import { formFieldProps, readFormProps } from '../field/binding';
-import { field } from '../field/field';
+import {
+  labelControl,
+  labellingProps,
+  validityProps,
+} from '../field/labelling';
 import { formLink } from '../form/link';
 import type { Name } from '../form/values';
 import { listbox, optionTooltipSource } from '../listbox/listbox';
@@ -139,9 +143,7 @@ export const select = defineBehavior({
     placeholder: prop<string | undefined>(undefined, { type: 'string' }),
     isDisabled: prop(false),
     isReadOnly: prop(false, { attribute: 'readonly' }),
-    isRequired: prop(false),
-    // Unset, a field in a form shows the form's state.
-    isInvalid: prop<boolean | undefined>(undefined, { type: 'boolean' }),
+    ...validityProps,
     shouldFocusWrap: prop(false),
     positionArea: prop<PositionArea>('block-end span-inline-end'),
     positionTryFallbacks: prop('flip-block, flip-inline'),
@@ -155,13 +157,7 @@ export const select = defineBehavior({
       attribute: false,
       idOf: 'list',
     }),
-    // The element reads the label's tag.
-    labelElementType: prop('span', {
-      attribute: false,
-      adopt: { part: 'label', tag: true },
-    }),
-    labelledBy: prop<string | undefined>(undefined, { type: 'string' }),
-    describedBy: prop<string | undefined>(undefined, { type: 'string' }),
+    ...labellingProps('span'),
     // Listbox's virtualization, forwarded to the list.
     ...virtualProps,
     ...formFieldProps,
@@ -185,20 +181,10 @@ export const select = defineBehavior({
     const isMultiple = () => props.selectionMode() === 'multiple';
     const triggerElement = () => partElement(ctx, 'trigger');
 
-    const labelling = ctx.use(
-      field,
-      () => ({
-        isInvalid: props.isInvalid(),
-        isRequired: props.isRequired(),
-        isDisabled: props.isDisabled(),
-        isReadOnly: props.isReadOnly(),
-        controlId: props.triggerId(),
-        labelElementType: props.labelElementType(),
-        labelledBy: props.labelledBy(),
-        describedBy: props.describedBy(),
-      }),
-      { parts: { control: 'trigger' } },
-    );
+    const labelling = labelControl(ctx, {
+      control: 'trigger',
+      controlId: props.triggerId,
+    });
     // The field's own, or its form's. The controls below take them as
     // getters: a composed definition runs its props on every prop read, and
     // these read Field's.

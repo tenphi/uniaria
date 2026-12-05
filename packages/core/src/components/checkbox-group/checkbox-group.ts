@@ -16,7 +16,11 @@ import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { memberItems, toKeys } from '../agent';
 import { formFieldProps, readFormProps } from '../field/binding';
-import { field } from '../field/field';
+import {
+  labelControl,
+  labellingProps,
+  validityProps,
+} from '../field/labelling';
 import { formLink } from '../form/link';
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
@@ -32,16 +36,9 @@ export const checkboxGroup = defineBehavior({
     value: bindable<readonly string[]>([], { attribute: false }),
     isDisabled: prop(false),
     isReadOnly: prop(false, { attribute: 'readonly' }),
-    isRequired: prop(false),
-    // Unset, a group in a form shows the form's state.
-    isInvalid: prop<boolean | undefined>(undefined, { type: 'boolean' }),
-    // A group can't be labelled natively. The element reads the label's tag.
-    labelElementType: prop('span', {
-      attribute: false,
-      adopt: { part: 'label', tag: true },
-    }),
-    labelledBy: prop<string | undefined>(undefined, { type: 'string' }),
-    describedBy: prop<string | undefined>(undefined, { type: 'string' }),
+    ...validityProps,
+    // A group can't be labelled natively.
+    ...labellingProps('span'),
     // `name` is written to every checkbox while set; unlike RadioGroup,
     // none is generated, since checkboxes don't need a shared name.
     ...formFieldProps,
@@ -51,19 +48,7 @@ export const checkboxGroup = defineBehavior({
   },
   setup(ctx) {
     const { props } = ctx;
-    const labelling = ctx.use(
-      field,
-      () => ({
-        isInvalid: props.isInvalid(),
-        isRequired: props.isRequired(),
-        isDisabled: props.isDisabled(),
-        isReadOnly: props.isReadOnly(),
-        labelElementType: props.labelElementType(),
-        labelledBy: props.labelledBy(),
-        describedBy: props.describedBy(),
-      }),
-      { parts: { control: 'root' } },
-    );
+    const labelling = labelControl(ctx, { control: 'root' });
     const focusWithin = createFocusWithin(ctx, {
       part: 'root',
       isDisabled: labelling.api.isDisabled,

@@ -53,7 +53,7 @@ import type { DomPartProps } from '../../dom';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
 import { collectionItems, listValue, toKeys } from '../agent';
-import { field } from '../field/field';
+import { labelControl, labellingProps } from '../field/labelling';
 import type { OptionTooltipSource } from '../tooltip/link';
 import { linkOptionTooltip, optionTooltipLink } from '../tooltip/link';
 import {
@@ -222,13 +222,8 @@ export const listbox = defineBehavior({
       attribute: false,
       idOf: 'list',
     }),
-    // A listbox can't be labelled natively. The element reads the label's tag.
-    labelElementType: prop('span', {
-      attribute: false,
-      adopt: { part: 'label', tag: true },
-    }),
-    labelledBy: prop<string | undefined>(undefined, { type: 'string' }),
-    describedBy: prop<string | undefined>(undefined, { type: 'string' }),
+    // A listbox can't be labelled natively.
+    ...labellingProps('span'),
     // Virtualization (`./virtualization.md`, Props).
     ...virtualProps,
   },
@@ -239,20 +234,12 @@ export const listbox = defineBehavior({
   },
   setup(ctx) {
     const { props } = ctx;
-    const labelling = ctx.use(
-      field,
-      () => ({
-        isInvalid: props.isInvalid(),
-        isRequired: props.isRequired(),
-        isDisabled: props.isDisabled(),
-        controlId: props.listId(),
-        labelElementType: props.labelElementType(),
-        labelledBy: props.labelledBy(),
-        describedBy: props.describedBy(),
-      }),
+    const labelling = labelControl(ctx, {
+      control: 'list',
       // A list has no form value, so no error of a form's (Form spec).
-      { parts: { control: 'list', errorText: null } },
-    );
+      parts: { errorText: null },
+      controlId: props.listId,
+    });
     const focusWithin = createFocusWithin(ctx, {
       part: 'list',
       isDisabled: props.isDisabled,
