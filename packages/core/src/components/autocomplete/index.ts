@@ -13,6 +13,7 @@ export { autocomplete } from './autocomplete';
 export type {
   AutocompleteFilter,
   AutocompleteFilterContext,
+  AutocompleteFilterMode,
   AutocompletePopupTrigger,
 } from './autocomplete';
 

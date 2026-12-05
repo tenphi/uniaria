@@ -118,3 +118,121 @@ it('gives a custom filter the collator and language it filters with', async () =
   expect(contexts.at(-1)!.locale).toBe('de-DE');
   expect(contexts.at(-1)!.collator.resolvedOptions().sensitivity).toBe('base');
 });
+
+const TEXT_PARTS = `
+  <label data-element="Label">Fruit</label>
+  <input data-element="Input" />
+  <ul data-element="List">
+    <li data-element="Option" data-key="apple">
+      <span data-element="OptionText" data-key="apple">Apple</span>
+    </li>
+    <li data-element="Option" data-key="banana">
+      <span data-element="OptionText" data-key="banana">Banana</span>
+    </li>
+    <li data-element="Option" data-key="cherry">
+      <span data-element="OptionText" data-key="cherry">Cherry</span>
+    </li>
+    <li data-element="Option" data-key="date">
+      <span data-element="OptionText" data-key="date">Date</span>
+    </li>
+  </ul>`;
+
+it('filters by the start of the text with filter "startsWith"', async () => {
+  const { input, option } = start(PARTS, { filter: 'startsWith' });
+  input.focus();
+  await userEvent.keyboard('a');
+  expect(option('apple').hidden).toBe(false);
+  expect(option('banana').hidden).toBe(true);
+  expect(option('date').hidden).toBe(true);
+});
+
+it('matches keywords, and marks only the options whose text matched', async () => {
+  const keywords: Record<string, readonly string[]> = {
+    cherry: ['Stone fruit', 'Red'],
+    date: ['Stone fruit', 'Palm'],
+  };
+  const { input, option } = start(TEXT_PARTS, {
+    getKeywords: (item: { key: string }) => keywords[item.key] ?? [],
+  });
+  const text = (key: string) =>
+    option(key).querySelector<HTMLElement>('[data-element="OptionText"]')!;
+  input.focus();
+  await userEvent.keyboard('re');
+  // Cherry's keyword "Red" matches; nothing else holds "re".
+  expect(option('cherry').hidden).toBe(false);
+  expect(option('apple').hidden).toBe(true);
+  expect(text('cherry').hasAttribute('data-matched')).toBe(false);
+  await userEvent.clear(input);
+  await userEvent.keyboard('an');
+  expect(option('banana').hidden).toBe(false);
+  expect(text('banana').hasAttribute('data-matched')).toBe(true);
+  expect(text('apple').hasAttribute('data-matched')).toBe(false);
+});
+
+it('marks keyword matches with filter "startsWith" too', async () => {
+  const { input, option } = start(PARTS, {
+    filter: 'startsWith',
+    getKeywords: (item: { key: string }) =>
+      item.key === 'banana' ? ['Yellow'] : [],
+  });
+  input.focus();
+  await userEvent.keyboard('yel');
+  expect(option('banana').hidden).toBe(false);
+  expect(option('apple').hidden).toBe(true);
+  // "ell" is inside the keyword, not at its start.
+  await userEvent.clear(input);
+  await userEvent.keyboard('ell');
+  expect(option('banana').hidden).toBe(true);
+});
+
+it('marks no text while every option shows', async () => {
+  const { instance, input, option } = start(TEXT_PARTS);
+  const text = (key: string) =>
+    option(key).querySelector<HTMLElement>('[data-element="OptionText"]')!;
+  expect(text('cherry').hasAttribute('data-matched')).toBe(false);
+  input.focus();
+  await userEvent.keyboard('  ch ');
+  expect(text('cherry').hasAttribute('data-matched')).toBe(true);
+  (instance.actions as { showAll(): void }).showAll();
+  expect(option('apple').hidden).toBe(false);
+  expect(text('cherry').hasAttribute('data-matched')).toBe(false);
+  // Typing turns the filter on again: "  ch".
+  await userEvent.keyboard('{Backspace}');
+  expect(text('cherry').hasAttribute('data-matched')).toBe(true);
+  instance.setProps({ items: FRUIT, filter: false } as never);
+  instance.sync();
+  expect(text('cherry').hasAttribute('data-matched')).toBe(false);
+});
+
+it('leaves data-matched off with a custom filter, which can’t say what matched', async () => {
+  const { input, option } = start(TEXT_PARTS, {
+    filter: (text: string, query: string) =>
+      text.toLowerCase().includes(query.toLowerCase()),
+  });
+  input.focus();
+  await userEvent.keyboard('an');
+  expect(option('banana').hidden).toBe(false);
+  expect(
+    option('banana')
+      .querySelector('[data-element="OptionText"]')!
+      .hasAttribute('data-matched'),
+  ).toBe(false);
+});
+
+it('warns once about an unknown filter name and filters with "contains"', async () => {
+  const warnings: string[] = [];
+  const original = console.warn;
+  console.warn = (message: string) => warnings.push(message);
+  try {
+    const { input, option } = start(PARTS, { filter: 'fuzzy' });
+    input.focus();
+    await userEvent.keyboard('an');
+    expect(option('banana').hidden).toBe(false);
+    expect(option('apple').hidden).toBe(true);
+  } finally {
+    console.warn = original;
+  }
+  expect(
+    warnings.filter((each) => each.includes('unknown filter')),
+  ).toHaveLength(1);
+});
