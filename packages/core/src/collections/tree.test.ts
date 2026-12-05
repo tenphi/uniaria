@@ -309,6 +309,22 @@ describe('treeKeyAction', () => {
     );
   });
 
+  it('toggles a branch with Enter when asked', () => {
+    const toggle = (from: string, expanded: string[] = [], modifiers = {}) =>
+      treeKeyAction(files, from, press('Enter', modifiers), {
+        rows: files.visible(expanded),
+        isExpanded: (each) => expanded.includes(each),
+        shouldToggleOnEnter: true,
+      });
+    expect(toggle('docs')).toEqual({ type: 'expand', keys: ['docs'] });
+    expect(toggle('docs', ['docs'])).toEqual({ type: 'collapse', key: 'docs' });
+    // A leaf's Enter is its own, and so is Enter with a modifier.
+    expect(toggle('readme')).toBeUndefined();
+    expect(toggle('docs', [], { ctrlKey: true })).toBeUndefined();
+    // Without the option, Enter is left alone.
+    expect(act('docs', 'Enter')).toBeUndefined();
+  });
+
   it('acts on Shift and Ctrl as on the plain key', () => {
     const down = { type: 'focus', key: 'src' };
     expect(

@@ -26,6 +26,7 @@ const defineToolbar = (
       isWrapping: prop(false),
       isFocusableWhenDisabled: prop(false),
       allowsTypeahead: prop(false),
+      allowsPageKeys: prop(false),
       selected: bindable<string | null>(null),
     },
     setup(ctx) {
@@ -48,6 +49,7 @@ const defineToolbar = (
         initialKey: () => ctx.props.selected.get(),
         isFocusableWhenDisabled: ctx.props.isFocusableWhenDisabled,
         allowsTypeahead: ctx.props.allowsTypeahead,
+        allowsPageKeys: ctx.props.allowsPageKeys,
         onMove: (key) => ctx.props.selected.set(key),
         ...extra,
       });
@@ -312,6 +314,91 @@ describe('createRovingFocus: a custom move', () => {
     } finally {
       document.removeEventListener('keydown', onKey);
     }
+  });
+});
+
+describe('createRovingFocus: Page keys', () => {
+  const rows = Array.from({ length: 20 }, (_, index) => ({
+    key: `row${index}`,
+  }));
+  /** A list of 20-pixel rows in a root 100 pixels tall. */
+  const list = (props: Record<string, unknown>, isScrolling = true) => {
+    const rendered = render({ orientation: 'vertical', ...props }, rows);
+    const root = rendered.buttons.get('row0')!.parentElement!;
+    root.style.cssText = isScrolling
+      ? 'height: 100px; overflow: auto; padding: 0; border: 0'
+      : 'padding: 0; border: 0';
+    for (const button of rendered.buttons.values()) {
+      button.style.cssText =
+        'display: block; height: 20px; margin: 0; padding: 0; border: 0';
+    }
+    return rendered;
+  };
+  const focused = () => (document.activeElement as HTMLElement).textContent;
+
+  it('moves by the visible height of the root', async () => {
+    const { buttons } = list({ allowsPageKeys: true });
+    buttons.get('row0')!.focus();
+    await userEvent.keyboard('{PageDown}');
+    expect(focused()).toBe('row4');
+    await userEvent.keyboard('{PageDown}');
+    expect(focused()).toBe('row8');
+    await userEvent.keyboard('{PageUp}');
+    expect(focused()).toBe('row4');
+    await userEvent.keyboard('{PageUp}{PageUp}');
+    expect(focused()).toBe('row0');
+  });
+
+  it('skips disabled rows and stops at the last one', async () => {
+    const { buttons, setItems } = list({ allowsPageKeys: true });
+    setItems(
+      rows.map((row) =>
+        row.key === 'row4' ? { ...row, isDisabled: true } : row,
+      ),
+    );
+    buttons.get('row0')!.focus();
+    await userEvent.keyboard('{PageDown}');
+    expect(focused()).toBe('row5');
+    for (let press = 0; press < 6; press++) {
+      await userEvent.keyboard('{PageDown}');
+    }
+    expect(focused()).toBe('row19');
+  });
+
+  it('goes to the first or last row when the root doesn’t scroll', async () => {
+    const { buttons } = list({ allowsPageKeys: true }, false);
+    buttons.get('row3')!.focus();
+    await userEvent.keyboard('{PageDown}');
+    expect(focused()).toBe('row19');
+    await userEvent.keyboard('{PageUp}');
+    expect(focused()).toBe('row0');
+  });
+
+  it('takes Page keys a move leaves alone, as a tree’s', async () => {
+    const rendered = render(
+      { orientation: 'vertical', allowsPageKeys: true },
+      rows,
+      'ltr',
+      defineToolbar({ move: () => undefined }),
+    );
+    rendered.buttons.get('row2')!.focus();
+    await userEvent.keyboard('{PageDown}');
+    // The root doesn't scroll here, so the last row.
+    expect(focused()).toBe('row19');
+  });
+
+  it('leaves Page keys alone unless asked', () => {
+    const { buttons } = list({});
+    const row = buttons.get('row0')!;
+    row.focus();
+    const event = new KeyboardEvent('keydown', {
+      key: 'PageDown',
+      bubbles: true,
+      cancelable: true,
+    });
+    row.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(row);
   });
 });
 
