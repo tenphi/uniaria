@@ -200,3 +200,41 @@ it('formats in the language the page switches to', async () => {
   document.documentElement.lang = 'de-DE';
   await expect.poll(() => input.value).toBe('1.234,5');
 });
+
+it('keeps a stepper held to the bound enabled until it is released', () => {
+  const { instance, input } = start({
+    locale: 'en-US',
+    defaultValue: 9,
+    maxValue: 10,
+  });
+  const increment = document.createElement('button');
+  increment.id = 'increment';
+  document.body.append(increment);
+  const binder = createBinder(instance);
+  binder.attach('increment', increment);
+  binder.start();
+  cleanups.push(() => binder.stop());
+  const on = () =>
+    instance.connect().increment.on as Record<string, (event: Event) => void>;
+  const isOff = () =>
+    increment.disabled || increment.getAttribute('aria-disabled') === 'true';
+  const init = {
+    pointerId: 1,
+    pointerType: 'mouse',
+    isPrimary: true,
+    button: 0,
+    buttons: 1,
+    bubbles: true,
+    cancelable: true,
+  };
+  const down = new PointerEvent('pointerdown', init);
+  increment.dispatchEvent(down);
+  on().pointerdown?.(down);
+  expect(input.value).toBe('10');
+  // At the bound, but still held: disabling it now would end the press.
+  expect(isOff()).toBe(false);
+  document.dispatchEvent(
+    new PointerEvent('pointerup', { ...init, buttons: 0 }),
+  );
+  expect(isOff()).toBe(true);
+});

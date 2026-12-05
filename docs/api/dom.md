@@ -218,8 +218,11 @@ pointer over the part, and the handlers for the part.
 - **Long press.** With `onLongPress`, a mouse, pen or touch press held over
   the part for `longPressDelay` ends without `press`: `pressstart`,
   `pressend`, then `longpress`. The click its release causes is prevented,
-  so a link doesn't follow, and a touch opens no context menu while held.
-  Leaving the part stops the wait, and coming back starts it again. A key
+  so a link doesn't follow, and a touch or a pen opens no context menu
+  while held. Text stays unselectable until the release, and the part gets
+  `-webkit-touch-callout: none` (unless it has an inline value), so iOS
+  shows no callout. Leaving the part or moving more than 10 px stops the
+  wait, and coming back onto the part starts it again. A key
   or a screen reader never long presses, so offer the same action another
   way (a menu item, a shortcut) and describe it, as in "Long press for more
   options".
@@ -267,6 +270,13 @@ pass to `createPress` or to a composed Button, plus `isHeld()` and
   `event.target`.
 - **Context menu.** `handlers` prevents it while a press is held, which a
   long touch would open.
+- **Stopping.** Besides the release, the window losing focus, Escape, or a
+  mouse moving with no button down (a release the page missed) stops the
+  repeat, so it never runs away. A touch stopped this way steps nothing
+  when it lifts.
+- **At a bound.** A repeat that stops at a bound keeps the press held. Keep
+  the button enabled until it is released, as NumberField does: disabling
+  it would end the press and bring back the context menu under a finger.
 
 ```ts
 // A carousel's arrows. `scrollBy()` moves one slide and returns false at an end.
@@ -779,6 +789,9 @@ document.addEventListener('keydown', (event) => {
 - **Several shortcuts** for one action go in one string, apart by a space:
   `"mod+shift+z mod+y"` matches either, `ariaKeyshortcuts()` lists both and
   `formatShortcut()` shows the first.
+- **Held keys and IME.** A key held down and repeating matches only its
+  first press, unless you pass `{ allowsRepeat: true }` (an arrow that
+  keeps moving something). A key an IME composition owns never matches.
 - **The platform** comes from the event's window, else the page's. On the
   server there is none, so text rendered there assumes another platform:
   pass `{ isApple }` where server and client must render the same text.

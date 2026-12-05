@@ -26,11 +26,15 @@
  *   layout its own letters): then by the physical key, `event.code`. A
  *   symbol matches whether or not the layout needs Shift to type it
  *   (`"?"` is Shift+/ in US English).
+ * - A key an IME composition owns never matches, and neither does a key
+ *   held down and repeating unless `allowsRepeat` says so, as React Aria's
+ *   `useKeyboard` and UI SDK's shortcuts ignore both.
  * - Parsing and formatting read no DOM, so they run on the server; there
  *   the platform isn't known, so pass `isApple` where the text must match
  *   what the client renders.
  */
 
+import { isComposing } from './events';
 import { isApple } from './platform';
 
 export interface ShortcutOptions {
@@ -39,6 +43,12 @@ export interface ShortcutOptions {
    * from the event's window, else the page's; `false` on the server.
    */
   isApple?: boolean;
+  /**
+   * `matchesShortcut` matches a key held down and repeating, such as an
+   * arrow that keeps moving something. By default only the first press
+   * matches.
+   */
+  allowsRepeat?: boolean;
 }
 
 /** The `aria-keyshortcuts` name of each key name a shortcut may use. */
@@ -222,6 +232,8 @@ export function matchesShortcut(
 ): boolean {
   // Chromium's autofill dispatches a keydown that isn't a KeyboardEvent.
   if (typeof event.key !== 'string') return false;
+  if (isComposing(event)) return false;
+  if (event.repeat && !options.allowsRepeat) return false;
   const isOnApple = options.isApple ?? pagePlatform(event.view);
   return eachShortcut(shortcut).some((each) =>
     isPressed(event, each, isOnApple),

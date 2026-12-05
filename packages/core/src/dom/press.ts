@@ -105,6 +105,7 @@ interface Active {
  * `pointercancel` when a scroll takes over (WebKit bug 240917).
  */
 const TOUCH_ACTION = 'pan-x pan-y pinch-zoom';
+const TOUCH_CALLOUT = '-webkit-touch-callout';
 
 /** iOS and Android drop the click after a long press; wait this long for it. */
 const CLICK_TIMEOUT = 80;
@@ -116,6 +117,12 @@ const LONG_PRESS_DELAY = 500;
  * cause is still prevented (React Aria's 100 ms).
  */
 const LONG_PRESS_LINGER = 100;
+/**
+ * Pixels a pointer may move before a long press is off (UI Kit's and UI
+ * SDK's 10), for parts whose `touch-action: none` means no `pointercancel`
+ * ends the press when a finger drags.
+ */
+const LONG_PRESS_TOLERANCE = 10;
 
 const PRESSABLES = Symbol.for('@uniaria/pressables/v1');
 
@@ -205,6 +212,7 @@ export function createPress(
   // The element whose text selection a touch press turned off.
   let unselectable: HTMLElement | null = null;
   let longPressTimer: ReturnType<typeof setTimeout> | undefined;
+  let stopWatchingMove: (() => void) | undefined;
   // From a touch press to just after the release of a long press: what
   // prevents the context menu and the click.
   const lingering: (() => void)[] = [];
@@ -219,6 +227,8 @@ export function createPress(
   const stopLongPress = () => {
     clearTimeout(longPressTimer);
     longPressTimer = undefined;
+    stopWatchingMove?.();
+    stopWatchingMove = undefined;
   };
 
   const stopLingering = () => {
@@ -282,17 +292,30 @@ export function createPress(
     const current = active;
     const target = element();
     if (!current || !current.isOver || !target) return;
+    // Text stays unselectable until the finger lifts, as in UI Kit: the
+    // press ends here, but the touch goes on.
+    const held = unselectable;
+    unselectable = null;
     reset();
+    if (held) lingering.push(() => restoreTextSelection(held));
     isPressed.set(false);
     options.onPressEnd?.(pressEvent('pressend', current.pointerType, source));
     shouldPreventClick = true;
     const doc = target.ownerDocument;
-    const onRelease = () => {
+    const onRelease = (event: PointerEvent) => {
+      if (
+        current.pointerId !== undefined &&
+        event.pointerId !== current.pointerId
+      ) {
+        return;
+      }
+      doc.removeEventListener('pointerup', onRelease);
+      doc.removeEventListener('pointercancel', onRelease);
       const timer = setTimeout(stopLingering, LONG_PRESS_LINGER);
       lingering.push(() => clearTimeout(timer));
     };
-    doc.addEventListener('pointerup', onRelease, { once: true });
-    doc.addEventListener('pointercancel', onRelease, { once: true });
+    doc.addEventListener('pointerup', onRelease);
+    doc.addEventListener('pointercancel', onRelease);
     lingering.push(() => {
       doc.removeEventListener('pointerup', onRelease);
       doc.removeEventListener('pointercancel', onRelease);
@@ -311,8 +334,24 @@ export function createPress(
       () => ctx.batch(() => longPress(source)),
       options.longPressDelay ?? LONG_PRESS_DELAY,
     );
-    // A long touch opens the context menu where it would be long pressed.
-    if (pointerType === 'touch' && lingering.length === 0) {
+    // A pointer that drags away from where it went down isn't holding.
+    const start = source as PointerEvent;
+    if (typeof start.clientX === 'number') {
+      const doc = target.ownerDocument;
+      const onMove = (event: PointerEvent) => {
+        if (event.pointerId !== start.pointerId) return;
+        const distance = Math.hypot(
+          event.clientX - start.clientX,
+          event.clientY - start.clientY,
+        );
+        if (distance > LONG_PRESS_TOLERANCE) stopLongPress();
+      };
+      doc.addEventListener('pointermove', onMove);
+      stopWatchingMove = () => doc.removeEventListener('pointermove', onMove);
+    }
+    // A long touch or pen press opens the context menu where it would be
+    // long pressed.
+    if (pointerType !== 'mouse' && lingering.length === 0) {
       const prevent = (event: Event) => event.preventDefault();
       target.addEventListener('contextmenu', prevent);
       lingering.push(() => target.removeEventListener('contextmenu', prevent));
@@ -417,10 +456,22 @@ export function createPress(
     pressables?.add(target);
     const hasOwnTouchAction = target.style.touchAction !== '';
     if (!hasOwnTouchAction) target.style.touchAction = TOUCH_ACTION;
+    // With a long press, iOS shows no callout (a link's preview) instead,
+    // as UI Kit and UI SDK set it.
+    const hasCallout =
+      !!options.onLongPress &&
+      target.style.getPropertyValue(TOUCH_CALLOUT) === '';
+    if (hasCallout) target.style.setProperty(TOUCH_CALLOUT, 'none');
     return () => {
       pressables?.delete(target);
       if (!hasOwnTouchAction && target.style.touchAction === TOUCH_ACTION) {
         target.style.removeProperty('touch-action');
+      }
+      if (
+        hasCallout &&
+        target.style.getPropertyValue(TOUCH_CALLOUT) === 'none'
+      ) {
+        target.style.removeProperty(TOUCH_CALLOUT);
       }
     };
   });
@@ -434,7 +485,13 @@ export function createPress(
         event.preventDefault();
         return;
       }
-      if (!hasNativeActivation(target)) event.preventDefault();
+      // Control+Enter opens the context menu on a Mac: React Aria leaves
+      // its default alone too.
+      const isContextMenuKey =
+        event.key === 'Enter' && event.ctrlKey && isMacElement(target);
+      if (!hasNativeActivation(target) && !isContextMenuKey) {
+        event.preventDefault();
+      }
       if (event.repeat || active) return;
       begin('keyboard', event, {
         key: event.key,

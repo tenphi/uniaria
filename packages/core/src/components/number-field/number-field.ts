@@ -591,19 +591,30 @@ export const numberField = defineBehavior({
       if (event.pointerType === 'mouse') input.focus();
       else (event.target as HTMLElement).focus();
     };
+    // The stepper held now. It stays enabled until it is released, so a
+    // press held to a bound goes on: disabling it would end the press and
+    // bring back the context menu and text selection under the finger.
+    const held = ctx.state<Direction | null>(null);
     const stepper = (direction: Direction, part: 'increment' | 'decrement') =>
       ctx.use(
         button,
         () => ({
-          isDisabled: !canStep(direction),
+          isDisabled:
+            isDisabled() ||
+            isReadOnly() ||
+            (!canStep(direction) && held.get() !== direction),
           isFocusableWhenDisabled: true,
           shouldExcludeFromTabOrder: true,
           shouldPreventFocusOnPress: true,
           onPressStart: (event: PressEvent) => {
             focusOnPress(event);
+            held.set(direction);
             repeatPress.onPressStart(event);
           },
-          onPressEnd: repeatPress.onPressEnd,
+          onPressEnd: (event: PressEvent) => {
+            held.set(null);
+            repeatPress.onPressEnd(event);
+          },
           onPress: repeatPress.onPress,
         }),
         { parts: { root: part, ...NO_ITEM_PARTS } },

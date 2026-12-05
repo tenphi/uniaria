@@ -13,6 +13,9 @@
  * - `onStep()` returns whether it stepped: `false` stops repeating, as at a
  *   bound, and the press goes on.
  * - A held press opens no context menu, which a long touch would.
+ * - The window losing focus, Escape, or a mouse moving with no button down
+ *   (a release the page missed) stops it, as UI SDK's hold does, so a
+ *   repeat never runs away.
  *
  * It returns press callbacks for `createPress` or a composed Button, so one
  * repeat press can serve several buttons, one held at a time: pressing
@@ -52,6 +55,7 @@ export function createRepeatPress(
   let timer: ReturnType<typeof setTimeout> | undefined;
   let isHeld = false;
   let didRepeat = false;
+  let stopWatching: (() => void) | undefined;
 
   const stop = () => {
     clearTimeout(timer);
@@ -60,6 +64,36 @@ export function createRepeatPress(
   const release = () => {
     stop();
     isHeld = false;
+    stopWatching?.();
+    stopWatching = undefined;
+  };
+  // Ended by something other than its release, a touch hold adds no step
+  // when the finger lifts.
+  const cancel = () => {
+    didRepeat = true;
+    release();
+  };
+  /** Ends a hold the press itself may never end. */
+  const watch = (event: PressEvent) => {
+    const doc = (event.target as Partial<Element>).ownerDocument;
+    if (!doc) return;
+    const view = doc.defaultView;
+    const onKeyDown = (keyEvent: KeyboardEvent) => {
+      if (keyEvent.key === 'Escape') cancel();
+    };
+    const onPointerMove = (pointerEvent: PointerEvent) => {
+      if (pointerEvent.pointerType === 'mouse' && pointerEvent.buttons === 0) {
+        cancel();
+      }
+    };
+    view?.addEventListener('blur', cancel);
+    doc.addEventListener('keydown', onKeyDown, true);
+    doc.addEventListener('pointermove', onPointerMove, true);
+    stopWatching = () => {
+      view?.removeEventListener('blur', cancel);
+      doc.removeEventListener('keydown', onKeyDown, true);
+      doc.removeEventListener('pointermove', onPointerMove, true);
+    };
   };
   const repeat = (event: PressEvent, wait: number) => {
     timer = setTimeout(() => {
@@ -78,6 +112,7 @@ export function createRepeatPress(
       release();
       isHeld = true;
       didRepeat = false;
+      watch(event);
       if (event.pointerType === 'touch') return repeat(event, touchDelay);
       if (options.onStep(event)) repeat(event, delay);
     },
