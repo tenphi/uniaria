@@ -1,5 +1,22 @@
 # @uniaria/elements
 
+## 0.8.0
+
+### Minor Changes
+
+- [#176](https://github.com/tenphi/uniaria/pull/176) [`a01bc68`](https://github.com/tenphi/uniaria/commit/a01bc687745341b970eb5bc7a146ec3626b54b17) Thanks [@tenphi](https://github.com/tenphi)! - Ship editor metadata for the elements: a Custom Elements Manifest (`custom-elements.json`, linked from the `customElements` field) and VS Code HTML custom data (`html-custom-data.json`) with every `<uni-*>` tag, its attributes and their values, and the valid part markers (`data-uni`, `data-uni-part`, `data-element`). Both are written from the definitions, so they can't drift. The elements page explains how to turn them on.
+
+- [#170](https://github.com/tenphi/uniaria/pull/170) [`695d931`](https://github.com/tenphi/uniaria/commit/695d931a03d7948770ab1f0154fdc3201b9b574f) Thanks [@tenphi](https://github.com/tenphi)! - Autocomplete and Combobox filter by name and by keywords, and mark what matched:
+  
+  - `filter: 'startsWith'` keeps the options whose text starts with the typed text; `'contains'` is the default. The element's `filter` attribute takes the name.
+  - `getKeywords(item)` gives each option more words the built-in filters match.
+  - An `optionText` item part with `data-matched` when the option's own text matched, for marking matches with `matchSegments()` without rendering the list again. It has none while the filter shows every option.
+
+### Patch Changes
+
+- Updated dependencies [[`207d259`](https://github.com/tenphi/uniaria/commit/207d2592eff47a1d91a99d69a7d5d2276ebe74b6), [`7c382bd`](https://github.com/tenphi/uniaria/commit/7c382bde48dc48cb76788a5f9e785acc5a9c0cc6), [`0aef22a`](https://github.com/tenphi/uniaria/commit/0aef22a73631dd9d96f7794f5d37756eaaa62945), [`695d931`](https://github.com/tenphi/uniaria/commit/695d931a03d7948770ab1f0154fdc3201b9b574f), [`68beef8`](https://github.com/tenphi/uniaria/commit/68beef893148cb19f02d5efd7f8b04d12f3ecd6b), [`93d0882`](https://github.com/tenphi/uniaria/commit/93d0882d528c89b359523606b96b0c1c7ac1a193), [`40ddee6`](https://github.com/tenphi/uniaria/commit/40ddee6d7720be1aa64e15460d0615a285cdcfee), [`12b1b0d`](https://github.com/tenphi/uniaria/commit/12b1b0dea109419f2499a9e18332d67602b699e6), [`7c382bd`](https://github.com/tenphi/uniaria/commit/7c382bde48dc48cb76788a5f9e785acc5a9c0cc6), [`fb9432e`](https://github.com/tenphi/uniaria/commit/fb9432eb09d5973e38355d0228e0029ae6a3a7ec)]:
+  - @uniaria/core@0.8.0
+
 ## 0.7.0
 
 ### Patch Changes
