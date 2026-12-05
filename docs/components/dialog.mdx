@@ -611,15 +611,41 @@ properties, and `event.preventDefault()` cancels the change.
 
 ## Actions
 
-| Action    | What it does                                                                                                                    |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `open()`  | Opens the dialog, as its trigger does, and moves focus inside. `isDisabled` only disables the trigger, so `open()` still works. |
-| `close()` | Closes it after its exit animations and returns focus. Reports `openChange`, but no `dismiss`: no user asked.                   |
+| Action                | What it does                                                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `open()`              | Opens the dialog, as its trigger does, and moves focus inside. `isDisabled` only disables the trigger, so `open()` still works. |
+| `openForResult()`     | Opens it as `open()` does, and returns a promise of how it closed (below).                                                      |
+| `close(returnValue?)` | Closes it after its exit animations and returns focus. Reports `openChange`, but no `dismiss`: no user asked.                   |
 
 In React and Vue they are on the handle (`confirm.actions.open()`); on the
 custom element they are methods
 (`document.querySelector('uni-dialog').open()`). While `isOpen` is
 controlled, each only reports `openChange` and leaves the change to you.
+
+### Waiting for an answer
+
+The promise `openForResult()` returns settles when the dialog closes, with
+its `reason` and `returnValue`, so code can wait for a confirmation:
+
+```js
+const dialog = document.querySelector('uni-dialog');
+const { reason, returnValue } = await dialog.openForResult();
+if (returnValue === 'delete') deleteFile();
+```
+
+| `reason`                                          | When                                                       |
+| ------------------------------------------------- | ---------------------------------------------------------- |
+| `escape`, `outside`, `close`, `submit`, `browser` | The user closed it, as `dismiss` reports.                  |
+| `action`                                          | `close()`, or a controlled `isOpen` set to `false`.        |
+| `refused`                                         | Your `onOpenChange` cancelled the open, so nothing opened. |
+| `unmount`                                         | The dialog was removed while open.                         |
+
+`returnValue` is the value you passed to `close()`, or the `value` of the
+button that submitted a `method="dialog"` form (`<button value="delete">`),
+and `''` otherwise. While a promise waits, `openForResult()` returns the
+same one, also when the dialog was already open.
+A controlled dialog's promise waits until you open and close it. It never
+rejects.
 
 ## State
 

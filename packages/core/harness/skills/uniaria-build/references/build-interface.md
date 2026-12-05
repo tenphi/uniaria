@@ -108,7 +108,7 @@ Attributes are the prop in kebab case without `is` or `should` (`disabled`, `def
 - **Controlled:** `value` with `onValueChange(value, details)` (`isSelected` with `onSelectedChange`, `isOpen` with `onOpenChange`). Pass the new value back, or the component keeps the old one.
 - **`details`:** `reason` (`press`, `option`, `typing`, `escape`…), `source` (`mouse`, `keyboard`, `agent`…), the `event`, and `cancel()`, which keeps an uncontrolled value as it was.
 - **Reading state:** `useSelectState(fruit, (state) => state.isOpen)` renders again only when that value changes. Use it for content that changes, never for styling. On elements, read the property (`element.isOpen`).
-- **Actions:** overlays take `open()` and `close()`: `fruit.actions.open()` in React and Vue, `element.open()` on elements.
+- **Actions:** overlays take `open()` and `close()`: `fruit.actions.open()` in React and Vue, `element.open()` on elements. To wait for a confirmation, `await dialog.openForResult()` settles with `{ reason, returnValue }` when the dialog closes (`close(returnValue)` or a `method="dialog"` form's submitter).
 
 ## 4. Forms
 

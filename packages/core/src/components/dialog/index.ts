@@ -8,7 +8,12 @@ import type { PropsOf, StateOf } from '../../runtime';
 import type { dialog } from './dialog';
 
 export { dialog } from './dialog';
-export type { DialogDismissEvent, DialogDismissReason } from './dialog';
+export type {
+  DialogCloseReason,
+  DialogDismissEvent,
+  DialogDismissReason,
+  DialogResult,
+} from './dialog';
 
 export type DialogProps = PropsOf<typeof dialog>;
 export type DialogState = StateOf<typeof dialog>;

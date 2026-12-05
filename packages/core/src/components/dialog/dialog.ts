@@ -42,6 +42,25 @@ export interface DialogDismissEvent {
   readonly returnValue: string;
 }
 
+/**
+ * Why a dialog that `openForResult()` waits on closed: what the user did,
+ * `'action'` for `close()` or a controlled `isOpen` set to `false`,
+ * `'refused'` for an open a change callback cancelled, and `'unmount'` for
+ * a dialog stopped while open.
+ */
+export type DialogCloseReason =
+  DialogDismissReason | 'action' | 'refused' | 'unmount';
+
+/** What `openForResult()`'s promise settles with when the dialog closes. */
+export interface DialogResult {
+  readonly reason: DialogCloseReason;
+  /**
+   * The value `close(returnValue)` gave, or the submitter's `value` of a
+   * `method="dialog"` form; `''` otherwise.
+   */
+  readonly returnValue: string;
+}
+
 type DialogPart = 'trigger' | 'root' | 'title' | 'description' | 'close';
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
@@ -91,7 +110,7 @@ export const dialog = defineBehavior({
   links: [tooltipLink],
   // The only members of setup()'s result consumers may call (spec,
   // Actions).
-  actions: ['open', 'close'],
+  actions: ['open', 'openForResult', 'close'],
   props: {
     isOpen: bindable(false),
     isDismissable: prop(true),
@@ -117,8 +136,44 @@ export const dialog = defineBehavior({
 
     const open = (change?: ChangeOptions) => {
       returnValue = '';
+      closing = null;
       isOpen.set(true, change);
     };
+
+    // The promise `openForResult()` returns, settled when the dialog closes
+    // (issue #124, as UI SDK's popup controllers), and why the next close
+    // happens. `open()` itself stays synchronous: code and scenarios await
+    // it to mean "it opened".
+    let pending: {
+      readonly promise: Promise<DialogResult>;
+      readonly resolve: (result: DialogResult) => void;
+    } | null = null;
+    let closing: DialogResult | null = null;
+    const settle = (result: DialogResult) => {
+      const current = pending;
+      pending = null;
+      closing = null;
+      current?.resolve(result);
+    };
+    const result = () => {
+      if (!pending) {
+        let resolve!: (result: DialogResult) => void;
+        const promise = new Promise<DialogResult>((done) => {
+          resolve = done;
+        });
+        pending = { promise, resolve };
+      }
+      return pending.promise;
+    };
+    ctx.watch(
+      () => isOpen.get(),
+      (isNowOpen) => {
+        if (!isNowOpen) settle(closing ?? { reason: 'action', returnValue });
+      },
+    );
+    ctx.effect(() => () => {
+      if (pending) settle({ reason: 'unmount', returnValue: '' });
+    });
     /**
      * A close the user asked for: reported, then requested. A
      * `method="dialog"` form's close is the change reason `close`.
@@ -130,6 +185,7 @@ export const dialog = defineBehavior({
     ) => {
       if (!isOpen.get()) return;
       returnValue = value;
+      closing = { reason, returnValue: value };
       const change = changeOf(
         reason === 'submit' ? 'close' : reason,
         event,
@@ -370,9 +426,33 @@ export const dialog = defineBehavior({
       isEntering: presence.isEntering,
       isExiting: presence.isExiting,
       open: () => open(),
+      /**
+       * Asks to open the dialog, and returns a promise that settles with
+       * why it closed and its return value: `await
+       * dialog.openForResult()` for a confirmation. The same promise while
+       * one is waiting, also for a dialog already open.
+       */
+      openForResult: (): Promise<DialogResult> => {
+        const promise = result();
+        if (isOpen.get()) return promise;
+        open();
+        // Cancelled by the change callback: nothing opened. A controlled
+        // dialog opens once its owner sets `isOpen`.
+        if (!isOpen.get() && !isOpen.isControlled()) {
+          settle({ reason: 'refused', returnValue: '' });
+        }
+        return promise;
+      },
       /** An alert dialog, which agents see as `alert-dialog`. */
       isAlert: () => props.role() === 'alertdialog',
-      close: () => {
+      /**
+       * Asks to close the dialog; `returnValue` is what `openForResult()`'s
+       * promise settles with, and the native dialog's `returnValue`.
+       */
+      close: (value = '') => {
+        if (!isOpen.get()) return;
+        returnValue = value;
+        closing = { reason: 'action', returnValue: value };
         isOpen.set(false);
       },
     };
