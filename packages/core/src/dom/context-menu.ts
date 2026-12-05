@@ -1,0 +1,260 @@
+/**
+ * Context menus (issue #150), after React Aria's `useContextMenu`
+ * (Apache 2.0, Copyright 2020 Adobe): one callback for every way a person
+ * asks for an element's context menu.
+ *
+ * - The `contextmenu` event: a right click, Control+click on a Mac,
+ *   Shift+F10 or the Menu key, a long press on Android, and VoiceOver's
+ *   Control+Option+Shift+M. Its default is prevented, so the browser's own
+ *   menu doesn't open too. A `contextmenu` another handler prevented first
+ *   (a nested element's) is left alone.
+ * - Control+Enter on a Mac, which some Safari and Chrome versions don't turn
+ *   into `contextmenu` (WebKit bug 302049, Chromium issue 369897039): when
+ *   no event follows within 10 ms.
+ * - A touch held for 500 ms within 10 px on iOS, which never fires
+ *   `contextmenu` (WebKit bug 213953). As in Cube UI Kit, the menu then owns
+ *   the gesture: a bubbling `pointercancel` ends every press in and around
+ *   the element, and the click its release causes is consumed
+ *   (`consumed-click.ts`), so `createPress` and `createItemPress` don't
+ *   activate the element too. No hold starts in a text field, which keeps
+ *   its own long press, or on a `pointerdown` another handler prevented (a
+ *   resize handle that took the press).
+ *
+ * `x` and `y` are where it was asked, from the element's top left corner;
+ * from a key, its center. While disabled, nothing is prevented, so the
+ * browser's menu opens. `createItemContextMenu` does the same for the items
+ * of a collection, one gesture at a time across them.
+ */
+
+import { consumeNextClick } from './consumed-click';
+import { isIOS, isMac } from './platform';
+import { isTextEntry } from './shortcuts';
+import type { DomHandlers, InteractionContext } from './types';
+import { partElement } from './types';
+
+export interface ContextMenuEvent {
+  /** The element whose context menu was asked for. */
+  readonly target: HTMLElement;
+  /** How it was asked: a key or VoiceOver is `keyboard`. */
+  readonly pointerType: 'mouse' | 'pen' | 'touch' | 'keyboard';
+  /** From the target's left edge: where the pointer was, or its center. */
+  readonly x: number;
+  /** From the target's top edge. */
+  readonly y: number;
+}
+
+export interface ContextMenuOptions {
+  /** The part whose context menu it is. */
+  readonly part: string;
+  /** While disabled, the browser's own menu opens. */
+  isDisabled?(): boolean;
+  onContextMenu(event: ContextMenuEvent): void;
+}
+
+export interface ContextMenu {
+  /** Handlers for the part. */
+  readonly handlers: DomHandlers;
+}
+
+export interface ItemContextMenuOptions {
+  /** The element of an item, from its key. */
+  element(key: string): HTMLElement | null;
+  isDisabled?(key: string): boolean;
+  onContextMenu(key: string, event: ContextMenuEvent): void;
+}
+
+export interface ItemContextMenu {
+  /** Handlers for one item's part. */
+  handlers(key: string): DomHandlers;
+}
+
+/** React Aria's long press delay and drag tolerance, as `createPress`'s. */
+const HOLD_DELAY = 500;
+const HOLD_TOLERANCE = 10;
+/** How long Control+Enter waits for the browser's own `contextmenu`. */
+const KEY_EVENT_WAIT = 10;
+/** A `contextmenu` this soon after a menu key came from that key. */
+const KEY_WINDOW = 1000;
+
+/** The handlers for one target, by key; shared state for every key. */
+function contextMenuHandlers<K>(
+  ctx: InteractionContext,
+  target: (key: K) => HTMLElement | null,
+  isDisabled: (key: K) => boolean,
+  onContextMenu: (key: K, event: ContextMenuEvent) => void,
+): (key: K) => DomHandlers {
+  // A `contextmenu` arrived since the gesture began, so the fallbacks for
+  // browsers that send none stay quiet.
+  let hasEvent = false;
+  // When a key that asks for a context menu went down, in event time.
+  let keyAt = -Infinity;
+  let stopWaiting: (() => void) | undefined;
+
+  const stop = () => {
+    stopWaiting?.();
+    stopWaiting = undefined;
+  };
+  ctx.effect(() => stop);
+
+  const eventAt = (
+    element: HTMLElement,
+    pointerType: ContextMenuEvent['pointerType'],
+    clientX?: number,
+    clientY?: number,
+  ): ContextMenuEvent => {
+    const rect = element.getBoundingClientRect();
+    return {
+      target: element,
+      pointerType,
+      x: clientX === undefined ? rect.width / 2 : clientX - rect.left,
+      y: clientY === undefined ? rect.height / 2 : clientY - rect.top,
+    };
+  };
+
+  return (key) => ({
+    contextmenu(event) {
+      const element = target(key);
+      if (!element || event.defaultPrevented || isDisabled(key)) return;
+      if (!element.contains(event.target as Node)) return;
+      event.preventDefault();
+      hasEvent = true;
+      stop();
+      if (event.timeStamp - keyAt < KEY_WINDOW) {
+        keyAt = -Infinity;
+        onContextMenu(key, eventAt(element, 'keyboard'));
+        return;
+      }
+      const type = (event as Partial<PointerEvent>).pointerType;
+      onContextMenu(
+        key,
+        eventAt(
+          element,
+          type === 'touch' || type === 'pen' ? type : 'mouse',
+          event.clientX,
+          event.clientY,
+        ),
+      );
+    },
+    keydown(event) {
+      const element = target(key);
+      if (!element || isDisabled(key)) return;
+      if (
+        event.key === 'ContextMenu' ||
+        (event.key === 'F10' && event.shiftKey)
+      ) {
+        keyAt = event.timeStamp;
+        return;
+      }
+      const view = element.ownerDocument.defaultView;
+      const isControlEnter =
+        event.key === 'Enter' &&
+        event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        !event.shiftKey &&
+        !event.repeat;
+      if (!isControlEnter || !view || !isMac(view)) return;
+      // Not prevented: macOS's own shortcut, as `createPress` leaves it.
+      keyAt = event.timeStamp;
+      hasEvent = false;
+      stop();
+      const timer = setTimeout(
+        () =>
+          ctx.batch(() => {
+            stopWaiting = undefined;
+            if (hasEvent || target(key) !== element || isDisabled(key)) {
+              return;
+            }
+            keyAt = -Infinity;
+            onContextMenu(key, eventAt(element, 'keyboard'));
+          }),
+        KEY_EVENT_WAIT,
+      );
+      stopWaiting = () => clearTimeout(timer);
+    },
+    pointerdown(event) {
+      if (event.pointerType !== 'touch' || event.button !== 0) return;
+      if (event.defaultPrevented) return;
+      if (isTextEntry(event.composedPath?.()[0] ?? event.target)) return;
+      const element = target(key);
+      if (!element || isDisabled(key)) return;
+      const view = element.ownerDocument.defaultView;
+      if (!view || !isIOS(view)) return;
+      stop();
+      hasEvent = false;
+      const doc = element.ownerDocument;
+      const { pointerId, clientX, clientY } = event;
+      const onMove = (move: PointerEvent) => {
+        if (move.pointerId !== pointerId) return;
+        const distance = Math.hypot(
+          move.clientX - clientX,
+          move.clientY - clientY,
+        );
+        if (distance > HOLD_TOLERANCE) stop();
+      };
+      const onEnd = (end: PointerEvent) => {
+        if (end.pointerId === pointerId) stop();
+      };
+      const timer = setTimeout(
+        () =>
+          ctx.batch(() => {
+            stop();
+            if (hasEvent || target(key) !== element || isDisabled(key)) {
+              return;
+            }
+            consumeNextClick(doc);
+            // Presses on the way end now, not when the finger lifts.
+            element.dispatchEvent(
+              new PointerEvent('pointercancel', {
+                pointerId,
+                pointerType: 'touch',
+                isPrimary: event.isPrimary,
+                bubbles: true,
+                composed: true,
+              }),
+            );
+            onContextMenu(key, eventAt(element, 'touch', clientX, clientY));
+          }),
+        HOLD_DELAY,
+      );
+      doc.addEventListener('pointermove', onMove);
+      doc.addEventListener('pointerup', onEnd);
+      doc.addEventListener('pointercancel', onEnd);
+      stopWaiting = () => {
+        clearTimeout(timer);
+        doc.removeEventListener('pointermove', onMove);
+        doc.removeEventListener('pointerup', onEnd);
+        doc.removeEventListener('pointercancel', onEnd);
+      };
+    },
+  });
+}
+
+/** Asks for a part's context menu in every way a person can (see above). */
+export function createContextMenu(
+  ctx: InteractionContext,
+  options: ContextMenuOptions,
+): ContextMenu {
+  const handlers = contextMenuHandlers<undefined>(
+    ctx,
+    () => partElement(ctx, options.part) as HTMLElement | null,
+    () => options.isDisabled?.() ?? false,
+    (_key, event) => options.onContextMenu(event),
+  );
+  return { handlers: handlers(undefined) };
+}
+
+/** The same for the items of a collection, by key. */
+export function createItemContextMenu(
+  ctx: InteractionContext,
+  options: ItemContextMenuOptions,
+): ItemContextMenu {
+  return {
+    handlers: contextMenuHandlers<string>(
+      ctx,
+      (key) => options.element(key),
+      (key) => options.isDisabled?.(key) ?? false,
+      (key, event) => options.onContextMenu(key, event),
+    ),
+  };
+}

@@ -283,6 +283,49 @@ It returns `{ id() }`: the id for the part's `aria-describedby`, or
 - **Started only.** There is no id on the server or before the instance
   starts, so server HTML has no reference to a missing element.
 
+### createContextMenu
+
+```ts
+createContextMenu(ctx, options: ContextMenuOptions): ContextMenu
+```
+
+One callback for every way a person asks for a part's context menu, after
+React Aria's `useContextMenu`. Open your menu from it, at `x` and `y`.
+
+| Option                 | Description                                            |
+| ---------------------- | ------------------------------------------------------ |
+| `part`                 | The part whose context menu it is.                     |
+| `isDisabled?()`        | While it returns `true`, the browser's own menu opens. |
+| `onContextMenu(event)` | The person asked for the menu.                         |
+
+It returns `{ handlers }` for the part; merge them with the part's other
+handlers (`mergeHandlers(menu.handlers, press.handlers)`).
+
+- **Every way.** A right click, Control+click on a Mac, Shift+F10 and the
+  Menu key, a long press on Android and VoiceOver's Control+Option+Shift+M
+  all fire `contextmenu`, whose default it prevents, so the browser's menu
+  doesn't open too. Control+Enter on a Mac counts even in the Safari and
+  Chrome versions that send no `contextmenu` for it.
+- **iOS.** iOS never fires `contextmenu`, so a touch held for 500 ms within
+  10 px opens it there. The menu then owns the gesture: a `pointercancel`
+  ends the presses in and around the part at once, and the click the
+  release causes is consumed, so `createPress` and `createItemPress` don't
+  press, and `isConsumedClick(event)` tells your own click handler to skip it
+  too. No hold starts in a text field, which keeps its own long press, or
+  on a `pointerdown` another handler prevented, such as a resize handle.
+- **Where.** `ContextMenuEvent` has `target`, `pointerType` (`'mouse'`,
+  `'pen'`, `'touch'` or `'keyboard'`) and `x` and `y` from the part's top left
+  corner: where the pointer was, or the part's center for a key.
+- **Nesting.** A `contextmenu` a nested element already prevented is left to
+  it, so the innermost menu opens.
+
+`createItemContextMenu(ctx, options)` is the same for the items of a
+collection: its options take `element(key)` and `isDisabled?(key)`, its
+callback gets the key first, and it returns `{ handlers(key) }`.
+
+Keyboard users without a Menu key need another way to the same actions, such
+as a button that opens the menu.
+
 ### createRepeatPress
 
 ```ts

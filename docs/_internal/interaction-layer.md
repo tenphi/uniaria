@@ -43,6 +43,7 @@ the items marked for a real device or screen reader stay open.
 | 16. Drag               | Built                              | `dom/drag.ts`, `dom/reorder.ts`, `collections/reorder.ts`        |
 | 17. Inline edit        | Built                              | `dom/inline-edit.ts`, its browser tests                          |
 | 18. Lasso              | Built                              | `dom/lasso.ts`, `dom/cell-range.ts`, `collections/cell-range.ts` |
+| 19. Context menu       | Built; iOS unverified on a device  | `dom/context-menu.ts`, `dom/consumed-click.ts`, their tests      |
 
 Press is complete. Button's touch scenarios use real touch input, which only
 Chromium takes in the harness (DevTools `Input.dispatchTouchEvent`), so
@@ -277,6 +278,26 @@ inside a cell is left to it; `cellProps(key, handlers)` wraps the cell's
 other handlers and ends their press when a paint starts; the reasons are
 UniAria's (`navigation`, `press`, `drag`, `action`). Not built: auto scroll
 while painting, and ranges over rows that aren't rendered.
+
+Context menus (#150) are React Aria's `useContextMenu`: `createContextMenu`
+for a part and `createItemContextMenu` for a collection's items. The
+`contextmenu` event covers a right click, Control+click, Shift+F10, the Menu
+key, Android's long press and VoiceOver; its default is prevented, and a
+nested element that prevented it first keeps it. Control+Enter on a Mac
+falls back to a 10 ms wait for a `contextmenu` that some Safari and Chrome
+versions never send, as React Aria does, without preventing the key. iOS
+sends none at all, so a touch held for 500 ms within 10 px opens it there.
+Then, as in Cube UI Kit's `bindTouchContextMenu`, the menu owns the gesture:
+a bubbling `pointercancel` ends the presses around the element, and the
+click its release causes is consumed (`dom/consumed-click.ts`), a mark on
+the event that `createPress` and `createItemPress` skip. No hold starts in a
+text field or on a `pointerdown` another handler prevented (UI Kit). Where
+it differs from React Aria: the event
+says the pointer type, keyboard included (a `contextmenu` within a second of
+Shift+F10, the Menu key or Control+Enter); an outer target doesn't call
+`stopPropagation` but leaves a prevented event alone; and the release after
+an iOS hold doesn't press. Long press inside `createItemPress` isn't built:
+the context menu covers its main use. The iOS hold needs a device check.
 
 Hide outside (`hideOutside`, `keepVisible`), still to build: shadow DOM
 (§9.20). Containment and the observer stop at shadow boundaries, so a target

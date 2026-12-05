@@ -4,7 +4,7 @@
  * re-rendering, part discovery for custom elements, and interactions.
  *
  * Built: the binder, part discovery, press (with long press and repeat
- * press), focus and focus-visible, hover,
+ * press), context menus, focus and focus-visible, hover,
  * the shared input-modality tracker, focus-within, focus scopes, the
  * focusable/tabbable rules, the live announcer, outside interaction, the
  * dismissable layer stack, hiding everything outside a modal, scroll lock,
@@ -29,6 +29,15 @@ export type {
   Politeness,
 } from './announcer';
 export { createBinder } from './binder';
+export { isConsumedClick } from './consumed-click';
+export { createContextMenu, createItemContextMenu } from './context-menu';
+export type {
+  ContextMenu,
+  ContextMenuEvent,
+  ContextMenuOptions,
+  ItemContextMenu,
+  ItemContextMenuOptions,
+} from './context-menu';
 export { isComposing, navigationIntentOf } from './events';
 export { isDevelopment, warn } from './dev';
 export type { Binder, BinderOptions, ItemTarget } from './binder';
