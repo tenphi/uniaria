@@ -222,6 +222,29 @@ describe('createPress on macOS', () => {
     expect(presses).toEqual(['Enter']);
   });
 
+  it('leaves Control+Enter to open the context menu on a Mac', () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+    const { element } = setup();
+    const event = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    element.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Win32');
+    const elsewhere = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    key(element, 'keyup', { key: 'Enter' });
+    element.dispatchEvent(elsewhere);
+    expect(elsewhere.defaultPrevented).toBe(true);
+  });
+
   it('waits for the real keyup elsewhere', () => {
     vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Win32');
     const { element, presses } = setup();
@@ -328,6 +351,71 @@ describe('createPress long press', () => {
     await wait(DELAY / 2);
     expect(log).toEqual(['start mouse', 'end', 'start mouse']);
     await expect.poll(() => log).toContain('long longpress');
+  });
+
+  it('gives up the long press when the pointer drags away', async () => {
+    const { element, log } = mount(
+      '<div id="target" style="width: 200px; height: 80px">Hold</div>',
+    );
+    let pointerId = 0;
+    element.addEventListener('pointerdown', (event) => {
+      pointerId = event.pointerId;
+    });
+    await pointer.down(element);
+    const box = element.getBoundingClientRect();
+    // What a finger dragging under `touch-action: none` sends: moves, and
+    // no pointercancel.
+    document.dispatchEvent(
+      new PointerEvent('pointermove', {
+        pointerId,
+        clientX: box.left + box.width / 2 + 30,
+        clientY: box.top + box.height / 2,
+      }),
+    );
+    await wait(DELAY + 100);
+    expect(log).toEqual(['start mouse']);
+    await pointer.up();
+    await expect.poll(() => log).toEqual(['start mouse', 'end', 'press mouse']);
+  });
+
+  it('opens no context menu while a pen is held', () => {
+    const { element } = mount();
+    element.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        pointerType: 'pen',
+        pointerId: 7,
+        button: 0,
+        bubbles: true,
+      }),
+    );
+    const event = new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+    });
+    element.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    element.dispatchEvent(
+      new PointerEvent('pointercancel', { pointerId: 7, bubbles: true }),
+    );
+  });
+
+  it('turns off the iOS callout, unless the part sets its own', () => {
+    const { element } = mount();
+    const callout = () =>
+      element.style.getPropertyValue('-webkit-touch-callout');
+    // Only WebKit knows the property; elsewhere it is ignored.
+    if (!CSS.supports('-webkit-touch-callout', 'none')) {
+      expect(callout()).toBe('');
+      return;
+    }
+    expect(callout()).toBe('none');
+    document.body.replaceChildren();
+    const own = mount(
+      '<div id="target" style="-webkit-touch-callout: default">Hold</div>',
+    );
+    expect(own.element.style.getPropertyValue('-webkit-touch-callout')).toBe(
+      'default',
+    );
   });
 
   it('never long presses from a key', async () => {

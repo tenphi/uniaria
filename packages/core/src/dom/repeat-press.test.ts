@@ -6,11 +6,12 @@ import { createRepeatPress } from './repeat-press';
 function press(
   type: PressEvent['type'],
   pointerType: PointerType = 'mouse',
+  target = {} as Element,
 ): PressEvent {
   return {
     type,
     pointerType,
-    target: {} as Element,
+    target,
     shiftKey: false,
     ctrlKey: false,
     metaKey: false,
@@ -165,6 +166,70 @@ describe('createRepeatPress', () => {
     vi.advanceTimersByTime(1000);
     expect(count()).toBe(1);
     expect(repeat.isHeld()).toBe(false);
+  });
+
+  describe('ends a hold the press never ends', () => {
+    /** A document and window as far as the repeat press listens to them. */
+    function inDocument() {
+      const view = new EventTarget();
+      const doc = Object.assign(new EventTarget(), { defaultView: view });
+      const target = { ownerDocument: doc } as unknown as Element;
+      const fire = (on: EventTarget, type: string, fields = {}) =>
+        on.dispatchEvent(Object.assign(new Event(type), fields));
+      return { view, doc, target, fire };
+    }
+
+    it('when the window loses focus', () => {
+      const { repeat, count } = setup();
+      const { view, target, fire } = inDocument();
+      repeat.onPressStart(press('pressstart', 'mouse', target));
+      fire(view, 'blur');
+      vi.advanceTimersByTime(1000);
+      expect(count()).toBe(1);
+      expect(repeat.isHeld()).toBe(false);
+    });
+
+    it('on Escape, and no other key', () => {
+      const { repeat, count } = setup();
+      const { doc, target, fire } = inDocument();
+      repeat.onPressStart(press('pressstart', 'keyboard', target));
+      fire(doc, 'keydown', { key: 'Shift' });
+      expect(repeat.isHeld()).toBe(true);
+      fire(doc, 'keydown', { key: 'Escape' });
+      vi.advanceTimersByTime(1000);
+      expect(count()).toBe(1);
+    });
+
+    it('when a mouse moves with no button down', () => {
+      const { repeat } = setup();
+      const { doc, target, fire } = inDocument();
+      repeat.onPressStart(press('pressstart', 'mouse', target));
+      fire(doc, 'pointermove', { pointerType: 'mouse', buttons: 1 });
+      fire(doc, 'pointermove', { pointerType: 'pen', buttons: 0 });
+      expect(repeat.isHeld()).toBe(true);
+      fire(doc, 'pointermove', { pointerType: 'mouse', buttons: 0 });
+      expect(repeat.isHeld()).toBe(false);
+    });
+
+    it('adding no step when the touch then lifts', () => {
+      const { repeat, count } = setup();
+      const { view, target, fire } = inDocument();
+      repeat.onPressStart(press('pressstart', 'touch', target));
+      fire(view, 'blur');
+      repeat.onPressEnd(press('pressend', 'touch', target));
+      repeat.onPress(press('press', 'touch', target));
+      expect(count()).toBe(0);
+    });
+
+    it('and stops listening once released', () => {
+      const { repeat, count } = setup();
+      const { view, target, fire } = inDocument();
+      repeat.onPressStart(press('pressstart', 'touch', target));
+      repeat.onPressEnd(press('pressend', 'touch', target));
+      fire(view, 'blur');
+      repeat.onPress(press('press', 'touch', target));
+      expect(count()).toBe(1);
+    });
   });
 
   it('takes other timings', () => {

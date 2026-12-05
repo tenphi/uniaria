@@ -54,8 +54,11 @@ Long press and repeat press (issue #116) are built on press. `createPress`
 takes `onLongPress` and `longPressDelay` (500 ms), after React Aria's
 `useLongPress`: a mouse, pen or touch press held over the part ends without
 `press` (`pressstart`, `pressend`, `longpress`), the click its release causes
-is prevented, and a touch opens no context menu until 100 ms after the
-release. Where React Aria runs a second `usePress` and cancels the first with
+is prevented, and a touch or a pen opens no context menu until 100 ms after
+the release. As in React Aria, text stays unselectable until the release,
+the part gets `-webkit-touch-callout: none` while it takes a long press, and
+a move of more than 10 px gives the long press up (a drag under
+`touch-action: none` fires no `pointercancel`). Where React Aria runs a second `usePress` and cancels the first with
 a synthetic `pointercancel`, UniAria ends the press inside the one state
 machine. Keys and screen readers never long press, so React Aria's
 `accessibilityDescription` is left to the definition. `createRepeatPress`
@@ -63,7 +66,9 @@ machine. Keys and screen readers never long press, so React Aria's
 NumberField had inline: a step at once, then every 60 ms after 400 ms; a
 touch repeats after 600 ms and steps once on a release that never repeated.
 A repeat that stops at a bound keeps the press held, so the context menu
-stays prevented until release. Neither is on Button yet: its props would
+stays prevented until release, and NumberField keeps the held stepper
+enabled until then. As UI SDK's hold does, the window losing focus, Escape
+or a buttonless mouse move stops a repeat whose release the page missed. Neither is on Button yet: its props would
 need a spec change.
 
 Focus scope, not built yet: the focus manager (§5.44-45, until a component
@@ -544,7 +549,7 @@ Markup:
 - VoiceOver iOS pointer events have wrong coordinates and target (WebKit 222627/223202), so they are ignored (`usePress.ts:548-551`).
 - TalkBack sometimes reports 1×1 pointers (`isVirtualEvent.ts:43-48`).
 - macOS drops keyup while Meta is held (Chromium 1393524, WebKit 55291, Mozilla 1299553) (`usePress.ts:435-441`).
-- On macOS, Enter is never `preventDefault`ed ("contextmenu shortcut") (`usePress.ts:1165-1168`).
+- On macOS, Control+Enter is never `preventDefault`ed ("contextmenu shortcut") (`usePress.ts:1190-1193`). UniAria does the same.
 - Hit-testing via rect overlap with touch radius (`isOverTarget`, `usePress.ts:1108-1146`) exists only in the TouchEvent fallback, which runs only in JSDOM. With pointer events, "over target" comes from `pointerenter`/`pointerleave` plus the pointerup target.
 - `preventFocus` walks up to the nearest focusable ancestor (what the browser actually focuses). It listens on the shadow root when the target is inside one, and re-focuses the old element on `focusin` (`utils.ts:121-205`).
 - Non-iOS user-select is per element because page-level toggling was slow (RSP #1609, `textSelection.ts:27-29`).

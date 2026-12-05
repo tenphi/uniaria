@@ -9,7 +9,17 @@ const OTHER = { isApple: false };
 function press(
   key: string,
   init: Partial<
-    Pick<KeyboardEvent, 'code' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>
+    Pick<
+      KeyboardEvent,
+      | 'code'
+      | 'metaKey'
+      | 'ctrlKey'
+      | 'altKey'
+      | 'shiftKey'
+      | 'repeat'
+      | 'isComposing'
+      | 'keyCode'
+    >
   > = {},
 ): KeyboardEvent {
   return {
@@ -19,6 +29,9 @@ function press(
     ctrlKey: false,
     altKey: false,
     shiftKey: false,
+    repeat: false,
+    isComposing: false,
+    keyCode: 0,
     view: null,
     ...init,
   } as KeyboardEvent;
@@ -71,6 +84,25 @@ describe('matchesShortcut', () => {
       false,
     );
     expect(matchesShortcut(press('s', { ctrlKey: true }), 'mod+s', OTHER)).toBe(
+      true,
+    );
+  });
+
+  it('ignores a key an IME composition owns', () => {
+    const composing = press('n', { ctrlKey: true, isComposing: true });
+    expect(matchesShortcut(composing, 'mod+n', OTHER)).toBe(false);
+    // What Chromium and WebKit report for the keydown that starts one.
+    const process = press('n', { ctrlKey: true, keyCode: 229 });
+    expect(matchesShortcut(process, 'mod+n', OTHER)).toBe(false);
+  });
+
+  it('matches a held key once, unless asked to repeat', () => {
+    const held = press('ArrowUp', { altKey: true, repeat: true });
+    expect(matchesShortcut(held, 'alt+up', OTHER)).toBe(false);
+    expect(
+      matchesShortcut(held, 'alt+up', { ...OTHER, allowsRepeat: true }),
+    ).toBe(true);
+    expect(matchesShortcut(press('ArrowUp', { altKey: true }), 'alt+up')).toBe(
       true,
     );
   });
