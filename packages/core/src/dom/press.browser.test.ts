@@ -259,7 +259,10 @@ describe('createPress on macOS', () => {
 describe('createPress long press events', () => {
   const DELAY = 300;
 
-  function mount(options: Partial<PressOptions> = {}) {
+  function mount(
+    options: Partial<PressOptions> = {},
+    html = '<div id="target" tabindex="0">Hold</div>',
+  ) {
     const log: string[] = [];
     const definition = defineBehavior({
       name: 'long-press-events',
@@ -284,7 +287,7 @@ describe('createPress long press events', () => {
       connect: ({ api }) => ({ root: { attrs: {}, on: api.handlers } }),
     });
     const host = root();
-    host.innerHTML = '<div id="target" tabindex="0">Hold</div>';
+    host.innerHTML = html;
     const element = host.firstElementChild as HTMLElement;
     const instance = createInstance(definition, {});
     instance.attach('root', element);
@@ -298,6 +301,18 @@ describe('createPress long press events', () => {
 
   const wait = (ms: number) =>
     new Promise((resolve) => setTimeout(resolve, ms));
+
+  /** Counts the target's clicks, and keeps a link from navigating. */
+  function countClicks(element: HTMLElement) {
+    const clicks: Event[] = [];
+    element.addEventListener('click', (event) => {
+      clicks.push(event);
+      event.preventDefault();
+    });
+    return clicks;
+  }
+
+  const keys = { pointerTypes: ['mouse', 'keyboard'] } as const;
 
   it('brackets the wait for a long press that fires', async () => {
     const { element, log } = mount();
@@ -342,6 +357,126 @@ describe('createPress long press events', () => {
     await expect.poll(() => log).toContain('longpress');
     expect(document.activeElement).toBe(element);
     await pointer.up();
+  });
+
+  it('long presses from a held key when keys are asked for', async () => {
+    const { element, log } = mount({
+      longPressPointerTypes: keys.pointerTypes,
+    });
+    element.focus();
+    await input.uniKeyDown('Enter');
+    await expect.poll(() => log).toContain('longpress');
+    await input.uniKeyUp('Enter');
+    await wait(50);
+    expect(log).toEqual([
+      'start keyboard',
+      'longpressstart keyboard',
+      'longpressend',
+      'end',
+      'longpress',
+    ]);
+  });
+
+  it("swallows the held key's repeats and keyup, then presses again", async () => {
+    const { element, log } = mount(
+      { longPressPointerTypes: keys.pointerTypes },
+      '<button id="target" type="button">Hold</button>',
+    );
+    const clicks = countClicks(element);
+    element.focus();
+    // Enter clicks a button on each repeat, Space on its keyup.
+    for (const key of ['Enter', 'Space']) {
+      log.length = 0;
+      await input.uniKeyDown(key);
+      await expect.poll(() => log).toContain('longpress');
+      await input.uniKeyDown(key);
+      await input.uniKeyDown(key);
+      await input.uniKeyUp(key);
+      await wait(50);
+      expect(log).toEqual([
+        'start keyboard',
+        'longpressstart keyboard',
+        'longpressend',
+        'end',
+        'longpress',
+      ]);
+      expect(clicks).toEqual([]);
+    }
+    log.length = 0;
+    await input.uniKeyDown('Space');
+    await input.uniKeyUp('Space');
+    await expect.poll(() => log.at(-1)).toBe('press keyboard');
+  });
+
+  it("gives a key's hold up when focus leaves", async () => {
+    const { element, log } = mount({
+      longPressPointerTypes: keys.pointerTypes,
+    });
+    const other = document.createElement('button');
+    element.after(other);
+    element.focus();
+    await input.uniKeyDown('Enter');
+    other.focus();
+    await wait(DELAY + 100);
+    await input.uniKeyUp('Enter');
+    expect(log).toEqual([
+      'start keyboard',
+      'longpressstart keyboard',
+      'longpressend',
+      'end',
+    ]);
+  });
+
+  it('never holds from a key on a link or a submit button', async () => {
+    for (const html of [
+      '<a id="target" href="#held">Hold</a>',
+      '<button id="target">Hold</button>',
+    ]) {
+      document.body.replaceChildren();
+      const { element, log } = mount(
+        { longPressPointerTypes: keys.pointerTypes },
+        html,
+      );
+      countClicks(element);
+      element.focus();
+      await input.uniKeyDown('Enter');
+      await wait(DELAY + 100);
+      await input.uniKeyUp('Enter');
+      await expect.poll(() => log.at(-1)).toBe('press keyboard');
+      expect(log).not.toContain('longpressstart keyboard');
+    }
+  });
+
+  it('reports the hold, then the long press until the release', async () => {
+    const { element, instance, log } = mount({
+      longPressPointerTypes: keys.pointerTypes,
+    });
+    const api = instance.api as unknown as {
+      isHolding(): boolean;
+      isHeld(): boolean;
+    };
+    const state = () => [api.isHolding(), api.isHeld()];
+    expect(state()).toEqual([false, false]);
+    await pointer.down(element);
+    expect(state()).toEqual([true, false]);
+    await expect.poll(state).toEqual([false, true]);
+    await pointer.up();
+    expect(state()).toEqual([false, false]);
+
+    element.focus();
+    await input.uniKeyDown('Enter');
+    expect(state()).toEqual([true, false]);
+    await expect.poll(state).toEqual([false, true]);
+    await input.uniKeyUp('Enter');
+    expect(state()).toEqual([false, false]);
+
+    // Released sooner: holding, then neither.
+    log.length = 0;
+    await input.uniKeyDown('Enter');
+    expect(state()).toEqual([true, false]);
+    await input.uniKeyUp('Enter');
+    expect(state()).toEqual([false, false]);
+    expect(log.at(-1)).toBe('press keyboard');
   });
 
   it('reports nothing when the instance stops mid-wait', async () => {
@@ -527,7 +662,7 @@ describe('createPress long press', () => {
     );
   });
 
-  it('never long presses from a key', async () => {
+  it('never long presses from a key unless asked', async () => {
     const { element, log } = mount();
     element.focus();
     await input.uniKeyDown('Enter');
