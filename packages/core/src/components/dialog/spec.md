@@ -120,10 +120,23 @@ and these are the only members of it consumers may call. They are
 `instance.actions`, the React handle's `actions` and methods of the element
 (`dialog.open()`). Each runs in a batch.
 
-| Action    | Effect                                                                                                                                                                                                                                 |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `open()`  | Asks to open the dialog, as the trigger does. Uncontrolled, it opens and focus moves in (Focus); controlled, only `openChange(true)` is reported. `isDisabled` disables the trigger only, so `open()` still opens. Nothing while open. |
-| `close()` | Asks to close it. Uncontrolled, the closing phase runs and focus is restored (Focus); controlled, only `openChange(false)` is reported. No `dismiss` event: no user asked. Nothing while closed.                                       |
+| Action                | Effect                                                                                                                                                                                                                                                                                                                   |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `open()`              | Asks to open the dialog, as the trigger does. Uncontrolled, it opens and focus moves in (Focus); controlled, only `openChange(true)` is reported. `isDisabled` disables the trigger only, so `open()` still opens. Nothing while open.                                                                                   |
+| `openForResult()`     | Does what `open()` does, and returns a promise that settles when the dialog closes (below). While one waits, the same promise, also for a dialog already open.                                                                                                                                                           |
+| `close(returnValue?)` | Asks to close it. Uncontrolled, the closing phase runs and focus is restored (Focus); controlled, only `openChange(false)` is reported. No `dismiss` event: no user asked. `returnValue` (`''` by default) is what `openForResult()`'s promise settles with and the native dialog's `returnValue`. Nothing while closed. |
+
+Added on 2026-12-05 (issue #124): the promise `openForResult()` returns
+settles, as soon as `isOpen` turns false, with `{ reason, returnValue }`,
+so code can `await` a confirmation. It is a separate action because
+awaiting `open()` means "it opened": the adapters await what an action
+returns. `reason` is the dismissal's (`escape`, `outside`,
+`close`, `submit`, `browser`), `action` for `close()` or a controlled
+`isOpen` set to `false`, `refused` when the change callback cancelled the
+open of an uncontrolled dialog, and `unmount` when the dialog stops while
+open. `returnValue` is `close()`'s, or the submitter's `value` of a
+`method="dialog"` form. A controlled dialog's promise waits for its owner
+to open and close it. It never rejects.
 
 ## Opening and closing
 

@@ -103,7 +103,8 @@ events would produce the same React prop, and when item parts come without
 `connectItem()`.
 
 Only the overlays, Autocomplete, Form and Field have `actions`: `open` and
-`close` on Dialog, Popover, Tooltip, Select and Combobox; `open`, `close`
+`close` on Dialog, Popover, Tooltip, Select and Combobox, and Dialog's
+`openForResult`, whose promise settles when it closes; `open`, `close`
 and `showAll` on Autocomplete; Form's `submit`, `reset`, `validate`,
 `setValue` and the rest; and Field's `setValue` for a custom control. An
 action is public API.
@@ -240,7 +241,7 @@ uncontrolled otherwise. `setup()` sees it as `get()`, `set(value, change?)`,
   callback gets the composed one's details and passes them to its own
   `set(value, details)`, so its consumer sees the same reason, event and
   source, and cancelling the outer change cancels the inner one.
-- **Public actions report `action`.** They stay parameterless.
+- **Public actions report `action`.**
   `withChangeSource(source, run)` makes every change `run` sets off, nested
   ones included, report `source`: the agent bridge runs each step with
   `agent`.

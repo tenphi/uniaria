@@ -572,8 +572,10 @@ export const sheet = defineBehavior({
 Consumers call them as `instance.actions.open()`, as
 [`actions.open()` on the React handle](./react.md#the-handle), and as
 [`element.open()` on the custom element](./elements.md#actions). The overlays
-(Dialog, Popover, Tooltip, Select and Combobox) list `open` and `close`.
-Autocomplete lists `showAll`, which shows every option again until the user
+(Dialog, Popover, Tooltip, Select and Combobox) list `open` and `close`,
+and Dialog also
+[`openForResult`](../components/dialog.mdx#waiting-for-an-answer), whose
+promise settles when it closes. Autocomplete lists `showAll`, which shows every option again until the user
 types, and `open` and `close` too, which do nothing while its list is always
 shown. [Form](../components/form.mdx#actions) lists `submit`, `reset`,
 `validate`, `setValue` and the rest, and Field lists `setValue`.

@@ -271,8 +271,11 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
   and `showAll` on Autocomplete, whose `open` and `close` do nothing inline
   (owner, 2026-10-24, the composition spec); Form's `submit`, `reset`,
   `validate`, `setValue` and the rest, and Field's `setValue` for a custom
-  control (owner, 2026-10-24, the Form spec). An action is public API, and
-  its spec's Actions section documents it.
+  control (owner, 2026-10-24, the Form spec). Dialog also has
+  `openForResult()`, which opens it and returns a promise that settles with
+  why it closed and its return value, which `close(returnValue)` gives
+  (#124). `open()` stays synchronous, since awaiting it means "it opened".
+  An action is public API, and its spec's Actions section documents it.
 - `createInstance(definition, { props, id, env })` in the runtime is the
   instance every adapter drives. Node tests use it directly: call part
   handlers from `instance.connect()` and read `attrs` and `getState()`
@@ -327,8 +330,8 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
   passes `changeOf(reason, event)` to `Bindable.set()`, and a composed
   definition's callback passes its details on. `set()` returns whether the
   value took; where the browser changed an element first, put it back when
-  it didn't, as for a refused controlled change. Public actions stay
-  parameterless and report `action`.
+  it didn't, as for a refused controlled change. Public actions report
+  `action`.
 
 ### Composition between instances
 
