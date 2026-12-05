@@ -555,6 +555,95 @@ setup(ctx) {
 A rectangle is a pointer's shortcut: keep a keyboard way to select several
 items, such as Shift with the arrow keys.
 
+### createCellRange
+
+```ts
+createCellRange(ctx, options: CellRangeOptions): CellRangeSelection
+```
+
+Selecting a rectangle of cells in a grid, as a spreadsheet does. It works
+beside the [roving focus](#createrovingfocus) that keeps the active cell,
+and reads the grid as [`gridMove`](./collections.md#grids) does. The math
+is the [cell range helpers](./collections.md#cell-ranges).
+
+| Option                    | Description                                                                                                |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `item`                    | The cell part.                                                                                             |
+| `layout()`                | The grid's `keys`, row by row, and its `columns`.                                                          |
+| `active()`                | The active cell, which keeps focus: the roving focus's `tabStop()`.                                        |
+| `value()`                 | The range now, `{ anchor, end }`, or `null` for the active cell alone.                                     |
+| `onChange(value, change)` | Asks for a new range. Pass `change` on to the bindable and return what `set()` returns.                    |
+| `isDisabled?()`           | No range changes, and a paint in progress stops.                                                           |
+| `reveal?(key)`            | Shows a cell the keyboard grew the range to; scrolls it into view by default.                              |
+| `message?(range)`         | What screen readers hear after the keyboard changes the range; `cellRangeMessage`, in English, by default. |
+
+It returns `range()` (the [`CellRange`](./collections.md#cell-ranges), or
+`null`), `includes(key)`, `isPainting()`, `rootProps()` for the grid's
+`aria-multiselectable`, `cellProps(key, handlers?)`, `select(value,
+change?)`, `selectAll()`, `selectRows(from, to?)` and `selectColumns(from,
+to?)` (counted from 0), and `text(read)`.
+
+- **Keyboard.** Shift with an arrow grows the range from the active cell
+  one cell, and with Ctrl or Command to the grid's edge. Shift with Home or
+  End reaches the row's ends, and with Ctrl or Command the grid's corners.
+  Shift+Space takes the range's rows, Ctrl+Space its columns, and Ctrl+A
+  or Command+A every cell. Escape goes back to the active cell. Focus stays
+  on the active cell, as in a spreadsheet, and Left and Right swap right to
+  left.
+- **Moving.** A key your roving focus handles, such as an arrow alone,
+  moves the active cell and drops the range.
+- **Pointer.** A mouse or pen press drops the range, and dragging from it
+  paints a range to the cell under the pointer. Shift with a press
+  stretches the range from the active cell, which keeps focus. Touch only
+  focuses, so a finger scrolls the grid.
+- **Cells** get `aria-selected`, `data-selected` and `data-range-edge`
+  (`"top left"` and so on), to outline the range with
+  `[data-range-edge~="top"]`. Only the cells whose state changed are
+  written again.
+- **Screen readers** hear a range the keyboard changed, such as "2 rows by
+  3 columns selected", since they read only the active cell.
+- **The change** reports the reason `navigation` for a key, `press` for a
+  press, `drag` for a paint and `action` for a call from code.
+- **Copying.** `text(read)` reads the range, or the active cell, as
+  spreadsheets copy cells: tabs between cells and newlines between rows.
+
+`cellProps(key, handlers)` takes the cell's other handlers (its roving
+focus, its press) and returns them merged with its own. Use what it returns
+in their place: a key the range takes doesn't reach them, and a paint ends
+a press without pressing.
+
+```ts
+// A sheet whose range is a bindable in the props schema.
+setup(ctx) {
+  const layout = () => ({ keys: ctx.props.cells.get(), columns: 5 });
+  const roving = createRovingFocus(ctx, {
+    collection,
+    element,
+    move: (key, event) => gridMove(layout(), key, event),
+  });
+  const range = createCellRange(ctx, {
+    item: 'cell',
+    layout,
+    active: () => roving.tabStop(),
+    value: () => ctx.props.range.get(),
+    onChange: (value, change) => ctx.props.range.set(value, change),
+  });
+  return { roving, range };
+},
+// The grid's root gets api.range.rootProps(), and a `copy` handler:
+// event.clipboardData.setData('text/plain', api.range.text(textOf));
+// event.preventDefault();
+// In connectItem():
+// const roving = api.roving.itemProps(key);
+// const { attrs, on } = api.range.cellProps(key, roving.on);
+// return { attrs: { ...roving.attrs, ...attrs, role: 'gridcell' }, on };
+```
+
+Not built yet: scrolling the grid near its edge while painting, and ranges
+over rows that aren't rendered: the layout is the rendered grid. A short
+last row is left out of `selectAll()` and whole columns, since no
+rectangle holds it.
+
 ### createHover
 
 ```ts
