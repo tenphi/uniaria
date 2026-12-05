@@ -104,6 +104,7 @@ uniaria/
 | `pnpm hygiene`                                   | Lint, format check and typecheck in one go.                                                |
 | `pnpm check:conformance`                         | Check that no unpushed commit changes both conformance and implementation. CI runs it too. |
 | `pnpm check:harness`                             | Write the docs `@uniaria/core` ships to agents and validate its harness. CI runs it too.   |
+| `pnpm metadata`                                  | Rewrite `@uniaria/elements`' editor metadata. `pnpm test:node` fails while it is stale.    |
 | `pnpm size`                                      | Build, then report each entry point's bundle size (size-limit, `.size-limit.js`).          |
 | `pnpm references [name ...]`                     | Clone or update the reference repos (see Reference repos).                                 |
 | `pnpm changeset`                                 | Create a changeset for a user-visible package change (Before pushing changes).             |
@@ -987,8 +988,8 @@ readable overview of this file for people; this file stays the binding one.
 ## Not set up yet
 
 Planned by the design, added when the owner asks: public API reports (API
-Extractor), size limits that fail a check (`pnpm size` reports the sizes
-per entry point, without limits) and Custom Elements Manifest generation.
+Extractor) and size limits that fail a check (`pnpm size` reports the sizes
+per entry point, without limits).
 
 ## Releasing
 
