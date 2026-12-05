@@ -141,6 +141,7 @@ tree's keys, as the `move` of
 | Right        | Opens a closed branch; on an open one, focuses its first child. |
 | Left         | Closes an open branch; on any other row, focuses the parent.    |
 | `*`          | Opens every closed branch among the row's siblings.             |
+| Enter        | With `shouldToggleOnEnter`: opens or closes a branch.           |
 
 It returns `{ type: 'focus', key }`, `{ type: 'expand', keys }` or
 `{ type: 'collapse', key }`; `null` when the key has nothing to do (Up on
@@ -151,6 +152,10 @@ does, so a tree that selects can extend its selection or move focus alone;
 pass `isApple` so Alt does that on a Mac. Disabled rows are skipped and `*`
 leaves disabled branches closed, unless you pass
 `isFocusableWhenDisabled: true` as roving focus's option of the same name.
+Pass `shouldToggleOnEnter: true` for a tree whose rows have no action of
+their own, so Enter opens and closes branches; Enter on a leaf, or with a
+modifier, stays yours. For Page Up and Page Down, give roving focus
+`allowsPageKeys`: the tree leaves them to it.
 Right to left, Left and Right swap.
 
 ```ts

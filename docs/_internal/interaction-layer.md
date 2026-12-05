@@ -154,7 +154,14 @@ devices) move focus as the plain key does in roving focus, `gridMove`,
 extends on Shift and leaves the selection on Ctrl. What the page keeps is
 left alone: Alt off Apple (Back and Forward), Meta with an arrow, Ctrl with
 an arrow on a Mac. Keys typed in a text field, in an item or as one, are
-the field's, as the APG toolbar's text inputs keep their arrows. Not built: virtualizing a grid or a tree on roving focus, which also needs the
+the field's, as the APG toolbar's text inputs keep their arrows.
+`allowsPageKeys()` is React Aria's `getKeyPageBelow` on the DOM: Page keys
+move by the root's visible height in its scroll box, to the first or last
+item when it doesn't scroll, and also when a `move` leaves them alone, so a
+tree on `treeKeyAction` pages through its visible rows (#150). A grid keeps
+`gridMove`'s `pageRows`, since a page move by key order would change
+column. `treeKeyAction`'s `shouldToggleOnEnter` is React Aria's Enter on a
+tree with no row action. Not built: virtualizing a grid or a tree on roving focus, which also needs the
 focused row kept rendered and scrolled to; it waits for a component that
 virtualizes one.
 

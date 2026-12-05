@@ -40,6 +40,9 @@
  * - A key an IME composition owns moves nothing, as in React Aria, and
  *   neither does a key typed in a text field, in an item or as one: it
  *   moves the field's caret, selects its text or types (the APG toolbar).
+ * - With `allowsPageKeys()`, Page Up and Page Down move focus by the root's
+ *   visible height, as React Aria's lists do, and to the first or last item
+ *   when it doesn't scroll.
  * - With `allowsTypeahead()`, typing moves focus to the next item whose text
  *   starts with what was typed (`createTypeahead`, as Listbox has), in the
  *   root's language. A toolbar has none, as the APG's doesn't.
@@ -71,6 +74,16 @@ import type { LostFocus } from './focus-recovery';
 import type { DomPartProps, InteractionContext } from './types';
 import { mergeHandlers } from './types';
 import { isTextEntry } from './shortcuts';
+
+/** Whether `element` scrolls along the axis, as React Aria's `isScrollable`. */
+function isScrolling(element: HTMLElement, isHorizontal: boolean): boolean {
+  const style = element.ownerDocument.defaultView?.getComputedStyle(element);
+  const overflow = isHorizontal ? style?.overflowX : style?.overflowY;
+  if (!overflow || !/auto|scroll/.test(overflow)) return false;
+  return isHorizontal
+    ? element.scrollWidth > element.clientWidth
+    : element.scrollHeight > element.clientHeight;
+}
 
 /** Typing extends nothing, even with Shift for a capital letter. */
 const TYPED: NavigationIntent = { isExtending: false, isFocusOnly: false };
@@ -105,6 +118,13 @@ export interface RovingFocusOptions {
    * typed, as in a list, a tree or a menu.
    */
   readonly allowsTypeahead?: () => boolean;
+  /**
+   * Page Up and Page Down move focus by the visible height of `root()` (its
+   * width on the horizontal axis), as in React Aria's lists; to the first
+   * or last item when the root doesn't scroll. A `move` that leaves them
+   * alone, such as `treeKeyAction`, gets them too.
+   */
+  readonly allowsPageKeys?: () => boolean;
   /**
    * After a key, typeahead included, moved focus to `key`. `intent` says
    * what the modifiers ask: Shift extends a selection, and Ctrl (Alt on
@@ -336,6 +356,68 @@ export function createRovingFocus(
     return undefined;
   };
 
+  /**
+   * The item Page Up or Page Down moves to (React Aria's
+   * `getKeyPageBelow`): the first one whose start lies a visible height
+   * past the focused item's, measured in the root's scroll box.
+   */
+  const pageTarget = (key: string, event: KeyboardEvent) => {
+    if (!(options.allowsPageKeys?.() ?? false)) return undefined;
+    if (event.key !== 'PageDown' && event.key !== 'PageUp') return undefined;
+    const isForward = event.key === 'PageDown';
+    const list = options.collection();
+    const { keys } = list;
+    const step = (from: string): string | null => {
+      if (isFocusableWhenDisabled()) {
+        return keys[keys.indexOf(from) + (isForward ? 1 : -1)] ?? null;
+      }
+      return isForward ? list.next(from, false) : list.previous(from, false);
+    };
+    const edge = (): string | null => {
+      if (isFocusableWhenDisabled()) {
+        return (isForward ? keys[keys.length - 1] : keys[0]) ?? null;
+      }
+      return isForward ? list.last() : list.first();
+    };
+    const root = options.root?.();
+    const isHorizontal = (options.axis?.() ?? 'horizontal') === 'horizontal';
+    if (!(root instanceof HTMLElement) || !isScrolling(root, isHorizontal)) {
+      return edge();
+    }
+    const box = root.getBoundingClientRect();
+    /** Where an item starts and how long it is, in the root's content. */
+    const span = (each: string) => {
+      const rect = options.element(each)?.getBoundingClientRect();
+      if (!rect) return null;
+      return isHorizontal
+        ? {
+            start: rect.left - box.left - root.clientLeft + root.scrollLeft,
+            size: rect.width,
+          }
+        : {
+            start: rect.top - box.top - root.clientTop + root.scrollTop,
+            size: rect.height,
+          };
+    };
+    let item = span(key);
+    if (!item) return edge();
+    const visible = isHorizontal ? root.clientWidth : root.clientHeight;
+    const content = isHorizontal ? root.scrollWidth : root.scrollHeight;
+    const page = isForward
+      ? Math.min(content, item.start - item.size + visible)
+      : Math.max(0, item.start + item.size - visible);
+    let target: string | null = key;
+    while (
+      item &&
+      target !== null &&
+      (isForward ? item.start < page : item.start > page)
+    ) {
+      target = step(target);
+      item = target === null ? null : span(target);
+    }
+    return target ?? edge();
+  };
+
   const typeahead = createTypeahead();
   /** The item typing moves focus to, from `key`, or `undefined`. */
   const typeaheadTarget = (key: string, event: KeyboardEvent) => {
@@ -368,6 +450,9 @@ export function createRovingFocus(
       ? options.move(key, event)
       : arrowTarget(key, event);
     if (target === undefined || (options.move && target === null)) {
+      target = pageTarget(key, event);
+    }
+    if (target === undefined) {
       target = typeaheadTarget(key, event);
       intent = TYPED;
     }

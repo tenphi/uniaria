@@ -220,6 +220,12 @@ export interface TreeKeyOptions {
    * arrow are the system's (`navigationIntent`).
    */
   readonly isApple?: boolean;
+  /**
+   * Enter opens a closed branch and closes an open one, for a tree whose
+   * rows have no action of their own (React Aria's tree without
+   * `onAction`). Enter on a leaf is still left alone.
+   */
+  readonly shouldToggleOnEnter?: boolean;
 }
 
 /**
@@ -229,12 +235,13 @@ export interface TreeKeyOptions {
  * - Right: opens a closed branch; on an open one, goes to its first child.
  * - Left: closes an open branch; elsewhere, goes to the parent.
  * - `*`: opens every closed branch among `from`'s siblings.
+ * - Enter, with `shouldToggleOnEnter`: opens or closes a branch.
  *
  * Disabled rows are skipped, and `*` leaves disabled branches closed, unless
  * `isFocusableWhenDisabled` is set. `null` means the key is the tree's but has
  * nothing to do (Up on the first row, Right on a leaf), `undefined` that it
- * isn't the tree's: Enter, Space, letters, and modifiers
- * `navigationIntent` leaves to the page.
+ * isn't the tree's: Enter (unless it toggles a branch), Space, letters, and
+ * modifiers `navigationIntent` leaves to the page.
  *
  * Shift and Ctrl (Alt on Apple devices) act as the plain key does, as in
  * React Aria, so a tree that selects can extend its selection or move focus
@@ -315,6 +322,18 @@ export function treeKeyAction<Item>(
       return node.parent !== null && canFocus(node.parent)
         ? focus(node.parent)
         : null;
+    }
+    case 'Enter': {
+      const hasModifier =
+        input.shiftKey || input.ctrlKey || input.metaKey || input.altKey;
+      const canToggle =
+        node?.isBranch && (isFocusableWhenDisabled || !node.isDisabled);
+      if (!options.shouldToggleOnEnter || hasModifier || !canToggle) {
+        return undefined;
+      }
+      return options.isExpanded(from)
+        ? { type: 'collapse', key: from }
+        : { type: 'expand', keys: [from] };
     }
     default:
       return undefined;
