@@ -32,16 +32,29 @@
  *   Chromium, then scrolls it just into view, as React Aria's collections
  *   do.
  * - A key an IME composition owns moves nothing, as in React Aria.
+ * - With `allowsTypeahead()`, typing moves focus to the next item whose text
+ *   starts with what was typed (`createTypeahead`, as Listbox has), in the
+ *   root's language. A toolbar has none, as the APG's doesn't.
+ * - `rootProps()` gives the root `tabindex="-1"`, so Firefox doesn't make a
+ *   list that scrolls a Tab stop of its own, and `"0"` while no item can
+ *   take focus, so an empty list can still be reached, as React Aria's
+ *   collections do. Focus landing on the root itself moves to the tab stop,
+ *   and recovery falls back to the root when no item is left.
  *
  * The items are data (`collection()`), and a definition renders them as item
  * parts: spread `itemProps(key)` into its `connectItem()`.
  */
 
 import type { ArrowAxis, ListCollection } from '../collections';
-import { arrowDirection } from '../collections';
+import {
+  arrowDirection,
+  createTypeahead,
+  findByText,
+  searchCollator,
+} from '../collections';
 import { isComposing } from './events';
 import { createFocusRecovery } from './focus-recovery';
-import { isRtl } from './locale';
+import { isRtl, localeOf } from './locale';
 import type { LostFocus } from './focus-recovery';
 import type { DomPartProps, InteractionContext } from './types';
 import { mergeHandlers } from './types';
@@ -50,7 +63,11 @@ export interface RovingFocusOptions {
   readonly collection: () => ListCollection<unknown>;
   /** The element of an item, from its key: `ctx.itemElement('item', key)`. */
   element(key: string): HTMLElement | null;
-  /** The element whose reading direction the arrows follow. */
+  /**
+   * The composite's element: the arrows follow its reading direction,
+   * typeahead its language, and recovery sends focus to it when no item is
+   * left.
+   */
   readonly root?: () => Element | null;
   /** Which arrows move; horizontal by default. */
   readonly axis?: () => ArrowAxis;
@@ -66,7 +83,12 @@ export interface RovingFocusOptions {
    * can't take focus is ignored.
    */
   move?(key: string, event: KeyboardEvent): string | null | undefined;
-  /** After a key moved focus to `key`. */
+  /**
+   * Typing moves focus to the next item whose text starts with what was
+   * typed, as in a list, a tree or a menu.
+   */
+  readonly allowsTypeahead?: () => boolean;
+  /** After a key, typeahead included, moved focus to `key`. */
   onMove?(key: string, event: KeyboardEvent): void;
   /**
    * Where focus goes when the focused item leaves, instead of the next item
@@ -84,6 +106,16 @@ export interface RovingFocus {
   focusedKey(): string | null;
   /** An item's `tabindex` and handlers, for its part props. */
   itemProps(key: string): DomPartProps;
+  /**
+   * The root's `tabindex` and its `focusin` handler, for its part props:
+   * `"0"` while no item can take focus, else `"-1"`.
+   */
+  rootProps(): DomPartProps;
+  /**
+   * Whether a typeahead query is in progress at `timeStamp`, so Space types
+   * a space: an item's press handler that sees Space first leaves it alone.
+   */
+  isSearching(timeStamp: number): boolean;
   /**
    * Moves focus to an item, which becomes the tab stop. An item that isn't
    * rendered or can't take focus yet takes it once it can.
@@ -133,10 +165,13 @@ export function createRovingFocus(
     ctx.invalidateItems([next, previous].filter((key) => key !== null));
   });
 
+  const rootElement = () => (options.root?.() as HTMLElement | null) ?? null;
+
   const recovery = createFocusRecovery(ctx, {
     collection: options.collection,
     element: (key) => options.element(key),
     isItemFocusable: canFocus,
+    container: rootElement,
     ...(options.fallback ? { fallback: options.fallback } : {}),
   });
 
@@ -281,12 +316,35 @@ export function createRovingFocus(
     return undefined;
   };
 
+  const typeahead = createTypeahead();
+  /** The item typing moves focus to, from `key`, or `undefined`. */
+  const typeaheadTarget = (key: string, event: KeyboardEvent) => {
+    if (!(options.allowsTypeahead?.() ?? false)) return undefined;
+    const list = options.collection();
+    const root = options.root?.();
+    const result = typeahead.handleKey(event, (query) =>
+      findByText(query, {
+        keys: list.keys,
+        getTextValue: (each) => list.get(each)?.textValue ?? '',
+        isDisabled: (each) => !canFocus(each),
+        fromKey: key,
+        collator: searchCollator(root ? localeOf(root) : undefined),
+      }),
+    );
+    if (!result.isHandled) return undefined;
+    // A typo keeps focus where it is, and the key is still taken.
+    return result.key ?? key;
+  };
+
   const onKeyDown = (key: string, event: KeyboardEvent) => {
     if (event.defaultPrevented || event.altKey || isComposing(event)) return;
-    const target = options.move
+    let target = options.move
       ? options.move(key, event)
       : arrowTarget(key, event);
-    if (target === undefined || (options.move && target === null)) return;
+    if (target === undefined || (options.move && target === null)) {
+      target = typeaheadTarget(key, event);
+    }
+    if (target === undefined) return;
     event.preventDefault();
     if (target === null || target === key) return;
     if (options.collection().get(target) === undefined) {
@@ -305,6 +363,19 @@ export function createRovingFocus(
     tabStop,
     focusedKey: () => focused.get(),
     focus,
+    isSearching: (timeStamp) => typeahead.isSearching(timeStamp),
+    rootProps: () => ({
+      attrs: { tabindex: tabStop() === null ? '0' : '-1' },
+      on: {
+        // Focus on the root itself, from a click or a script, goes on to
+        // the tab stop; focus entering an item bubbles here too.
+        focusin: (event) => {
+          if (event.target !== rootElement()) return;
+          const stop = tabStop();
+          if (stop !== null) focus(stop);
+        },
+      },
+    }),
     itemProps: (key) => ({
       attrs: { tabindex: key === tabStop() ? '0' : '-1' },
       on: mergeHandlers(recovery.itemProps(key).on ?? {}, {

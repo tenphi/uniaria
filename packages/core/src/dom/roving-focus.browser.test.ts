@@ -25,6 +25,7 @@ const defineToolbar = (
       orientation: prop<'horizontal' | 'vertical'>('horizontal'),
       isWrapping: prop(false),
       isFocusableWhenDisabled: prop(false),
+      allowsTypeahead: prop(false),
       selected: bindable<string | null>(null),
     },
     setup(ctx) {
@@ -46,13 +47,17 @@ const defineToolbar = (
         isWrapping: ctx.props.isWrapping,
         initialKey: () => ctx.props.selected.get(),
         isFocusableWhenDisabled: ctx.props.isFocusableWhenDisabled,
+        allowsTypeahead: ctx.props.allowsTypeahead,
         onMove: (key) => ctx.props.selected.set(key),
         ...extra,
       });
       return { roving };
     },
     expose: ({ api }) => ({ focusedKey: api.roving.focusedKey() }),
-    connect: () => ({ root: { attrs: { role: 'toolbar' } } }),
+    connect: ({ api }) => {
+      const root = api.roving.rootProps();
+      return { root: { ...root, attrs: { role: 'toolbar', ...root.attrs } } };
+    },
     connectItem: ({ api }, _part, key) => api.roving.itemProps(key),
   });
 
@@ -84,6 +89,11 @@ function render(
   root.dir = dir;
   document.body.append(root);
   binder.attach('root', root);
+  root.addEventListener('focusin', (event) => {
+    const on = instance.connect().root?.on as
+      Record<string, (event: Event) => void> | undefined;
+    on?.focusin?.(event);
+  });
   const buttons = new Map<string, HTMLButtonElement>();
   /** Renders an item's element, as an adapter does. */
   const add = (key: string) => {
@@ -129,6 +139,7 @@ function render(
   };
   return {
     instance,
+    root,
     buttons,
     tabIndexes,
     setItems,
@@ -503,5 +514,66 @@ describe('createRovingFocus: an item that renders later', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('createRovingFocus: typeahead', () => {
+  it('moves focus to the item whose text starts with what was typed', async () => {
+    const onSelectedChange = vi.fn();
+    const { buttons } = render({ allowsTypeahead: true, onSelectedChange });
+    buttons.get('bold')!.focus();
+    await userEvent.keyboard('s');
+    expect(document.activeElement).toBe(buttons.get('strike'));
+    expect(onSelectedChange.mock.calls.at(-1)?.[0]).toBe('strike');
+    // A typo keeps focus where it is; the disabled item is never found.
+    await userEvent.keyboard('x');
+    expect(document.activeElement).toBe(buttons.get('strike'));
+  });
+
+  it('reports a query in progress, and is off by default', async () => {
+    const onKey = vi.fn((event: KeyboardEvent) => event.defaultPrevented);
+    document.addEventListener('keydown', onKey);
+    try {
+      const typing = render({ allowsTypeahead: true });
+      typing.buttons.get('bold')!.focus();
+      await userEvent.keyboard('u');
+      const last = onKey.mock.calls.at(-1)![0];
+      expect(typing.instance.api.roving.isSearching(last.timeStamp)).toBe(true);
+      expect(onKey.mock.results.at(-1)?.value).toBe(true);
+      document.body.replaceChildren();
+      const plain = render({});
+      plain.buttons.get('bold')!.focus();
+      await userEvent.keyboard('s');
+      expect(document.activeElement).toBe(plain.buttons.get('bold'));
+      expect(onKey.mock.results.at(-1)?.value).toBe(false);
+    } finally {
+      document.removeEventListener('keydown', onKey);
+    }
+  });
+});
+
+describe('createRovingFocus: the root', () => {
+  const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+  it('stays out of the Tab order unless no item can take focus', async () => {
+    const { root, setItems } = render({});
+    expect(root.getAttribute('tabindex')).toBe('-1');
+    setItems([]);
+    await vi.waitFor(() => expect(root.getAttribute('tabindex')).toBe('0'));
+  });
+
+  it('sends focus on itself to the tab stop', async () => {
+    const { root, buttons } = render({ selected: 'underline' });
+    root.focus();
+    expect(document.activeElement).toBe(buttons.get('underline'));
+  });
+
+  it('takes focus when the last item goes', async () => {
+    const { root, buttons, remove } = render({}, [{ key: 'bold' }]);
+    buttons.get('bold')!.focus();
+    remove('bold');
+    await settle();
+    expect(document.activeElement).toBe(root);
+    expect(root.getAttribute('tabindex')).toBe('0');
   });
 });

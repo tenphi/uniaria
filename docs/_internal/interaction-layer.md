@@ -135,8 +135,14 @@ only while focus is where it was, on the body or nowhere, and for one
 second at most (UI SDK waits one task, which a virtualizer's render a frame
 later misses). The item focused last leaving while focus is elsewhere moves
 the tab stop to its neighbour (React Aria's `useListState`), and recovery
-prefers an enabled item when disabled ones take focus (Cube UI Kit). Not
-built: virtualizing a grid or a tree on roving focus, which also needs the
+prefers an enabled item when disabled ones take focus (Cube UI Kit).
+`rootProps()` is React Aria's collection props: the root out of the Tab
+order (`-1`, against Firefox's focusable scroll containers), in it while no
+item can take focus, and focus on it passed on to the tab stop; recovery
+falls back to it. `allowsTypeahead()` runs Listbox's `createTypeahead` and
+`findByText` over the items that can take focus, in the root's language;
+React Aria builds typeahead into every collection, here it is opt-in, since
+the APG's toolbar has none. Not built: virtualizing a grid or a tree on roving focus, which also needs the
 focused row kept rendered and scrolled to; it waits for a component that
 virtualizes one.
 
