@@ -782,6 +782,13 @@ The rest comes from the same building blocks:
 - **Vertical or both axes**: `axis: () => 'vertical'`. `arrowDirection()`
   is the rule itself, for keys of your own. See
   [Arrow keys](../api/collections.md#arrow-keys).
+- **Disabled items that keep focus**, as in a toolbar or a menu:
+  `isFocusableWhenDisabled: () => true`, with `aria-disabled` on the item.
+- **A grid or any other layout**: `move(key, event)` returns the item a key
+  moves focus to, in place of the arrows, Home and End.
+- **Removable items**, such as chips: nothing to add. When the focused item
+  goes, focus moves to the next one, else the previous one. Pass
+  `fallback(lost)` to send it elsewhere, such as to an input that adds chips.
 
 ## Going further
 

@@ -289,26 +289,63 @@ createRovingFocus(ctx, options: RovingFocusOptions): RovingFocus
 
 Roving focus for a composite of items, such as a toolbar or a tab list: one
 item is in the Tab order, and the arrow keys, Home and End move focus
-between the enabled items, as the WAI-ARIA Authoring Practices' roving
-tabindex describes. The items are data (a
+between the items, as the WAI-ARIA Authoring Practices' roving tabindex
+describes. The items are data (a
 [list collection](./collections.md#list-collections)), rendered as item
 parts: spread `itemProps(key)` into `connectItem()`.
 
-| Option               | Description                                                                                                 |
-| -------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `collection()`       | The items. Disabled ones are skipped.                                                                       |
-| `element(key)`       | An item's element: `ctx.itemElement('item', key)`.                                                          |
-| `root()`             | The element whose reading direction the arrows follow; right to left, Left and Right swap.                  |
-| `axis()`             | `horizontal` (default), `vertical` or `both`.                                                               |
-| `isWrapping()`       | Moving past an end wraps to the other.                                                                      |
-| `initialKey()`       | Where Tab enters before any item had focus, such as a tab list's selected tab; else the first enabled item. |
-| `onMove(key, event)` | After a key moved focus: a tab list selects the tab there.                                                  |
+| Option                      | Description                                                                                                                                                     |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `collection()`              | The items. Disabled ones are skipped, unless `isFocusableWhenDisabled()`.                                                                                       |
+| `element(key)`              | An item's element: `ctx.itemElement('item', key)`.                                                                                                              |
+| `root()`                    | The element whose reading direction the arrows follow; right to left, Left and Right swap.                                                                      |
+| `axis()`                    | `horizontal` (default), `vertical` or `both`.                                                                                                                   |
+| `isWrapping()`              | Moving past an end wraps to the other.                                                                                                                          |
+| `initialKey()`              | Where Tab enters before any item had focus, such as a tab list's selected tab; else the first enabled item.                                                     |
+| `isFocusableWhenDisabled()` | Disabled items stay in the arrow order and can take focus, as the APG suggests for a toolbar or a menu. An enabled item still takes the tab stop first.         |
+| `move(key, event)`          | Replaces the arrows, Home and End: the item a key moves focus to, such as the row below in a grid. `null` leaves the key alone. Keys with Alt never reach it.   |
+| `onMove(key, event)`        | After a key moved focus: a tab list selects the tab there.                                                                                                      |
+| `fallback(lost)`            | Where focus goes when the focused item leaves, instead of the next or the previous item (see [createFocusRecovery](#createfocusrecovery)); `null` lets it fall. |
 
 It returns `tabStop()`, `focusedKey()`, `focus(key)`, and `itemProps(key)`:
 the item's `tabindex` and its `focusin`, `focusout` and `keydown`
-handlers. A new tab stop rewrites only the two items it changes. See
+handlers. A new tab stop rewrites only the two items it changes. When the
+focused item is removed or disabled, focus moves to the next item that can
+take it, else the previous one, instead of falling to the page. With
+`isFocusableWhenDisabled`, give disabled items `aria-disabled` rather than
+the `disabled` attribute, which takes them out of focus. See
 [Custom components](../guide/custom-components.md#a-composite-of-items) for a
 toolbar built on it.
+
+### createFocusRecovery
+
+```ts
+createFocusRecovery(ctx, options: FocusRecoveryOptions): FocusRecovery
+```
+
+Keeps focus in a composite of items when the item that has it goes: a chip
+deleted, a tab closed, an option disabled. Focus moves to the next item of
+the old order that can take it, else the previous one, else `container()`,
+without scrolling, as Listbox's does. `createRovingFocus` runs it already;
+use it on its own for items that move focus another way.
+
+It follows the data: after a change to `collection()` leaves the focused
+item out, or unable to take focus, it moves focus a microtask later, once
+the element is gone. It only moves focus that is lost (on the page's body,
+or still on the item): focus that went elsewhere meanwhile, such as into a
+dialog the removal opened, stays there.
+
+| Option                 | Description                                                                                                                                     |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `collection()`         | The items.                                                                                                                                      |
+| `element(key)`         | An item's element.                                                                                                                              |
+| `isItemFocusable(key)` | Whether an item can take focus now; enabled items by default.                                                                                   |
+| `container()`          | Where focus goes when no item can take it, such as the list itself.                                                                             |
+| `fallback(lost)`       | Replaces the rule: the element to focus instead, or `null` to let focus fall. `lost` holds the item's `key`, its old `index` and its `element`. |
+
+It returns `heldKey()`, the item that has focus, and `itemProps(key)`: the
+`focusin` and `focusout` handlers that track it. Merge them into each item's
+part props with `mergeHandlers()`.
 
 ### Input modality
 
