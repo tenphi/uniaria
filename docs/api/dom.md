@@ -705,6 +705,72 @@ const panelPart = {
 };
 ```
 
+## Scrolling
+
+### createStickToBottom
+
+```ts
+createStickToBottom(ctx, options: StickToBottomOptions): StickToBottom
+```
+
+A scroller whose content grows at its end, such as a chat transcript
+streaming a reply, a build log or a terminal, follows the end while the
+reader is there and lets go once they scroll up, so they can read.
+
+| Option                   | Description                                                      |
+| ------------------------ | ---------------------------------------------------------------- |
+| `part`                   | The part that scrolls.                                           |
+| `threshold?()`           | How close to the end, in pixels, still counts as the bottom; 24. |
+| `shouldFollowInitially?` | Whether it starts at the end, following; `true`.                 |
+
+It returns three readers, `isFollowing()`, `isAtBottom()` and
+`hasUnseen()` (content arrived below while not following; it clears at the
+bottom), and three actions: `scrollToBottom({ behavior? })` follows again,
+`release()` lets go as if the reader scrolled up, and
+`keepDistanceFromEnd()` is described below.
+
+- **Following.** While it follows, any growth scrolls to the end: new rows,
+  a row that grows as a reply streams in, the scroller getting smaller.
+- **Letting go.** A wheel or touch going up, or ArrowUp, Page Up or Home
+  (not in a text field, and not already handled), lets go at once; so does
+  any other scroll up away from the end, such as the scrollbar's. Scrolling
+  back to the end follows again.
+- **Keeping the place.** While it doesn't follow, the row nearest the top
+  of the view whose top edge is in view keeps its place as rows go in or
+  grow above it, so older messages loaded above don't move what the reader
+  is on. Browsers' own scroll anchoring isn't in every browser, so the
+  scroll is corrected in script, and the scroller gets
+  `overflow-anchor: none` inline unless it has an inline value of its own.
+  Rows are the scroller's children, or the children of its only child (a
+  scroll area's content).
+- **Content it can't track.** Call `keepDistanceFromEnd()` right before
+  adding content that isn't rows, such as one block that grows at its top:
+  the next growth keeps the same distance from the end.
+
+```ts
+setup(ctx) {
+  const log = createStickToBottom(ctx, { part: 'scroller' });
+  // A "Jump to latest" button's press. The button hides once the end is in
+  // view, so focus moves to the transcript first instead of falling to the
+  // page.
+  const jumpToLatest = () => {
+    partElement(ctx, 'scroller')?.focus();
+    log.scrollToBottom({ behavior: 'smooth' });
+  };
+  return { log, jumpToLatest };
+},
+// The button shows while it doesn't follow.
+expose: ({ api }) => ({
+  isFollowing: api.log.isFollowing(),
+  hasUnseen: api.log.hasUnseen(),
+}),
+```
+
+Give the scroller `tabindex="0"` so a keyboard can scroll it, and the
+transcript `role="log"` so screen readers announce what arrives,
+or announce it yourself with the [live announcer](#live-announcer), only
+while focus is in the chat's prompt, as React Spectrum's chat does.
+
 ## Positioning
 
 ```ts

@@ -39,6 +39,7 @@ the items marked for a real device or screen reader stay open.
 | 12. Focus recovery     | Built, wired by roving focus       | `dom/focus-recovery.ts`; `roving-focus.browser.test.ts`     |
 | 13. Grid focus         | Built, as `move` for roving focus  | `collections/grid.ts`, `dom/spatial.ts`; their tests        |
 | 14. Panels             | Built on presence                  | `dom/panel.ts`, `panel.browser.test.ts`                     |
+| 15. Stick to bottom    | Built                              | `dom/stick-to-bottom.ts`, its browser tests                 |
 
 Press is complete. Button's touch scenarios use real touch input, which only
 Chromium takes in the harness (DevTools `Input.dispatchTouchEvent`), so
@@ -128,6 +129,23 @@ opening is refused, and `--panel-height` and `--panel-width` measured while
 opening and closing (`interpolate-size` isn't Baseline). Not adopted by
 Tabs: its panels are `hidden` by its approved spec, so that waits for the
 owner.
+
+Stick to bottom (issue #120) is UI SDK's `createStickToBottom` as an
+interaction on a part: following while at the end, letting go on a wheel,
+touch or key going up before any frame lands, `hasUnseen`, and
+`keepDistanceFromEnd()` (UI SDK's `prepend()`). The row that keeps its place
+while not following is React Aria's (`ScrollAnchor.ts`'s
+`captureScrollAnchor`): the row nearest the top whose top edge is in view,
+else the least clipped, where UI SDK takes the first row partly in view,
+which moves when that row grows above the view. Two fixes over UI SDK: a
+resize that lands after the reader scrolled but before the scroll's event
+takes the scroll first instead of snapping back to the end, and rows are
+observed by their border box, so padding that grows counts. React Aria
+anchors through its virtualizer's layout instead and follows the end only
+within `threshold` with no notion of letting go; its chat announces new
+messages only while focus is in the prompt, which is left to the definition.
+Not built: anchoring through a virtualizer, whose rows aren't all in the
+DOM.
 
 Hide outside (`hideOutside`, `keepVisible`), still to build: shadow DOM
 (§9.20). Containment and the observer stop at shadow boundaries, so a target
