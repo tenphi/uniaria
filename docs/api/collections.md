@@ -531,19 +531,26 @@ component you build.
 
 ```ts
 canonicalLocale(tag: string | null | undefined): string | undefined
-searchCollator(locale?: string): Intl.Collator
+searchCollator(locale?: string, options?: Intl.CollatorOptions): Intl.Collator
 contains(text: string, query: string, collator: Intl.Collator): boolean
+startsWith(text: string, query: string, collator: Intl.Collator): boolean
+endsWith(text: string, query: string, collator: Intl.Collator): boolean
 matchRanges(text, query, collator, options?): readonly MatchRange[]
 matchSegments(text, query, collator, options?): readonly MatchSegment[]
 ```
 
-- **`searchCollator(locale)`** compares as Autocomplete does: case and
-  accents don't count (`É` matches `e`), in the language's own rules.
-  Without a locale it uses the runtime's default.
+- **`searchCollator(locale, options?)`** compares as Autocomplete does:
+  case and accents don't count (`É` matches `e`), in the language's own
+  rules. Without a locale it uses the runtime's default. `options` change
+  the comparison, as React Aria's `useFilter` options do:
+  `{ sensitivity: 'accent' }` keeps accents apart. Each locale and options
+  get one collator, made once.
 - **`contains(text, query, collator)`** is Autocomplete's default filter.
   An empty query matches every text. It compares slices as long as the
   query, as React Aria does, so letters that expand don't match: `ß` and
   `ss`, `æ` and `ae`.
+- **`startsWith()` and `endsWith()`** compare only the slice at the start
+  or the end, by the same rules (React Aria's `useFilter`).
 - **`matchRanges()`** returns where the query matches: `{ start, end }`
   pairs, `end` excluded, in order and never overlapping. An empty query
   matches nothing.

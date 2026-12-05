@@ -3,13 +3,15 @@
  * public, so a consumer can highlight exactly what the filter kept, or match
  * text of their own by the same rules.
  *
- * - `searchCollator(locale)` compares as Autocomplete's filter does: case
- *   and accents are ignored (`sensitivity: 'base'`).
+ * - `searchCollator(locale, options?)` compares as Autocomplete's filter
+ *   does: case and accents are ignored (`sensitivity: 'base'`), unless
+ *   `options` say otherwise (React Aria's `useFilter` options).
  * - `contains()` is Autocomplete's default filter (React Aria's
  *   `useFilter().contains`): every slice as long as the query is compared,
  *   so case and accents don't matter. Letters that expand under the
  *   collator (`ß` and `ss`, `æ` and `ae`) don't match, since the slice
- *   keeps the query's length, as in React Aria.
+ *   keeps the query's length, as in React Aria. `startsWith()` and
+ *   `endsWith()` compare only the slice at the start or the end.
  * - `matchRanges()` and `matchSegments()` find the same matches, for
  *   highlighting. Both work on the text in Unicode NFC form, which is the
  *   text itself for nearly every string; render `matchSegments()` and the
@@ -37,19 +39,30 @@ export function canonicalLocale(tag: string | null | undefined) {
   }
 }
 
-// Collators are costly to create and never change, so each locale's is
-// made once. A page uses a handful of languages.
+// Collators are costly to create and never change, so each locale's and
+// options' is made once. A page uses a handful of each.
 const collators = new Map<string, Intl.Collator>();
 
-/** The collator Autocomplete filters with, for `locale` (else the default). */
-export function searchCollator(locale?: string): Intl.Collator {
-  const key = locale ?? '';
+/**
+ * The collator Autocomplete filters with, for `locale` (else the default):
+ * a search that ignores case and accents. `options` change that, as React
+ * Aria's `useFilter({ sensitivity: 'accent' })` does.
+ */
+export function searchCollator(
+  locale?: string,
+  options?: Intl.CollatorOptions,
+): Intl.Collator {
+  const settings: Intl.CollatorOptions = {
+    usage: 'search',
+    sensitivity: 'base',
+    ...options,
+  };
+  const key = `${locale ?? ''}|${JSON.stringify(
+    Object.entries(settings).sort(([a], [b]) => (a < b ? -1 : 1)),
+  )}`;
   let collator = collators.get(key);
   if (!collator) {
-    collator = new Intl.Collator(locale, {
-      usage: 'search',
-      sensitivity: 'base',
-    });
+    collator = new Intl.Collator(locale, settings);
     collators.set(key, collator);
   }
   return collator;
@@ -80,6 +93,36 @@ export function contains(
     }
   }
   return false;
+}
+
+/**
+ * Whether `text` starts with `query`, as `collator` compares (React Aria's
+ * `useFilter().startsWith`); `''` always does.
+ */
+export function startsWith(
+  text: string,
+  query: string,
+  collator: Intl.Collator,
+): boolean {
+  if (query === '') return true;
+  const source = text.normalize('NFC');
+  const sought = query.normalize('NFC');
+  return collator.compare(source.slice(0, sought.length), sought) === 0;
+}
+
+/**
+ * Whether `text` ends with `query`, as `collator` compares (React Aria's
+ * `useFilter().endsWith`); `''` always does.
+ */
+export function endsWith(
+  text: string,
+  query: string,
+  collator: Intl.Collator,
+): boolean {
+  if (query === '') return true;
+  const source = text.normalize('NFC');
+  const sought = query.normalize('NFC');
+  return collator.compare(source.slice(-sought.length), sought) === 0;
 }
 
 /** Where a match is: `start` included, `end` excluded. */

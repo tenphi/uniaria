@@ -3,7 +3,9 @@ import { userEvent } from 'vitest/browser';
 
 import { createBinder } from '../../dom';
 import { createInstance } from '../../runtime';
+import { startsWith } from '../../collections';
 import { autocomplete } from './autocomplete';
+import type { AutocompleteFilterContext } from './autocomplete';
 
 const FRUIT = [
   { key: 'apple', textValue: 'Apple' },
@@ -92,4 +94,27 @@ it('a pointer resting on an option doesn’t highlight it when the page scrolls'
   // The pointer's next real move highlights where it is.
   await userEvent.hover(option('cherry'));
   expect(highlighted()).toBe('cherry');
+});
+
+it('gives a custom filter the collator and language it filters with', async () => {
+  const contexts: AutocompleteFilterContext[] = [];
+  const { input, option } = start(PARTS, {
+    locale: 'de-DE',
+    filter: (
+      text: string,
+      query: string,
+      _item: unknown,
+      context: AutocompleteFilterContext,
+    ) => {
+      contexts.push(context);
+      return startsWith(text, query, context.collator);
+    },
+  });
+  input.focus();
+  await userEvent.keyboard('A');
+  expect(option('apple').hidden).toBe(false);
+  // Banana contains an a, but doesn't start with one.
+  expect(option('banana').hidden).toBe(true);
+  expect(contexts.at(-1)!.locale).toBe('de-DE');
+  expect(contexts.at(-1)!.collator.resolvedOptions().sensitivity).toBe('base');
 });

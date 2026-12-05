@@ -486,10 +486,13 @@ a combobox carries implicitly. `popupTrigger` is Combobox's
 has no attribute either, since only popup mode has a button.
 
 The filter's type is `AutocompleteFilter`:
-`(textValue: string, inputValue: string, item: Item) => boolean`, where
-`item` is the item as `items` holds it, so a filter can match keywords or
-descriptions. `ComboboxFilter` stays as an alias of it; filters written for
-two arguments still work. `AutocompletePopupTrigger` is the trigger's type,
+`(textValue: string, inputValue: string, item: Item, context) => boolean`,
+where `item` is the item as `items` holds it, so a filter can match keywords
+or descriptions, and `context` (`AutocompleteFilterContext`, added on
+2026-12-05 for #150) holds the default filter's `collator` and `locale`, so
+a custom filter matches by the same rules (React Aria's `useFilter`).
+`ComboboxFilter` and `ComboboxFilterContext` stay as aliases; filters
+written for two arguments still work. `AutocompletePopupTrigger` is the trigger's type,
 and `ComboboxPopoverTrigger` an alias of it.
 
 ### Events

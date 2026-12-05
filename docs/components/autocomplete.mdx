@@ -158,11 +158,12 @@ group with no match left is hidden with its label.
   shows and describes the list. The list stays shown.
 
 Pass your own `filter` to match differently. It gets each option's text, the
-trimmed input text, and the item as `items` holds it, so it can match more
-than the text:
+trimmed input text, the item as `items` holds it, so it can match more than
+the text, and the `collator` and `locale` the default filter uses:
 
 ```ts
-import { contains, searchCollator } from '@uniaria/core/collections';
+import { contains, startsWith } from '@uniaria/core/collections';
+import type { AutocompleteFilterContext } from '@uniaria/core/autocomplete';
 
 interface Fruit {
   key: string;
@@ -170,16 +171,26 @@ interface Fruit {
   keywords: readonly string[];
 }
 
-const collator = searchCollator('en'); // the field's language
-
-const byKeyword = (textValue: string, inputValue: string, item: Fruit) =>
+const byKeyword = (
+  textValue: string,
+  inputValue: string,
+  item: Fruit,
+  { collator }: AutocompleteFilterContext,
+) =>
   [textValue, ...item.keywords].some((word) =>
     contains(word, inputValue, collator),
   );
+
+const fromTheStart = (
+  textValue: string,
+  inputValue: string,
+  _item: Fruit,
+  { collator }: AutocompleteFilterContext,
+) => startsWith(textValue, inputValue, collator);
 ```
 
-`contains()` is the default filter's own rule, so case and accents still
-don't count.
+`contains()` is the default filter's own rule, and the collator is the
+field's, in its language, so case and accents still don't count.
 
 `filter: false` shows `items` as you give them, for filtering on a server from
 `inputchange`:
@@ -391,29 +402,29 @@ since they never take focus.
 
 ## Props
 
-| Prop                                                                            | Attribute                           | Type                                                                        | Default                 | Description                                                                                                                           |
-| ------------------------------------------------------------------------------- | ----------------------------------- | --------------------------------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `items`, `getKey`, `getTextValue`, `isItemDisabled`, `getChildren`              | — (properties, or markup)           |                                                                             |                         | Listbox's: every option, unfiltered, and how to read them. `getTextValue` is also what the filter matches.                            |
-| `disabledKeys`                                                                  | `disabled-keys` (JSON)              | `readonly string[]`                                                         | `[]`                    | Disabled options, by key. They're filtered like the others.                                                                           |
-| `value` / `defaultValue`                                                        | — (properties)                      | `readonly string[]`                                                         | `[]`                    | The selected keys; at most one in single mode. Changed by Enter or a press, never by typing.                                          |
-| `selectionMode`                                                                 | `selection-mode`                    | `'single' \| 'multiple'`                                                    | `'single'`              | Multiple mode toggles options.                                                                                                        |
-| `inputValue` / `defaultInputValue`                                              | — (properties; the input's `value`) | `string`                                                                    | `''`                    | The input's text, which filters the list. Changes are reported by `inputchange`.                                                      |
-| `shouldHighlightFirstMatch`                                                     | `highlight-first-match`             | `boolean`                                                                   | `false`                 | Typing highlights the first match (see [The highlight while typing](#the-highlight-while-typing)).                                    |
-| `filter`                                                                        | — (property)                        | `((textValue: string, inputValue: string, item: Item) => boolean) \| false` | contains                | Which options match the typed text. `false` shows every item.                                                                         |
-| `isDisabled`                                                                    | `disabled`                          | `boolean`                                                                   | `false`                 | The input is natively disabled, and nothing highlights or selects.                                                                    |
-| `isReadOnly`                                                                    | `readonly`                          | `boolean`                                                                   | `false`                 | The input is natively read-only and the list `aria-readonly`. The highlight moves, but nothing is selected and Escape keeps the text. |
-| `isRequired`                                                                    | `required`                          | `boolean`                                                                   | `false`                 | `aria-required` on the input. Not the native `required`: the text is no form value.                                                   |
-| `isInvalid`                                                                     | `invalid`                           | `boolean`                                                                   | `false`                 | `aria-invalid` on the input, and shows the `error` part.                                                                              |
-| `shouldFocusWrap`                                                               | `focus-wrap`                        | `boolean`                                                                   | `false`                 | The arrows wrap from the last option to the first.                                                                                    |
-| `locale`                                                                        | `locale`                            | `string`                                                                    | the nearest `lang`      | The default filter's language. Without a `lang`, the browser's.                                                                       |
-| `optionCountAnnouncement`                                                       | — (property)                        | `(count: number) => string`                                                 | `'N options available'` | The announcement of the option count; `'1 option available'` for one.                                                                 |
-| `inputId`                                                                       | —                                   | `string`                                                                    | generated               | The input's id while it has none of its own.                                                                                          |
-| `listId`                                                                        | —                                   | `string`                                                                    | generated               | The list's id while it has none of its own. Option ids are made from the list's id.                                                   |
-| `labelElementType`                                                              | — (the label's tag)                 | `string`                                                                    | `'label'`               | The tag you render as the label. Only a `label` gets `for`.                                                                           |
-| `labelledBy`                                                                    | `labelled-by`                       | `string`                                                                    | —                       | Ids of more elements that name the input and the list.                                                                                |
-| `describedBy`                                                                   | `described-by`                      | `string`                                                                    | —                       | Ids of more elements that describe the input.                                                                                         |
-| `virtualizer`, `itemSize`, `shouldMeasureItems`, `overscan`, `initialItemCount` | as on Listbox                       |                                                                             |                         | Listbox's virtualization, passed to the list.                                                                                         |
-| `optionTooltip`                                                                 | `option-tooltip` (the tooltip's id) | a Tooltip's instance                                                        | —                       | One [Tooltip](./tooltip.mdx) for every option (see [Option tooltips](#option-tooltips)). On the element, only the attribute links it. |
+| Prop                                                                            | Attribute                           | Type                                                                                                       | Default                 | Description                                                                                                                           |
+| ------------------------------------------------------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `items`, `getKey`, `getTextValue`, `isItemDisabled`, `getChildren`              | — (properties, or markup)           |                                                                                                            |                         | Listbox's: every option, unfiltered, and how to read them. `getTextValue` is also what the filter matches.                            |
+| `disabledKeys`                                                                  | `disabled-keys` (JSON)              | `readonly string[]`                                                                                        | `[]`                    | Disabled options, by key. They're filtered like the others.                                                                           |
+| `value` / `defaultValue`                                                        | — (properties)                      | `readonly string[]`                                                                                        | `[]`                    | The selected keys; at most one in single mode. Changed by Enter or a press, never by typing.                                          |
+| `selectionMode`                                                                 | `selection-mode`                    | `'single' \| 'multiple'`                                                                                   | `'single'`              | Multiple mode toggles options.                                                                                                        |
+| `inputValue` / `defaultInputValue`                                              | — (properties; the input's `value`) | `string`                                                                                                   | `''`                    | The input's text, which filters the list. Changes are reported by `inputchange`.                                                      |
+| `shouldHighlightFirstMatch`                                                     | `highlight-first-match`             | `boolean`                                                                                                  | `false`                 | Typing highlights the first match (see [The highlight while typing](#the-highlight-while-typing)).                                    |
+| `filter`                                                                        | — (property)                        | `((textValue: string, inputValue: string, item: Item, context: { collator, locale }) => boolean) \| false` | contains                | Which options match the typed text. `false` shows every item.                                                                         |
+| `isDisabled`                                                                    | `disabled`                          | `boolean`                                                                                                  | `false`                 | The input is natively disabled, and nothing highlights or selects.                                                                    |
+| `isReadOnly`                                                                    | `readonly`                          | `boolean`                                                                                                  | `false`                 | The input is natively read-only and the list `aria-readonly`. The highlight moves, but nothing is selected and Escape keeps the text. |
+| `isRequired`                                                                    | `required`                          | `boolean`                                                                                                  | `false`                 | `aria-required` on the input. Not the native `required`: the text is no form value.                                                   |
+| `isInvalid`                                                                     | `invalid`                           | `boolean`                                                                                                  | `false`                 | `aria-invalid` on the input, and shows the `error` part.                                                                              |
+| `shouldFocusWrap`                                                               | `focus-wrap`                        | `boolean`                                                                                                  | `false`                 | The arrows wrap from the last option to the first.                                                                                    |
+| `locale`                                                                        | `locale`                            | `string`                                                                                                   | the nearest `lang`      | The default filter's language. Without a `lang`, the browser's.                                                                       |
+| `optionCountAnnouncement`                                                       | — (property)                        | `(count: number) => string`                                                                                | `'N options available'` | The announcement of the option count; `'1 option available'` for one.                                                                 |
+| `inputId`                                                                       | —                                   | `string`                                                                                                   | generated               | The input's id while it has none of its own.                                                                                          |
+| `listId`                                                                        | —                                   | `string`                                                                                                   | generated               | The list's id while it has none of its own. Option ids are made from the list's id.                                                   |
+| `labelElementType`                                                              | — (the label's tag)                 | `string`                                                                                                   | `'label'`               | The tag you render as the label. Only a `label` gets `for`.                                                                           |
+| `labelledBy`                                                                    | `labelled-by`                       | `string`                                                                                                   | —                       | Ids of more elements that name the input and the list.                                                                                |
+| `describedBy`                                                                   | `described-by`                      | `string`                                                                                                   | —                       | Ids of more elements that describe the input.                                                                                         |
+| `virtualizer`, `itemSize`, `shouldMeasureItems`, `overscan`, `initialItemCount` | as on Listbox                       |                                                                                                            |                         | Listbox's virtualization, passed to the list.                                                                                         |
+| `optionTooltip`                                                                 | `option-tooltip` (the tooltip's id) | a Tooltip's instance                                                                                       | —                       | One [Tooltip](./tooltip.mdx) for every option (see [Option tooltips](#option-tooltips)). On the element, only the attribute links it. |
 
 The list is always vertical, and its options never take focus. Development
 builds warn when the input or the list has no name: render a `label` part or

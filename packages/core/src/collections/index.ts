@@ -61,8 +61,10 @@ export type {
 export {
   canonicalLocale,
   contains,
+  endsWith,
   matchRanges,
   matchSegments,
   searchCollator,
+  startsWith,
 } from './text';
 export type { MatchOptions, MatchRange, MatchSegment } from './text';

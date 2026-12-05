@@ -12,6 +12,7 @@ import type { autocomplete } from './autocomplete';
 export { autocomplete } from './autocomplete';
 export type {
   AutocompleteFilter,
+  AutocompleteFilterContext,
   AutocompletePopupTrigger,
 } from './autocomplete';
 
