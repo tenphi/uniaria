@@ -195,16 +195,18 @@ NumberField's steppers use.
 | `onPressStart?(event)`         | A press begins.                                                                 |
 | `onPressEnd?(event)`           | A press ends, whether or not it activates.                                      |
 | `onPress?(event)`              | The part activates.                                                             |
-| `onLongPress?(event)`          | A pointer press is held: see Long press below.                                  |
+| `onLongPress?(event)`          | A press is held: see Long press below.                                          |
 | `longPressDelay?`              | Milliseconds before a held press is a long press; 500.                          |
 | `onLongPressStart?(event)`     | The wait for a long press started (with `onLongPress`): show a hold affordance. |
 | `onLongPressEnd?(event)`       | The wait ended: the long press fired, or the press ended or moved away first.   |
-| `longPressPointerTypes?`       | The pointers that long press: `mouse`, `pen` and `touch` by default.            |
+| `longPressPointerTypes?`       | What long presses: `mouse`, `pen` and `touch` by default; add `keyboard`.       |
 | `longPressDescription?()`      | Tells assistive technology a long press is there: see Long press below.         |
 
-It returns `{ isPressed(), handlers, descriptionId() }`: whether a press is
-active with the pointer over the part, the handlers for the part, and the
-id of the long press description for its `aria-describedby`.
+It returns `{ isPressed(), isHolding(), isHeld(), handlers, descriptionId() }`:
+whether a press is active with the pointer over the part, whether it is
+waiting for a long press, whether a long press fired and is still held, the
+handlers for the part, and the id of the long press description for its
+`aria-describedby`.
 
 - **Order.** `pressstart`, `pressend`, `press` on activation; `pressstart`
   and `pressend` only for a cancelled press (the pointer leaves, a scroll
@@ -235,9 +237,44 @@ id of the long press description for its `aria-describedby`.
   back onto the part starts it again. `onLongPressStart` and
   `onLongPressEnd` bracket each wait: `longpressend` comes before
   `pressend`. Pass `longPressPointerTypes: ['touch']` for a menu that opens
-  on a long touch only, so a slow mouse click still presses. A key or a
-  screen reader never long presses, so offer the same action another way (a
-  menu item, a shortcut) and describe it.
+  on a long touch only, so a slow mouse click still presses. A screen reader
+  never long presses, and a key only when you ask (Hold to confirm below),
+  so offer the same action another way (a menu item, a shortcut) and
+  describe it.
+- **Hold to confirm.** Add `keyboard` to `longPressPointerTypes` and
+  holding Space or Enter long presses too, for a button a keyboard user must
+  hold as well, such as a delete that asks for a hold. It never holds from a
+  key on a link or a submit button (a `<button>` without `type="button"`),
+  since the browser acts on the keydown. After the long press, the key's
+  repeats and its keyup do nothing, and focus leaving the part gives the
+  hold up. `isHolding()` and `isHeld()` give the hold its state attributes,
+  and `longPressDelay` its fill's duration:
+
+  ```ts
+  setup(ctx) {
+    return createPress(ctx, {
+      part: 'root',
+      isDisabled: () => false,
+      longPressDelay: 1000,
+      longPressPointerTypes: ['mouse', 'pen', 'touch', 'keyboard'],
+      onLongPress: () => deleteProject(),
+    });
+  },
+  connect: ({ api }) => ({
+    root: {
+      attrs: {
+        'data-holding': api.isHolding() ? '' : undefined,
+        'data-held': api.isHeld() ? '' : undefined,
+      },
+      style: { '--hold-delay': '1000ms' },
+      on: api.handlers,
+    },
+  }),
+  ```
+
+  CSS can then fill the button over `var(--hold-delay)` while it is
+  `[data-holding]`.
+
 - **Long press description.** `longPressDescription: () => 'Long press for
 more options'` puts that text in a hidden element (see
   [createDescription](#createdescription)) and `descriptionId()` names it
@@ -245,7 +282,8 @@ more options'` puts that text in a hidden element (see
   Join it with the part's other descriptions:
   `'aria-describedby': [api.descriptionId(), ids.hint].filter(Boolean).join(' ') || undefined`.
   It is left off while the last input was a keyboard, since "long press"
-  means nothing there, as React Aria's preview trigger does.
+  means nothing there, as React Aria's preview trigger does, unless keys
+  hold too.
 
 `PressEvent` carries `type` (`'pressstart'`, `'pressend'`, `'press'`,
 `'longpressstart'`, `'longpressend'` or `'longpress'`), `pointerType` (`'mouse'`, `'pen'`, `'touch'`,

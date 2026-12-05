@@ -71,13 +71,25 @@ wait (`longpressend` before `pressend`, where React Aria reports it inside
 its second press's end), its `pointerType` is `longPressPointerTypes`
 (mouse, pen and touch by default, where React Aria takes mouse and touch),
 and the target takes focus when the long press fires, as in React Aria,
-even with `shouldPreventFocusOnPress`. Keys and screen readers never long
-press, so `longPressDescription` is React Aria's `accessibilityDescription`
+even with `shouldPreventFocusOnPress`. Screen readers never long press, and
+keys only when `longPressPointerTypes` names `keyboard` (#150): UI SDK's
+`bindHold` holds from Space and Enter by default, for a hold-to-confirm
+button, and React Aria never does, since its menu trigger has the
+context-menu key. UniAria keeps React Aria's default and takes keys on
+request, never on a link or a submit button, whose keydown the browser acts
+on. After a key's long press, its repeats and keyup are swallowed until it
+comes up (UI SDK's `swallowKey`: Enter's repeats would press again and
+Space's keyup would click), and blur gives a key's hold up, as in UI SDK.
+UI SDK's Escape cancel is left out: it stops the key's propagation so a
+dialog around stays open, which UniAria never does. `isHolding()` and
+`isHeld()` are UI SDK's `data-holding` and `data-held`; the definition
+writes them and `--hold-delay`, since createPress writes no attributes.
+So `longPressDescription` is React Aria's `accessibilityDescription`
 (#150): a hidden element per text and root (`createDescription`,
 `dom/description.ts`, React Aria's `useDescription`, but in the part's
 shadow root when it has one) that `descriptionId()` names while long press
 is enabled, left off in keyboard modality as React Aria's preview trigger
-does. `createRepeatPress`
+does, unless keys hold too. `createRepeatPress`
 (`dom/repeat-press.ts`) is React Aria's `useSpinButton` timing that
 NumberField had inline: a step at once, then every 60 ms after 400 ms; a
 touch repeats after 600 ms and steps once on a release that never repeated.

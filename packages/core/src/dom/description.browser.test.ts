@@ -14,6 +14,7 @@ const trigger = defineBehavior({
   props: {
     isDisabled: prop(false),
     description: prop<string | undefined>('Long press to open the menu'),
+    holdsFromKeyboard: prop(false),
   },
   setup(ctx) {
     return createPress(ctx, {
@@ -21,6 +22,9 @@ const trigger = defineBehavior({
       isDisabled: ctx.props.isDisabled,
       onLongPress: () => undefined,
       longPressDescription: ctx.props.description,
+      ...(ctx.props.holdsFromKeyboard()
+        ? { longPressPointerTypes: ['touch', 'keyboard'] as const }
+        : {}),
     });
   },
   expose: () => ({}),
@@ -152,6 +156,23 @@ describe('createPress: longPressDescription', () => {
       .toBe(false);
     tracker.set('virtual');
     await expect.poll(() => descriptionOf(button)).not.toBeNull();
+  });
+
+  it('keeps it for the keyboard when keys hold too, but not on a submit button', async () => {
+    const { button } = mount(trigger, { holdsFromKeyboard: true });
+    button.type = 'button';
+    // A submit button acts on Enter's keydown, so its keys never hold.
+    const submit = mount(trigger, { holdsFromKeyboard: true }).button;
+    const tracker = modalityTrackerFor(button)!;
+    try {
+      button.focus();
+      await userEvent.keyboard('{ArrowDown}');
+      expect(tracker.get()).toBe('keyboard');
+      await expect.poll(() => descriptionOf(button)).not.toBeNull();
+      expect(submit.hasAttribute('aria-describedby')).toBe(false);
+    } finally {
+      tracker.set('pointer');
+    }
   });
 
   it('puts the element in the shadow root the part is in', async () => {

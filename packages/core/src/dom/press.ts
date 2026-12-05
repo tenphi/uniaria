@@ -39,11 +39,18 @@
  * target restarts the wait. `onLongPressStart` and `onLongPressEnd` bracket
  * each wait, as in React Aria, for a hold affordance;
  * `longPressPointerTypes` narrows the pointers, as React Aria's menu
- * trigger takes touch only. A key or a screen reader never long presses,
- * so the definition offers another way to the same action and describes
- * it: `longPressDescription()` is a hidden description the part names
- * through `descriptionId()` while long press is enabled, left off while
- * the user is on a keyboard (`createDescription`).
+ * trigger takes touch only. A screen reader never long presses, and a key
+ * only when `longPressPointerTypes` names `keyboard`: a hold-to-confirm
+ * button, as UI SDK's `bindHold`, which holding Space or Enter confirms.
+ * React Aria leaves keys out, since a menu has the context-menu key; a
+ * link or a submit button never holds from a key, since the browser acts
+ * on its keydown. After a key's long press, its repeats and its keyup are
+ * swallowed, so neither presses nor clicks. Otherwise the definition offers
+ * another way to the same action and describes it: `longPressDescription()`
+ * is a hidden description the part names through `descriptionId()` while
+ * long press is enabled, left off while the user is on a keyboard unless
+ * keys hold too (`createDescription`). `isHolding()` and `isHeld()` give a
+ * hold affordance its state (UI SDK's `data-holding` and `data-held`).
  */
 
 import { isConsumedClick } from './consumed-click';
@@ -91,8 +98,9 @@ export interface PressOptions {
   onPressEnd?(event: PressEvent): void;
   onPress?(event: PressEvent): void;
   /**
-   * A mouse, pen or touch press held over the target for `longPressDelay`:
-   * the press ends without `press`, and its click does nothing.
+   * A mouse, pen or touch press held over the target for `longPressDelay`
+   * (and a key's, when `longPressPointerTypes` names `keyboard`): the press
+   * ends without `press`, and its click does nothing.
    */
   onLongPress?(event: PressEvent): void;
   /**
@@ -108,10 +116,14 @@ export interface PressOptions {
   /** Milliseconds a press is held before it is a long press; 500. */
   readonly longPressDelay?: number;
   /**
-   * The pointers that long press; all three. React Aria's menu trigger
-   * takes touch only, so a slow mouse click stays a click.
+   * The pointers that long press; mouse, pen and touch. React Aria's menu
+   * trigger takes touch only, so a slow mouse click stays a click.
+   * `keyboard` lets Space and Enter hold too, for a hold-to-confirm button
+   * a keyboard user must reach; never on a link or a submit button.
    */
-  readonly longPressPointerTypes?: readonly ('mouse' | 'pen' | 'touch')[];
+  readonly longPressPointerTypes?: readonly (
+    'mouse' | 'pen' | 'touch' | 'keyboard'
+  )[];
   /**
    * Tells assistive technology a long press is there, such as "Long press
    * to open the menu" (React Aria's `accessibilityDescription`): a hidden
@@ -124,6 +136,17 @@ export interface PressOptions {
 export interface Press {
   /** A press is active and releasing now would activate. */
   isPressed(): boolean;
+  /**
+   * Waiting for a long press: held by a pointer or key that long presses,
+   * not yet for `longPressDelay`. A hold-to-confirm fill runs while it is
+   * (UI SDK's `data-holding`).
+   */
+  isHolding(): boolean;
+  /**
+   * A long press fired and its pointer or key isn't released yet (UI SDK's
+   * `data-held`).
+   */
+  isHeld(): boolean;
   /** Handlers for the pressable part. */
   readonly handlers: DomHandlers;
   /**
@@ -242,6 +265,12 @@ export function createPress(
   options: PressOptions,
 ): Press {
   const isPressed = ctx.state(false);
+  const isHolding = ctx.state(false);
+  const isHeld = ctx.state(false);
+  const longPressTypes: readonly PointerType[] =
+    options.longPressPointerTypes ?? LONG_PRESS_POINTERS;
+  /** The key a long press fired from, swallowed until it comes up. */
+  let heldKey: string | null = null;
   let active: Active | null = null;
   let shouldIgnoreClick = false;
   const listeners: (() => void)[] = [];
@@ -251,7 +280,7 @@ export function createPress(
   let longPressTimer: ReturnType<typeof setTimeout> | undefined;
   /** The pointer waiting for a long press, between its start and end. */
   let waiting: PointerType | null = null;
-  let stopWatchingMove: (() => void) | undefined;
+  let stopWatchingHold: (() => void) | undefined;
   // From a touch press to just after the release of a long press: what
   // prevents the context menu and the click.
   const lingering: (() => void)[] = [];
@@ -266,10 +295,11 @@ export function createPress(
   const stopLongPress = (source?: Event) => {
     clearTimeout(longPressTimer);
     longPressTimer = undefined;
-    stopWatchingMove?.();
-    stopWatchingMove = undefined;
+    stopWatchingHold?.();
+    stopWatchingHold = undefined;
     const pointerType = waiting;
     waiting = null;
+    isHolding.set(false);
     if (pointerType === null || !element()) return;
     options.onLongPressEnd?.(pressEvent('longpressend', pointerType, source));
   };
@@ -277,6 +307,8 @@ export function createPress(
   const stopLingering = () => {
     for (const remove of lingering.splice(0)) remove();
     shouldPreventClick = false;
+    heldKey = null;
+    isHeld.set(false);
   };
 
   const reset = (source?: Event) => {
@@ -348,9 +380,15 @@ export function createPress(
       target.focus({ preventScroll: true });
     }
     isPressed.set(false);
+    isHeld.set(true);
     options.onPressEnd?.(pressEvent('pressend', current.pointerType, source));
-    shouldPreventClick = true;
     const doc = target.ownerDocument;
+    if (current.pointerType === 'keyboard') {
+      holdKey(target, current.key!);
+      options.onLongPress?.(pressEvent('longpress', 'keyboard', source));
+      return;
+    }
+    shouldPreventClick = true;
     const onRelease = (event: PointerEvent) => {
       if (
         current.pointerId !== undefined &&
@@ -360,6 +398,7 @@ export function createPress(
       }
       doc.removeEventListener('pointerup', onRelease);
       doc.removeEventListener('pointercancel', onRelease);
+      ctx.batch(() => isHeld.set(false));
       const timer = setTimeout(stopLingering, LONG_PRESS_LINGER);
       lingering.push(() => clearTimeout(timer));
     };
@@ -372,16 +411,45 @@ export function createPress(
     options.onLongPress?.(pressEvent('longpress', current.pointerType, source));
   };
 
+  /**
+   * Swallows the key a long press fired from until it comes up: Enter's
+   * repeats and Space's keyup would press or click again (UI SDK's
+   * `swallowKey`). Focus leaving gives up waiting for it.
+   */
+  const holdKey = (target: HTMLElement, key: string) => {
+    heldKey = key;
+    const doc = target.ownerDocument;
+    const release = () => {
+      doc.removeEventListener('keyup', onKeyUpHeld, true);
+      target.removeEventListener('blur', onBlur);
+    };
+    const onKeyUpHeld = (event: KeyboardEvent) => {
+      if (event.key !== key) return;
+      event.preventDefault();
+      ignoreNextClick();
+      release();
+      ctx.batch(stopLingering);
+    };
+    const onBlur = () => {
+      release();
+      ctx.batch(stopLingering);
+    };
+    doc.addEventListener('keyup', onKeyUpHeld, true);
+    target.addEventListener('blur', onBlur);
+    lingering.push(release);
+  };
+
   /** Starts the wait for a long press, for a pointer over the target. */
   const waitForLongPress = (source: Event) => {
     const target = element();
     if (!options.onLongPress || !active || !target) return;
     const { pointerType } = active;
-    if (pointerType === 'keyboard' || pointerType === 'virtual') return;
-    const types = options.longPressPointerTypes ?? LONG_PRESS_POINTERS;
-    if (!types.includes(pointerType)) return;
+    if (pointerType === 'virtual') return;
+    if (pointerType === 'keyboard' && hasNativeActivation(target)) return;
+    if (!longPressTypes.includes(pointerType)) return;
     stopLongPress(source);
     waiting = pointerType;
+    isHolding.set(true);
     options.onLongPressStart?.(
       pressEvent('longpressstart', pointerType, source),
     );
@@ -404,11 +472,18 @@ export function createPress(
         }
       };
       doc.addEventListener('pointermove', onMove);
-      stopWatchingMove = () => doc.removeEventListener('pointermove', onMove);
+      stopWatchingHold = () => doc.removeEventListener('pointermove', onMove);
+    } else if (pointerType === 'keyboard') {
+      // Focus leaving gives a key's hold up, as in UI SDK.
+      const onBlur = (event: FocusEvent) =>
+        ctx.batch(() => stopLongPress(event));
+      target.addEventListener('blur', onBlur);
+      stopWatchingHold = () => target.removeEventListener('blur', onBlur);
     }
     // A long touch or pen press opens the context menu where it would be
     // long pressed.
-    if (pointerType !== 'mouse' && lingering.length === 0) {
+    const isTouchLike = pointerType === 'touch' || pointerType === 'pen';
+    if (isTouchLike && lingering.length === 0) {
       const prevent = (event: Event) => event.preventDefault();
       target.addEventListener('contextmenu', prevent);
       lingering.push(() => target.removeEventListener('contextmenu', prevent));
@@ -540,6 +615,11 @@ export function createPress(
       const target = element();
       if (!target || !isOwnEvent(event, target)) return;
       if (!isPressKey(event, target)) return;
+      if (event.key === heldKey) {
+        // The key a long press fired from, still down.
+        event.preventDefault();
+        return;
+      }
       if (options.isDisabled()) {
         event.preventDefault();
         return;
@@ -667,11 +747,18 @@ export function createPress(
       options.onLongPress && !options.isDisabled()
         ? options.longPressDescription?.()
         : undefined,
-    isHiddenFromKeyboard: () => true,
+    // Keys long press only where they hold: not on a link or submit button.
+    isHiddenFromKeyboard: () => {
+      const target = element();
+      if (!longPressTypes.includes('keyboard')) return true;
+      return target !== null && hasNativeActivation(target);
+    },
   });
 
   return {
     isPressed: () => isPressed.get(),
+    isHolding: () => isHolding.get(),
+    isHeld: () => isHeld.get(),
     handlers,
     descriptionId: () => description.id(),
   };
