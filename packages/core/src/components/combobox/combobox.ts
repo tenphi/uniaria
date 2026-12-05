@@ -33,6 +33,7 @@ import { formLink } from '../form/link';
 import type { Name } from '../form/values';
 import type {
   AutocompleteFilter,
+  AutocompleteFilterContext,
   AutocompletePopupTrigger,
 } from '../autocomplete/autocomplete';
 import { renderedKeysChange, virtualProps } from '../listbox/virtual-list';
@@ -47,6 +48,9 @@ export type ComboboxPopoverTrigger = AutocompletePopupTrigger;
  * item as `items` holds it (composition spec, Autocomplete).
  */
 export type ComboboxFilter = AutocompleteFilter;
+
+/** The collator and language a custom filter matches by (Props). */
+export type ComboboxFilterContext = AutocompleteFilterContext;
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 

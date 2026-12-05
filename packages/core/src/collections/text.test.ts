@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 import {
   canonicalLocale,
   contains,
+  endsWith,
   matchRanges,
   matchSegments,
   searchCollator,
+  startsWith,
 } from './text';
 
 const collator = searchCollator('en');
@@ -33,6 +35,29 @@ describe('searchCollator', () => {
     expect(searchCollator('de')).toBe(searchCollator('de'));
     expect(searchCollator('de')).not.toBe(searchCollator('fr'));
     expect(searchCollator()).toBe(searchCollator());
+  });
+
+  it('takes options, one collator per locale and options', () => {
+    const accented = searchCollator('en', { sensitivity: 'accent' });
+    expect(accented).toBe(searchCollator('en', { sensitivity: 'accent' }));
+    expect(accented).not.toBe(searchCollator('en'));
+    expect(contains('Crème', 'creme', accented)).toBe(false);
+    expect(contains('Crème', 'CRÈME', accented)).toBe(true);
+    // The defaults stay unless an option replaces them.
+    expect(searchCollator('en', {}).resolvedOptions().usage).toBe('search');
+  });
+});
+
+describe('startsWith and endsWith', () => {
+  it('compare only the start or the end, as contains does', () => {
+    expect(startsWith('Crème brûlée', 'CREME', collator)).toBe(true);
+    expect(startsWith('Crème brûlée', 'brulee', collator)).toBe(false);
+    expect(endsWith('Crème brûlée', 'BRULEE', collator)).toBe(true);
+    expect(endsWith('Crème brûlée', 'creme', collator)).toBe(false);
+    expect(startsWith('anything', '', collator)).toBe(true);
+    expect(endsWith('anything', '', collator)).toBe(true);
+    expect(startsWith('ab', 'abc', collator)).toBe(false);
+    expect(endsWith('bc', 'abc', collator)).toBe(false);
   });
 });
 

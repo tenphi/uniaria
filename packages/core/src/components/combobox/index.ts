@@ -9,7 +9,11 @@ import type { PropsOf, StateOf } from '../../runtime';
 import type { combobox } from './combobox';
 
 export { combobox } from './combobox';
-export type { ComboboxFilter, ComboboxPopoverTrigger } from './combobox';
+export type {
+  ComboboxFilter,
+  ComboboxFilterContext,
+  ComboboxPopoverTrigger,
+} from './combobox';
 
 export type ComboboxProps = PropsOf<typeof combobox>;
 export type ComboboxState = StateOf<typeof combobox>;

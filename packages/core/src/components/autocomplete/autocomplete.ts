@@ -54,13 +54,25 @@ export type AutocompletePopupTrigger = 'input' | 'focus' | 'manual';
 
 /**
  * Whether an option matches the typed text, trimmed. `item` is the item as
- * `items` holds it, so a filter can match more than the text.
+ * `items` holds it, so a filter can match more than the text, and
+ * `context` has the collator and language the default filter uses, so a
+ * custom one matches by the same rules (`startsWith(text, query,
+ * context.collator)`).
  */
 export type AutocompleteFilter = (
   textValue: string,
   inputValue: string,
   item: never,
+  context: AutocompleteFilterContext,
 ) => boolean;
+
+/** What a custom filter gets to match as the default filter does. */
+export interface AutocompleteFilterContext {
+  /** The default filter's collator: case and accents ignored. */
+  readonly collator: Intl.Collator;
+  /** The language it filters in: `locale`, else the input's. */
+  readonly locale: string;
+}
 
 /** How the list opened, which decides what is highlighted (Focus). */
 type Opening =
@@ -235,9 +247,10 @@ export const autocomplete = defineBehavior({
       read();
       return watchLanguage(input.ownerDocument, () => ctx.batch(read));
     });
+    const locale = () => canonicalLocale(props.locale()) ?? inherited.get();
     const collator = ctx.memo(
-      () => [canonicalLocale(props.locale()) ?? inherited.get()] as const,
-      (locale) => searchCollator(locale),
+      () => [locale()] as const,
+      (language) => searchCollator(language),
     );
 
     const getKey = () =>
@@ -278,14 +291,21 @@ export const autocomplete = defineBehavior({
       ((textValue: string, query: string, item: unknown) => boolean) | null => {
       const custom = props.filter();
       if (custom === false) return null;
+      const compare = collator();
       if (custom) {
-        return custom as (
+        const context: AutocompleteFilterContext = {
+          collator: compare,
+          locale: locale(),
+        };
+        const match = custom as (
           textValue: string,
           query: string,
           item: unknown,
+          context: AutocompleteFilterContext,
         ) => boolean;
+        return (textValue, query, item) =>
+          match(textValue, query, item, context);
       }
-      const compare = collator();
       return (textValue, query) => contains(textValue, query, compare);
     };
     /** The keys matching `typed`, or `null` for every option. */
