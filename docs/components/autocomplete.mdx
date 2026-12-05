@@ -157,12 +157,27 @@ group with no match left is hidden with its label.
 - **No matches.** `isEmpty` and `data-empty` are set, and the `empty` part
   shows and describes the list. The list stays shown.
 
+`filter: 'startsWith'` keeps only the options whose text starts with the
+typed text. `getKeywords` gives each option more words to match, such as
+synonyms or a category; both built-in filters match them as they match the
+text:
+
+```tsx
+const fruit = useAutocomplete({
+  items: fruits,
+  filter: 'startsWith',
+  getKeywords: (item: Fruit) => item.keywords, // ['citrus', 'yellow']
+});
+```
+
 Pass your own `filter` to match differently. It gets each option's text, the
 trimmed input text, the item as `items` holds it, so it can match more than
-the text, and the `collator` and `locale` the default filter uses:
+the text, and the `collator` and `locale` the built-in filters use. This
+one keeps an option only when every typed word matches its text or a
+keyword:
 
 ```ts
-import { contains, startsWith } from '@uniaria/core/collections';
+import { contains } from '@uniaria/core/collections';
 import type { AutocompleteFilterContext } from '@uniaria/core/autocomplete';
 
 interface Fruit {
@@ -171,26 +186,25 @@ interface Fruit {
   keywords: readonly string[];
 }
 
-const byKeyword = (
+const everyWord = (
   textValue: string,
   inputValue: string,
   item: Fruit,
   { collator }: AutocompleteFilterContext,
 ) =>
-  [textValue, ...item.keywords].some((word) =>
-    contains(word, inputValue, collator),
-  );
-
-const fromTheStart = (
-  textValue: string,
-  inputValue: string,
-  _item: Fruit,
-  { collator }: AutocompleteFilterContext,
-) => startsWith(textValue, inputValue, collator);
+  inputValue
+    .split(/\s+/)
+    .every((word) =>
+      [textValue, ...item.keywords].some((text) =>
+        contains(text, word, collator),
+      ),
+    );
 ```
 
-`contains()` is the default filter's own rule, and the collator is the
-field's, in its language, so case and accents still don't count.
+`contains()` is the default filter's own rule (`startsWith()` and
+`endsWith()` are there too), and the collator is the field's, in its
+language, so case and accents still don't count. A custom filter gets no
+keywords from `getKeywords`: it has the item.
 
 `filter: false` shows `items` as you give them, for filtering on a server from
 `inputchange`:
@@ -205,34 +219,54 @@ const city = useAutocomplete({
 });
 ```
 
-On the element, `filter` is a property: `element.filter = byKeyword`.
+On the element, the `filter` attribute takes a built-in filter's name
+(`filter="startsWith"`); the `filter` property also takes a function, and
+`getKeywords` is a property.
 
-To highlight what matched, cut each option's text with `matchSegments()` from
-`@uniaria/core/collections`. It matches by the default filter's rules, so pass
-it the trimmed text and a collator for the same language:
+#### Highlighting matches
+
+Put each option's text in an `optionText` part. It gets `data-matched` while
+the filter is on and the text itself matched, not only a keyword. To mark the
+matched letters, cut the text with `matchSegments()` from
+`@uniaria/core/collections`, with the trimmed `inputValue` and a collator for
+the field's language. Read the text in a component of its own: only the
+option texts render again as the user types, not the list:
 
 ```tsx
 import { matchSegments, searchCollator } from '@uniaria/core/collections';
+import type { AutocompleteHandle } from '@uniaria/react/autocomplete';
 import { useAutocompleteState } from '@uniaria/react/autocomplete';
 
 const collator = searchCollator('en'); // the field's language
 
-function Highlight({ text, query }: { text: string; query: string }) {
+function OptionText({
+  fruit,
+  item,
+}: {
+  fruit: AutocompleteHandle;
+  item: Fruit;
+}) {
+  const query = useAutocompleteState(fruit, (state) => state.inputValue.trim());
   return (
-    <>
-      {matchSegments(text, query.trim(), collator).map((piece, index) =>
+    <span {...fruit.getItemProps('optionText', item.key)}>
+      {matchSegments(item.textValue, query, collator).map((piece, index) =>
         piece.isMatch ? <mark key={index}>{piece.text}</mark> : piece.text,
       )}
-    </>
+    </span>
   );
 }
+```
 
-// Inside FruitFilter, which now re-renders as the text changes:
-const query = useAutocompleteState(fruit, (state) => state.inputValue);
-// …
-<div key={item.key} {...fruit.getItemProps('option', item.key)}>
-  <Highlight text={item.textValue} query={query} />
-</div>;
+With `filter: 'startsWith'`, pass `{ mode: 'startsWith' }` to
+`matchSegments()` so it marks only the start. While the filter shows every
+option (after `showAll()`, or in a combo box after a choice), no text has
+`data-matched`, so hide the marks there:
+
+```css
+[data-element='OptionText']:not([data-matched]) mark {
+  background: none;
+  color: inherit;
+}
 ```
 
 Without a `locale`, the field filters in the language `localeOf(input)` from
@@ -398,33 +432,36 @@ follows it; UniAria writes an `id` only on a part that has none (see
 The item parts are Listbox's: `option`, `optionLabel`, `optionDescription`,
 `optionExtras`, `group` and `groupLabel`, inside the list and keyed by the
 item's key (see [Listbox](./listbox.mdx#anatomy)). They carry no `tabindex`,
-since they never take focus.
+since they never take focus. Autocomplete adds `optionText`, optional: the
+option's text, inside the option or its `optionLabel`, where you mark the
+matches (see [Highlighting matches](#highlighting-matches)).
 
 ## Props
 
-| Prop                                                                            | Attribute                           | Type                                                                                                       | Default                 | Description                                                                                                                           |
-| ------------------------------------------------------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `items`, `getKey`, `getTextValue`, `isItemDisabled`, `getChildren`              | — (properties, or markup)           |                                                                                                            |                         | Listbox's: every option, unfiltered, and how to read them. `getTextValue` is also what the filter matches.                            |
-| `disabledKeys`                                                                  | `disabled-keys` (JSON)              | `readonly string[]`                                                                                        | `[]`                    | Disabled options, by key. They're filtered like the others.                                                                           |
-| `value` / `defaultValue`                                                        | — (properties)                      | `readonly string[]`                                                                                        | `[]`                    | The selected keys; at most one in single mode. Changed by Enter or a press, never by typing.                                          |
-| `selectionMode`                                                                 | `selection-mode`                    | `'single' \| 'multiple'`                                                                                   | `'single'`              | Multiple mode toggles options.                                                                                                        |
-| `inputValue` / `defaultInputValue`                                              | — (properties; the input's `value`) | `string`                                                                                                   | `''`                    | The input's text, which filters the list. Changes are reported by `inputchange`.                                                      |
-| `shouldHighlightFirstMatch`                                                     | `highlight-first-match`             | `boolean`                                                                                                  | `false`                 | Typing highlights the first match (see [The highlight while typing](#the-highlight-while-typing)).                                    |
-| `filter`                                                                        | — (property)                        | `((textValue: string, inputValue: string, item: Item, context: { collator, locale }) => boolean) \| false` | contains                | Which options match the typed text. `false` shows every item.                                                                         |
-| `isDisabled`                                                                    | `disabled`                          | `boolean`                                                                                                  | `false`                 | The input is natively disabled, and nothing highlights or selects.                                                                    |
-| `isReadOnly`                                                                    | `readonly`                          | `boolean`                                                                                                  | `false`                 | The input is natively read-only and the list `aria-readonly`. The highlight moves, but nothing is selected and Escape keeps the text. |
-| `isRequired`                                                                    | `required`                          | `boolean`                                                                                                  | `false`                 | `aria-required` on the input. Not the native `required`: the text is no form value.                                                   |
-| `isInvalid`                                                                     | `invalid`                           | `boolean`                                                                                                  | `false`                 | `aria-invalid` on the input, and shows the `error` part.                                                                              |
-| `shouldFocusWrap`                                                               | `focus-wrap`                        | `boolean`                                                                                                  | `false`                 | The arrows wrap from the last option to the first.                                                                                    |
-| `locale`                                                                        | `locale`                            | `string`                                                                                                   | the nearest `lang`      | The default filter's language. Without a `lang`, the browser's.                                                                       |
-| `optionCountAnnouncement`                                                       | — (property)                        | `(count: number) => string`                                                                                | `'N options available'` | The announcement of the option count; `'1 option available'` for one.                                                                 |
-| `inputId`                                                                       | —                                   | `string`                                                                                                   | generated               | The input's id while it has none of its own.                                                                                          |
-| `listId`                                                                        | —                                   | `string`                                                                                                   | generated               | The list's id while it has none of its own. Option ids are made from the list's id.                                                   |
-| `labelElementType`                                                              | — (the label's tag)                 | `string`                                                                                                   | `'label'`               | The tag you render as the label. Only a `label` gets `for`.                                                                           |
-| `labelledBy`                                                                    | `labelled-by`                       | `string`                                                                                                   | —                       | Ids of more elements that name the input and the list.                                                                                |
-| `describedBy`                                                                   | `described-by`                      | `string`                                                                                                   | —                       | Ids of more elements that describe the input.                                                                                         |
-| `virtualizer`, `itemSize`, `shouldMeasureItems`, `overscan`, `initialItemCount` | as on Listbox                       |                                                                                                            |                         | Listbox's virtualization, passed to the list.                                                                                         |
-| `optionTooltip`                                                                 | `option-tooltip` (the tooltip's id) | a Tooltip's instance                                                                                       | —                       | One [Tooltip](./tooltip.mdx) for every option (see [Option tooltips](#option-tooltips)). On the element, only the attribute links it. |
+| Prop                                                                            | Attribute                           | Type                                                                                                                                     | Default                 | Description                                                                                                                           |
+| ------------------------------------------------------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `items`, `getKey`, `getTextValue`, `isItemDisabled`, `getChildren`              | — (properties, or markup)           |                                                                                                                                          |                         | Listbox's: every option, unfiltered, and how to read them. `getTextValue` is also what the filter matches.                            |
+| `disabledKeys`                                                                  | `disabled-keys` (JSON)              | `readonly string[]`                                                                                                                      | `[]`                    | Disabled options, by key. They're filtered like the others.                                                                           |
+| `value` / `defaultValue`                                                        | — (properties)                      | `readonly string[]`                                                                                                                      | `[]`                    | The selected keys; at most one in single mode. Changed by Enter or a press, never by typing.                                          |
+| `selectionMode`                                                                 | `selection-mode`                    | `'single' \| 'multiple'`                                                                                                                 | `'single'`              | Multiple mode toggles options.                                                                                                        |
+| `inputValue` / `defaultInputValue`                                              | — (properties; the input's `value`) | `string`                                                                                                                                 | `''`                    | The input's text, which filters the list. Changes are reported by `inputchange`.                                                      |
+| `shouldHighlightFirstMatch`                                                     | `highlight-first-match`             | `boolean`                                                                                                                                | `false`                 | Typing highlights the first match (see [The highlight while typing](#the-highlight-while-typing)).                                    |
+| `filter`                                                                        | `filter` (a name)                   | `'contains' \| 'startsWith' \| ((textValue: string, inputValue: string, item: Item, context: { collator, locale }) => boolean) \| false` | `'contains'`            | Which options match the typed text: a built-in filter by name, or your own. `false` shows every item.                                 |
+| `getKeywords`                                                                   | — (property)                        | `(item: Item) => readonly string[]`                                                                                                      |                         | More words the built-in filters match for an option, besides its text.                                                                |
+| `isDisabled`                                                                    | `disabled`                          | `boolean`                                                                                                                                | `false`                 | The input is natively disabled, and nothing highlights or selects.                                                                    |
+| `isReadOnly`                                                                    | `readonly`                          | `boolean`                                                                                                                                | `false`                 | The input is natively read-only and the list `aria-readonly`. The highlight moves, but nothing is selected and Escape keeps the text. |
+| `isRequired`                                                                    | `required`                          | `boolean`                                                                                                                                | `false`                 | `aria-required` on the input. Not the native `required`: the text is no form value.                                                   |
+| `isInvalid`                                                                     | `invalid`                           | `boolean`                                                                                                                                | `false`                 | `aria-invalid` on the input, and shows the `error` part.                                                                              |
+| `shouldFocusWrap`                                                               | `focus-wrap`                        | `boolean`                                                                                                                                | `false`                 | The arrows wrap from the last option to the first.                                                                                    |
+| `locale`                                                                        | `locale`                            | `string`                                                                                                                                 | the nearest `lang`      | The default filter's language. Without a `lang`, the browser's.                                                                       |
+| `optionCountAnnouncement`                                                       | — (property)                        | `(count: number) => string`                                                                                                              | `'N options available'` | The announcement of the option count; `'1 option available'` for one.                                                                 |
+| `inputId`                                                                       | —                                   | `string`                                                                                                                                 | generated               | The input's id while it has none of its own.                                                                                          |
+| `listId`                                                                        | —                                   | `string`                                                                                                                                 | generated               | The list's id while it has none of its own. Option ids are made from the list's id.                                                   |
+| `labelElementType`                                                              | — (the label's tag)                 | `string`                                                                                                                                 | `'label'`               | The tag you render as the label. Only a `label` gets `for`.                                                                           |
+| `labelledBy`                                                                    | `labelled-by`                       | `string`                                                                                                                                 | —                       | Ids of more elements that name the input and the list.                                                                                |
+| `describedBy`                                                                   | `described-by`                      | `string`                                                                                                                                 | —                       | Ids of more elements that describe the input.                                                                                         |
+| `virtualizer`, `itemSize`, `shouldMeasureItems`, `overscan`, `initialItemCount` | as on Listbox                       |                                                                                                                                          |                         | Listbox's virtualization, passed to the list.                                                                                         |
+| `optionTooltip`                                                                 | `option-tooltip` (the tooltip's id) | a Tooltip's instance                                                                                                                     | —                       | One [Tooltip](./tooltip.mdx) for every option (see [Option tooltips](#option-tooltips)). On the element, only the attribute links it. |
 
 The list is always vertical, and its options never take focus. Development
 builds warn when the input or the list has no name: render a `label` part or
@@ -489,19 +526,20 @@ On the custom element, read `element.instance.getState()`. See
 
 ## Styling
 
-| Attribute                                                         | On               | When                                                          |
-| ----------------------------------------------------------------- | ---------------- | ------------------------------------------------------------- |
-| `data-uni="autocomplete"`                                         | root             | Always.                                                       |
-| `data-element`                                                    | every other part | Always.                                                       |
-| `data-open`                                                       | named parts      | Always: the list is always shown.                             |
-| `data-empty`                                                      | named parts      | No option matches the text, or there are no items.            |
-| `data-disabled`, `data-readonly`, `data-required`, `data-invalid` | named parts      | The autocomplete is disabled, read-only, required or invalid. |
-| `data-focus-within`, `data-focus-visible`                         | named parts      | Focus is in the root, and from the keyboard.                  |
-| `data-virtualized`                                                | list, scroller   | A `virtualizer` is set.                                       |
-| `data-focused`                                                    | option           | The option is highlighted, by the keys or the mouse.          |
-| `data-focus-visible`                                              | option           | The highlight came from the keys.                             |
-| `data-selected`, `data-hovered`, `data-pressed`, `data-disabled`  | option           | Listbox's.                                                    |
-| `hidden`                                                          | option, group    | The typed text leaves it out.                                 |
+| Attribute                                                         | On               | When                                                                |
+| ----------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------- |
+| `data-uni="autocomplete"`                                         | root             | Always.                                                             |
+| `data-element`                                                    | every other part | Always.                                                             |
+| `data-open`                                                       | named parts      | Always: the list is always shown.                                   |
+| `data-empty`                                                      | named parts      | No option matches the text, or there are no items.                  |
+| `data-disabled`, `data-readonly`, `data-required`, `data-invalid` | named parts      | The autocomplete is disabled, read-only, required or invalid.       |
+| `data-focus-within`, `data-focus-visible`                         | named parts      | Focus is in the root, and from the keyboard.                        |
+| `data-virtualized`                                                | list, scroller   | A `virtualizer` is set.                                             |
+| `data-focused`                                                    | option           | The option is highlighted, by the keys or the mouse.                |
+| `data-focus-visible`                                              | option           | The highlight came from the keys.                                   |
+| `data-selected`, `data-hovered`, `data-pressed`, `data-disabled`  | option           | Listbox's.                                                          |
+| `hidden`                                                          | option, group    | The typed text leaves it out.                                       |
+| `data-matched`                                                    | optionText       | The filter is on and the option's text matched, not only a keyword. |
 
 "Named parts" are every part except `scroller`. State attributes are present
 or absent, never `"false"`. The input carries the named parts' attributes, and

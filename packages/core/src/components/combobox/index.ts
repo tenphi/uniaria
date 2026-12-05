@@ -12,6 +12,7 @@ export { combobox } from './combobox';
 export type {
   ComboboxFilter,
   ComboboxFilterContext,
+  ComboboxFilterMode,
   ComboboxPopoverTrigger,
 } from './combobox';
 

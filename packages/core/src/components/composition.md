@@ -442,6 +442,20 @@ The item parts are Listbox's: `option`, `optionLabel`, `optionDescription`,
 `optionExtras`, `group` and `groupLabel`. As in Combobox, an option the
 filter leaves out gets `hidden`, and so does a group with no option left.
 
+Autocomplete adds one item part of its own (2026-12-05, #150):
+`optionText`, optional, the option's text inside the option or its
+`optionLabel`. It carries `data-matched` while a built-in filter is on and
+the option's own text matched the typed text, not only a keyword. The
+consumer renders its content and marks the matches with `matchSegments()`
+and the trimmed `inputValue`; UniAria writes no content into it, so React
+and Vue keep their own text nodes and server HTML has the text. Reading
+`inputValue` in a component per option text renders those again as the
+user types, never the list, and CSS hides the marks of a text without
+`data-matched`, which is every text while the filter shows all. `query` and
+`isFiltered` in the public state, as UI SDK has, wait for the owner: the
+approved scenarios pin the state's fields. A custom filter can't say what matched, so it gets no
+`data-matched`, as in UI SDK. Combobox declares it too.
+
 Inline, the list and the scroller take `tabindex="-1"` because Firefox and
 Chromium make a scrolling element with no focusable child a tab stop, and
 in virtual focus mode no option is focusable. An inline list usually
@@ -469,6 +483,14 @@ nothing validates it.
 
 From Combobox, moved: `filter`, `locale`, `buttonLabel` (popup mode) and
 `optionCountAnnouncement`.
+
+Added on 2026-12-05 for #150, after UI SDK: `filter` also takes a built-in
+filter by name, `'contains'` (unset means it) or `'startsWith'`, and the
+element's `filter` attribute takes the name; an unknown name warns once in
+development and filters as `'contains'`. `getKeywords(item)`, a property,
+gives an option more words both built-in filters match as they match its
+text. UI SDK's `'fuzzy'` isn't one: it ranks the matches, and Autocomplete
+filters in place by hiding options, so ranking needs its own design.
 
 Its own:
 
@@ -718,7 +740,8 @@ As Combobox's, without Popover's phases and positioning:
   on the named parts;
 - Button's on the button;
 - Listbox's on the options;
-- `hidden` on filtered-out options and groups.
+- `hidden` on filtered-out options and groups;
+- `data-matched` on `optionText` whose text matched.
 
 `@uniaria/styles` gets an Autocomplete style built from TextField's input
 box and Listbox's list.

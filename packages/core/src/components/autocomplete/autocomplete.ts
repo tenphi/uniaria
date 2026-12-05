@@ -17,6 +17,7 @@ import {
   contains,
   createListCollection,
   searchCollator,
+  startsWith,
 } from '../../collections';
 import type { ListCollection } from '../../collections';
 import {
@@ -66,6 +67,13 @@ export type AutocompleteFilter = (
   context: AutocompleteFilterContext,
 ) => boolean;
 
+/**
+ * The built-in filters: `contains`, the default, keeps the options whose
+ * text or keywords contain the typed text, and `startsWith` the ones whose
+ * text or a keyword starts with it. Case and accents don't count.
+ */
+export type AutocompleteFilterMode = 'contains' | 'startsWith';
+
 /** What a custom filter gets to match as the default filter does. */
 export interface AutocompleteFilterContext {
   /** The default filter's collator: case and accents ignored. */
@@ -92,6 +100,9 @@ const CONTROLS =
   'input, textarea, select, button, a[href], [tabindex], [contenteditable]';
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
+
+/** Unknown filter names warned about once per page, not per option. */
+const warnedFilters = new Set<string>();
 
 /** Listbox's default accessors, for the whole collection. */
 interface DefaultItem {
@@ -137,6 +148,7 @@ export const autocomplete = defineBehavior({
   itemParts: [
     'option',
     'optionLabel',
+    'optionText',
     'optionDescription',
     'optionExtras',
     'group',
@@ -182,11 +194,17 @@ export const autocomplete = defineBehavior({
     popupTrigger: prop<AutocompletePopupTrigger>('input', {
       attribute: false,
     }),
-    // `undefined` is the built-in "contains"; `false` filters nothing (a
-    // `null` prop reads as unset).
-    filter: prop<AutocompleteFilter | false | undefined>(undefined, {
-      attribute: false,
-    }),
+    // A built-in filter's name, unset for `contains`, or a function;
+    // `false` filters nothing (a `null` prop reads as unset). The element's
+    // attribute takes a name.
+    filter: prop<
+      AutocompleteFilter | AutocompleteFilterMode | false | undefined
+    >(undefined, { type: 'string' }),
+    // More words a built-in filter matches, as UI SDK's item `keywords`.
+    getKeywords: prop<((item: never) => readonly string[]) | undefined>(
+      undefined,
+      { attribute: false },
+    ),
     isDisabled: prop(false),
     isReadOnly: prop(false, { attribute: 'readonly' }),
     ...validityProps,
@@ -286,13 +304,38 @@ export const autocomplete = defineBehavior({
       return now === 'auto' ? !isPopup() : now === 'on';
     };
 
+    /** The built-in filter, or `null` for a function or none. */
+    const filterMode = (): AutocompleteFilterMode | null => {
+      const filter = props.filter();
+      if (typeof filter === 'function' || filter === false) return null;
+      if (filter === undefined || filter === 'contains') return 'contains';
+      if (filter === 'startsWith') return 'startsWith';
+      if (isDevelopment() && !warnedFilters.has(String(filter))) {
+        warnedFilters.add(String(filter));
+        warn(
+          `autocomplete: unknown filter "${String(filter)}". Use ` +
+            '"contains", "startsWith", a function or false; it filters ' +
+            'with "contains".',
+        );
+      }
+      return 'contains';
+    };
+    /** How the built-in filter compares, or `null` for a custom one. */
+    const builtInTest = () => {
+      const mode = filterMode();
+      return mode === null
+        ? null
+        : mode === 'startsWith'
+          ? startsWith
+          : contains;
+    };
     /** The filter for typed text, or `null` when nothing is filtered. */
     const matcher = ():
       ((textValue: string, query: string, item: unknown) => boolean) | null => {
       const custom = props.filter();
       if (custom === false) return null;
       const compare = collator();
-      if (custom) {
+      if (typeof custom === 'function') {
         const context: AutocompleteFilterContext = {
           collator: compare,
           locale: locale(),
@@ -306,7 +349,13 @@ export const autocomplete = defineBehavior({
         return (textValue, query, item) =>
           match(textValue, query, item, context);
       }
-      return (textValue, query) => contains(textValue, query, compare);
+      const test = builtInTest() ?? contains;
+      const keywordsOf = props.getKeywords() as
+        ((item: unknown) => readonly string[]) | undefined;
+      return (textValue, query, item) =>
+        test(textValue, query, compare) ||
+        (keywordsOf?.(item)?.some((word) => test(word, query, compare)) ??
+          false);
     };
     /** The keys matching `typed`, or `null` for every option. */
     const matchesFor = (typed: string): ReadonlySet<string> | null => {
@@ -348,6 +397,7 @@ export const autocomplete = defineBehavior({
           text(),
           collection(),
           props.filter(),
+          props.getKeywords(),
           collator(),
         ] as const,
       // The others are read again inside.
@@ -356,10 +406,23 @@ export const autocomplete = defineBehavior({
         typed,
         _options,
         _filter,
+        _keywords,
         _collator,
       ): ReadonlySet<string> | null => (isOn ? matchesFor(typed) : null),
     );
     const isMatch = (key: string) => visible()?.has(key) ?? true;
+    /** The text the filter matches now, or `''` while it shows every option. */
+    const query = () => (visible() === null ? '' : text().trim());
+    /**
+     * Whether an option's own text matched (`data-matched` on its
+     * `optionText`): not when only a keyword or a custom filter did.
+     */
+    const isTextMatch = (key: string): boolean => {
+      const typed = query();
+      const test = builtInTest();
+      const option = typed === '' || !test ? undefined : collection().get(key);
+      return option !== undefined && test!(option.textValue, typed, collator());
+    };
 
     // Listbox shows the matching items: a group keeps its matching options,
     // and goes when it has none.
@@ -922,6 +985,7 @@ export const autocomplete = defineBehavior({
       isMatch,
       isShown,
       isFiltered: () => visible() !== null,
+      isTextMatch,
       isDescendantHeld: () => isDescendantHeld.get(),
       section: (key: string) => collection().section(key),
       isFocusWithin: focusWithin.isFocusWithin,
@@ -1090,6 +1154,10 @@ export const autocomplete = defineBehavior({
     };
   },
   connectItem({ api }, part, key) {
+    // Autocomplete's own: the text a consumer marks the matches in.
+    if (part === 'optionText') {
+      return { attrs: { 'data-matched': flag(api.isTextMatch(key)) } };
+    }
     const item = api.list.connectItem(part, key) as DomPartProps;
     const isHidden =
       part === 'group'

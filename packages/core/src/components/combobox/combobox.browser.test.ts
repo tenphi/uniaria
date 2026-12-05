@@ -105,3 +105,46 @@ it('a press in the popover outside an option keeps focus in the input, inside a 
   expect(document.activeElement).toBe(input);
   expect(instance.getState().isOpen).toBe(true);
 });
+
+it('passes the filter mode and keywords on, and marks matched text', async () => {
+  const { instance, input, type } = start(
+    `
+  <label data-element="Label">Fruit</label>
+  <input data-element="Input" />
+  <div data-element="Popover">
+    <ul data-element="List">
+      <li data-element="Option" data-key="apple">
+        <span data-element="OptionText" data-key="apple">Apple</span>
+      </li>
+      <li data-element="Option" data-key="banana">
+        <span data-element="OptionText" data-key="banana">Banana</span>
+      </li>
+      <li data-element="Option" data-key="cherry">
+        <span data-element="OptionText" data-key="cherry">Cherry</span>
+      </li>
+    </ul>
+  </div>`,
+    {
+      filter: 'startsWith',
+      getKeywords: (item: { key: string }) =>
+        item.key === 'cherry' ? ['Bing'] : [],
+    },
+  );
+  const option = (key: string) =>
+    document.querySelector<HTMLElement>(
+      `[data-element="Option"][data-key="${key}"]`,
+    )!;
+  const text = (key: string) =>
+    document.querySelector<HTMLElement>(
+      `[data-element="OptionText"][data-key="${key}"]`,
+    )!;
+  input.focus();
+  type('b');
+  await expect.poll(() => instance.getState()).toMatchObject({ isOpen: true });
+  expect(option('banana').hidden).toBe(false);
+  expect(option('cherry').hidden).toBe(false);
+  expect(option('apple').hidden).toBe(true);
+  expect(text('banana').hasAttribute('data-matched')).toBe(true);
+  // Only its keyword matched.
+  expect(text('cherry').hasAttribute('data-matched')).toBe(false);
+});

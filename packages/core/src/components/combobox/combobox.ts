@@ -34,6 +34,7 @@ import type { Name } from '../form/values';
 import type {
   AutocompleteFilter,
   AutocompleteFilterContext,
+  AutocompleteFilterMode,
   AutocompletePopupTrigger,
 } from '../autocomplete/autocomplete';
 import { renderedKeysChange, virtualProps } from '../listbox/virtual-list';
@@ -51,6 +52,9 @@ export type ComboboxFilter = AutocompleteFilter;
 
 /** The collator and language a custom filter matches by (Props). */
 export type ComboboxFilterContext = AutocompleteFilterContext;
+
+/** The built-in filters, `contains` or `startsWith` (Props). */
+export type ComboboxFilterMode = AutocompleteFilterMode;
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 
@@ -81,6 +85,7 @@ export const combobox = defineBehavior({
   itemParts: [
     'option',
     'optionLabel',
+    'optionText',
     'optionDescription',
     'optionExtras',
     'group',
@@ -116,11 +121,16 @@ export const combobox = defineBehavior({
     }),
     isOpen: bindable(false),
     popoverTrigger: prop<ComboboxPopoverTrigger>('input'),
-    // `undefined` is the built-in "contains"; `false` filters nothing (a
-    // `null` prop reads as unset).
-    filter: prop<ComboboxFilter | false | undefined>(undefined, {
-      attribute: false,
-    }),
+    // Autocomplete's: a built-in filter's name, unset for `contains`, or a
+    // function; `false` filters nothing (a `null` prop reads as unset).
+    filter: prop<ComboboxFilter | ComboboxFilterMode | false | undefined>(
+      undefined,
+      { type: 'string' },
+    ),
+    getKeywords: prop<((item: never) => readonly string[]) | undefined>(
+      undefined,
+      { attribute: false },
+    ),
     allowsCustomValue: prop(false),
     isDisabled: prop(false),
     isReadOnly: prop(false, { attribute: 'readonly' }),
@@ -262,6 +272,7 @@ export const combobox = defineBehavior({
           isOpen.set(next, details),
         popupTrigger: props.popoverTrigger(),
         filter: props.filter(),
+        getKeywords: props.getKeywords(),
         isDisabled: props.isDisabled(),
         isReadOnly: props.isReadOnly(),
         isRequired: props.isRequired(),
