@@ -387,6 +387,35 @@ declare global {
 | `UniElementConstructor<D>` | The class `defineElement` returns.                                                                         |
 | `DefineElementOptions`     | `prefix` and `name`.                                                                                       |
 
+## Editor support
+
+`@uniaria/elements` ships two files that describe every element, written
+from the same definitions the elements run:
+
+| File                    | What it holds                                                                                                                                                                                                               |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `html-custom-data.json` | VS Code's HTML custom data: the `<uni-*>` tags and their attributes, with the values each allows, and the part markers `data-uni`, `data-uni-part` and `data-element`, whose values say which components they're a part of. |
+| `custom-elements.json`  | A [Custom Elements Manifest](https://github.com/webcomponents/custom-elements-manifest): each tag's attributes, properties, events and their `detail`, and actions. The package's `customElements` field points to it.      |
+
+To get completions and hover docs in VS Code's HTML editor, add the custom
+data to your workspace settings (`.vscode/settings.json`), with the path to
+where the package is installed:
+
+```json
+{
+  "html.customData": ["./node_modules/@uniaria/elements/html-custom-data.json"]
+}
+```
+
+A misspelled marker (`data-element="Optoin"`) then stands out, since it
+isn't one of the values offered. VS Code can't scope a value to the element
+around it, so `data-element` offers every part name; its hover lists the
+components that have the part, and says when an item part needs a
+`data-key`.
+
+Both files describe the `uni-` tags. An element you define with another
+prefix gets no entry.
+
 ## In other frameworks
 
 Tell your framework that the tags are custom elements if it asks (Vue's

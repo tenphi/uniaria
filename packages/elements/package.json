@@ -144,11 +144,16 @@
       "types": "./dist/switch.d.ts",
       "default": "./dist/switch.js"
     },
+    "./custom-elements.json": "./custom-elements.json",
+    "./html-custom-data.json": "./html-custom-data.json",
     "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "custom-elements.json",
+    "html-custom-data.json"
   ],
+  "customElements": "custom-elements.json",
   "scripts": {
     "build": "tsdown",
     "typecheck": "tsc -p tsconfig.json"

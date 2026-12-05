@@ -26,6 +26,7 @@
     "version": "changeset version",
     "release": "pnpm build && changeset publish",
     "size": "pnpm build && size-limit",
+    "metadata": "UNIARIA_WRITE_METADATA=1 vitest run --project node packages/elements/src/metadata.test.ts",
     "postinstall": "node -e \"try{require.resolve('@harnesspm/cli/package.json');process.exit(1)}catch{}\" || harnesspm sync"
   },
   "repository": {

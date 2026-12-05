@@ -30,7 +30,11 @@ Read the root [AGENTS.md](../../AGENTS.md) first, especially "Custom elements
   `customElements`) and declares the tag in `HTMLElementTagNameMap`. It
   needs an entry in `tsdown.config.ts`, an `exports` entry, a line in
   `src/ssr-safety.test.ts`, and a place in `sideEffects` in package.json,
-  because importing it registers the element.
+  because importing it registers the element. Then run `pnpm metadata`,
+  which writes the editor metadata (`custom-elements.json`,
+  `html-custom-data.json`) from every entry's definition and docs page;
+  `src/metadata.test.ts` fails while it is stale, as after any change to
+  a definition's props, parts, events or actions.
   TextInput has none, and `<uni-autocomplete>` has one: both are specified in
   `packages/core/src/components/composition.md`, and their folders in
   `packages/core/src/components/` (`text-input/`, `autocomplete/`) hold a

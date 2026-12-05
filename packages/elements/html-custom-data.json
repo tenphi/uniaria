@@ -1,0 +1,2669 @@
+{
+  "version": 1.1,
+  "tags": [
+    {
+      "name": "uni-button",
+      "description": {
+        "kind": "markdown",
+        "value": "Runs an action or follows a link when pressed, with one press event for mouse, touch, keyboard and screen readers."
+      },
+      "attributes": [
+        {
+          "name": "disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "Native `disabled` on a `button`; `aria-disabled=\"true\"` and no tab stop elsewhere. No press events fire."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "focusable-when-disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "While disabled, keeps the root focusable with `aria-disabled` instead of `disabled`, so focus stays put. Presses and form submission stay blocked."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "href",
+          "description": {
+            "kind": "markdown",
+            "value": "Link mode. Removed while disabled."
+          }
+        },
+        {
+          "name": "type",
+          "description": {
+            "kind": "markdown",
+            "value": "For a native `button` root. Deliberately not HTML's `submit` default."
+          },
+          "values": [
+            { "name": "button" },
+            { "name": "submit" },
+            { "name": "reset" }
+          ]
+        },
+        {
+          "name": "exclude-from-tab-order",
+          "description": {
+            "kind": "markdown",
+            "value": "`tabindex=\"-1\"`: focusable by pointer and script, skipped by Tab."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "prevent-focus-on-press",
+          "description": {
+            "kind": "markdown",
+            "value": "A pointer press leaves focus where it was, for buttons that act on something else, such as a toolbar over an editor."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "tooltip",
+          "description": {
+            "kind": "markdown",
+            "value": "The id of the element its `tooltip` link names."
+          }
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/button/"
+        }
+      ]
+    },
+    {
+      "name": "uni-toggle-button",
+      "description": {
+        "kind": "markdown",
+        "value": "A button that switches something on or off, such as Bold in an editor, announced as pressed or not pressed."
+      },
+      "attributes": [
+        {
+          "name": "default-selected",
+          "description": {
+            "kind": "markdown",
+            "value": "The starting state, uncontrolled."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "Native `disabled` on a `button`; `aria-disabled=\"true\"` and no tab stop elsewhere. Keeps its state and never toggles."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "focusable-when-disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "While disabled, keeps the root focusable with `aria-disabled` instead of `disabled`. It still never toggles."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "exclude-from-tab-order",
+          "description": {
+            "kind": "markdown",
+            "value": "`tabindex=\"-1\"`: focusable by pointer and script, skipped by Tab."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "prevent-focus-on-press",
+          "description": {
+            "kind": "markdown",
+            "value": "A pointer press toggles and leaves focus where it was, such as in the editor a formatting toggle acts on."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "tooltip",
+          "description": {
+            "kind": "markdown",
+            "value": "The id of the element its `tooltip` link names."
+          }
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/toggle-button/"
+        }
+      ]
+    },
+    {
+      "name": "uni-field",
+      "description": {
+        "kind": "markdown",
+        "value": "Gives any form control a label, a description and an error message, linked with ids and ARIA, and announces a new error."
+      },
+      "attributes": [
+        {
+          "name": "invalid",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-invalid=\"true\"` on the control, removed when false (never `\"false\"`). Shows, links and announces the error. Unset in a Form, the form's errors decide it."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "required",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-required=\"true\"` on the control. Never the native `required`, which would start the browser's own validation."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "`data-disabled` on every part, and hides the error. It doesn't disable the control: disable a native control yourself."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "readonly",
+          "description": { "kind": "markdown", "value": "Sets `isReadOnly`." },
+          "valueSet": "v"
+        },
+        {
+          "name": "labelled-by",
+          "description": {
+            "kind": "markdown",
+            "value": "More ids for the control's `aria-labelledby`, space-separated, after the label's."
+          }
+        },
+        {
+          "name": "described-by",
+          "description": {
+            "kind": "markdown",
+            "value": "More ids for the control's `aria-describedby`, after the description and the error: a hint elsewhere on the page, for example."
+          }
+        },
+        {
+          "name": "name",
+          "description": { "kind": "markdown", "value": "Sets `name`." }
+        },
+        {
+          "name": "validation-trigger",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `validationTrigger`."
+          }
+        },
+        {
+          "name": "validation-delay",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `validationDelay`."
+          }
+        },
+        {
+          "name": "depends-on",
+          "description": { "kind": "markdown", "value": "Sets `dependsOn`." }
+        },
+        {
+          "name": "preserve",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `shouldPreserve`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "form",
+          "description": {
+            "kind": "markdown",
+            "value": "The id of the element its `form` link names; an empty value means none."
+          }
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/field/"
+        }
+      ]
+    },
+    {
+      "name": "uni-text-field",
+      "description": {
+        "kind": "markdown",
+        "value": "A native input or textarea with a label, a description and an error message, an uncontrolled or controlled value, and state attributes for every part."
+      },
+      "attributes": [
+        {
+          "name": "default-value",
+          "description": {
+            "kind": "markdown",
+            "value": "The text. Changes come from `valueChange`."
+          }
+        },
+        {
+          "name": "disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "Native `disabled` on the input. Marks every part and hides the error."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "readonly",
+          "description": {
+            "kind": "markdown",
+            "value": "Native `readonly`: the input stays focusable and selectable, but can't be edited."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "required",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-required=\"true\"` on the input, never the native `required`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "invalid",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-invalid=\"true\"` on the input. Shows, links and announces the error. Unset in a Form, the form's errors decide it."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "labelled-by",
+          "description": {
+            "kind": "markdown",
+            "value": "More ids for the input's `aria-labelledby`, after the label's."
+          }
+        },
+        {
+          "name": "described-by",
+          "description": {
+            "kind": "markdown",
+            "value": "More ids for the input's `aria-describedby`, after the description and the error."
+          }
+        },
+        {
+          "name": "name",
+          "description": { "kind": "markdown", "value": "Sets `name`." }
+        },
+        {
+          "name": "validation-trigger",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `validationTrigger`."
+          }
+        },
+        {
+          "name": "validation-delay",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `validationDelay`."
+          }
+        },
+        {
+          "name": "depends-on",
+          "description": { "kind": "markdown", "value": "Sets `dependsOn`." }
+        },
+        {
+          "name": "preserve",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `shouldPreserve`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "tooltip",
+          "description": {
+            "kind": "markdown",
+            "value": "A Tooltip for the input. Without it, the element links the `<uni-tooltip>` it sits in directly."
+          }
+        },
+        {
+          "name": "form",
+          "description": {
+            "kind": "markdown",
+            "value": "The id of the element its `form` link names; an empty value means none."
+          }
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/text-field/"
+        }
+      ]
+    },
+    {
+      "name": "uni-checkbox",
+      "description": {
+        "kind": "markdown",
+        "value": "A native checkbox with its label, description and error message, plus indeterminate and read-only states."
+      },
+      "attributes": [
+        {
+          "name": "value",
+          "description": {
+            "kind": "markdown",
+            "value": "The checkbox's key in a CheckboxGroup's value, written to the input's `value`. Required in a group."
+          }
+        },
+        {
+          "name": "default-selected",
+          "description": {
+            "kind": "markdown",
+            "value": "The starting state, uncontrolled. The element adopts the input's `checked`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "indeterminate",
+          "description": {
+            "kind": "markdown",
+            "value": "Shows the dash. See Indeterminate."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "Native `disabled`: not focusable, never toggles, not submitted. Hides the error."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "focusable-when-disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "While disabled, `aria-disabled` instead of `disabled`: focusable, so a tooltip can explain it, but never toggles or submits."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "readonly",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-readonly=\"true\"`, and every toggle is cancelled. Focusable and submitted."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "required",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-required=\"true\"`, not the native `required`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "invalid",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-invalid=\"true\"`, and shows and announces the error. Unset in a Form, the form's errors decide it."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "labelled-by",
+          "description": {
+            "kind": "markdown",
+            "value": "More ids for `aria-labelledby`, after the label part's."
+          }
+        },
+        {
+          "name": "described-by",
+          "description": {
+            "kind": "markdown",
+            "value": "More ids for `aria-describedby`, after the description's and the error's."
+          }
+        },
+        {
+          "name": "name",
+          "description": { "kind": "markdown", "value": "Sets `name`." }
+        },
+        {
+          "name": "validation-trigger",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `validationTrigger`."
+          }
+        },
+        {
+          "name": "validation-delay",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `validationDelay`."
+          }
+        },
+        {
+          "name": "depends-on",
+          "description": { "kind": "markdown", "value": "Sets `dependsOn`." }
+        },
+        {
+          "name": "preserve",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `shouldPreserve`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "group",
+          "description": {
+            "kind": "markdown",
+            "value": "The id of the `<uni-checkbox-group>` it belongs to, when it doesn't sit inside one."
+          }
+        },
+        {
+          "name": "tooltip",
+          "description": {
+            "kind": "markdown",
+            "value": "The id of the element its `tooltip` link names."
+          }
+        },
+        {
+          "name": "form",
+          "description": {
+            "kind": "markdown",
+            "value": "The id of the element its `form` link names; an empty value means none."
+          }
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/checkbox/"
+        }
+      ]
+    },
+    {
+      "name": "uni-checkbox-group",
+      "description": {
+        "kind": "markdown",
+        "value": "A labelled set of checkboxes whose value is the list of the selected ones."
+      },
+      "attributes": [
+        {
+          "name": "disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "Disables every checkbox natively, and writes `aria-disabled=\"true\"` on the root. Hides the error."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "readonly",
+          "description": {
+            "kind": "markdown",
+            "value": "Makes every checkbox read-only."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "required",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-required=\"true\"` on every checkbox while the value is empty."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "invalid",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-invalid=\"true\"` on every checkbox; shows and announces the error. Unset in a Form, the form's errors decide it."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "labelled-by",
+          "description": {
+            "kind": "markdown",
+            "value": "More ids for the root's `aria-labelledby`, after the label part's."
+          }
+        },
+        {
+          "name": "described-by",
+          "description": {
+            "kind": "markdown",
+            "value": "More ids for the root's `aria-describedby`, after the description's and the error's."
+          }
+        },
+        {
+          "name": "name",
+          "description": {
+            "kind": "markdown",
+            "value": "Written to every checkbox's input while set."
+          }
+        },
+        {
+          "name": "validation-trigger",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `validationTrigger`."
+          }
+        },
+        {
+          "name": "validation-delay",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `validationDelay`."
+          }
+        },
+        {
+          "name": "depends-on",
+          "description": { "kind": "markdown", "value": "Sets `dependsOn`." }
+        },
+        {
+          "name": "preserve",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `shouldPreserve`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "form",
+          "description": {
+            "kind": "markdown",
+            "value": "The id of the element its `form` link names; an empty value means none."
+          }
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/checkbox-group/"
+        }
+      ]
+    },
+    {
+      "name": "uni-dialog",
+      "description": {
+        "kind": "markdown",
+        "value": "A modal window on the native dialog element that takes focus, keeps it and leaves the page inert until it closes."
+      },
+      "attributes": [
+        {
+          "name": "default-open",
+          "description": {
+            "kind": "markdown",
+            "value": "The starting state, uncontrolled. With server rendering, it opens after hydration: `showModal()` needs a browser."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "dismissable",
+          "description": {
+            "kind": "markdown",
+            "value": "Escape and a press on the backdrop close it. `dismissable=\"false\"` turns both off; the close part, a dialog form and your code still close it."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "keyboard-dismiss-disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "Escape alone doesn't close it; the backdrop still does."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "The trigger can't open it: Button's `isDisabled` on the trigger."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "restore-focus",
+          "description": {
+            "kind": "markdown",
+            "value": "Focus goes back when it closes (see Accessibility). `restore-focus=\"false\"` turns it off."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "labelled-by",
+          "description": {
+            "kind": "markdown",
+            "value": "More ids for `aria-labelledby`."
+          }
+        },
+        {
+          "name": "described-by",
+          "description": {
+            "kind": "markdown",
+            "value": "More ids for `aria-describedby`."
+          }
+        },
+        {
+          "name": "tooltip",
+          "description": {
+            "kind": "markdown",
+            "value": "A Tooltip for the trigger. On the element, a `<uni-tooltip>` that `<uni-dialog>` sits in directly links too. With `shouldOpenOnlyWhenTruncated`, it measures `triggerLabel` and `triggerDescription`, else the trigger."
+          }
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/dialog/"
+        }
+      ]
+    },
+    {
+      "name": "uni-popover",
+      "description": {
+        "kind": "markdown",
+        "value": "A dialog anchored to its trigger in the top layer, closed by Escape or one click outside that still acts on what it hit."
+      },
+      "attributes": [
+        {
+          "name": "default-open",
+          "description": {
+            "kind": "markdown",
+            "value": "The starting state, uncontrolled. With server rendering, it opens after hydration."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "non-modal",
+          "description": {
+            "kind": "markdown",
+            "value": "Tab continues past it, the page stays exposed to assistive technology, and focus leaving closes it."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "dismissable",
+          "description": {
+            "kind": "markdown",
+            "value": "Escape, a press outside and, when non-modal, focus leaving close it. `dismissable=\"false\"` turns all three off; the trigger, the close part and your code still close it."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "keyboard-dismiss-disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "Escape alone doesn't close it."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "The trigger can't open it: Button's `isDisabled` on the trigger."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "restore-focus",
+          "description": {
+            "kind": "markdown",
+            "value": "Focus goes back when it closes (see Accessibility). `restore-focus=\"false\"` turns it off."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "focus-on-open",
+          "description": {
+            "kind": "markdown",
+            "value": "Focus moves into the popover when it opens. Off, focus stays where it is. `focus-on-open=\"false\"` turns it off."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "position-area",
+          "description": {
+            "kind": "markdown",
+            "value": "A CSS `position-area` on one side of the anchor. Script mode only."
+          }
+        },
+        {
+          "name": "position-try-fallbacks",
+          "description": {
+            "kind": "markdown",
+            "value": "A CSS `position-try-fallbacks`. Script mode only."
+          }
+        },
+        {
+          "name": "labelled-by",
+          "description": {
+            "kind": "markdown",
+            "value": "More ids for `aria-labelledby`."
+          }
+        },
+        {
+          "name": "described-by",
+          "description": {
+            "kind": "markdown",
+            "value": "More ids for `aria-describedby`."
+          }
+        },
+        {
+          "name": "tooltip",
+          "description": {
+            "kind": "markdown",
+            "value": "A Tooltip for the trigger. On the element, a `<uni-tooltip>` that `<uni-popover>` sits in directly links too. With `shouldOpenOnlyWhenTruncated`, it measures `triggerLabel` and `triggerDescription`, else the trigger."
+          }
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/popover/"
+        }
+      ]
+    },
+    {
+      "name": "uni-tooltip",
+      "description": {
+        "kind": "markdown",
+        "value": "A short description of a control, shown on hover and keyboard focus, linked to a UniAria component or to any focusable element."
+      },
+      "attributes": [
+        {
+          "name": "default-open",
+          "description": {
+            "kind": "markdown",
+            "value": "The starting state, uncontrolled."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "Never opens, closes when open, and takes the relation off the trigger. For a tooltip with nothing to say."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "delay",
+          "description": {
+            "kind": "markdown",
+            "value": "Milliseconds the pointer rests on the trigger before it opens, while the page isn't warm."
+          }
+        },
+        {
+          "name": "close-delay",
+          "description": {
+            "kind": "markdown",
+            "value": "Milliseconds after the pointer leaves the trigger and the tooltip before it closes."
+          }
+        },
+        {
+          "name": "trigger",
+          "description": {
+            "kind": "markdown",
+            "value": "`'focus'` opens it on keyboard focus only."
+          },
+          "values": [{ "name": "hover" }, { "name": "focus" }]
+        },
+        {
+          "name": "open-only-when-truncated",
+          "description": {
+            "kind": "markdown",
+            "value": "Opens only while the text it describes is cut off, for a tooltip that shows text the trigger already holds. See Overflow tooltips."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "relation",
+          "description": {
+            "kind": "markdown",
+            "value": "`'label'` makes the tooltip its trigger's name, for an icon-only button. `'none'` references it from nothing and hides it from assistive technology."
+          },
+          "values": [
+            { "name": "description" },
+            { "name": "label" },
+            { "name": "none" }
+          ]
+        },
+        {
+          "name": "position-area",
+          "description": {
+            "kind": "markdown",
+            "value": "A CSS `position-area` on one side of the anchor. Script mode only."
+          }
+        },
+        {
+          "name": "position-try-fallbacks",
+          "description": {
+            "kind": "markdown",
+            "value": "A CSS `position-try-fallbacks`. Script mode only."
+          }
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/tooltip/"
+        }
+      ]
+    },
+    {
+      "name": "uni-number-field",
+      "description": {
+        "kind": "markdown",
+        "value": "A text input for a number, formatted and parsed for the locale, with stepper buttons, keys, the wheel and announcements."
+      },
+      "attributes": [
+        {
+          "name": "default-value",
+          "description": {
+            "kind": "markdown",
+            "value": "The committed number; `null` when empty. Changes come from `valueChange`."
+          }
+        },
+        {
+          "name": "min-value",
+          "description": {
+            "kind": "markdown",
+            "value": "Commits and steps stay at or above it. A minus sign can be typed only when it is unset or below 0."
+          }
+        },
+        {
+          "name": "max-value",
+          "description": {
+            "kind": "markdown",
+            "value": "Commits and steps stay at or below it."
+          }
+        },
+        {
+          "name": "step",
+          "description": {
+            "kind": "markdown",
+            "value": "When set, a commit moves to the nearest step, counted from `minValue` (or 0). Steps move by it, else by 1, or 1% for percentages."
+          }
+        },
+        {
+          "name": "page-step",
+          "description": {
+            "kind": "markdown",
+            "value": "What PageUp and PageDown move by."
+          }
+        },
+        {
+          "name": "locale",
+          "description": {
+            "kind": "markdown",
+            "value": "A BCP 47 tag, such as `de-DE`."
+          }
+        },
+        {
+          "name": "wheel-disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "Turns off stepping with the wheel."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "Native `disabled` on the input and the hidden input. The buttons can't step. Marks every part and hides the error."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "readonly",
+          "description": {
+            "kind": "markdown",
+            "value": "Native `readonly` on the input: no key, button or wheel changes the value."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "required",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-required=\"true\"` on the input, never the native `required`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "invalid",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-invalid=\"true\"` on the input. Shows, links and announces the error. Unset in a Form, the form's errors decide it."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "increment-label",
+          "description": {
+            "kind": "markdown",
+            "value": "The increment button's whole name."
+          }
+        },
+        {
+          "name": "decrement-label",
+          "description": {
+            "kind": "markdown",
+            "value": "The decrement button's whole name."
+          }
+        },
+        {
+          "name": "role-description",
+          "description": {
+            "kind": "markdown",
+            "value": "The input's `aria-roledescription`. None in other languages unless you pass one."
+          }
+        },
+        {
+          "name": "labelled-by",
+          "description": {
+            "kind": "markdown",
+            "value": "More ids for the input's `aria-labelledby`, after the label's. They also follow the buttons' default names."
+          }
+        },
+        {
+          "name": "described-by",
+          "description": {
+            "kind": "markdown",
+            "value": "More ids for the input's `aria-describedby`, after the description and the error."
+          }
+        },
+        {
+          "name": "name",
+          "description": { "kind": "markdown", "value": "Sets `name`." }
+        },
+        {
+          "name": "validation-trigger",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `validationTrigger`."
+          }
+        },
+        {
+          "name": "validation-delay",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `validationDelay`."
+          }
+        },
+        {
+          "name": "depends-on",
+          "description": { "kind": "markdown", "value": "Sets `dependsOn`." }
+        },
+        {
+          "name": "preserve",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `shouldPreserve`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "tooltip",
+          "description": {
+            "kind": "markdown",
+            "value": "A Tooltip for the input. Without it, the element links the `<uni-tooltip>` it sits in directly."
+          }
+        },
+        {
+          "name": "form",
+          "description": {
+            "kind": "markdown",
+            "value": "The id of the element its `form` link names; an empty value means none."
+          }
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/number-field/"
+        }
+      ]
+    },
+    {
+      "name": "uni-listbox",
+      "description": {
+        "kind": "markdown",
+        "value": "A list of options to select one or several from, with keyboard navigation, typeahead, groups and optional virtualization."
+      },
+      "attributes": [
+        {
+          "name": "disabled-keys",
+          "description": {
+            "kind": "markdown",
+            "value": "More disabled options, by key."
+          }
+        },
+        {
+          "name": "selection-mode",
+          "description": {
+            "kind": "markdown",
+            "value": "Multiple mode toggles options and adds ranges."
+          },
+          "values": [{ "name": "single" }, { "name": "multiple" }]
+        },
+        {
+          "name": "disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "Disables the list and every option. Nothing takes focus."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "readonly",
+          "description": {
+            "kind": "markdown",
+            "value": "Focus moves, but nothing is selected and no `action` is reported."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "required",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-required` on the list. A listbox has no native form value; read `value` in your form."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "invalid",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-invalid` on the list, and shows the `error` part."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "orientation",
+          "description": {
+            "kind": "markdown",
+            "value": "Which arrow keys move focus."
+          },
+          "values": [{ "name": "vertical" }, { "name": "horizontal" }]
+        },
+        {
+          "name": "focus-wrap",
+          "description": {
+            "kind": "markdown",
+            "value": "The arrows wrap from the last option to the first and back. Home, End and the page keys never wrap."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "focus-on-hover",
+          "description": {
+            "kind": "markdown",
+            "value": "A hovering mouse focuses the option, unless the keyboard is in use. Select turns it on."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "labelled-by",
+          "description": {
+            "kind": "markdown",
+            "value": "Ids of more elements that name the list."
+          }
+        },
+        {
+          "name": "described-by",
+          "description": {
+            "kind": "markdown",
+            "value": "Ids of more elements that describe the list."
+          }
+        },
+        {
+          "name": "item-size",
+          "description": {
+            "kind": "markdown",
+            "value": "A row's size along the list in pixels: an option's, or a section's label row. Unset, rows are measured, estimated at 32."
+          }
+        },
+        {
+          "name": "measure-items",
+          "description": {
+            "kind": "markdown",
+            "value": "Treats `itemSize` as an estimate and measures each rendered row."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "overscan",
+          "description": {
+            "kind": "markdown",
+            "value": "Options rendered beyond each edge of the view."
+          }
+        },
+        {
+          "name": "initial-item-count",
+          "description": {
+            "kind": "markdown",
+            "value": "Options rendered before the scroller has a size."
+          }
+        },
+        {
+          "name": "option-tooltip",
+          "description": {
+            "kind": "markdown",
+            "value": "One Tooltip for every option (see Option tooltips). On the element, only the attribute links it."
+          }
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/listbox/"
+        }
+      ]
+    },
+    {
+      "name": "uni-select",
+      "description": {
+        "kind": "markdown",
+        "value": "Picks one option, or several, from a list that opens under a trigger, with a hidden native select for forms."
+      },
+      "attributes": [
+        {
+          "name": "disabled-keys",
+          "description": {
+            "kind": "markdown",
+            "value": "Disabled options, by key."
+          }
+        },
+        {
+          "name": "selection-mode",
+          "description": {
+            "kind": "markdown",
+            "value": "Multiple mode keeps the list open while options toggle."
+          },
+          "values": [{ "name": "single" }, { "name": "multiple" }]
+        },
+        {
+          "name": "default-open",
+          "description": {
+            "kind": "markdown",
+            "value": "Whether the list is open. Changes are reported by `openchange`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "placeholder",
+          "description": {
+            "kind": "markdown",
+            "value": "The `value` part's text while nothing is selected. There is no default text."
+          }
+        },
+        {
+          "name": "disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "The trigger is natively disabled and nothing opens."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "readonly",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-readonly` on the trigger. The list opens and focus moves, but nothing is selected, from the list or the closed trigger."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "required",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-required` on the trigger and `required` on the hidden `<select>`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "invalid",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-invalid` on the trigger, and shows the `error` part. Unset in a Form, the form's errors decide it."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "focus-wrap",
+          "description": {
+            "kind": "markdown",
+            "value": "The arrows in the list wrap from the last option to the first."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "position-area",
+          "description": {
+            "kind": "markdown",
+            "value": "Where the popover goes: below the trigger, aligned to its start edge. See Popover."
+          }
+        },
+        {
+          "name": "position-try-fallbacks",
+          "description": {
+            "kind": "markdown",
+            "value": "Where it goes when that doesn't fit."
+          }
+        },
+        {
+          "name": "labelled-by",
+          "description": {
+            "kind": "markdown",
+            "value": "Ids of more elements that name the trigger and the list."
+          }
+        },
+        {
+          "name": "described-by",
+          "description": {
+            "kind": "markdown",
+            "value": "Ids of more elements that describe the trigger."
+          }
+        },
+        {
+          "name": "item-size",
+          "description": {
+            "kind": "markdown",
+            "value": "Listbox's virtualization, passed to the list."
+          }
+        },
+        {
+          "name": "measure-items",
+          "description": {
+            "kind": "markdown",
+            "value": "Listbox's virtualization, passed to the list."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "overscan",
+          "description": {
+            "kind": "markdown",
+            "value": "Listbox's virtualization, passed to the list."
+          }
+        },
+        {
+          "name": "initial-item-count",
+          "description": {
+            "kind": "markdown",
+            "value": "Listbox's virtualization, passed to the list."
+          }
+        },
+        {
+          "name": "name",
+          "description": { "kind": "markdown", "value": "Sets `name`." }
+        },
+        {
+          "name": "validation-trigger",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `validationTrigger`."
+          }
+        },
+        {
+          "name": "validation-delay",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `validationDelay`."
+          }
+        },
+        {
+          "name": "depends-on",
+          "description": { "kind": "markdown", "value": "Sets `dependsOn`." }
+        },
+        {
+          "name": "preserve",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `shouldPreserve`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "tooltip",
+          "description": {
+            "kind": "markdown",
+            "value": "A Tooltip for the trigger. On the element, a `<uni-tooltip>` that `<uni-select>` sits in directly links too. With `shouldOpenOnlyWhenTruncated`, it measures the `value` part, else the trigger."
+          }
+        },
+        {
+          "name": "option-tooltip",
+          "description": {
+            "kind": "markdown",
+            "value": "One Tooltip for every option (see Tooltips). On the element, only the attribute links it."
+          }
+        },
+        {
+          "name": "form",
+          "description": {
+            "kind": "markdown",
+            "value": "The id of the element its `form` link names; an empty value means none."
+          }
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/select/"
+        }
+      ]
+    },
+    {
+      "name": "uni-autocomplete",
+      "description": {
+        "kind": "markdown",
+        "value": "A text input in front of a list that filters as you type, with a highlight the arrow keys move while focus stays in the input."
+      },
+      "attributes": [
+        {
+          "name": "disabled-keys",
+          "description": {
+            "kind": "markdown",
+            "value": "Disabled options, by key. They're filtered like the others."
+          }
+        },
+        {
+          "name": "selection-mode",
+          "description": {
+            "kind": "markdown",
+            "value": "Multiple mode toggles options."
+          },
+          "values": [{ "name": "single" }, { "name": "multiple" }]
+        },
+        {
+          "name": "highlight-first-match",
+          "description": {
+            "kind": "markdown",
+            "value": "Typing highlights the first match (see The highlight while typing)."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "filter",
+          "description": {
+            "kind": "markdown",
+            "value": "Which options match the typed text: a built-in filter by name, or your own. `false` shows every item."
+          }
+        },
+        {
+          "name": "disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "The input is natively disabled, and nothing highlights or selects."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "readonly",
+          "description": {
+            "kind": "markdown",
+            "value": "The input is natively read-only and the list `aria-readonly`. The highlight moves, but nothing is selected and Escape keeps the text."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "required",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-required` on the input. Not the native `required`: the text is no form value."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "invalid",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-invalid` on the input, and shows the `error` part."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "focus-wrap",
+          "description": {
+            "kind": "markdown",
+            "value": "The arrows wrap from the last option to the first."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "locale",
+          "description": {
+            "kind": "markdown",
+            "value": "The default filter's language. Without a `lang`, the browser's."
+          }
+        },
+        {
+          "name": "labelled-by",
+          "description": {
+            "kind": "markdown",
+            "value": "Ids of more elements that name the input and the list."
+          }
+        },
+        {
+          "name": "described-by",
+          "description": {
+            "kind": "markdown",
+            "value": "Ids of more elements that describe the input."
+          }
+        },
+        {
+          "name": "item-size",
+          "description": {
+            "kind": "markdown",
+            "value": "Listbox's virtualization, passed to the list."
+          }
+        },
+        {
+          "name": "measure-items",
+          "description": {
+            "kind": "markdown",
+            "value": "Listbox's virtualization, passed to the list."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "overscan",
+          "description": {
+            "kind": "markdown",
+            "value": "Listbox's virtualization, passed to the list."
+          }
+        },
+        {
+          "name": "initial-item-count",
+          "description": {
+            "kind": "markdown",
+            "value": "Listbox's virtualization, passed to the list."
+          }
+        },
+        {
+          "name": "option-tooltip",
+          "description": {
+            "kind": "markdown",
+            "value": "One Tooltip for every option (see Option tooltips). On the element, only the attribute links it."
+          }
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/autocomplete/"
+        }
+      ]
+    },
+    {
+      "name": "uni-combobox",
+      "description": {
+        "kind": "markdown",
+        "value": "A text input with a list of suggestions that filters as you type, and a value separate from the text."
+      },
+      "attributes": [
+        {
+          "name": "disabled-keys",
+          "description": {
+            "kind": "markdown",
+            "value": "Disabled options, by key. They're filtered like the others."
+          }
+        },
+        {
+          "name": "default-open",
+          "description": {
+            "kind": "markdown",
+            "value": "Whether the list is open."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "popover-trigger",
+          "description": {
+            "kind": "markdown",
+            "value": "What opens the list besides the button and the arrows."
+          },
+          "values": [
+            { "name": "input" },
+            { "name": "focus" },
+            { "name": "manual" }
+          ]
+        },
+        {
+          "name": "filter",
+          "description": {
+            "kind": "markdown",
+            "value": "Which options match the typed text: a built-in filter by name, or your own. `false` shows every item."
+          }
+        },
+        {
+          "name": "allows-custom-value",
+          "description": {
+            "kind": "markdown",
+            "value": "Text that matches no option becomes the value when it settles."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "The input and the button are natively disabled."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "readonly",
+          "description": {
+            "kind": "markdown",
+            "value": "The input is natively read-only. The list opens from the button and the arrows and the highlight moves, but nothing is selected."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "required",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-required` and the native `required` on the input."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "invalid",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-invalid` on the input, and shows the `error` part. Unset in a Form, the form's errors decide it."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "focus-wrap",
+          "description": {
+            "kind": "markdown",
+            "value": "The arrows wrap from the last option to the first."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "position-area",
+          "description": {
+            "kind": "markdown",
+            "value": "Where the popover goes: below the field, aligned to its start edge. See Popover."
+          }
+        },
+        {
+          "name": "position-try-fallbacks",
+          "description": {
+            "kind": "markdown",
+            "value": "Where it goes when that doesn't fit."
+          }
+        },
+        {
+          "name": "locale",
+          "description": {
+            "kind": "markdown",
+            "value": "The default filter's language. Without a `lang`, the browser's."
+          }
+        },
+        {
+          "name": "button-label",
+          "description": {
+            "kind": "markdown",
+            "value": "The button's own name, read before the label: \"Show suggestions Fruit\"."
+          }
+        },
+        {
+          "name": "labelled-by",
+          "description": {
+            "kind": "markdown",
+            "value": "Ids of more elements that name the input and the list."
+          }
+        },
+        {
+          "name": "described-by",
+          "description": {
+            "kind": "markdown",
+            "value": "Ids of more elements that describe the input."
+          }
+        },
+        {
+          "name": "item-size",
+          "description": {
+            "kind": "markdown",
+            "value": "Listbox's virtualization, passed to the list."
+          }
+        },
+        {
+          "name": "measure-items",
+          "description": {
+            "kind": "markdown",
+            "value": "Listbox's virtualization, passed to the list."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "overscan",
+          "description": {
+            "kind": "markdown",
+            "value": "Listbox's virtualization, passed to the list."
+          }
+        },
+        {
+          "name": "initial-item-count",
+          "description": {
+            "kind": "markdown",
+            "value": "Listbox's virtualization, passed to the list."
+          }
+        },
+        {
+          "name": "name",
+          "description": { "kind": "markdown", "value": "Sets `name`." }
+        },
+        {
+          "name": "validation-trigger",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `validationTrigger`."
+          }
+        },
+        {
+          "name": "validation-delay",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `validationDelay`."
+          }
+        },
+        {
+          "name": "depends-on",
+          "description": { "kind": "markdown", "value": "Sets `dependsOn`." }
+        },
+        {
+          "name": "preserve",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `shouldPreserve`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "option-tooltip",
+          "description": {
+            "kind": "markdown",
+            "value": "One Tooltip for every option, following the highlight (see Option tooltips). On the element, only the attribute links it."
+          }
+        },
+        {
+          "name": "form",
+          "description": {
+            "kind": "markdown",
+            "value": "The id of the element its `form` link names; an empty value means none."
+          }
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/combobox/"
+        }
+      ]
+    },
+    {
+      "name": "uni-form",
+      "description": {
+        "kind": "markdown",
+        "value": "Holds the values of the fields bound to it by name, checks them, shows each field's errors, submits and resets."
+      },
+      "attributes": [
+        {
+          "name": "submit-values",
+          "description": {
+            "kind": "markdown",
+            "value": "Which values a submit sends."
+          },
+          "values": [{ "name": "active" }, { "name": "all" }]
+        },
+        {
+          "name": "validation-trigger",
+          "description": { "kind": "markdown", "value": "When it checks." },
+          "values": [
+            { "name": "change" },
+            { "name": "blur" },
+            { "name": "submit" }
+          ]
+        },
+        {
+          "name": "validation-delay",
+          "description": {
+            "kind": "markdown",
+            "value": "Milliseconds it waits before checking."
+          }
+        },
+        {
+          "name": "disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "Disables every bound field."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "readonly",
+          "description": {
+            "kind": "markdown",
+            "value": "Makes every bound field read-only."
+          },
+          "valueSet": "v"
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/form/"
+        }
+      ]
+    },
+    {
+      "name": "uni-tabs",
+      "description": {
+        "kind": "markdown",
+        "value": "One panel of content at a time, chosen from a list of tabs, with arrow keys that move between the tabs and select the one they reach."
+      },
+      "attributes": [
+        {
+          "name": "disabled-keys",
+          "description": {
+            "kind": "markdown",
+            "value": "More disabled tabs, by key."
+          }
+        },
+        {
+          "name": "default-value",
+          "description": {
+            "kind": "markdown",
+            "value": "The selected key. Without one that names an enabled tab, the first enabled tab is shown. Reported by `valuechange`."
+          }
+        },
+        {
+          "name": "keyboard-activation",
+          "description": {
+            "kind": "markdown",
+            "value": "Whether the arrow keys, Home and End select the tab they reach."
+          },
+          "values": [{ "name": "automatic" }, { "name": "manual" }]
+        },
+        {
+          "name": "orientation",
+          "description": { "kind": "markdown", "value": "Which arrows move." },
+          "values": [{ "name": "horizontal" }, { "name": "vertical" }]
+        },
+        {
+          "name": "disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "Disables every tab: the list has no tab stop and nothing selects. The panel shown stays."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "list-id",
+          "description": {
+            "kind": "markdown",
+            "value": "The list's id while it has none of its own. Tab and panel ids are made from it."
+          }
+        },
+        {
+          "name": "labelled-by",
+          "description": {
+            "kind": "markdown",
+            "value": "Ids of more elements that name the list."
+          }
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/tabs/"
+        }
+      ]
+    },
+    {
+      "name": "uni-radio",
+      "description": {
+        "kind": "markdown",
+        "value": "One radio of a `<uni-radio-group>`, inside it or linked by its id through the `group` attribute."
+      },
+      "attributes": [
+        {
+          "name": "value",
+          "description": { "kind": "markdown", "value": "Sets `value`." }
+        },
+        {
+          "name": "disabled",
+          "description": { "kind": "markdown", "value": "Sets `isDisabled`." },
+          "valueSet": "v"
+        },
+        {
+          "name": "focusable-when-disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `isFocusableWhenDisabled`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "labelled-by",
+          "description": { "kind": "markdown", "value": "Sets `labelledBy`." }
+        },
+        {
+          "name": "described-by",
+          "description": { "kind": "markdown", "value": "Sets `describedBy`." }
+        },
+        {
+          "name": "group",
+          "description": {
+            "kind": "markdown",
+            "value": "The id of the `<uni-radio-group>` it belongs to, when it doesn't sit inside one."
+          }
+        },
+        {
+          "name": "tooltip",
+          "description": {
+            "kind": "markdown",
+            "value": "The id of the element its `tooltip` link names."
+          }
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/radio-group/"
+        }
+      ]
+    },
+    {
+      "name": "uni-radio-group",
+      "description": {
+        "kind": "markdown",
+        "value": "A labelled set of native radio buttons, of which at most one is selected, with the same arrow keys in every browser."
+      },
+      "attributes": [
+        {
+          "name": "disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "Disables this radio natively: skipped by Tab and the arrow keys, never selected."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "readonly",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-readonly=\"true\"` on the root. Arrows move focus but select nothing, and clicks are cancelled."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "required",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-required=\"true\"` on the root."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "invalid",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-invalid=\"true\"` on the root; shows and announces the error, and links it to every radio. Unset in a Form, the form's errors decide it."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "orientation",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-orientation` and `data-orientation`. Only swaps the horizontal arrows in right to left."
+          },
+          "values": [{ "name": "horizontal" }, { "name": "vertical" }]
+        },
+        {
+          "name": "labelled-by",
+          "description": {
+            "kind": "markdown",
+            "value": "More ids for the input's `aria-labelledby`, after the label part's."
+          }
+        },
+        {
+          "name": "described-by",
+          "description": {
+            "kind": "markdown",
+            "value": "More ids for the input's `aria-describedby`, after the description's."
+          }
+        },
+        {
+          "name": "name",
+          "description": {
+            "kind": "markdown",
+            "value": "Written to every radio's input."
+          }
+        },
+        {
+          "name": "validation-trigger",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `validationTrigger`."
+          }
+        },
+        {
+          "name": "validation-delay",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `validationDelay`."
+          }
+        },
+        {
+          "name": "depends-on",
+          "description": { "kind": "markdown", "value": "Sets `dependsOn`." }
+        },
+        {
+          "name": "preserve",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `shouldPreserve`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "form",
+          "description": {
+            "kind": "markdown",
+            "value": "The id of the element its `form` link names; an empty value means none."
+          }
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/radio-group/"
+        }
+      ]
+    },
+    {
+      "name": "uni-switch",
+      "description": {
+        "kind": "markdown",
+        "value": "An on/off control, a native checkbox with the switch role, with its label, description and error message."
+      },
+      "attributes": [
+        {
+          "name": "default-selected",
+          "description": {
+            "kind": "markdown",
+            "value": "The starting state, uncontrolled. The element adopts the input's `checked`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "Native `disabled`: not focusable, never toggles, not submitted. Hides the error."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "focusable-when-disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "While disabled, `aria-disabled` instead of `disabled`: focusable, so a tooltip can explain it, but never toggles or submits."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "readonly",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-readonly=\"true\"`, and every toggle is cancelled. Focusable and submitted."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "required",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-required=\"true\"`, not the native `required`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "invalid",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-invalid=\"true\"`, and shows and announces the error. Unset in a Form, the form's errors decide it."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "labelled-by",
+          "description": {
+            "kind": "markdown",
+            "value": "More ids for `aria-labelledby`, after the label part's."
+          }
+        },
+        {
+          "name": "described-by",
+          "description": {
+            "kind": "markdown",
+            "value": "More ids for `aria-describedby`, after the description's and the error's."
+          }
+        },
+        {
+          "name": "name",
+          "description": { "kind": "markdown", "value": "Sets `name`." }
+        },
+        {
+          "name": "validation-trigger",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `validationTrigger`."
+          }
+        },
+        {
+          "name": "validation-delay",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `validationDelay`."
+          }
+        },
+        {
+          "name": "depends-on",
+          "description": { "kind": "markdown", "value": "Sets `dependsOn`." }
+        },
+        {
+          "name": "preserve",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `shouldPreserve`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "tooltip",
+          "description": {
+            "kind": "markdown",
+            "value": "The id of the element its `tooltip` link names."
+          }
+        },
+        {
+          "name": "form",
+          "description": {
+            "kind": "markdown",
+            "value": "The id of the element its `form` link names; an empty value means none."
+          }
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/switch/"
+        }
+      ]
+    }
+  ],
+  "globalAttributes": [
+    {
+      "name": "data-uni",
+      "description": {
+        "kind": "markdown",
+        "value": "Marks a UniAria component's root, by the component's name. Styles and the testing helpers find the component by it."
+      },
+      "values": [
+        {
+          "name": "autocomplete",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-autocomplete>`: Around every other part."
+          }
+        },
+        {
+          "name": "button",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-button>`: You own the content, `id`, your classes, labelling (unless a label or description part takes it over), popup attributes (`aria-haspopup`, `aria-expanded`), form attributes and link attributes such as `target`."
+          }
+        },
+        {
+          "name": "checkbox",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-checkbox>`: Optional."
+          }
+        },
+        {
+          "name": "checkbox-group",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-checkbox-group>`: Gets `role=\"group\"`, an `id` (unless it has one) and `aria-labelledby`, `aria-describedby` and `aria-disabled`."
+          }
+        },
+        {
+          "name": "combobox",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-combobox>`: Around every other part."
+          }
+        },
+        {
+          "name": "dialog",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-dialog>`: Required."
+          }
+        },
+        {
+          "name": "field",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-field>`: Optional."
+          }
+        },
+        {
+          "name": "form",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-form>`: Required: the form is the element."
+          }
+        },
+        {
+          "name": "listbox",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-listbox>`: Optional wrapper around the label, list and messages."
+          }
+        },
+        {
+          "name": "number-field",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-number-field>`: Optional."
+          }
+        },
+        {
+          "name": "popover",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-popover>`: Hidden while closed."
+          }
+        },
+        {
+          "name": "radio",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-radio>`."
+          }
+        },
+        {
+          "name": "radio-group",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-radio-group>`: Optional."
+          }
+        },
+        {
+          "name": "select",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-select>`: Around every other part."
+          }
+        },
+        {
+          "name": "switch",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-switch>`: Optional."
+          }
+        },
+        {
+          "name": "tabs",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-tabs>`: Optional wrapper around the label, the list and the panels."
+          }
+        },
+        {
+          "name": "text-field",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-text-field>`: Optional."
+          }
+        },
+        {
+          "name": "toggle-button",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-toggle-button>`: You own the content, `id`, your classes and labelling (`aria-label`, `aria-labelledby`, `aria-describedby`) unless a label or description part takes it over."
+          }
+        },
+        {
+          "name": "tooltip",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-tooltip>`: The text."
+          }
+        }
+      ]
+    },
+    {
+      "name": "data-uni-part",
+      "description": {
+        "kind": "markdown",
+        "value": "Marks a UniAria part outside its component's root, like an overlay's trigger."
+      },
+      "values": [
+        {
+          "name": "button-extras",
+          "description": {
+            "kind": "markdown",
+            "value": "- `extras` of `<uni-button>`, outside its root: Optional."
+          }
+        },
+        {
+          "name": "button-frame",
+          "description": {
+            "kind": "markdown",
+            "value": "- `frame` of `<uni-button>`, outside its root: Optional."
+          }
+        },
+        {
+          "name": "dialog-trigger",
+          "description": {
+            "kind": "markdown",
+            "value": "- `trigger` of `<uni-dialog>`, outside its root: Optional."
+          }
+        },
+        {
+          "name": "dialog-trigger-description",
+          "description": {
+            "kind": "markdown",
+            "value": "- `triggerDescription` of `<uni-dialog>`, outside its root: Optional."
+          }
+        },
+        {
+          "name": "dialog-trigger-extras",
+          "description": {
+            "kind": "markdown",
+            "value": "- `triggerExtras` of `<uni-dialog>`, outside its root: Optional."
+          }
+        },
+        {
+          "name": "dialog-trigger-frame",
+          "description": {
+            "kind": "markdown",
+            "value": "- `triggerFrame` of `<uni-dialog>`, outside its root: Optional."
+          }
+        },
+        {
+          "name": "dialog-trigger-label",
+          "description": {
+            "kind": "markdown",
+            "value": "- `triggerLabel` of `<uni-dialog>`, outside its root: Optional."
+          }
+        },
+        {
+          "name": "popover-anchor",
+          "description": {
+            "kind": "markdown",
+            "value": "- `anchor` of `<uni-popover>`, outside its root: Optional."
+          }
+        },
+        {
+          "name": "popover-trigger",
+          "description": {
+            "kind": "markdown",
+            "value": "- `trigger` of `<uni-popover>`, outside its root: Optional."
+          }
+        },
+        {
+          "name": "popover-trigger-description",
+          "description": {
+            "kind": "markdown",
+            "value": "- `triggerDescription` of `<uni-popover>`, outside its root: Optional."
+          }
+        },
+        {
+          "name": "popover-trigger-extras",
+          "description": {
+            "kind": "markdown",
+            "value": "- `triggerExtras` of `<uni-popover>`, outside its root: Optional."
+          }
+        },
+        {
+          "name": "popover-trigger-frame",
+          "description": {
+            "kind": "markdown",
+            "value": "- `triggerFrame` of `<uni-popover>`, outside its root: Optional."
+          }
+        },
+        {
+          "name": "popover-trigger-label",
+          "description": {
+            "kind": "markdown",
+            "value": "- `triggerLabel` of `<uni-popover>`, outside its root: Optional."
+          }
+        },
+        {
+          "name": "toggle-button-extras",
+          "description": {
+            "kind": "markdown",
+            "value": "- `extras` of `<uni-toggle-button>`, outside its root: Optional."
+          }
+        },
+        {
+          "name": "toggle-button-frame",
+          "description": {
+            "kind": "markdown",
+            "value": "- `frame` of `<uni-toggle-button>`, outside its root: Optional."
+          }
+        },
+        {
+          "name": "tooltip-anchor",
+          "description": {
+            "kind": "markdown",
+            "value": "- `anchor` of `<uni-tooltip>`, outside its root: Optional."
+          }
+        },
+        {
+          "name": "tooltip-trigger",
+          "description": {
+            "kind": "markdown",
+            "value": "- `trigger` of `<uni-tooltip>`, outside its root: Optional."
+          }
+        }
+      ]
+    },
+    {
+      "name": "data-element",
+      "description": {
+        "kind": "markdown",
+        "value": "Marks a UniAria part inside its component, by the part's capitalized name. Any other value is your own sub-element."
+      },
+      "values": [
+        {
+          "name": "Anchor",
+          "description": {
+            "kind": "markdown",
+            "value": "- `anchor` of `<uni-select>`: Optional.\n- `anchor` of `<uni-combobox>`: Optional."
+          }
+        },
+        {
+          "name": "Arrow",
+          "description": {
+            "kind": "markdown",
+            "value": "- `arrow` of `<uni-popover>`: Optional.\n- `arrow` of `<uni-tooltip>`: Optional.\n- `arrow` of `<uni-select>`: Optional.\n- `arrow` of `<uni-combobox>`: Optional."
+          }
+        },
+        {
+          "name": "Button",
+          "description": {
+            "kind": "markdown",
+            "value": "- `button` of `<uni-autocomplete>`.\n- `button` of `<uni-combobox>`: Optional."
+          }
+        },
+        {
+          "name": "Close",
+          "description": {
+            "kind": "markdown",
+            "value": "- `close` of `<uni-dialog>`: Optional.\n- `close` of `<uni-popover>`: Optional.\n- `close` of `<uni-select>`: Optional, inside the popover."
+          }
+        },
+        {
+          "name": "Control",
+          "description": {
+            "kind": "markdown",
+            "value": "- `control` of `<uni-field>`: UniAria writes `id`, `aria-labelledby`, `aria-describedby`, `aria-invalid` and `aria-required`; `name` from the `name` prop, and `form` when it sits outside its form's `<form>`; a native control's value while a form or `value` controls it."
+          }
+        },
+        {
+          "name": "Decrement",
+          "description": {
+            "kind": "markdown",
+            "value": "- `decrement` of `<uni-number-field>`: Optional."
+          }
+        },
+        {
+          "name": "Description",
+          "description": {
+            "kind": "markdown",
+            "value": "- `description` of `<uni-button>`: Optional.\n- `description` of `<uni-toggle-button>`: Optional.\n- `description` of `<uni-field>`: UniAria writes its `id` (unless it has one).\n- `description` of `<uni-text-field>`: As Field's description.\n- `description` of `<uni-checkbox>`: Optional.\n- `description` of `<uni-checkbox-group>`: Optional.\n- `description` of `<uni-dialog>`: Optional.\n- `description` of `<uni-popover>`: Optional.\n- `description` of `<uni-number-field>`: As Field's description.\n- `description` of `<uni-listbox>`: Optional.\n- `description` of `<uni-select>`: Optional.\n- `description` of `<uni-autocomplete>`: Optional.\n- `description` of `<uni-combobox>`: Optional.\n- `description` of `<uni-radio>`.\n- `description` of `<uni-radio-group>`: Optional.\n- `description` of `<uni-switch>`: Optional."
+          }
+        },
+        {
+          "name": "Empty",
+          "description": {
+            "kind": "markdown",
+            "value": "- `empty` of `<uni-listbox>`: Optional.\n- `empty` of `<uni-select>`: Optional, inside the popover and outside the list: your \"No items\" text, hidden while there are options.\n- `empty` of `<uni-autocomplete>`: Optional.\n- `empty` of `<uni-combobox>`: Optional, inside the popover and outside the list."
+          }
+        },
+        {
+          "name": "Error",
+          "description": {
+            "kind": "markdown",
+            "value": "- `error` of `<uni-field>`: UniAria writes its `id` (unless it has one), and `hidden` while the error isn't shown.\n- `error` of `<uni-text-field>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-checkbox>`: Optional.\n- `error` of `<uni-checkbox-group>`: Optional.\n- `error` of `<uni-number-field>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-listbox>`: Optional.\n- `error` of `<uni-select>`: Optional.\n- `error` of `<uni-autocomplete>`: Optional.\n- `error` of `<uni-combobox>`: Optional.\n- `error` of `<uni-form>`: Optional.\n- `error` of `<uni-radio-group>`: Optional.\n- `error` of `<uni-switch>`: Optional."
+          }
+        },
+        {
+          "name": "ErrorText",
+          "description": {
+            "kind": "markdown",
+            "value": "- `errorText` of `<uni-field>`: Optional.\n- `errorText` of `<uni-text-field>`: Optional.\n- `errorText` of `<uni-checkbox>`: Optional.\n- `errorText` of `<uni-checkbox-group>`: Optional.\n- `errorText` of `<uni-number-field>`: Optional.\n- `errorText` of `<uni-select>`: Optional.\n- `errorText` of `<uni-autocomplete>`.\n- `errorText` of `<uni-combobox>`: Optional.\n- `errorText` of `<uni-radio-group>`: Optional.\n- `errorText` of `<uni-switch>`: Optional."
+          }
+        },
+        {
+          "name": "Group",
+          "description": {
+            "kind": "markdown",
+            "value": "- `group` of `<uni-listbox>`, an item: give it a `data-key`: One per section.\n- `group` of `<uni-select>`, an item: give it a `data-key`.\n- `group` of `<uni-autocomplete>`, an item: give it a `data-key`.\n- `group` of `<uni-combobox>`, an item: give it a `data-key`."
+          }
+        },
+        {
+          "name": "GroupLabel",
+          "description": {
+            "kind": "markdown",
+            "value": "- `groupLabel` of `<uni-listbox>`, an item: give it a `data-key`: Names the group.\n- `groupLabel` of `<uni-select>`, an item: give it a `data-key`.\n- `groupLabel` of `<uni-autocomplete>`, an item: give it a `data-key`.\n- `groupLabel` of `<uni-combobox>`, an item: give it a `data-key`."
+          }
+        },
+        {
+          "name": "HiddenInput",
+          "description": {
+            "kind": "markdown",
+            "value": "- `hiddenInput` of `<uni-number-field>`: Optional.\n- `hiddenInput` of `<uni-combobox>`: Optional."
+          }
+        },
+        {
+          "name": "HiddenSelect",
+          "description": {
+            "kind": "markdown",
+            "value": "- `hiddenSelect` of `<uni-select>`: Optional."
+          }
+        },
+        {
+          "name": "Increment",
+          "description": {
+            "kind": "markdown",
+            "value": "- `increment` of `<uni-number-field>`: Optional."
+          }
+        },
+        {
+          "name": "Indicator",
+          "description": {
+            "kind": "markdown",
+            "value": "- `indicator` of `<uni-checkbox>`: Optional.\n- `indicator` of `<uni-radio>`.\n- `indicator` of `<uni-switch>`: Optional."
+          }
+        },
+        {
+          "name": "Input",
+          "description": {
+            "kind": "markdown",
+            "value": "- `input` of `<uni-text-field>`: UniAria writes Field's `id` (unless it has one), `aria-labelledby`, `aria-describedby`, `aria-invalid` and `aria-required`, plus `disabled`, `readonly` and the `value` property.\n- `input` of `<uni-checkbox>`: Required.\n- `input` of `<uni-number-field>`: UniAria writes Field's `id` (unless it has one), `aria-labelledby`, `aria-describedby`, `aria-invalid` and `aria-required`, plus `type=\"text\"`, `inputmode`, `autocomplete=\"off\"`, `autocorrect=\"off\"`, `spellcheck=\"false\"`, `aria-roledescription`, `disabled`, `readonly` and the `value` property (the text).\n- `input` of `<uni-autocomplete>`: The text.\n- `input` of `<uni-combobox>`: The text.\n- `input` of `<uni-radio>`.\n- `input` of `<uni-switch>`: Required."
+          }
+        },
+        {
+          "name": "Label",
+          "description": {
+            "kind": "markdown",
+            "value": "- `label` of `<uni-button>`: Optional.\n- `label` of `<uni-toggle-button>`: Optional.\n- `label` of `<uni-field>`: You own the content.\n- `label` of `<uni-text-field>`: As Field's label.\n- `label` of `<uni-checkbox>`: Names the checkbox.\n- `label` of `<uni-checkbox-group>`: Names the group.\n- `label` of `<uni-number-field>`: As Field's label.\n- `label` of `<uni-listbox>`: Optional.\n- `label` of `<uni-select>`: Names the trigger and the list.\n- `label` of `<uni-autocomplete>`: Names the input and the list.\n- `label` of `<uni-combobox>`: Names the input and the list.\n- `label` of `<uni-tabs>`: Optional.\n- `label` of `<uni-radio>`.\n- `label` of `<uni-radio-group>`: Names the radio.\n- `label` of `<uni-switch>`: Names the switch."
+          }
+        },
+        {
+          "name": "List",
+          "description": {
+            "kind": "markdown",
+            "value": "- `list` of `<uni-listbox>`: Holds the options and groups.\n- `list` of `<uni-select>`: Inside the popover.\n- `list` of `<uni-autocomplete>`: Always shown.\n- `list` of `<uni-combobox>`: Inside the popover.\n- `list` of `<uni-tabs>`: Holds the tabs, and nothing else that takes focus."
+          }
+        },
+        {
+          "name": "Option",
+          "description": {
+            "kind": "markdown",
+            "value": "- `option` of `<uni-listbox>`, an item: give it a `data-key`: One per item that isn't a section.\n- `option` of `<uni-select>`, an item: give it a `data-key`.\n- `option` of `<uni-autocomplete>`, an item: give it a `data-key`.\n- `option` of `<uni-combobox>`, an item: give it a `data-key`."
+          }
+        },
+        {
+          "name": "OptionDescription",
+          "description": {
+            "kind": "markdown",
+            "value": "- `optionDescription` of `<uni-listbox>`, an item: give it a `data-key`: Optional.\n- `optionDescription` of `<uni-select>`, an item: give it a `data-key`.\n- `optionDescription` of `<uni-autocomplete>`, an item: give it a `data-key`.\n- `optionDescription` of `<uni-combobox>`, an item: give it a `data-key`."
+          }
+        },
+        {
+          "name": "OptionExtras",
+          "description": {
+            "kind": "markdown",
+            "value": "- `optionExtras` of `<uni-listbox>`, an item: give it a `data-key`: Optional.\n- `optionExtras` of `<uni-select>`, an item: give it a `data-key`.\n- `optionExtras` of `<uni-autocomplete>`, an item: give it a `data-key`.\n- `optionExtras` of `<uni-combobox>`, an item: give it a `data-key`."
+          }
+        },
+        {
+          "name": "OptionLabel",
+          "description": {
+            "kind": "markdown",
+            "value": "- `optionLabel` of `<uni-listbox>`, an item: give it a `data-key`: Optional.\n- `optionLabel` of `<uni-select>`, an item: give it a `data-key`.\n- `optionLabel` of `<uni-autocomplete>`, an item: give it a `data-key`.\n- `optionLabel` of `<uni-combobox>`, an item: give it a `data-key`."
+          }
+        },
+        {
+          "name": "OptionText",
+          "description": {
+            "kind": "markdown",
+            "value": "- `optionText` of `<uni-autocomplete>`, an item: give it a `data-key`.\n- `optionText` of `<uni-combobox>`, an item: give it a `data-key`."
+          }
+        },
+        {
+          "name": "Panel",
+          "description": {
+            "kind": "markdown",
+            "value": "- `panel` of `<uni-tabs>`, an item: give it a `data-key`: Anywhere in the component, usually after the list."
+          }
+        },
+        {
+          "name": "Popover",
+          "description": {
+            "kind": "markdown",
+            "value": "- `popover` of `<uni-select>`: Always rendered, after the trigger.\n- `popover` of `<uni-combobox>`: Always rendered, after the input."
+          }
+        },
+        {
+          "name": "Popup",
+          "description": {
+            "kind": "markdown",
+            "value": "- `popup` of `<uni-autocomplete>`."
+          }
+        },
+        {
+          "name": "Scroller",
+          "description": {
+            "kind": "markdown",
+            "value": "- `scroller` of `<uni-listbox>`: Only when virtualized: the box that scrolls, around the list.\n- `scroller` of `<uni-select>`: Only when virtualized: the box that scrolls, around the list.\n- `scroller` of `<uni-autocomplete>`: Only when virtualized: the box that scrolls, around the list.\n- `scroller` of `<uni-combobox>`: Only when virtualized: the box that scrolls, around the list."
+          }
+        },
+        {
+          "name": "Tab",
+          "description": {
+            "kind": "markdown",
+            "value": "- `tab` of `<uni-tabs>`, an item: give it a `data-key`: Inside the list."
+          }
+        },
+        {
+          "name": "Text",
+          "description": {
+            "kind": "markdown",
+            "value": "- `text` of `<uni-tooltip>`: Optional."
+          }
+        },
+        {
+          "name": "Title",
+          "description": {
+            "kind": "markdown",
+            "value": "- `title` of `<uni-dialog>`: Names the dialog through `aria-labelledby`.\n- `title` of `<uni-popover>`: Optional."
+          }
+        },
+        {
+          "name": "Trigger",
+          "description": {
+            "kind": "markdown",
+            "value": "- `trigger` of `<uni-select>`: Opens and closes the list."
+          }
+        },
+        {
+          "name": "TriggerExtras",
+          "description": {
+            "kind": "markdown",
+            "value": "- `triggerExtras` of `<uni-select>`: Optional, inside the frame, beside the trigger and never inside it: your buttons, badges and counts."
+          }
+        },
+        {
+          "name": "TriggerFrame",
+          "description": {
+            "kind": "markdown",
+            "value": "- `triggerFrame` of `<uni-select>`: Optional, inside the root, around the trigger and its extras."
+          }
+        },
+        {
+          "name": "Value",
+          "description": {
+            "kind": "markdown",
+            "value": "- `value` of `<uni-select>`: Optional, inside the trigger, left empty: UniAria writes the value text or the placeholder."
+          }
+        },
+        {
+          "name": "Wrapper",
+          "description": {
+            "kind": "markdown",
+            "value": "- `wrapper` of `<uni-text-field>`: Optional.\n- `wrapper` of `<uni-checkbox>`: Optional.\n- `wrapper` of `<uni-number-field>`: Optional.\n- `wrapper` of `<uni-radio>`.\n- `wrapper` of `<uni-switch>`: Optional."
+          }
+        }
+      ]
+    },
+    {
+      "name": "data-key",
+      "description": {
+        "kind": "markdown",
+        "value": "The key of an item part (an option, a tab), unique within its component. An item without one is left alone."
+      }
+    },
+    {
+      "name": "data-text-value",
+      "description": {
+        "kind": "markdown",
+        "value": "The text an item is matched by, in typeahead and filtering, in place of its own text."
+      }
+    }
+  ]
+}
