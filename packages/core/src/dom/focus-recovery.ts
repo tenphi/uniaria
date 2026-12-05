@@ -1,0 +1,132 @@
+/**
+ * Focus recovery for a composite of items (issue #113): when the item that
+ * holds focus leaves the collection (a chip deleted, a tab closed) or can no
+ * longer take focus, focus moves to the next item of the old order that can,
+ * else the previous one, else `container()`, instead of falling to the page.
+ * It is Listbox's rule; Listbox keeps its own code for it, since it also
+ * moves its virtual focus and pins virtualized rows.
+ *
+ * - It follows the data, not the DOM, so it works the same in every adapter:
+ *   after a flush that changed `collection()`, a focused item that can't
+ *   take focus anymore loses it, a microtask later, once the adapter has
+ *   removed its element.
+ * - Focus moves only if it is lost: on the page's body, nowhere, or still in
+ *   the item's element (a disabled item keeps it). Focus that went elsewhere
+ *   meanwhile, such as into a dialog the removal opened, stays there.
+ * - Focus moves without scrolling, as Listbox's does.
+ *
+ * Spread `itemProps(key)` into each item's part props: its `focusin` and
+ * `focusout` handlers note the item that holds focus, and keep it while its
+ * element leaves the page, which some browsers report as a `focusout` too.
+ */
+
+import type { ListCollection } from '../collections';
+import type { DomPartProps, InteractionContext } from './types';
+
+/** An item that held focus when it left or stopped taking focus. */
+export interface LostFocus {
+  readonly key: string;
+  /** Its index in the order it had then (`collection().keys`). */
+  readonly index: number;
+  /** The element that held focus, which may have left the page. */
+  readonly element: HTMLElement | null;
+}
+
+export interface FocusRecoveryOptions {
+  readonly collection: () => ListCollection<unknown>;
+  /** The element of an item, from its key: `ctx.itemElement('item', key)`. */
+  element(key: string): HTMLElement | null;
+  /** Whether an item can take focus now; enabled items by default. */
+  isItemFocusable?(key: string): boolean;
+  /** Where focus goes when no item can take it, such as the list itself. */
+  readonly container?: () => HTMLElement | null;
+  /**
+   * Replaces the rule: the element to focus instead of `lost`, or `null` to
+   * let focus fall to the page.
+   */
+  fallback?(lost: LostFocus): HTMLElement | null | undefined;
+}
+
+export interface FocusRecovery {
+  /** The item that holds focus, kept while its element leaves the page. */
+  heldKey(): string | null;
+  /** An item's `focusin` and `focusout` handlers, for its part props. */
+  itemProps(key: string): DomPartProps;
+}
+
+export function createFocusRecovery(
+  ctx: Pick<InteractionContext, 'watch'>,
+  options: FocusRecoveryOptions,
+): FocusRecovery {
+  // Nothing renders these, so they aren't state.
+  let held: string | null = null;
+  let heldElement: HTMLElement | null = null;
+
+  const canFocus = (key: string) =>
+    options.isItemFocusable?.(key) ?? options.collection().isEnabled(key);
+
+  const target = (lost: LostFocus, keys: readonly string[]) => {
+    if (options.fallback) return options.fallback(lost);
+    const elementOf = (key: string | undefined) => {
+      if (key === undefined || key === lost.key || !canFocus(key)) return null;
+      const element = options.element(key);
+      return element?.isConnected ? element : null;
+    };
+    for (let index = lost.index + 1; index < keys.length; index++) {
+      const element = elementOf(keys[index]);
+      if (element) return element;
+    }
+    for (let index = lost.index - 1; index >= 0; index--) {
+      const element = elementOf(keys[index]);
+      if (element) return element;
+    }
+    return options.container?.() ?? null;
+  };
+
+  ctx.watch(options.collection, (_next, previous) => {
+    const key = held;
+    if (key === null || canFocus(key)) return;
+    const option = previous.get(key);
+    if (!option) return;
+    const lost: LostFocus = { key, index: option.index, element: heldElement };
+    held = null;
+    heldElement = null;
+    const doc = lost.element?.ownerDocument;
+    queueMicrotask(() => {
+      const active = doc?.activeElement ?? null;
+      const isLost =
+        !active ||
+        active === doc?.body ||
+        !active.isConnected ||
+        !!lost.element?.contains(active);
+      if (!isLost) return;
+      const next = target(lost, previous.keys);
+      if (next?.isConnected) next.focus({ preventScroll: true });
+    });
+  });
+
+  return {
+    heldKey: () => held,
+    itemProps: (key) => ({
+      attrs: {},
+      on: {
+        focusin: (event) => {
+          held = key;
+          heldElement =
+            options.element(key) ?? (event.target as HTMLElement | null);
+        },
+        focusout: () => {
+          if (held !== key) return;
+          const element = heldElement;
+          queueMicrotask(() => {
+            if (held !== key || heldElement !== element || !element) return;
+            if (!element.isConnected) return;
+            if (element.contains(element.ownerDocument.activeElement)) return;
+            held = null;
+            heldElement = null;
+          });
+        },
+      },
+    }),
+  };
+}
