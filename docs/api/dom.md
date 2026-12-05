@@ -633,7 +633,9 @@ createPanel(ctx, options: PanelOptions): Panel
 A panel that opens and closes in place, such as a disclosure's or an
 accordion's panel, or a tree's group. It is `createPresence` plus find in
 page and size variables. Spread `panelProps()` into the panel part's props:
-it holds `hidden` and the size variables.
+it holds `hidden`, `aria-hidden` and the size variables. `aria-hidden` is
+set from the moment the panel closes, so content still collapsing isn't
+read.
 
 | Option              | Description                                                                                |
 | ------------------- | ------------------------------------------------------------------------------------------ |
@@ -652,8 +654,10 @@ It returns `isShown()`, `isEntering()` and `isExiting()`, as
   `hidden`; `supportsHiddenUntilFound(view)` tells them apart. If the
   opening is refused, as a controlled value may, `hidden` goes back. A
   panel that a match opens doesn't animate, since the browser scrolls to
-  the match at once. `hidden="until-found"` hides the content but keeps the
-  panel's box, so put padding and borders on an element inside it.
+  the match at once. Only a match in the panel itself opens it: one in a
+  panel nested inside bubbles past. `hidden="until-found"` hides the
+  content but keeps the panel's box, so put padding and borders on an
+  element inside it.
 - **Size variables.** `--panel-height` and `--panel-width` are `0px` while
   closed, the measured size while opening or closing, and `auto` once open,
   so CSS can animate the height:

@@ -10,13 +10,17 @@
  *   plain `hidden`. The browser removes `hidden` on a match even when the
  *   opening is refused (a controlled value), so the attribute is put back.
  *   A panel a match opens doesn't animate, since the browser scrolls to the
- *   match at once.
+ *   match at once. A match in a nested panel bubbles past this one, so only
+ *   the panel's own event opens it.
  * - **Size variables.** `--panel-height` and `--panel-width` hold the
  *   panel's measured size while it opens or closes, `auto` once open and
  *   `0px` while closed, so CSS can animate the height (`interpolate-size`
  *   isn't Baseline). Opening measures the content after the panel shows;
  *   closing starts from the size it has now, so an interrupted opening
  *   closes from where it is. The `auto` waits for the panel's animations.
+ * - **`aria-hidden`** from the moment it closes, through its exit, as React
+ *   Aria's `useDisclosure` does, so content that is still collapsing isn't
+ *   read.
  *
  * The definition spreads `panelProps()` into the panel part's props.
  */
@@ -43,7 +47,7 @@ export interface PanelOptions {
 }
 
 export interface Panel extends Presence {
-  /** The panel part's `hidden` and size variables. */
+  /** The panel part's `hidden`, `aria-hidden` and size variables. */
   panelProps(): DomPartProps;
 }
 
@@ -127,6 +131,7 @@ export function createPanel(
     const view = panel.ownerDocument.defaultView;
     canFind.set(view !== null && supportsHiddenUntilFound(view));
     const onBeforeMatch = (event: Event) => {
+      if (event.target !== panel) return;
       isRevealing = true;
       try {
         ctx.batch(() => options.onReveal?.(event));
@@ -157,7 +162,10 @@ export function createPanel(
     panelProps: () => {
       const { height, width } = size.get();
       return {
-        attrs: { hidden: hidden() },
+        attrs: {
+          hidden: hidden(),
+          'aria-hidden': options.isOpen() ? undefined : 'true',
+        },
         style: { '--panel-height': height, '--panel-width': width },
       };
     },

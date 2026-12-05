@@ -103,6 +103,19 @@ describe('createPanel find in page', () => {
     expect(height()).toBe('auto');
   });
 
+  it('ignores a match in a panel nested inside it', () => {
+    const changes: string[] = [];
+    const { panel } = render({
+      defaultExpanded: true,
+      onExpandedChange: (_value: boolean, details: { reason: string }) =>
+        changes.push(details.reason),
+    });
+    const nested = document.createElement('div');
+    panel.append(nested);
+    nested.dispatchEvent(new Event('beforematch', { bubbles: true }));
+    expect(changes).toEqual([]);
+  });
+
   it('puts hidden back when the opening is refused', async () => {
     const { panel } = render({ shouldRefuseReveal: true });
     panel.dispatchEvent(new Event('beforematch', { bubbles: true }));
@@ -136,10 +149,13 @@ describe('createPanel size variables', () => {
       { defaultExpanded: true },
       'height 100ms',
     );
+    expect(panel.hasAttribute('aria-hidden')).toBe(false);
     toggle();
     expect(height()).toBe('0px');
     expect(instance.getState().isExiting).toBe(true);
     expect(panel.hasAttribute('hidden')).toBe(false);
+    // Hidden from assistive technology while it collapses.
+    expect(panel.getAttribute('aria-hidden')).toBe('true');
     await vi.waitFor(() => expect(panel.hasAttribute('hidden')).toBe(true));
     expect(instance.getState().isExiting).toBe(false);
   });
