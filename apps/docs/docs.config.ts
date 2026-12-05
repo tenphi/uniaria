@@ -111,7 +111,13 @@ export default defineDocsConfig({
           '/api',
           {
             label: '@uniaria/core',
-            items: ['/api/core', '/api/dom', '/api/collections', '/api/agent'],
+            items: [
+              '/api/core',
+              '/api/dom',
+              '/api/collections',
+              '/api/agent',
+              '/api/history',
+            ],
           },
           {
             label: 'Adapters',

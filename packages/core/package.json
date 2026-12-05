@@ -130,6 +130,11 @@
       "types": "./dist/agent/index.d.ts",
       "default": "./dist/agent/index.js"
     },
+    "./history": {
+      "uniaria-source": "./src/history/index.ts",
+      "types": "./dist/history/index.d.ts",
+      "default": "./dist/history/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [

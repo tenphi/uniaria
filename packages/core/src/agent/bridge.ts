@@ -21,6 +21,7 @@
 import type { AgentItem, Instance } from '../runtime';
 import { withChangeSource } from '../runtime';
 import { observeChanges } from '../runtime/observe';
+import { guardedActs } from './guard';
 import {
   buttonsOf,
   describe,
@@ -941,6 +942,8 @@ export function createAgent(options: AgentOptions = {}): Agent {
   // `registerTools`' own `allow`, and the signal of the running call.
   let callerAllow: Allow | undefined;
   let callerSignal: AbortSignal | undefined;
+  // History's guard: false once a newer change took the key it puts back.
+  let callerGuard: (() => boolean) | undefined;
   // The check that last refused a step, so a refusal by `registerTools`'
   // own isn't reported as the person's.
   let refusedBy: Allow | undefined;
@@ -1414,6 +1417,9 @@ export function createAgent(options: AgentOptions = {}): Agent {
     }
     // The button can turn disabled while the person decides.
     await press?.refuseDisabled();
+    if (callerGuard && !callerGuard()) {
+      throw new Error(`Putting back ${entry.ref} gave way to a newer change.`);
+    }
     const isSecret =
       entry.isSecret || (!!press && isMarkedSecret([press.button]));
     const before = (current(entry) ?? entry).reported;
@@ -1738,6 +1744,7 @@ export function createAgent(options: AgentOptions = {}): Agent {
     signal: AbortSignal | undefined,
     run: () => Promise<T>,
     cancelled?: () => T,
+    guard?: () => boolean,
   ) =>
     new Promise<T>((resolveCall, rejectCall) => {
       const stop = () => {
@@ -1757,6 +1764,7 @@ export function createAgent(options: AgentOptions = {}): Agent {
         if (cancelled && signal?.aborted) return;
         callerAllow = allow;
         callerSignal = signal;
+        callerGuard = guard;
         try {
           resolveCall(await run());
         } catch (error) {
@@ -1764,6 +1772,7 @@ export function createAgent(options: AgentOptions = {}): Agent {
         } finally {
           callerAllow = undefined;
           callerSignal = undefined;
+          callerGuard = undefined;
         }
       });
     });
@@ -1832,6 +1841,9 @@ export function createAgent(options: AgentOptions = {}): Agent {
       }),
     tools: agentTools,
   };
+  guardedActs.set(agent.act, (steps, guard) =>
+    askingToo(undefined, undefined, () => act({ steps }), undefined, guard),
+  );
   allowing.set(agent, {
     act: (input, allow, signal) =>
       askingToo(

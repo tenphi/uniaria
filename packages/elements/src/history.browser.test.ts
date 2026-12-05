@@ -1,0 +1,308 @@
+import { createAgent } from '@uniaria/core/agent';
+import {
+  createHistory,
+  describeEntry,
+  stageChanges,
+} from '@uniaria/core/history';
+import { releaseInput } from '@uniaria/testing/browser';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
+
+import './select';
+import './switch';
+import './text-field';
+
+/** Forgets the components earlier tests left, which the bridge remembers. */
+const forget = () => {
+  delete (globalThis as Record<symbol, unknown>)[
+    Symbol.for('@uniaria/agent-memory/v1')
+  ];
+};
+
+const stops: (() => void)[] = [];
+
+afterEach(async () => {
+  for (const stop of stops.splice(0)) stop();
+  await releaseInput();
+  document.body.replaceChildren();
+  forget();
+});
+
+const NAME = `
+  <uni-text-field>
+    <div data-uni="text-field">
+      <label data-element="Label">Display name</label>
+      <input data-element="Input" value="Acme" />
+    </div>
+  </uni-text-field>`;
+
+const REGION = `
+  <uni-select>
+    <div data-uni="select">
+      <span data-element="Label">Region</span>
+      <button data-element="Trigger"><span data-element="Value"></span></button>
+      <div data-element="Popover">
+        <div data-element="List">
+          <div data-element="Option" data-key="fra">Frankfurt</div>
+          <div data-element="Option" data-key="iad">Virginia</div>
+        </div>
+      </div>
+    </div>
+  </uni-select>`;
+
+const ALERTS = `
+  <uni-switch>
+    <label data-uni="switch">
+      <input data-element="Input" type="checkbox" />
+      <span data-element="Label">Alerts</span>
+    </label>
+  </uni-switch>`;
+
+const PIN = `
+  <uni-text-field>
+    <div data-uni="text-field">
+      <label data-element="Label">PIN</label>
+      <input data-element="Input" type="password" value="1234" />
+    </div>
+  </uni-text-field>`;
+
+function render(html: string): HTMLElement {
+  const container = document.createElement('div');
+  container.innerHTML = html;
+  document.body.append(container);
+  return container;
+}
+
+/** An agent and a history of the page, stopped after the test. */
+function record(options: Parameters<typeof createHistory>[1] = {}) {
+  const agent = createAgent();
+  const history = createHistory(agent, options);
+  stops.push(() => history.destroy());
+  return { agent, history };
+}
+
+/** A component's input, found by its label's text. */
+const input = (label: string) =>
+  [...document.querySelectorAll('[data-element="Label"]')]
+    .find((each) => each.textContent?.trim() === label)!
+    .closest('[data-uni]')!
+    .querySelector('input')!;
+
+/** Types at the end of a field, as a person who clicked into it. */
+const typeAtEnd = async (label: string, text: string) => {
+  await userEvent.click(input(label));
+  await userEvent.keyboard(`{End}${text}`);
+};
+
+describe('createHistory', () => {
+  it('records a person’s typing as one entry and an agent’s change as another', async () => {
+    render(NAME + REGION);
+    const { agent, history } = record();
+    await typeAtEnd('Display name', ' Inc');
+    const result = await agent.act({
+      steps: [{ ref: 'Region', action: 'setValue', args: ['Virginia'] }],
+    });
+    expect(result.ok).toBe(true);
+    expect(history.position()).toBe(2);
+    expect(history.entries()).toMatchObject([
+      {
+        label: 'Display name',
+        key: 'value',
+        previous: 'Acme',
+        value: 'Acme Inc',
+        source: 'keyboard',
+        reason: 'input',
+      },
+      {
+        label: 'Region',
+        key: 'value',
+        previous: null,
+        value: 'iad',
+        source: 'agent',
+        reason: 'action',
+      },
+    ]);
+    expect(history.entries().map(describeEntry)).toEqual([
+      'You set Display name to Acme Inc',
+      'Agent set Region to iad',
+    ]);
+  });
+
+  it('puts the page back with seek(), and forward again', async () => {
+    render(NAME + REGION);
+    const { agent, history } = record();
+    await typeAtEnd('Display name', '!');
+    await agent.act({
+      steps: [{ ref: 'Region', action: 'setValue', args: ['Virginia'] }],
+    });
+    expect(await history.seek(0)).toEqual([]);
+    expect(input('Display name').value).toBe('Acme');
+    expect(agent.snapshot().find((c) => c.label === 'Region')?.value).toBe(
+      null,
+    );
+    expect(history.position()).toBe(0);
+    // Putting values back records nothing new.
+    expect(history.entries()).toHaveLength(2);
+    expect(await history.seek(1)).toEqual([]);
+    expect(input('Display name').value).toBe('Acme!');
+    expect(agent.snapshot().find((c) => c.label === 'Region')?.value).toBe(
+      null,
+    );
+    await history.seek(2);
+    expect(agent.snapshot().find((c) => c.label === 'Region')?.value).toBe(
+      'iad',
+    );
+  });
+
+  it('drops the entries a change made after stepping back replaces', async () => {
+    render(NAME + ALERTS);
+    const { history } = record();
+    await typeAtEnd('Display name', '!');
+    await userEvent.click(input('Alerts'));
+    await history.seek(0);
+    expect(input('Display name').value).toBe('Acme');
+    expect(input('Alerts').checked).toBe(false);
+    await userEvent.click(input('Alerts'));
+    expect(history.position()).toBe(1);
+    expect(history.entries()).toMatchObject([{ label: 'Alerts', value: true }]);
+  });
+
+  it('folds more typing in the same field into the entry before it', async () => {
+    render(NAME + ALERTS);
+    const { history } = record();
+    await typeAtEnd('Display name', '!');
+    await userEvent.click(input('Alerts'));
+    await history.seek(1);
+    await typeAtEnd('Display name', '?');
+    expect(history.position()).toBe(1);
+    expect(history.entries()).toMatchObject([
+      { label: 'Display name', previous: 'Acme', value: 'Acme!?' },
+    ]);
+  });
+
+  it('undoes only what the agent did, keeping a person’s later changes', async () => {
+    render(NAME + REGION + ALERTS);
+    const { agent, history } = record();
+    await agent.act({
+      steps: [
+        { ref: 'Region', action: 'setValue', args: ['Virginia'] },
+        { ref: 'Display name', action: 'setValue', args: ['Initech'] },
+      ],
+    });
+    await userEvent.click(input('Alerts'));
+    expect(await history.undoSource('agent')).toEqual([]);
+    expect(input('Display name').value).toBe('Acme');
+    expect(input('Alerts').checked).toBe(true);
+    expect(agent.snapshot().find((c) => c.label === 'Region')?.value).toBe(
+      null,
+    );
+    expect(history.entries().map((entry) => !!entry.isReverted)).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    // Stepping over an undone entry leaves its value as it is.
+    await history.seek(2);
+    expect(input('Display name').value).toBe('Acme');
+  });
+
+  it('gives way to a change a person makes while a write waits on allow', async () => {
+    render(NAME);
+    let isAsking = false;
+    let answer: ((isAllowed: boolean) => void) | undefined;
+    const agent = createAgent({
+      allow: () =>
+        isAsking
+          ? new Promise<boolean>((resolve) => {
+              answer = resolve;
+            })
+          : true,
+    });
+    const history = createHistory(agent);
+    stops.push(() => history.destroy());
+    await typeAtEnd('Display name', '!');
+    isAsking = true;
+    const seeking = history.seek(0);
+    await vi.waitFor(() => expect(answer).toBeDefined());
+    await typeAtEnd('Display name', '?');
+    answer!(true);
+    expect(await seeking).toEqual([
+      { ref: expect.any(String), key: 'value', value: 'Acme' },
+    ]);
+    expect(input('Display name').value).toBe('Acme!?');
+    expect(history.position()).toBe(1);
+    expect(history.entries()).toMatchObject([
+      { previous: 'Acme!', value: 'Acme!?' },
+    ]);
+  });
+
+  it('never puts back a private value, and says so', async () => {
+    render(PIN);
+    const { history } = record();
+    await typeAtEnd('PIN', '5');
+    expect(history.entries()[0]).toMatchObject({
+      value: '[redacted]',
+      previous: '[redacted]',
+      isRedacted: true,
+    });
+    const failed = await history.seek(0);
+    expect(failed).toHaveLength(1);
+    expect(input('PIN').value).toBe('12345');
+    expect(history.position()).toBe(1);
+  });
+
+  it('hears only the components inside `within`', async () => {
+    const panel = render(NAME);
+    render(ALERTS);
+    const { history } = record({ within: () => panel });
+    await userEvent.click(input('Alerts'));
+    await typeAtEnd('Display name', '!');
+    expect(history.entries().map((entry) => entry.label)).toEqual([
+      'Display name',
+    ]);
+  });
+
+  it('keeps every keystroke without coalescing, and forgets with clear()', async () => {
+    render(NAME);
+    const { history } = record({ shouldCoalesce: false });
+    await typeAtEnd('Display name', 'ab');
+    expect(history.entries().map((entry) => entry.value)).toEqual([
+      'Acmea',
+      'Acmeab',
+    ]);
+    history.clear();
+    expect(history.entries()).toEqual([]);
+    expect(history.position()).toBe(0);
+  });
+
+  it('works with a spread agent, and refuses an object that isn’t one', () => {
+    const agent = createAgent();
+    const history = createHistory({ ...agent });
+    history.destroy();
+    expect(() =>
+      createHistory({ ...agent, act: async () => agent.act({ steps: [] }) }),
+    ).toThrow(/createAgent/);
+  });
+});
+
+describe('stageChanges', () => {
+  it('puts values on the controls, and takes them back', async () => {
+    render(NAME + REGION + ALERTS);
+    const agent = createAgent();
+    const staged = await stageChanges(agent, [
+      { ref: 'Display name', value: 'Initech' },
+      { ref: 'Alerts', key: 'checked', value: true },
+      { ref: 'Nowhere', value: 'x' },
+    ]);
+    expect(staged.applied).toMatchObject([
+      { key: 'value', before: 'Acme', value: 'Initech' },
+      { key: 'checked', before: false, value: true },
+    ]);
+    expect(input('Display name').value).toBe('Initech');
+    expect(input('Alerts').checked).toBe(true);
+    expect(await staged.revert()).toEqual([]);
+    expect(input('Display name').value).toBe('Acme');
+    expect(input('Alerts').checked).toBe(false);
+    expect(await staged.revert()).toEqual([]);
+  });
+});

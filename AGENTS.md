@@ -36,15 +36,15 @@ whole file before changing anything; it is the binding summary of the design.
 
 ## Packages
 
-| Package                | Path                | Contents                                                                                                                                                                  | Published |
-| ---------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| `@uniaria/core`        | `packages/core`     | Runtime (`.`), DOM binder (`./dom`), collections (`./collections`), virtualizer (`./virtual`), agent bridge (`./agent`), one subpath per component (`./button`, …)        | Yes       |
-| `@uniaria/react`       | `packages/react`    | Generic `useBehavior(definition, props)` and `useBehaviorState(instance, selector)`, `mergeProps`, named hooks per component (`./button`: `useButton`); peer `react` ≥ 18 | Yes       |
-| `@uniaria/vue`         | `packages/vue`      | The same two composables for Vue, called in `setup()`, and named ones per component (`./button`); peer `vue` ≥ 3.5; its own `spec.md`                                     | Yes       |
-| `@uniaria/elements`    | `packages/elements` | Generic `defineElement(definition, options)`; light DOM, `uni-` prefix by default; one registering entry per component that has an element (`./button`)                   | Yes       |
-| `@uniaria/testing`     | `packages/testing`  | The mount contract, the conformance runner, virtual and real screen-reader helpers; development only                                                                      | Yes       |
-| `@uniaria/styles`      | `packages/styles`   | Optional default styles: prebuilt CSS (`./css`), a Tasty style object per component (`./button`), the palette; its own `spec.md`                                          | Yes       |
-| `@uniaria/conformance` | `conformance`       | Adapter-agnostic scenarios every adapter must pass                                                                                                                        | No        |
+| Package                | Path                | Contents                                                                                                                                                                                  | Published |
+| ---------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| `@uniaria/core`        | `packages/core`     | Runtime (`.`), DOM binder (`./dom`), collections (`./collections`), virtualizer (`./virtual`), agent bridge (`./agent`), history (`./history`), one subpath per component (`./button`, …) | Yes       |
+| `@uniaria/react`       | `packages/react`    | Generic `useBehavior(definition, props)` and `useBehaviorState(instance, selector)`, `mergeProps`, named hooks per component (`./button`: `useButton`); peer `react` ≥ 18                 | Yes       |
+| `@uniaria/vue`         | `packages/vue`      | The same two composables for Vue, called in `setup()`, and named ones per component (`./button`); peer `vue` ≥ 3.5; its own `spec.md`                                                     | Yes       |
+| `@uniaria/elements`    | `packages/elements` | Generic `defineElement(definition, options)`; light DOM, `uni-` prefix by default; one registering entry per component that has an element (`./button`)                                   | Yes       |
+| `@uniaria/testing`     | `packages/testing`  | The mount contract, the conformance runner, virtual and real screen-reader helpers; development only                                                                                      | Yes       |
+| `@uniaria/styles`      | `packages/styles`   | Optional default styles: prebuilt CSS (`./css`), a Tasty style object per component (`./button`), the palette; its own `spec.md`                                                          | Yes       |
+| `@uniaria/conformance` | `conformance`       | Adapter-agnostic scenarios every adapter must pass                                                                                                                                        | No        |
 
 All published packages share one version (Changesets `fixed` group). Each
 package has its own short `AGENTS.md` with local rules.
