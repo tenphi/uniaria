@@ -7,28 +7,62 @@
  *   and accents are ignored (`sensitivity: 'base'`).
  * - `contains()` is Autocomplete's default filter (React Aria's
  *   `useFilter().contains`): every slice as long as the query is compared,
- *   so the collator decides what counts as equal.
+ *   so case and accents don't matter. Letters that expand under the
+ *   collator (`ß` and `ss`, `æ` and `ae`) don't match, since the slice
+ *   keeps the query's length, as in React Aria.
  * - `matchRanges()` and `matchSegments()` find the same matches, for
  *   highlighting. Both work on the text in Unicode NFC form, which is the
  *   text itself for nearly every string; render `matchSegments()` and the
- *   form never matters.
+ *   form never matters. A match takes the combining marks after it, so a
+ *   highlight never splits a letter from its accent or vowel sign.
  *
  * DOM-free: `Intl` is part of JavaScript, not of the DOM.
  */
 
-/** A BCP 47 tag `Intl` takes, or `undefined` for none or an invalid one. */
+/**
+ * A BCP 47 tag `Intl` takes, or `undefined` for none or an invalid one. A
+ * POSIX locale (`en_US`, `de_DE.UTF-8@euro`, the `en-US@posix` headless
+ * Chromium reports on Linux) gives its language and region.
+ */
 export function canonicalLocale(tag: string | null | undefined) {
-  if (!tag) return undefined;
+  const cleaned = tag
+    ?.trim()
+    .replace(/[.@].*$/, '')
+    .replace(/_/g, '-');
+  if (!cleaned || cleaned === 'C' || cleaned === 'POSIX') return undefined;
   try {
-    return Intl.getCanonicalLocales(tag)[0];
+    return Intl.getCanonicalLocales(cleaned)[0];
   } catch {
     return undefined;
   }
 }
 
+// Collators are costly to create and never change, so each locale's is
+// made once. A page uses a handful of languages.
+const collators = new Map<string, Intl.Collator>();
+
 /** The collator Autocomplete filters with, for `locale` (else the default). */
 export function searchCollator(locale?: string): Intl.Collator {
-  return new Intl.Collator(locale, { usage: 'search', sensitivity: 'base' });
+  const key = locale ?? '';
+  let collator = collators.get(key);
+  if (!collator) {
+    collator = new Intl.Collator(locale, {
+      usage: 'search',
+      sensitivity: 'base',
+    });
+    collators.set(key, collator);
+  }
+  return collator;
+}
+
+/** A combining mark: an accent, a vowel sign, a variation selector. */
+const MARK = /\p{M}/u;
+
+/** Where a match ending at `end` really ends: past the marks that follow. */
+function afterMarks(source: string, end: number): number {
+  let at = end;
+  while (at < source.length && MARK.test(source[at]!)) at++;
+  return at;
 }
 
 /** Whether `text` contains `query`, as `collator` compares; `''` always does. */
@@ -78,14 +112,15 @@ export function matchRanges(
     collator.compare(source.slice(at, at + length), sought) === 0;
   if (options.mode === 'startsWith') {
     return length <= source.length && isMatch(0)
-      ? [{ start: 0, end: length }]
+      ? [{ start: 0, end: afterMarks(source, length) }]
       : [];
   }
   const ranges: MatchRange[] = [];
   for (let at = 0; at + length <= source.length;) {
     if (isMatch(at)) {
-      ranges.push({ start: at, end: at + length });
-      at += length;
+      const end = afterMarks(source, at + length);
+      ranges.push({ start: at, end });
+      at = end;
     } else {
       at++;
     }

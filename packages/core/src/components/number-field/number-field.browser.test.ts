@@ -190,3 +190,13 @@ it('puts back a controlled value the consumer didn’t take, after valueChange',
   expect(submitted).toEqual(['2']);
   expect(hidden.value).toBe('1');
 });
+
+it('formats in the language the page switches to', async () => {
+  const { input } = start({ defaultValue: 1234.5 });
+  document.documentElement.lang = 'en-US';
+  cleanups.push(() => document.documentElement.removeAttribute('lang'));
+  await expect.poll(() => input.value).toBe('1,234.5');
+  // An app that changes language without reloading.
+  document.documentElement.lang = 'de-DE';
+  await expect.poll(() => input.value).toBe('1.234,5');
+});

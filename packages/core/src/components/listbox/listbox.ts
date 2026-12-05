@@ -33,6 +33,7 @@ import {
   createSelection,
   createTypeahead,
   findByText,
+  searchCollator,
 } from '../../collections';
 import type { ListCollection } from '../../collections';
 import {
@@ -44,6 +45,7 @@ import {
   isDevelopment,
   isMac,
   isRtl,
+  localeOf,
   mergeHandlers,
   modalityTrackerFor,
   partEffect,
@@ -515,11 +517,14 @@ export const listbox = defineBehavior({
     const typeahead = createTypeahead();
     const search = (query: string, fromKey: string) => {
       const list = collection();
+      // In the list's language, as Autocomplete filters.
+      const element = partElement(ctx, 'list') ?? partElement(ctx, 'root');
       return findByText(query, {
         keys: list.keys,
         getTextValue: (key) => list.get(key)?.textValue ?? '',
         isDisabled: (key) => !list.isEnabled(key),
         fromKey,
+        collator: searchCollator(element ? localeOf(element) : undefined),
       });
     };
 

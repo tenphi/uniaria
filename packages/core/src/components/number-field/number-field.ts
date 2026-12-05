@@ -38,6 +38,7 @@ import {
   isIOS,
   isIPhone,
   localeOf,
+  watchLanguage,
   mergeHandlers,
   partEffect,
   partElement,
@@ -209,8 +210,12 @@ export const numberField = defineBehavior({
     const platform = ctx.state<Platform | undefined>(undefined);
     partEffect(ctx, 'input', (input) => {
       const view = input.ownerDocument.defaultView;
-      inherited.set(localeOf(input) ?? 'en-US');
-      if (!view) return;
+      const read = () => inherited.set(localeOf(input) ?? 'en-US');
+      read();
+      const stopWatching = watchLanguage(input.ownerDocument, () =>
+        ctx.batch(read),
+      );
+      if (!view) return stopWatching;
       platform.set(
         isIPhone(view)
           ? 'iphone'
@@ -220,6 +225,7 @@ export const numberField = defineBehavior({
               ? 'ios'
               : 'other',
       );
+      return stopWatching;
     });
     const locale = () => canonicalLocale(props.locale()) ?? inherited.get();
 
