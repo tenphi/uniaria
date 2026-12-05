@@ -5,7 +5,7 @@ import { createBinder } from './binder';
 import { commands, userEvent } from 'vitest/browser';
 
 import { createItemPress, createPress } from './press';
-import type { PressEvent } from './press';
+import type { PressEvent, PressOptions } from './press';
 
 // Press behavior runs through the Button conformance suite in both adapters;
 // these cover what a single component can't show.
@@ -253,6 +253,104 @@ describe('createPress on macOS', () => {
     expect(presses).toEqual([]);
     key(element, 'keyup', { key: 'Enter' });
     expect(presses).toEqual(['Enter']);
+  });
+});
+
+describe('createPress long press events', () => {
+  const DELAY = 300;
+
+  function mount(options: Partial<PressOptions> = {}) {
+    const log: string[] = [];
+    const definition = defineBehavior({
+      name: 'long-press-events',
+      parts: ['root'],
+      props: {},
+      setup(ctx) {
+        return createPress(ctx, {
+          part: 'root',
+          isDisabled: () => false,
+          longPressDelay: DELAY,
+          onPressStart: (event) => log.push(`start ${event.pointerType}`),
+          onPressEnd: () => log.push('end'),
+          onPress: (event) => log.push(`press ${event.pointerType}`),
+          onLongPress: (event) => log.push(event.type),
+          onLongPressStart: (event) =>
+            log.push(`${event.type} ${event.pointerType}`),
+          onLongPressEnd: (event) => log.push(event.type),
+          ...options,
+        });
+      },
+      expose: ({ api }) => ({ isPressed: api.isPressed() }),
+      connect: ({ api }) => ({ root: { attrs: {}, on: api.handlers } }),
+    });
+    const host = root();
+    host.innerHTML = '<div id="target" tabindex="0">Hold</div>';
+    const element = host.firstElementChild as HTMLElement;
+    const instance = createInstance(definition, {});
+    instance.attach('root', element);
+    instance.start();
+    const on = instance.connect().root.on as Handlers;
+    for (const type of Object.keys(on)) {
+      element.addEventListener(type, (event) => on[type]!(event));
+    }
+    return { element, instance, log };
+  }
+
+  const wait = (ms: number) =>
+    new Promise((resolve) => setTimeout(resolve, ms));
+
+  it('brackets the wait for a long press that fires', async () => {
+    const { element, log } = mount();
+    await pointer.down(element);
+    await expect.poll(() => log).toContain('longpress');
+    await pointer.up();
+    await wait(50);
+    expect(log).toEqual([
+      'start mouse',
+      'longpressstart mouse',
+      'longpressend',
+      'end',
+      'longpress',
+    ]);
+  });
+
+  it('brackets the wait for a press released sooner', async () => {
+    const { element, log } = mount();
+    await pointer.click(element);
+    await expect.poll(() => log.at(-1)).toBe('press mouse');
+    expect(log).toEqual([
+      'start mouse',
+      'longpressstart mouse',
+      'longpressend',
+      'end',
+      'press mouse',
+    ]);
+  });
+
+  it('long presses only with the pointers asked for', async () => {
+    const { element, log } = mount({ longPressPointerTypes: ['touch'] });
+    await pointer.down(element);
+    await wait(DELAY + 100);
+    await pointer.up();
+    await expect.poll(() => log).toEqual(['start mouse', 'end', 'press mouse']);
+  });
+
+  it('focuses the target when it fires, even when a press leaves focus', async () => {
+    const { element, log } = mount({ shouldPreventFocusOnPress: () => true });
+    await pointer.down(element);
+    expect(document.activeElement).not.toBe(element);
+    await expect.poll(() => log).toContain('longpress');
+    expect(document.activeElement).toBe(element);
+    await pointer.up();
+  });
+
+  it('reports nothing when the instance stops mid-wait', async () => {
+    const { element, instance, log } = mount();
+    await pointer.down(element);
+    instance.stop();
+    await wait(DELAY + 100);
+    await pointer.up();
+    expect(log).toEqual(['start mouse', 'longpressstart mouse']);
   });
 });
 
