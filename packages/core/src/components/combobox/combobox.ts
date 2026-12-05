@@ -28,6 +28,7 @@ import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { autocomplete } from '../autocomplete/autocomplete';
 import { collectionItems, toKeys } from '../agent';
 import { formFieldProps, readFormProps } from '../field/binding';
+import { labellingProps, validityProps } from '../field/labelling';
 import { formLink } from '../form/link';
 import type { Name } from '../form/values';
 import type {
@@ -119,9 +120,7 @@ export const combobox = defineBehavior({
     allowsCustomValue: prop(false),
     isDisabled: prop(false),
     isReadOnly: prop(false, { attribute: 'readonly' }),
-    isRequired: prop(false),
-    // Unset, a field in a form shows the form's state.
-    isInvalid: prop<boolean | undefined>(undefined, { type: 'boolean' }),
+    ...validityProps,
     shouldFocusWrap: prop(false),
     positionArea: prop<PositionArea>('block-end span-inline-end'),
     positionTryFallbacks: prop('flip-block, flip-inline'),
@@ -141,13 +140,7 @@ export const combobox = defineBehavior({
       attribute: false,
       idOf: 'list',
     }),
-    // The element reads the label's tag.
-    labelElementType: prop('label', {
-      attribute: false,
-      adopt: { part: 'label', tag: true },
-    }),
-    labelledBy: prop<string | undefined>(undefined, { type: 'string' }),
-    describedBy: prop<string | undefined>(undefined, { type: 'string' }),
+    ...labellingProps('label'),
     // Listbox's virtualization, forwarded to the list.
     ...virtualProps,
     ...formFieldProps,

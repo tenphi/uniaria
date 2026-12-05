@@ -29,15 +29,11 @@ import type {
 } from '../../runtime';
 import { readFormProps } from '../field/binding';
 import type { formFieldProps } from '../field/binding';
-import { field } from '../field/field';
+import { labelControl } from '../field/labelling';
 import { formLink } from '../form/link';
 import { linkTooltip } from '../tooltip/link';
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
-
-/** Ids joined for an `aria-*` reference; `undefined` when there are none. */
-const references = (...ids: (string | undefined)[]): string | undefined =>
-  ids.filter(Boolean).join(' ') || undefined;
 
 type TogglePart =
   | 'root'
@@ -86,7 +82,8 @@ export interface ToggleOptions {
   readonly isReadOnly?: () => boolean;
   readonly isInvalid?: () => boolean | undefined;
   readonly isRequired?: () => boolean;
-  readonly describedBy?: () => string | undefined;
+  /** Ids after the consumer's `describedBy`, such as a group's error. */
+  readonly describedBy?: () => readonly (string | undefined)[];
   /** Whether it binds to a form now: never inside a group, which binds. */
   readonly isBindable?: () => boolean;
 }
@@ -99,7 +96,6 @@ export function createToggle(ctx: ToggleContext, options: ToggleOptions = {}) {
   const ownReadOnly = options.isReadOnly ?? props.isReadOnly;
   const ownInvalid = options.isInvalid ?? props.isInvalid;
   const isRequired = options.isRequired ?? props.isRequired;
-  const describedBy = options.describedBy ?? props.describedBy;
   // Focusable while disabled: never toggles, and never submitted.
   const isInert = () => isDisabled() && props.isFocusableWhenDisabled();
   // Hover from the wrapper, else the root; focus and presses from the input
@@ -111,20 +107,19 @@ export function createToggle(ctx: ToggleContext, options: ToggleOptions = {}) {
     textFallback: null,
   });
 
-  const labelling = ctx.use(
-    field,
-    () => ({
-      isInvalid: ownInvalid(),
-      isRequired: isRequired(),
-      isDisabled: ownDisabled(),
-      isReadOnly: ownReadOnly(),
-      controlId: props.inputId(),
-      labelElementType: props.labelElementType(),
-      labelledBy: references(props.labelledBy(), tooltip.labelledBy()),
-      describedBy: references(describedBy(), tooltip.describedBy()),
-    }),
-    { parts: { control: 'input' } },
-  );
+  const labelling = labelControl(ctx, {
+    control: 'input',
+    controlId: props.inputId,
+    isInvalid: ownInvalid,
+    isRequired,
+    isDisabled: ownDisabled,
+    isReadOnly: ownReadOnly,
+    labelledBy: () => [tooltip.labelledBy()],
+    describedBy: () => [
+      ...(options.describedBy?.() ?? []),
+      tooltip.describedBy(),
+    ],
+  });
   // The field's own, or its form's.
   const isDisabled = labelling.api.isDisabled;
   const isReadOnly = labelling.api.isReadOnly;

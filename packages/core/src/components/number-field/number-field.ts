@@ -45,7 +45,11 @@ import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { NO_ITEM_PARTS, button } from '../button/button';
 import { formFieldProps, readFormProps } from '../field/binding';
-import { field } from '../field/field';
+import {
+  labelControl,
+  labellingProps,
+  validityProps,
+} from '../field/labelling';
 import { checkNumber } from '../form/constraints';
 import { formLink } from '../form/link';
 import type { Name } from '../form/values';
@@ -170,9 +174,7 @@ export const numberField = defineBehavior({
     isWheelDisabled: prop(false),
     isDisabled: prop(false),
     isReadOnly: prop(false, { attribute: 'readonly' }),
-    isRequired: prop(false),
-    // Unset, a field in a form shows the form's state.
-    isInvalid: prop<boolean | undefined>(undefined, { type: 'boolean' }),
+    ...validityProps,
     // The buttons' whole names; without them "Increase" and "Decrease"
     // followed by the field's label (Resolved questions 2).
     incrementLabel: prop<string | undefined>(undefined, { type: 'string' }),
@@ -185,13 +187,7 @@ export const numberField = defineBehavior({
       attribute: false,
       idOf: 'input',
     }),
-    // The element reads the label's tag instead of taking an attribute.
-    labelElementType: prop('label', {
-      attribute: false,
-      adopt: { part: 'label', tag: true },
-    }),
-    labelledBy: prop<string | undefined>(undefined, { type: 'string' }),
-    describedBy: prop<string | undefined>(undefined, { type: 'string' }),
+    ...labellingProps('label'),
     ...formFieldProps,
     // The element reads the name from the hidden input's (Form spec).
     name: prop<Name | undefined>(undefined, {
@@ -657,26 +653,12 @@ export const numberField = defineBehavior({
       focus: 'input',
       textFallback: null,
     });
-    const labelling = ctx.use(
-      field,
-      () => ({
-        isInvalid: props.isInvalid(),
-        isRequired: props.isRequired(),
-        isDisabled: props.isDisabled(),
-        isReadOnly: props.isReadOnly(),
-        controlId: props.inputId(),
-        labelElementType: props.labelElementType(),
-        labelledBy:
-          [props.labelledBy(), tooltip.labelledBy()]
-            .filter(Boolean)
-            .join(' ') || undefined,
-        describedBy:
-          [props.describedBy(), tooltip.describedBy()]
-            .filter(Boolean)
-            .join(' ') || undefined,
-      }),
-      { parts: { control: 'input' } },
-    );
+    const labelling = labelControl(ctx, {
+      control: 'input',
+      controlId: props.inputId,
+      labelledBy: () => [tooltip.labelledBy()],
+      describedBy: () => [tooltip.describedBy()],
+    });
     formed.field = labelling.api;
     // In a form, the form holds the value (Form spec, Field binds), and
     // checks the range and step as the field steps.

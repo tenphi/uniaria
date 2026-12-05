@@ -19,7 +19,7 @@ import {
 import type { DomPartProps } from '../../dom';
 import type { PartProps } from '../../runtime';
 import { defineBehavior, event, prop } from '../../runtime';
-import { field } from '../field/field';
+import { labelControl, labellingProps } from '../field/labelling';
 import { radioGroup } from '../radio-group/radio-group';
 import { linkTooltip, tooltipLink } from '../tooltip/link';
 
@@ -42,13 +42,7 @@ export const radio = defineBehavior({
       attribute: false,
       idOf: 'input',
     }),
-    // The element reads the label's tag instead of taking an attribute.
-    labelElementType: prop('label', {
-      attribute: false,
-      adopt: { part: 'label', tag: true },
-    }),
-    labelledBy: prop<string | undefined>(undefined, { type: 'string' }),
-    describedBy: prop<string | undefined>(undefined, { type: 'string' }),
+    ...labellingProps('label'),
   },
   events: {
     focusChange: event<boolean>(),
@@ -75,25 +69,16 @@ export const radio = defineBehavior({
       textFallback: null,
     });
 
-    const labelling = ctx.use(
-      field,
-      () => ({
-        // Required and invalid are the group's, on the radiogroup.
-        isDisabled: isDisabled(),
-        controlId: props.inputId(),
-        labelElementType: props.labelElementType(),
-        labelledBy:
-          [props.labelledBy(), tooltip.labelledBy()]
-            .filter(Boolean)
-            .join(' ') || undefined,
-        // The group's error explains an invalid group wherever focus is.
-        describedBy:
-          [props.describedBy(), group()?.api.errorId(), tooltip.describedBy()]
-            .filter(Boolean)
-            .join(' ') || undefined,
-      }),
-      { parts: { control: 'input', error: null, errorText: null } },
-    );
+    // Required and invalid are the group's, on the radiogroup.
+    const labelling = labelControl(ctx, {
+      control: 'input',
+      parts: { error: null, errorText: null },
+      controlId: props.inputId,
+      isDisabled,
+      labelledBy: () => [tooltip.labelledBy()],
+      // The group's error explains an invalid group wherever focus is.
+      describedBy: () => [group()?.api.errorId(), tooltip.describedBy()],
+    });
 
     if (isDevelopment()) {
       ctx.watch(

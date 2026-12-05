@@ -14,6 +14,7 @@ import { bindable, defineBehavior, event, prop } from '../../runtime';
 import type { ChangeOptions } from '../../runtime';
 import { checkboxGroup } from '../checkbox-group/checkbox-group';
 import { formFieldProps } from '../field/binding';
+import { labellingProps, validityProps } from '../field/labelling';
 import { formLink } from '../form/link';
 import type { Name } from '../form/values';
 import { tooltipLink } from '../tooltip/link';
@@ -49,21 +50,13 @@ export const checkbox = defineBehavior({
     // explain it (Tooltip spec, Resolved questions 12).
     isFocusableWhenDisabled: prop(false),
     isReadOnly: prop(false, { attribute: 'readonly' }),
-    isRequired: prop(false),
-    // Unset, a field in a form shows the form's state.
-    isInvalid: prop<boolean | undefined>(undefined, { type: 'boolean' }),
+    ...validityProps,
     // Field's `controlId`: the input's id where it has none of its own.
     inputId: prop<string | undefined>(undefined, {
       attribute: false,
       idOf: 'input',
     }),
-    // The element reads the label's tag instead of taking an attribute.
-    labelElementType: prop('label', {
-      attribute: false,
-      adopt: { part: 'label', tag: true },
-    }),
-    labelledBy: prop<string | undefined>(undefined, { type: 'string' }),
-    describedBy: prop<string | undefined>(undefined, { type: 'string' }),
+    ...labellingProps('label'),
     ...formFieldProps,
     // The element reads the name from the input's (Form spec).
     name: prop<Name | undefined>(undefined, {
@@ -109,10 +102,7 @@ export const checkbox = defineBehavior({
       isRequired: () =>
         props.isRequired() || (group()?.api.isItemRequired() ?? false),
       // The group's error explains an invalid checkbox wherever focus is.
-      describedBy: () =>
-        [props.describedBy(), group()?.api.errorId()]
-          .filter(Boolean)
-          .join(' ') || undefined,
+      describedBy: () => [group()?.api.errorId()],
       // A checkbox in a group, or in its markup before the group is found,
       // is the group's to bind (Form spec, Finding the form).
       isBindable: () =>
