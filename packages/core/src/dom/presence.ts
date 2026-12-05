@@ -37,7 +37,7 @@ export interface Presence {
 }
 
 /** The finite animations running on `element` and its subtree. */
-function finiteAnimations(element: Element): Animation[] {
+export function finiteAnimations(element: Element): Animation[] {
   if (typeof element.getAnimations !== 'function') return [];
   return element.getAnimations({ subtree: true }).filter((animation) => {
     if (animation.playState !== 'running') return false;

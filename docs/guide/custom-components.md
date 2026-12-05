@@ -809,6 +809,10 @@ The rest comes from the same building blocks:
 - **Hover and focus.** `createHover` and `createFocus` add `isHovered`,
   `isFocused` and `isFocusVisible`; merge their handlers with the press's.
   See [Interactions](../api/dom.md#interactions).
+- **Animating the panel, and finding text in it.** `createPanel` keeps a
+  closed panel findable by the browser's find in page, opening it on a
+  match, and measures it into `--panel-height` so CSS can animate the
+  height. See [createPanel](../api/dom.md#createpanel).
 - **Holding a press.** `onLongPress` on `createPress` acts on a press held
   for half a second, without `press`, such as "hold to delete".
   `createRepeatPress` repeats while held, as a stepper's buttons do. See

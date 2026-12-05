@@ -4,8 +4,9 @@
  * fallback), and the development switch that forces a fallback in browsers
  * that have the feature, so tests can run both paths (Popover spec, Resolved
  * questions 2): a window property under
- * `Symbol.for('@uniaria/fallbacks/v1')`, `{ popover: false }` or
- * `{ anchorPositioning: false }`. Components read it when they start.
+ * `Symbol.for('@uniaria/fallbacks/v1')`, `{ popover: false }`,
+ * `{ anchorPositioning: false }` or `{ hiddenUntilFound: false }`.
+ * Components read it when they start.
  * Positioning doesn't detect: the page picks its mode (`./settings.ts`), and
  * CSS mode only warns without anchor positioning.
  */
@@ -15,6 +16,7 @@ const FALLBACKS = Symbol.for('@uniaria/fallbacks/v1');
 interface Fallbacks {
   readonly popover?: boolean;
   readonly anchorPositioning?: boolean;
+  readonly hiddenUntilFound?: boolean;
 }
 
 function forced(view: Window): Fallbacks {
@@ -44,4 +46,15 @@ export function supportsAnchorPositioning(
     css.supports('position-area: bottom span-right') &&
     css.supports('position-try-fallbacks: flip-block')
   );
+}
+
+/**
+ * `hidden="until-found"`, which find in page can open (not Baseline: no
+ * Safari yet). Without it a closed panel is plain `hidden`.
+ */
+export function supportsHiddenUntilFound(
+  view: Window & typeof globalThis,
+): boolean {
+  if (forced(view).hiddenUntilFound === false) return false;
+  return 'onbeforematch' in view.HTMLElement.prototype;
 }
