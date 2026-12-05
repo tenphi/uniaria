@@ -906,6 +906,13 @@ its latest default branch and discards local changes, so never edit them.
 - Read them for behavior, edge cases and test ideas, then write UniAria code
   from the approved spec. Never import from `references/`, add it to a
   tsconfig or build config, or copy files wholesale.
+- A building block taken from UI SDK (the UI SDK behavior review, #127)
+  matches UI SDK's behavior, but React Aria, the more mature project, is its
+  reference, and Cube UI Kit shows the real-world cases (owner,
+  2026-12-05). Read both before writing it. UI Kit's polish on top of React
+  Aria shows what the building block should offer, so its consumers don't
+  need that polish. The pull request lists where the result differs from
+  React Aria, and why.
 - Code adapted from a reference keeps its license notice in the file header
   (Apache 2.0 for React Spectrum, Spectrum Web Components and UI SDK, BSD for
   Lit, ISC for TetraLogical's library, MIT for the others).

@@ -1,12 +1,12 @@
 ---
 title: UniAria
-description: Headless, accessible components written once for React, Vue and plain HTML. Interaction state goes straight to the DOM, and AI agents can operate every component in one call.
+description: Headless, accessible behaviors written once for React, Vue and plain HTML. Interaction state goes straight to the DOM, and AI agents can operate what you build in one call.
 template: splash
 seo:
-  title: UniAria — accessible components, written once, zero re-renders
+  title: UniAria — accessible behaviors, written once, zero re-renders
 hero:
   title: Accessible UI.<br>Written once.<br>Zero re-renders.
-  tagline: The headless behavior layer under your design system. Keyboard, focus, ARIA and state for React, Vue and plain HTML, from one definition. Interaction goes straight to the DOM, and an AI agent operates any component in one call.
+  tagline: The headless behavior layer under your design system. Keyboard, focus, ARIA and state for React, Vue and plain HTML, from one definition. Interaction goes straight to the DOM, and an AI agent operates your interface in one call.
   image:
     html: |
       <figure data-element="HeroDom">
@@ -29,7 +29,7 @@ hero:
     - text: Get started
       link: /guide/getting-started/
       variant: primary
-    - text: Browse components
+    - text: Browse behaviors
       link: /components/
       variant: secondary
     - text: For AI agents
@@ -86,11 +86,11 @@ import javascript from './demos/home.js?raw';
 
   </HomeStat>
   <HomeStat>
-    <strong data-element="Value">18</strong>
-    <span data-element="Label">components</span>
+    <strong data-element="Value">20</strong>
+    <span data-element="Label">behaviors</span>
 
-    for React, Vue and plain HTML, with optional styles in light, dark and high
-    contrast.
+    from Button to Combobox, for React, Vue and plain HTML, plus the building
+    blocks to write your own.
 
   </HomeStat>
 </HomeStats>
@@ -450,15 +450,19 @@ export const toolbar = defineBehavior({
 `useBehavior(toolbar, props)` in React or Vue, or `<uni-toolbar>` once
 `defineElement(toolbar)` registers it. [Custom components](./guide/custom-components.md).
 
-## Components
+## Behaviors
+
+UniAria isn't a component library: it renders nothing. Each behavior is one
+definition that your React or Vue component, or a custom element, runs on
+markup you write.
 
 <CardGrid>
   <Card title="Buttons" href="/components/button/">
     Button, which is a link too with an `href`, and ToggleButton.
   </Card>
   <Card title="Forms" href="/components/form/">
-    Form, Field, TextField, NumberField, Checkbox, CheckboxGroup, Switch and
-    RadioGroup.
+    Form, Field, TextField, TextInput, NumberField, Checkbox, CheckboxGroup,
+    Switch, Radio and RadioGroup.
   </Card>
   <Card title="Overlays" href="/components/dialog/">
     Dialog, Popover and Tooltip, in the browser's top layer.
@@ -466,6 +470,12 @@ export const toolbar = defineBehavior({
   <Card title="Collections" href="/components/listbox/">
     Listbox, Select, Autocomplete, Combobox and Tabs, with typeahead and
     optional virtualization.
+  </Card>
+  <Card title="Building blocks" href="/api/dom/">
+    For behaviors UniAria doesn't ship: press, long press and hold to repeat,
+    hover, focus-visible, roving focus over lists, grids and trees, typeahead,
+    selection, dismissable layers, positioning, presence and findable panels,
+    announcements and shortcuts.
   </Card>
 </CardGrid>
 
