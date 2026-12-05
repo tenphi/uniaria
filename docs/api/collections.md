@@ -102,8 +102,8 @@ appears twice keeps its first item; the rest are dropped and listed in
 ```ts
 createTreeCollection<Item>(items, accessors, disabledKeys?): TreeCollection<Item>
 treeKeyAction(tree, from, event, { rows, isExpanded, isRtl? }): TreeKeyAction | null | undefined
-treeCheckStates(tree, value, strategy?): (key: string) => TreeCheckState
-toggleTreeChecked(tree, value, key, strategy?): string[]
+treeCheckStates(tree, value, strategy? | { strategy?, checkable? }): (key: string) => TreeCheckState
+toggleTreeChecked(tree, value, key, strategy? | { strategy?, checkable? }): string[]
 ```
 
 A tree collection holds items with children, for a tree, a tree select or
@@ -216,14 +216,26 @@ changes, since rows appear and disappear.
 
 ### Checkboxes
 
-`treeCheckStates(tree, value, strategy)` gives each node's checkbox for a
+`treeCheckStates(tree, value, options)` gives each node's checkbox for a
 checked value: `'checked'`, `'unchecked'` or `'mixed'` (`aria-checked` and
 a checkbox's `isIndeterminate`). `toggleTreeChecked(tree, value, key,
-strategy)` returns the value after a node's checkbox is pressed: a branch
-checks every leaf under it, unless all it can change are checked already,
-then unchecks them. A disabled node, and everything under one, never
-changes. Keys the tree doesn't hold, such as rows under a branch whose
-children aren't loaded now, stay in the value.
+options)` returns the value after a node's checkbox is pressed: a branch
+checks every leaf under it that can change, unless they are all checked
+already, then unchecks them. Keys the tree doesn't hold, such as rows under
+a branch whose children aren't loaded now, stay in the value. `options` is
+a `strategy` (below), or `{ strategy, checkable }`; pass both functions the
+same.
+
+A disabled node can't change, and neither can one `checkable(key)` returns
+`false` for, such as a row with no checkbox or a locked one in a tree
+whose rows stay enabled. Pressing it returns the value as it was, but
+cascades look through it:
+
+- Checking its parent still checks the rows under it that can change.
+- A branch is checked when every leaf under it that can change is, so an
+  unchecked locked leaf doesn't leave it mixed forever. A branch with no
+  leaf that can change follows all its leaves.
+- A row under a disabled branch can still be checked on its own.
 
 | `strategy`       | What the value holds                                                         |
 | ---------------- | ---------------------------------------------------------------------------- |
@@ -233,9 +245,10 @@ children aren't loaded now, stay in the value.
 | `independent`    | Each node on its own: no cascade, never mixed.                               |
 
 The first three read a value alike: a branch in it stands for every leaf
-under it, so a value written for another strategy, or checked before a
-branch's children loaded, reads the same. A branch with no children counts
-as a leaf.
+under it that can change, so a value written for another strategy, or
+checked before a branch's children loaded, reads the same. A checked leaf
+that can't change is listed on its own, so `trunk` writes it beside its
+folder. A branch with no children counts as a leaf.
 
 ## Selection
 

@@ -6,7 +6,12 @@ import {
   treeCheckStates,
   treeKeyAction,
 } from './tree';
-import type { TreeCheckStrategy, TreeKeyInput } from './tree';
+import type {
+  TreeCheckOptions,
+  TreeCheckStrategy,
+  TreeCollection,
+  TreeKeyInput,
+} from './tree';
 
 interface File {
   key: string;
@@ -405,14 +410,111 @@ describe('tree checkboxes', () => {
     expect(toggleTreeChecked(files, ['intro'], 'intro')).toEqual([]);
   });
 
-  it('never changes a disabled node or what is under one', () => {
+  /** Each node's checkbox in `on` for a value, with these options. */
+  const statesIn = (
+    on: TreeCollection<File>,
+    value: string[],
+    options?: TreeCheckStrategy | TreeCheckOptions,
+  ) => {
+    const state = treeCheckStates(on, value, options);
+    return Object.fromEntries(
+      on.nodes.map((node) => [node.key, state(node.key)]),
+    );
+  };
+
+  it('never changes a disabled node, and looks through one', () => {
     const locked = tree(FILES, ['setup', 'src']);
     expect(toggleTreeChecked(locked, [], 'guide')).toEqual(['intro']);
     // Only `setup` is left, and it can't change, so the branch unchecks.
     expect(toggleTreeChecked(locked, ['intro'], 'guide')).toEqual([]);
     expect(toggleTreeChecked(locked, [], 'src')).toEqual([]);
-    expect(toggleTreeChecked(locked, [], 'index')).toEqual([]);
+    // A row under a disabled branch still changes, as in UI Kit.
+    expect(toggleTreeChecked(locked, [], 'index')).toEqual(['index']);
+    expect(toggleTreeChecked(locked, [], 'docs')).toEqual(['intro', 'api']);
     expect(toggleTreeChecked(locked, ['x'], 'missing')).toEqual(['x']);
+    // A cascade goes on under a disabled branch.
+    const guideLocked = tree(FILES, ['guide']);
+    expect(toggleTreeChecked(guideLocked, [], 'docs')).toEqual([
+      'intro',
+      'setup',
+      'api',
+    ]);
+    expect(statesIn(guideLocked, ['intro', 'setup'])).toMatchObject({
+      guide: 'checked',
+      docs: 'mixed',
+    });
+  });
+
+  it('checks a branch when every usable leaf under it is', () => {
+    const locked = tree(FILES, ['setup']);
+    expect(statesIn(locked, ['intro'])).toMatchObject({
+      setup: 'unchecked',
+      guide: 'checked',
+      docs: 'mixed',
+    });
+    expect(statesIn(locked, ['intro', 'api'])).toMatchObject({
+      docs: 'checked',
+    });
+    // A checked leaf that can't change still makes its branch mixed.
+    expect(statesIn(locked, ['setup'])).toMatchObject({
+      setup: 'checked',
+      guide: 'mixed',
+    });
+    // A folder in the value stands for its usable leaves only.
+    expect(statesIn(locked, ['guide'])).toMatchObject({
+      intro: 'checked',
+      setup: 'unchecked',
+      guide: 'checked',
+    });
+    // With no usable leaf, a branch follows all of them.
+    const allLocked = tree(FILES, ['index']);
+    expect(statesIn(allLocked, [])).toMatchObject({ src: 'unchecked' });
+    expect(statesIn(allLocked, ['index'])).toMatchObject({ src: 'checked' });
+    expect(statesIn(allLocked, ['src'])).toMatchObject({ index: 'checked' });
+    expect(toggleTreeChecked(allLocked, [], 'src')).toEqual([]);
+  });
+
+  it('takes the nodes that can change from checkable(), apart from disabled ones', () => {
+    const checkable = (key: string) => key !== 'setup';
+    expect(toggleTreeChecked(files, [], 'docs', { checkable })).toEqual([
+      'intro',
+      'api',
+    ]);
+    expect(toggleTreeChecked(files, [], 'setup', { checkable })).toEqual([]);
+    expect(statesIn(files, ['intro', 'api'], { checkable })).toMatchObject({
+      guide: 'checked',
+      docs: 'checked',
+    });
+    // A branch that can't change is looked through, like a disabled one.
+    const noGuide = { checkable: (key: string) => key !== 'guide' };
+    expect(toggleTreeChecked(files, [], 'guide', noGuide)).toEqual([]);
+    expect(toggleTreeChecked(files, [], 'docs', noGuide)).toEqual([
+      'intro',
+      'setup',
+      'api',
+    ]);
+    expect(
+      toggleTreeChecked(files, [], 'docs', { strategy: 'trunk', checkable }),
+    ).toEqual(['docs']);
+  });
+
+  it('lists a checked leaf that can’t change beside its trunk', () => {
+    const locked = tree(FILES, ['setup']);
+    const trunk = toggleTreeChecked(locked, ['setup'], 'intro', 'trunk');
+    expect(trunk).toEqual(['guide', 'setup']);
+    expect(statesIn(locked, trunk)).toMatchObject({
+      intro: 'checked',
+      setup: 'checked',
+      guide: 'checked',
+    });
+    expect(
+      toggleTreeChecked(locked, [], 'guide', { strategy: 'trunk' }),
+    ).toEqual(['guide']);
+    expect(toggleTreeChecked(locked, ['setup'], 'intro', 'branch')).toEqual([
+      'guide',
+      'intro',
+      'setup',
+    ]);
   });
 
   it('keeps keys the tree doesn’t hold', () => {
