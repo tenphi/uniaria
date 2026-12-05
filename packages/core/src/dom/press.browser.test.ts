@@ -357,34 +357,39 @@ describe('createPress long press events', () => {
 describe('createPress long press', () => {
   const DELAY = 300;
 
-  /** Logs every press callback, with a long press after `DELAY`. */
-  const longPressing = defineBehavior({
-    name: 'long-pressing',
-    parts: ['root'],
-    props: {},
-    setup(ctx) {
-      const log: string[] = [];
-      const press = createPress(ctx, {
-        part: 'root',
-        isDisabled: () => false,
-        longPressDelay: DELAY,
-        onPressStart: (event) => log.push(`start ${event.pointerType}`),
-        onPressEnd: () => log.push('end'),
-        onPress: (event) => log.push(`press ${event.pointerType}`),
-        onLongPress: (event) => log.push(`long ${event.type}`),
-      });
-      return { ...press, log };
-    },
-    expose: ({ api }) => ({ isPressed: api.isPressed() }),
-    connect: ({ api }) => ({ root: { attrs: {}, on: api.handlers } }),
-  });
+  /** Logs every press callback, with a long press after `delay`. */
+  const longPressingAfter = (delay: number) =>
+    defineBehavior({
+      name: 'long-pressing',
+      parts: ['root'],
+      props: {},
+      setup(ctx) {
+        const log: string[] = [];
+        const press = createPress(ctx, {
+          part: 'root',
+          isDisabled: () => false,
+          longPressDelay: delay,
+          onPressStart: (event) => log.push(`start ${event.pointerType}`),
+          onPressEnd: () => log.push('end'),
+          onPress: (event) => log.push(`press ${event.pointerType}`),
+          onLongPress: (event) => log.push(`long ${event.type}`),
+        });
+        return { ...press, log };
+      },
+      expose: ({ api }) => ({ isPressed: api.isPressed() }),
+      connect: ({ api }) => ({ root: { attrs: {}, on: api.handlers } }),
+    });
+  const longPressing = longPressingAfter(DELAY);
 
   /** Listeners on the element, as React's are. */
-  function mount(html = '<div id="target" tabindex="0">Hold</div>') {
+  function mount(
+    html = '<div id="target" tabindex="0">Hold</div>',
+    definition = longPressing,
+  ) {
     const host = root();
     host.innerHTML = html;
     const element = host.firstElementChild as HTMLElement;
-    const instance = createInstance(longPressing, {});
+    const instance = createInstance(definition, {});
     instance.attach('root', element);
     instance.start();
     const on = instance.connect().root.on as Handlers;
@@ -440,15 +445,21 @@ describe('createPress long press', () => {
   });
 
   it('starts the wait again when the pointer comes back', async () => {
-    const { element, log } = mount();
+    // A long delay, so a slow browser command never outlasts it before the
+    // pointer leaves.
+    const delay = 1000;
+    const { element, log } = mount(undefined, longPressingAfter(delay));
     await pointer.down(element);
-    await wait(DELAY / 2);
     await mouse.uniPointerMove('#target', 'outside');
-    await wait(DELAY / 2);
+    expect(log).toEqual(['start mouse', 'end']);
+    // Outside past the delay: no long press, and the wait is off.
+    await wait(delay + 100);
+    expect(log).toEqual(['start mouse', 'end']);
     await pointer.move(element);
-    await wait(DELAY / 2);
     expect(log).toEqual(['start mouse', 'end', 'start mouse']);
-    await expect.poll(() => log).toContain('long longpress');
+    await expect
+      .poll(() => log, { timeout: delay * 3 })
+      .toContain('long longpress');
   });
 
   it('gives up the long press when the pointer drags away', async () => {
