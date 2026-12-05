@@ -85,6 +85,7 @@ export type {
   FocusRecoveryOptions,
   LostFocus,
 } from './focus-recovery';
+export { isRtl, localeOf } from './locale';
 export { createRovingFocus } from './roving-focus';
 export type { RovingFocus, RovingFocusOptions } from './roving-focus';
 export { createScrollLock, lockScroll } from './scroll-lock';

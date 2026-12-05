@@ -10,6 +10,7 @@ import { arrowDirection } from '../../collections';
 import {
   changeOf,
   createFocusWithin,
+  isRtl,
   partEffect,
   partElement,
 } from '../../dom';
@@ -249,12 +250,9 @@ export const radioGroup = defineBehavior({
       if (keyEvent.key === 'Tab') return leaveOnTab(from);
       // All four arrows move. Right to left, in a horizontal group, the
       // horizontal arrows swap, as in React Aria.
-      const view = root.ownerDocument.defaultView;
       const step = arrowDirection(keyEvent.key, {
         axis: 'both',
-        isRtl:
-          props.orientation() === 'horizontal' &&
-          view?.getComputedStyle(root).direction === 'rtl',
+        isRtl: props.orientation() === 'horizontal' && isRtl(root),
       });
       if (step === null) return;
       keyEvent.preventDefault();

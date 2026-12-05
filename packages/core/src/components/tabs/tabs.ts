@@ -31,6 +31,7 @@ import {
   createItemPress,
   isComposing,
   isDevelopment,
+  isRtl,
   mergeHandlers,
   modalityTrackerFor,
   partEffect,
@@ -259,10 +260,7 @@ export const tabs = defineBehavior({
       const element = partElement(ctx, 'list') ?? tabElement(key);
       const direction = arrowDirection(keyEvent.key, {
         axis: isVertical ? 'vertical' : 'horizontal',
-        isRtl:
-          !isVertical &&
-          element?.ownerDocument.defaultView?.getComputedStyle(element)
-            .direction === 'rtl',
+        isRtl: !isVertical && isRtl(element),
       });
       let target: string | null;
       if (direction !== null) {

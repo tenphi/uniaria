@@ -189,6 +189,37 @@ const city = useAutocomplete({
 
 On the element, `filter` is a property: `element.filter = byKeyword`.
 
+To highlight what matched, cut each option's text with `matchSegments()` from
+`@uniaria/core/collections`. It matches by the default filter's rules, so pass
+it the trimmed text and a collator for the same language:
+
+```tsx
+import { matchSegments, searchCollator } from '@uniaria/core/collections';
+import { useAutocompleteState } from '@uniaria/react/autocomplete';
+
+const collator = searchCollator('en'); // the field's language
+
+function Highlight({ text, query }: { text: string; query: string }) {
+  return (
+    <>
+      {matchSegments(text, query.trim(), collator).map((piece, index) =>
+        piece.isMatch ? <mark key={index}>{piece.text}</mark> : piece.text,
+      )}
+    </>
+  );
+}
+
+// Inside FruitFilter, which now re-renders as the text changes:
+const query = useAutocompleteState(fruit, (state) => state.inputValue);
+// …
+<div key={item.key} {...fruit.getItemProps('option', item.key)}>
+  <Highlight text={item.textValue} query={query} />
+</div>;
+```
+
+Without a `locale`, the field filters in the language `localeOf(input)` from
+`@uniaria/core/dom` returns: the nearest `lang`, else the browser's.
+
 ### The highlight while typing
 
 By default typing clears the highlight, and ArrowDown starts it at the first

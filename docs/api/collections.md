@@ -212,6 +212,54 @@ the same letter twice extends the query instead of jumping.
 | `fromKey?`          | Where the search starts: the focused key.                                                                                                                                                            |
 | `collator?`         | Compares the start of each text with the query. Defaults to `Intl.Collator(undefined, { usage: 'search', sensitivity: 'base' })`, case- and accent-insensitive; pass one for the component's locale. |
 
+## Text matching
+
+The rules Autocomplete filters by, so your code can match text the same way:
+highlight what the filter kept, filter a list of your own, or search in a
+component you build.
+
+```ts
+canonicalLocale(tag: string | null | undefined): string | undefined
+searchCollator(locale?: string): Intl.Collator
+contains(text: string, query: string, collator: Intl.Collator): boolean
+matchRanges(text, query, collator, options?): readonly MatchRange[]
+matchSegments(text, query, collator, options?): readonly MatchSegment[]
+```
+
+- **`searchCollator(locale)`** compares as Autocomplete does: case and
+  accents don't count (`É` matches `e`), in the language's own rules.
+  Without a locale it uses the runtime's default.
+- **`contains(text, query, collator)`** is Autocomplete's default filter.
+  An empty query matches every text.
+- **`matchRanges()`** returns where the query matches: `{ start, end }`
+  pairs, `end` excluded, in order and never overlapping. An empty query
+  matches nothing.
+- **`matchSegments()`** cuts the text at those matches, ready to render:
+  `{ text, isMatch }` pieces that join back into the whole text. With no
+  match it returns one piece, the whole text.
+- **`{ mode: 'startsWith' }`** finds only a match at the start, as
+  typeahead does; the default, `contains`, finds every match.
+- **`canonicalLocale(tag)`** turns a BCP 47 tag into the form `Intl` takes,
+  or `undefined` for an empty or invalid one.
+
+Matching works on the text in Unicode NFC form, so an accent typed as a
+separate mark still matches. That form is the text itself for nearly every
+string; if yours may not be, use `matchSegments()`, whose pieces are always
+right, rather than slicing the text with `matchRanges()`.
+
+```ts
+import { matchSegments, searchCollator } from '@uniaria/core/collections';
+
+const collator = searchCollator('fr');
+
+matchSegments('Crème brûlée', 'creme', collator);
+// [{ text: 'Crème', isMatch: true }, { text: ' brûlée', isMatch: false }]
+```
+
+The components read the language from the page with `localeOf(element)`
+from `@uniaria/core/dom` ([DOM layer](./dom.md#language-and-direction)):
+pass the same one, so your matches agree with theirs.
+
 ## Virtualization
 
 A virtualized list renders only the options in and near its scrolled view:

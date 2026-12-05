@@ -14,7 +14,7 @@
  */
 
 import type { ListCollection } from '../../collections';
-import { isDevelopment, partEffect, partElement, warn } from '../../dom';
+import { isDevelopment, isRtl, partEffect, partElement, warn } from '../../dom';
 import type { VirtualRows, Virtualizer } from '../../dom';
 import type { EventsSchema, PropsSchema, SetupContext } from '../../runtime';
 import { event, prop } from '../../runtime';
@@ -148,7 +148,7 @@ export function createVirtualList(ctx: Context, options: VirtualListOptions) {
 
   let engine: VirtualRows | null = null;
   let scroller: HTMLElement | null = null;
-  let isRtl = false;
+  let isScrollerRtl = false;
 
   const engineOptions = (element: HTMLElement) => {
     const current = rows();
@@ -158,7 +158,7 @@ export function createVirtualList(ctx: Context, options: VirtualListOptions) {
       keyOf: (index: number) => current.list[index]!.key,
       sizeOf: (index: number) => sizeOf(current.list[index]!.key),
       isHorizontal: !options.isVertical(),
-      isRtl,
+      isRtl: isScrollerRtl,
       overscan: options.overscan(),
       onChange: () => bump(version),
     };
@@ -171,9 +171,7 @@ export function createVirtualList(ctx: Context, options: VirtualListOptions) {
       const virtualizer = options.virtualizer();
       if (!virtualizer) return;
       scroller = element;
-      isRtl =
-        element.ownerDocument.defaultView?.getComputedStyle(element)
-          .direction === 'rtl';
+      isScrollerRtl = isRtl(element);
       ctx.batch(() => {
         engine = virtualizer.create(engineOptions(element));
         bump(version);
@@ -301,7 +299,7 @@ export function createVirtualList(ctx: Context, options: VirtualListOptions) {
   /** Absolutely positioned at `start` along the axis, with a length when given. */
   const place = (start: number, size?: number): LayoutStyle => {
     const isVertical = options.isVertical();
-    const along = isRtl && !isVertical ? -start : start;
+    const along = isScrollerRtl && !isVertical ? -start : start;
     return {
       position: 'absolute',
       'inset-block-start': '0',

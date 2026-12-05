@@ -36,10 +36,12 @@ import {
   isComposing,
   isIOS,
   isIPhone,
+  localeOf,
   mergeHandlers,
   partEffect,
   partElement,
 } from '../../dom';
+import { canonicalLocale } from '../../collections';
 import type { DomHandlers, DomPartProps, PressEvent } from '../../dom';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
@@ -93,16 +95,6 @@ const optionsKey = (options: Intl.NumberFormatOptions): string =>
       .filter(([, value]) => value !== undefined)
       .sort(([a], [b]) => (a < b ? -1 : 1)),
   );
-
-/** A BCP 47 tag `Intl` takes, or `undefined`. */
-function canonicalLocale(tag: string | undefined): string | undefined {
-  if (!tag) return undefined;
-  try {
-    return Intl.getCanonicalLocales(tag)[0];
-  } catch {
-    return undefined;
-  }
-}
 
 /**
  * The text an edit would leave (React Aria's `useFormattedTextField`):
@@ -221,11 +213,7 @@ export const numberField = defineBehavior({
     const platform = ctx.state<Platform | undefined>(undefined);
     partEffect(ctx, 'input', (input) => {
       const view = input.ownerDocument.defaultView;
-      inherited.set(
-        canonicalLocale(input.closest('[lang]')?.getAttribute('lang') ?? '') ??
-          canonicalLocale(view?.navigator.language) ??
-          'en-US',
-      );
+      inherited.set(localeOf(input) ?? 'en-US');
       if (!view) return;
       platform.set(
         isIPhone(view)

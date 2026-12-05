@@ -43,6 +43,7 @@ import {
   isComposing,
   isDevelopment,
   isMac,
+  isRtl,
   mergeHandlers,
   modalityTrackerFor,
   partEffect,
@@ -539,10 +540,7 @@ export const listbox = defineBehavior({
       const element = partElement(ctx, 'list');
       const direction = arrowDirection(keyEvent.key, {
         axis: isVertical() ? 'vertical' : 'horizontal',
-        isRtl:
-          !isVertical() &&
-          element?.ownerDocument.defaultView?.getComputedStyle(element)
-            .direction === 'rtl',
+        isRtl: !isVertical() && isRtl(element),
       });
 
       const go = (target: string | null) => {
