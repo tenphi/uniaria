@@ -1,7 +1,8 @@
 /**
  * `@uniaria/core/collections` — items as data (design decision 5): keys,
- * navigation, selection, typeahead and text matching, plus lazy per-item
- * part props for virtualization. DOM-free; compiled without the DOM lib.
+ * navigation (lists, grids and places on screen), selection, typeahead and
+ * text matching, plus lazy per-item part props for virtualization.
+ * DOM-free; compiled without the DOM lib.
  */
 
 export { createTypeahead, findByText } from './typeahead';
@@ -13,6 +14,10 @@ export type {
 } from './typeahead';
 export { arrowDirection } from './navigation';
 export type { ArrowAxis, ArrowOptions } from './navigation';
+export { gridMove } from './grid';
+export type { GridKeyInput, GridLayout, GridMoveOptions } from './grid';
+export { arrowSpatialDirection, nearestInDirection } from './spatial';
+export type { SpatialDirection, SpatialRect } from './spatial';
 export { createSelection } from './selection';
 export type { Selection, SelectionOptions } from './selection';
 export { createListCollection } from './list';

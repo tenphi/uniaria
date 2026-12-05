@@ -152,6 +152,50 @@ takes all four; right to left, Left and Right swap. Listbox, RadioGroup and
 toolbar or a tab list on them, see
 [A composite of items](../guide/custom-components.md#a-composite-of-items).
 
+## Grids
+
+```ts
+gridMove(layout: GridLayout, from: string, input: GridKeyInput, options?): string | undefined
+nearestInDirection(from: SpatialRect, candidates, direction): Key | undefined
+```
+
+`gridMove()` is the cell a key moves focus to in a grid of rows and columns,
+such as a calendar, swatches or a grid of cards, as the WAI-ARIA Authoring
+Practices' grid pattern describes. Pass it as the `move` of
+[`createRovingFocus`](./dom.md#grids-and-places-on-screen), which keeps the
+grid's one tab stop.
+
+| `layout` / `options` | Description                                                                                   |
+| -------------------- | --------------------------------------------------------------------------------------------- |
+| `keys`               | Every cell's key, row by row in reading order. The last row may be shorter.                   |
+| `columns`            | Cells to a row.                                                                               |
+| `isDisabled?(key)`   | Cells focus skips.                                                                            |
+| `isRtl?`             | Right to left: Left and Right swap.                                                           |
+| `pageRows?`          | Rows Page Up and Page Down move. Without it they are left alone, for a calendar's own months. |
+
+| Key                            | Moves to                                        |
+| ------------------------------ | ----------------------------------------------- |
+| Left and Right                 | The previous or next cell in the row.           |
+| Up and Down                    | The cell above or below, in the same column.    |
+| Home and End                   | The first or last cell in the row.              |
+| Ctrl or Meta with Home and End | The first or last cell in the grid.             |
+| Page Up and Page Down          | `pageRows` rows up or down, in the same column. |
+
+- **Disabled cells** are skipped in the direction of the move.
+- **At an edge** it returns `from`: the key is still handled, so it doesn't
+  scroll the page, and focus stays. A move never wraps to another row.
+- **Other keys** return `undefined`: a letter, a key with Alt or Shift (for
+  selection), an arrow with Ctrl or Meta.
+- It reads only `key` and the modifier flags, so a DOM `KeyboardEvent` fits
+  as is.
+
+`nearestInDirection(from, candidates, direction)` is the key of the box
+nearest `from` in a direction (`'up'`, `'down'`, `'left'` or `'right'`), for
+layouts with no fixed columns. A box straight ahead beats a closer one off
+to the side. `arrowSpatialDirection(key)` turns an arrow key into a
+direction. [`spatialMove`](./dom.md#grids-and-places-on-screen) wraps both
+for roving focus, measuring the items on screen.
+
 ## Typeahead
 
 Typing moves focus to the first item whose text starts with what was typed,

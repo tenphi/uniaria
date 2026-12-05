@@ -785,7 +785,9 @@ The rest comes from the same building blocks:
 - **Disabled items that keep focus**, as in a toolbar or a menu:
   `isFocusableWhenDisabled: () => true`, with `aria-disabled` on the item.
 - **A grid or any other layout**: `move(key, event)` returns the item a key
-  moves focus to, in place of the arrows, Home and End.
+  moves focus to, in place of the arrows, Home and End. `gridMove()` moves
+  by row and column, and `spatialMove()` to the nearest item on screen. See
+  [Grids and places on screen](../api/dom.md#grids-and-places-on-screen).
 - **Removable items**, such as chips: nothing to add. When the focused item
   goes, focus moves to the next one, else the previous one. Pass
   `fallback(lost)` to send it elsewhere, such as to an input that adds chips.

@@ -380,6 +380,52 @@ the `disabled` attribute, which takes them out of focus. See
 [Custom components](../guide/custom-components.md#a-composite-of-items) for a
 toolbar built on it.
 
+#### Grids and places on screen
+
+`move` turns roving focus into grid focus. `gridMove()` from
+`@uniaria/core/collections` moves by row and column, and `spatialMove()`
+moves to the nearest item on screen:
+
+```ts
+import { gridMove } from '@uniaria/core/collections';
+import { createRovingFocus, isRtl, spatialMove } from '@uniaria/core/dom';
+
+// A grid of 7 columns, such as a month's days.
+const roving = createRovingFocus(ctx, {
+  collection,
+  element,
+  move: (key, event) =>
+    gridMove(
+      {
+        keys: collection().keys,
+        columns: 7,
+        isDisabled: (day) => !collection().isEnabled(day),
+      },
+      key,
+      event,
+      { isRtl: isRtl(ctx.element('root') as Element | null) },
+    ),
+});
+
+// Cards whose rows wrap at different widths.
+const cards = createRovingFocus(ctx, {
+  collection,
+  element,
+  move: spatialMove({
+    keys: () => collection().keys.filter((key) => collection().isEnabled(key)),
+    element,
+  }),
+});
+```
+
+`spatialMove({ keys(), element(key), rect? })` measures each item with
+`getBoundingClientRect()` (or your `rect(element, key)`) and sends an arrow to
+the nearest one that way. Its arrows are physical, so Left goes left in
+either reading direction; Home and End go to the first and last key. Both
+keep an arrow at an edge from scrolling the page. A grid needs
+`role="grid"` on its root, `role="row"` on each row and `role="gridcell"` on
+each cell; cards that aren't a table can stay a list.
+
 ### createFocusRecovery
 
 ```ts

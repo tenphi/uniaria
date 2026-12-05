@@ -37,6 +37,7 @@ the items marked for a real device or screen reader stay open.
 | 10. Live announcer     | Built                              | `dom/announcer.ts`, `announcer.browser.test.ts`             |
 | 11. Typeahead          | Built, wired by Listbox and Select | `collections/typeahead.ts`; Listbox and Select conformance  |
 | 12. Focus recovery     | Built, wired by roving focus       | `dom/focus-recovery.ts`; `roving-focus.browser.test.ts`     |
+| 13. Grid focus         | Built, as `move` for roving focus  | `collections/grid.ts`, `dom/spatial.ts`; their tests        |
 
 Press is complete. Button's touch scenarios use real touch input, which only
 Chromium takes in the harness (DevTools `Input.dispatchTouchEvent`), so
@@ -92,8 +93,18 @@ lost (on the body, or still in the item). `createRovingFocus` runs it for
 every composite built on it. Listbox keeps its own code for it, since it
 also moves its virtual focus and pins virtualized rows. Not built: keeping
 focus on an item that renders again as a new element under the same key (UI
-SDK's `keepFocus`), which waits for reordering (#111), and Page Up and Page
-Down in roving focus.
+SDK's `keepFocus`), which waits for reordering (#111). Page Up and Page Down
+come with grids: `gridMove()`'s `pageRows`.
+
+Grid focus (issue #114) is roving focus with a `move`, as UI SDK's Calendar
+does, rather than a second focus manager: `gridMove()` (`collections/grid.ts`,
+DOM-free) is the APG grid's keys over the collection's keys row by row with
+a column count, and `spatialMove()` (`dom/spatial.ts`, scoring from UI SDK's
+`nearestInDirection`) moves by the items' boxes on screen. Cells are item
+keys, not `row:col` pairs, so a grid gets selection, recovery and
+virtualization from the collection like any list. Not built: bringing a
+virtualized row that isn't rendered into view before focusing it, which
+waits for a component that virtualizes a grid.
 
 Hide outside (`hideOutside`, `keepVisible`), still to build: shadow DOM
 (§9.20). Containment and the observer stop at shadow boundaries, so a target
