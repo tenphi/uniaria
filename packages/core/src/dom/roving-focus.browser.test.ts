@@ -147,6 +147,42 @@ describe('createRovingFocus', () => {
     expect(document.activeElement).toBe(buttons.get('bold'));
   });
 
+  it('moves nothing for a key an IME composition owns', () => {
+    const { buttons } = render({});
+    buttons.get('bold')!.focus();
+    const event = new KeyboardEvent('keydown', {
+      key: 'ArrowRight',
+      isComposing: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    buttons.get('bold')!.dispatchEvent(event);
+    expect(document.activeElement).toBe(buttons.get('bold'));
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  it('scrolls the item it focuses just into view', async () => {
+    const { buttons } = render({});
+    const root = buttons.get('bold')!.parentElement!;
+    Object.assign(root.style, {
+      display: 'flex',
+      width: '150px',
+      overflowX: 'auto',
+    });
+    for (const button of buttons.values()) {
+      button.style.flex = '0 0 100px';
+    }
+    buttons.get('bold')!.focus();
+    // To `underline`, past the disabled item.
+    await userEvent.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(buttons.get('underline'));
+    // Its end meets the scroller's; Chromium's own scroll would center it.
+    const underline = buttons.get('underline')!.getBoundingClientRect();
+    expect(Math.round(underline.right)).toBe(
+      Math.round(root.getBoundingClientRect().right),
+    );
+  });
+
   it('wraps, follows right to left and reports moves', async () => {
     const onSelectedChange = vi.fn();
     const { buttons } = render(

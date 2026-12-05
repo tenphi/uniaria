@@ -100,17 +100,25 @@ every composite built on it. Listbox keeps its own code for it, since it
 also moves its virtual focus and pins virtualized rows. Not built: keeping
 focus on an item that renders again as a new element under the same key (UI
 SDK's `keepFocus`), which waits for reordering (#111). Page Up and Page Down
-come with grids: `gridMove()`'s `pageRows`.
+come with grids: `gridMove()`'s `pageRows`. A `fallback` that returns
+`undefined` keeps the rule for that item, so a tree sends focus to the
+branch that closed around the focused row (React Aria's tree) and leaves a
+deleted row to the rule. Roving focus moves focus with `preventScroll`,
+then `scrollIntoView({ block: 'nearest' })`, as React Aria's collections do
+(Chromium's own focus scroll centers), and ignores keys an IME composition
+owns.
 
 Grid focus (issue #114) is roving focus with a `move`, as UI SDK's Calendar
 does, rather than a second focus manager: `gridMove()` (`collections/grid.ts`,
 DOM-free) is the APG grid's keys over the collection's keys row by row with
 a column count, and `spatialMove()` (`dom/spatial.ts`, scoring from UI SDK's
 `nearestInDirection`) moves by the items' boxes on screen. Cells are item
-keys, not `row:col` pairs, so a grid gets selection, recovery and
-virtualization from the collection like any list. Not built: bringing a
-virtualized row that isn't rendered into view before focusing it, which
-waits for a component that virtualizes a grid.
+keys, not `row:col` pairs, so a grid gets selection and recovery from the
+collection like any list. `shouldWrapRows` lets Left and Right go on to the
+next row, as a calendar's days do (React Aria's calendar moves by date).
+Not built: virtualizing a grid or a tree on roving focus, which needs the
+focused row kept rendered and a row that isn't rendered brought into view
+before focusing it; it waits for a component that virtualizes one.
 
 Panels (issue #118) are `createPresence` plus UI SDK's `bindPanel` ideas:
 `hidden="until-found"` behind detection (`supportsHiddenUntilFound`, not

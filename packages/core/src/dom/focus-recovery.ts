@@ -41,8 +41,9 @@ export interface FocusRecoveryOptions {
   /** Where focus goes when no item can take it, such as the list itself. */
   readonly container?: () => HTMLElement | null;
   /**
-   * Replaces the rule: the element to focus instead of `lost`, or `null` to
-   * let focus fall to the page.
+   * Replaces the rule: the element to focus instead of `lost`, `null` to
+   * let focus fall to the page, or `undefined` to keep the rule for this
+   * item.
    */
   fallback?(lost: LostFocus): HTMLElement | null | undefined;
 }
@@ -66,7 +67,8 @@ export function createFocusRecovery(
     options.isItemFocusable?.(key) ?? options.collection().isEnabled(key);
 
   const target = (lost: LostFocus, keys: readonly string[]) => {
-    if (options.fallback) return options.fallback(lost);
+    const chosen = options.fallback?.(lost);
+    if (chosen !== undefined) return chosen;
     const elementOf = (key: string | undefined) => {
       if (key === undefined || key === lost.key || !canFocus(key)) return null;
       const element = options.element(key);

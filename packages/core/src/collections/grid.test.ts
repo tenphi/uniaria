@@ -47,13 +47,27 @@ describe('gridMove', () => {
     expect(move('e', 'ArrowUp')).toBe('b');
   });
 
-  it('stays at an edge, never wrapping to another row', () => {
+  it('stays at an edge, not wrapping to another row by default', () => {
     expect(move('c', 'ArrowRight')).toBe('c');
     expect(move('d', 'ArrowLeft')).toBe('d');
     expect(move('b', 'ArrowUp')).toBe('b');
     expect(move('h', 'ArrowDown')).toBe('h');
     // The short last row has no cell under `f`.
     expect(move('f', 'ArrowDown')).toBe('f');
+  });
+
+  it('goes on to the next or previous row with shouldWrapRows', () => {
+    expect(move('c', 'ArrowRight', { shouldWrapRows: true })).toBe('d');
+    expect(move('d', 'ArrowLeft', { shouldWrapRows: true })).toBe('c');
+    expect(move('d', 'ArrowLeft', { shouldWrapRows: true, isRtl: true })).toBe(
+      'e',
+    );
+    expect(
+      move('c', 'ArrowRight', { shouldWrapRows: true, disabled: ['d'] }),
+    ).toBe('e');
+    // The grid's ends still stop it.
+    expect(move('a', 'ArrowLeft', { shouldWrapRows: true })).toBe('a');
+    expect(move('h', 'ArrowRight', { shouldWrapRows: true })).toBe('h');
   });
 
   it('swaps Left and Right right to left', () => {
