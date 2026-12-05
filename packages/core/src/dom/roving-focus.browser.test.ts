@@ -780,3 +780,186 @@ describe('createRovingFocus: the root', () => {
     expect(root.getAttribute('tabindex')).toBe('0');
   });
 });
+
+/** Rows that hold buttons of their own, as a grid list or a file list. */
+const fileList = defineBehavior({
+  name: 'file-list',
+  parts: ['root'],
+  itemParts: ['row'],
+  props: {
+    items: prop<readonly string[]>([]),
+    orientation: prop<'horizontal' | 'vertical'>('vertical'),
+    hasItemControls: prop(true),
+  },
+  setup(ctx) {
+    const collection = ctx.memo(
+      () => [ctx.props.items()] as const,
+      (items) =>
+        createListCollection(items, {
+          getKey: (item) => item,
+          getTextValue: (item) => item,
+          isDisabled: () => false,
+          getChildren: () => undefined,
+        }),
+    );
+    const roving = createRovingFocus(ctx, {
+      collection,
+      element: (key) => ctx.itemElement('row', key) as HTMLElement | null,
+      root: () => ctx.element('root') as Element | null,
+      axis: ctx.props.orientation,
+      hasItemControls: ctx.props.hasItemControls,
+    });
+    return { roving };
+  },
+  expose: ({ api }) => ({ focusedKey: api.roving.focusedKey() }),
+  connect: ({ api }) => ({ root: api.roving.rootProps() }),
+  connectItem: ({ api }, _part, key) => api.roving.itemProps(key),
+});
+
+describe('createRovingFocus with controls inside items', () => {
+  /** Three rows with Edit and Delete each, between two outside buttons. */
+  function mountFiles(props: Record<string, unknown> = {}, dir = 'ltr') {
+    const before = document.createElement('button');
+    before.textContent = 'Before';
+    const after = document.createElement('button');
+    after.textContent = 'After';
+    const root = document.createElement('div');
+    root.dir = dir;
+    const rowsByKey = new Map<string, HTMLElement>();
+    for (const key of ['a', 'b', 'c']) {
+      const row = document.createElement('div');
+      row.dataset.key = key;
+      row.innerHTML = `<span>${key}.pdf</span><button>Edit</button><button>Delete</button>`;
+      root.append(row);
+      rowsByKey.set(key, row);
+    }
+    document.body.append(before, root, after);
+    const instance = createInstance(fileList, {
+      props: { items: ['a', 'b', 'c'], ...props } as never,
+    });
+    const binder = createBinder(instance, { host: document.body });
+    binder.attach('root', root);
+    for (const [key, row] of rowsByKey) binder.attachItem('row', key, row);
+    instance.start();
+    binder.start();
+    stops.push(() => {
+      binder.stop();
+      instance.stop();
+    });
+    const row = (key: string) => rowsByKey.get(key)!;
+    const control = (key: string, name: 'Edit' | 'Delete') =>
+      [...row(key).querySelectorAll('button')].find(
+        (button) => button.textContent === name,
+      )!;
+    return { before, after, root, row, control, instance };
+  }
+
+  it('moves through a row’s buttons with Left and Right, and around it', async () => {
+    const { before, row, control } = mountFiles();
+    before.focus();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(row('a'));
+    await userEvent.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(control('a', 'Edit'));
+    await userEvent.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(control('a', 'Delete'));
+    await userEvent.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(row('a'));
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(document.activeElement).toBe(control('a', 'Delete'));
+    await userEvent.keyboard('{ArrowLeft}{ArrowLeft}');
+    expect(document.activeElement).toBe(row('a'));
+    // Down from a button moves to the next row.
+    await userEvent.keyboard('{ArrowRight}{ArrowDown}');
+    expect(document.activeElement).toBe(row('b'));
+  });
+
+  it('swaps Left and Right right to left', async () => {
+    const { row, control } = mountFiles({}, 'rtl');
+    row('a').focus();
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(document.activeElement).toBe(control('a', 'Edit'));
+    await userEvent.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(row('a'));
+  });
+
+  it('leaves with Tab and Shift+Tab past the buttons, and keeps the tab stop', async () => {
+    const { before, after, row, control } = mountFiles();
+    row('a').focus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(row('b'));
+    await userEvent.tab();
+    expect(document.activeElement).toBe(after);
+    expect(row('b').getAttribute('tabindex')).toBe('0');
+    expect(row('c').getAttribute('tabindex')).toBe('-1');
+    // Shift+Tab reaches the last row's button first, and lands on the stop.
+    await userEvent.tab({ shift: true });
+    expect(document.activeElement).toBe(row('b'));
+    await userEvent.tab({ shift: true });
+    expect(document.activeElement).toBe(before);
+    // From a button inside a row too.
+    row('b').focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(control('b', 'Edit'));
+    await userEvent.tab();
+    expect(document.activeElement).toBe(after);
+  });
+
+  it('keeps a clicked button focused, and makes its row the tab stop', async () => {
+    const { row, control, instance } = mountFiles();
+    await userEvent.click(control('c', 'Edit'));
+    expect(document.activeElement).toBe(control('c', 'Edit'));
+    expect(instance.getState()).toMatchObject({ focusedKey: 'c' });
+    expect(row('c').getAttribute('tabindex')).toBe('0');
+  });
+
+  it('keeps focus given back to a button in the tab stop’s row', async () => {
+    const { after, row, control } = mountFiles();
+    row('b').focus();
+    await userEvent.keyboard('{ArrowRight}');
+    // A menu opened from the button closes and gives focus back.
+    after.focus();
+    control('b', 'Edit').focus();
+    expect(document.activeElement).toBe(control('b', 'Edit'));
+  });
+
+  it('goes through an item’s buttons, then on to the next item, across', async () => {
+    const { row, control } = mountFiles({ orientation: 'horizontal' });
+    row('a').focus();
+    await userEvent.keyboard('{ArrowRight}{ArrowRight}{ArrowRight}');
+    expect(document.activeElement).toBe(row('b'));
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(document.activeElement).toBe(row('a'));
+    await userEvent.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(control('a', 'Edit'));
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(document.activeElement).toBe(row('a'));
+  });
+
+  it('leaves its keys to a control that takes them', async () => {
+    const { row, control } = mountFiles();
+    const slider = document.createElement('input');
+    slider.type = 'range';
+    slider.value = '50';
+    row('a').append(slider);
+    control('a', 'Edit').addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowDown') event.preventDefault();
+    });
+    slider.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(slider);
+    expect(Number(slider.value)).toBeGreaterThan(50);
+    control('a', 'Edit').focus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(document.activeElement).toBe(control('a', 'Edit'));
+  });
+
+  it('leaves the buttons to Tab and the arrows to the rows without the option', async () => {
+    const { row, control } = mountFiles({ hasItemControls: false });
+    row('a').focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(row('a'));
+    await userEvent.tab();
+    expect(document.activeElement).toBe(control('a', 'Edit'));
+  });
+});
