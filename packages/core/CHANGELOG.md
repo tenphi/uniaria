@@ -1,5 +1,35 @@
 # @uniaria/core
 
+## 0.8.0
+
+### Minor Changes
+
+- [#171](https://github.com/tenphi/uniaria/pull/171) [`207d259`](https://github.com/tenphi/uniaria/commit/207d2592eff47a1d91a99d69a7d5d2276ebe74b6) Thanks [@tenphi](https://github.com/tenphi)! - `createContextMenu` and `createItemContextMenu` in `@uniaria/core/dom`: one callback for every way a person asks for a context menu, after React Aria's `useContextMenu`. They cover a right click, Control+click, Shift+F10, the Menu key, Android's long press and VoiceOver, plus Control+Enter on a Mac and a long touch on iOS, where browsers send no `contextmenu`. The click after an iOS hold is consumed: `createPress` and `createItemPress` don't press, and `isConsumedClick(event)` lets your own click handler skip it.
+
+- [#175](https://github.com/tenphi/uniaria/pull/175) [`7c382bd`](https://github.com/tenphi/uniaria/commit/7c382bde48dc48cb76788a5f9e785acc5a9c0cc6) Thanks [@tenphi](https://github.com/tenphi)! - Add `createMove` to `@uniaria/core/dom`: items the user moves in two dimensions, like cards on a board or nodes on a canvas, by dragging them or with Alt and the arrows. A drag moves a draft offset written straight to the elements as `--move-x` and `--move-y`, and the drop asks for every new position once, on a grid and inside bounds, with snapping, groups and a zoom scale.
+
+- [#169](https://github.com/tenphi/uniaria/pull/169) [`0aef22a`](https://github.com/tenphi/uniaria/commit/0aef22a73631dd9d96f7794f5d37756eaaa62945) Thanks [@tenphi](https://github.com/tenphi)! - A custom Autocomplete or Combobox `filter` gets a fourth argument, `{ collator, locale }`: the collator and language the default filter uses, so it can match by the same rules (React Aria's `useFilter`). `startsWith()` and `endsWith()` join `contains()` in `@uniaria/core/collections`, and `searchCollator(locale, options)` takes `Intl.Collator` options, such as `{ sensitivity: 'accent' }`.
+
+- [#170](https://github.com/tenphi/uniaria/pull/170) [`695d931`](https://github.com/tenphi/uniaria/commit/695d931a03d7948770ab1f0154fdc3201b9b574f) Thanks [@tenphi](https://github.com/tenphi)! - Autocomplete and Combobox filter by name and by keywords, and mark what matched:
+  
+  - `filter: 'startsWith'` keeps the options whose text starts with the typed text; `'contains'` is the default. The element's `filter` attribute takes the name.
+  - `getKeywords(item)` gives each option more words the built-in filters match.
+  - An `optionText` item part with `data-matched` when the option's own text matched, for marking matches with `matchSegments()` without rendering the list again. It has none while the filter shows every option.
+
+- [#173](https://github.com/tenphi/uniaria/pull/173) [`68beef8`](https://github.com/tenphi/uniaria/commit/68beef893148cb19f02d5efd7f8b04d12f3ecd6b) Thanks [@tenphi](https://github.com/tenphi)! - New entry `@uniaria/core/history`: `createHistory(agent)` records every change on the page, a person's or an agent's, steps back through them with `seek()` and undoes only what one source did with `undoSource('agent')`; `stageChanges()` tries values on the page and takes them back; `describeEntry()` says a change in words; and `createUndoStack()` keeps the history of any state for components you write. Values go back through the agent bridge, so `allow` is asked and a private field's value is never put back.
+
+- [#166](https://github.com/tenphi/uniaria/pull/166) [`93d0882`](https://github.com/tenphi/uniaria/commit/93d0882d528c89b359523606b96b0c1c7ac1a193) Thanks [@tenphi](https://github.com/tenphi)! - `createPress` takes `longPressDescription()`, text that tells assistive technology a long press is there ("Long press for more options"), as React Aria's `accessibilityDescription`. It goes in a hidden element that the new `descriptionId()` names for the part's `aria-describedby` while long press is enabled, and is left off while the user is on a keyboard. The new `createDescription(ctx, { part, text, isHiddenFromKeyboard })` in `@uniaria/core/dom` gives any part such a description: one shared element per text, in the body or the part's shadow root, removed with the last part that uses it.
+
+- [#174](https://github.com/tenphi/uniaria/pull/174) [`40ddee6`](https://github.com/tenphi/uniaria/commit/40ddee6d7720be1aa64e15460d0615a285cdcfee) Thanks [@tenphi](https://github.com/tenphi)! - Add mobile viewport helpers to `@uniaria/core/dom`: `trackViewport()` writes the on-screen keyboard's inset and the visual viewport as CSS variables, `avoidKeyboard()` lifts an element above the keyboard, `isSmallTouchScreen()` says whether the screen is a phone's, and `inputHints()` gives a kind of field its mobile keys, Return key, autofill and corrections.
+
+- [#167](https://github.com/tenphi/uniaria/pull/167) [`12b1b0d`](https://github.com/tenphi/uniaria/commit/12b1b0dea109419f2499a9e18332d67602b699e6) Thanks [@tenphi](https://github.com/tenphi)! - `createRovingFocus` takes `allowsPageKeys()`: Page Up and Page Down move focus by the visible height of the root, as in React Aria's lists, or to the first or last item when the root doesn't scroll. A `move` that leaves them alone, such as `treeKeyAction`, gets them too, so a tree pages through its visible rows. `treeKeyAction` takes `shouldToggleOnEnter`, so Enter opens and closes a branch in a tree whose rows have no action of their own.
+
+- [#172](https://github.com/tenphi/uniaria/pull/172) [`fb9432e`](https://github.com/tenphi/uniaria/commit/fb9432eb09d5973e38355d0228e0029ae6a3a7ec) Thanks [@tenphi](https://github.com/tenphi)! - `createRovingFocus` takes `hasItemControls()` for items that hold controls of their own, such as a row's buttons: Left and Right move focus through them, Tab and Shift+Tab leave the composite past them, and focus the keyboard brings in onto one lands on the tab stop, as in React Aria's grid list.
+
+### Patch Changes
+
+- [#175](https://github.com/tenphi/uniaria/pull/175) [`7c382bd`](https://github.com/tenphi/uniaria/commit/7c382bde48dc48cb76788a5f9e785acc5a9c0cc6) Thanks [@tenphi](https://github.com/tenphi)! - `createReorder` no longer leaves an item marked as picked up when its instance stops in the middle of a move and starts again, as Vue's `<KeepAlive>` does.
+
 ## 0.7.0
 
 ### Minor Changes
