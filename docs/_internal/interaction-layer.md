@@ -23,26 +23,26 @@ parity with a React Aria button. The screen-reader matrix moved to the last
 gate. What is still unbuilt below waits for the component that needs it, and
 the items marked for a real device or screen reader stay open.
 
-| Area                   | Status                             | Where                                                       |
-| ---------------------- | ---------------------------------- | ----------------------------------------------------------- |
-| 1. Press               | Built, except as noted             | `dom/press.ts`, `dom/repeat-press.ts`; Button conformance   |
-| 2. Hover               | Built                              | `dom/hover.ts`, `hover.browser.test.ts`; Button conformance |
-| 3. Focus-visible       | Built                              | `dom/modality.ts`, `dom/focus.ts`, their tests              |
-| 4. Focus-within        | Built                              | `dom/focus-within.ts`, its tests                            |
-| 5. Focus scope         | Built, except as noted             | `dom/focus-scope.ts`, `dom/focusable.ts`, their tests       |
-| 6. Interact outside    | Built                              | `dom/interact-outside.ts`, layer tests                      |
-| 7. Dismissable layers  | Built                              | `dom/layers.ts`, its tests; Dialog and Popover conformance  |
-| 8. Scroll lock         | Built; iOS unverified on a device  | `dom/scroll-lock.ts`, its tests                             |
-| 9. aria-hidden outside | Built, except shadow DOM           | `dom/hide-outside.ts`, `hide-outside.browser.test.ts`       |
-| 10. Live announcer     | Built                              | `dom/announcer.ts`, `announcer.browser.test.ts`             |
-| 11. Typeahead          | Built, wired by Listbox and Select | `collections/typeahead.ts`; Listbox and Select conformance  |
-| 12. Focus recovery     | Built, wired by roving focus       | `dom/focus-recovery.ts`; `roving-focus.browser.test.ts`     |
-| 13. Grid focus         | Built, as `move` for roving focus  | `collections/grid.ts`, `dom/spatial.ts`; their tests        |
-| 14. Panels             | Built on presence                  | `dom/panel.ts`, `panel.browser.test.ts`                     |
-| 15. Stick to bottom    | Built                              | `dom/stick-to-bottom.ts`, its browser tests                 |
-| 16. Drag               | Built                              | `dom/drag.ts`, `dom/reorder.ts`, `collections/reorder.ts`   |
-| 17. Inline edit        | Built                              | `dom/inline-edit.ts`, its browser tests                     |
-| 18. Lasso              | Built; cell ranges as math only    | `dom/lasso.ts`, `collections/cell-range.ts`; their tests    |
+| Area                   | Status                             | Where                                                            |
+| ---------------------- | ---------------------------------- | ---------------------------------------------------------------- |
+| 1. Press               | Built, except as noted             | `dom/press.ts`, `dom/repeat-press.ts`; Button conformance        |
+| 2. Hover               | Built                              | `dom/hover.ts`, `hover.browser.test.ts`; Button conformance      |
+| 3. Focus-visible       | Built                              | `dom/modality.ts`, `dom/focus.ts`, their tests                   |
+| 4. Focus-within        | Built                              | `dom/focus-within.ts`, its tests                                 |
+| 5. Focus scope         | Built, except as noted             | `dom/focus-scope.ts`, `dom/focusable.ts`, their tests            |
+| 6. Interact outside    | Built                              | `dom/interact-outside.ts`, layer tests                           |
+| 7. Dismissable layers  | Built                              | `dom/layers.ts`, its tests; Dialog and Popover conformance       |
+| 8. Scroll lock         | Built; iOS unverified on a device  | `dom/scroll-lock.ts`, its tests                                  |
+| 9. aria-hidden outside | Built, except shadow DOM           | `dom/hide-outside.ts`, `hide-outside.browser.test.ts`            |
+| 10. Live announcer     | Built                              | `dom/announcer.ts`, `announcer.browser.test.ts`                  |
+| 11. Typeahead          | Built, wired by Listbox and Select | `collections/typeahead.ts`; Listbox and Select conformance       |
+| 12. Focus recovery     | Built, wired by roving focus       | `dom/focus-recovery.ts`; `roving-focus.browser.test.ts`          |
+| 13. Grid focus         | Built, as `move` for roving focus  | `collections/grid.ts`, `dom/spatial.ts`; their tests             |
+| 14. Panels             | Built on presence                  | `dom/panel.ts`, `panel.browser.test.ts`                          |
+| 15. Stick to bottom    | Built                              | `dom/stick-to-bottom.ts`, its browser tests                      |
+| 16. Drag               | Built                              | `dom/drag.ts`, `dom/reorder.ts`, `collections/reorder.ts`        |
+| 17. Inline edit        | Built                              | `dom/inline-edit.ts`, its browser tests                          |
+| 18. Lasso              | Built                              | `dom/lasso.ts`, `dom/cell-range.ts`, `collections/cell-range.ts` |
 
 Press is complete. Button's touch scenarios use real touch input, which only
 Chromium takes in the harness (DevTools `Input.dispatchTouchEvent`), so
@@ -247,9 +247,17 @@ are rewritten (`invalidateItems`); and the announcement is opt-in
 (`message`), with no English default. Cell ranges are UI SDK's range math on
 keys rather than row and column numbers (`cellRange`, its `edges` for
 `data-range-edge`, `cellRangeChanges` for invalidating, `cellsToText` and
-`textToCells`). Not built: `createCellRange`, the interaction that grows a
-range with Shift and the arrow keys or a drag across cells and selects rows,
-columns or everything, which a data grid component should come with.
+`textToCells`). `createCellRange` is UI SDK's interaction on them, beside
+roving focus rather than its own grid focus: Shift with the arrows, Home
+and End grows the range from the active cell, which keeps focus, Ctrl or
+Command to the edge; Shift+Space takes rows, Ctrl+Space columns, Ctrl+A
+every cell, Escape drops it; a key the roving focus handles drops it too; a
+mouse or pen drag paints and Shift with a press stretches. Where it differs
+from UI SDK: touch doesn't paint, so a finger scrolls; a key from a control
+inside a cell is left to it; `cellProps(key, handlers)` wraps the cell's
+other handlers and ends their press when a paint starts; the reasons are
+UniAria's (`navigation`, `press`, `drag`, `action`). Not built: auto scroll
+while painting, and ranges over rows that aren't rendered.
 
 Hide outside (`hideOutside`, `keepVisible`), still to build: shadow DOM
 (§9.20). Containment and the observer stop at shadow boundaries, so a target

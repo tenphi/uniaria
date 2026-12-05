@@ -378,6 +378,8 @@ textToCells(text: string): string[][]
 
 A rectangle of cells, as a spreadsheet selects them, in a grid laid out as
 [`gridMove`](#grids) reads it (`keys` row by row, and `columns`).
+[`createCellRange`](./dom.md#createcellrange) builds the keyboard and
+pointer selection on these; use them directly for your own.
 
 `cellRange(layout, anchor, end)` is the range from the cell it started at to
 the cell it reaches, either way round, or `null` when the layout lacks one
