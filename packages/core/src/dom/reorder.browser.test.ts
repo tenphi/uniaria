@@ -1,0 +1,663 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { createInstance, defineBehavior, prop } from '../runtime';
+import type { ChangeOptions } from '../runtime';
+import { createBinder } from './binder';
+import { createItemPress } from './press';
+import { createReorder, reorderMessage } from './reorder';
+import type { ReorderMessage, ReorderOptions } from './reorder';
+import type { DomHandlers } from './types';
+import { mergeHandlers } from './types';
+
+const stops: (() => void)[] = [];
+afterEach(() => {
+  for (const stop of stops.splice(0)) stop();
+  document.body.replaceChildren();
+});
+
+const nextTask = () => new Promise((resolve) => setTimeout(resolve));
+
+interface MountOptions {
+  readonly keys?: string[];
+  readonly options?: Partial<ReorderOptions>;
+  /** Flex-wrapped rows of `columns` 40 px items, for `axis: 'grid'`. */
+  readonly columns?: number;
+  readonly hasHandles?: boolean;
+  readonly dir?: 'ltr' | 'rtl';
+  /** Other handlers for each item, passed to `itemProps()`. */
+  readonly handlers?: (key: string) => DomHandlers;
+  /** Items pressed with `createItemPress`, as in a list that selects. */
+  readonly hasPress?: boolean;
+}
+
+/**
+ * A list of 40 px items that renders the reorder's order the way a
+ * framework does, by moving the nodes after the flush, so a focused item
+ * loses focus to the body.
+ */
+function mount({
+  keys = ['a', 'b', 'c', 'd'],
+  options = {},
+  columns,
+  hasHandles = false,
+  dir = 'ltr',
+  handlers,
+  hasPress = false,
+}: MountOptions = {}) {
+  let order = [...keys];
+  const presses: string[] = [];
+  const changes: { keys: readonly string[]; change: ChangeOptions }[] = [];
+  const messages: ReorderMessage[] = [];
+  const list = defineBehavior({
+    name: 'list',
+    parts: ['root'],
+    itemParts: ['item', 'handle'],
+    // Bumped when the items change, as a framework passes new items.
+    props: { revision: prop(0) },
+    setup(ctx) {
+      const press = hasPress
+        ? createItemPress(ctx, {
+            element: (each) =>
+              ctx.itemElement('item', each) as HTMLElement | null,
+            isDisabled: () => false,
+            onPress: (each) => presses.push(each),
+          })
+        : null;
+      const reorder = createReorder(ctx, {
+        item: 'item',
+        ...(hasHandles ? { handle: 'handle' } : {}),
+        keys: () => order,
+        onReorder: (next, change) => {
+          changes.push({ keys: next, change });
+          order = [...next];
+        },
+        message: (message) => {
+          messages.push(message);
+          return '';
+        },
+        ...options,
+      });
+      return { ...reorder, press };
+    },
+    expose: ({ api }) => ({ order: api.order() }),
+    connect: () => ({ root: { attrs: {} } }),
+    connectItem: ({ api }, part, key) =>
+      part === 'item'
+        ? api.itemProps(
+            key,
+            mergeHandlers(
+              api.press?.handlers(key) ?? {},
+              handlers?.(key) ?? {},
+            ),
+          )
+        : api.handleProps(key),
+  });
+  const host = document.createElement('uni-list');
+  const root = document.createElement('div');
+  root.dir = dir;
+  root.setAttribute(
+    'style',
+    columns
+      ? `display: flex; flex-wrap: wrap; width: ${columns * 40}px`
+      : 'display: flex; flex-direction: column; width: 120px',
+  );
+  const items = new Map<string, HTMLElement>();
+  for (const key of keys) {
+    const item = document.createElement('div');
+    item.id = `item-${key}`;
+    item.tabIndex = 0;
+    item.textContent = `Item ${key.toUpperCase()}`;
+    item.setAttribute('style', 'width: 40px; height: 40px; flex: none');
+    if (hasHandles) {
+      const handle = document.createElement('span');
+      handle.id = `handle-${key}`;
+      item.append(handle);
+    }
+    root.append(item);
+    items.set(key, item);
+  }
+  host.append(root);
+  document.body.append(host);
+  const instance = createInstance(list, { props: {} });
+  const binder = createBinder(instance, { host });
+  binder.attach('root', root);
+  for (const [key, item] of items) {
+    binder.attachItem('item', key, item);
+    const handle = item.querySelector('span');
+    if (handle) binder.attachItem('handle', key, handle);
+  }
+  // A framework's render: after the flush, the nodes follow the order.
+  const render = () => {
+    for (const key of instance.getState().order) root.append(items.get(key)!);
+  };
+  const unsubscribe = instance.subscribe(() => queueMicrotask(render));
+  instance.start();
+  binder.start();
+  stops.push(() => {
+    unsubscribe();
+    binder.stop();
+    instance.stop();
+  });
+  const shown = () => [...root.children].map((node) => node.id.slice(5));
+  let revision = 0;
+  const rerender = () => {
+    instance.setProps({ revision: ++revision });
+    instance.sync();
+  };
+  return { instance, root, items, changes, messages, presses, shown, rerender };
+}
+
+function key(target: Element, name: string, init: KeyboardEventInit = {}) {
+  const event = new KeyboardEvent('keydown', {
+    key: name,
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+    ...init,
+  });
+  target.dispatchEvent(event);
+  return event;
+}
+
+function pointer(
+  type: string,
+  point: { x: number; y: number },
+  init: PointerEventInit = {},
+  on: EventTarget = document,
+) {
+  const event = new PointerEvent(type, {
+    pointerId: 7,
+    pointerType: 'mouse',
+    isPrimary: true,
+    button: 0,
+    buttons: type === 'pointerup' ? 0 : 1,
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+    clientX: point.x,
+    clientY: point.y,
+    ...init,
+  });
+  on.dispatchEvent(event);
+  return event;
+}
+
+const centerOf = (element: Element) => {
+  const box = element.getBoundingClientRect();
+  return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+};
+
+describe('createReorder with the keyboard', () => {
+  it('picks an item up, moves it with the arrows and drops it', async () => {
+    const { instance, items, changes, messages, shown } = mount();
+    const b = items.get('b')!;
+    b.focus();
+    expect(key(b, 'Enter').defaultPrevented).toBe(true);
+    expect(b.hasAttribute('data-moving')).toBe(true);
+    expect(b.hasAttribute('data-dragging')).toBe(false);
+    expect(key(b, 'ArrowDown').defaultPrevented).toBe(true);
+    await nextTask();
+    expect(shown()).toEqual(['a', 'c', 'b', 'd']);
+    // Moving the node dropped focus to the body; it went back.
+    expect(document.activeElement).toBe(b);
+    key(b, 'ArrowDown');
+    key(b, 'ArrowUp');
+    key(b, 'ArrowUp');
+    key(b, 'ArrowUp');
+    expect(instance.getState().order).toEqual(['b', 'a', 'c', 'd']);
+    expect(changes).toEqual([]);
+    key(b, ' ');
+    expect(changes).toHaveLength(1);
+    expect(changes[0]!.keys).toEqual(['b', 'a', 'c', 'd']);
+    expect(changes[0]!.change.reason).toBe('drag');
+    expect(changes[0]!.change.source).toBe('keyboard');
+    expect(b.hasAttribute('data-moving')).toBe(false);
+    expect(messages.map((message) => message.type)).toEqual([
+      'grab',
+      'move',
+      'move',
+      'move',
+      'move',
+      'move',
+      'drop',
+    ]);
+    expect(messages[0]).toEqual({
+      type: 'grab',
+      key: 'b',
+      label: 'Item B',
+      count: 1,
+      position: 2,
+      total: 4,
+    });
+    expect(messages.at(-1)).toMatchObject({ type: 'drop', position: 1 });
+    await nextTask();
+    expect(shown()).toEqual(['b', 'a', 'c', 'd']);
+    expect(document.activeElement).toBe(b);
+  });
+
+  it('moves to the ends with Home and End', () => {
+    const { instance, items } = mount();
+    const b = items.get('b')!;
+    b.focus();
+    key(b, 'Enter');
+    key(b, 'End');
+    expect(instance.getState().order).toEqual(['a', 'c', 'd', 'b']);
+    key(b, 'Home');
+    expect(instance.getState().order).toEqual(['b', 'a', 'c', 'd']);
+  });
+
+  it('puts the item back with Escape, without a change', async () => {
+    const { instance, items, changes, messages } = mount();
+    const a = items.get('a')!;
+    a.focus();
+    key(a, 'Enter');
+    key(a, 'ArrowDown');
+    const escape = key(a, 'Escape');
+    expect(escape.defaultPrevented).toBe(true);
+    expect(instance.getState().order).toEqual(['a', 'b', 'c', 'd']);
+    expect(changes).toEqual([]);
+    expect(messages.at(-1)).toMatchObject({ type: 'cancel', position: 1 });
+    await nextTask();
+    expect(document.activeElement).toBe(a);
+  });
+
+  it('puts the item back when Tab or a click moves focus away', async () => {
+    const { instance, items, changes } = mount();
+    const a = items.get('a')!;
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    a.focus();
+    key(a, 'Enter');
+    key(a, 'ArrowDown');
+    const tab = key(a, 'Tab');
+    expect(tab.defaultPrevented).toBe(false);
+    expect(instance.getState().order).toEqual(['a', 'b', 'c', 'd']);
+    await nextTask();
+    a.focus();
+    key(a, 'Enter');
+    key(a, 'ArrowDown');
+    await nextTask();
+    outside.focus();
+    expect(instance.api.isMoving('a')).toBe(false);
+    expect(instance.getState().order).toEqual(['a', 'b', 'c', 'd']);
+    expect(changes).toEqual([]);
+  });
+
+  it('keeps other keys while an item is up, but not shortcuts', () => {
+    const { items } = mount();
+    const a = items.get('a')!;
+    a.focus();
+    expect(key(a, 'x').defaultPrevented).toBe(false);
+    key(a, 'Enter');
+    expect(key(a, 'x').defaultPrevented).toBe(true);
+    expect(key(a, 'PageDown').defaultPrevented).toBe(true);
+    expect(key(a, 'c', { ctrlKey: true }).defaultPrevented).toBe(false);
+  });
+
+  it('takes only the keys given, and not from a control inside', () => {
+    const { instance, items } = mount({
+      options: { grabKeys: () => ['Enter'] },
+    });
+    const a = items.get('a')!;
+    const input = document.createElement('input');
+    a.append(input);
+    a.focus();
+    expect(key(a, ' ').defaultPrevented).toBe(false);
+    expect(instance.api.isMoving('a')).toBe(false);
+    expect(key(input, 'Enter').defaultPrevented).toBe(false);
+    expect(instance.api.isMoving('a')).toBe(false);
+    key(a, 'Enter', { shiftKey: true });
+    expect(instance.api.isMoving('a')).toBe(false);
+    key(a, 'Enter');
+    expect(instance.api.isMoving('a')).toBe(true);
+  });
+
+  it('skips a disabled item, which still moves aside', () => {
+    const { instance, items } = mount({
+      options: { isDisabled: (each) => each === 'b' },
+    });
+    const b = items.get('b')!;
+    b.focus();
+    key(b, 'Enter');
+    expect(instance.api.isMoving('b')).toBe(false);
+    const a = items.get('a')!;
+    a.focus();
+    key(a, 'Enter');
+    key(a, 'ArrowDown');
+    expect(instance.getState().order).toEqual(['b', 'a', 'c', 'd']);
+  });
+
+  it('flips Left and Right right to left in a row', () => {
+    const { instance, items } = mount({
+      options: { axis: () => 'horizontal' },
+      dir: 'rtl',
+    });
+    const b = items.get('b')!;
+    b.focus();
+    key(b, 'Enter');
+    key(b, 'ArrowLeft');
+    expect(instance.getState().order).toEqual(['a', 'c', 'b', 'd']);
+    key(b, 'ArrowDown');
+    expect(instance.getState().order).toEqual(['a', 'c', 'b', 'd']);
+  });
+
+  it('moves a row at a time in a grid with Up and Down', () => {
+    const { instance, items } = mount({
+      keys: ['a', 'b', 'c', 'd', 'e', 'f'],
+      columns: 3,
+      options: { axis: () => 'grid' },
+    });
+    const b = items.get('b')!;
+    b.focus();
+    key(b, 'Enter');
+    key(b, 'ArrowDown');
+    expect(instance.getState().order).toEqual(['a', 'c', 'd', 'e', 'b', 'f']);
+    // No row below the last.
+    key(b, 'ArrowDown');
+    expect(instance.getState().order).toEqual(['a', 'c', 'd', 'e', 'b', 'f']);
+    key(b, 'ArrowRight');
+    expect(instance.getState().order).toEqual(['a', 'c', 'd', 'e', 'f', 'b']);
+  });
+
+  it('moves the focused item at once with Alt and an arrow, when allowed', async () => {
+    const off = mount();
+    const offA = off.items.get('a')!;
+    offA.focus();
+    expect(key(offA, 'ArrowDown', { altKey: true }).defaultPrevented).toBe(
+      false,
+    );
+    expect(off.changes).toEqual([]);
+    off.root.parentElement!.remove();
+    const { items, changes, messages } = mount({
+      options: { allowsAltArrows: () => true },
+    });
+    const a = items.get('a')!;
+    a.focus();
+    expect(key(a, 'ArrowDown', { altKey: true }).defaultPrevented).toBe(true);
+    expect(changes[0]).toMatchObject({
+      keys: ['b', 'a', 'c', 'd'],
+      change: { reason: 'drag', source: 'keyboard' },
+    });
+    expect(messages.at(-1)).toMatchObject({ type: 'drop', position: 2 });
+    key(a, 'End', { altKey: true });
+    expect(changes[1]!.keys).toEqual(['b', 'c', 'd', 'a']);
+    // Already last: nothing changes.
+    key(a, 'ArrowDown', { altKey: true });
+    expect(changes).toHaveLength(2);
+    await nextTask();
+    expect(document.activeElement).toBe(a);
+  });
+
+  it('moves a group as one block, gathered where the item is', () => {
+    const { instance, items, changes, messages } = mount({
+      keys: ['a', 'b', 'c', 'd', 'e'],
+      options: { group: () => ['a', 'd'] },
+    });
+    const d = items.get('d')!;
+    d.focus();
+    key(d, 'Enter');
+    expect(instance.getState().order).toEqual(['b', 'c', 'a', 'd', 'e']);
+    expect(items.get('a')!.hasAttribute('data-moving')).toBe(true);
+    expect(messages[0]).toMatchObject({ type: 'grab', count: 2 });
+    key(d, 'Home');
+    expect(instance.getState().order).toEqual(['a', 'd', 'b', 'c', 'e']);
+    key(d, 'Enter');
+    expect(changes[0]!.keys).toEqual(['a', 'd', 'b', 'c', 'e']);
+  });
+
+  it('puts the item back when the change is refused', () => {
+    const onReorder = vi.fn(() => false);
+    const { instance, items, messages } = mount({ options: { onReorder } });
+    const a = items.get('a')!;
+    a.focus();
+    key(a, 'Enter');
+    key(a, 'ArrowDown');
+    key(a, 'Enter');
+    expect(onReorder).toHaveBeenCalledOnce();
+    expect(instance.getState().order).toEqual(['a', 'b', 'c', 'd']);
+    expect(messages.at(-1)).toMatchObject({ type: 'cancel', position: 1 });
+  });
+
+  it('follows the order when items change while one moves', () => {
+    let order = ['a', 'b', 'c', 'd'];
+    const { instance, items, rerender } = mount({
+      options: { keys: () => order },
+    });
+    const c = items.get('c')!;
+    c.focus();
+    key(c, 'Enter');
+    key(c, 'ArrowUp');
+    expect(instance.getState().order).toEqual(['a', 'c', 'b', 'd']);
+    order = ['b', 'c', 'd'];
+    rerender();
+    expect(instance.getState().order).toEqual(['c', 'b', 'd']);
+    order = ['b', 'd'];
+    rerender();
+    expect(instance.api.isMoving('c')).toBe(false);
+    expect(instance.getState().order).toEqual(['b', 'd']);
+  });
+
+  it('keeps an item press from pressing on the key that drops', () => {
+    const presses: string[] = [];
+    const { items } = mount({
+      keys: ['a', 'b'],
+      options: { grabKeys: () => [' '] },
+      handlers: (each) =>
+        ({
+          keydown: (event: KeyboardEvent) =>
+            presses.push(`${each}:${event.key}`),
+        }) as DomHandlers,
+    });
+    const a = items.get('a')!;
+    a.focus();
+    key(a, 'Enter');
+    expect(presses).toEqual(['a:Enter']);
+    key(a, ' ');
+    key(a, 'ArrowDown');
+    key(a, 'Enter');
+    expect(presses).toEqual(['a:Enter']);
+    key(a, 'Enter');
+    expect(presses).toEqual(['a:Enter', 'a:Enter']);
+  });
+});
+
+describe('createReorder with a pointer', () => {
+  it('drags an item with the mouse, following the pointer', async () => {
+    const { instance, items, changes, shown } = mount();
+    const a = items.get('a')!;
+    const start = centerOf(a);
+    pointer('pointerdown', start, {}, a);
+    expect(document.activeElement).toBe(a);
+    pointer('pointermove', { x: start.x, y: start.y + 1 });
+    expect(instance.api.isDragging('a')).toBe(false);
+    pointer('pointermove', { x: start.x, y: start.y + 50 });
+    expect(instance.api.isDragging('a')).toBe(true);
+    expect(a.hasAttribute('data-dragging')).toBe(true);
+    expect(instance.getState().order).toEqual(['b', 'a', 'c', 'd']);
+    await nextTask();
+    expect(shown()).toEqual(['b', 'a', 'c', 'd']);
+    pointer('pointermove', { x: start.x, y: start.y + 85 });
+    expect(instance.getState().order).toEqual(['b', 'c', 'a', 'd']);
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    // The item sits at 80 px now, 85 px from where the press was.
+    expect(a.style.getPropertyValue('--drag-y')).toBe('5px');
+    expect(a.style.getPropertyValue('--drag-x')).toBe('0px');
+    pointer('pointerup', { x: start.x, y: start.y + 85 });
+    expect(changes).toHaveLength(1);
+    expect(changes[0]!.keys).toEqual(['b', 'c', 'a', 'd']);
+    expect(changes[0]!.change).toMatchObject({
+      reason: 'drag',
+      source: 'mouse',
+    });
+    expect(a.style.getPropertyValue('--drag-y')).toBe('');
+    expect(a.hasAttribute('data-dragging')).toBe(false);
+  });
+
+  it('lets go with Escape', () => {
+    const { instance, items, changes } = mount();
+    const a = items.get('a')!;
+    const start = centerOf(a);
+    pointer('pointerdown', start, {}, a);
+    pointer('pointermove', { x: start.x, y: start.y + 50 });
+    expect(key(document.body, 'Escape').defaultPrevented).toBe(true);
+    expect(instance.api.isDragging('a')).toBe(false);
+    expect(instance.getState().order).toEqual(['a', 'b', 'c', 'd']);
+    pointer('pointerup', { x: start.x, y: start.y + 50 });
+    expect(changes).toEqual([]);
+  });
+
+  it('ends an item press without pressing when a drag starts', () => {
+    const { items, changes, presses } = mount({ hasPress: true });
+    const a = items.get('a')!;
+    const b = items.get('b')!;
+    const click = (target: Element) =>
+      target.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }),
+      );
+    // A press that doesn't move still presses.
+    pointer('pointerdown', centerOf(b), {}, b);
+    pointer('pointerup', centerOf(b), {}, b);
+    click(b);
+    expect(presses).toEqual(['b']);
+    const start = centerOf(a);
+    pointer('pointerdown', start, {}, a);
+    pointer('pointermove', { x: start.x, y: start.y + 50 });
+    pointer('pointerup', { x: start.x, y: start.y + 50 }, {}, a);
+    click(a);
+    expect(changes).toHaveLength(1);
+    expect(presses).toEqual(['b']);
+  });
+
+  it('drags touch only from a handle, which gets touch-action', () => {
+    const { instance, items, root } = mount({ hasHandles: true });
+    const a = items.get('a')!;
+    const handle = root.querySelector<HTMLElement>('#handle-a')!;
+    expect(handle.style.touchAction).toBe('none');
+    expect(a.style.touchAction).toBe('');
+    const start = centerOf(a);
+    pointer('pointerdown', start, { pointerType: 'touch' }, a);
+    pointer(
+      'pointermove',
+      { x: start.x, y: start.y + 50 },
+      {
+        pointerType: 'touch',
+      },
+    );
+    expect(instance.api.isDragging('a')).toBe(false);
+    pointer(
+      'pointerup',
+      { x: start.x, y: start.y + 50 },
+      {
+        pointerType: 'touch',
+      },
+    );
+    pointer('pointerdown', centerOf(handle), { pointerType: 'touch' }, handle);
+    pointer(
+      'pointermove',
+      { x: start.x, y: start.y + 50 },
+      {
+        pointerType: 'touch',
+      },
+    );
+    expect(instance.api.isDragging('a')).toBe(true);
+    pointer(
+      'pointerup',
+      { x: start.x, y: start.y + 50 },
+      {
+        pointerType: 'touch',
+      },
+    );
+  });
+
+  it('leaves a press in a text field to it', () => {
+    const { instance, items } = mount();
+    const a = items.get('a')!;
+    const input = document.createElement('input');
+    a.append(input);
+    const start = centerOf(input);
+    const down = pointer('pointerdown', start, {}, input);
+    expect(down.defaultPrevented).toBe(false);
+    pointer('pointermove', { x: start.x, y: start.y + 50 });
+    expect(instance.api.isDragging('a')).toBe(false);
+    pointer('pointerup', { x: start.x, y: start.y + 50 });
+  });
+});
+
+describe('createReorder actions', () => {
+  it('moves an item at once with move()', () => {
+    const { instance, changes, messages } = mount();
+    expect(instance.api.move('d', 0)).toBe(true);
+    expect(changes[0]).toMatchObject({
+      keys: ['d', 'a', 'b', 'c'],
+      change: { reason: 'action' },
+    });
+    expect(messages.at(-1)).toMatchObject({ type: 'drop', position: 1 });
+    expect(instance.api.move('d', 0)).toBe(false);
+    expect(instance.api.move('x', 0)).toBe(false);
+  });
+
+  it('grabs, moves and drops through the API', () => {
+    const { instance, changes } = mount();
+    expect(instance.api.grab('a')).toBe(true);
+    expect(instance.api.grab('b')).toBe(false);
+    instance.api.moveTo(2);
+    expect(instance.getState().order).toEqual(['b', 'c', 'a', 'd']);
+    instance.api.drop();
+    expect(changes[0]!.keys).toEqual(['b', 'c', 'a', 'd']);
+  });
+
+  it('says each step in English by default', () => {
+    expect(
+      reorderMessage({
+        type: 'grab',
+        key: 'a',
+        label: 'Milk',
+        count: 1,
+        position: 2,
+        total: 5,
+      }),
+    ).toBe('Picked up Milk, position 2 of 5.');
+    expect(
+      reorderMessage({
+        type: 'move',
+        key: 'a',
+        label: 'Milk',
+        count: 3,
+        position: 1,
+        total: 5,
+      }),
+    ).toBe('3 items, position 1 of 5.');
+    expect(
+      reorderMessage({
+        type: 'drop',
+        key: 'a',
+        label: 'Milk',
+        count: 1,
+        position: 4,
+        total: 5,
+      }),
+    ).toBe('Dropped Milk at position 4 of 5.');
+    expect(
+      reorderMessage({
+        type: 'cancel',
+        key: 'a',
+        label: 'Milk',
+        count: 1,
+        position: 2,
+        total: 5,
+      }),
+    ).toBe('Moved Milk back to position 2 of 5.');
+  });
+
+  it('announces to screen readers', async () => {
+    const { items } = mount({ options: { message: undefined } });
+    const a = items.get('a')!;
+    a.focus();
+    key(a, 'Enter');
+    await vi.waitFor(() =>
+      expect(document.body.textContent).toContain(
+        'Picked up Item A, position 1 of 4.',
+      ),
+    );
+  });
+});

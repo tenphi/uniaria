@@ -40,7 +40,7 @@ the items marked for a real device or screen reader stay open.
 | 13. Grid focus         | Built, as `move` for roving focus  | `collections/grid.ts`, `dom/spatial.ts`; their tests        |
 | 14. Panels             | Built on presence                  | `dom/panel.ts`, `panel.browser.test.ts`                     |
 | 15. Stick to bottom    | Built                              | `dom/stick-to-bottom.ts`, its browser tests                 |
-| 16. Drag               | Built; reordering math only        | `dom/drag.ts`, `collections/reorder.ts`; their tests        |
+| 16. Drag               | Built                              | `dom/drag.ts`, `dom/reorder.ts`, `collections/reorder.ts`   |
 | 17. Inline edit        | Built                              | `dom/inline-edit.ts`, its browser tests                     |
 | 18. Lasso              | Built; cell ranges as math only    | `dom/lasso.ts`, `collections/cell-range.ts`; their tests    |
 
@@ -109,7 +109,7 @@ lost (on the body, or still in the item). `createRovingFocus` runs it for
 every composite built on it. Listbox keeps its own code for it, since it
 also moves its virtual focus and pins virtualized rows. Not built: keeping
 focus on an item that renders again as a new element under the same key (UI
-SDK's `keepFocus`), which waits for reordering (#111). Page Up and Page Down
+SDK's `keepFocus`); `createReorder` puts focus back on a moved item itself. Page Up and Page Down
 come with grids: `gridMove()`'s `pageRows`. A `fallback` that returns
 `undefined` keeps the rule for that item, so a tree sends focus to the
 branch that closed around the focused row (React Aria's tree) and leaves a
@@ -190,13 +190,23 @@ back what it moved; a new press of the same kind ends a drag whose release
 the page missed; and the part gets `touch-action: none` inline, yielding to
 the consumer's, where React Aria leaves it to the consumer. Arrows are
 physical, as in both. `shouldStart` and `pointerTypes` came with the lasso.
-Reordering is its DOM-free math only
-(`moveKeys`, `dropIndex`, `gridDropIndex`, UI SDK's `movedTo`, `dropIndex`
-and `gridDropIndex`). Not built, for the owner: `createReorder` (it needs a
-`drag` change reason, a change to the change-details contract, and a choice
-between a Space grab, as UI SDK and the APG's listbox example do, and
-Alt+Arrow moves), and React Aria's native drag and drop, which UI Kit's
-ListBox reordering uses.
+Reordering (issue #111) is UI SDK's `createReorder` on `createDrag`, with
+the DOM-free math in `collections/reorder.ts` (`moveKeys`, `dropIndex`,
+`gridDropIndex`, UI SDK's `movedTo`, `dropIndex` and `gridDropIndex`). It
+added the `drag` change reason. Enter or Space grabs, as in UI SDK, the
+arrows, Home and End move a draft, Enter or Space drops, Escape, Tab and
+focus leaving put it back; `allowsAltArrows` adds the APG rearrangeable
+listbox's Alt+Arrow moves, off by default since Alt+Left is Back off Apple
+platforms. Where it differs from UI SDK: Escape is only prevented, never
+stopped; the keys come from `grabKeys()`, so a list where Space selects
+grabs with Enter alone, as React Aria's keyboard drag starts; a key from a
+control inside the item, or a press in a text field, is left to it; and
+`itemProps(key, handlers)` takes the item's other handlers, keeps the keys
+it takes from them, and ends their press with `dragstart` when a drag
+starts, since a press doesn't check `defaultPrevented`. Not built: auto
+scroll, a floating preview, a key hint on each item (React Aria's
+`aria-describedby`), moving between lists, and React Aria's native drag and
+drop, which UI Kit's ListBox reordering uses.
 
 Inline edit (issue #121) is UI SDK's `createInlineEdit` as an interaction:
 Enter or F2 starts with the text selected, a printable key starts over with

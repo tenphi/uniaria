@@ -31,6 +31,7 @@ export type ChangeReason =
   | 'browser'
   | 'typing'
   | 'reset'
+  | 'drag'
   | 'action';
 
 /** Who asked for a change. */
