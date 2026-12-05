@@ -70,8 +70,12 @@ its second press's end), its `pointerType` is `longPressPointerTypes`
 (mouse, pen and touch by default, where React Aria takes mouse and touch),
 and the target takes focus when the long press fires, as in React Aria,
 even with `shouldPreventFocusOnPress`. Keys and screen readers never long
-press, so React Aria's `accessibilityDescription` is left to the
-definition. `createRepeatPress`
+press, so `longPressDescription` is React Aria's `accessibilityDescription`
+(#150): a hidden element per text and root (`createDescription`,
+`dom/description.ts`, React Aria's `useDescription`, but in the part's
+shadow root when it has one) that `descriptionId()` names while long press
+is enabled, left off in keyboard modality as React Aria's preview trigger
+does. `createRepeatPress`
 (`dom/repeat-press.ts`) is React Aria's `useSpinButton` timing that
 NumberField had inline: a step at once, then every 60 ms after 400 ms; a
 touch repeats after 600 ms and steps once on a release that never repeated.

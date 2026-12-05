@@ -1,0 +1,179 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { userEvent } from 'vitest/browser';
+
+import { createInstance, defineBehavior, prop } from '../runtime';
+import { createBinder } from './binder';
+import { createDescription } from './description';
+import { modalityTrackerFor } from './modality';
+import { createPress } from './press';
+
+/** A button that opens a menu on a long press, as React Aria's trigger. */
+const trigger = defineBehavior({
+  name: 'trigger',
+  parts: ['root'],
+  props: {
+    isDisabled: prop(false),
+    description: prop<string | undefined>('Long press to open the menu'),
+  },
+  setup(ctx) {
+    return createPress(ctx, {
+      part: 'root',
+      isDisabled: ctx.props.isDisabled,
+      onLongPress: () => undefined,
+      longPressDescription: ctx.props.description,
+    });
+  },
+  expose: () => ({}),
+  connect: ({ api }) => ({
+    root: {
+      attrs: { 'aria-describedby': api.descriptionId() },
+      on: api.handlers,
+    },
+  }),
+});
+
+/** A part described only while it isn't on a keyboard, or always. */
+const described = defineBehavior({
+  name: 'described',
+  parts: ['root'],
+  props: { isHiddenFromKeyboard: prop(false) },
+  setup(ctx) {
+    return createDescription(ctx, {
+      part: 'root',
+      text: () => 'Drag to reorder',
+      isHiddenFromKeyboard: ctx.props.isHiddenFromKeyboard,
+    });
+  },
+  expose: () => ({}),
+  connect: ({ api }) => ({ root: { attrs: { 'aria-describedby': api.id() } } }),
+});
+
+const stops: (() => void)[] = [];
+afterEach(() => {
+  for (const stop of stops.splice(0)) stop();
+  document.body.replaceChildren();
+});
+
+function mount<D extends typeof trigger | typeof described>(
+  definition: D,
+  props: Record<string, unknown> = {},
+  parent: ParentNode = document.body,
+) {
+  const button = document.createElement('button');
+  button.textContent = 'Options';
+  parent.append(button);
+  const instance = createInstance(definition, { props: props as never });
+  const binder = createBinder(instance);
+  binder.attach('root', button);
+  instance.start();
+  binder.start();
+  let isStopped = false;
+  const stop = () => {
+    if (isStopped) return;
+    isStopped = true;
+    binder.stop();
+    instance.stop();
+  };
+  stops.push(stop);
+  const setProps = (next: Record<string, unknown>) => {
+    instance.setProps(next as never);
+    instance.sync();
+  };
+  return { button, instance, stop, setProps };
+}
+
+/** The element `aria-describedby` names, in the button's root. */
+function descriptionOf(button: HTMLElement) {
+  const id = button.getAttribute('aria-describedby');
+  if (!id) return null;
+  return (button.getRootNode() as Document | ShadowRoot).getElementById(id);
+}
+
+const settled = () =>
+  expect.poll(() => document.querySelectorAll('[hidden][id]').length);
+
+describe('createPress: longPressDescription', () => {
+  it('names a hidden description while long press is enabled', async () => {
+    const { button } = mount(trigger);
+    await expect.poll(() => descriptionOf(button)).not.toBeNull();
+    const description = descriptionOf(button)!;
+    expect(description.textContent).toBe('Long press to open the menu');
+    expect(description.hidden).toBe(true);
+    // Outside the consumer's tree, at the end of the body.
+    expect(description.parentElement).toBe(document.body);
+    expect(button.contains(description)).toBe(false);
+  });
+
+  it('names none while disabled, and removes the unused element', async () => {
+    const { button, setProps } = mount(trigger);
+    await expect.poll(() => descriptionOf(button)).not.toBeNull();
+    setProps({ isDisabled: true });
+    await expect
+      .poll(() => button.hasAttribute('aria-describedby'))
+      .toBe(false);
+    await settled().toBe(0);
+  });
+
+  it('follows a new text', async () => {
+    const { button, setProps } = mount(trigger);
+    await expect.poll(() => descriptionOf(button)).not.toBeNull();
+    setProps({ description: 'Long press for more' });
+    await expect
+      .poll(() => descriptionOf(button)?.textContent)
+      .toBe('Long press for more');
+    await settled().toBe(1);
+  });
+
+  it('shares one element per text, removed with the last part', async () => {
+    const first = mount(trigger);
+    const second = mount(trigger);
+    await expect.poll(() => descriptionOf(second.button)).not.toBeNull();
+    expect(first.button.getAttribute('aria-describedby')).toBe(
+      second.button.getAttribute('aria-describedby'),
+    );
+    await settled().toBe(1);
+    first.stop();
+    await settled().toBe(1);
+    expect(descriptionOf(second.button)).not.toBeNull();
+    second.stop();
+    await settled().toBe(0);
+  });
+
+  it('leaves it off while the user is on a keyboard', async () => {
+    const { button } = mount(trigger);
+    const tracker = modalityTrackerFor(button)!;
+    tracker.set('pointer');
+    await expect.poll(() => descriptionOf(button)).not.toBeNull();
+    button.focus();
+    // A modifier alone isn't keyboard use, as in React Aria.
+    await userEvent.keyboard('{ArrowDown}');
+    await expect
+      .poll(() => button.hasAttribute('aria-describedby'))
+      .toBe(false);
+    tracker.set('virtual');
+    await expect.poll(() => descriptionOf(button)).not.toBeNull();
+  });
+
+  it('puts the element in the shadow root the part is in', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const shadow = host.attachShadow({ mode: 'open' });
+    const { button } = mount(trigger, {}, shadow);
+    await expect.poll(() => descriptionOf(button)).not.toBeNull();
+    expect(descriptionOf(button)!.parentNode).toBe(shadow);
+  });
+});
+
+describe('createDescription', () => {
+  it('stays on for the keyboard unless asked otherwise', async () => {
+    const { button, setProps } = mount(described);
+    modalityTrackerFor(button)!.set('keyboard');
+    await expect
+      .poll(() => descriptionOf(button)?.textContent)
+      .toBe('Drag to reorder');
+    setProps({ isHiddenFromKeyboard: true });
+    await expect
+      .poll(() => button.hasAttribute('aria-describedby'))
+      .toBe(false);
+  });
+});

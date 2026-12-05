@@ -14,7 +14,7 @@
 import type { ChangeOptions, ChangeReason, ChangeSource } from '../runtime';
 import { modalityTrackerFor } from './modality';
 import type { PointerType, PressEvent } from './press';
-import { isVirtualClick } from './press';
+import { isVirtualClick } from './virtual-click';
 
 /** UniAria's press event, which carries the pointer type of the press. */
 function isPressEvent(event: unknown): event is PressEvent {

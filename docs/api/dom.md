@@ -197,9 +197,11 @@ NumberField's steppers use.
 | `onLongPressStart?(event)`     | The wait for a long press started (with `onLongPress`): show a hold affordance. |
 | `onLongPressEnd?(event)`       | The wait ended: the long press fired, or the press ended or moved away first.   |
 | `longPressPointerTypes?`       | The pointers that long press: `mouse`, `pen` and `touch` by default.            |
+| `longPressDescription?()`      | Tells assistive technology a long press is there: see Long press below.         |
 
-It returns `{ isPressed(), handlers }`: whether a press is active with the
-pointer over the part, and the handlers for the part.
+It returns `{ isPressed(), handlers, descriptionId() }`: whether a press is
+active with the pointer over the part, the handlers for the part, and the
+id of the long press description for its `aria-describedby`.
 
 - **Order.** `pressstart`, `pressend`, `press` on activation; `pressstart`
   and `pressend` only for a cancelled press (the pointer leaves, a scroll
@@ -232,8 +234,15 @@ pointer over the part, and the handlers for the part.
   `pressend`. Pass `longPressPointerTypes: ['touch']` for a menu that opens
   on a long touch only, so a slow mouse click still presses. A key or a
   screen reader never long presses, so offer the same action another way (a
-  menu item, a shortcut) and describe it, as in "Long press for more
-  options".
+  menu item, a shortcut) and describe it.
+- **Long press description.** `longPressDescription: () => 'Long press for
+more options'` puts that text in a hidden element (see
+  [createDescription](#createdescription)) and `descriptionId()` names it
+  while long press is enabled, so a screen reader reads it with the part.
+  Join it with the part's other descriptions:
+  `'aria-describedby': [api.descriptionId(), ids.hint].filter(Boolean).join(' ') || undefined`.
+  It is left off while the last input was a keyboard, since "long press"
+  means nothing there, as React Aria's preview trigger does.
 
 `PressEvent` carries `type` (`'pressstart'`, `'pressend'`, `'press'`,
 `'longpressstart'`, `'longpressend'` or `'longpress'`), `pointerType` (`'mouse'`, `'pen'`, `'touch'`,
@@ -246,6 +255,33 @@ one press at a time across all items, keyed by the item's key. Its options
 take `element(key)` and `isDisabled(key)`, its callbacks receive the key
 first, and it returns `{ pressedKey(), handlers(key) }`. It has no keyboard
 press: a collection handles its own keys.
+
+### createDescription
+
+```ts
+createDescription(ctx, options: DescriptionOptions): Description
+```
+
+A hidden description for a part, after React Aria's `useDescription`: text
+the part's `aria-describedby` names and nobody sees, such as "Long press to
+open the menu". `createPress` uses it for `longPressDescription`.
+
+| Option                    | Description                                       |
+| ------------------------- | ------------------------------------------------- |
+| `part`                    | The part the description is for.                  |
+| `text()`                  | The text; `undefined` or `''` for none.           |
+| `isHiddenFromKeyboard?()` | Leave it off while the last input was a keyboard. |
+
+It returns `{ id() }`: the id for the part's `aria-describedby`, or
+`undefined`.
+
+- **Shared.** Parts with the same text in one document share one element,
+  removed with the last of them, as React Aria shares them.
+- **Outside your markup.** The element goes at the end of the body, or of
+  the shadow root the part is in, since an id reference doesn't cross a
+  shadow boundary. It is `hidden`; a description reference still reads it.
+- **Started only.** There is no id on the server or before the instance
+  starts, so server HTML has no reference to a missing element.
 
 ### createRepeatPress
 
