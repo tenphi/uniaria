@@ -788,6 +788,9 @@ The rest comes from the same building blocks:
   moves focus to, in place of the arrows, Home and End. `gridMove()` moves
   by row and column, and `spatialMove()` to the nearest item on screen. See
   [Grids and places on screen](../api/dom.md#grids-and-places-on-screen).
+- **A tree**: roving focus over `createTreeCollection(...).visible(expanded)`,
+  with `treeKeyAction()` as `move` to open, enter and close branches. See
+  [Trees](../api/collections.md#trees).
 - **Removable items**, such as chips: nothing to add. When the focused item
   goes, focus moves to the next one, else the previous one. Pass
   `fallback(lost)` to send it elsewhere, such as to an input that adds chips.

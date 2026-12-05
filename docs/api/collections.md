@@ -9,7 +9,7 @@ the two entries on this page, and so can your own definitions.
 
 - [`@uniaria/core/collections`](#list-collections) turns items into a list
   with the lookups keyboard navigation and selection need, and implements
-  [selection](#selection), [arrow keys](#arrow-keys) and
+  [trees](#trees), [selection](#selection), [arrow keys](#arrow-keys) and
   [typeahead](#typeahead). It has no DOM code, so it runs anywhere.
 - [`@uniaria/core/virtual`](#virtualization) is the engine a virtualized list
   takes. Only lists that virtualize import it.
@@ -96,6 +96,123 @@ appears twice keeps its first item; the rest are dropped and listed in
 | `previous(key, isWrapping?)` | The enabled option before `key`, the same way.                                                                                  |
 | `range(a, b)`                | The enabled options from `a` to `b`, both included, in display order, for Shift-selection.                                      |
 | `enabledKeys()`              | Every enabled option, in display order.                                                                                         |
+
+## Trees
+
+```ts
+createTreeCollection<Item>(items, accessors, disabledKeys?): TreeCollection<Item>
+treeKeyAction(tree, from, event, { rows, isExpanded, isRtl? }): TreeKeyAction | null | undefined
+treeCheckStates(tree, value, strategy?): (key: string) => TreeCheckState
+toggleTreeChecked(tree, value, key, strategy?): string[]
+```
+
+A tree collection holds items with children, for a tree, a tree select or
+nested navigation, as the WAI-ARIA Authoring Practices'
+[tree view](https://www.w3.org/WAI/ARIA/apg/patterns/treeview/) describes.
+Its accessors are a list's, but `getChildren(item)` returns a branch's
+children at any depth, and `isDisabled` is optional. An empty array is a
+branch whose children aren't loaded yet: it opens like any other, and you
+load its children then.
+
+`TreeCollection` has:
+
+| Member                  | Description                                                                                                                                                                                          |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nodes`                 | Every node, depth first, parents before their children.                                                                                                                                              |
+| `roots`                 | The roots' keys.                                                                                                                                                                                     |
+| `get(key)`              | A node: `key`, `item`, `textValue`, `isDisabled`, `parent`, `children`, `isBranch`, and `level`, `posInSet` and `setSize`, counted from 1 as `aria-level`, `aria-posinset` and `aria-setsize` count. |
+| `ancestors(key)`        | The keys from the parent up to the root.                                                                                                                                                             |
+| `descendants(key)`      | Every key under a node, depth first.                                                                                                                                                                 |
+| `branches()`            | Every branch's key: what "expand all" opens.                                                                                                                                                         |
+| `visible(expandedKeys)` | The rows on screen, as a [`ListCollection`](#listcollection) whose items are the nodes: the roots, and the children of each open branch whose ancestors are open too.                                |
+| `duplicates`            | Keys that appear more than once; all but the first are dropped.                                                                                                                                      |
+
+Because the rows are a list collection, roving focus, selection, typeahead
+and virtualization work on a tree unchanged. `treeKeyAction()` is the
+tree's keys, as the `move` of
+[`createRovingFocus`](./dom.md#createrovingfocus):
+
+| Key          | Does                                                            |
+| ------------ | --------------------------------------------------------------- |
+| Down and Up  | Focuses the next or previous row.                               |
+| Home and End | Focuses the first or last row.                                  |
+| Right        | Opens a closed branch; on an open one, focuses its first child. |
+| Left         | Closes an open branch; on any other row, focuses the parent.    |
+| `*`          | Opens every closed branch among the row's siblings.             |
+
+It returns `{ type: 'focus', key }`, `{ type: 'expand', keys }` or
+`{ type: 'collapse', key }`; `null` when the key has nothing to do (Up on
+the first row), and `undefined` for a key that isn't the tree's (Enter,
+Space, letters, keys with Ctrl, Meta or Alt, arrows with Shift). Disabled
+rows are skipped, and right to left Left and Right swap.
+
+```ts
+import { createTreeCollection, treeKeyAction } from '@uniaria/core/collections';
+import { createRovingFocus, isRtl } from '@uniaria/core/dom';
+
+const tree = ctx.memo(
+  () => [ctx.props.items()] as const,
+  (items) => createTreeCollection(items, accessors),
+);
+const expanded = ctx.state<ReadonlySet<string>>(new Set());
+const rows = ctx.memo(
+  () => [tree(), expanded.get()] as const,
+  (files, open) => files.visible(open),
+);
+const setExpanded = (key: string, isOpen: boolean) => {
+  const next = new Set(expanded.get());
+  if (isOpen) next.add(key);
+  else next.delete(key);
+  expanded.set(next);
+};
+
+const roving = createRovingFocus(ctx, {
+  collection: rows,
+  element: (key) => ctx.itemElement('item', key) as HTMLElement | null,
+  axis: () => 'vertical',
+  move(key, event) {
+    const action = treeKeyAction(tree(), key, event, {
+      rows: rows(),
+      isExpanded: (each) => expanded.get().has(each),
+      isRtl: isRtl(ctx.element('root') as Element | null),
+    });
+    if (action?.type === 'focus') return action.key;
+    if (action?.type === 'expand') {
+      for (const each of action.keys) setExpanded(each, true);
+    }
+    if (action?.type === 'collapse') setExpanded(action.key, false);
+    // Handled without moving, or not the tree's key.
+    return action === undefined ? undefined : key;
+  },
+});
+```
+
+Render the rows, give the root `role="tree"` and each row `role="treeitem"`
+with `aria-level`, `aria-posinset`, `aria-setsize` from its node and, on a
+branch, `aria-expanded`. Call `ctx.invalidateItems()` when `expanded`
+changes, since rows appear and disappear.
+
+### Checkboxes
+
+`treeCheckStates(tree, value, strategy)` gives each node's checkbox for a
+checked value: `'checked'`, `'unchecked'` or `'mixed'` (`aria-checked` and
+a checkbox's `isIndeterminate`). `toggleTreeChecked(tree, value, key,
+strategy)` returns the value after a node's checkbox is pressed: a branch
+checks every leaf under it, unless all it can change are checked already,
+then unchecks them. A disabled node, and everything under one, never
+changes.
+
+| `strategy`       | What the value holds                                                         |
+| ---------------- | ---------------------------------------------------------------------------- |
+| `leaf` (default) | The checked leaves. A branch is checked when every leaf under it is.         |
+| `trunk`          | The outermost fully checked nodes, so a checked folder stands for all of it. |
+| `branch`         | Every fully checked node, branches and leaves.                               |
+| `independent`    | Each node on its own: no cascade, never mixed.                               |
+
+The first three read a value alike: a branch in it stands for every leaf
+under it, so a value written for another strategy, or checked before a
+branch's children loaded, reads the same. A branch with no children counts
+as a leaf.
 
 ## Selection
 
