@@ -40,6 +40,7 @@ the items marked for a real device or screen reader stay open.
 | 13. Grid focus         | Built, as `move` for roving focus  | `collections/grid.ts`, `dom/spatial.ts`; their tests        |
 | 14. Panels             | Built on presence                  | `dom/panel.ts`, `panel.browser.test.ts`                     |
 | 15. Stick to bottom    | Built                              | `dom/stick-to-bottom.ts`, its browser tests                 |
+| 16. Drag               | Built; reordering math only        | `dom/drag.ts`, `collections/reorder.ts`; their tests        |
 
 Press is complete. Button's touch scenarios use real touch input, which only
 Chromium takes in the harness (DevTools `Input.dispatchTouchEvent`), so
@@ -146,6 +147,31 @@ within `threshold` with no notion of letting go; its chat announces new
 messages only while focus is in the prompt, which is left to the definition.
 Not built: anchoring through a virtualizer, whose rows aren't all in the
 DOM.
+
+Drag (issue #111) is React Aria's `useMove`, which Cube UI Kit's resizable
+panels and column resizers use, with UI SDK's `bindDrag` additions. From
+React Aria: the press's default is prevented (no text selection, no native
+drag), moves are measured from `clientX` and `clientY` (`movementX` is 0 in
+Safari and scaled on Android Chrome), touch keeps text unselectable until it
+lifts, and each arrow key is a drag of its own with a delta of ±1. From UI
+SDK: `threshold` before a pointer drag starts, `onDragStart` returning
+`false`, pointer capture, Escape canceling (with its default prevented
+rather than its propagation stopped), a mouse moving with no button down
+ending the drag, and the click after a drag of 3 px or more prevented, only
+in the release's task. Where it differs from React Aria: `offsetX` and
+`offsetY` since the press come with each report, so a size is its start
+value plus the offset with no rounding adding up; `pointercancel`, Escape,
+disabling and stopping end the drag with `isCanceled`, so the definition puts
+back what it moved; a new press of the same kind ends a drag whose release
+the page missed; and the part gets `touch-action: none` inline, yielding to
+the consumer's, where React Aria leaves it to the consumer. Arrows are
+physical, as in both. Reordering is its DOM-free math only
+(`moveKeys`, `dropIndex`, `gridDropIndex`, UI SDK's `movedTo`, `dropIndex`
+and `gridDropIndex`). Not built, for the owner: `createReorder` (it needs a
+`drag` change reason, a change to the change-details contract, and a choice
+between a Space grab, as UI SDK and the APG's listbox example do, and
+Alt+Arrow moves), and React Aria's native drag and drop, which UI Kit's
+ListBox reordering uses.
 
 Hide outside (`hideOutside`, `keepVisible`), still to build: shadow DOM
 (§9.20). Containment and the observer stop at shadow boundaries, so a target

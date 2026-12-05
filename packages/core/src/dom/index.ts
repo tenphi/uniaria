@@ -86,6 +86,8 @@ export { createRepeatPress } from './repeat-press';
 export type { RepeatPress, RepeatPressOptions } from './repeat-press';
 export { createStickToBottom } from './stick-to-bottom';
 export type { StickToBottom, StickToBottomOptions } from './stick-to-bottom';
+export { createDrag } from './drag';
+export type { Drag, DragDetail, DragOptions } from './drag';
 export { createFocusRecovery } from './focus-recovery';
 export type {
   FocusRecovery,

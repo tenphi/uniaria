@@ -330,6 +330,42 @@ to the side. `arrowSpatialDirection(key)` turns an arrow key into a
 direction. [`spatialMove`](./dom.md#grids-and-places-on-screen) wraps both
 for roving focus, measuring the items on screen.
 
+## Reordering
+
+```ts
+moveKeys(order, keys, index): readonly Key[]
+dropIndex(middles: number[], position: number, { isReversed? }): number
+gridDropIndex(rects: ReorderRect[], point: { x, y }, { isReversed? }): number
+```
+
+The math for moving items to a new place, with a drag or a key, apart from
+the DOM. [`createDrag`](./dom.md#createdrag) follows the pointer; these
+work out where the items go.
+
+An index counts the items that stay, not the ones moving, so the same index
+means the same place whichever items are dragged.
+
+- `moveKeys(order, keys, index)` is the order with `keys` moved, as one
+  block in the order they have, to `index` among the others (clamped). It
+  returns the same array when they are there already, so a store compares
+  it by identity.
+- `dropIndex(middles, position)` is where a dragged item goes in a row or a
+  column: after every other item whose middle the pointer has passed.
+  `middles` are those items' centers along the axis, in order. Pass
+  `isReversed` for a row read right to left.
+- `gridDropIndex(rects, point)` is the same for a grid that wraps in rows:
+  after every item on a row above the pointer, and each item on its row
+  whose middle it has passed. `rects` are the other items' boxes (a
+  `DOMRect` fits).
+
+```ts
+// In onDrag: where the dragged card goes among the others.
+const others = order.filter((key) => key !== dragged);
+const rects = others.map((key) => cardOf(key).getBoundingClientRect());
+const index = gridDropIndex(rects, { x: detail.x, y: detail.y });
+const next = moveKeys(order, [dragged], index);
+```
+
 ## Typeahead
 
 Typing moves focus to the first item whose text starts with what was typed,

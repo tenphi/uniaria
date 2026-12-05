@@ -298,6 +298,94 @@ const next = arrow('next');
 // on: mergeHandlers(api.next.handlers, api.repeat.handlers)
 ```
 
+### createDrag
+
+```ts
+createDrag(ctx, options: DragOptions): Drag
+```
+
+A part that follows the pointer pressing it until it lifts, and moves a step
+for each arrow key: a splitter, a column resizer, a slider's thumb, an item
+dragged to a new place. After React Aria's `useMove`.
+
+| Option                    | Description                                                                           |
+| ------------------------- | ------------------------------------------------------------------------------------- |
+| `part`                    | The part that is dragged.                                                             |
+| `isDisabled?()`           | No drag starts, and one in progress is canceled.                                      |
+| `threshold?`              | Pixels the pointer moves, along either axis, before the drag starts; 0.               |
+| `shouldCancelOnEscape?()` | Escape cancels a pointer drag; `false`.                                               |
+| `allowsKeyboard?()`       | The arrow keys move one step each; `true`.                                            |
+| `onDragStart?(detail)`    | The drag starts. Returning `false` lets the press go, for a drag that can't start.    |
+| `onDrag?(detail)`         | The part moved.                                                                       |
+| `onDragEnd?(detail)`      | The drag ended; `detail.isCanceled` when it didn't finish, so you put back the value. |
+
+Each `detail` has the `type` (`dragstart`, `drag` or `dragend`), the
+`pointerType` (`mouse`, `touch`, `pen` or `keyboard`), the `target` part,
+`deltaX` and `deltaY` since the last report, `offsetX` and `offsetY` since
+the press, the pointer's `x` and `y` in client coordinates (the part's
+center for a key), `isCanceled`, the modifier keys, and the `event`
+behind it, to pass to `changeOf()`. It returns
+`isDragging()`, `handlers` to merge into the part's props
+(`mergeHandlers()`), and `cancel()`.
+
+- **Pointer.** The main mouse button, or one touch or pen, starts it. The
+  press's default is prevented, so the browser neither selects text nor
+  starts its own drag; focus still moves to the part when it can take focus.
+  The part captures the pointer, at the press or once `threshold` is
+  passed, so the drag goes on outside the part and the window.
+- **The click after.** A drag that moved 3 pixels or more prevents the
+  click its release causes, so it never follows a link or toggles what it
+  ends on. A press that barely moves clicks as usual.
+- **Keys.** Each arrow is a drag of its own: `dragstart`, one `drag` with a
+  delta of 1 or -1 along its axis, and `dragend`. Scale it to your step;
+  Shift for a bigger step is yours to read from the detail. Arrows are
+  physical: Left is -1 in either reading direction.
+- **Measure from the start.** Keep the value the drag started from and add
+  `offsetX` or `offsetY` to it, rather than adding each delta, so rounding
+  doesn't add up and a drag past a bound comes back where the pointer is.
+- **Canceled.** Escape (with `shouldCancelOnEscape`), `pointercancel`,
+  `cancel()`, disabling the part and stopping the instance end a drag with
+  `isCanceled`. A mouse moving with no button down ends it as finished.
+- **Touch.** The part gets `touch-action: none` inline, unless it has an
+  inline value of its own, so a touch drags instead of scrolling the page.
+
+```ts
+// A splitter between two panes, as a WAI-ARIA window splitter. `size` is a
+// bindable in the props schema.
+setup(ctx) {
+  const { size } = ctx.props;
+  let start = 0;
+  const resize = (value: number, event: Event) =>
+    size.set(Math.min(600, Math.max(100, value)), changeOf('input', event));
+  const drag = createDrag(ctx, {
+    part: 'separator',
+    shouldCancelOnEscape: () => true,
+    onDragStart: () => {
+      start = size.get();
+    },
+    onDrag: (detail) =>
+      resize(
+        detail.pointerType === 'keyboard'
+          ? size.get() + detail.deltaX * (detail.shiftKey ? 50 : 10)
+          : start + detail.offsetX,
+        detail.event,
+      ),
+    onDragEnd: (detail) => {
+      if (detail.isCanceled) resize(start, detail.event);
+    },
+  });
+  return { drag };
+},
+// In connect(), on the separator:
+// attrs: { role: 'separator', 'aria-orientation': 'vertical', tabindex: '0',
+//   'aria-valuenow': String(props.size.get()), 'aria-valuemin': '100',
+//   'aria-valuemax': '600' },
+// on: api.drag.handlers
+```
+
+To reorder items with a drag, the [reordering math](./collections.md#reordering)
+gives the place a dragged item goes to and the new order.
+
 ### createHover
 
 ```ts

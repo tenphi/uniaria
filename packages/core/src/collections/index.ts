@@ -18,6 +18,8 @@ export { gridMove } from './grid';
 export type { GridKeyInput, GridLayout, GridMoveOptions } from './grid';
 export { arrowSpatialDirection, nearestInDirection } from './spatial';
 export type { SpatialDirection, SpatialRect } from './spatial';
+export { dropIndex, gridDropIndex, moveKeys } from './reorder';
+export type { ReorderRect } from './reorder';
 export { createSelection } from './selection';
 export type { Selection, SelectionOptions } from './selection';
 export { createListCollection } from './list';

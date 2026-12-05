@@ -1,0 +1,436 @@
+/*
+ * Portions adapted from React Spectrum (useMove.ts):
+ * Copyright 2020 Adobe. All rights reserved.
+ * Portions adapted from UI SDK (packages/core/src/foundation/drag-and-drop/pointer.ts):
+ * Copyright 2026 Vercel, Inc.
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not
+ * use this file except in compliance with the License. You may obtain a copy
+ * of the License at http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ * WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+ * License for the specific language governing permissions and limitations
+ * under the License.
+ */
+
+/**
+ * Drag (issue #111): a part follows the pointer that pressed it until it
+ * lifts, and the arrow keys move it a step at a time, for a splitter, a
+ * column resizer, a slider's thumb or an item dragged to a new place. React
+ * Aria's `useMove`, which Cube UI Kit's resizable panels and column resizers
+ * are built on, with UI SDK's `bindDrag` additions.
+ *
+ * - **Pointer.** The main button of a mouse, or a primary touch or pen,
+ *   starts it. The press's default is prevented, as in React Aria, so the
+ *   browser neither selects text nor starts its own drag; focus still moves
+ *   to the part when it can take focus, as a press would. A touch keeps
+ *   text unselectable until it lifts. One drag at a time: a new press of
+ *   the same kind ends one whose release the page missed.
+ * - **Threshold.** With `threshold`, the pointer moves that far along either
+ *   axis before the drag starts, so a press that barely moves stays a click
+ *   (UI SDK). `onDragStart` returning `false` lets the press go.
+ * - **Capture.** The part captures the pointer once the drag starts, and
+ *   the document is listened to as well, so the drag goes on outside the
+ *   part and the window. A mouse moving with no button down ends it (a
+ *   release the page missed); `pointercancel` cancels it.
+ * - **The click after.** A drag that moved 3 px or more from the press
+ *   prevents the click its release causes, so a drag never follows a link
+ *   or toggles what it ends on (UI SDK).
+ * - **Escape.** With `shouldCancelOnEscape()`, Escape cancels a pointer drag
+ *   and its default is prevented, so a layer around skips it (UI SDK, which
+ *   also stops it; UniAria never stops propagation).
+ * - **Keys.** Each arrow is a drag of its own, one step along its axis
+ *   (`deltaX` or `deltaY` of ±1), as in React Aria; the definition scales
+ *   it. Arrows are physical: Left is -1 in either reading direction.
+ * - **Moves** are measured from `clientX` and `clientY`, as React Aria
+ *   does: `movementX` is 0 in Safari and scaled on Android Chrome.
+ *
+ * Parts get `touch-action: none` inline, unless they have an inline value
+ * of their own, so a touch drags instead of scrolling. Merge `handlers` into
+ * the part's props with `mergeHandlers()`.
+ */
+
+import { isComposing } from './events';
+import { isFocusable } from './focusable';
+import type { PointerType } from './press';
+import { disableTextSelection, restoreTextSelection } from './text-selection';
+import type { DomPartProps, InteractionContext } from './types';
+import { partEffect, partElement } from './types';
+
+export interface DragDetail {
+  readonly type: 'dragstart' | 'drag' | 'dragend';
+  /** `keyboard` for an arrow key. */
+  readonly pointerType: Exclude<PointerType, 'virtual'>;
+  /** The part. */
+  readonly target: Element;
+  /** Movement since the last report, in CSS pixels; ±1 for a key. */
+  readonly deltaX: number;
+  readonly deltaY: number;
+  /**
+   * Movement since the press, so a slow drag doesn't add up rounding: a
+   * size is its value at the start plus the offset.
+   */
+  readonly offsetX: number;
+  readonly offsetY: number;
+  /** Where the pointer is, in client coordinates; the part's center for a key. */
+  readonly x: number;
+  readonly y: number;
+  /** On `dragend`: Escape, `pointercancel`, `cancel()` or a stop ended it. */
+  readonly isCanceled: boolean;
+  /**
+   * The event behind the report, for `changeOf()`: the last pointer event,
+   * or the key's `keydown`.
+   */
+  readonly event: PointerEvent | KeyboardEvent;
+  readonly shiftKey: boolean;
+  readonly ctrlKey: boolean;
+  readonly metaKey: boolean;
+  readonly altKey: boolean;
+}
+
+export interface DragOptions {
+  /** The part that is dragged: a handle, a thumb, an item. */
+  readonly part: string;
+  isDisabled?(): boolean;
+  /** CSS pixels the pointer moves, along either axis, before the drag starts; 0. */
+  readonly threshold?: number;
+  /** Escape cancels a pointer drag. */
+  shouldCancelOnEscape?(): boolean;
+  /** The arrow keys move one step each; `true`. */
+  allowsKeyboard?(): boolean;
+  /** The drag starts; `false` lets the press go, like a drag that can't start. */
+  onDragStart?(detail: DragDetail): boolean | void;
+  onDrag?(detail: DragDetail): void;
+  /** The drag ends, `isCanceled` when it didn't finish. */
+  onDragEnd?(detail: DragDetail): void;
+}
+
+export interface Drag {
+  /** A pointer drag is in progress. */
+  isDragging(): boolean;
+  /** `pointerdown` and `keydown`, for the part's props (`mergeHandlers()`). */
+  readonly handlers: NonNullable<DomPartProps['on']>;
+  /** Ends the drag in progress as canceled. */
+  cancel(): void;
+}
+
+/** How far a press moves before its release is no click (UI SDK). */
+const CLICK_DISTANCE = 3;
+const TOUCH_ACTION = 'none';
+
+const ARROWS: Record<string, readonly [number, number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
+
+interface Running {
+  readonly down: PointerEvent;
+  readonly element: HTMLElement;
+  readonly pointerType: Exclude<PointerType, 'virtual' | 'keyboard'>;
+  hasStarted: boolean;
+  hasMovedFar: boolean;
+  lastX: number;
+  lastY: number;
+  last: PointerEvent;
+  stop(): void;
+}
+
+export function createDrag(
+  ctx: InteractionContext,
+  options: DragOptions,
+): Drag {
+  const isDragging = ctx.state(false);
+  let running: Running | null = null;
+
+  const isDisabled = () => options.isDisabled?.() ?? false;
+
+  const detail = (
+    type: DragDetail['type'],
+    pointerType: DragDetail['pointerType'],
+    target: Element,
+    event: PointerEvent | KeyboardEvent,
+    moves: {
+      deltaX: number;
+      deltaY: number;
+      offsetX: number;
+      offsetY: number;
+      x: number;
+      y: number;
+    },
+    isCanceled = false,
+  ): DragDetail => ({
+    type,
+    pointerType,
+    target,
+    ...moves,
+    isCanceled,
+    event,
+    shiftKey: event.shiftKey,
+    ctrlKey: event.ctrlKey,
+    metaKey: event.metaKey,
+    altKey: event.altKey,
+  });
+
+  const pointerDetail = (
+    type: DragDetail['type'],
+    drag: Running,
+    event: PointerEvent,
+    isCanceled = false,
+  ) =>
+    detail(
+      type,
+      drag.pointerType,
+      drag.element,
+      event,
+      {
+        deltaX: event.clientX - drag.lastX,
+        deltaY: event.clientY - drag.lastY,
+        offsetX: event.clientX - drag.down.clientX,
+        offsetY: event.clientY - drag.down.clientY,
+        x: event.clientX,
+        y: event.clientY,
+      },
+      isCanceled,
+    );
+
+  /** Ends the drag; `event` is the last pointer event. */
+  const end = (drag: Running, event: PointerEvent, isCanceled: boolean) => {
+    if (running !== drag) return;
+    running = null;
+    drag.stop();
+    ctx.batch(() => {
+      isDragging.set(false);
+      if (!drag.hasStarted) return;
+      options.onDragEnd?.({
+        ...pointerDetail('dragend', drag, event, isCanceled),
+        deltaX: 0,
+        deltaY: 0,
+      });
+    });
+  };
+
+  const onPointerDown = (event: PointerEvent) => {
+    // Not `currentTarget`: a custom element's listeners sit on its root.
+    const element = partElement(ctx, options.part);
+    if (!element || isDisabled() || event.button !== 0) return;
+    // A second finger or pen; a mouse is always primary.
+    if (!event.isPrimary && event.pointerType !== 'mouse') return;
+    if (running) {
+      // The press that started it, bubbling to a part around.
+      if (running.down === event) return;
+      // A press of the same kind means the drag missed its release.
+      if (running.down.pointerType !== event.pointerType) return;
+      end(running, running.last, true);
+    }
+    // No text selection and no native drag, as in React Aria; focus moves
+    // as a press's would.
+    event.preventDefault();
+    if (
+      element.ownerDocument.activeElement !== element &&
+      isFocusable(element)
+    ) {
+      element.focus({ preventScroll: true });
+    }
+    const doc = element.ownerDocument;
+    const pointerType =
+      event.pointerType === 'touch' || event.pointerType === 'pen'
+        ? event.pointerType
+        : 'mouse';
+    const threshold = options.threshold ?? 0;
+
+    const capture = () => {
+      try {
+        element.setPointerCapture(event.pointerId);
+      } catch {
+        // A synthetic press has no active pointer to capture.
+      }
+    };
+
+    const onMove = (move: PointerEvent) => {
+      if (move.pointerId !== event.pointerId || running !== drag) return;
+      if (move.pointerType === 'mouse' && move.buttons === 0) {
+        return end(drag, move, false);
+      }
+      drag.last = move;
+      const offsetX = move.clientX - event.clientX;
+      const offsetY = move.clientY - event.clientY;
+      if (
+        Math.abs(offsetX) >= CLICK_DISTANCE ||
+        Math.abs(offsetY) >= CLICK_DISTANCE
+      ) {
+        drag.hasMovedFar = true;
+      }
+      if (!drag.hasStarted) {
+        if (Math.abs(offsetX) < threshold && Math.abs(offsetY) < threshold) {
+          return;
+        }
+        if (offsetX === 0 && offsetY === 0) return;
+        drag.hasStarted = true;
+        const isStarted = ctx.batch(() => {
+          const start = {
+            ...pointerDetail('dragstart', drag, move),
+            deltaX: 0,
+            deltaY: 0,
+          };
+          if (options.onDragStart?.(start) === false) return false;
+          isDragging.set(true);
+          return true;
+        });
+        if (!isStarted) {
+          drag.hasStarted = false;
+          running = null;
+          drag.stop();
+          return;
+        }
+        capture();
+      }
+      if (move.clientX === drag.lastX && move.clientY === drag.lastY) return;
+      ctx.batch(() => options.onDrag?.(pointerDetail('drag', drag, move)));
+      drag.lastX = move.clientX;
+      drag.lastY = move.clientY;
+    };
+    const onUp = (up: PointerEvent) => {
+      if (up.pointerId !== event.pointerId) return;
+      if (drag.hasMovedFar) preventNextClick(doc);
+      end(drag, up, false);
+    };
+    const onCancel = (cancel: PointerEvent) => {
+      if (cancel.pointerId === event.pointerId) end(drag, cancel, true);
+    };
+    const onKeyDown = (key: KeyboardEvent) => {
+      if (key.key !== 'Escape' || !drag.hasStarted) return;
+      if (!(options.shouldCancelOnEscape?.() ?? false)) return;
+      key.preventDefault();
+      end(drag, drag.last, true);
+    };
+
+    const listeners = [
+      ['pointermove', onMove],
+      ['pointerup', onUp],
+      ['pointercancel', onCancel],
+    ] as const;
+    for (const [type, listener] of listeners) {
+      doc.addEventListener(type, listener);
+    }
+    doc.addEventListener('keydown', onKeyDown, true);
+    if (pointerType === 'touch') disableTextSelection(element);
+
+    const drag: Running = {
+      down: event,
+      element,
+      pointerType,
+      hasStarted: false,
+      hasMovedFar: false,
+      lastX: event.clientX,
+      lastY: event.clientY,
+      last: event,
+      stop() {
+        for (const [type, listener] of listeners) {
+          doc.removeEventListener(type, listener);
+        }
+        doc.removeEventListener('keydown', onKeyDown, true);
+        if (element.hasPointerCapture?.(event.pointerId)) {
+          element.releasePointerCapture(event.pointerId);
+        }
+        if (pointerType === 'touch') restoreTextSelection(element);
+      },
+    };
+    running = drag;
+    // Without a threshold the press is the drag's start, and capturing at
+    // once keeps every move; with one, the capture waits, so a press that
+    // lifts first clicks what it pressed.
+    if (threshold === 0) capture();
+  };
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    const step = ARROWS[event.key];
+    if (!step || event.defaultPrevented || isComposing(event)) return;
+    if (isDisabled() || running || !(options.allowsKeyboard?.() ?? true)) {
+      return;
+    }
+    const element = partElement(ctx, options.part);
+    if (!element) return;
+    event.preventDefault();
+    const box = element.getBoundingClientRect();
+    const [deltaX, deltaY] = step;
+    const moves = {
+      deltaX,
+      deltaY,
+      offsetX: deltaX,
+      offsetY: deltaY,
+      x: box.left + box.width / 2,
+      y: box.top + box.height / 2,
+    };
+    ctx.batch(() => {
+      const start = detail('dragstart', 'keyboard', element, event, {
+        ...moves,
+        deltaX: 0,
+        deltaY: 0,
+        offsetX: 0,
+        offsetY: 0,
+      });
+      if (options.onDragStart?.(start) === false) return;
+      options.onDrag?.(detail('drag', 'keyboard', element, event, moves));
+      options.onDragEnd?.(
+        detail('dragend', 'keyboard', element, event, {
+          ...moves,
+          deltaX: 0,
+          deltaY: 0,
+        }),
+      );
+    });
+  };
+
+  const cancel = () => {
+    if (running) end(running, running.last, true);
+  };
+
+  ctx.watch(isDisabled, (disabled) => {
+    if (disabled) cancel();
+  });
+  // Stopping mid-drag ends it as canceled, so the definition puts back what
+  // it moved.
+  ctx.effect(() => cancel);
+
+  partEffect(ctx, options.part, (element) => {
+    const hasOwnTouchAction = element.style.touchAction !== '';
+    if (!hasOwnTouchAction) element.style.touchAction = TOUCH_ACTION;
+    return () => {
+      if (!hasOwnTouchAction && element.style.touchAction === TOUCH_ACTION) {
+        element.style.removeProperty('touch-action');
+      }
+    };
+  });
+
+  return {
+    isDragging: () => isDragging.get(),
+    handlers: {
+      pointerdown: onPointerDown,
+      keydown: onKeyDown,
+    },
+    cancel,
+  };
+}
+
+/**
+ * Prevents the click a drag's release causes, in the release's task, so a
+ * later click goes through. Only its default: UniAria never stops
+ * propagation, so listeners still hear it.
+ */
+function preventNextClick(doc: Document): void {
+  const view = doc.defaultView;
+  const prevent = (event: Event) => {
+    event.preventDefault();
+    forget();
+  };
+  const forget = () => {
+    doc.removeEventListener('click', prevent, true);
+    doc.removeEventListener('auxclick', prevent, true);
+  };
+  doc.addEventListener('click', prevent, true);
+  doc.addEventListener('auxclick', prevent, true);
+  view?.setTimeout(forget);
+}
