@@ -12,6 +12,9 @@ description: '@uniaria/core/dom: interactions, focus, layers, positioning and se
   dismissal](#layers-and-dismissal), [presence](#presence),
   [positioning](#positioning), the [live announcer](#live-announcer) and the
   [part helpers](#parts-and-effects) that tie them to a definition.
+- Helpers for your own code, such as [keyboard shortcuts](#keyboard-shortcuts)
+  and what a phone's keyboard leaves of the screen
+  ([mobile screens](#mobile-screens)).
 - The [pieces both adapters share](#for-adapter-authors): the binder that
   writes part props to elements, part discovery and owner lookup.
 
@@ -1507,6 +1510,116 @@ after the page loads, as in an app that switches language without
 reloading. To match text as Autocomplete does, pass the locale to
 `searchCollator()` from `@uniaria/core/collections`
 ([Text matching](./collections.md#text-matching)).
+
+## Mobile screens
+
+Phones' browsers shrink only the visual viewport when the on-screen keyboard
+opens, so a bar fixed to the bottom of the page, or a centered panel, ends
+up under the keyboard. These helpers measure what the screen leaves for
+the page, so your CSS can place things by it.
+
+```ts
+import {
+  avoidKeyboard,
+  inputHints,
+  isSmallTouchScreen,
+  trackViewport,
+} from '@uniaria/core/dom';
+```
+
+### trackViewport
+
+```ts
+trackViewport(element: HTMLElement, { onChange?(viewport) }?): () => void
+```
+
+Writes the viewport on `element` as CSS variables, in pixels, until the
+returned cleanup runs, which removes them:
+
+| Written on the element     | What it holds                                                                                                                         |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `--keyboard-inset`         | How much of the page's bottom the keyboard covers. Less while iOS scrolls the page to keep a field in view; 0 where the page resizes. |
+| `--visual-viewport-width`  | The width on screen, without a classic scrollbar.                                                                                     |
+| `--visual-viewport-height` | The height on screen, above the keyboard.                                                                                             |
+| `--visual-viewport-top`    | How far the screen is scrolled down the page, as iOS does to keep a field in view.                                                    |
+| `data-keyboard`            | Present while the keyboard is open.                                                                                                   |
+
+```css
+.sheet {
+  position: fixed;
+  bottom: var(--keyboard-inset, 0px);
+  max-height: calc(var(--visual-viewport-height, 100dvh) - 2rem);
+}
+```
+
+`onChange` hears every change, and once at the start, with a
+`ViewportState`: `keyboardHeight` (0 without a keyboard), `keyboardInset`,
+`width`, `height`, `offsetTop`, `offsetLeft`, the pinch-zoom `scale`, and
+`safeArea`, the insets around a notch or a home indicator (all 0 unless the
+page's viewport meta sets `viewport-fit=cover`).
+
+- **The keyboard** is how much less of the screen the page gets while a
+  field has focus than before it. Pinch-zoom doesn't count, and focus moving
+  from one field to the next keeps the keyboard open.
+- **As focus leaves the fields**, the inset drops to 0 at once, as the
+  keyboard starts to close, rather than when iOS reports it closed.
+- Every helper on the page shares one set of listeners per window.
+- A page that asks the browser to lay the keyboard over it
+  (`interactive-widget=overlays-content` on Android) changes no viewport, so
+  the keyboard can't be measured there.
+
+### avoidKeyboard
+
+```ts
+avoidKeyboard(element: HTMLElement): () => void
+```
+
+Keeps an element above the keyboard, like a chat composer or a toolbar at
+the bottom of the screen: while the keyboard is open, it lifts the element
+by as much of it as the keyboard covers, through its `translate`, and sets
+`data-keyboard` on it. The element's own translate stays, percentages too,
+so a toolbar centered with `translate: -50%` stays centered. An element
+below the page stays put, and scrolling the page or a container around it
+measures it again. The cleanup puts the element's own `translate` back.
+
+### isSmallTouchScreen
+
+`isSmallTouchScreen(view?)` says whether the screen is a phone's: at most
+640px wide, with a coarse pointer. Where a popup could show as a bottom
+sheet, this is when it should. It answers `false` without a window, as on a
+server, so read it once the page runs.
+
+### inputHints
+
+```ts
+inputHints(kind: InputHintKind, { enter? }?): InputHints
+```
+
+The attributes that suit a kind of field: which keys a phone shows, what
+its Return key says, what autofill offers, and whether to add capitals,
+corrections and spelling marks. Spread them on an `<input>` or a
+`<textarea>`; your own attributes after them win. `enter` replaces what the
+Return key says, like `'next'` for a field with more after it.
+
+```tsx
+<input {...ui.parts.input} {...inputHints('email', { enter: 'next' })} />
+```
+
+The names are spelled as React spells them (`inputMode`, `autoComplete`).
+HTML reads attribute names in any case, and Vue sets them as attributes,
+so they work as they are in every framework.
+
+| Kind                                           | Sets                                                                                   |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `search`                                       | Search keys and a Search key, no autofill, no capitals, corrections or spelling marks. |
+| `email`, `url`                                 | Email or URL keys, their autofill, no capitals, corrections or spelling marks.         |
+| `tel`                                          | Phone keys and phone autofill.                                                         |
+| `one-time-code`                                | Number keys and the one-time code a message brings, nothing changed as typed.          |
+| `numeric`, `decimal`                           | Number keys, with a decimal separator for `decimal`, no autofill.                      |
+| `name`                                         | Name autofill and a capital for each word, no corrections or spelling marks.           |
+| `username`, `current-password`, `new-password` | Their autofill, nothing changed as typed.                                              |
+| `postal-code`                                  | Postal code autofill and capitals, no corrections or spelling marks.                   |
+| `message`                                      | A Send key, no autofill, capitals at sentences, corrections and spelling marks.        |
 
 ## Platform and support checks
 

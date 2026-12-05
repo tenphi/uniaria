@@ -162,6 +162,15 @@ export {
   supportsPopover,
 } from './support';
 export { isTruncated } from './truncation';
+export { avoidKeyboard, isSmallTouchScreen, trackViewport } from './viewport';
+export type { TrackViewportOptions, ViewportState } from './viewport';
+export { inputHints } from './input-hints';
+export type {
+  EnterKeyHint,
+  InputHintKind,
+  InputHintOptions,
+  InputHints,
+} from './input-hints';
 export { elementEffect, mergeHandlers, partEffect, partElement } from './types';
 export type { DomHandlers, DomPartProps, InteractionContext } from './types';
 export type {

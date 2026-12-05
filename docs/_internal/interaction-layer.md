@@ -44,6 +44,7 @@ the items marked for a real device or screen reader stay open.
 | 17. Inline edit        | Built                              | `dom/inline-edit.ts`, its browser tests                          |
 | 18. Lasso              | Built                              | `dom/lasso.ts`, `dom/cell-range.ts`, `collections/cell-range.ts` |
 | 19. Context menu       | Built; iOS unverified on a device  | `dom/context-menu.ts`, `dom/consumed-click.ts`, their tests      |
+| 20. Mobile viewport    | Built; unverified on a device      | `dom/viewport.ts`, `dom/input-hints.ts`, their tests             |
 
 Press is complete. Button's touch scenarios use real touch input, which only
 Chromium takes in the harness (DevTools `Input.dispatchTouchEvent`), so
@@ -314,6 +315,25 @@ Shift+F10, the Menu key or Control+Enter); an outer target doesn't call
 `stopPropagation` but leaves a prevented event alone; and the release after
 an iOS hold doesn't press. Long press inside `createItemPress` isn't built:
 the context menu covers its main use. The iOS hold needs a device check.
+
+Mobile viewport helpers (#125) are UI SDK's `bindViewport`,
+`bindAvoidKeyboard`, `matchesSheet` and `inputHints`, as `trackViewport`,
+`avoidKeyboard`, `isSmallTouchScreen` and `inputHints` in `dom/`. The
+keyboard is measured from the visual viewport against the page before a
+field took focus, on screen (scaled by the zoom), with one set of listeners
+per window under `Symbol.for('@uniaria/viewport/v1')`. Where it differs
+from UI SDK, after React Aria's `useViewportSize`: the inset drops to 0 as
+focus leaves the fields, since iOS reports the visual viewport only after
+the keyboard has closed, and stays 0 until the page shows it gone, a field
+takes focus or a second passes; the width leaves out a classic scrollbar
+(CSS WG issue 8099). React Aria ignores every resize while pinch-zoomed;
+UniAria keeps UI SDK's rule, which counts no inset on a zoomed page only
+while no keyboard is measured. The tests drive a stubbed `visualViewport`
+in Chromium, so iOS panning, Android resizing and safe areas need a device.
+Not built: Android's `interactive-widget=overlays-content`, where the
+keyboard changes no viewport (React Aria skips it too), and the
+VirtualKeyboard API, which isn't Baseline. Components don't use these
+helpers yet: Dialog and Popover keep their own placement.
 
 Hide outside (`hideOutside`, `keepVisible`), still to build: shadow DOM
 (§9.20). Containment and the observer stop at shadow boundaries, so a target
