@@ -84,6 +84,8 @@ export { changeOf, sourceOf } from './change';
 export { createItemPress, createPress, isVirtualClick } from './press';
 export { createRepeatPress } from './repeat-press';
 export type { RepeatPress, RepeatPressOptions } from './repeat-press';
+export { createStickToBottom } from './stick-to-bottom';
+export type { StickToBottom, StickToBottomOptions } from './stick-to-bottom';
 export { createFocusRecovery } from './focus-recovery';
 export type {
   FocusRecovery,
