@@ -50,8 +50,19 @@ function root(style = ''): HTMLElement {
 /** Real mouse input, from the commands `@uniaria/testing` registers. */
 const mouse = commands as unknown as {
   uniPointerDown(selector: string, button: 'left'): Promise<void>;
-  uniPointerMove(selector: string, where: 'center'): Promise<void>;
+  uniPointerMove(selector: string, where: 'center' | 'outside'): Promise<void>;
   uniPointerUp(button: 'left'): Promise<void>;
+};
+/** Keys and touch, from the same commands. */
+const input = commands as unknown as {
+  uniKeyDown(key: string): Promise<void>;
+  uniKeyUp(key: string): Promise<void>;
+  uniTouchSupported(): Promise<boolean>;
+  uniTouch(
+    phase: 'touchStart' | 'touchEnd',
+    selector?: string,
+    where?: 'center',
+  ): Promise<void>;
 };
 let isHeld = false;
 const pointer = {
@@ -219,6 +230,135 @@ describe('createPress on macOS', () => {
     expect(presses).toEqual([]);
     key(element, 'keyup', { key: 'Enter' });
     expect(presses).toEqual(['Enter']);
+  });
+});
+
+describe('createPress long press', () => {
+  const DELAY = 300;
+
+  /** Logs every press callback, with a long press after `DELAY`. */
+  const longPressing = defineBehavior({
+    name: 'long-pressing',
+    parts: ['root'],
+    props: {},
+    setup(ctx) {
+      const log: string[] = [];
+      const press = createPress(ctx, {
+        part: 'root',
+        isDisabled: () => false,
+        longPressDelay: DELAY,
+        onPressStart: (event) => log.push(`start ${event.pointerType}`),
+        onPressEnd: () => log.push('end'),
+        onPress: (event) => log.push(`press ${event.pointerType}`),
+        onLongPress: (event) => log.push(`long ${event.type}`),
+      });
+      return { ...press, log };
+    },
+    expose: ({ api }) => ({ isPressed: api.isPressed() }),
+    connect: ({ api }) => ({ root: { attrs: {}, on: api.handlers } }),
+  });
+
+  /** Listeners on the element, as React's are. */
+  function mount(html = '<div id="target" tabindex="0">Hold</div>') {
+    const host = root();
+    host.innerHTML = html;
+    const element = host.firstElementChild as HTMLElement;
+    const instance = createInstance(longPressing, {});
+    instance.attach('root', element);
+    instance.start();
+    const on = instance.connect().root.on as Handlers;
+    for (const type of Object.keys(on)) {
+      element.addEventListener(type, (event) => on[type]!(event));
+    }
+    return { element, instance, log: instance.api.log };
+  }
+
+  const wait = (ms: number) =>
+    new Promise((resolve) => setTimeout(resolve, ms));
+
+  it('ends a mouse press held past the delay without pressing', async () => {
+    const { element, instance, log } = mount();
+    await pointer.down(element);
+    await expect.poll(() => log).toContain('long longpress');
+    expect(instance.getState().isPressed).toBe(false);
+    await pointer.up();
+    await wait(50);
+    expect(log).toEqual(['start mouse', 'end', 'long longpress']);
+  });
+
+  it('presses as usual when released sooner', async () => {
+    const { element, log } = mount();
+    await pointer.click(element);
+    await expect.poll(() => log).toEqual(['start mouse', 'end', 'press mouse']);
+    await wait(DELAY + 100);
+    expect(log).toEqual(['start mouse', 'end', 'press mouse']);
+  });
+
+  it('prevents the click its release causes, and keeps the next one', async () => {
+    const { element, log } = mount(
+      '<a id="target" href="#long-pressed">Hold</a>',
+    );
+    const clicks: boolean[] = [];
+    const onClick = (event: MouseEvent) => {
+      clicks.push(event.defaultPrevented);
+      // Never navigate the test page.
+      event.preventDefault();
+    };
+    document.addEventListener('click', onClick);
+    try {
+      await pointer.down(element);
+      await expect.poll(() => log).toContain('long longpress');
+      await pointer.up();
+      expect(clicks).toEqual([true]);
+      await pointer.click(element);
+      await expect.poll(() => log.at(-1)).toBe('press mouse');
+      expect(clicks).toEqual([true, false]);
+    } finally {
+      document.removeEventListener('click', onClick);
+    }
+  });
+
+  it('starts the wait again when the pointer comes back', async () => {
+    const { element, log } = mount();
+    await pointer.down(element);
+    await wait(DELAY / 2);
+    await mouse.uniPointerMove('#target', 'outside');
+    await wait(DELAY / 2);
+    await pointer.move(element);
+    await wait(DELAY / 2);
+    expect(log).toEqual(['start mouse', 'end', 'start mouse']);
+    await expect.poll(() => log).toContain('long longpress');
+  });
+
+  it('never long presses from a key', async () => {
+    const { element, log } = mount();
+    element.focus();
+    await input.uniKeyDown('Enter');
+    await wait(DELAY + 100);
+    await input.uniKeyUp('Enter');
+    expect(log).toEqual(['start keyboard', 'end', 'press keyboard']);
+  });
+
+  it('opens no context menu while a touch is held, until just after', async () => {
+    if (!(await input.uniTouchSupported())) return;
+    const { log } = mount();
+    const element = document.querySelector<HTMLElement>('#target')!;
+    const menu = () => {
+      const event = new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+      });
+      element.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    await input.uniTouch('touchStart', '#target', 'center');
+    expect(menu()).toBe(true);
+    await expect.poll(() => log).toContain('long longpress');
+    expect(menu()).toBe(true);
+    await input.uniTouch('touchEnd');
+    await wait(200);
+    expect(menu()).toBe(false);
+    expect(log).toEqual(['start touch', 'end', 'long longpress']);
   });
 });
 

@@ -32,6 +32,7 @@ import {
   announce,
   changeOf,
   clearAnnouncer,
+  createRepeatPress,
   isAndroid,
   isComposing,
   isIOS,
@@ -68,11 +69,6 @@ const references = (...ids: (string | undefined)[]): string | undefined =>
 /** Elements inside the wrapper that keep their own press. */
 const CONTROLS =
   'a[href], button, input, select, textarea, label, [contenteditable], [tabindex]';
-
-/** A held button steps after this long, then every `REPEAT` ms. */
-const HOLD_DELAY = 400;
-const TOUCH_HOLD_DELAY = 600;
-const REPEAT = 60;
 
 /** VoiceOver reads a hyphen-minus next to a currency sign as nothing. */
 const MINUS = '−';
@@ -569,23 +565,16 @@ export const numberField = defineBehavior({
 
     // Press and hold (React Aria's `useSpinButton`): a step at once, then
     // after 400 ms one every 60 ms. A touch steps nothing at once, repeats
-    // after 600 ms, and steps once on release if it never repeated.
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let isHeld = false;
-    let didRepeat = false;
-    const release = () => {
-      clearTimeout(timer);
-      timer = undefined;
-      isHeld = false;
-    };
-    const repeat = (direction: Direction, delay: number, press: PressEvent) => {
-      timer = setTimeout(() => {
-        if (!stepBy(direction, stepSize(), press)) return release();
-        didRepeat = true;
-        repeat(direction, REPEAT, press);
-      }, delay);
-    };
-    ctx.effect(() => release);
+    // after 600 ms, and steps once on release if it never repeated. One
+    // repeat press serves both buttons, so pressing one stops the other.
+    const repeatPress = createRepeatPress(ctx, {
+      onStep: (event) =>
+        stepBy(
+          event.target === partElement(ctx, 'increment') ? 1 : -1,
+          stepSize(),
+          event,
+        ),
+    });
 
     // The input keeps focus, so a phone's keyboard stays open. Otherwise a
     // mouse press focuses the input, and a touch or screen-reader press the
@@ -606,31 +595,15 @@ export const numberField = defineBehavior({
           shouldPreventFocusOnPress: true,
           onPressStart: (event: PressEvent) => {
             focusOnPress(event);
-            release();
-            isHeld = true;
-            didRepeat = false;
-            if (event.pointerType === 'touch') {
-              return repeat(direction, TOUCH_HOLD_DELAY, event);
-            }
-            if (stepBy(direction, stepSize(), event)) {
-              repeat(direction, HOLD_DELAY, event);
-            }
+            repeatPress.onPressStart(event);
           },
-          onPressEnd: release,
-          onPress: (event: PressEvent) => {
-            if (event.pointerType === 'touch' && !didRepeat) {
-              stepBy(direction, stepSize(), event);
-            }
-          },
+          onPressEnd: repeatPress.onPressEnd,
+          onPress: repeatPress.onPress,
         }),
         { parts: { root: part, ...NO_ITEM_PARTS } },
       );
     const increment = stepper(1, 'increment');
     const decrement = stepper(-1, 'decrement');
-    // A long touch opens no context menu over a held button.
-    const onStepperContextMenu = (event: MouseEvent) => {
-      if (isHeld) event.preventDefault();
-    };
 
     // Hover, focus and typing on the input (Tooltip spec, Resolved
     // questions 2): a key closes the tooltip.
@@ -770,7 +743,8 @@ export const numberField = defineBehavior({
       platform: () => platform.get(),
       editing,
       focusInput,
-      onStepperContextMenu,
+      /** No context menu over a held button. */
+      stepperHandlers: repeatPress.handlers,
       handlers: {
         keydown: onKeyDown,
         paste: onPaste,
@@ -859,9 +833,7 @@ export const numberField = defineBehavior({
               : undefined,
           'aria-controls': control.attrs.id,
         },
-        on: mergeHandlers(root.on ?? {}, {
-          contextmenu: api.onStepperContextMenu,
-        }),
+        on: mergeHandlers(root.on ?? {}, api.stepperHandlers),
       };
     };
     const value = api.committed();

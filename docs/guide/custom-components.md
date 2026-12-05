@@ -804,6 +804,11 @@ The rest comes from the same building blocks:
 - **Hover and focus.** `createHover` and `createFocus` add `isHovered`,
   `isFocused` and `isFocusVisible`; merge their handlers with the press's.
   See [Interactions](../api/dom.md#interactions).
+- **Holding a press.** `onLongPress` on `createPress` acts on a press held
+  for half a second, without `press`, such as "hold to delete".
+  `createRepeatPress` repeats while held, as a stepper's buttons do. See
+  [createPress](../api/dom.md#createpress) and
+  [createRepeatPress](../api/dom.md#createrepeatpress).
 - **Reusing a component.** `ctx.use(button, props)` runs Button inside your
   definition, on its parts, as ToggleButton does. See
   [Build on the controls](#build-on-the-controls) and
