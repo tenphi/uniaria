@@ -75,6 +75,8 @@ export type {
 } from './position';
 export { UNI_HOST, observeParts, queryItemParts, queryParts } from './parts';
 export { isInView, watchLeavingView } from './in-view';
+export { createPanel } from './panel';
+export type { Panel, PanelOptions } from './panel';
 export { createPresence } from './presence';
 export type { Presence, PresenceOptions } from './presence';
 export { isRestoringFocus, restoreFocus } from './restore-focus';
@@ -103,7 +105,11 @@ export type {
   PressEvent,
   PressOptions,
 } from './press';
-export { supportsAnchorPositioning, supportsPopover } from './support';
+export {
+  supportsAnchorPositioning,
+  supportsHiddenUntilFound,
+  supportsPopover,
+} from './support';
 export { isTruncated } from './truncation';
 export { elementEffect, mergeHandlers, partEffect, partElement } from './types';
 export type { DomHandlers, DomPartProps, InteractionContext } from './types';

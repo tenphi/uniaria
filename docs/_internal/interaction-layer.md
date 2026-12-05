@@ -38,6 +38,7 @@ the items marked for a real device or screen reader stay open.
 | 11. Typeahead          | Built, wired by Listbox and Select | `collections/typeahead.ts`; Listbox and Select conformance  |
 | 12. Focus recovery     | Built, wired by roving focus       | `dom/focus-recovery.ts`; `roving-focus.browser.test.ts`     |
 | 13. Grid focus         | Built, as `move` for roving focus  | `collections/grid.ts`, `dom/spatial.ts`; their tests        |
+| 14. Panels             | Built on presence                  | `dom/panel.ts`, `panel.browser.test.ts`                     |
 
 Press is complete. Button's touch scenarios use real touch input, which only
 Chromium takes in the harness (DevTools `Input.dispatchTouchEvent`), so
@@ -105,6 +106,15 @@ keys, not `row:col` pairs, so a grid gets selection, recovery and
 virtualization from the collection like any list. Not built: bringing a
 virtualized row that isn't rendered into view before focusing it, which
 waits for a component that virtualizes a grid.
+
+Panels (issue #118) are `createPresence` plus UI SDK's `bindPanel` ideas:
+`hidden="until-found"` behind detection (`supportsHiddenUntilFound`, not
+Baseline: no Safari), `beforematch` calling the definition's `onReveal`,
+which reports the existing `browser` reason, the attribute put back when an
+opening is refused, and `--panel-height` and `--panel-width` measured while
+opening and closing (`interpolate-size` isn't Baseline). Not adopted by
+Tabs: its panels are `hidden` by its approved spec, so that waits for the
+owner.
 
 Hide outside (`hideOutside`, `keepVisible`), still to build: shadow DOM
 (§9.20). Containment and the observer stop at shadow boundaries, so a target

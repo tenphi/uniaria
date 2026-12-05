@@ -1,0 +1,173 @@
+/**
+ * A panel that opens and closes in place (issue #118): a disclosure's or an
+ * accordion's panel, a tree's group, an inactive tab's panel. It adds two
+ * things to `createPresence`, after UI SDK's `bindPanel`:
+ *
+ * - **Find in page.** With `isFindable()`, a closed panel is
+ *   `hidden="until-found"`, so find in page reaches its text and, on a
+ *   match, fires `beforematch`: `onReveal(event)` opens it. The feature
+ *   isn't Baseline (no Safari), so it is detected; without it the panel is
+ *   plain `hidden`. The browser removes `hidden` on a match even when the
+ *   opening is refused (a controlled value), so the attribute is put back.
+ *   A panel a match opens doesn't animate, since the browser scrolls to the
+ *   match at once. A match in a nested panel bubbles past this one, so only
+ *   the panel's own event opens it.
+ * - **Size variables.** `--panel-height` and `--panel-width` hold the
+ *   panel's measured size while it opens or closes, `auto` once open and
+ *   `0px` while closed, so CSS can animate the height (`interpolate-size`
+ *   isn't Baseline). Opening measures the content after the panel shows;
+ *   closing starts from the size it has now, so an interrupted opening
+ *   closes from where it is. The `auto` waits for the panel's animations.
+ * - **`aria-hidden`** from the moment it closes, through its exit, as React
+ *   Aria's `useDisclosure` does, so content that is still collapsing isn't
+ *   read.
+ *
+ * The definition spreads `panelProps()` into the panel part's props.
+ */
+
+import { createPresence, finiteAnimations } from './presence';
+import type { Presence } from './presence';
+import { supportsHiddenUntilFound } from './support';
+import type { DomPartProps, InteractionContext } from './types';
+import { partEffect, partElement } from './types';
+
+export interface PanelOptions {
+  /** The panel part. */
+  readonly part: string;
+  isOpen(): boolean;
+  /** A closed panel stays findable by find in page, where the browser can. */
+  isFindable?(): boolean;
+  /**
+   * Find in page matched text in the closed panel: open it, reporting
+   * `changeOf('browser', event)`.
+   */
+  onReveal?(event: Event): void;
+  /** Read as it closes: `true` hides it at once, with no exit phase. */
+  shouldSkipExit?(): boolean;
+}
+
+export interface Panel extends Presence {
+  /** The panel part's `hidden`, `aria-hidden` and size variables. */
+  panelProps(): DomPartProps;
+}
+
+interface Size {
+  readonly height: string;
+  readonly width: string;
+}
+
+const AUTO: Size = { height: 'auto', width: 'auto' };
+const ZERO: Size = { height: '0px', width: '0px' };
+
+export function createPanel(
+  ctx: InteractionContext,
+  options: PanelOptions,
+): Panel {
+  const presence = createPresence(ctx, options);
+  const size = ctx.state<Size>(options.isOpen() ? AUTO : ZERO);
+  // Known once the panel's element attaches, in its own window.
+  const canFind = ctx.state(false);
+  // Bumped by every change, so a stale measurement or wait does nothing.
+  let generation = 0;
+  let isRevealing = false;
+
+  const element = () => partElement(ctx, options.part);
+  const isFindable = () => (options.isFindable?.() ?? false) && canFind.get();
+  const hidden = () =>
+    presence.isShown() ? undefined : isFindable() ? 'until-found' : '';
+
+  /** Runs `then` once the panel's animations finish, a frame from now. */
+  const afterAnimations = (panel: HTMLElement, then: () => void) => {
+    const current = generation;
+    const view = panel.ownerDocument.defaultView;
+    if (!view) return then();
+    view.requestAnimationFrame(() => {
+      if (current !== generation) return;
+      const animations = finiteAnimations(panel);
+      void Promise.all(
+        animations.map((animation) =>
+          animation.finished.catch(() => undefined),
+        ),
+      ).then(() => {
+        if (current === generation) then();
+      });
+    });
+  };
+
+  ctx.watch(options.isOpen, (isOpen) => {
+    generation++;
+    const current = generation;
+    const panel = element();
+    if (isOpen) {
+      if (!panel || isRevealing) return size.set(AUTO);
+      // After the binder shows the panel at its closed size: reading the
+      // content's size lays that out, so a transition starts from it.
+      ctx.afterFlush(() => {
+        if (current !== generation) return;
+        size.set({
+          height: `${panel.scrollHeight}px`,
+          width: `${panel.scrollWidth}px`,
+        });
+        afterAnimations(panel, () => size.set(AUTO));
+      });
+      return;
+    }
+    if (!panel || options.shouldSkipExit?.()) return size.set(ZERO);
+    // From the size it has now, committed before it goes to zero, so the
+    // change animates from there.
+    const style = panel.ownerDocument.defaultView?.getComputedStyle(panel);
+    size.set({
+      height: style?.height ?? '0px',
+      width: style?.width ?? '0px',
+    });
+    ctx.afterFlush(() => {
+      if (current !== generation) return;
+      void panel.offsetHeight;
+      size.set(ZERO);
+    });
+  });
+
+  partEffect(ctx, options.part, (panel) => {
+    const view = panel.ownerDocument.defaultView;
+    canFind.set(view !== null && supportsHiddenUntilFound(view));
+    const onBeforeMatch = (event: Event) => {
+      if (event.target !== panel) return;
+      isRevealing = true;
+      try {
+        ctx.batch(() => options.onReveal?.(event));
+      } finally {
+        isRevealing = false;
+      }
+    };
+    // Find in page removes `hidden` even when the opening is refused, and
+    // a framework may render it as a boolean: put back what it should be.
+    const keepHidden = () => {
+      const value = hidden();
+      if (value === undefined || panel.getAttribute('hidden') === value) {
+        return;
+      }
+      panel.setAttribute('hidden', value);
+    };
+    const observer = view ? new view.MutationObserver(keepHidden) : null;
+    observer?.observe(panel, { attributes: true, attributeFilter: ['hidden'] });
+    panel.addEventListener('beforematch', onBeforeMatch);
+    return () => {
+      observer?.disconnect();
+      panel.removeEventListener('beforematch', onBeforeMatch);
+    };
+  });
+
+  return {
+    ...presence,
+    panelProps: () => {
+      const { height, width } = size.get();
+      return {
+        attrs: {
+          hidden: hidden(),
+          'aria-hidden': options.isOpen() ? undefined : 'true',
+        },
+        style: { '--panel-height': height, '--panel-width': width },
+      };
+    },
+  };
+}

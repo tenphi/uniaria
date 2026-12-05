@@ -624,6 +624,71 @@ isExiting() }`:
 Components turn these into `data-entering` and `data-exiting` style hooks;
 see each overlay's page.
 
+### createPanel
+
+```ts
+createPanel(ctx, options: PanelOptions): Panel
+```
+
+A panel that opens and closes in place, such as a disclosure's or an
+accordion's panel, or a tree's group. It is `createPresence` plus find in
+page and size variables. Spread `panelProps()` into the panel part's props:
+it holds `hidden`, `aria-hidden` and the size variables. `aria-hidden` is
+set from the moment the panel closes, so content still collapsing isn't
+read.
+
+| Option              | Description                                                                                |
+| ------------------- | ------------------------------------------------------------------------------------------ |
+| `part`              | The panel part.                                                                            |
+| `isOpen()`          | Whether the panel is open.                                                                 |
+| `isFindable?()`     | A closed panel stays findable by find in page, where the browser can.                      |
+| `onReveal?(event)`  | Find in page matched text in the closed panel: open it, with `changeOf('browser', event)`. |
+| `shouldSkipExit?()` | Read as it closes: `true` hides it at once.                                                |
+
+It returns `isShown()`, `isEntering()` and `isExiting()`, as
+`createPresence` does, and `panelProps()`.
+
+- **Find in page.** With `isFindable()`, a closed panel is
+  `hidden="until-found"`: the browser's find reaches its text, and a match
+  calls `onReveal`. Browsers without it (Safari, for now) get plain
+  `hidden`; `supportsHiddenUntilFound(view)` tells them apart. If the
+  opening is refused, as a controlled value may, `hidden` goes back. A
+  panel that a match opens doesn't animate, since the browser scrolls to
+  the match at once. Only a match in the panel itself opens it: one in a
+  panel nested inside bubbles past. `hidden="until-found"` hides the
+  content but keeps the panel's box, so put padding and borders on an
+  element inside it.
+- **Size variables.** `--panel-height` and `--panel-width` are `0px` while
+  closed, the measured size while opening or closing, and `auto` once open,
+  so CSS can animate the height:
+
+  ```css
+  [data-element='Panel'] {
+    height: var(--panel-height);
+    overflow: hidden;
+    transition: height 200ms;
+  }
+  ```
+
+  Opening measures the content once the panel shows. Closing starts from
+  the height the panel has now, so a panel closed while opening goes back
+  from where it is. The panel hides once its animations finish.
+
+```ts
+const panel = createPanel(ctx, {
+  part: 'panel',
+  isOpen: isExpanded.get,
+  isFindable: () => true,
+  onReveal: (event) => isExpanded.set(true, changeOf('browser', event)),
+});
+// In connect(), with the panel's own attributes:
+const props = api.panel.panelProps();
+const panelPart = {
+  ...props,
+  attrs: { ...props.attrs, id: ids.panel, 'data-state': state },
+};
+```
+
 ## Positioning
 
 ```ts
@@ -740,12 +805,14 @@ after the page loads. To match text as Autocomplete does, pass the locale to
 | `isMac(view)`, `isIOS(view)`, `isIPhone(view)`, `isAndroid(view)`, `isApple(view)` | Platform checks, from `navigator.platform` (and the user agent for Android). iPadOS counts as iOS. `isApple` is macOS or iOS, where Command takes Control's place in shortcuts.                                                                                        |
 | `supportsPopover(view)`                                                            | The Popover API.                                                                                                                                                                                                                                                       |
 | `supportsAnchorPositioning(view)`                                                  | CSS anchor positioning on a popover.                                                                                                                                                                                                                                   |
+| `supportsHiddenUntilFound(view)`                                                   | `hidden="until-found"`, which find in page can open. [`createPanel`](#createpanel) falls back to plain `hidden` without it.                                                                                                                                            |
 | `isComposing(event)`                                                               | An IME composition owns the key, including Safari's commit keydown after `compositionend`.                                                                                                                                                                             |
 | `isTruncated(element)`                                                             | The element cuts its text off: it clips what overflows it, and its content is wider than its box, measured to a fraction of a pixel, or it wraps and is taller by more than a pixel (a line clamp). Never an element that isn't rendered. An overflow tooltip asks it. |
 
 For tests, a window property under `Symbol.for('@uniaria/fallbacks/v1')`
 forces a fallback in a browser that has the feature:
-`{ popover: false }` or `{ anchorPositioning: false }`. Components read it
+`{ popover: false }`, `{ anchorPositioning: false }` or
+`{ hiddenUntilFound: false }`. Components read it
 when they start.
 
 ## For adapter authors
