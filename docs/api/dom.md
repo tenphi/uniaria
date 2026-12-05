@@ -804,6 +804,7 @@ parts: spread `itemProps(key)` into `connectItem()`.
 | `move(key, event)`           | Replaces the arrows, Home and End: the item a key moves focus to, such as the row below in a grid. `null` leaves the key alone. Keys whose modifiers the page keeps never reach it. A key the collection lacks yet waits for it to render (see below). |
 | `allowsTypeahead()`          | Typing moves focus to the next item whose text starts with what was typed, as in a list, a tree or a menu. Off by default: a toolbar has none.                                                                                                         |
 | `allowsPageKeys()`           | Page Up and Page Down move focus by the visible height of `root()` (its width on the horizontal axis), as in a list or a tree; to the first or last item when the root doesn't scroll. A `move` that leaves them alone gets them too.                  |
+| `hasItemControls()`          | Items hold controls of their own, such as a row's buttons: Left and Right move focus through them, Tab leaves past them (see below).                                                                                                                   |
 | `onMove(key, event, intent)` | After a key, typeahead included, moved focus: a tab list selects the tab there. `intent` is what the modifiers ask (see below).                                                                                                                        |
 | `fallback(lost)`             | Where focus goes when the focused item leaves, instead of the next or the previous item (see [createFocusRecovery](#createfocusrecovery)); `null` lets it fall, `undefined` keeps the rule.                                                            |
 
@@ -849,6 +850,40 @@ Back, Command with an arrow on a Mac, and Ctrl with an arrow there.
 from its window ([`navigationIntent`](./collections.md#modifiers) is the
 DOM-free rule). A `move` built on `gridMove` or `treeKeyAction` passes
 `isApple: isApple(window)`, so Alt moves focus alone on a Mac there too.
+
+#### Controls inside items
+
+A row of a file list can hold buttons of its own, such as Edit and Delete.
+With `hasItemControls()`, they follow React Aria's grid list:
+
+- **Left and Right** move focus through the focusable elements inside the
+  focused item, then on to the next item along the axis. Where nothing lies
+  that way, they go around inside the item: Right from its last button
+  comes back to the row, Left from the row goes to its last button. Right
+  to left, they swap.
+- **Tab and Shift+Tab** leave the composite instead of stopping at every
+  button. Focus jumps to its last or first tabbable element, and the
+  browser's own Tab goes on from there, so a focus scope around it still
+  sees the key.
+- **Focus coming in** from outside onto a button, by the keyboard (Shift+Tab
+  onto the last row's Delete), moves to the tab stop. A click keeps focus on
+  the button it pressed and makes its row the tab stop. Focus that comes
+  back to a button in the tab stop's row, as a menu gives it back when it
+  closes, stays there.
+- **A control keeps a key it takes:** one whose own handler prevents it
+  (a menu button that opens on Down), and native range and radio inputs,
+  whose arrows change their value. Up and Down from a button move to the
+  next row otherwise.
+
+```ts
+const roving = createRovingFocus(ctx, {
+  collection: files,
+  element: (key) => ctx.itemElement('row', key) as HTMLElement | null,
+  root: () => ctx.element('root') as Element | null,
+  axis: () => 'vertical',
+  hasItemControls: () => true,
+});
+```
 
 #### Items that render later
 

@@ -51,6 +51,19 @@
  *   take focus, so an empty list can still be reached, as React Aria's
  *   collections do. Focus landing on the root itself moves to the tab stop,
  *   and recovery falls back to the root when no item is left.
+ * - With `hasItemControls()`, items hold controls of their own (a row's
+ *   buttons, a cell's links), as in React Aria's grid list with its
+ *   `'arrow'` keyboard navigation and its grid cells. Left and Right move
+ *   focus through the focusable elements inside the item before moving on,
+ *   and around inside it where nothing lies that way. Tab and Shift+Tab
+ *   leave the composite instead of visiting them, as React Aria's
+ *   collections do: focus jumps to its last or first tabbable element
+ *   first, so the browser goes on from there. Focus coming in from outside
+ *   onto one of them, other than a pointer's (Shift+Tab onto the last
+ *   row's button), moves to the tab stop, unless it is inside the tab
+ *   stop's own item, such as a menu giving focus back to its button. A
+ *   control that takes a key itself keeps it: one that prevents it, and
+ *   native range and radio inputs, whose arrows change their value.
  *
  * The items are data (`collection()`), and a definition renders them as item
  * parts: spread `itemProps(key)` into its `connectItem()`.
@@ -69,10 +82,17 @@ import {
 } from '../collections';
 import { isComposing, navigationIntentOf } from './events';
 import { createFocusRecovery } from './focus-recovery';
+import {
+  firstFocusable,
+  focusableWalker,
+  isTabbable,
+  lastFocusable,
+} from './focusable';
 import { isRtl, localeOf } from './locale';
+import { modalityTrackerFor } from './modality';
 import type { LostFocus } from './focus-recovery';
 import type { DomPartProps, InteractionContext } from './types';
-import { mergeHandlers } from './types';
+import { elementEffect, mergeHandlers } from './types';
 import { isTextEntry } from './shortcuts';
 
 /** Whether `element` scrolls along the axis, as React Aria's `isScrollable`. */
@@ -83,6 +103,12 @@ function isScrolling(element: HTMLElement, isHorizontal: boolean): boolean {
   return isHorizontal
     ? element.scrollWidth > element.clientWidth
     : element.scrollHeight > element.clientHeight;
+}
+
+/** A native input whose arrow keys change its value: it keeps them. */
+function takesArrows(target: EventTarget | null): boolean {
+  const element = target as HTMLInputElement | null;
+  return element?.tagName === 'INPUT' && /^(range|radio)$/.test(element.type);
 }
 
 /** Typing extends nothing, even with Shift for a capital letter. */
@@ -125,6 +151,13 @@ export interface RovingFocusOptions {
    * alone, such as `treeKeyAction`, gets them too.
    */
   readonly allowsPageKeys?: () => boolean;
+  /**
+   * Items hold controls of their own, such as a row's buttons or a cell's
+   * links: Left and Right move focus through them before moving on, Tab
+   * leaves the composite instead of visiting them, and focus the keyboard
+   * brings in onto one lands on the tab stop (React Aria's grid list).
+   */
+  readonly hasItemControls?: () => boolean;
   /**
    * After a key, typeahead included, moved focus to `key`. `intent` says
    * what the modifiers ask: Shift extends a selection, and Ctrl (Alt on
@@ -208,6 +241,21 @@ export function createRovingFocus(
 
   const rootElement = () => (options.root?.() as HTMLElement | null) ?? null;
 
+  const hasItemControls = () => options.hasItemControls?.() ?? false;
+
+  // Started before any input, so it knows a pointer from a key once focus
+  // comes in onto a control inside an item.
+  elementEffect(
+    ctx,
+    () => {
+      const stop = tabStop();
+      return rootElement() ?? (stop === null ? null : options.element(stop));
+    },
+    (element) => {
+      modalityTrackerFor(element);
+    },
+  );
+
   const recovery = createFocusRecovery(ctx, {
     collection: options.collection,
     element: (key) => options.element(key),
@@ -254,6 +302,97 @@ export function createRovingFocus(
     if (!element.matches(':focus')) return false;
     element.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     return true;
+  };
+
+  /** Whether `node` is inside the composite: its root, or else an item. */
+  const holds = (node: Node | null) => {
+    if (!node) return false;
+    const root = rootElement();
+    if (root) return root.contains(node);
+    return options
+      .collection()
+      .keys.some((key) => options.element(key)?.contains(node) ?? false);
+  };
+
+  /**
+   * The last (or first) element inside the composite that Tab reaches: Tab
+   * leaves from there, past the controls inside items.
+   */
+  const edgeTabbable = (isLast: boolean): HTMLElement | null => {
+    const root = rootElement();
+    if (root) {
+      return isLast
+        ? lastFocusable(root, { isTabbable: true })
+        : firstFocusable(root, { isTabbable: true });
+    }
+    const { keys } = options.collection();
+    for (const key of isLast ? [...keys].reverse() : keys) {
+      const element = options.element(key);
+      if (!element) continue;
+      const inner = isLast
+        ? lastFocusable(element, { isTabbable: true })
+        : isTabbable(element)
+          ? element
+          : firstFocusable(element, { isTabbable: true });
+      if (inner) return inner;
+      if (isLast && isTabbable(element)) return element;
+    }
+    return null;
+  };
+
+  // Set while focus passes over an edge on its way out, so the item there
+  // doesn't become the tab stop.
+  let isLeaving = false;
+
+  /**
+   * Tab and Shift+Tab leave the composite, as React Aria's collections do:
+   * focus jumps to its last or first tabbable element, and the browser's
+   * own Tab goes on from there, so whatever handles Tab next (a focus scope)
+   * still sees it.
+   */
+  const leave = (event: KeyboardEvent) => {
+    const active = event.target as Element | null;
+    const edge = edgeTabbable(!event.shiftKey);
+    if (!edge || edge === active) return;
+    // Forward, from inside the last stop (a control with `tabindex="-1"`),
+    // the browser leaves on its own.
+    if (!event.shiftKey && active && edge.contains(active)) return;
+    isLeaving = true;
+    try {
+      edge.focus({ preventScroll: true });
+    } finally {
+      isLeaving = false;
+    }
+  };
+
+  /**
+   * Focus from outside onto a control inside an item, by a key or assistive
+   * technology, goes to the tab stop instead, as React Aria's collections
+   * refocus their focused item. Says whether it did.
+   */
+  const enterAtTabStop = (target: Element) => {
+    if (modalityTrackerFor(target)?.get() === 'pointer') return false;
+    const stop = tabStop();
+    const element = stop === null ? null : options.element(stop);
+    // Inside the tab stop's item: a menu gave focus back to its button.
+    if (!element || element.contains(target)) return false;
+    return focusOn(element);
+  };
+
+  /**
+   * Left or Right through the controls inside an item (React Aria's grid
+   * list and grid cells): the focusable element after `from` in it, or the
+   * one before, the item itself before its first. `null` past the end.
+   */
+  const controlStep = (
+    element: HTMLElement,
+    from: Element,
+    isForward: boolean,
+  ): HTMLElement | null => {
+    if (from === element) return isForward ? firstFocusable(element) : null;
+    const walker = focusableWalker(element, { from });
+    if (isForward) return walker.nextNode() as HTMLElement | null;
+    return (walker.previousNode() as HTMLElement | null) ?? element;
   };
 
   /** The item focus moves to once it renders, and where focus was then. */
@@ -440,12 +579,60 @@ export function createRovingFocus(
 
   const onKeyDown = (key: string, event: KeyboardEvent) => {
     if (event.defaultPrevented || isComposing(event)) return;
+    const hasControls = hasItemControls();
+    if (
+      hasControls &&
+      event.key === 'Tab' &&
+      !event.ctrlKey &&
+      !event.altKey &&
+      !event.metaKey
+    ) {
+      leave(event);
+      return;
+    }
+    const origin = event.composedPath?.()[0] ?? event.target;
     // A text field, in an item or as one, keeps its keys: the arrows move
     // its caret, Shift with them selects its text, and letters type.
-    if (isTextEntry(event.composedPath?.()[0] ?? event.target)) return;
+    if (isTextEntry(origin)) return;
+    if (hasControls && takesArrows(origin)) return;
     const asked = navigationIntentOf(event);
     if (!asked) return;
     let intent = asked;
+    // Left or Right with no modifiers, through the controls in the item.
+    const element = options.element(key);
+    const from = event.target as Element | null;
+    const inline =
+      hasControls &&
+      element &&
+      from &&
+      element.contains(from) &&
+      !event.shiftKey &&
+      !event.ctrlKey &&
+      !event.altKey &&
+      !event.metaKey
+        ? arrowDirection(event.key, {
+            axis: 'horizontal',
+            isRtl: isRtl(options.root?.() ?? element),
+          })
+        : null;
+    if (inline !== null && element && from) {
+      const next = controlStep(element, from, inline > 0);
+      if (next && focusOn(next)) {
+        event.preventDefault();
+        return;
+      }
+    }
+    /** Nothing lies that way past the item: around inside it. */
+    const turn = () => {
+      if (inline === null || !element) return;
+      const around =
+        inline > 0
+          ? from === element
+            ? null
+            : element
+          : lastFocusable(element);
+      if (around && focusOn(around)) event.preventDefault();
+    };
     let target = options.move
       ? options.move(key, event)
       : arrowTarget(key, event);
@@ -456,9 +643,15 @@ export function createRovingFocus(
       target = typeaheadTarget(key, event);
       intent = TYPED;
     }
-    if (target === undefined) return;
+    if (target === undefined) {
+      turn();
+      return;
+    }
     event.preventDefault();
-    if (target === null || target === key) return;
+    if (target === null || target === key) {
+      turn();
+      return;
+    }
     if (options.collection().get(target) === undefined) {
       // No item yet, like next month's day: the definition renders it.
       const doc = (event.target as Node | null)?.ownerDocument;
@@ -491,11 +684,22 @@ export function createRovingFocus(
     itemProps: (key) => ({
       attrs: { tabindex: key === tabStop() ? '0' : '-1' },
       on: mergeHandlers(recovery.itemProps(key).on ?? {}, {
-        focusin: () =>
+        focusin: (event) => {
+          if (isLeaving) return;
+          const target = event.target as Element;
+          if (
+            hasItemControls() &&
+            target !== options.element(key) &&
+            !holds((event as FocusEvent).relatedTarget as Node | null) &&
+            enterAtTabStop(target)
+          ) {
+            return;
+          }
           ctx.batch(() => {
             focused.set(key);
             last.set(key);
-          }),
+          });
+        },
         focusout: () => {
           if (focused.get() === key) focused.set(null);
         },

@@ -123,6 +123,22 @@ then `scrollIntoView({ block: 'nearest' })`, as React Aria's collections do
 (Chromium's own focus scroll centers), and ignores keys an IME composition
 owns.
 
+Controls inside items (#150) follow React Aria's grid list with its
+`'arrow'` keyboard navigation (`useGridListItem`) and its grid cells
+(`useGridCell`): with `hasItemControls()`, Left and Right walk the focusable
+elements inside the item, then move on, and go around inside it at an end;
+Tab and Shift+Tab focus the composite's last or first tabbable element so
+the browser's Tab leaves from there (`useSelectableCollection`); and focus
+the keyboard brings in onto a control moves to the tab stop unless the tab
+stop's item holds it (its `onFocus`). Where it differs: React Aria stops
+Up and Down from reaching the controls and dispatches them again from the
+row, which UniAria can't do without `stopPropagation`, so a control that
+prevents a key keeps it; native range and radio inputs keep their arrows;
+a control that takes focus by a pointer makes its row the tab stop in any
+modality, where React Aria skips that while focus is visible; and there is
+no `'tab'` mode, where Tab visits a row's controls: without the option the
+browser's Tab already does.
+
 Grid focus (issue #114) is roving focus with a `move`, as UI SDK's Calendar
 does, rather than a second focus manager: `gridMove()` (`collections/grid.ts`,
 DOM-free) is the APG grid's keys over the collection's keys row by row with
