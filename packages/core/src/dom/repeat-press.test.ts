@@ -232,6 +232,29 @@ describe('createRepeatPress', () => {
     });
   });
 
+  it('numbers the steps of each hold from 1', () => {
+    const counts: number[] = [];
+    const repeat = createRepeatPress(
+      { batch: (fn) => fn(), effect: () => undefined },
+      {
+        onStep: (_event, count) => {
+          counts.push(count);
+          return true;
+        },
+      },
+    );
+    repeat.onPressStart(press('pressstart'));
+    vi.advanceTimersByTime(520);
+    repeat.onPressEnd(press('pressend'));
+    expect(counts).toEqual([1, 2, 3, 4]);
+    // A touch tap's one step, on release, is a new hold's first.
+    counts.length = 0;
+    repeat.onPressStart(press('pressstart', 'touch'));
+    repeat.onPressEnd(press('pressend', 'touch'));
+    repeat.onPress(press('press', 'touch'));
+    expect(counts).toEqual([1]);
+  });
+
   it('takes other timings', () => {
     let count = 0;
     const repeat = createRepeatPress(

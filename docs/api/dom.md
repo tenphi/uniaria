@@ -256,12 +256,12 @@ createRepeatPress(ctx, options: RepeatPressOptions): RepeatPress
 Press and hold that repeats, as NumberField's steppers do and as a scroll
 button or a carousel's arrows might, after React Aria's `useSpinButton`.
 
-| Option          | Description                                                                        |
-| --------------- | ---------------------------------------------------------------------------------- |
-| `onStep(event)` | Takes one step and returns whether it did; `false` stops repeating, as at a bound. |
-| `delay?`        | Milliseconds a held press waits before it repeats; 400.                            |
-| `touchDelay?`   | The same for a touch; 600.                                                         |
-| `interval?`     | Milliseconds between repeats; 60.                                                  |
+| Option                 | Description                                                                                                                                                                 |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `onStep(event, count)` | Takes one step and returns whether it did; `false` stops repeating, as at a bound. `count` is the step's number in this hold, from 1, so a long hold can take bigger steps. |
+| `delay?`               | Milliseconds a held press waits before it repeats; 400.                                                                                                                     |
+| `touchDelay?`          | The same for a touch; 600.                                                                                                                                                  |
+| `interval?`            | Milliseconds between repeats; 60.                                                                                                                                           |
 
 It returns press callbacks, `onPressStart`, `onPressEnd` and `onPress`, to
 pass to `createPress` or to a composed Button, plus `isHeld()` and
@@ -282,6 +282,9 @@ pass to `createPress` or to a composed Button, plus `isHeld()` and
   mouse moving with no button down (a release the page missed) stops the
   repeat, so it never runs away. A touch stopped this way steps nothing
   when it lifts.
+- **Speeding up.** `count` grows while the press is held:
+  `onStep: (event, count) => step(count > 20 ? 10 : 1)` takes steps of ten
+  after about a second and a half.
 - **At a bound.** A repeat that stops at a bound keeps the press held. Keep
   the button enabled until it is released, as NumberField does: disabling
   it would end the press and bring back the context menu under a finger.
