@@ -192,6 +192,8 @@ NumberField's steppers use.
 | `onPressStart?(event)`         | A press begins.                                                    |
 | `onPressEnd?(event)`           | A press ends, whether or not it activates.                         |
 | `onPress?(event)`              | The part activates.                                                |
+| `onLongPress?(event)`          | A pointer press is held: see Long press below.                     |
+| `longPressDelay?`              | Milliseconds before a held press is a long press; 500.             |
 
 It returns `{ isPressed(), handlers }`: whether a press is active with the
 pointer over the part, and the handlers for the part.
@@ -213,8 +215,17 @@ pointer over the part, and the handlers for the part.
 - **Style.** It sets `touch-action: pan-x pan-y pinch-zoom` inline on the
   part, unless the element has an inline `touch-action` already, and removes
   it when the instance stops.
+- **Long press.** With `onLongPress`, a mouse, pen or touch press held over
+  the part for `longPressDelay` ends without `press`: `pressstart`,
+  `pressend`, then `longpress`. The click its release causes is prevented,
+  so a link doesn't follow, and a touch opens no context menu while held.
+  Leaving the part stops the wait, and coming back starts it again. A key
+  or a screen reader never long presses, so offer the same action another
+  way (a menu item, a shortcut) and describe it, as in "Long press for more
+  options".
 
-`PressEvent` carries `type`, `pointerType` (`'mouse'`, `'pen'`, `'touch'`,
+`PressEvent` carries `type` (`'pressstart'`, `'pressend'`, `'press'` or
+`'longpress'`), `pointerType` (`'mouse'`, `'pen'`, `'touch'`,
 `'keyboard'` or `'virtual'`), `target` (the part), the modifier keys,
 `key` for keyboard presses, and `x` and `y` relative to the part (its
 center when there are no coordinates).
@@ -224,6 +235,58 @@ one press at a time across all items, keyed by the item's key. Its options
 take `element(key)` and `isDisabled(key)`, its callbacks receive the key
 first, and it returns `{ pressedKey(), handlers(key) }`. It has no keyboard
 press: a collection handles its own keys.
+
+### createRepeatPress
+
+```ts
+createRepeatPress(ctx, options: RepeatPressOptions): RepeatPress
+```
+
+Press and hold that repeats, as NumberField's steppers do and as a scroll
+button or a carousel's arrows might, after React Aria's `useSpinButton`.
+
+| Option          | Description                                                                        |
+| --------------- | ---------------------------------------------------------------------------------- |
+| `onStep(event)` | Takes one step and returns whether it did; `false` stops repeating, as at a bound. |
+| `delay?`        | Milliseconds a held press waits before it repeats; 400.                            |
+| `touchDelay?`   | The same for a touch; 600.                                                         |
+| `interval?`     | Milliseconds between repeats; 60.                                                  |
+
+It returns press callbacks, `onPressStart`, `onPressEnd` and `onPress`, to
+pass to `createPress` or to a composed Button, plus `isHeld()` and
+`handlers` to merge into each pressable part (`mergeHandlers()`).
+
+- **Mouse, pen, keys and screen readers.** A press steps at once, then
+  after `delay` once every `interval` while it is held. Holding Space or
+  Enter repeats too.
+- **Touch.** A touch steps nothing at once, so a scroll that starts on the
+  button doesn't step. It repeats after `touchDelay`, and a tap that never
+  repeated steps once on release.
+- **Several buttons.** One repeat press can serve them all, one held at a
+  time: pressing another stops the first. `onStep` tells them apart by
+  `event.target`.
+- **Context menu.** `handlers` prevents it while a press is held, which a
+  long touch would open.
+
+```ts
+// A carousel's arrows. `scrollBy()` moves one slide and returns false at an end.
+const repeat = createRepeatPress(ctx, {
+  onStep: (event) =>
+    scrollBy(event.target === partElement(ctx, 'next') ? 1 : -1),
+});
+const arrow = (part: 'previous' | 'next') =>
+  createPress(ctx, {
+    part,
+    isDisabled: () => false,
+    onPressStart: repeat.onPressStart,
+    onPressEnd: repeat.onPressEnd,
+    onPress: repeat.onPress,
+  });
+const previous = arrow('previous');
+const next = arrow('next');
+// In connect(), on each arrow:
+// on: mergeHandlers(api.next.handlers, api.repeat.handlers)
+```
 
 ### createHover
 

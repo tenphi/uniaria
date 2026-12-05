@@ -30,6 +30,14 @@
  *
  * Order on activation: `pressstart`, `pressend`, `press`. A cancelled press
  * fires `pressstart` and `pressend` only.
+ *
+ * Long press (issue #116, React Aria's `useLongPress`): with `onLongPress`,
+ * a mouse, pen or touch press held over the target for `longPressDelay`
+ * (500 ms) ends without `press`: `pressstart`, `pressend`, `longpress`. The
+ * click its release causes is prevented, so a link doesn't follow, and a
+ * touch opens no context menu. Leaving the target restarts the wait. A key
+ * or a screen reader never long presses, so the definition offers another
+ * way to the same action and describes it.
  */
 
 import { isMac } from './platform';
@@ -40,7 +48,7 @@ import { partEffect, partElement } from './types';
 export type PointerType = 'mouse' | 'pen' | 'touch' | 'keyboard' | 'virtual';
 
 export interface PressEvent {
-  readonly type: 'pressstart' | 'pressend' | 'press';
+  readonly type: 'pressstart' | 'pressend' | 'press' | 'longpress';
   readonly pointerType: PointerType;
   /** The pressable part. */
   readonly target: Element;
@@ -64,6 +72,13 @@ export interface PressOptions {
   onPressStart?(event: PressEvent): void;
   onPressEnd?(event: PressEvent): void;
   onPress?(event: PressEvent): void;
+  /**
+   * A mouse, pen or touch press held over the target for `longPressDelay`:
+   * the press ends without `press`, and its click does nothing.
+   */
+  onLongPress?(event: PressEvent): void;
+  /** Milliseconds a press is held before it is a long press; 500. */
+  readonly longPressDelay?: number;
 }
 
 export interface Press {
@@ -93,6 +108,14 @@ const TOUCH_ACTION = 'pan-x pan-y pinch-zoom';
 
 /** iOS and Android drop the click after a long press; wait this long for it. */
 const CLICK_TIMEOUT = 80;
+
+const LONG_PRESS_DELAY = 500;
+
+/**
+ * After a long press, how long the click or context menu its release may
+ * cause is still prevented (React Aria's 100 ms).
+ */
+const LONG_PRESS_LINGER = 100;
 
 const PRESSABLES = Symbol.for('@uniaria/pressables/v1');
 
@@ -181,6 +204,11 @@ export function createPress(
   let clickTimer: ReturnType<typeof setTimeout> | undefined;
   // The element whose text selection a touch press turned off.
   let unselectable: HTMLElement | null = null;
+  let longPressTimer: ReturnType<typeof setTimeout> | undefined;
+  // From a touch press to just after the release of a long press: what
+  // prevents the context menu and the click.
+  const lingering: (() => void)[] = [];
+  let shouldPreventClick = false;
 
   const element = () => partElement(ctx, options.part);
 
@@ -188,8 +216,19 @@ export function createPress(
     for (const remove of listeners.splice(0)) remove();
   };
 
+  const stopLongPress = () => {
+    clearTimeout(longPressTimer);
+    longPressTimer = undefined;
+  };
+
+  const stopLingering = () => {
+    for (const remove of lingering.splice(0)) remove();
+    shouldPreventClick = false;
+  };
+
   const reset = () => {
     removeListeners();
+    stopLongPress();
     clearTimeout(clickTimer);
     active = null;
     if (unselectable) restoreTextSelection(unselectable);
@@ -238,6 +277,48 @@ export function createPress(
     };
   };
 
+  /** A long press: the press ends without `press`, and its click is prevented. */
+  const longPress = (source: Event) => {
+    const current = active;
+    const target = element();
+    if (!current || !current.isOver || !target) return;
+    reset();
+    isPressed.set(false);
+    options.onPressEnd?.(pressEvent('pressend', current.pointerType, source));
+    shouldPreventClick = true;
+    const doc = target.ownerDocument;
+    const onRelease = () => {
+      const timer = setTimeout(stopLingering, LONG_PRESS_LINGER);
+      lingering.push(() => clearTimeout(timer));
+    };
+    doc.addEventListener('pointerup', onRelease, { once: true });
+    doc.addEventListener('pointercancel', onRelease, { once: true });
+    lingering.push(() => {
+      doc.removeEventListener('pointerup', onRelease);
+      doc.removeEventListener('pointercancel', onRelease);
+    });
+    options.onLongPress?.(pressEvent('longpress', current.pointerType, source));
+  };
+
+  /** Starts the wait for a long press, for a pointer over the target. */
+  const waitForLongPress = (source: Event) => {
+    const target = element();
+    if (!options.onLongPress || !active || !target) return;
+    const { pointerType } = active;
+    if (pointerType === 'keyboard' || pointerType === 'virtual') return;
+    stopLongPress();
+    longPressTimer = setTimeout(
+      () => ctx.batch(() => longPress(source)),
+      options.longPressDelay ?? LONG_PRESS_DELAY,
+    );
+    // A long touch opens the context menu where it would be long pressed.
+    if (pointerType === 'touch' && lingering.length === 0) {
+      const prevent = (event: Event) => event.preventDefault();
+      target.addEventListener('contextmenu', prevent);
+      lingering.push(() => target.removeEventListener('contextmenu', prevent));
+    }
+  };
+
   const begin = (
     pointerType: PointerType,
     source: Event,
@@ -247,9 +328,12 @@ export function createPress(
       metaKeyDown?: KeyboardEvent;
     } = {},
   ) => {
+    // A press right after a long press keeps its own click.
+    stopLingering();
     active = { pointerType, isOver: true, isAwaitingClick: false, ...extra };
     isPressed.set(true);
     options.onPressStart?.(pressEvent('pressstart', pointerType, source));
+    waitForLongPress(source);
   };
 
   /** Ends the active press: `pressend` if still pressed, then `press`. */
@@ -257,6 +341,7 @@ export function createPress(
     const current = active;
     if (!current) return;
     reset();
+    stopLingering();
     if (isPressed.get()) {
       isPressed.set(false);
       options.onPressEnd?.(pressEvent('pressend', current.pointerType, source));
@@ -295,6 +380,7 @@ export function createPress(
     const target = element();
     if (!active || event.pointerId !== active.pointerId) return;
     if (event.button !== 0) return;
+    stopLongPress();
     if (target && active.isOver && target.contains(event.target as Node)) {
       // Activate on the click that follows, so `press` lines up with native
       // click semantics. If none comes, click ourselves.
@@ -318,6 +404,7 @@ export function createPress(
   });
   ctx.effect(() => () => {
     reset();
+    stopLingering();
     isPressed.set(false);
   });
   // Registers the part as a pressable for nesting, and sets the one
@@ -408,11 +495,13 @@ export function createPress(
       options.onPressStart?.(
         pressEvent('pressstart', active.pointerType, event),
       );
+      waitForLongPress(event);
     },
     pointerleave(event) {
       if (!active || active.pointerId !== event.pointerId) return;
       if (!active.isOver || active.isAwaitingClick) return;
       active.isOver = false;
+      stopLongPress();
       isPressed.set(false);
       options.onPressEnd?.(pressEvent('pressend', active.pointerType, event));
     },
@@ -423,6 +512,12 @@ export function createPress(
     click(event) {
       const target = element();
       if (!target || !isOwnEvent(event, target)) return;
+      if (shouldPreventClick) {
+        // The release of a long press: no press, and no link followed.
+        shouldPreventClick = false;
+        event.preventDefault();
+        return;
+      }
       if (options.isDisabled()) {
         event.preventDefault();
         return;

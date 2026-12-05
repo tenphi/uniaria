@@ -3,7 +3,8 @@
  * both adapters share: the binder that writes part attributes without
  * re-rendering, part discovery for custom elements, and interactions.
  *
- * Built: the binder, part discovery, press, focus and focus-visible, hover,
+ * Built: the binder, part discovery, press (with long press and repeat
+ * press), focus and focus-visible, hover,
  * the shared input-modality tracker, focus-within, focus scopes, the
  * focusable/tabbable rules, the live announcer, outside interaction, the
  * dismissable layer stack, hiding everything outside a modal, scroll lock,
@@ -79,6 +80,8 @@ export type { Presence, PresenceOptions } from './presence';
 export { isRestoringFocus, restoreFocus } from './restore-focus';
 export { changeOf, sourceOf } from './change';
 export { createItemPress, createPress, isVirtualClick } from './press';
+export { createRepeatPress } from './repeat-press';
+export type { RepeatPress, RepeatPressOptions } from './repeat-press';
 export { createFocusRecovery } from './focus-recovery';
 export type {
   FocusRecovery,

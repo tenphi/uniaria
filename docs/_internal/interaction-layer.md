@@ -25,7 +25,7 @@ the items marked for a real device or screen reader stay open.
 
 | Area                   | Status                             | Where                                                       |
 | ---------------------- | ---------------------------------- | ----------------------------------------------------------- |
-| 1. Press               | Built, except as noted             | `dom/press.ts`; Button conformance                          |
+| 1. Press               | Built, except as noted             | `dom/press.ts`, `dom/repeat-press.ts`; Button conformance   |
 | 2. Hover               | Built                              | `dom/hover.ts`, `hover.browser.test.ts`; Button conformance |
 | 3. Focus-visible       | Built                              | `dom/modality.ts`, `dom/focus.ts`, their tests              |
 | 4. Focus-within        | Built                              | `dom/focus-within.ts`, its tests                            |
@@ -47,6 +47,22 @@ applies it to every pointer press), and restores after 300 ms without waiting
 for CSS transitions to finish (§1.61). Link opening
 (§1.40-44) waits for a component that needs it: Button's link mode is a native
 `<a href>`.
+
+Long press and repeat press (issue #116) are built on press. `createPress`
+takes `onLongPress` and `longPressDelay` (500 ms), after React Aria's
+`useLongPress`: a mouse, pen or touch press held over the part ends without
+`press` (`pressstart`, `pressend`, `longpress`), the click its release causes
+is prevented, and a touch opens no context menu until 100 ms after the
+release. Where React Aria runs a second `usePress` and cancels the first with
+a synthetic `pointercancel`, UniAria ends the press inside the one state
+machine. Keys and screen readers never long press, so React Aria's
+`accessibilityDescription` is left to the definition. `createRepeatPress`
+(`dom/repeat-press.ts`) is React Aria's `useSpinButton` timing that
+NumberField had inline: a step at once, then every 60 ms after 400 ms; a
+touch repeats after 600 ms and steps once on a release that never repeated.
+A repeat that stops at a bound keeps the press held, so the context menu
+stays prevented until release. Neither is on Button yet: its props would
+need a spec change.
 
 Focus scope, not built yet: the focus manager (§5.44-45, until a component
 needs arrow-key focus moves), the cancelable restore event (§5.22-23),
