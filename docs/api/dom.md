@@ -1095,39 +1095,57 @@ together, in order, because Safari ignores a region that new.
 
 ## Keyboard shortcuts
 
-Write a shortcut once, as a string like `"mod+s"`, and use it three ways:
+Write a shortcut once, as a string like `"mod+s"`, and use it four ways:
 
 ```ts
 import {
   ariaKeyshortcuts,
   formatShortcut,
   matchesShortcut,
+  shortcutLabel,
 } from '@uniaria/core/dom';
 
 button.setAttribute('aria-keyshortcuts', ariaKeyshortcuts('mod+s'));
-hint.textContent = formatShortcut('mod+s'); // "⌘S" on a Mac, "Ctrl+S" elsewhere
+// A hint beside the item: glyphs for the eye, names for a screen reader.
+glyphs.textContent = formatShortcut('mod+s'); // "⌘S" on a Mac, "Ctrl+S" elsewhere
+glyphs.setAttribute('aria-hidden', 'true');
+spoken.textContent = shortcutLabel('mod+s'); // "Command S", visually hidden
 document.addEventListener('keydown', (event) => {
-  if (matchesShortcut(event, 'mod+s')) {
+  if (matchesShortcut(event, 'mod+s', { allowsInTextField: 'modifier' })) {
     event.preventDefault();
     save();
   }
 });
 ```
 
-| Export                                       | Description                                                                                                                                                                                                                                                             |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `matchesShortcut(event, shortcut, options?)` | Whether a key press matches the shortcut, with exactly its modifiers. A letter or digit whose layout types another character (Option+N on a Mac, a Cyrillic layout) matches by its physical key. A symbol matches whether or not the layout needs Shift for it (`"?"`). |
-| `formatShortcut(shortcut, options?)`         | The text to show next to an item: Apple's symbols in Apple's order on Apple platforms (`"⌘⇧N"` for `"mod+shift+n"`), short names elsewhere (`"Ctrl+Shift+N"`). It sits in a left-to-right isolate, so a right-to-left layout keeps its order.                           |
-| `ariaKeyshortcuts(shortcut, options?)`       | The `aria-keyshortcuts` value: `"Meta+Shift+N"` on Apple platforms, `"Control+Shift+N"` elsewhere.                                                                                                                                                                      |
+| Export                                       | Description                                                                                                                                                                                                                                                                                |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `matchesShortcut(event, shortcut, options?)` | Whether a key press matches the shortcut, with exactly its modifiers. A letter or digit whose layout types another character (Option+N on a Mac, a Cyrillic layout) matches by its physical key. A symbol matches whether or not the layout needs Shift for it (`"?"`).                    |
+| `formatShortcut(shortcut, options?)`         | The text to show next to an item: Apple's symbols in Apple's order on Apple platforms (`"⇧⌘N"` for `"mod+shift+n"`), short names in Microsoft's order elsewhere (`"Ctrl+Shift+N"`, `meta` as `"Win"`). It sits in a left-to-right isolate, so a right-to-left layout keeps its order.      |
+| `shortcutLabel(shortcut, options?)`          | What a screen reader should say for it: the keys' names in the order shown, `"Shift Command N"` on Apple platforms and `"Control Shift N"` elsewhere. A screen reader reads `"⌘"` as a symbol's name, so hide the glyphs (`aria-hidden="true"`) and put this beside them, visually hidden. |
+| `ariaKeyshortcuts(shortcut, options?)`       | The `aria-keyshortcuts` value: `"Meta+Shift+N"` on Apple platforms, `"Control+Shift+N"` elsewhere.                                                                                                                                                                                         |
+| `isTextEntry(target)`                        | Whether a key press aimed at `target` types text: a text input, a textarea, a select or editable content. Pass `event.composedPath()[0]`, which reaches into shadow roots.                                                                                                                 |
+
+| Option              | For                               | Description                                                                                                                                                                                                                                                           |
+| ------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `isApple`           | all                               | Whether `mod` is Command and the text uses Apple's symbols and names. By default, from the event's window, else the page's.                                                                                                                                           |
+| `allowsRepeat`      | `matchesShortcut`                 | Match a key held down and repeating, such as an arrow that keeps moving something. By default only its first press.                                                                                                                                                   |
+| `allowsInTextField` | `matchesShortcut`                 | `true` (default) matches while the user types in a text field; `'modifier'` only shortcuts with Command, Control or Alt, as a document-level shortcut wants, so typing "k" in a search box doesn't run "k"; `false` never.                                            |
+| `shouldShowAll`     | `formatShortcut`, `shortcutLabel` | Every shortcut of several, joined by `or`, rather than the first.                                                                                                                                                                                                     |
+| `or`                | `formatShortcut`, `shortcutLabel` | The word between shortcuts: `"or"` by default.                                                                                                                                                                                                                        |
+| `names`             | `shortcutLabel`                   | Key names in the page's language, by `ShortcutKeyName`: `command`, `control`, `option`, `shift`, `windows`, `alt`, `return`, `enter`, `escape`, `space`, `tab`, `backspace`, `delete`, `up`, `down`, `left`, `right`, `home`, `end`, `pageUp`, `pageDown` and `plus`. |
 
 - **Keys.** `mod` is Command on Apple platforms and Control elsewhere. The
   other modifiers are `shift`, `alt` (or `option`), `ctrl` and `meta` (or
-  `cmd`). Named keys include `enter`, `esc`, `tab`, `space`, `backspace`,
-  `delete`, `up`, `down`, `left`, `right`, `home`, `end`, `pageup` and
-  `pagedown`; any other key is its `event.key` (`f2`, `?`).
+  `cmd`, `win`). Named keys include `enter`, `esc`, `tab`, `space`,
+  `backspace`, `delete`, `up`, `down`, `left`, `right`, `home`, `end`,
+  `pageup`, `pagedown` and `plus` (the Plus key, since `+` joins keys); any
+  other key is its `event.key` (`f2`, `?`). A shortcut with no key, like
+  `"mod+shift"` or `"mod++"`, warns in development and matches nothing.
 - **Several shortcuts** for one action go in one string, apart by a space:
-  `"mod+shift+z mod+y"` matches either, `ariaKeyshortcuts()` lists both and
-  `formatShortcut()` shows the first.
+  `"mod+shift+z mod+y"` matches either, `ariaKeyshortcuts()` lists both,
+  and `formatShortcut()` and `shortcutLabel()` show the first, or all with
+  `shouldShowAll`.
 - **Held keys and IME.** A key held down and repeating matches only its
   first press, unless you pass `{ allowsRepeat: true }` (an arrow that
   keeps moving something). A key an IME composition owns never matches.

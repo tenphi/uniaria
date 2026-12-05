@@ -62,8 +62,19 @@ export { createLayer, isTopLayer } from './layers';
 export type { DismissReason, Layer, LayerOptions } from './layers';
 export { provideOwner, requestOwner } from './owner';
 export { isAndroid, isApple, isIOS, isIPhone, isMac } from './platform';
-export { ariaKeyshortcuts, formatShortcut, matchesShortcut } from './shortcuts';
-export type { ShortcutOptions } from './shortcuts';
+export {
+  ariaKeyshortcuts,
+  formatShortcut,
+  isTextEntry,
+  matchesShortcut,
+  shortcutLabel,
+} from './shortcuts';
+export type {
+  ShortcutKeyName,
+  ShortcutLabelOptions,
+  ShortcutOptions,
+  ShortcutTextOptions,
+} from './shortcuts';
 export { createPosition } from './position';
 export { configure, getSettings } from './settings';
 export type { Positioning, Settings } from './settings';
