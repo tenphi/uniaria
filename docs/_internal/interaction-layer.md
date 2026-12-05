@@ -40,7 +40,7 @@ the items marked for a real device or screen reader stay open.
 | 13. Grid focus         | Built, as `move` for roving focus  | `collections/grid.ts`, `dom/spatial.ts`; their tests             |
 | 14. Panels             | Built on presence                  | `dom/panel.ts`, `panel.browser.test.ts`                          |
 | 15. Stick to bottom    | Built                              | `dom/stick-to-bottom.ts`, its browser tests                      |
-| 16. Drag               | Built                              | `dom/drag.ts`, `dom/reorder.ts`, `collections/reorder.ts`        |
+| 16. Drag               | Built; move, not resize            | `dom/drag.ts`, `dom/reorder.ts`, `dom/move.ts`, `collections/`   |
 | 17. Inline edit        | Built                              | `dom/inline-edit.ts`, its browser tests                          |
 | 18. Lasso              | Built                              | `dom/lasso.ts`, `dom/cell-range.ts`, `collections/cell-range.ts` |
 | 19. Context menu       | Built; iOS unverified on a device  | `dom/context-menu.ts`, `dom/consumed-click.ts`, their tests      |
@@ -244,6 +244,30 @@ starts, since a press doesn't check `defaultPrevented`. Not built: auto
 scroll, a floating preview, a key hint on each item (React Aria's
 `aria-describedby`), moving between lists, and React Aria's native drag and
 drop, which UI Kit's ListBox reordering uses.
+A stop mid-move ends the draft and invalidates its items itself, since
+watchers don't run once the instance has stopped, so a restart (Vue's
+`<KeepAlive>`) shows nothing picked up.
+
+Moving in two dimensions (issue #123, reduced scope) is UI SDK's
+`createMove` on `createDrag`: a pointer drags an item, or its `group()`,
+through a draft offset the items get as `--move-x` and `--move-y`, and the
+drop asks for every position once (reason `drag`); Alt with an arrow
+nudges a `step()` (reason `step`); `snap()` returns the offset and guides;
+`scale()` follows a zoomed canvas; Escape puts the items back. React Aria
+has no keyed equivalent (its `useMove` is `createDrag`). Cube UI Kit's one
+real case is Cube Cloud's dashboard board, outside the package: its
+`BoardDragActiveProvider` publishes a flag that flips only as a board drag
+starts and ends, so `Tabs` doesn't render on every move, which a selector
+on `draft() !== null` gives here. Where it differs from UI SDK: the draft stays inside `bounds()` for
+the whole group, so nothing jumps back on the drop; a call from code lands
+where it asks rather than on whole units; the items, or a `handle`, get
+`touch-action: none`; a press in a text field, or one a control inside the
+item prevented, is left to it, as in `createReorder`; and the offset is
+CSS variables the consumer applies, not an inline `translate`, as
+`createReorder`'s `--drag-x` is. Not built from #123: `createResize`,
+`createArea`, `createSpans`, `createSwipeActions`, the gesture math, and
+the canvas `createViewport` and `createConnect`, which wait for a
+component that needs them.
 
 Inline edit (issue #121) is UI SDK's `createInlineEdit` as an interaction:
 Enter or F2 starts with the text selected, a printable key starts over with

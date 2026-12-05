@@ -119,6 +119,17 @@ export type {
   CellRangeValue,
 } from './cell-range';
 export { createReorder, reorderMessage } from './reorder';
+export { createMove, moveMessage } from './move';
+export type {
+  Move,
+  MoveBounds,
+  MoveContext,
+  MoveDraft,
+  MoveMessage,
+  MoveOptions,
+  MovePoint,
+  SnapGuide,
+} from './move';
 export type {
   Reorder,
   ReorderAxis,

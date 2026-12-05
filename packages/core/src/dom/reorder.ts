@@ -310,7 +310,11 @@ export function createReorder(
   const endDraft = () => {
     stopWatchingFocus?.();
     stopWatchingFocus = null;
+    const current = draft.get();
     draft.set(null);
+    // The watcher above doesn't run once the instance has stopped, which is
+    // when a stop mid-move ends the draft.
+    if (current) ctx.invalidateItems(current.keys);
   };
 
   // Focus landing outside the moving items puts them back, as Tab does. A

@@ -581,6 +581,89 @@ drag measures the items that are rendered. Keep a menu item or a
 button that calls `move()` too, for users who can't drag or don't know the
 keys.
 
+### createMove
+
+```ts
+createMove(ctx, options: MoveOptions): Move
+```
+
+Items the user moves in two dimensions, by dragging them or with Alt and
+the arrows: cards on a board, nodes on a canvas, windows on a desktop. A
+drag moves its items through a draft offset written straight to the
+elements, so it renders nothing; the drop asks for every new position
+once. After UI SDK's `createMove`.
+
+| Option                           | Description                                                                                                                                                                |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `item`                           | The item part.                                                                                                                                                             |
+| `handle?`                        | A part inside each item to drag it by, rather than the whole item.                                                                                                         |
+| `positions()`                    | Every item's position now, by key: `{ x, y }` in your units, usually CSS pixels.                                                                                           |
+| `onMove(positions, change)`      | Items moved: set these positions. Pass `change` on to the bindable and return what `set()` returns.                                                                        |
+| `group?(key)`                    | The keys that move with `key`, like the selection; `key` alone by default. Disabled items stay.                                                                            |
+| `isDisabled?(key)`               | An item the user can't move.                                                                                                                                               |
+| `step?()`                        | The grid a drop or a nudge lands on, and how far Alt with an arrow moves; 1.                                                                                               |
+| `largeStep?()`                   | How far Alt with Shift and an arrow moves; ten steps.                                                                                                                      |
+| `scale?()`                       | Screen pixels per unit of position, like a canvas's zoom, so a drag keeps up with the pointer; 1.                                                                          |
+| `bounds?(key)`                   | The box an item stays inside: `{ minX, minY, maxX, maxY }`, like the board's size less the card's.                                                                         |
+| `snap?(offset, { keys, event })` | Pulls a drag onto something near, like another item's edge: return the `{ dx, dy }` to use and the `guides` to draw. `event` is the pointer move, to read a held key from. |
+| `onDraftChange?(draft)`          | Hears the draft as a drag starts, on every step, and `null` as it ends: for something outside to follow it, like another person's screen.                                  |
+| `label?(key)`                    | The name screen readers hear for an item; its text by default.                                                                                                             |
+| `message?(message)`              | What screen readers hear after a move, in your language; `moveMessage`, in English, by default. `''` says nothing.                                                         |
+
+It returns:
+
+| Member                          | Description                                                                                                                            |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `draft()`                       | What a pointer drags now: `{ keys, dx, dy, guides? }`, or `null`.                                                                      |
+| `isDragging(key)`               | A pointer drags the item, by itself or with its group.                                                                                 |
+| `itemProps(key, handlers?)`     | Each item's props: `data-dragging`, `--move-x` and `--move-y` while it's dragged, and its handlers. Pass the item's other handlers in. |
+| `handleProps(key)`              | A handle's props.                                                                                                                      |
+| `moveBy(keys, dx, dy, change?)` | Moves items by an offset at once, and returns whether it took. The reason is `action` by default.                                      |
+| `moveTo(key, point, change?)`   | Moves one item to a point at once.                                                                                                     |
+| `cancel()`                      | Ends a drag and puts its items back.                                                                                                   |
+
+- **Pointer.** A press that moves 3 pixels drags the item, or its group,
+  and the click after is prevented. A press in a text field, or one a
+  control inside the item took, is left to it. Escape puts the items back.
+- **Following the pointer.** The dragged items get `--move-x` and
+  `--move-y`, the draft offset in your units. Use them in your styles:
+  `[data-dragging] { translate: var(--move-x) var(--move-y); }`.
+- **Landing.** A drop or a nudge lands on the `step()` grid, inside
+  `bounds()`. The draft stays inside the bounds too, for the whole group, so
+  nothing jumps as it drops. `moveBy()` and `moveTo()` land where they ask,
+  inside the bounds.
+- **Keyboard.** Alt with an arrow nudges the focused item's group a step,
+  with Shift a large step; the plain arrows stay with your roving focus.
+  Arrows are physical, as positions are. Alt with Left is also Back in
+  browsers off Apple platforms.
+- **Touch.** Items, or their handles, get `touch-action: none` inline
+  unless they have an inline value, so a finger drags instead of
+  scrolling.
+- **The change** comes once per drop, with the reason `drag`, or per
+  nudge, with `step`, and only when a position changed. Screen readers
+  hear where the items went: "Card A moved to 120, 40.", "3 items moved to
+  120, 40.".
+
+```ts
+// A board whose card positions are a bindable in the props schema.
+setup(ctx) {
+  const { positions } = ctx.props;
+  const move = createMove(ctx, {
+    item: 'card',
+    positions: () => positions.get(),
+    onMove: (next, change) => positions.set(next, change),
+    step: () => 8,
+    bounds: () => ({ minX: 0, minY: 0, maxX: 760, maxY: 560 }),
+  });
+  return { move };
+},
+// In connectItem(), with the card placed at its position in your styles:
+// return api.move.itemProps(key, roving.on);
+```
+
+Not built yet: resizing, scrolling a container near its edge while
+dragging, and a floating preview.
+
 ### createLasso
 
 ```ts
