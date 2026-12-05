@@ -41,14 +41,20 @@
  * `longPressPointerTypes` narrows the pointers, as React Aria's menu
  * trigger takes touch only. A key or a screen reader never long presses,
  * so the definition offers another way to the same action and describes
- * it.
+ * it: `longPressDescription()` is a hidden description the part names
+ * through `descriptionId()` while long press is enabled, left off while
+ * the user is on a keyboard (`createDescription`).
  */
 
+import { createDescription } from './description';
 import { isFocusable } from './focusable';
 import { isMac } from './platform';
 import { disableTextSelection, restoreTextSelection } from './text-selection';
 import type { DomHandlers, InteractionContext } from './types';
 import { partEffect, partElement } from './types';
+import { isVirtualClick } from './virtual-click';
+
+export { isVirtualClick };
 
 export type PointerType = 'mouse' | 'pen' | 'touch' | 'keyboard' | 'virtual';
 
@@ -105,6 +111,13 @@ export interface PressOptions {
    * takes touch only, so a slow mouse click stays a click.
    */
   readonly longPressPointerTypes?: readonly ('mouse' | 'pen' | 'touch')[];
+  /**
+   * Tells assistive technology a long press is there, such as "Long press
+   * to open the menu" (React Aria's `accessibilityDescription`): a hidden
+   * element `descriptionId()` names while long press is enabled, except
+   * while the last input was a keyboard.
+   */
+  longPressDescription?(): string | undefined;
 }
 
 export interface Press {
@@ -112,6 +125,12 @@ export interface Press {
   isPressed(): boolean;
   /** Handlers for the pressable part. */
   readonly handlers: DomHandlers;
+  /**
+   * The id of the long press description for the part's
+   * `aria-describedby`, joined with any other ids it names; `undefined`
+   * without one.
+   */
+  descriptionId(): string | undefined;
 }
 
 interface Active {
@@ -177,16 +196,6 @@ function isOwnEvent(event: Event, target: HTMLElement): boolean {
 function isMacElement(element: Element): boolean {
   const view = element.ownerDocument.defaultView;
   return view !== null && isMac(view);
-}
-
-/**
- * A click with no pointer behind it: `element.click()`, or a screen reader
- * activating the element (React Aria's `isVirtualClick`).
- */
-export function isVirtualClick(event: MouseEvent): boolean {
-  const { mozInputSource } = event as MouseEvent & { mozInputSource?: number };
-  if (mozInputSource === 0 && event.isTrusted) return true;
-  return event.detail === 0 && !(event as PointerEvent).pointerType;
 }
 
 function isLink(element: Element): boolean {
@@ -645,7 +654,20 @@ export function createPress(
     },
   };
 
-  return { isPressed: () => isPressed.get(), handlers };
+  const description = createDescription(ctx, {
+    part: options.part,
+    text: () =>
+      options.onLongPress && !options.isDisabled()
+        ? options.longPressDescription?.()
+        : undefined,
+    isHiddenFromKeyboard: () => true,
+  });
+
+  return {
+    isPressed: () => isPressed.get(),
+    handlers,
+    descriptionId: () => description.id(),
+  };
 }
 
 export interface ItemPressOptions {

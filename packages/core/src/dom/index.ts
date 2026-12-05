@@ -94,6 +94,8 @@ export type { Presence, PresenceOptions } from './presence';
 export { isRestoringFocus, restoreFocus } from './restore-focus';
 export { changeOf, sourceOf } from './change';
 export { createItemPress, createPress, isVirtualClick } from './press';
+export { createDescription } from './description';
+export type { Description, DescriptionOptions } from './description';
 export { createRepeatPress } from './repeat-press';
 export type { RepeatPress, RepeatPressOptions } from './repeat-press';
 export { createStickToBottom } from './stick-to-bottom';

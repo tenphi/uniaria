@@ -36,7 +36,7 @@
  */
 
 import { isMac } from './platform';
-import { isVirtualClick } from './press';
+import { isVirtualClick } from './virtual-click';
 
 export type Modality = 'keyboard' | 'pointer' | 'virtual';
 
