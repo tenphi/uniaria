@@ -1609,17 +1609,17 @@ The names are spelled as React spells them (`inputMode`, `autoComplete`).
 HTML reads attribute names in any case, and Vue sets them as attributes,
 so they work as they are in every framework.
 
-| Kind                                           | Sets                                                                            |
-| ---------------------------------------------- | ------------------------------------------------------------------------------- |
-| `search`                                       | Search keys and a Search key, no autofill, no capitals or spelling marks.       |
-| `email`, `url`                                 | Email or URL keys, their autofill, no capitals, corrections or spelling marks.  |
-| `tel`                                          | Phone keys and phone autofill.                                                  |
-| `one-time-code`                                | Number keys and the one-time code a message brings, nothing changed as typed.   |
-| `numeric`, `decimal`                           | Number keys, with a decimal separator for `decimal`, no autofill.               |
-| `name`                                         | Name autofill and a capital for each word, no corrections or spelling marks.    |
-| `username`, `current-password`, `new-password` | Their autofill, nothing changed as typed.                                       |
-| `postal-code`                                  | Postal code autofill and capitals, no corrections or spelling marks.            |
-| `message`                                      | A Send key, no autofill, capitals at sentences, corrections and spelling marks. |
+| Kind                                           | Sets                                                                                   |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `search`                                       | Search keys and a Search key, no autofill, no capitals, corrections or spelling marks. |
+| `email`, `url`                                 | Email or URL keys, their autofill, no capitals, corrections or spelling marks.         |
+| `tel`                                          | Phone keys and phone autofill.                                                         |
+| `one-time-code`                                | Number keys and the one-time code a message brings, nothing changed as typed.          |
+| `numeric`, `decimal`                           | Number keys, with a decimal separator for `decimal`, no autofill.                      |
+| `name`                                         | Name autofill and a capital for each word, no corrections or spelling marks.           |
+| `username`, `current-password`, `new-password` | Their autofill, nothing changed as typed.                                              |
+| `postal-code`                                  | Postal code autofill and capitals, no corrections or spelling marks.                   |
+| `message`                                      | A Send key, no autofill, capitals at sentences, corrections and spelling marks.        |
 
 ## Platform and support checks
 

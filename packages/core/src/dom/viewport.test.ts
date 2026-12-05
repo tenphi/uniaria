@@ -42,6 +42,17 @@ describe('inputHints', () => {
     });
   });
 
+  it('leaves a search query as typed', () => {
+    expect(inputHints('search')).toEqual({
+      inputMode: 'search',
+      enterKeyHint: 'search',
+      autoComplete: 'off',
+      autoCapitalize: 'none',
+      autoCorrect: 'off',
+      spellCheck: 'false',
+    });
+  });
+
   it('lets the Return key say something else, and hands out copies', () => {
     expect(inputHints('search', { enter: 'go' }).enterKeyHint).toBe('go');
     const hints = inputHints('tel');

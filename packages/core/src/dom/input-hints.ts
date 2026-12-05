@@ -15,7 +15,8 @@
 /**
  * Input hints (issue #125): what a field offers as someone types, by kind
  * of field: a phone's keys and Return key, autofill, and capitals,
- * corrections and spelling marks. UI SDK's `inputHints`.
+ * corrections and spelling marks. UI SDK's `inputHints`, with corrections
+ * off in a search field, as Cube UI Kit's search inputs have them.
  *
  * The names are spelled as React spells them (`inputMode`, `autoComplete`),
  * because React wants them so and HTML reads attribute names in any case.
@@ -72,6 +73,9 @@ const KINDS: Readonly<Record<InputHintKind, InputHints>> = {
     enterKeyHint: 'search',
     autoComplete: 'off',
     autoCapitalize: 'none',
+    // A query is often a name that a correction would change (Cube UI Kit's
+    // search inputs; UI SDK leaves corrections on).
+    autoCorrect: 'off',
     spellCheck: 'false',
   },
   email: { inputMode: 'email', autoComplete: 'email', ...EXACT },
