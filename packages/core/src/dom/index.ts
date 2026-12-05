@@ -88,6 +88,13 @@ export { createStickToBottom } from './stick-to-bottom';
 export type { StickToBottom, StickToBottomOptions } from './stick-to-bottom';
 export { createDrag } from './drag';
 export type { Drag, DragDetail, DragOptions } from './drag';
+export { createInlineEdit } from './inline-edit';
+export type {
+  InlineEdit,
+  InlineEditDetails,
+  InlineEditOptions,
+  InlineEditReason,
+} from './inline-edit';
 export { createFocusRecovery } from './focus-recovery';
 export type {
   FocusRecovery,

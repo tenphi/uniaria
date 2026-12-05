@@ -41,6 +41,7 @@ the items marked for a real device or screen reader stay open.
 | 14. Panels             | Built on presence                  | `dom/panel.ts`, `panel.browser.test.ts`                     |
 | 15. Stick to bottom    | Built                              | `dom/stick-to-bottom.ts`, its browser tests                 |
 | 16. Drag               | Built; reordering math only        | `dom/drag.ts`, `collections/reorder.ts`; their tests        |
+| 17. Inline edit        | Built                              | `dom/inline-edit.ts`, its browser tests                     |
 
 Press is complete. Button's touch scenarios use real touch input, which only
 Chromium takes in the harness (DevTools `Input.dispatchTouchEvent`), so
@@ -172,6 +173,30 @@ and `gridDropIndex`). Not built, for the owner: `createReorder` (it needs a
 between a Space grab, as UI SDK and the APG's listbox example do, and
 Alt+Arrow moves), and React Aria's native drag and drop, which UI Kit's
 ListBox reordering uses.
+
+Inline edit (issue #121) is UI SDK's `createInlineEdit` as an interaction:
+Enter or F2 starts with the text selected, a printable key starts over with
+it (opt-in here, `shouldStartOnType`, since a list's typeahead takes
+letters), Enter saves, Escape puts the text back, unchanged text ends
+without saving, `onCommit` returning `false` keeps editing, and focus goes
+back to where editing started only when it was lost with the input. Cube UI
+Kit's `InlineInput` adds the rest: a double click or a click starts it
+(`startOn`), text is trimmed and empty text cancels (`shouldTrim`,
+`allowsEmpty`), focus leaving can cancel instead of save
+(`shouldCommitOnBlur`), and for 500 ms after an action, before the input is
+typed in, a focus taken away (a closing menu giving it back to its trigger)
+goes back to the input. React Aria has no inline edit: React Spectrum's
+editable cell opens a popover form, with Escape cancelling and a press
+outside saving, which matches the defaults here. Where it differs from UI
+SDK: Tab is left to the browser and focus leaving saves, where UI SDK
+prevents Tab and returns it for a grid to move on; Escape's propagation
+isn't stopped (its default is); a printable key counts astral characters
+as one; a window losing focus saves nothing; starting another key saves the
+one being edited first; and an action with no event gives focus back to the
+focusable element around the input, not to what had focus. Not built: keys
+in the input reaching a composite around it (roving focus moves on arrows
+from a text field inside an item; see #150), and UI Kit's optimistic value
+while an async save runs, which is the definition's.
 
 Hide outside (`hideOutside`, `keepVisible`), still to build: shadow DOM
 (§9.20). Containment and the observer stop at shadow boundaries, so a target
