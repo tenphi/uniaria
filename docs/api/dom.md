@@ -609,6 +609,21 @@ document.addEventListener('keydown', (event) => {
   server there is none, so text rendered there assumes another platform:
   pass `{ isApple }` where server and client must render the same text.
 
+## Language and direction
+
+The language and reading direction an element is in, read the way the
+components read them, so your code agrees with theirs.
+
+| Export              | Description                                                                                                                                                                                                                                     |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `localeOf(element)` | The element's language: its nearest `lang` attribute, else the browser's (`navigator.language`), as a canonical BCP 47 tag; `undefined` when neither is a valid tag. NumberField formats and Autocomplete filters in it unless `locale` is set. |
+| `isRtl(element)`    | Whether the element is laid out right to left: its computed `direction`, so `dir` on any ancestor and CSS both count. `false` without an element. Arrow keys swap Left and Right by it.                                                         |
+
+Read them when you need them, not once at start: `lang` and `dir` can change
+after the page loads. To match text as Autocomplete does, pass the locale to
+`searchCollator()` from `@uniaria/core/collections`
+([Text matching](./collections.md#text-matching)).
+
 ## Platform and support checks
 
 | Export                                                                             | Description                                                                                                                                                                                                                                                            |

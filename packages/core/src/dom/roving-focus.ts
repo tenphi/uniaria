@@ -27,6 +27,7 @@
 import type { ArrowAxis, ListCollection } from '../collections';
 import { arrowDirection } from '../collections';
 import { createFocusRecovery } from './focus-recovery';
+import { isRtl } from './locale';
 import type { LostFocus } from './focus-recovery';
 import type { DomPartProps, InteractionContext } from './types';
 import { mergeHandlers } from './types';
@@ -117,12 +118,6 @@ export function createRovingFocus(
     options.element(key)?.focus();
   };
 
-  const isRtl = () => {
-    const root = options.root?.();
-    const view = root?.ownerDocument.defaultView;
-    return !!root && view?.getComputedStyle(root).direction === 'rtl';
-  };
-
   /** The item the arrows, Home and End move to, or `undefined` for another key. */
   const arrowTarget = (key: string, event: KeyboardEvent) => {
     if (event.ctrlKey || event.metaKey || event.shiftKey) return undefined;
@@ -130,7 +125,7 @@ export function createRovingFocus(
     const isWrapping = options.isWrapping?.() ?? false;
     const direction = arrowDirection(event.key, {
       axis: options.axis?.() ?? 'horizontal',
-      isRtl: isRtl(),
+      isRtl: isRtl(options.root?.()),
     });
     if (!isFocusableWhenDisabled()) {
       if (direction !== null) {

@@ -1,7 +1,7 @@
 /**
  * `@uniaria/core/collections` — items as data (design decision 5): keys,
- * navigation, selection and typeahead, plus lazy per-item part props for
- * virtualization. DOM-free; compiled without the DOM lib.
+ * navigation, selection, typeahead and text matching, plus lazy per-item
+ * part props for virtualization. DOM-free; compiled without the DOM lib.
  */
 
 export { createTypeahead, findByText } from './typeahead';
@@ -22,3 +22,11 @@ export type {
   ListOption,
   ListSection,
 } from './list';
+export {
+  canonicalLocale,
+  contains,
+  matchRanges,
+  matchSegments,
+  searchCollator,
+} from './text';
+export type { MatchOptions, MatchRange, MatchSegment } from './text';

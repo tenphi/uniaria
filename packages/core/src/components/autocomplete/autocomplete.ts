@@ -12,7 +12,12 @@
  * the list in a popup and decides what settling the text does.
  */
 
-import { createListCollection } from '../../collections';
+import {
+  canonicalLocale,
+  contains,
+  createListCollection,
+  searchCollator,
+} from '../../collections';
 import type { ListCollection } from '../../collections';
 import {
   announce,
@@ -21,6 +26,7 @@ import {
   createFocusWithin,
   isComposing,
   isDevelopment,
+  localeOf,
   mergeHandlers,
   modalityTrackerFor,
   partEffect,
@@ -93,32 +99,6 @@ const defaultGetChildren = (item: unknown): readonly unknown[] | undefined =>
 
 const defaultOptionCount = (count: number): string =>
   count === 1 ? '1 option available' : `${count} options available`;
-
-function canonicalLocale(tag: string | undefined): string | undefined {
-  if (!tag) return undefined;
-  try {
-    return Intl.getCanonicalLocales(tag)[0];
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * The text contains `query`, compared by `collator` (React Aria's
- * `useFilter().contains`): every slice as long as the query is compared, so
- * case and accents are ignored as the collator does.
- */
-function contains(text: string, query: string, collator: Intl.Collator) {
-  if (query === '') return true;
-  const source = text.normalize('NFC');
-  const sought = query.normalize('NFC');
-  for (let at = 0; at + sought.length <= source.length; at++) {
-    if (collator.compare(source.slice(at, at + sought.length), sought) === 0) {
-      return true;
-    }
-  }
-  return false;
-}
 
 /** Typing that adds text, which `shouldHighlightFirstMatch` follows. */
 const isInsertion = (inputType: string) =>
@@ -249,15 +229,11 @@ export const autocomplete = defineBehavior({
     // browser's, as NumberField's.
     const inherited = ctx.state<string | undefined>(undefined);
     partEffect(ctx, 'input', (input) => {
-      inherited.set(
-        canonicalLocale(input.closest('[lang]')?.getAttribute('lang') ?? '') ??
-          canonicalLocale(input.ownerDocument.defaultView?.navigator.language),
-      );
+      inherited.set(localeOf(input));
     });
     const collator = ctx.memo(
       () => [canonicalLocale(props.locale()) ?? inherited.get()] as const,
-      (locale) =>
-        new Intl.Collator(locale, { usage: 'search', sensitivity: 'base' }),
+      (locale) => searchCollator(locale),
     );
 
     const getKey = () =>

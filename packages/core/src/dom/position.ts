@@ -43,6 +43,7 @@
 
 import { isDevelopment, warn } from './dev';
 import { getSettings } from './settings';
+import { isRtl } from './locale';
 import { supportsAnchorPositioning } from './support';
 import type { InteractionContext } from './types';
 import { partElement } from './types';
@@ -641,9 +642,8 @@ export function createPosition(
     let arrowStyles: InlineStyles | null = null;
 
     const directions = (): Directions => ({
-      isPageRtl:
-        view.getComputedStyle(document.documentElement).direction === 'rtl',
-      isSelfRtl: view.getComputedStyle(floating).direction === 'rtl',
+      isPageRtl: isRtl(document.documentElement),
+      isSelfRtl: isRtl(floating),
     });
     const viewport = (box: Rect) => {
       const { clientWidth, clientHeight } = document.documentElement;
