@@ -91,6 +91,8 @@ export type {
 export { isRtl, localeOf } from './locale';
 export { createRovingFocus } from './roving-focus';
 export type { RovingFocus, RovingFocusOptions } from './roving-focus';
+export { spatialMove } from './spatial';
+export type { SpatialMoveOptions } from './spatial';
 export { createScrollLock, lockScroll } from './scroll-lock';
 export type { ScrollLockOptions } from './scroll-lock';
 export type {
