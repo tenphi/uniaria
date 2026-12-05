@@ -28,7 +28,8 @@
  * - `treeKeyAction()` is the tree's keys: Right opens a branch or enters it,
  *   Left closes it or goes to the parent, `*` opens the siblings.
  * - `treeCheckStates()` and `toggleTreeChecked()` are checkboxes that
- *   cascade, with a mixed state, under one of UI SDK's four strategies.
+ *   cascade, with a mixed state, under one of UI SDK's four strategies,
+ *   looking through the nodes that can't change, as UI Kit does.
  *
  * A node whose `getChildren()` returns an empty array is a branch whose
  * children aren't loaded yet: it opens like any branch, and the consumer
@@ -346,28 +347,106 @@ export type TreeCheckStrategy = 'leaf' | 'trunk' | 'branch' | 'independent';
 /** A node's checkbox, as `aria-checked` names it. */
 export type TreeCheckState = 'checked' | 'unchecked' | 'mixed';
 
+/** How tree checkboxes read and write a value. */
+export interface TreeCheckOptions {
+  /** How the value names what is checked; `leaf` by default. */
+  readonly strategy?: TreeCheckStrategy;
+  /**
+   * Whether a node's checkbox can change, apart from whether its row is
+   * disabled: `false` for a row with no checkbox, or a locked one (UI SDK's
+   * `checkable`, UI Kit's `isCheckable` and `isCheckboxDisabled`). A
+   * disabled node can't change either.
+   */
+  checkable?(key: string): boolean;
+}
+
 /** A node with no children checks as a leaf, a branch not loaded yet too. */
 const isLeaf = (tree: TreeCollection<unknown>, key: string) =>
   (tree.get(key)?.children.length ?? 0) === 0;
 
+/** The strategy, and whether a node's checkbox can change. */
+function checkOptions(
+  tree: TreeCollection<unknown>,
+  options: TreeCheckStrategy | TreeCheckOptions,
+) {
+  const resolved: TreeCheckOptions =
+    typeof options === 'string' ? { strategy: options } : options;
+  const isUsable = (key: string) => {
+    const node = tree.get(key);
+    return !!node && !node.isDisabled && (resolved.checkable?.(key) ?? true);
+  };
+  return { strategy: resolved.strategy ?? 'leaf', isUsable };
+}
+
 /**
- * The leaves a value stands for. A branch in it stands for every leaf under
- * it, whatever the strategy, so a value written for another strategy, or
+ * The leaves a value stands for. A leaf in it stands for itself, and a
+ * branch for every usable leaf under it, looking through the nodes that
+ * can't change (UI Kit), or for all of them when none is usable. That holds
+ * whatever the strategy, so a value written for another strategy, or
  * checked before the branch's children loaded, reads the same.
  */
 function checkedLeaves(
   tree: TreeCollection<unknown>,
   value: Iterable<string>,
+  isUsable: (key: string) => boolean,
 ): Set<string> {
   const leaves = new Set<string>();
   for (const key of value) {
     if (!tree.get(key)) continue;
-    if (isLeaf(tree, key)) leaves.add(key);
-    for (const below of tree.descendants(key)) {
-      if (isLeaf(tree, below)) leaves.add(below);
+    if (isLeaf(tree, key)) {
+      leaves.add(key);
+      continue;
     }
+    const below = tree.descendants(key).filter((each) => isLeaf(tree, each));
+    const usable = below.filter(isUsable);
+    for (const leaf of usable.length > 0 ? usable : below) leaves.add(leaf);
   }
   return leaves;
+}
+
+/** Each node's checkbox for a set of checked leaves, in one pass. */
+function leafStates(
+  tree: TreeCollection<unknown>,
+  leaves: ReadonlySet<string>,
+  isUsable: (key: string) => boolean,
+): (key: string) => TreeCheckState {
+  // Per node: its leaves, checked ones, usable ones and checked usable ones.
+  const counts = new Map<string, readonly [number, number, number, number]>();
+  const states = new Map<string, TreeCheckState>();
+  // Children come after their parent, so walk backwards: each branch adds
+  // up its children's counts.
+  for (let index = tree.nodes.length - 1; index >= 0; index--) {
+    const node = tree.nodes[index]!;
+    if (node.children.length === 0) {
+      const isChecked = leaves.has(node.key);
+      const isNodeUsable = isUsable(node.key);
+      counts.set(node.key, [
+        1,
+        isChecked ? 1 : 0,
+        isNodeUsable ? 1 : 0,
+        isNodeUsable && isChecked ? 1 : 0,
+      ]);
+      states.set(node.key, isChecked ? 'checked' : 'unchecked');
+      continue;
+    }
+    let [total, checked, usable, usableChecked] = [0, 0, 0, 0];
+    for (const child of node.children) {
+      const [a, b, c, d] = counts.get(child)!;
+      total += a;
+      checked += b;
+      usable += c;
+      usableChecked += d;
+    }
+    counts.set(node.key, [total, checked, usable, usableChecked]);
+    // A leaf that can't change doesn't keep its branch from being checked
+    // (UI Kit), unless no leaf under it can change.
+    const isChecked = usable > 0 ? usableChecked === usable : checked === total;
+    states.set(
+      node.key,
+      isChecked ? 'checked' : checked > 0 ? 'mixed' : 'unchecked',
+    );
+  }
+  return (key) => states.get(key) ?? 'unchecked';
 }
 
 /**
@@ -375,45 +454,27 @@ function checkedLeaves(
  * reading a node is a lookup however big its branch is:
  *
  * - `leaf` (default): the value holds checked leaves, and a branch is
- *   checked when every leaf under it is, mixed when some are.
+ *   checked when every usable leaf under it is, mixed when some leaf is.
  * - `trunk`: the outermost fully checked nodes, so a checked folder stands
- *   for everything in it.
+ *   for everything in it, and the checked leaves that can't change.
  * - `branch`: every fully checked node, branches and leaves.
  * - `independent`: each node on its own, never mixed.
  *
  * The first three read a value alike; they differ in what
- * `toggleTreeChecked()` writes.
+ * `toggleTreeChecked()` writes. A node is usable unless it is disabled or
+ * `checkable(key)` returns `false`.
  */
 export function treeCheckStates(
   tree: TreeCollection<unknown>,
   value: Iterable<string>,
-  strategy: TreeCheckStrategy = 'leaf',
+  options: TreeCheckStrategy | TreeCheckOptions = 'leaf',
 ): (key: string) => TreeCheckState {
+  const { strategy, isUsable } = checkOptions(tree, options);
   if (strategy === 'independent') {
     const checked = new Set(value);
     return (key) => (checked.has(key) ? 'checked' : 'unchecked');
   }
-  const leaves = checkedLeaves(tree, value);
-  const states = new Map<string, TreeCheckState>();
-  // Children come after their parent, so walk backwards: each branch reads
-  // its children's states.
-  for (let index = tree.nodes.length - 1; index >= 0; index--) {
-    const node = tree.nodes[index]!;
-    if (node.children.length === 0) {
-      states.set(node.key, leaves.has(node.key) ? 'checked' : 'unchecked');
-      continue;
-    }
-    const childStates = node.children.map((child) => states.get(child));
-    states.set(
-      node.key,
-      childStates.every((state) => state === 'checked')
-        ? 'checked'
-        : childStates.every((state) => state === 'unchecked')
-          ? 'unchecked'
-          : 'mixed',
-    );
-  }
-  return (key) => states.get(key) ?? 'unchecked';
+  return leafStates(tree, checkedLeaves(tree, value, isUsable), isUsable);
 }
 
 /** The value for the checked leaves, written as `strategy` names them. */
@@ -421,57 +482,71 @@ function valueOf(
   tree: TreeCollection<unknown>,
   leaves: ReadonlySet<string>,
   strategy: Exclude<TreeCheckStrategy, 'independent'>,
+  isUsable: (key: string) => boolean,
 ): string[] {
   if (strategy === 'leaf') {
     return tree.nodes
       .filter((node) => node.children.length === 0 && leaves.has(node.key))
       .map((node) => node.key);
   }
-  const state = treeCheckStates(tree, leaves);
+  const state = leafStates(tree, leaves, isUsable);
   const checked = tree.nodes.filter((node) => state(node.key) === 'checked');
   if (strategy === 'branch') return checked.map((node) => node.key);
-  return checked
-    .filter((node) => node.parent === null || state(node.parent) !== 'checked')
+  const listed = new Set(
+    checked
+      .filter(
+        (node) => node.parent === null || state(node.parent) !== 'checked',
+      )
+      .map((node) => node.key),
+  );
+  // A checked folder stands for its usable leaves only, so a checked leaf
+  // that can't change is listed too.
+  const covered = checkedLeaves(tree, listed, isUsable);
+  for (const leaf of leaves) if (!covered.has(leaf)) listed.add(leaf);
+  return tree.nodes
+    .filter((node) => listed.has(node.key))
     .map((node) => node.key);
 }
 
 /**
  * The checked value after `key`'s checkbox is pressed. A branch checks
- * every leaf under it unless all it can change are checked already, then
- * unchecks them. A disabled node, or one under a disabled branch, never
- * changes, and pressing one returns the value as it was. Keys the tree
- * doesn't hold (children not loaded yet, rows a filter left out) stay in
- * the value, first, as React Aria's selection keeps keys its collection
- * lacks; UI SDK drops them.
+ * every usable leaf under it unless they are all checked already, then
+ * unchecks them. A node that can't change (disabled, or refused by
+ * `checkable`) keeps its state, and pressing one, or a branch with no
+ * usable leaf under it, returns the value as it was. Cascades look through
+ * it, as in UI Kit: a disabled branch neither stops one from reaching the
+ * usable rows under it nor keeps its parent from being checked (UI SDK's
+ * refused node shields what is under it). Keys the tree doesn't hold
+ * (children not loaded yet, rows a filter left out) stay in the value,
+ * first, as React Aria's selection keeps keys its collection lacks; UI SDK
+ * drops them.
  */
 export function toggleTreeChecked(
   tree: TreeCollection<unknown>,
   value: Iterable<string>,
   key: string,
-  strategy: TreeCheckStrategy = 'leaf',
+  options: TreeCheckStrategy | TreeCheckOptions = 'leaf',
 ): string[] {
+  const { strategy, isUsable } = checkOptions(tree, options);
   const current = [...value];
-  const node = tree.get(key);
-  const isLocked = (each: string) =>
-    tree.get(each)!.isDisabled ||
-    tree.ancestors(each).some((parent) => tree.get(parent)!.isDisabled);
-  if (!node || isLocked(key)) return current;
+  if (!isUsable(key)) return current;
   if (strategy === 'independent') {
     return current.includes(key)
       ? current.filter((each) => each !== key)
       : [...current, key];
   }
-  const leaves = checkedLeaves(tree, current);
   const affected = (
     isLeaf(tree, key)
       ? [key]
       : tree.descendants(key).filter((each) => isLeaf(tree, each))
-  ).filter((leaf) => !isLocked(leaf));
+  ).filter(isUsable);
+  if (affected.length === 0) return current;
+  const leaves = checkedLeaves(tree, current, isUsable);
   const shouldCheck = !affected.every((leaf) => leaves.has(leaf));
   for (const leaf of affected) {
     if (shouldCheck) leaves.add(leaf);
     else leaves.delete(leaf);
   }
   const foreign = current.filter((each) => !tree.get(each));
-  return [...foreign, ...valueOf(tree, leaves, strategy)];
+  return [...foreign, ...valueOf(tree, leaves, strategy, isUsable)];
 }

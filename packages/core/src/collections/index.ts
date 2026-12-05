@@ -44,6 +44,7 @@ export {
 } from './tree';
 export type {
   TreeAccessors,
+  TreeCheckOptions,
   TreeCheckState,
   TreeCheckStrategy,
   TreeCollection,
