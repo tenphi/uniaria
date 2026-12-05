@@ -2,7 +2,8 @@
  * Browser side of the conformance input helpers: real mouse, keyboard and
  * touch input through the Playwright commands in `../commands.ts`. Held
  * buttons, keys and fingers are tracked so the runner can release them after
- * each scenario, even one that failed mid-press.
+ * each scenario, even one that failed mid-press. The first key after focus
+ * moves to another frame waits until WebKit sends keys there.
  */
 
 import { commands, userEvent } from 'vitest/browser';
@@ -126,12 +127,62 @@ export const pointer: PointerInput = {
   },
 };
 
+/**
+ * The document focus is in, looking into same-origin frames: a key goes to
+ * the frame that holds focus.
+ */
+function focusedDocument(): Document {
+  let current = document;
+  for (;;) {
+    const active = current.activeElement;
+    const inner =
+      active?.tagName === 'IFRAME'
+        ? (active as HTMLIFrameElement).contentDocument
+        : null;
+    if (!inner) return current;
+    current = inner;
+  }
+}
+
+/** Resolves after the page's next rendering update. */
+function renderingUpdate(): Promise<void> {
+  return new Promise((resolve) => {
+    // A hidden page renders nothing: don't wait for it forever.
+    const timer = setTimeout(resolve, 100);
+    requestAnimationFrame(() =>
+      setTimeout(() => {
+        clearTimeout(timer);
+        resolve();
+      }),
+    );
+  });
+}
+
+let routedDocument: Document | null = null;
+
+/**
+ * WebKit's UI process sends a key to the frame it last knew had focus, and
+ * learns of a new one only from the page's next rendering update. A key sent
+ * right after focus first moves into a frame, as in the first test of a file,
+ * reaches the page's top document instead (#105). So the first key after
+ * focus moves to another document waits for a rendering update; the keys
+ * after it don't.
+ */
+async function routeKeys(): Promise<void> {
+  const target = focusedDocument();
+  if (target === routedDocument && target.hasFocus()) return;
+  await renderingUpdate();
+  routedDocument = target.hasFocus() ? target : null;
+}
+
 const keyDown: KeyboardInput['down'] = async (key) => {
+  await routeKeys();
   await commands.uniKeyDown(key);
   heldKeys.add(key);
 };
 
 const keyUp: KeyboardInput['up'] = async (key) => {
+  await routeKeys();
   await commands.uniKeyUp(key);
   heldKeys.delete(key);
 };

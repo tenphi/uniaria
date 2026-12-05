@@ -62,14 +62,8 @@ describe('mergeProps with part props', () => {
       />,
     ).querySelector('button')!;
     element.focus();
-    // WebKit sometimes loses this key (#105): say whether the button had
-    // focus before it, and where focus was after it.
-    expect(document.activeElement).toBe(element);
     await keyboard.press('Enter');
-    expect(
-      calls,
-      `focus after the key: ${document.activeElement?.tagName}, page focus: ${document.hasFocus()}`,
-    ).toEqual(['own', 'press']);
+    expect(calls).toEqual(['own', 'press']);
   });
 
   it("skips UniAria's handler when the consumer's prevents the default", async () => {

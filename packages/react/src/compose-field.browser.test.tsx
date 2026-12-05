@@ -127,15 +127,9 @@ describe('a definition composing Field', () => {
     expect(label.hasAttribute('for')).toBe(false);
     expect(stars.getAttribute('aria-valuetext')).toBe('No rating');
     stars.focus();
-    // WebKit sometimes loses a key here (#105): say where focus was.
-    expect(document.activeElement).toBe(stars);
     await keyboard.press('ArrowUp');
     await keyboard.press('ArrowUp');
-    await expect
-      .poll(() => stars.getAttribute('aria-valuenow'), {
-        message: `focus after the keys: ${document.activeElement?.getAttribute('data-element') ?? document.activeElement?.tagName}, page focus: ${document.hasFocus()}`,
-      })
-      .toBe('2');
+    await expect.poll(() => stars.getAttribute('aria-valuenow')).toBe('2');
     await keyboard.press('End');
     await expect.poll(() => stars.getAttribute('aria-valuenow')).toBe('5');
     expect(stars.style.getPropertyValue('--stars')).toBe('5');
