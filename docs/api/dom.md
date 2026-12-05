@@ -1614,6 +1614,13 @@ document.addEventListener('keydown', (event) => {
 - **The platform** comes from the event's window, else the page's. On the
   server there is none, so text rendered there assumes another platform:
   pass `{ isApple }` where server and client must render the same text.
+- **Markup.** Put each shortcut in a `<kbd>`, with the glyphs hidden and
+  the spoken label beside them:
+  `<kbd><span aria-hidden="true">⌘S</span><span class="visually-hidden">Command S</span></kbd>`.
+  The text needs no `dir="ltr"`, since its isolate keeps it in order in a
+  `<kbd>`, a tooltip or a `title` alike. An item can name the `<kbd>` in its
+  `aria-describedby`, as React Aria's menu item does with its shortcut:
+  the screen reader then says "Command S", not the glyphs.
 
 ## Language and direction
 
