@@ -27,6 +27,7 @@ import {
   isComposing,
   isDevelopment,
   localeOf,
+  watchLanguage,
   mergeHandlers,
   modalityTrackerFor,
   partEffect,
@@ -226,10 +227,13 @@ export const autocomplete = defineBehavior({
     const isReadOnly = labelling.api.isReadOnly;
 
     // The filter's language: the prop, else the input's, else the
-    // browser's, as NumberField's.
-    const inherited = ctx.state<string | undefined>(undefined);
+    // browser's, as NumberField's, followed as the page changes it. The
+    // server filters in `en-US`, as NumberField formats.
+    const inherited = ctx.state('en-US');
     partEffect(ctx, 'input', (input) => {
-      inherited.set(localeOf(input));
+      const read = () => inherited.set(localeOf(input) ?? 'en-US');
+      read();
+      return watchLanguage(input.ownerDocument, () => ctx.batch(read));
     });
     const collator = ctx.memo(
       () => [canonicalLocale(props.locale()) ?? inherited.get()] as const,

@@ -17,13 +17,14 @@
  * every option through `optionTooltip`, which Select drives.
  */
 
-import { createTypeahead, findByText } from '../../collections';
+import { createTypeahead, findByText, searchCollator } from '../../collections';
 import {
   changeOf,
   createFocusWithin,
   focusableWalker,
   isComposing,
   isDevelopment,
+  localeOf,
   mergeHandlers,
   modalityTrackerFor,
   partEffect,
@@ -441,11 +442,14 @@ export const select = defineBehavior({
       const current = value.get()[0] ?? null;
       const result = typeahead.handleKey(keyEvent, (query) => {
         const options = collection();
+        // In the trigger's language, as Autocomplete filters.
+        const trigger = partElement(ctx, 'trigger');
         return findByText(query, {
           keys: options.keys,
           getTextValue: (key) => options.get(key)?.textValue ?? '',
           isDisabled: (key) => !options.isEnabled(key),
           fromKey: current,
+          collator: searchCollator(trigger ? localeOf(trigger) : undefined),
         });
       });
       if (!result.isHandled) return;

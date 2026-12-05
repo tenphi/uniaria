@@ -365,13 +365,13 @@ query, from `fromKey` (inclusive) to the end, then from the top. Starting at
 the focused item keeps focus there while its text still matches, so typing
 the same letter twice extends the query instead of jumping.
 
-| Option              | Description                                                                                                                                                                                          |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `keys`              | Every key, in display order.                                                                                                                                                                         |
-| `getTextValue(key)` | A key's text. Items without text never match.                                                                                                                                                        |
-| `isDisabled?(key)`  | Keys typeahead never lands on.                                                                                                                                                                       |
-| `fromKey?`          | Where the search starts: the focused key.                                                                                                                                                            |
-| `collator?`         | Compares the start of each text with the query. Defaults to `Intl.Collator(undefined, { usage: 'search', sensitivity: 'base' })`, case- and accent-insensitive; pass one for the component's locale. |
+| Option              | Description                                                                                                                                                                                                                             |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `keys`              | Every key, in display order.                                                                                                                                                                                                            |
+| `getTextValue(key)` | A key's text. Items without text never match.                                                                                                                                                                                           |
+| `isDisabled?(key)`  | Keys typeahead never lands on.                                                                                                                                                                                                          |
+| `fromKey?`          | Where the search starts: the focused key.                                                                                                                                                                                               |
+| `collator?`         | Compares the start of each text with the query, both in Unicode NFC form. Defaults to `searchCollator()`, case- and accent-insensitive in the runtime's default language; pass `searchCollator(localeOf(element))` for the component's. |
 
 ## Text matching
 
@@ -391,7 +391,9 @@ matchSegments(text, query, collator, options?): readonly MatchSegment[]
   accents don't count (`É` matches `e`), in the language's own rules.
   Without a locale it uses the runtime's default.
 - **`contains(text, query, collator)`** is Autocomplete's default filter.
-  An empty query matches every text.
+  An empty query matches every text. It compares slices as long as the
+  query, as React Aria does, so letters that expand don't match: `ß` and
+  `ss`, `æ` and `ae`.
 - **`matchRanges()`** returns where the query matches: `{ start, end }`
   pairs, `end` excluded, in order and never overlapping. An empty query
   matches nothing.
@@ -401,10 +403,13 @@ matchSegments(text, query, collator, options?): readonly MatchSegment[]
 - **`{ mode: 'startsWith' }`** finds only a match at the start, as
   typeahead does; the default, `contains`, finds every match.
 - **`canonicalLocale(tag)`** turns a BCP 47 tag into the form `Intl` takes,
-  or `undefined` for an empty or invalid one.
+  or `undefined` for an empty or invalid one. A POSIX locale (`en_US`,
+  `de_DE.UTF-8`) gives its language and region.
 
 Matching works on the text in Unicode NFC form, so an accent typed as a
-separate mark still matches. That form is the text itself for nearly every
+separate mark still matches. A match takes the combining marks that follow
+it, so a highlight never splits a letter from its accent or vowel sign (`क`
+in `कि` highlights `कि`). That form is the text itself for nearly every
 string; if yours may not be, use `matchSegments()`, whose pieces are always
 right, rather than slicing the text with `matchRanges()`.
 

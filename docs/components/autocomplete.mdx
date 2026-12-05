@@ -162,17 +162,24 @@ trimmed input text, and the item as `items` holds it, so it can match more
 than the text:
 
 ```ts
+import { contains, searchCollator } from '@uniaria/core/collections';
+
 interface Fruit {
   key: string;
   textValue: string;
   keywords: readonly string[];
 }
 
+const collator = searchCollator('en'); // the field's language
+
 const byKeyword = (textValue: string, inputValue: string, item: Fruit) =>
   [textValue, ...item.keywords].some((word) =>
-    word.toLowerCase().includes(inputValue.toLowerCase()),
+    contains(word, inputValue, collator),
   );
 ```
+
+`contains()` is the default filter's own rule, so case and accents still
+don't count.
 
 `filter: false` shows `items` as you give them, for filtering on a server from
 `inputchange`:

@@ -35,6 +35,8 @@
  * collection leaves nothing behind.
  */
 
+import { searchCollator } from './text';
+
 /** The keydown fields typeahead reads. A DOM `KeyboardEvent` fits as is. */
 export interface TypeaheadInput {
   /** `KeyboardEvent.key`. */
@@ -86,9 +88,9 @@ export interface FindByTextOptions<Key> {
   /** Where the search starts, inclusive: the focused key. */
   readonly fromKey?: Key | null;
   /**
-   * Compares the start of each text with the query. Defaults to
-   * `new Intl.Collator(undefined, { usage: 'search', sensitivity: 'base' })`;
-   * pass one with the same options for the component's locale.
+   * Compares the start of each text with the query, both in NFC. Defaults
+   * to `searchCollator()` for the default locale; pass
+   * `searchCollator(locale)` for the component's.
    */
   readonly collator?: Intl.Collator;
 }
@@ -150,7 +152,7 @@ export function findByText<Key>(
 ): Key | null {
   if (query === '') return null;
   const { keys, getTextValue, isDisabled, fromKey = null } = options;
-  const collator = options.collator ?? getDefaultCollator();
+  const collator = options.collator ?? searchCollator();
   const isMatch = (key: Key): boolean =>
     !isDisabled?.(key) && startsWith(getTextValue(key), query, collator);
 
@@ -187,20 +189,12 @@ function startsWith(
   query: string,
   collator: Intl.Collator,
 ): boolean {
+  if (text === '') return false;
+  // In NFC, as `contains()` compares: an accent typed as its own key and
+  // one stored in the letter count the same.
+  const sought = query.normalize('NFC');
   return (
-    text !== '' && collator.compare(text.slice(0, query.length), query) === 0
+    collator.compare(text.normalize('NFC').slice(0, sought.length), sought) ===
+    0
   );
-}
-
-let defaultCollator: Intl.Collator | undefined;
-
-/**
- * Built on first use: a collator is costly to create, and importing the
- * module should do no work.
- */
-function getDefaultCollator(): Intl.Collator {
-  return (defaultCollator ??= new Intl.Collator(undefined, {
-    usage: 'search',
-    sensitivity: 'base',
-  }));
 }

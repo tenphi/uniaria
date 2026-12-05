@@ -268,6 +268,14 @@ describe('findByText', () => {
     expect(search('brulee', { keys })).toBeNull();
   });
 
+  it('compares text and query in NFC', () => {
+    // Å stored as A and a combining ring, typed as one character.
+    const keys = ['A\u030Angström'];
+
+    expect(search('Ång', { keys })).toBe(keys[0]);
+    expect(search('A\u030An', { keys: ['Ångström'] })).toBe('Ångström');
+  });
+
   it('skips disabled items, the start key included', () => {
     const isDisabled = (key: string) => key === 'Bar' || key === 'Blah';
 

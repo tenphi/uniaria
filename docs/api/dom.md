@@ -788,13 +788,15 @@ document.addEventListener('keydown', (event) => {
 The language and reading direction an element is in, read the way the
 components read them, so your code agrees with theirs.
 
-| Export              | Description                                                                                                                                                                                                                                     |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `localeOf(element)` | The element's language: its nearest `lang` attribute, else the browser's (`navigator.language`), as a canonical BCP 47 tag; `undefined` when neither is a valid tag. NumberField formats and Autocomplete filters in it unless `locale` is set. |
-| `isRtl(element)`    | Whether the element is laid out right to left: its computed `direction`, so `dir` on any ancestor and CSS both count. `false` without an element. Arrow keys swap Left and Right by it.                                                         |
+| Export                              | Description                                                                                                                                                                                                                                                                                                                                       |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `localeOf(element)`                 | The element's language: its nearest `lang` attribute, else the browser's (`navigator.language`), as a canonical BCP 47 tag; `undefined` when neither is a valid tag. Inside a shadow root, the host's `lang` counts. NumberField formats and Autocomplete filters in it unless `locale` is set, and Listbox's and Select's typeahead match in it. |
+| `isRtl(element)`                    | Whether the element is laid out right to left: its computed `direction`, so `dir` on any ancestor and CSS both count. `false` without an element. Arrow keys swap Left and Right by it.                                                                                                                                                           |
+| `watchLanguage(document, callback)` | Calls `callback` after a `lang` attribute in the document changes, or the browser's language does, until the returned function runs. One observer per document serves every caller. NumberField and Autocomplete follow the page with it.                                                                                                         |
 
 Read them when you need them, not once at start: `lang` and `dir` can change
-after the page loads. To match text as Autocomplete does, pass the locale to
+after the page loads, as in an app that switches language without
+reloading. To match text as Autocomplete does, pass the locale to
 `searchCollator()` from `@uniaria/core/collections`
 ([Text matching](./collections.md#text-matching)).
 

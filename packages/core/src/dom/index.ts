@@ -90,7 +90,7 @@ export type {
   FocusRecoveryOptions,
   LostFocus,
 } from './focus-recovery';
-export { isRtl, localeOf } from './locale';
+export { isRtl, localeOf, watchLanguage } from './locale';
 export { createRovingFocus } from './roving-focus';
 export type { RovingFocus, RovingFocusOptions } from './roving-focus';
 export { spatialMove } from './spatial';

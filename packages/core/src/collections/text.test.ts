@@ -17,6 +17,23 @@ describe('canonicalLocale', () => {
     expect(canonicalLocale(null)).toBeUndefined();
     expect(canonicalLocale('not a tag')).toBeUndefined();
   });
+
+  it('reads a POSIX locale as its language and region', () => {
+    expect(canonicalLocale('en_US')).toBe('en-US');
+    expect(canonicalLocale('de_DE.UTF-8@euro')).toBe('de-DE');
+    // What headless Chromium reports on Linux.
+    expect(canonicalLocale('en-US@posix')).toBe('en-US');
+    expect(canonicalLocale('C')).toBeUndefined();
+    expect(canonicalLocale('POSIX')).toBeUndefined();
+  });
+});
+
+describe('searchCollator', () => {
+  it('makes one collator per locale', () => {
+    expect(searchCollator('de')).toBe(searchCollator('de'));
+    expect(searchCollator('de')).not.toBe(searchCollator('fr'));
+    expect(searchCollator()).toBe(searchCollator());
+  });
 });
 
 describe('contains', () => {
@@ -50,6 +67,18 @@ describe('matchRanges', () => {
       { start: 0, end: 3 },
     ]);
     expect(matchRanges('Cabaco', 'aba', collator, options)).toEqual([]);
+  });
+
+  it('keeps the combining marks after a match with it', () => {
+    // A vowel sign: क matches the start of कि, and the highlight takes ि.
+    expect(matchRanges('किताब', 'क', collator)).toEqual([{ start: 0, end: 2 }]);
+    // A mark NFC can't combine into ę.
+    expect(matchRanges('ę\u0301x', 'e', collator)).toEqual([
+      { start: 0, end: 2 },
+    ]);
+    expect(matchRanges('किताब', 'क', collator, { mode: 'startsWith' })).toEqual(
+      [{ start: 0, end: 2 }],
+    );
   });
 
   it('matches nothing for an empty query, or one longer than the text', () => {
