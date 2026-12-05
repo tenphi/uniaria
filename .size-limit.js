@@ -138,7 +138,7 @@ const styles = [
 
 /**
  * The agent bridge, which a page imports only to hand its components to an
- * agent (agent bridge spec).
+ * agent (agent bridge spec), and the history built on it (#112).
  * @type {Check[]}
  */
 const agent = [
@@ -148,6 +148,14 @@ const agent = [
     import: {
       'packages/core/dist/agent/index.js':
         '{ createAgent, registerTools, agentTools }',
+    },
+  },
+  {
+    name: '@uniaria/core/history',
+    path: 'packages/core/dist/history/index.js',
+    import: {
+      'packages/core/dist/history/index.js':
+        '{ createHistory, stageChanges, createUndoStack }',
     },
   },
 ];

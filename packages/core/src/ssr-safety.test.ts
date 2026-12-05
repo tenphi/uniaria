@@ -33,6 +33,7 @@ const entries = {
   '@uniaria/core/tabs': () => import('./components/tabs/index'),
   '@uniaria/core/virtual': () => import('./virtual/index'),
   '@uniaria/core/agent': () => import('./agent/index'),
+  '@uniaria/core/history': () => import('./history/index'),
 };
 
 describe('SSR safety', () => {

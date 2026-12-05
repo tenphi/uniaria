@@ -495,8 +495,9 @@ Each changes the runtime contract; the owner approved them with this spec
 ## Not included
 
 - UI SDK's history, staging and undo (`ui-sdk:page/history/`), which write
-  values back through the bridge. They can follow once change details
-  exist (#86).
+  values back through the bridge. They followed change details (#86) in
+  their own entry, `@uniaria/core/history` (#112), so the bridge's bundle
+  doesn't grow.
 - Controls that aren't UniAria components. UI SDK lists only its own
   components too; a plain `<button>` is reached through `press` on the
   component around it.

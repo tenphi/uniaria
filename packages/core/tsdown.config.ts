@@ -50,6 +50,7 @@ export default defineConfig({
     'tabs/index': 'src/components/tabs/index.ts',
     'virtual/index': 'src/virtual/index.ts',
     'agent/index': 'src/agent/index.ts',
+    'history/index': 'src/history/index.ts',
   },
   format: 'esm',
   platform: 'neutral',

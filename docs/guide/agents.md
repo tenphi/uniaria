@@ -302,9 +302,25 @@ Without an `agent` field, a component is listed by its name and label, and
 takes `press` when its root is a button. See
 [`agent` in the core API](../api/core.md#agent-surface) for every field.
 
+## Undo and history
+
+[`@uniaria/core/history`](../api/history.md) records every change through
+`subscribe()` and puts values back through `act()`, so "undo what the
+assistant changed" takes two lines:
+
+```ts
+import { createHistory } from '@uniaria/core/history';
+
+const history = createHistory(agent);
+await history.undoSource('agent');
+```
+
+`seek(n)` steps the page back and forth through the entries, and
+`stageChanges()` tries an agent's suggestion on the real controls and takes
+it back if the person says no. Values go back as an agent's steps, so your
+`allow` is asked, and a private field's value is never put back.
+
 ## Not included
 
-- **Undo and history.** An app that wants them keeps them from the change
-  callbacks, where `source` says which changes were the agent's.
 - **Controls that aren't UniAria components.** A plain `<button>` inside a
   dialog is one of the dialog's `buttons`, and `press` reaches it there.
