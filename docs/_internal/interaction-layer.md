@@ -286,10 +286,13 @@ key, Android's long press and VoiceOver; its default is prevented, and a
 nested element that prevented it first keeps it. Control+Enter on a Mac
 falls back to a 10 ms wait for a `contextmenu` that some Safari and Chrome
 versions never send, as React Aria does, without preventing the key. iOS
-sends none at all, so a touch held for 500 ms within 10 px opens it there,
-and the click its release causes is consumed (`dom/consumed-click.ts`): a
-mark on the event that `createPress` and `createItemPress` skip, so the
-element doesn't also press. Where it differs from React Aria: the event
+sends none at all, so a touch held for 500 ms within 10 px opens it there.
+Then, as in Cube UI Kit's `bindTouchContextMenu`, the menu owns the gesture:
+a bubbling `pointercancel` ends the presses around the element, and the
+click its release causes is consumed (`dom/consumed-click.ts`), a mark on
+the event that `createPress` and `createItemPress` skip. No hold starts in a
+text field or on a `pointerdown` another handler prevented (UI Kit). Where
+it differs from React Aria: the event
 says the pointer type, keyboard included (a `contextmenu` within a second of
 Shift+F10, the Menu key or Control+Enter); an outer target doesn't call
 `stopPropagation` but leaves a prevented event alone; and the release after

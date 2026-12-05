@@ -12,9 +12,13 @@
  *   into `contextmenu` (WebKit bug 302049, Chromium issue 369897039): when
  *   no event follows within 10 ms.
  * - A touch held for 500 ms within 10 px on iOS, which never fires
- *   `contextmenu` (WebKit bug 213953). The click its release causes is
- *   consumed (`consumed-click.ts`), so `createPress` and `createItemPress`
- *   don't activate the element too.
+ *   `contextmenu` (WebKit bug 213953). As in Cube UI Kit, the menu then owns
+ *   the gesture: a bubbling `pointercancel` ends every press in and around
+ *   the element, and the click its release causes is consumed
+ *   (`consumed-click.ts`), so `createPress` and `createItemPress` don't
+ *   activate the element too. No hold starts in a text field, which keeps
+ *   its own long press, or on a `pointerdown` another handler prevented (a
+ *   resize handle that took the press).
  *
  * `x` and `y` are where it was asked, from the element's top left corner;
  * from a key, its center. While disabled, nothing is prevented, so the
@@ -24,6 +28,7 @@
 
 import { consumeNextClick } from './consumed-click';
 import { isIOS, isMac } from './platform';
+import { isTextEntry } from './shortcuts';
 import type { DomHandlers, InteractionContext } from './types';
 import { partElement } from './types';
 
@@ -169,6 +174,8 @@ function contextMenuHandlers<K>(
     },
     pointerdown(event) {
       if (event.pointerType !== 'touch' || event.button !== 0) return;
+      if (event.defaultPrevented) return;
+      if (isTextEntry(event.composedPath?.()[0] ?? event.target)) return;
       const element = target(key);
       if (!element || isDisabled(key)) return;
       const view = element.ownerDocument.defaultView;
@@ -196,6 +203,16 @@ function contextMenuHandlers<K>(
               return;
             }
             consumeNextClick(doc);
+            // Presses on the way end now, not when the finger lifts.
+            element.dispatchEvent(
+              new PointerEvent('pointercancel', {
+                pointerId,
+                pointerType: 'touch',
+                isPrimary: event.isPrimary,
+                bubbles: true,
+                composed: true,
+              }),
+            );
             onContextMenu(key, eventAt(element, 'touch', clientX, clientY));
           }),
         HOLD_DELAY,

@@ -17,6 +17,7 @@ const target = defineBehavior({
   events: {
     contextMenu: event<ContextMenuEvent>(),
     press: event<PressEvent>(),
+    pressEnd: event<PressEvent>(),
   },
   setup(ctx) {
     const menu = createContextMenu(ctx, {
@@ -28,6 +29,7 @@ const target = defineBehavior({
       part: 'root',
       isDisabled: () => false,
       onPress: (detail) => ctx.emit('press', detail),
+      onPressEnd: (detail) => ctx.emit('pressEnd', detail),
     });
     return { handlers: mergeHandlers(menu.handlers, press.handlers) };
   },
@@ -71,10 +73,12 @@ function mount(props: Record<string, unknown> = {}) {
   document.body.append(element);
   const menus: ContextMenuEvent[] = [];
   const presses: PressEvent[] = [];
+  const pressEnds: PressEvent[] = [];
   const instance = createInstance(target, {
     props: {
       onContextMenu: (detail: ContextMenuEvent) => menus.push(detail),
       onPress: (detail: PressEvent) => presses.push(detail),
+      onPressEnd: (detail: PressEvent) => pressEnds.push(detail),
       ...props,
     },
   });
@@ -86,7 +90,7 @@ function mount(props: Record<string, unknown> = {}) {
     binder.stop();
     instance.stop();
   });
-  return { element, instance, menus, presses };
+  return { element, instance, menus, presses, pressEnds };
 }
 
 /** Whether the browser would show its own menu for the next `contextmenu`. */
@@ -217,12 +221,14 @@ describe('createContextMenu', () => {
 
   it('opens on a long touch on iOS, and the release doesn’t press', async () => {
     platform('iPhone', 5);
-    const { element, menus, presses } = mount();
+    const { element, menus, presses, pressEnds } = mount();
     const rect = element.getBoundingClientRect();
     touch(element, 'pointerdown', rect.left + 50, rect.top + 15);
     await wait(300);
     expect(menus).toHaveLength(0);
     await vi.waitFor(() => expect(menus).toHaveLength(1), { timeout: 2000 });
+    // The press ended as the menu opened, before the finger lifts.
+    expect(pressEnds).toHaveLength(1);
     expect(menus[0]).toMatchObject({ pointerType: 'touch' });
     expect(menus[0]!.x).toBeCloseTo(50, 0);
     expect(menus[0]!.y).toBeCloseTo(15, 0);
@@ -254,6 +260,23 @@ describe('createContextMenu', () => {
     await wait(200);
     touch(element, 'pointerup', rect.left + 50, rect.top + 15);
     await wait(450);
+    expect(menus).toHaveLength(0);
+  });
+
+  it('starts no hold in a text field, or on a pointerdown taken first', async () => {
+    platform('iPhone', 5);
+    const { element, menus } = mount();
+    const field = document.createElement('input');
+    const handle = document.createElement('span');
+    handle.textContent = '⋮';
+    handle.addEventListener('pointerdown', (event) => event.preventDefault());
+    element.append(field, handle);
+    for (const inner of [field, handle]) {
+      const rect = inner.getBoundingClientRect();
+      touch(inner, 'pointerdown', rect.left + 2, rect.top + 2);
+      await wait(650);
+      touch(inner, 'pointerup', rect.left + 2, rect.top + 2);
+    }
     expect(menus).toHaveLength(0);
   });
 

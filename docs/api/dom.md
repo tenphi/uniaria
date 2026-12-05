@@ -307,9 +307,12 @@ handlers (`mergeHandlers(menu.handlers, press.handlers)`).
   doesn't open too. Control+Enter on a Mac counts even in the Safari and
   Chrome versions that send no `contextmenu` for it.
 - **iOS.** iOS never fires `contextmenu`, so a touch held for 500 ms within
-  10 px opens it there. The click its release causes is consumed:
-  `createPress` and `createItemPress` don't press, and `isConsumedClick(event)`
-  tells your own click handler to skip it too.
+  10 px opens it there. The menu then owns the gesture: a `pointercancel`
+  ends the presses in and around the part at once, and the click the
+  release causes is consumed, so `createPress` and `createItemPress` don't
+  press, and `isConsumedClick(event)` tells your own click handler to skip it
+  too. No hold starts in a text field, which keeps its own long press, or
+  on a `pointerdown` another handler prevented, such as a resize handle.
 - **Where.** `ContextMenuEvent` has `target`, `pointerType` (`'mouse'`,
   `'pen'`, `'touch'` or `'keyboard'`) and `x` and `y` from the part's top left
   corner: where the pointer was, or the part's center for a key.
