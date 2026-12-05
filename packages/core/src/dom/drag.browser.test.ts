@@ -305,6 +305,42 @@ describe('createDrag', () => {
     expect(log.at(-1)).toBe('dragend mouse 0,0 canceled');
   });
 
+  it('leaves a press shouldStart refuses alone', () => {
+    const { element, log, center } = mount({
+      shouldStart: (event) => !event.altKey,
+    });
+    const refused = pointer(
+      'pointerdown',
+      { ...center, altKey: true },
+      element,
+    );
+    expect(refused.defaultPrevented).toBe(false);
+    pointer('pointermove', { x: center.x + 10, y: center.y });
+    pointer('pointerup', { x: center.x + 10, y: center.y });
+    expect(log).toEqual([]);
+    pointer('pointerdown', center, element);
+    pointer('pointermove', { x: center.x + 10, y: center.y });
+    expect(log.at(-1)).toBe('drag mouse 10,0');
+    pointer('pointerup', center);
+  });
+
+  it('drags only with the pointers asked for, without touch-action when not touch', () => {
+    const { element, log, center } = mount({ pointerTypes: ['mouse'] });
+    expect(element.style.touchAction).toBe('');
+    const touch = pointer(
+      'pointerdown',
+      { ...center, pointerType: 'touch' },
+      element,
+    );
+    expect(touch.defaultPrevented).toBe(false);
+    pointer('pointermove', {
+      x: center.x + 10,
+      y: center.y,
+      pointerType: 'touch',
+    });
+    expect(log).toEqual([]);
+  });
+
   it('sets touch-action inline, unless the part has its own', () => {
     const { element, instance } = mount();
     expect(element.style.touchAction).toBe('none');

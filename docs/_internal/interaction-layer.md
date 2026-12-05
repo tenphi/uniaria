@@ -42,6 +42,7 @@ the items marked for a real device or screen reader stay open.
 | 15. Stick to bottom    | Built                              | `dom/stick-to-bottom.ts`, its browser tests                 |
 | 16. Drag               | Built; reordering math only        | `dom/drag.ts`, `collections/reorder.ts`; their tests        |
 | 17. Inline edit        | Built                              | `dom/inline-edit.ts`, its browser tests                     |
+| 18. Lasso              | Built; cell ranges as math only    | `dom/lasso.ts`, `collections/cell-range.ts`; their tests    |
 
 Press is complete. Button's touch scenarios use real touch input, which only
 Chromium takes in the harness (DevTools `Input.dispatchTouchEvent`), so
@@ -166,7 +167,8 @@ disabling and stopping end the drag with `isCanceled`, so the definition puts
 back what it moved; a new press of the same kind ends a drag whose release
 the page missed; and the part gets `touch-action: none` inline, yielding to
 the consumer's, where React Aria leaves it to the consumer. Arrows are
-physical, as in both. Reordering is its DOM-free math only
+physical, as in both. `shouldStart` and `pointerTypes` came with the lasso.
+Reordering is its DOM-free math only
 (`moveKeys`, `dropIndex`, `gridDropIndex`, UI SDK's `movedTo`, `dropIndex`
 and `gridDropIndex`). Not built, for the owner: `createReorder` (it needs a
 `drag` change reason, a change to the change-details contract, and a choice
@@ -197,6 +199,25 @@ focusable element around the input, not to what had focus. Not built: keys
 in the input reaching a composite around it (roving focus moves on arrows
 from a text field inside an item; see #150), and UI Kit's optimistic value
 while an async save runs, which is the definition's.
+
+Lasso (issue #122) is UI SDK's `createLasso` on `createDrag`, for which
+the drag gained `shouldStart` (a press on an item is left alone, default and
+focus included) and `pointerTypes`. React Aria and Cube UI Kit have no
+lasso. As in UI SDK: a 3 px threshold, item boxes read once when it starts,
+the rectangle and the touched keys in state, Shift adding to the selection,
+one selection change when the pointer lifts, and Escape letting go. Where it
+differs: touch is left out, so a finger scrolls the surface (UI SDK lassos
+with any pointer); Command on Apple platforms and Ctrl elsewhere add too,
+as React Aria's non-contiguous selection key does; boxes are in the
+surface's content coordinates, so it scrolling while drawing keeps them
+right and the rectangle follows; only the items whose touched state changed
+are rewritten (`invalidateItems`); and the announcement is opt-in
+(`message`), with no English default. Cell ranges are UI SDK's range math on
+keys rather than row and column numbers (`cellRange`, its `edges` for
+`data-range-edge`, `cellRangeChanges` for invalidating, `cellsToText` and
+`textToCells`). Not built: `createCellRange`, the interaction that grows a
+range with Shift and the arrow keys or a drag across cells and selects rows,
+columns or everything, which a data grid component should come with.
 
 Hide outside (`hideOutside`, `keepVisible`), still to build: shadow DOM
 (§9.20). Containment and the observer stop at shadow boundaries, so a target

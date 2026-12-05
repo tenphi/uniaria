@@ -308,16 +308,18 @@ A part that follows the pointer pressing it until it lifts, and moves a step
 for each arrow key: a splitter, a column resizer, a slider's thumb, an item
 dragged to a new place. After React Aria's `useMove`.
 
-| Option                    | Description                                                                           |
-| ------------------------- | ------------------------------------------------------------------------------------- |
-| `part`                    | The part that is dragged.                                                             |
-| `isDisabled?()`           | No drag starts, and one in progress is canceled.                                      |
-| `threshold?`              | Pixels the pointer moves, along either axis, before the drag starts; 0.               |
-| `shouldCancelOnEscape?()` | Escape cancels a pointer drag; `false`.                                               |
-| `allowsKeyboard?()`       | The arrow keys move one step each; `true`.                                            |
-| `onDragStart?(detail)`    | The drag starts. Returning `false` lets the press go, for a drag that can't start.    |
-| `onDrag?(detail)`         | The part moved.                                                                       |
-| `onDragEnd?(detail)`      | The drag ended; `detail.isCanceled` when it didn't finish, so you put back the value. |
+| Option                    | Description                                                                                                                        |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `part`                    | The part that is dragged.                                                                                                          |
+| `isDisabled?()`           | No drag starts, and one in progress is canceled.                                                                                   |
+| `threshold?`              | Pixels the pointer moves, along either axis, before the drag starts; 0.                                                            |
+| `shouldCancelOnEscape?()` | Escape cancels a pointer drag; `false`.                                                                                            |
+| `allowsKeyboard?()`       | The arrow keys move one step each; `true`.                                                                                         |
+| `pointerTypes?`           | The pointers that drag: `mouse`, `touch` and `pen` by default. Without touch, the part gets no `touch-action`, so a touch scrolls. |
+| `shouldStart?(event)`     | Whether a press may start a drag. A press it refuses is left alone: its default, and focus.                                        |
+| `onDragStart?(detail)`    | The drag starts. Returning `false` lets the press go, for a drag that can't start.                                                 |
+| `onDrag?(detail)`         | The part moved.                                                                                                                    |
+| `onDragEnd?(detail)`      | The drag ended; `detail.isCanceled` when it didn't finish, so you put back the value.                                              |
 
 Each `detail` has the `type` (`dragstart`, `drag` or `dragend`), the
 `pointerType` (`mouse`, `touch`, `pen` or `keyboard`), the `target` part,
@@ -385,6 +387,62 @@ setup(ctx) {
 
 To reorder items with a drag, the [reordering math](./collections.md#reordering)
 gives the place a dragged item goes to and the new order.
+
+### createLasso
+
+```ts
+createLasso(ctx, options: LassoOptions): Lasso
+```
+
+Drawing a rectangle on empty space selects every item it touches, as on a
+desktop or a design canvas. It is built on [`createDrag`](#createdrag).
+
+| Option                  | Description                                                                               |
+| ----------------------- | ----------------------------------------------------------------------------------------- |
+| `surface`               | The part the rectangle is drawn on. Give it a position, such as `relative`.               |
+| `item`                  | The item part the rectangle selects.                                                      |
+| `keys()`                | The keys of the rendered items.                                                           |
+| `selectedKeys()`        | The selection now, which Shift adds to.                                                   |
+| `onSelect(keys, event)` | The pointer lifted: select these keys.                                                    |
+| `isSelectable?(key)`    | An item the rectangle can select; every item by default.                                  |
+| `isDisabled?()`         | No rectangle starts, and one being drawn lets go.                                         |
+| `shouldStart?(event)`   | Whether a press may start one; by default, a press on the surface itself.                 |
+| `message?(count)`       | What screen readers hear when it selects, such as "3 items selected"; nothing by default. |
+
+It returns `isDrawing()`, `rect()` (in the surface's content coordinates),
+`isTouched(key)`, `style()` for the rectangle's part, `handlers` for the
+surface (`mergeHandlers()`), and `cancel()`.
+
+- **Start.** A mouse or pen press on empty space that moves 3 pixels.
+  Touch is left out, so a finger still scrolls the surface.
+- **Adding.** Shift, or Command on Apple platforms and Ctrl elsewhere, adds
+  to the selection the rectangle started with. Otherwise it replaces it.
+- **While drawing,** `isTouched(key)` says which items it would select, so
+  you mark them (`data-lasso`, say), and `style()` places and sizes the
+  rectangle's part, hidden while none is drawn. The surface may scroll
+  while drawing: items stay where they are, and the rectangle follows.
+- **End.** The selection changes once, when the pointer lifts, and the
+  click after is prevented. Escape lets go without selecting.
+
+```ts
+setup(ctx) {
+  const lasso = createLasso(ctx, {
+    surface: 'board',
+    item: 'card',
+    keys: () => ctx.props.items.get().map((item) => item.id),
+    selectedKeys: () => ctx.props.selectedKeys.get(),
+    onSelect: (keys, event) =>
+      ctx.props.selectedKeys.set(keys, changeOf('option', event)),
+  });
+  return { lasso };
+},
+// In connect(): the board gets on: api.lasso.handlers, the rectangle's part
+// style: api.lasso.style(), and each card in connectItem()
+// attrs: { 'data-lasso': api.lasso.isTouched(key) ? '' : undefined }.
+```
+
+A rectangle is a pointer's shortcut: keep a keyboard way to select several
+items, such as Shift with the arrow keys.
 
 ### createHover
 
