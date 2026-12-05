@@ -46,6 +46,7 @@
  * the user is on a keyboard (`createDescription`).
  */
 
+import { isConsumedClick } from './consumed-click';
 import { createDescription } from './description';
 import { isFocusable } from './focusable';
 import { isMac } from './platform';
@@ -627,6 +628,12 @@ export function createPress(
     click(event) {
       const target = element();
       if (!target || !isOwnEvent(event, target)) return;
+      if (isConsumedClick(event)) {
+        // A long touch that opened a context menu (`consumed-click.ts`).
+        event.preventDefault();
+        finish(false, event);
+        return;
+      }
       if (shouldPreventClick) {
         // The release of a long press: no press, and no link followed.
         shouldPreventClick = false;
@@ -883,6 +890,11 @@ export function createItemPress(
       click(event) {
         const target = options.element(key);
         if (!target || !isOwnEvent(event, target)) return;
+        if (isConsumedClick(event)) {
+          event.preventDefault();
+          finish(false, event);
+          return;
+        }
         if (options.isDisabled(key)) {
           event.preventDefault();
           return;
