@@ -149,12 +149,17 @@ describe('treeKeyAction', () => {
     from: string,
     key: string,
     expanded: string[] = [],
-    { isRtl = false, modifiers = {} as Partial<TreeKeyInput> } = {},
+    {
+      isRtl = false,
+      isApple = false,
+      modifiers = {} as Partial<TreeKeyInput>,
+    } = {},
   ) =>
     treeKeyAction(files, from, press(key, modifiers), {
       rows: files.visible(expanded),
       isExpanded: (each) => expanded.includes(each),
       isRtl,
+      isApple,
     });
 
   it('moves between rows with Up, Down, Home and End', () => {
@@ -294,10 +299,38 @@ describe('treeKeyAction', () => {
     expect(act('docs', ' ')).toBeUndefined();
     expect(act('docs', 'a')).toBeUndefined();
     expect(
-      act('docs', 'ArrowDown', [], { modifiers: { shiftKey: true } }),
+      act('docs', 'ArrowDown', [], { modifiers: { altKey: true } }),
     ).toBeUndefined();
     expect(
+      act('docs', 'ArrowDown', [], { modifiers: { metaKey: true } }),
+    ).toBeUndefined();
+    expect(act('docs', '*', [], { modifiers: { ctrlKey: true } })).toBe(
+      undefined,
+    );
+  });
+
+  it('acts on Shift and Ctrl as on the plain key', () => {
+    const down = { type: 'focus', key: 'src' };
+    expect(
+      act('docs', 'ArrowDown', [], { modifiers: { shiftKey: true } }),
+    ).toEqual(down);
+    expect(
       act('docs', 'ArrowDown', [], { modifiers: { ctrlKey: true } }),
+    ).toEqual(down);
+    expect(
+      act('docs', 'ArrowRight', [], { modifiers: { shiftKey: true } }),
+    ).toEqual({ type: 'expand', keys: ['docs'] });
+    expect(
+      act('docs', 'ArrowDown', [], {
+        isApple: true,
+        modifiers: { altKey: true },
+      }),
+    ).toEqual(down);
+    expect(
+      act('docs', 'ArrowDown', [], {
+        isApple: true,
+        modifiers: { ctrlKey: true },
+      }),
     ).toBeUndefined();
   });
 });

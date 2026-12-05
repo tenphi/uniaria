@@ -145,8 +145,11 @@ tree's keys, as the `move` of
 It returns `{ type: 'focus', key }`, `{ type: 'expand', keys }` or
 `{ type: 'collapse', key }`; `null` when the key has nothing to do (Up on
 the first row), and `undefined` for a key that isn't the tree's (Enter,
-Space, letters, keys with Ctrl, Meta or Alt, arrows with Shift). Disabled
-rows are skipped and `*` leaves disabled branches closed, unless you pass
+Space, letters, and the modifiers [`navigationIntent`](#modifiers) leaves
+to the page). Shift and Ctrl (Alt on Apple devices) act as the plain key
+does, so a tree that selects can extend its selection or move focus alone;
+pass `isApple` so Alt does that on a Mac. Disabled rows are skipped and `*`
+leaves disabled branches closed, unless you pass
 `isFocusableWhenDisabled: true` as roving focus's option of the same name.
 Right to left, Left and Right swap.
 
@@ -284,6 +287,36 @@ takes all four; right to left, Left and Right swap. Listbox, RadioGroup and
 toolbar or a tab list on them, see
 [A composite of items](../guide/custom-components.md#a-composite-of-items).
 
+### Modifiers
+
+```ts
+import { navigationIntent } from '@uniaria/core/collections';
+
+navigationIntent(event, { isApple: false });
+// Shift+ArrowDown: { isExtending: true, isFocusOnly: false }
+// Ctrl+ArrowDown:  { isExtending: false, isFocusOnly: true }
+// Alt+ArrowLeft:   undefined, the browser's Back
+```
+
+`navigationIntent(input, { isApple })` says what the modifiers held with an
+arrow, Home, End or a Page key ask of a collection that selects, as React
+Aria's collections read them:
+
+| Held                           | Asks                                                 |
+| ------------------------------ | ---------------------------------------------------- |
+| Shift                          | `isExtending`: extend the selection to the new item. |
+| Ctrl, or Alt on Apple devices  | `isFocusOnly`: move focus and leave the selection.   |
+| Both                           | Both: extend from where focus moved alone.           |
+| Ctrl or Meta with Home and End | Neither: go to a grid's corners and select there.    |
+
+It returns `undefined` for the combinations the page keeps: Alt off Apple
+devices (Alt with Left and Right is Back and Forward), Meta with an arrow or
+a Page key (Back or scrolling on a Mac, the Windows key elsewhere), and Ctrl
+with an arrow on a Mac (switching desktops). `gridMove`, `treeKeyAction`,
+roving focus and `spatialMove` take the keys it accepts and leave the rest
+alone. In the DOM, [`navigationIntentOf(event)`](./dom.md#createrovingfocus)
+reads `isApple` from the event's window.
+
 ## Grids
 
 ```ts
@@ -305,6 +338,7 @@ grid's one tab stop.
 | `isRtl?`             | Right to left: Left and Right swap.                                                           |
 | `pageRows?`          | Rows Page Up and Page Down move. Without it they are left alone, for a calendar's own months. |
 | `shouldWrapRows?`    | Left and Right go on to the previous or next row at a row's end, as a calendar's days do.     |
+| `isApple?`           | An Apple device: Alt moves focus alone, and Ctrl and Meta with an arrow are the system's.     |
 
 | Key                            | Moves to                                        |
 | ------------------------------ | ----------------------------------------------- |
@@ -318,8 +352,11 @@ grid's one tab stop.
 - **At an edge** it returns `from`: the key is still handled, so it doesn't
   scroll the page, and focus stays. Only Left and Right with
   `shouldWrapRows` go on to another row.
-- **Other keys** return `undefined`: a letter, a key with Alt or Shift (for
-  selection), an arrow with Ctrl or Meta.
+- **Shift and Ctrl** (Alt on Apple devices) move as the plain key does, so a
+  grid that selects can extend its selection or move focus alone: read
+  which with [`navigationIntent`](#modifiers).
+- **Other keys** return `undefined`: a letter, and the modifiers
+  `navigationIntent` leaves to the page.
 - It reads only `key` and the modifier flags, so a DOM `KeyboardEvent` fits
   as is.
 

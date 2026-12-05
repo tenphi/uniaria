@@ -133,21 +133,51 @@ describe('gridMove', () => {
     expect(move('e', 'PageUp')).toBeUndefined();
   });
 
-  it('leaves other keys and modified arrows alone', () => {
+  it('leaves other keys alone', () => {
     expect(move('e', 'a')).toBeUndefined();
     expect(move('e', 'Enter')).toBeUndefined();
-    expect(move('e', 'ArrowRight', { modifiers: { altKey: true } })).toBe(
+    expect(move('e', 'a', { modifiers: { shiftKey: true } })).toBeUndefined();
+  });
+
+  it('moves with Shift and Ctrl as with the plain key', () => {
+    const shift = { shiftKey: true };
+    const ctrl = { ctrlKey: true };
+    expect(move('e', 'ArrowRight', { modifiers: shift })).toBe('f');
+    expect(move('e', 'ArrowDown', { modifiers: ctrl })).toBe('h');
+    expect(move('e', 'ArrowLeft', { modifiers: { ...shift, ...ctrl } })).toBe(
+      'd',
+    );
+    expect(move('e', 'Home', { modifiers: shift })).toBe('d');
+    expect(move('e', 'End', { modifiers: { ...shift, ...ctrl } })).toBe('h');
+    expect(move('b', 'PageDown', { pageRows: 2, modifiers: ctrl })).toBe('h');
+  });
+
+  it('leaves the modifiers the page keeps alone', () => {
+    // Alt with Left and Right goes back and forward off Apple devices.
+    expect(move('e', 'ArrowLeft', { modifiers: { altKey: true } })).toBe(
       undefined,
     );
-    expect(move('e', 'ArrowRight', { modifiers: { shiftKey: true } })).toBe(
-      undefined,
-    );
-    expect(move('e', 'ArrowRight', { modifiers: { ctrlKey: true } })).toBe(
+    // Meta with an arrow is the Windows key, or goes back on a Mac.
+    expect(move('e', 'ArrowLeft', { modifiers: { metaKey: true } })).toBe(
       undefined,
     );
     expect(
-      move('e', 'PageDown', { pageRows: 2, modifiers: { ctrlKey: true } }),
+      move('e', 'ArrowLeft', { isApple: true, modifiers: { metaKey: true } }),
     ).toBeUndefined();
+    // Ctrl with an arrow switches desktops on a Mac.
+    expect(
+      move('e', 'ArrowLeft', { isApple: true, modifiers: { ctrlKey: true } }),
+    ).toBeUndefined();
+  });
+
+  it('moves focus alone with Alt on Apple devices', () => {
+    const alt = { altKey: true };
+    expect(move('e', 'ArrowLeft', { isApple: true, modifiers: alt })).toBe('d');
+    // Alt with Home stays in the row; Command goes to the corner.
+    expect(move('e', 'Home', { isApple: true, modifiers: alt })).toBe('d');
+    expect(
+      move('e', 'Home', { isApple: true, modifiers: { metaKey: true } }),
+    ).toBe('a');
   });
 
   it('moves a key that isn’t a cell to the first enabled one', () => {

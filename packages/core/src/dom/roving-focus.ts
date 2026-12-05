@@ -11,6 +11,12 @@
  * - With `isWrapping()`, moving past an end wraps to the other.
  * - `onMove()` runs after a key moved focus: a tab list selects the tab
  *   there (selection follows focus).
+ * - Shift and Ctrl (Alt on Apple devices) with an arrow, Home or End move
+ *   focus as the plain key does, as in React Aria's collections, and
+ *   `onMove()` gets what they ask (`navigationIntentOf`): a list that
+ *   selects extends its selection on Shift and leaves it alone on Ctrl.
+ *   Combinations the page keeps, such as Alt with Left (back) off Apple
+ *   devices and Command with an arrow on a Mac, move nothing.
  * - Disabled items are skipped, unless `isFocusableWhenDisabled()` keeps
  *   them in the arrow order, as the APG suggests for a toolbar or a menu
  *   (issue #113). An enabled item still takes the tab stop first.
@@ -31,7 +37,9 @@
  * - Focus moves without the browser's scroll, which centers the item in
  *   Chromium, then scrolls it just into view, as React Aria's collections
  *   do.
- * - A key an IME composition owns moves nothing, as in React Aria.
+ * - A key an IME composition owns moves nothing, as in React Aria, and
+ *   neither does a key typed in a text field, in an item or as one: it
+ *   moves the field's caret, selects its text or types (the APG toolbar).
  * - With `allowsTypeahead()`, typing moves focus to the next item whose text
  *   starts with what was typed (`createTypeahead`, as Listbox has), in the
  *   root's language. A toolbar has none, as the APG's doesn't.
@@ -45,19 +53,27 @@
  * parts: spread `itemProps(key)` into its `connectItem()`.
  */
 
-import type { ArrowAxis, ListCollection } from '../collections';
+import type {
+  ArrowAxis,
+  ListCollection,
+  NavigationIntent,
+} from '../collections';
 import {
   arrowDirection,
   createTypeahead,
   findByText,
   searchCollator,
 } from '../collections';
-import { isComposing } from './events';
+import { isComposing, navigationIntentOf } from './events';
 import { createFocusRecovery } from './focus-recovery';
 import { isRtl, localeOf } from './locale';
 import type { LostFocus } from './focus-recovery';
 import type { DomPartProps, InteractionContext } from './types';
 import { mergeHandlers } from './types';
+import { isTextEntry } from './shortcuts';
+
+/** Typing extends nothing, even with Shift for a capital letter. */
+const TYPED: NavigationIntent = { isExtending: false, isFocusOnly: false };
 
 export interface RovingFocusOptions {
   readonly collection: () => ListCollection<unknown>;
@@ -79,8 +95,9 @@ export interface RovingFocusOptions {
   /**
    * The item a key moves focus to from `key`, replacing the arrows, Home
    * and End: a grid's rows, items placed on screen. `null` or `undefined`
-   * leaves the key alone. A key with Alt never reaches it, and an item that
-   * can't take focus is ignored.
+   * leaves the key alone. A key whose modifiers `navigationIntentOf` leaves
+   * to the page never reaches it, and an item that can't take focus is
+   * ignored.
    */
   move?(key: string, event: KeyboardEvent): string | null | undefined;
   /**
@@ -88,8 +105,12 @@ export interface RovingFocusOptions {
    * typed, as in a list, a tree or a menu.
    */
   readonly allowsTypeahead?: () => boolean;
-  /** After a key, typeahead included, moved focus to `key`. */
-  onMove?(key: string, event: KeyboardEvent): void;
+  /**
+   * After a key, typeahead included, moved focus to `key`. `intent` says
+   * what the modifiers ask: Shift extends a selection, and Ctrl (Alt on
+   * Apple devices) moves focus alone. Typing asks neither.
+   */
+  onMove?(key: string, event: KeyboardEvent, intent: NavigationIntent): void;
   /**
    * Where focus goes when the focused item leaves, instead of the next item
    * or the previous one; `null` lets it fall to the page, and `undefined`
@@ -284,7 +305,6 @@ export function createRovingFocus(
 
   /** The item the arrows, Home and End move to, or `undefined` for another key. */
   const arrowTarget = (key: string, event: KeyboardEvent) => {
-    if (event.ctrlKey || event.metaKey || event.shiftKey) return undefined;
     const list = options.collection();
     const isWrapping = options.isWrapping?.() ?? false;
     const direction = arrowDirection(event.key, {
@@ -337,12 +357,19 @@ export function createRovingFocus(
   };
 
   const onKeyDown = (key: string, event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.altKey || isComposing(event)) return;
+    if (event.defaultPrevented || isComposing(event)) return;
+    // A text field, in an item or as one, keeps its keys: the arrows move
+    // its caret, Shift with them selects its text, and letters type.
+    if (isTextEntry(event.composedPath?.()[0] ?? event.target)) return;
+    const asked = navigationIntentOf(event);
+    if (!asked) return;
+    let intent = asked;
     let target = options.move
       ? options.move(key, event)
       : arrowTarget(key, event);
     if (target === undefined || (options.move && target === null)) {
       target = typeaheadTarget(key, event);
+      intent = TYPED;
     }
     if (target === undefined) return;
     event.preventDefault();
@@ -351,12 +378,12 @@ export function createRovingFocus(
       // No item yet, like next month's day: the definition renders it.
       const doc = (event.target as Node | null)?.ownerDocument;
       wait(target, doc?.activeElement ?? null);
-      options.onMove?.(target, event);
+      options.onMove?.(target, event, intent);
       return;
     }
     if (!canFocus(target)) return;
     focus(target);
-    options.onMove?.(target, event);
+    options.onMove?.(target, event, intent);
   };
 
   return {

@@ -784,6 +784,11 @@ The rest comes from the same building blocks:
   [Arrow keys](../api/collections.md#arrow-keys).
 - **Disabled items that keep focus**, as in a toolbar or a menu:
   `isFocusableWhenDisabled: () => true`, with `aria-disabled` on the item.
+- **A list that selects several items** reads the third argument of
+  `onMove(key, event, intent)`: `intent.isExtending` (Shift) extends the
+  selection to `key`, and `intent.isFocusOnly` (Ctrl, Alt on a Mac) moves
+  focus and leaves the selection. See
+  [Modifiers](../api/dom.md#modifiers).
 - **A list, a tree or a menu**: `allowsTypeahead: () => true`, so typing
   moves to the item whose text starts with it, and `api.roving.rootProps()`
   merged into the root's part props, so a list that scrolls isn't a Tab stop

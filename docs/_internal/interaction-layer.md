@@ -142,7 +142,15 @@ item can take focus, and focus on it passed on to the tab stop; recovery
 falls back to it. `allowsTypeahead()` runs Listbox's `createTypeahead` and
 `findByText` over the items that can take focus, in the root's language;
 React Aria builds typeahead into every collection, here it is opt-in, since
-the APG's toolbar has none. Not built: virtualizing a grid or a tree on roving focus, which also needs the
+the APG's toolbar has none. Modifiers (#150) follow React Aria's
+`withShiftSel`: Shift and its non-contiguous modifier (Ctrl, Alt on Apple
+devices) move focus as the plain key does in roving focus, `gridMove`,
+`treeKeyAction` and `spatialMove`, and `navigationIntent`
+(`collections/navigation.ts`) tells `onMove` which, so a list that selects
+extends on Shift and leaves the selection on Ctrl. What the page keeps is
+left alone: Alt off Apple (Back and Forward), Meta with an arrow, Ctrl with
+an arrow on a Mac. Keys typed in a text field, in an item or as one, are
+the field's, as the APG toolbar's text inputs keep their arrows. Not built: virtualizing a grid or a tree on roving focus, which also needs the
 focused row kept rendered and scrolled to; it waits for a component that
 virtualizes one.
 
@@ -227,10 +235,10 @@ prevents Tab and returns it for a grid to move on; Escape's propagation
 isn't stopped (its default is); a printable key counts astral characters
 as one; a window losing focus saves nothing; starting another key saves the
 one being edited first; and an action with no event gives focus back to the
-focusable element around the input, not to what had focus. Not built: keys
-in the input reaching a composite around it (roving focus moves on arrows
-from a text field inside an item; see #150), and UI Kit's optimistic value
-while an async save runs, which is the definition's.
+focusable element around the input, not to what had focus. Roving focus
+leaves keys typed in a text field to it, so the input's arrows stay its own
+inside a composite (#150). Not built: UI Kit's optimistic value while an
+async save runs, which is the definition's.
 
 Lasso (issue #122) is UI SDK's `createLasso` on `createDrag`, for which
 the drag gained `shouldStart` (a press on an item is left alone, default and

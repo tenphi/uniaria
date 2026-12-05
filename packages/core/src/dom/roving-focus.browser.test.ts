@@ -14,7 +14,7 @@ interface Tool {
 
 /** A toolbar, as the custom components guide builds it. */
 const defineToolbar = (
-  extra: Pick<RovingFocusOptions, 'move' | 'fallback'> = {},
+  extra: Pick<RovingFocusOptions, 'move' | 'fallback' | 'onMove'> = {},
 ) =>
   defineBehavior({
     name: 'toolbar',
@@ -312,6 +312,122 @@ describe('createRovingFocus: a custom move', () => {
     } finally {
       document.removeEventListener('keydown', onKey);
     }
+  });
+});
+
+describe('createRovingFocus: modifiers', () => {
+  const tools = [
+    { key: 'bold' },
+    { key: 'italic' },
+    { key: 'underline' },
+    { key: 'strike' },
+  ];
+  /** A key event the browser acts on no further, so Alt+Left can't go back. */
+  const keydown = (
+    target: Element,
+    key: string,
+    modifiers: KeyboardEventInit = {},
+  ) => {
+    const event = new KeyboardEvent('keydown', {
+      key,
+      bubbles: true,
+      cancelable: true,
+      ...modifiers,
+    });
+    target.dispatchEvent(event);
+    return event;
+  };
+  const platform = (name: string) =>
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue(name);
+  afterEach(() => vi.restoreAllMocks());
+
+  it('moves with Shift and Ctrl, and tells onMove what they ask', () => {
+    platform('Win32');
+    const onMove = vi.fn();
+    const { buttons } = render(
+      { allowsTypeahead: true },
+      tools,
+      'ltr',
+      defineToolbar({ onMove }),
+    );
+    buttons.get('bold')!.focus();
+    expect(
+      keydown(buttons.get('bold')!, 'ArrowRight', { shiftKey: true }),
+    ).toHaveProperty('defaultPrevented', true);
+    expect(document.activeElement).toBe(buttons.get('italic'));
+    expect(onMove).toHaveBeenLastCalledWith('italic', expect.anything(), {
+      isExtending: true,
+      isFocusOnly: false,
+    });
+    keydown(buttons.get('italic')!, 'ArrowRight', { ctrlKey: true });
+    expect(document.activeElement).toBe(buttons.get('underline'));
+    expect(onMove).toHaveBeenLastCalledWith('underline', expect.anything(), {
+      isExtending: false,
+      isFocusOnly: true,
+    });
+    keydown(buttons.get('underline')!, 'Home', {
+      ctrlKey: true,
+      shiftKey: true,
+      view: window,
+    });
+    expect(document.activeElement).toBe(buttons.get('bold'));
+    expect(onMove).toHaveBeenLastCalledWith('bold', expect.anything(), {
+      isExtending: true,
+      isFocusOnly: false,
+    });
+    // A capital letter typed with Shift extends nothing.
+    keydown(buttons.get('bold')!, 'S', { shiftKey: true });
+    expect(document.activeElement).toBe(buttons.get('strike'));
+    expect(onMove).toHaveBeenLastCalledWith('strike', expect.anything(), {
+      isExtending: false,
+      isFocusOnly: false,
+    });
+  });
+
+  it('leaves the modifiers the page keeps alone', () => {
+    platform('Win32');
+    const { buttons } = render({}, tools);
+    const bold = buttons.get('bold')!;
+    bold.focus();
+    // Alt with Right goes forward, and Meta is the Windows key.
+    expect(keydown(bold, 'ArrowRight', { altKey: true }).defaultPrevented).toBe(
+      false,
+    );
+    expect(
+      keydown(bold, 'ArrowRight', { metaKey: true }).defaultPrevented,
+    ).toBe(false);
+    expect(document.activeElement).toBe(bold);
+  });
+
+  it('leaves the keys of a text field inside an item to it', async () => {
+    const { buttons } = render({ allowsTypeahead: true }, tools);
+    const input = document.createElement('input');
+    buttons.get('italic')!.append(input);
+    input.focus();
+    await userEvent.keyboard('{ArrowRight}{Shift>}{ArrowLeft}{/Shift}s');
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe('s');
+  });
+
+  it('moves focus alone with Alt on a Mac, and leaves Command alone', () => {
+    platform('MacIntel');
+    const onMove = vi.fn();
+    const { buttons } = render({}, tools, 'ltr', defineToolbar({ onMove }));
+    const bold = buttons.get('bold')!;
+    bold.focus();
+    expect(
+      keydown(bold, 'ArrowRight', { metaKey: true }).defaultPrevented,
+    ).toBe(false);
+    expect(
+      keydown(bold, 'ArrowRight', { ctrlKey: true }).defaultPrevented,
+    ).toBe(false);
+    expect(document.activeElement).toBe(bold);
+    keydown(bold, 'ArrowRight', { altKey: true });
+    expect(document.activeElement).toBe(buttons.get('italic'));
+    expect(onMove).toHaveBeenLastCalledWith('italic', expect.anything(), {
+      isExtending: false,
+      isFocusOnly: true,
+    });
   });
 });
 

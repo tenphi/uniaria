@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { arrowDirection } from './navigation';
+import { arrowDirection, navigationIntent } from './navigation';
 
 describe('arrowDirection', () => {
   it('moves with the arrows of its axis only', () => {
@@ -31,5 +31,73 @@ describe('arrowDirection', () => {
 
   it('ignores other keys', () => {
     expect(arrowDirection('Home', { axis: 'both' })).toBeNull();
+  });
+});
+
+describe('navigationIntent', () => {
+  const press = (
+    key: string,
+    modifiers: Partial<
+      Record<'ctrlKey' | 'metaKey' | 'altKey' | 'shiftKey', boolean>
+    > = {},
+  ) => ({
+    key,
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+    ...modifiers,
+  });
+  const neither = { isExtending: false, isFocusOnly: false };
+
+  it('extends with Shift and moves focus alone with Ctrl', () => {
+    expect(navigationIntent(press('ArrowDown'))).toEqual(neither);
+    expect(navigationIntent(press('ArrowDown', { shiftKey: true }))).toEqual({
+      isExtending: true,
+      isFocusOnly: false,
+    });
+    expect(navigationIntent(press('ArrowDown', { ctrlKey: true }))).toEqual({
+      isExtending: false,
+      isFocusOnly: true,
+    });
+    expect(
+      navigationIntent(press('PageUp', { ctrlKey: true, shiftKey: true })),
+    ).toEqual({ isExtending: true, isFocusOnly: true });
+  });
+
+  it('moves focus alone with Alt on Apple devices', () => {
+    const apple = { isApple: true };
+    expect(
+      navigationIntent(press('ArrowDown', { altKey: true }), apple),
+    ).toEqual({ isExtending: false, isFocusOnly: true });
+    expect(
+      navigationIntent(press('Home', { altKey: true, shiftKey: true }), apple),
+    ).toEqual({ isExtending: true, isFocusOnly: true });
+  });
+
+  it('takes Ctrl and Meta with Home and End, to the corners', () => {
+    expect(navigationIntent(press('Home', { ctrlKey: true }))).toEqual(neither);
+    expect(
+      navigationIntent(press('End', { metaKey: true, shiftKey: true }), {
+        isApple: true,
+      }),
+    ).toEqual({ isExtending: true, isFocusOnly: false });
+  });
+
+  it('leaves the modifiers the page keeps', () => {
+    expect(navigationIntent(press('ArrowLeft', { altKey: true }))).toBe(
+      undefined,
+    );
+    expect(navigationIntent(press('ArrowLeft', { metaKey: true }))).toBe(
+      undefined,
+    );
+    expect(
+      navigationIntent(press('ArrowLeft', { metaKey: true }), {
+        isApple: true,
+      }),
+    ).toBeUndefined();
+    expect(
+      navigationIntent(press('ArrowUp', { ctrlKey: true }), { isApple: true }),
+    ).toBeUndefined();
   });
 });

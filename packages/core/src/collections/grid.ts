@@ -16,9 +16,14 @@
  * - Disabled cells are skipped in the direction of the move; a move with
  *   nowhere to go stays on its cell, so the key still doesn't scroll the
  *   page.
+ * - Shift and Ctrl (Alt on Apple devices) move as the plain key does, as in
+ *   React Aria, so a grid that selects can extend its selection or move
+ *   focus alone (`navigationIntent`).
  *
  * DOM-free: it reads only a key event's `key` and modifier flags.
  */
+
+import { navigationIntent } from './navigation';
 
 /** A grid's cells: keys row by row, `columns` to a row. */
 export interface GridLayout {
@@ -49,13 +54,23 @@ export interface GridMoveOptions {
    * calendar's days do. Without it they stop there.
    */
   readonly shouldWrapRows?: boolean;
+  /**
+   * An Apple device: Alt moves focus alone there, and Ctrl and Meta with an
+   * arrow are the system's (`navigationIntent`).
+   */
+  readonly isApple?: boolean;
 }
 
 /**
  * The key `input` moves focus to from `from`: `from` itself when the move
- * has nowhere to go, `undefined` for a key the grid leaves alone (Alt or
- * Shift held, a letter, Page keys without `pageRows`). A `from` that isn't
- * a cell moves to the first enabled cell.
+ * has nowhere to go, `undefined` for a key the grid leaves alone (a letter,
+ * Page keys without `pageRows`, a modifier `navigationIntent` leaves to the
+ * page). A `from` that isn't a cell moves to the first enabled cell.
+ *
+ * Shift and Ctrl (Alt on Apple devices) move as the plain key does, so a
+ * grid that selects can extend its selection or move focus alone: read
+ * which with `navigationIntent(input)`. Ctrl or Meta with Home and End go
+ * to the grid's first and last cells.
  */
 export function gridMove(
   layout: GridLayout,
@@ -63,7 +78,7 @@ export function gridMove(
   input: GridKeyInput,
   options: GridMoveOptions = {},
 ): string | undefined {
-  if (input.altKey || input.shiftKey) return undefined;
+  if (!navigationIntent(input, { isApple: options.isApple })) return undefined;
   const { keys } = layout;
   const columns = Math.max(1, Math.floor(layout.columns));
   const isCtrl = input.ctrlKey || input.metaKey;
@@ -97,7 +112,6 @@ export function gridMove(
     ...(options.pageRows ? ['PageUp', 'PageDown'] : []),
   ].includes(input.key);
   if (!isMove) return undefined;
-  if (isCtrl && input.key !== 'Home' && input.key !== 'End') return undefined;
   if (at < 0) return handled(first());
 
   const row = Math.floor(at / columns);

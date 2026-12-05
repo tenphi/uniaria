@@ -33,3 +33,65 @@ export function arrowDirection(
   }
   return null;
 }
+
+/** The parts of a key event a navigation key reads; a `KeyboardEvent` fits. */
+export interface NavigationKeyInput {
+  readonly key: string;
+  readonly ctrlKey: boolean;
+  readonly metaKey: boolean;
+  readonly altKey: boolean;
+  readonly shiftKey: boolean;
+}
+
+/**
+ * What the modifiers held with an arrow, Home, End or a Page key ask of a
+ * collection that selects, as React Aria's selectable collections read them.
+ */
+export interface NavigationIntent {
+  /** Shift: extend the selection to where focus lands. */
+  readonly isExtending: boolean;
+  /**
+   * Ctrl, or Alt on Apple devices: move focus and leave the selection
+   * alone, to pick items apart from each other.
+   */
+  readonly isFocusOnly: boolean;
+}
+
+export interface NavigationIntentOptions {
+  /** An Apple device, where Alt moves focus alone and Ctrl is the system's. */
+  readonly isApple?: boolean;
+}
+
+/**
+ * What a navigation key's modifiers ask (React Aria's `withShiftSel`), or
+ * `undefined` for a combination the page keeps:
+ *
+ * - Shift extends, and Ctrl (Alt on Apple devices) moves focus alone; both
+ *   together extend from where focus moved alone.
+ * - Home and End also take Ctrl or Meta, which go to a grid's corners
+ *   (`gridMove`).
+ * - Left alone: Alt off Apple devices, where Alt with Left and Right goes
+ *   back and forward; Meta with an arrow or a Page key, which goes back or
+ *   scrolls on a Mac and is the Windows key elsewhere; Ctrl with an arrow on
+ *   a Mac, which switches desktops.
+ *
+ * DOM-free: the caller says whether the device is Apple's (`isApple()` in
+ * `dom/`).
+ */
+export function navigationIntent(
+  input: NavigationKeyInput,
+  options: NavigationIntentOptions = {},
+): NavigationIntent | undefined {
+  const isApple = options.isApple ?? false;
+  if (input.altKey && !isApple) return undefined;
+  const isEnd = input.key === 'Home' || input.key === 'End';
+  if (!isEnd && (input.metaKey || (isApple && input.ctrlKey))) {
+    return undefined;
+  }
+  return {
+    isExtending: input.shiftKey,
+    // Ctrl with Home or End off Apple goes to the corners and selects there,
+    // as React Aria's does.
+    isFocusOnly: isApple ? input.altKey : input.ctrlKey && !isEnd,
+  };
+}

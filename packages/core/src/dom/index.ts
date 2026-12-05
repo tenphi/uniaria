@@ -29,7 +29,7 @@ export type {
   Politeness,
 } from './announcer';
 export { createBinder } from './binder';
-export { isComposing } from './events';
+export { isComposing, navigationIntentOf } from './events';
 export { isDevelopment, warn } from './dev';
 export type { Binder, BinderOptions, ItemTarget } from './binder';
 export { createFocus, createPressFocus } from './focus';
