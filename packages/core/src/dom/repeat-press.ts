@@ -11,7 +11,9 @@
  *   doesn't step: it repeats after `touchDelay` (600 ms), and a release that
  *   never repeated steps once.
  * - `onStep()` returns whether it stepped: `false` stops repeating, as at a
- *   bound, and the press goes on.
+ *   bound, and the press goes on. It gets the step's number in the hold,
+ *   from 1, so a consumer can take bigger steps the longer it is held (UI
+ *   SDK's `count`).
  * - A held press opens no context menu, which a long touch would.
  * - The window losing focus, Escape, or a mouse moving with no button down
  *   (a release the page missed) stops it, as UI SDK's hold does, so a
@@ -26,8 +28,11 @@ import type { PressEvent } from './press';
 import type { DomHandlers, InteractionContext } from './types';
 
 export interface RepeatPressOptions {
-  /** Takes one step; returns whether it did, `false` stopping the repeat. */
-  onStep(event: PressEvent): boolean;
+  /**
+   * Takes one step; returns whether it did, `false` stopping the repeat.
+   * `count` is the step's number in this hold, from 1.
+   */
+  onStep(event: PressEvent, count: number): boolean;
   /** Milliseconds a held press waits before it repeats; 400. */
   readonly delay?: number;
   /** The same for a touch, which steps nothing at once; 600. */
@@ -55,7 +60,9 @@ export function createRepeatPress(
   let timer: ReturnType<typeof setTimeout> | undefined;
   let isHeld = false;
   let didRepeat = false;
+  let count = 0;
   let stopWatching: (() => void) | undefined;
+  const step = (event: PressEvent) => options.onStep(event, ++count);
 
   const stop = () => {
     clearTimeout(timer);
@@ -99,7 +106,7 @@ export function createRepeatPress(
     timer = setTimeout(() => {
       // Timers run outside part handlers, so batch the step here.
       ctx.batch(() => {
-        if (!options.onStep(event)) return stop();
+        if (!step(event)) return stop();
         didRepeat = true;
         repeat(event, interval);
       });
@@ -112,13 +119,14 @@ export function createRepeatPress(
       release();
       isHeld = true;
       didRepeat = false;
+      count = 0;
       watch(event);
       if (event.pointerType === 'touch') return repeat(event, touchDelay);
-      if (options.onStep(event)) repeat(event, delay);
+      if (step(event)) repeat(event, delay);
     },
     onPressEnd: release,
     onPress(event) {
-      if (event.pointerType === 'touch' && !didRepeat) options.onStep(event);
+      if (event.pointerType === 'touch' && !didRepeat) step(event);
     },
     isHeld: () => isHeld,
     handlers: {
