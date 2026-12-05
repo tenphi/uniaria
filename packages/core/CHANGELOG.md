@@ -1,5 +1,15 @@
 # @uniaria/core
 
+## 0.9.0
+
+### Minor Changes
+
+- [#178](https://github.com/tenphi/uniaria/pull/178) [`134a77a`](https://github.com/tenphi/uniaria/commit/134a77a7b19d8af1e3d87f23e562df857a380d07) Thanks [@tenphi](https://github.com/tenphi)! - `createPress` holds from keys on request, for a hold-to-confirm button: add `keyboard` to `longPressPointerTypes` and holding Space or Enter long presses (never on a link or a submit button). After the long press, the key's repeats and keyup do nothing, and focus leaving gives the hold up. New `isHolding()` and `isHeld()` readers give a hold its state attributes (`data-holding`, `data-held`).
+
+- [#180](https://github.com/tenphi/uniaria/pull/180) [`6a87538`](https://github.com/tenphi/uniaria/commit/6a8753800baaba903ec40ffddb44bdaa88514ba5) Thanks [@tenphi](https://github.com/tenphi)! - `matchRanges()` and `matchSegments()` trim the query first, as Autocomplete filters with it, so a space typed after a word keeps its match. `{ shouldMatchFirstOnly: true }` finds only the first match; every match is still the default.
+
+- [#179](https://github.com/tenphi/uniaria/pull/179) [`2acda64`](https://github.com/tenphi/uniaria/commit/2acda64f18d5464c69fc6195a593a07747893e4d) Thanks [@tenphi](https://github.com/tenphi)! - Tree checkboxes take `{ strategy, checkable }`: `checkable(key)` marks a node whose checkbox can't change apart from a disabled row. A node that can't change is looked through, as in Cube UI Kit: checking its parent still checks the rows under it, a row under a disabled branch can be checked on its own, and a branch is checked when every leaf under it that can change is. `trunk` lists a checked leaf that can't change beside its folder. A plain strategy string still works.
+
 ## 0.8.0
 
 ### Minor Changes
