@@ -54,7 +54,7 @@ const mouse = commands as unknown as {
   uniPointerUp(button: 'left'): Promise<void>;
 };
 /** Keys and touch, from the same commands. */
-const input = commands as unknown as {
+const commandInput = commands as unknown as {
   uniKeyDown(key: string): Promise<void>;
   uniKeyUp(key: string): Promise<void>;
   uniTouchSupported(): Promise<boolean>;
@@ -63,6 +63,26 @@ const input = commands as unknown as {
     selector?: string,
     where?: 'center',
   ): Promise<void>;
+};
+/**
+ * WebKit sends a key to the frame it last knew had focus and learns of a new
+ * one at the page's next rendering update, so a key waits for one, as
+ * `keyboard` from `@uniaria/testing/browser` does (#105).
+ */
+const renderingUpdate = (): Promise<void> =>
+  new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
+const input: typeof commandInput = {
+  async uniKeyDown(key) {
+    await renderingUpdate();
+    await commandInput.uniKeyDown(key);
+  },
+  async uniKeyUp(key) {
+    await renderingUpdate();
+    await commandInput.uniKeyUp(key);
+  },
+  uniTouchSupported: () => commandInput.uniTouchSupported(),
+  uniTouch: (phase, selector, where) =>
+    commandInput.uniTouch(phase, selector, where),
 };
 let isHeld = false;
 const pointer = {

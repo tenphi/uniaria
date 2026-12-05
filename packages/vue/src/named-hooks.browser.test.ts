@@ -59,14 +59,10 @@ describe('named composables', () => {
     expect(container.querySelector('output')!.textContent).toBe('off');
     const input = container.querySelector('input')!;
     input.focus();
-    // WebKit on a busy CI runner can take a while to settle focus and run
-    // the key, so wait for each step instead of asserting at once.
-    await expect.poll(() => document.activeElement).toBe(input);
     await keyboard.press(' ');
-    await vi.waitFor(
-      () => expect(container.querySelector('output')!.textContent).toBe('on'),
-      { timeout: 5000 },
-    );
+    await expect
+      .poll(() => container.querySelector('output')!.textContent)
+      .toBe('on');
     expect(onSelectedChange).toHaveBeenCalledWith(
       true,
       expect.objectContaining({ reason: 'press', source: 'keyboard' }),
