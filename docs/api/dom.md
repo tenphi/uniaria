@@ -560,6 +560,84 @@ It returns `heldKey()`, the item that has focus, and `itemProps(key)`: the
 `focusin` and `focusout` handlers that track it. Merge them into each item's
 part props with `mergeHandlers()`.
 
+### createInlineEdit
+
+```ts
+createInlineEdit(ctx, options: InlineEditOptions): InlineEdit
+```
+
+A value edited where it shows: a tab's title, a file's name in a list, a
+table's cell. The value shows in a part of yours; while editing, you render
+a text field part in its place, and this interaction fills it, focuses it
+and ends editing.
+
+| Option                    | Description                                                                                 |
+| ------------------------- | ------------------------------------------------------------------------------------------- |
+| `input`                   | The text field part (`<input>` or `<textarea>`), rendered only while editing.               |
+| `value(key)`              | The text a key shows now. The field starts with it.                                         |
+| `onCommit(text, details)` | Saves changed text. Return `false` to keep editing, as for text that isn't valid.           |
+| `onCancel?(details)`      | Editing ended without saving.                                                               |
+| `isDisabled?(key)`        | A key that can't be edited; one being edited stops, unsaved.                                |
+| `startOn?()`              | What a pointer starts editing with: `'dblclick'` (the default), `'click'` or `'none'`.      |
+| `shouldStartOnType?()`    | A printable key on the value starts editing with that character, as a spreadsheet; `false`. |
+| `shouldCommitOnBlur?()`   | Focus leaving the field saves; `true`. Otherwise it puts the text back.                     |
+| `shouldTrim?()`           | Trim the text before saving; `true`.                                                        |
+| `allowsEmpty?()`          | Empty text saves; `false`, so empty text cancels.                                           |
+
+A single value needs no key; a list edits one key at a time. `details` has
+the `key` (`''` for a single value), the `reason` (`enter`, `blur`,
+`escape`, `empty` or `action`) and the `event`, for `changeOf()`.
+
+It returns `editingKey()` (the key being edited, or `null`),
+`isEditing(key?)`, the actions `start(key?, { text?, event? })`,
+`commit()` and `cancel()`, `displayHandlers(key?)` for the part that shows
+a key's value, and `inputHandlers` for the field. Merge both with
+`mergeHandlers()`.
+
+- **Start.** Enter or F2 on the value starts editing with the text
+  selected, and so does a double click (`startOn`). With
+  `shouldStartOnType`, a printable key replaces the text with that
+  character and puts the caret after it. Keys with Ctrl, Meta or Alt, an
+  input method's keys and keys already handled are left alone.
+- **End.** Enter saves; Shift+Enter in a `<textarea>` is a new line. Escape
+  puts the text back. Focus leaving saves, and focus stays where it went.
+  Unchanged text ends without calling `onCommit`.
+- **Focus back.** After Enter, Escape, `commit()` or `cancel()`, focus goes
+  back to the element that had it when editing started, else to the nearest
+  focusable element around the field (the row or the cell), but only when
+  focus was lost with the field: if your callback moved it, it stays.
+- **Started from a menu.** `start()` called with no event, such as by a
+  menu's "Rename" item, keeps the field focused for half a second while the
+  menu closes and gives focus back to its trigger.
+- **The window losing focus** doesn't save: the field keeps focus.
+
+```ts
+// A list whose items can be renamed: F2 or a double click on an item.
+setup(ctx) {
+  const { items } = ctx.props;
+  const edit = createInlineEdit(ctx, {
+    input: 'nameInput',
+    value: (key) => items.get().find((item) => item.id === key)?.name ?? '',
+    onCommit: (text, { key, event }) =>
+      items.set(
+        items.get().map((item) => (item.id === key ? { ...item, name: text } : item)),
+        changeOf('commit', event),
+      ),
+  });
+  return { edit };
+},
+// The item that is being edited renders the field instead of its name.
+expose: ({ api }) => ({ editingKey: api.edit.editingKey() }),
+// In connect(): the item part gets on: api.edit.displayHandlers(key), and
+// the field gets attrs: { 'aria-label': 'Name' }, on: api.edit.inputHandlers.
+```
+
+Give the field an accessible name, and tell people how to start editing
+where the value shows, such as with `aria-describedby` pointing at "Press
+F2 to rename". Inside a list or a grid built on
+[`createRovingFocus`](#createrovingfocus), arrow keys typed in the field
+also reach the item's handler: ignore them there while editing.
+
 ### Input modality
 
 Focus-visible state comes from one tracker per window that records whether
