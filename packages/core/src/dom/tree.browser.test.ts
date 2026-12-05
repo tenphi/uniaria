@@ -75,8 +75,17 @@ const fileTree = defineBehavior({
         if (action?.type === 'collapse') setExpanded(action.key, false);
         return action === undefined ? undefined : key;
       },
+      // A branch that closes around the focused row takes focus.
+      fallback(lost) {
+        const branch = tree()
+          .ancestors(lost.key)
+          .find((each) => rows().isEnabled(each));
+        return branch
+          ? (ctx.itemElement('item', branch) as HTMLElement | null)
+          : undefined;
+      },
     });
-    return { roving, tree, rows, expanded };
+    return { roving, tree, rows, expanded, setExpanded };
   },
   expose: ({ api }) => ({ focusedKey: api.roving.focusedKey() }),
   connect: () => ({ root: { attrs: { role: 'tree' } } }),
@@ -142,7 +151,22 @@ function render(dir = 'ltr') {
     [...rows.values()]
       .filter((row) => !row.hidden)
       .map((row) => row.textContent);
-  return { rows, focused, shown };
+  /** Removes a row and the rows under it, elements first, as React does. */
+  const remove = (key: string) => {
+    for (const each of [key, ...instance.api.tree().descendants(key)]) {
+      rows.get(each)!.remove();
+      binder.attachItem('item', each, null);
+    }
+    const without = (files: readonly File[]): File[] =>
+      files
+        .filter((file) => file.key !== key)
+        .map((file) =>
+          file.children ? { ...file, children: without(file.children) } : file,
+        );
+    instance.setProps({ items: without(FILES) });
+    instance.sync();
+  };
+  return { instance, rows, focused, shown, remove };
 }
 
 describe('a tree on createTreeCollection and treeKeyAction', () => {
@@ -198,6 +222,24 @@ describe('a tree on createTreeCollection and treeKeyAction', () => {
         'readme',
       ]),
     );
+  });
+
+  it('focuses the branch that closes around the focused row', async () => {
+    const { instance, rows, focused, shown } = render();
+    instance.api.setExpanded('docs', true);
+    instance.api.setExpanded('guide', true);
+    await vi.waitFor(() => expect(shown()).toContain('intro'));
+    rows.get('intro')!.focus();
+    // As a click on the branch's own toggle would.
+    instance.api.setExpanded('docs', false);
+    await vi.waitFor(() => expect(focused()).toBe('docs'));
+  });
+
+  it('moves focus on as usual when the focused row is deleted', async () => {
+    const { rows, focused, remove } = render();
+    rows.get('src')!.focus();
+    remove('src');
+    await vi.waitFor(() => expect(focused()).toBe('readme'));
   });
 
   it('swaps Left and Right right to left', async () => {

@@ -19,6 +19,10 @@
  * - When the focused item leaves the collection (a chip deleted) or can't
  *   take focus anymore, focus moves to the next item, else the previous one,
  *   instead of falling to the page (`createFocusRecovery`).
+ * - Focus moves without the browser's scroll, which centers the item in
+ *   Chromium, then scrolls it just into view, as React Aria's collections
+ *   do.
+ * - A key an IME composition owns moves nothing, as in React Aria.
  *
  * The items are data (`collection()`), and a definition renders them as item
  * parts: spread `itemProps(key)` into its `connectItem()`.
@@ -26,6 +30,7 @@
 
 import type { ArrowAxis, ListCollection } from '../collections';
 import { arrowDirection } from '../collections';
+import { isComposing } from './events';
 import { createFocusRecovery } from './focus-recovery';
 import { isRtl } from './locale';
 import type { LostFocus } from './focus-recovery';
@@ -56,7 +61,9 @@ export interface RovingFocusOptions {
   onMove?(key: string, event: KeyboardEvent): void;
   /**
    * Where focus goes when the focused item leaves, instead of the next item
-   * or the previous one; `null` lets it fall to the page.
+   * or the previous one; `null` lets it fall to the page, and `undefined`
+   * keeps the rule (a tree focuses the branch that closed around the item,
+   * else the rule).
    */
   fallback?(lost: LostFocus): HTMLElement | null | undefined;
 }
@@ -115,7 +122,10 @@ export function createRovingFocus(
   });
 
   const focus = (key: string) => {
-    options.element(key)?.focus();
+    const element = options.element(key);
+    if (!element) return;
+    element.focus({ preventScroll: true });
+    element.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   };
 
   /** The item the arrows, Home and End move to, or `undefined` for another key. */
@@ -153,7 +163,7 @@ export function createRovingFocus(
   };
 
   const onKeyDown = (key: string, event: KeyboardEvent) => {
-    if (event.defaultPrevented || event.altKey) return;
+    if (event.defaultPrevented || event.altKey || isComposing(event)) return;
     const target = options.move
       ? options.move(key, event)
       : arrowTarget(key, event);

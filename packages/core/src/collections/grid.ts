@@ -7,7 +7,9 @@
  *
  * - The cells are the collection's keys, row by row in reading order, with
  *   `columns` per row; the last row may be shorter.
- * - Left and Right move within the row (swapped right to left), Up and Down
+ * - Left and Right move within the row (swapped right to left), or on to
+ *   the previous or next row with `shouldWrapRows`, as a calendar's days
+ *   go on from one week to the next (React Aria's calendar). Up and Down
  *   within the column, Home and End to the row's ends, Ctrl or Meta with
  *   them to the grid's first and last cell, and Page Up and Page Down by
  *   `pageRows` rows when it is set.
@@ -42,6 +44,11 @@ export interface GridMoveOptions {
   readonly isRtl?: boolean;
   /** Rows Page Up and Page Down move; without it they are left alone. */
   readonly pageRows?: number;
+  /**
+   * Left and Right go on to the previous or next row at a row's end, as a
+   * calendar's days do. Without it they stop there.
+   */
+  readonly shouldWrapRows?: boolean;
 }
 
 /**
@@ -106,7 +113,11 @@ export function gridMove(
       const isForward =
         (input.key === 'ArrowRight') !== (options.isRtl ?? false);
       return handled(
-        scan(at + (isForward ? 1 : -1), isForward ? 1 : -1, isInRow),
+        scan(
+          at + (isForward ? 1 : -1),
+          isForward ? 1 : -1,
+          options.shouldWrapRows ? isInGrid : isInRow,
+        ),
       );
     }
     case 'ArrowDown':

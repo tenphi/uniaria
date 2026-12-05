@@ -249,6 +249,46 @@ describe('treeKeyAction', () => {
     ).toBeNull();
   });
 
+  it('keeps disabled rows in the order when they can take focus', () => {
+    const locked = tree(FILES, ['src', 'guide']);
+    const rows = locked.visible(['docs', 'guide']);
+    const options = {
+      rows,
+      isExpanded: (key: string) => ['docs', 'guide'].includes(key),
+      isFocusableWhenDisabled: true,
+    };
+    expect(treeKeyAction(locked, 'api', press('ArrowDown'), options)).toEqual({
+      type: 'focus',
+      key: 'src',
+    });
+    expect(treeKeyAction(locked, 'docs', press('ArrowRight'), options)).toEqual(
+      { type: 'focus', key: 'guide' },
+    );
+    expect(treeKeyAction(locked, 'intro', press('ArrowLeft'), options)).toEqual(
+      { type: 'focus', key: 'guide' },
+    );
+    expect(treeKeyAction(locked, 'readme', press('Home'), options)).toEqual({
+      type: 'focus',
+      key: 'docs',
+    });
+  });
+
+  it('leaves disabled branches closed with *, unless they take focus', () => {
+    const locked = tree(FILES, ['src']);
+    const rows = locked.visible([]);
+    const isExpanded = () => false;
+    expect(
+      treeKeyAction(locked, 'readme', press('*'), { rows, isExpanded }),
+    ).toEqual({ type: 'expand', keys: ['docs'] });
+    expect(
+      treeKeyAction(locked, 'readme', press('*'), {
+        rows,
+        isExpanded,
+        isFocusableWhenDisabled: true,
+      }),
+    ).toEqual({ type: 'expand', keys: ['docs', 'src'] });
+  });
+
   it('leaves other keys alone', () => {
     expect(act('docs', 'Enter')).toBeUndefined();
     expect(act('docs', ' ')).toBeUndefined();
@@ -324,6 +364,24 @@ describe('tree checkboxes', () => {
     expect(toggleTreeChecked(locked, [], 'src')).toEqual([]);
     expect(toggleTreeChecked(locked, [], 'index')).toEqual([]);
     expect(toggleTreeChecked(locked, ['x'], 'missing')).toEqual(['x']);
+  });
+
+  it('keeps keys the tree doesn’t hold', () => {
+    // `lazy` was checked under a branch whose children aren't loaded now.
+    for (const strategy of ['leaf', 'branch', 'trunk'] as const) {
+      expect(
+        toggleTreeChecked(files, ['lazy', 'intro'], 'setup', strategy),
+      ).toEqual(
+        strategy === 'leaf'
+          ? ['lazy', 'intro', 'setup']
+          : strategy === 'branch'
+            ? ['lazy', 'guide', 'intro', 'setup']
+            : ['lazy', 'guide'],
+      );
+    }
+    expect(toggleTreeChecked(files, ['lazy', 'intro'], 'intro')).toEqual([
+      'lazy',
+    ]);
   });
 
   it('keeps each node on its own when independent', () => {

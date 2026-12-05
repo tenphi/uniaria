@@ -127,8 +127,10 @@ load its children then.
 | `visible(expandedKeys)` | The rows on screen, as a [`ListCollection`](#listcollection) whose items are the nodes: the roots, and the children of each open branch whose ancestors are open too.                                |
 | `duplicates`            | Keys that appear more than once; all but the first are dropped.                                                                                                                                      |
 
-Because the rows are a list collection, roving focus, selection, typeahead
-and virtualization work on a tree unchanged. `treeKeyAction()` is the
+Because the rows are a list collection, roving focus, selection and
+typeahead work on a tree unchanged. A virtualized tree keeps the focused row
+rendered while it scrolls out of view, as Listbox does, since roving focus
+moves DOM focus. `treeKeyAction()` is the
 tree's keys, as the `move` of
 [`createRovingFocus`](./dom.md#createrovingfocus):
 
@@ -144,7 +146,9 @@ It returns `{ type: 'focus', key }`, `{ type: 'expand', keys }` or
 `{ type: 'collapse', key }`; `null` when the key has nothing to do (Up on
 the first row), and `undefined` for a key that isn't the tree's (Enter,
 Space, letters, keys with Ctrl, Meta or Alt, arrows with Shift). Disabled
-rows are skipped, and right to left Left and Right swap.
+rows are skipped and `*` leaves disabled branches closed, unless you pass
+`isFocusableWhenDisabled: true` as roving focus's option of the same name.
+Right to left, Left and Right swap.
 
 ```ts
 import { createTreeCollection, treeKeyAction } from '@uniaria/core/collections';
@@ -184,6 +188,16 @@ const roving = createRovingFocus(ctx, {
     // Handled without moving, or not the tree's key.
     return action === undefined ? undefined : key;
   },
+  // A branch that closes around the focused row takes focus; a row that is
+  // deleted passes it on as usual.
+  fallback(lost) {
+    const branch = tree()
+      .ancestors(lost.key)
+      .find((each) => rows().isEnabled(each));
+    return branch
+      ? (ctx.itemElement('item', branch) as HTMLElement | null)
+      : undefined;
+  },
 });
 ```
 
@@ -200,7 +214,8 @@ a checkbox's `isIndeterminate`). `toggleTreeChecked(tree, value, key,
 strategy)` returns the value after a node's checkbox is pressed: a branch
 checks every leaf under it, unless all it can change are checked already,
 then unchecks them. A disabled node, and everything under one, never
-changes.
+changes. Keys the tree doesn't hold, such as rows under a branch whose
+children aren't loaded now, stay in the value.
 
 | `strategy`       | What the value holds                                                         |
 | ---------------- | ---------------------------------------------------------------------------- |
@@ -289,6 +304,7 @@ grid's one tab stop.
 | `isDisabled?(key)`   | Cells focus skips.                                                                            |
 | `isRtl?`             | Right to left: Left and Right swap.                                                           |
 | `pageRows?`          | Rows Page Up and Page Down move. Without it they are left alone, for a calendar's own months. |
+| `shouldWrapRows?`    | Left and Right go on to the previous or next row at a row's end, as a calendar's days do.     |
 
 | Key                            | Moves to                                        |
 | ------------------------------ | ----------------------------------------------- |
@@ -300,7 +316,8 @@ grid's one tab stop.
 
 - **Disabled cells** are skipped in the direction of the move.
 - **At an edge** it returns `from`: the key is still handled, so it doesn't
-  scroll the page, and focus stays. A move never wraps to another row.
+  scroll the page, and focus stays. Only Left and Right with
+  `shouldWrapRows` go on to another row.
 - **Other keys** return `undefined`: a letter, a key with Alt or Shift (for
   selection), an arrow with Ctrl or Meta.
 - It reads only `key` and the modifier flags, so a DOM `KeyboardEvent` fits

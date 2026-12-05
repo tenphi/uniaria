@@ -22,8 +22,9 @@
  *   level, and place among its siblings (`aria-level`, `aria-posinset`,
  *   `aria-setsize`).
  * - `visible(expandedKeys)` flattens the open branches into rows, as a
- *   `ListCollection`, so roving focus, selection, typeahead and
- *   virtualization work on a tree unchanged.
+ *   `ListCollection`, so roving focus, selection and typeahead work on a
+ *   tree unchanged. A virtualized tree keeps the focused row rendered, as
+ *   Listbox does, since roving focus moves DOM focus.
  * - `treeKeyAction()` is the tree's keys: Right opens a branch or enters it,
  *   Left closes it or goes to the parent, `*` opens the siblings.
  * - `treeCheckStates()` and `toggleTreeChecked()` are checkboxes that
@@ -208,6 +209,11 @@ export interface TreeKeyOptions {
   isExpanded(key: string): boolean;
   /** Right to left: Left and Right swap. */
   readonly isRtl?: boolean;
+  /**
+   * Disabled rows stay in the arrow order, as with roving focus's option
+   * of the same name, and `*` opens disabled branches too.
+   */
+  readonly isFocusableWhenDisabled?: boolean;
 }
 
 /**
@@ -218,7 +224,8 @@ export interface TreeKeyOptions {
  * - Left: closes an open branch; elsewhere, goes to the parent.
  * - `*`: opens every closed branch among `from`'s siblings.
  *
- * Disabled rows are skipped. `null` means the key is the tree's but has
+ * Disabled rows are skipped, and `*` leaves disabled branches closed, unless
+ * `isFocusableWhenDisabled` is set. `null` means the key is the tree's but has
  * nothing to do (Up on the first row, Right on a leaf), `undefined` that it
  * isn't the tree's: Enter, Space, letters, keys with Ctrl, Meta or Alt, and
  * arrows with Shift, which a definition may use to extend a selection.
@@ -231,6 +238,22 @@ export function treeKeyAction<Item>(
 ): TreeKeyAction | null | undefined {
   if (input.ctrlKey || input.metaKey || input.altKey) return undefined;
   const { rows } = options;
+  const isFocusableWhenDisabled = options.isFocusableWhenDisabled ?? false;
+  const canFocus = (key: string) =>
+    isFocusableWhenDisabled ? rows.get(key) !== undefined : rows.isEnabled(key);
+  const { keys } = rows;
+  const first = () =>
+    isFocusableWhenDisabled ? (keys[0] ?? null) : rows.first();
+  const last = () =>
+    isFocusableWhenDisabled ? (keys[keys.length - 1] ?? null) : rows.last();
+  /** The row after or before `from`; the first from a row not on screen. */
+  const step = (direction: 1 | -1) => {
+    if (rows.get(from) === undefined) return first();
+    if (!isFocusableWhenDisabled) {
+      return direction > 0 ? rows.next(from) : rows.previous(from);
+    }
+    return keys[keys.indexOf(from) + direction] ?? null;
+  };
   const focus = (key: string | null): TreeKeyAction | null =>
     key === null || key === from ? null : { type: 'focus', key };
   const node = tree.get(from);
@@ -239,9 +262,14 @@ export function treeKeyAction<Item>(
     const siblings = node?.parent
       ? tree.get(node.parent)!.children
       : tree.roots;
-    const closed = siblings.filter(
-      (key) => tree.get(key)?.isBranch && !options.isExpanded(key),
-    );
+    const closed = siblings.filter((key) => {
+      const sibling = tree.get(key);
+      return (
+        sibling?.isBranch &&
+        (isFocusableWhenDisabled || !sibling.isDisabled) &&
+        !options.isExpanded(key)
+      );
+    });
     return closed.length > 0 ? { type: 'expand', keys: closed } : null;
   }
   if (input.shiftKey) return undefined;
@@ -254,26 +282,24 @@ export function treeKeyAction<Item>(
         : input.key;
   switch (key) {
     case 'ArrowDown':
-      return focus(rows.next(from));
+      return focus(step(1));
     case 'ArrowUp':
-      return rows.get(from) ? focus(rows.previous(from)) : focus(rows.first());
+      return focus(step(-1));
     case 'Home':
-      return focus(rows.first());
+      return focus(first());
     case 'End':
-      return focus(rows.last());
+      return focus(last());
     case 'ArrowRight': {
-      if (!node?.isBranch) return node ? null : focus(rows.first());
+      if (!node?.isBranch) return node ? null : focus(first());
       if (!options.isExpanded(from)) return { type: 'expand', keys: [from] };
-      return focus(
-        node.children.find((child) => rows.isEnabled(child)) ?? null,
-      );
+      return focus(node.children.find(canFocus) ?? null);
     }
     case 'ArrowLeft': {
-      if (!node) return focus(rows.first());
+      if (!node) return focus(first());
       if (node.isBranch && options.isExpanded(from)) {
         return { type: 'collapse', key: from };
       }
-      return node.parent !== null && rows.isEnabled(node.parent)
+      return node.parent !== null && canFocus(node.parent)
         ? focus(node.parent)
         : null;
     }
@@ -381,7 +407,10 @@ function valueOf(
  * The checked value after `key`'s checkbox is pressed. A branch checks
  * every leaf under it unless all it can change are checked already, then
  * unchecks them. A disabled node, or one under a disabled branch, never
- * changes, and pressing one returns the value as it was.
+ * changes, and pressing one returns the value as it was. Keys the tree
+ * doesn't hold (children not loaded yet, rows a filter left out) stay in
+ * the value, first, as React Aria's selection keeps keys its collection
+ * lacks; UI SDK drops them.
  */
 export function toggleTreeChecked(
   tree: TreeCollection<unknown>,
@@ -411,5 +440,6 @@ export function toggleTreeChecked(
     if (shouldCheck) leaves.add(leaf);
     else leaves.delete(leaf);
   }
-  return valueOf(tree, leaves, strategy);
+  const foreign = current.filter((each) => !tree.get(each));
+  return [...foreign, ...valueOf(tree, leaves, strategy)];
 }
