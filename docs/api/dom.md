@@ -184,16 +184,19 @@ One `press` for mouse, pen, touch, keyboard and screen-reader activation,
 after React Aria's `usePress`. It is what Button, the triggers of overlays and
 NumberField's steppers use.
 
-| Option                         | Description                                                        |
-| ------------------------------ | ------------------------------------------------------------------ |
-| `part`                         | The pressable part.                                                |
-| `isDisabled()`                 | No presses while it returns `true`; becoming disabled cancels one. |
-| `shouldPreventFocusOnPress?()` | A pointer press leaves focus where it was.                         |
-| `onPressStart?(event)`         | A press begins.                                                    |
-| `onPressEnd?(event)`           | A press ends, whether or not it activates.                         |
-| `onPress?(event)`              | The part activates.                                                |
-| `onLongPress?(event)`          | A pointer press is held: see Long press below.                     |
-| `longPressDelay?`              | Milliseconds before a held press is a long press; 500.             |
+| Option                         | Description                                                                     |
+| ------------------------------ | ------------------------------------------------------------------------------- |
+| `part`                         | The pressable part.                                                             |
+| `isDisabled()`                 | No presses while it returns `true`; becoming disabled cancels one.              |
+| `shouldPreventFocusOnPress?()` | A pointer press leaves focus where it was.                                      |
+| `onPressStart?(event)`         | A press begins.                                                                 |
+| `onPressEnd?(event)`           | A press ends, whether or not it activates.                                      |
+| `onPress?(event)`              | The part activates.                                                             |
+| `onLongPress?(event)`          | A pointer press is held: see Long press below.                                  |
+| `longPressDelay?`              | Milliseconds before a held press is a long press; 500.                          |
+| `onLongPressStart?(event)`     | The wait for a long press started (with `onLongPress`): show a hold affordance. |
+| `onLongPressEnd?(event)`       | The wait ended: the long press fired, or the press ended or moved away first.   |
+| `longPressPointerTypes?`       | The pointers that long press: `mouse`, `pen` and `touch` by default.            |
 
 It returns `{ isPressed(), handlers }`: whether a press is active with the
 pointer over the part, and the handlers for the part.
@@ -221,14 +224,19 @@ pointer over the part, and the handlers for the part.
   so a link doesn't follow, and a touch or a pen opens no context menu
   while held. Text stays unselectable until the release, and the part gets
   `-webkit-touch-callout: none` (unless it has an inline value), so iOS
-  shows no callout. Leaving the part or moving more than 10 px stops the
-  wait, and coming back onto the part starts it again. A key
-  or a screen reader never long presses, so offer the same action another
-  way (a menu item, a shortcut) and describe it, as in "Long press for more
+  shows no callout. When it fires, the part takes focus, even with
+  `shouldPreventFocusOnPress`, since what it opens moves focus from there.
+  Leaving the part or moving more than 10 px stops the wait, and coming
+  back onto the part starts it again. `onLongPressStart` and
+  `onLongPressEnd` bracket each wait: `longpressend` comes before
+  `pressend`. Pass `longPressPointerTypes: ['touch']` for a menu that opens
+  on a long touch only, so a slow mouse click still presses. A key or a
+  screen reader never long presses, so offer the same action another way (a
+  menu item, a shortcut) and describe it, as in "Long press for more
   options".
 
-`PressEvent` carries `type` (`'pressstart'`, `'pressend'`, `'press'` or
-`'longpress'`), `pointerType` (`'mouse'`, `'pen'`, `'touch'`,
+`PressEvent` carries `type` (`'pressstart'`, `'pressend'`, `'press'`,
+`'longpressstart'`, `'longpressend'` or `'longpress'`), `pointerType` (`'mouse'`, `'pen'`, `'touch'`,
 `'keyboard'` or `'virtual'`), `target` (the part), the modifier keys,
 `key` for keyboard presses, and `x` and `y` relative to the part (its
 center when there are no coordinates).

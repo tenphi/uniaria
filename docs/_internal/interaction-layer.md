@@ -64,8 +64,14 @@ the part gets `-webkit-touch-callout: none` while it takes a long press, and
 a move of more than 10 px gives the long press up (a drag under
 `touch-action: none` fires no `pointercancel`). Where React Aria runs a second `usePress` and cancels the first with
 a synthetic `pointercancel`, UniAria ends the press inside the one state
-machine. Keys and screen readers never long press, so React Aria's
-`accessibilityDescription` is left to the definition. `createRepeatPress`
+machine. React Aria's `onLongPressStart` and `onLongPressEnd` bracket each
+wait (`longpressend` before `pressend`, where React Aria reports it inside
+its second press's end), its `pointerType` is `longPressPointerTypes`
+(mouse, pen and touch by default, where React Aria takes mouse and touch),
+and the target takes focus when the long press fires, as in React Aria,
+even with `shouldPreventFocusOnPress`. Keys and screen readers never long
+press, so React Aria's `accessibilityDescription` is left to the
+definition. `createRepeatPress`
 (`dom/repeat-press.ts`) is React Aria's `useSpinButton` timing that
 NumberField had inline: a step at once, then every 60 ms after 400 ms; a
 touch repeats after 600 ms and steps once on a release that never repeated.
