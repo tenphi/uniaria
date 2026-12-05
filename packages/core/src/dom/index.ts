@@ -95,6 +95,8 @@ export type {
   InlineEditOptions,
   InlineEditReason,
 } from './inline-edit';
+export { createLasso } from './lasso';
+export type { Lasso, LassoContext, LassoOptions, LassoRect } from './lasso';
 export { createFocusRecovery } from './focus-recovery';
 export type {
   FocusRecovery,

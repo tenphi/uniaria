@@ -47,7 +47,9 @@
  *   does: `movementX` is 0 in Safari and scaled on Android Chrome.
  *
  * Parts get `touch-action: none` inline, unless they have an inline value
- * of their own, so a touch drags instead of scrolling. Merge `handlers` into
+ * of their own or touch doesn't drag (`pointerTypes`), so a touch drags
+ * instead of scrolling. `shouldStart` refuses a press before anything
+ * happens to it, as a lasso does for one on an item. Merge `handlers` into
  * the part's props with `mergeHandlers()`.
  */
 
@@ -99,6 +101,16 @@ export interface DragOptions {
   shouldCancelOnEscape?(): boolean;
   /** The arrow keys move one step each; `true`. */
   allowsKeyboard?(): boolean;
+  /**
+   * The pointers that drag; all three. Without touch, the part gets no
+   * `touch-action`, so a touch still scrolls.
+   */
+  readonly pointerTypes?: readonly ('mouse' | 'touch' | 'pen')[];
+  /**
+   * Whether a press may start a drag, before anything happens to it: a
+   * press it refuses is left alone, its default and focus included.
+   */
+  shouldStart?(event: PointerEvent): boolean;
   /** The drag starts; `false` lets the press go, like a drag that can't start. */
   onDragStart?(detail: DragDetail): boolean | void;
   onDrag?(detail: DragDetail): void;
@@ -118,6 +130,7 @@ export interface Drag {
 /** How far a press moves before its release is no click (UI SDK). */
 const CLICK_DISTANCE = 3;
 const TOUCH_ACTION = 'none';
+const ALL_POINTERS = ['mouse', 'touch', 'pen'] as const;
 
 const ARROWS: Record<string, readonly [number, number]> = {
   ArrowLeft: [-1, 0],
@@ -146,6 +159,7 @@ export function createDrag(
   let running: Running | null = null;
 
   const isDisabled = () => options.isDisabled?.() ?? false;
+  const pointerTypes = () => options.pointerTypes ?? ALL_POINTERS;
 
   const detail = (
     type: DragDetail['type'],
@@ -218,6 +232,12 @@ export function createDrag(
     if (!element || isDisabled() || event.button !== 0) return;
     // A second finger or pen; a mouse is always primary.
     if (!event.isPrimary && event.pointerType !== 'mouse') return;
+    const pointerType =
+      event.pointerType === 'touch' || event.pointerType === 'pen'
+        ? event.pointerType
+        : 'mouse';
+    if (!pointerTypes().includes(pointerType)) return;
+    if (options.shouldStart?.(event) === false) return;
     if (running) {
       // The press that started it, bubbling to a part around.
       if (running.down === event) return;
@@ -235,10 +255,6 @@ export function createDrag(
       element.focus({ preventScroll: true });
     }
     const doc = element.ownerDocument;
-    const pointerType =
-      event.pointerType === 'touch' || event.pointerType === 'pen'
-        ? event.pointerType
-        : 'mouse';
     const threshold = options.threshold ?? 0;
 
     const capture = () => {
@@ -396,6 +412,7 @@ export function createDrag(
   ctx.effect(() => cancel);
 
   partEffect(ctx, options.part, (element) => {
+    if (!pointerTypes().includes('touch')) return;
     const hasOwnTouchAction = element.style.touchAction !== '';
     if (!hasOwnTouchAction) element.style.touchAction = TOUCH_ACTION;
     return () => {

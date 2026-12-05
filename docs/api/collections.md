@@ -366,6 +366,58 @@ const index = gridDropIndex(rects, { x: detail.x, y: detail.y });
 const next = moveKeys(order, [dragged], index);
 ```
 
+## Cell ranges
+
+```ts
+cellRange(layout: GridLayout, anchor: string, end: string): CellRange | null
+cellRangeChanges(before: CellRange | null, after: CellRange | null): string[]
+cellsToText(rows: string[][]): string
+textToCells(text: string): string[][]
+```
+
+A rectangle of cells, as a spreadsheet selects them, in a grid laid out as
+[`gridMove`](#grids) reads it (`keys` row by row, and `columns`).
+
+`cellRange(layout, anchor, end)` is the range from the cell it started at to
+the cell it reaches, either way round, or `null` when the layout lacks one
+of them. It has:
+
+- `top`, `left`, `bottom` and `right`: its rows and columns, from 0.
+- `keys`: every key inside, row by row.
+- `includes(key)`: whether a key is inside, for `aria-selected`.
+- `edges(key)`: the sides a cell inside sits on, such as `'top left'`, to
+  outline the range with `[data-range-edge~="top"]`.
+
+`cellRangeChanges(before, after)` is the cells whose state differs between
+two ranges: those that joined or left, and those whose edges moved. Pass
+them to `ctx.invalidateItems()`, so a range that grows by a row rewrites
+that row and its old edge, not every cell.
+
+`cellsToText(rows)` writes cells as spreadsheets copy them: tabs between
+cells, newlines between rows, and quotes around a cell holding a tab, a
+newline or a quote. `textToCells(text)` reads them back, including what
+Excel, Numbers and Google Sheets put on the clipboard.
+
+```ts
+// Shift with an arrow key grows the range from the anchor.
+const next = gridMove(layout, range.end, {
+  key: event.key,
+  ctrlKey: event.ctrlKey,
+  metaKey: event.metaKey,
+  altKey: false,
+  shiftKey: false,
+});
+if (next !== undefined) setRange(cellRange(layout, range.anchor, next));
+
+// Copy: the range's cells as text.
+const width = range.right - range.left + 1;
+const rows = [];
+for (let index = 0; index < range.keys.length; index += width) {
+  rows.push(range.keys.slice(index, index + width).map(textOf));
+}
+event.clipboardData.setData('text/plain', cellsToText(rows));
+```
+
 ## Typeahead
 
 Typing moves focus to the first item whose text starts with what was typed,

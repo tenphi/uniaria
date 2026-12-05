@@ -15,6 +15,13 @@ export type {
 export { arrowDirection } from './navigation';
 export type { ArrowAxis, ArrowOptions } from './navigation';
 export { gridMove } from './grid';
+export {
+  cellRange,
+  cellRangeChanges,
+  cellsToText,
+  textToCells,
+} from './cell-range';
+export type { CellRange, CellRangeEdge } from './cell-range';
 export type { GridKeyInput, GridLayout, GridMoveOptions } from './grid';
 export { arrowSpatialDirection, nearestInDirection } from './spatial';
 export type { SpatialDirection, SpatialRect } from './spatial';
