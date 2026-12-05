@@ -1,5 +1,12 @@
 # @uniaria/elements
 
+## 0.7.0
+
+### Patch Changes
+
+- Updated dependencies [[`2be212a`](https://github.com/tenphi/uniaria/commit/2be212a61ccaa64b96c11d9b24f3c24187fe2b18), [`e137890`](https://github.com/tenphi/uniaria/commit/e137890a67efbab2630c8fe52c67bec30c259c0d), [`a99e6b7`](https://github.com/tenphi/uniaria/commit/a99e6b7dfe10381cf3030f37543194556ea50ad8), [`def7292`](https://github.com/tenphi/uniaria/commit/def7292ade85dbde8ea31c92f3f71ae4d2315352), [`b0dc9e7`](https://github.com/tenphi/uniaria/commit/b0dc9e732306a21993be9101b088091aac68b9f5), [`26cb514`](https://github.com/tenphi/uniaria/commit/26cb5146d50651ed0ac63c5a32cd2e953be437bd), [`e750895`](https://github.com/tenphi/uniaria/commit/e7508959a245d74dfe579f4329f7ec4e611b87f4), [`9223813`](https://github.com/tenphi/uniaria/commit/9223813480e16aa91bd08fdad30c2904e598ab6f), [`7d071bf`](https://github.com/tenphi/uniaria/commit/7d071bf31cada8694becdbe29b73a6a4c47b9b1f), [`8128648`](https://github.com/tenphi/uniaria/commit/8128648602fc9d00e78ba0f1115da9a4a44d436d), [`e7da79f`](https://github.com/tenphi/uniaria/commit/e7da79fad1152c12bec95a905f8924038a961826), [`1dfe4bb`](https://github.com/tenphi/uniaria/commit/1dfe4bbc14221d6bcbc3d2a47cabaabd0eb9fc6f), [`a22464f`](https://github.com/tenphi/uniaria/commit/a22464ffcf9b5408512c125ef4d1ba2550ca521f), [`c6e98e5`](https://github.com/tenphi/uniaria/commit/c6e98e5ee5d33fcb59b3196700da64c111d38d2f), [`e73d192`](https://github.com/tenphi/uniaria/commit/e73d1929e56ec5bae1a47d2b2c94b719db84dc47), [`68ee6f7`](https://github.com/tenphi/uniaria/commit/68ee6f7aaf501a0d238e58ec9aa9b7ea32a13816), [`e5f72a1`](https://github.com/tenphi/uniaria/commit/e5f72a12a5ba2415428f87005275175489b35341), [`b5cb562`](https://github.com/tenphi/uniaria/commit/b5cb562eb9c5923bf09abbb6584f08f82a6f0c9e), [`309ce63`](https://github.com/tenphi/uniaria/commit/309ce6321d2708aad4cf4aa26dfc305253dce9a2), [`95c16fd`](https://github.com/tenphi/uniaria/commit/95c16fd8a4f98b6d4e38fac66fda53196b410f54), [`06d52c2`](https://github.com/tenphi/uniaria/commit/06d52c2ea16d52852586bcf62030fe0a5bf1fbdf)]:
+  - @uniaria/core@0.7.0
+
 ## 0.6.0
 
 ### Minor Changes
