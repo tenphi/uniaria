@@ -339,8 +339,9 @@ gridDropIndex(rects: ReorderRect[], point: { x, y }, { isReversed? }): number
 ```
 
 The math for moving items to a new place, with a drag or a key, apart from
-the DOM. [`createDrag`](./dom.md#createdrag) follows the pointer; these
-work out where the items go.
+the DOM. [`createReorder`](./dom.md#createreorder) uses it for a whole
+sortable list; reach for these when you build your own on
+[`createDrag`](./dom.md#createdrag).
 
 An index counts the items that stay, not the ones moving, so the same index
 means the same place whichever items are dragged.

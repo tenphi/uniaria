@@ -8,7 +8,8 @@
  * the shared input-modality tracker, focus-within, focus scopes, the
  * focusable/tabbable rules, the live announcer, outside interaction, the
  * dismissable layer stack, hiding everything outside a modal, scroll lock,
- * focus restoration, presence (enter and exit phases), positioning (one
+ * focus restoration, presence (enter and exit phases), drag and reordering,
+ * positioning (one
  * wrapper, by script or by the consumer's CSS anchor positioning), in-view
  * and truncation checks, page-wide settings (`configure`), owner and link lookup, platform
  * checks, and feature detection with the development switch for fallbacks.
@@ -99,6 +100,14 @@ export { createStickToBottom } from './stick-to-bottom';
 export type { StickToBottom, StickToBottomOptions } from './stick-to-bottom';
 export { createDrag } from './drag';
 export type { Drag, DragDetail, DragOptions } from './drag';
+export { createReorder, reorderMessage } from './reorder';
+export type {
+  Reorder,
+  ReorderAxis,
+  ReorderContext,
+  ReorderMessage,
+  ReorderOptions,
+} from './reorder';
 export { createInlineEdit } from './inline-edit';
 export type {
   InlineEdit,

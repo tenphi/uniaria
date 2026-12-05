@@ -322,6 +322,7 @@ dragged to a new place. After React Aria's `useMove`.
 | Option                    | Description                                                                                                                        |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `part`                    | The part that is dragged.                                                                                                          |
+| `element?()`              | The element that is dragged, in place of `part`, for one that changes, like the item a press landed on. It gets no `touch-action`. |
 | `isDisabled?()`           | No drag starts, and one in progress is canceled.                                                                                   |
 | `threshold?`              | Pixels the pointer moves, along either axis, before the drag starts; 0.                                                            |
 | `shouldCancelOnEscape?()` | Escape cancels a pointer drag; `false`.                                                                                            |
@@ -396,8 +397,107 @@ setup(ctx) {
 // on: api.drag.handlers
 ```
 
-To reorder items with a drag, the [reordering math](./collections.md#reordering)
-gives the place a dragged item goes to and the new order.
+To reorder items, use [`createReorder`](#createreorder), which is built on
+it.
+
+### createReorder
+
+```ts
+createReorder(ctx, options: ReorderOptions): Reorder
+```
+
+A list, a row or a grid whose items the user puts in a new order, with the
+keyboard or by dragging them: a to-do list, a playlist, a board's cards.
+While an item moves, it moves through a draft order you render; the drop
+asks for the new order once, with the change reason `drag`. After UI SDK's
+`createReorder`.
+
+| Option                    | Description                                                                                                                                 |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `item`                    | The item part.                                                                                                                              |
+| `handle?`                 | A part inside each item to drag it by, rather than the whole item. A handle drags with touch too.                                           |
+| `keys()`                  | The order now, by key.                                                                                                                      |
+| `onReorder(keys, change)` | An item dropped somewhere new: set this order. Pass `change` on to the bindable and return what `set()` returns, so a refusal puts it back. |
+| `axis?()`                 | `vertical` (default), `horizontal`, or `grid` for rows that wrap.                                                                           |
+| `group?(key)`             | The keys that move with `key`, like the selection; `key` alone by default.                                                                  |
+| `isDisabled?(key)`        | An item that can't be picked up. It still moves aside for others.                                                                           |
+| `grabKeys?()`             | The keys that pick an item up and drop it: `['Enter', ' ']` by default. Pass `['Enter']` where Space selects.                               |
+| `allowsAltArrows?()`      | Alt with an arrow, Home or End moves the focused item at once; `false`.                                                                     |
+| `label?(key)`             | The name screen readers hear for an item; its text by default.                                                                              |
+| `message?(message)`       | What screen readers hear for each step, in your language; `reorderMessage`, in English, by default. `''` says nothing.                      |
+
+It returns:
+
+| Member                      | Description                                                                                                            |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `order()`                   | The order to render: the draft while an item moves, else `keys()`.                                                     |
+| `isMoving(key)`             | The item is picked up, by itself or with its group.                                                                    |
+| `isDragging(key)`           | A pointer drags the item.                                                                                              |
+| `itemProps(key, handlers?)` | Each item's props: `data-moving`, `data-dragging` and its handlers. Pass the item's other handlers in (see below).     |
+| `handleProps(key)`          | A handle's props.                                                                                                      |
+| `grab(key)`                 | Picks an item up, as Enter does.                                                                                       |
+| `moveTo(index)`             | Moves the picked-up items to `index` among the others.                                                                 |
+| `drop(event?)`              | Drops them where they are.                                                                                             |
+| `cancel()`                  | Puts them back.                                                                                                        |
+| `move(key, index, change?)` | Moves an item at once, like a "Move to top" menu item, and returns whether it took. The reason is `action` by default. |
+
+- **Keyboard.** Enter or Space picks the focused item up. The arrows, Home
+  and End move it, Enter or Space drops it, and Escape puts it back. Tab,
+  or focus going anywhere else, puts it back too. While an item is up,
+  every other key stays with it, so your roving focus doesn't move focus
+  away; shortcuts with Ctrl, Command or Alt pass. A key pressed in a
+  control inside the item, such as a text field, is left to it.
+- **Grids.** With `axis: 'grid'`, Left and Right move an item one place and
+  Up and Down a row. Left and Right swap right to left.
+- **Pointer.** A mouse or pen press that moves 3 pixels drags the item, and
+  the click after is prevented. Touch drags only from a `handle`, which
+  gets `touch-action: none`, since a finger on an item scrolls the list. A
+  press in a text field is left to it. Escape lets go.
+- **Following the pointer.** The dragged item gets `--drag-x` and
+  `--drag-y`: how far to translate it to stay under the pointer while the
+  list reorders around it. Use them in your styles, such as
+  `[data-dragging] { translate: var(--drag-x) var(--drag-y); }`.
+- **Groups.** With `group`, the items moving with the picked-up item gather
+  into one block where it is, and move together.
+- **Focus.** A framework that moves a node to reorder it drops its focus to
+  the page. Focus goes back to the moving item after the render.
+- **Screen readers** hear each step: "Picked up Milk, position 2 of 5.",
+  "Milk, position 3 of 5.", "Dropped Milk at position 3 of 5.". Pass
+  `message` to say it in your language.
+- **Items that change** while one moves keep its place among those still
+  there. If the item itself goes, the move ends.
+- **The change** comes once, at the drop, and only when the order changed.
+  Its source says how: `keyboard`, or the pointer's type.
+
+`itemProps(key, handlers)` takes the item's other handlers (its press, its
+roving focus) and returns them merged with its own. Use what it returns in
+their place: a key the reorder takes, like the Enter that drops an item,
+doesn't reach them, and a drag ends a press without pressing, as the
+browser's own drag does.
+
+```ts
+// A sortable list whose order is a bindable in the props schema.
+setup(ctx) {
+  const { order } = ctx.props;
+  const roving = createRovingFocus(ctx, { /* … */ });
+  const reorder = createReorder(ctx, {
+    item: 'item',
+    keys: () => order.get(),
+    onReorder: (keys, change) => order.set([...keys], change),
+  });
+  return { roving, reorder };
+},
+// Render api.reorder.order() rather than the order prop. In connectItem():
+// const roving = api.roving.itemProps(key);
+// const { attrs, on } = api.reorder.itemProps(key, roving.on);
+// return { attrs: { ...roving.attrs, ...attrs, role: 'option' }, on };
+```
+
+Not built yet: scrolling a scroller near its edge while dragging, a
+floating preview, moving items between lists, and virtualized lists: a
+drag measures the items that are rendered. Keep a menu item or a
+button that calls `move()` too, for users who can't drag or don't know the
+keys.
 
 ### createLasso
 

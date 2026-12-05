@@ -108,13 +108,13 @@ const menu = usePopover({
 });
 ```
 
-| Detail       | What it tells you                                                                                                                 |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| `reason`     | What asked for the change: `press`, `input`, `option`, `navigation`, `step`, `trigger`, `escape`, `outside`, `reset`, `action`, … |
-| `source`     | Who asked: `keyboard`, `mouse`, `touch`, `pen`, `virtual` (a screen reader), `programmatic` (code) or `agent`                     |
-| `event`      | The DOM event behind it, when there is one                                                                                        |
-| `cancel()`   | Vetoes the change                                                                                                                 |
-| `isCanceled` | Whether it was cancelled                                                                                                          |
+| Detail       | What it tells you                                                                                                                         |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `reason`     | What asked for the change: `press`, `input`, `option`, `navigation`, `step`, `trigger`, `escape`, `outside`, `reset`, `drag`, `action`, … |
+| `source`     | Who asked: `keyboard`, `mouse`, `touch`, `pen`, `virtual` (a screen reader), `programmatic` (code) or `agent`                             |
+| `event`      | The DOM event behind it, when there is one                                                                                                |
+| `cancel()`   | Vetoes the change                                                                                                                         |
+| `isCanceled` | Whether it was cancelled                                                                                                                  |
 
 - **Cancelling an uncontrolled change** puts the value back before anything
   renders: no state attribute changes, and an element the browser had

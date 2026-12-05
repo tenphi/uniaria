@@ -76,6 +76,7 @@ their `dismiss` events already report.
 | `browser`    | The browser closed it (a light-dismiss UniAria didn't start).             |
 | `typing`     | Typing in a combobox or autocomplete opened its list.                     |
 | `reset`      | A form reset.                                                             |
+| `drag`       | An item dragged, or picked up and moved with the keyboard, and dropped.   |
 | `action`     | A public action: `open()`, `close()`, `setValue()`.                       |
 
 Each component's page lists the reasons its callbacks report.

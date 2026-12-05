@@ -92,8 +92,14 @@ export interface DragDetail {
 }
 
 export interface DragOptions {
-  /** The part that is dragged: a handle, a thumb, an item. */
-  readonly part: string;
+  /** The part that is dragged: a handle, a thumb. */
+  readonly part?: string;
+  /**
+   * The element that is dragged, in place of `part`, for one that changes,
+   * like the item a press landed on. It gets no `touch-action`: set it on
+   * the items.
+   */
+  element?(): HTMLElement | null;
   isDisabled?(): boolean;
   /** CSS pixels the pointer moves, along either axis, before the drag starts; 0. */
   readonly threshold?: number;
@@ -160,6 +166,12 @@ export function createDrag(
 
   const isDisabled = () => options.isDisabled?.() ?? false;
   const pointerTypes = () => options.pointerTypes ?? ALL_POINTERS;
+  const dragged = () =>
+    options.element
+      ? options.element()
+      : options.part === undefined
+        ? null
+        : partElement(ctx, options.part);
 
   const detail = (
     type: DragDetail['type'],
@@ -228,7 +240,7 @@ export function createDrag(
 
   const onPointerDown = (event: PointerEvent) => {
     // Not `currentTarget`: a custom element's listeners sit on its root.
-    const element = partElement(ctx, options.part);
+    const element = dragged();
     if (!element || isDisabled() || event.button !== 0) return;
     // A second finger or pen; a mouse is always primary.
     if (!event.isPrimary && event.pointerType !== 'mouse') return;
@@ -367,7 +379,7 @@ export function createDrag(
     if (isDisabled() || running || !(options.allowsKeyboard?.() ?? true)) {
       return;
     }
-    const element = partElement(ctx, options.part);
+    const element = dragged();
     if (!element) return;
     event.preventDefault();
     const box = element.getBoundingClientRect();
@@ -411,16 +423,19 @@ export function createDrag(
   // it moved.
   ctx.effect(() => cancel);
 
-  partEffect(ctx, options.part, (element) => {
-    if (!pointerTypes().includes('touch')) return;
-    const hasOwnTouchAction = element.style.touchAction !== '';
-    if (!hasOwnTouchAction) element.style.touchAction = TOUCH_ACTION;
-    return () => {
-      if (!hasOwnTouchAction && element.style.touchAction === TOUCH_ACTION) {
-        element.style.removeProperty('touch-action');
-      }
-    };
-  });
+  const { part } = options;
+  if (part !== undefined) {
+    partEffect(ctx, part, (element) => {
+      if (!pointerTypes().includes('touch')) return;
+      const hasOwnTouchAction = element.style.touchAction !== '';
+      if (!hasOwnTouchAction) element.style.touchAction = TOUCH_ACTION;
+      return () => {
+        if (!hasOwnTouchAction && element.style.touchAction === TOUCH_ACTION) {
+          element.style.removeProperty('touch-action');
+        }
+      };
+    });
+  }
 
   return {
     isDragging: () => isDragging.get(),
