@@ -784,6 +784,10 @@ The rest comes from the same building blocks:
   [Arrow keys](../api/collections.md#arrow-keys).
 - **Disabled items that keep focus**, as in a toolbar or a menu:
   `isFocusableWhenDisabled: () => true`, with `aria-disabled` on the item.
+- **A list, a tree or a menu**: `allowsTypeahead: () => true`, so typing
+  moves to the item whose text starts with it, and `api.roving.rootProps()`
+  merged into the root's part props, so a list that scrolls isn't a Tab stop
+  of its own and an empty one still is.
 - **A grid or any other layout**: `move(key, event)` returns the item a key
   moves focus to, in place of the arrows, Home and End. `gridMove()` moves
   by row and column, and `spatialMove()` to the nearest item on screen. See

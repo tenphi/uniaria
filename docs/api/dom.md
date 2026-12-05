@@ -525,18 +525,25 @@ parts: spread `itemProps(key)` into `connectItem()`.
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `collection()`              | The items. Disabled ones are skipped, unless `isFocusableWhenDisabled()`.                                                                                                                                                        |
 | `element(key)`              | An item's element: `ctx.itemElement('item', key)`.                                                                                                                                                                               |
-| `root()`                    | The element whose reading direction the arrows follow; right to left, Left and Right swap.                                                                                                                                       |
+| `root()`                    | The composite's element: the arrows follow its reading direction (right to left, Left and Right swap), typeahead its language, and recovery focuses it when no item is left.                                                     |
 | `axis()`                    | `horizontal` (default), `vertical` or `both`.                                                                                                                                                                                    |
 | `isWrapping()`              | Moving past an end wraps to the other.                                                                                                                                                                                           |
 | `initialKey()`              | Where Tab enters before any item had focus, such as a tab list's selected tab; else the first enabled item.                                                                                                                      |
 | `isFocusableWhenDisabled()` | Disabled items stay in the arrow order and can take focus, as the APG suggests for a toolbar or a menu. An enabled item still takes the tab stop first.                                                                          |
 | `move(key, event)`          | Replaces the arrows, Home and End: the item a key moves focus to, such as the row below in a grid. `null` leaves the key alone. Keys with Alt never reach it. A key the collection lacks yet waits for it to render (see below). |
-| `onMove(key, event)`        | After a key moved focus: a tab list selects the tab there.                                                                                                                                                                       |
+| `allowsTypeahead()`         | Typing moves focus to the next item whose text starts with what was typed, as in a list, a tree or a menu. Off by default: a toolbar has none.                                                                                   |
+| `onMove(key, event)`        | After a key, typeahead included, moved focus: a tab list selects the tab there.                                                                                                                                                  |
 | `fallback(lost)`            | Where focus goes when the focused item leaves, instead of the next or the previous item (see [createFocusRecovery](#createfocusrecovery)); `null` lets it fall, `undefined` keeps the rule.                                      |
 
-It returns `tabStop()`, `focusedKey()`, `focus(key)`, and `itemProps(key)`:
-the item's `tabindex` and its `focusin`, `focusout` and `keydown`
-handlers. A new tab stop rewrites only the two items it changes. When the
+It returns `tabStop()`, `focusedKey()`, `focus(key)`, `itemProps(key)`
+(the item's `tabindex` and its `focusin`, `focusout` and `keydown`
+handlers), `rootProps()` and `isSearching(timeStamp)`. Spread `rootProps()`
+into the root's part props: it gives the root `tabindex="-1"`, so Firefox
+doesn't make a list that scrolls a Tab stop of its own, and `"0"` while no
+item can take focus, so an empty list can still be reached; focus landing
+on the root itself moves on to the tab stop. `isSearching(timeStamp)` says
+whether a typeahead query is in progress, so Space types a space: an item's
+own Space handler that runs first leaves the key alone. A new tab stop rewrites only the two items it changes. When the
 focused item is removed or disabled, focus moves to the next item that can
 take it, else the previous one, instead of falling to the page. When the
 item focused last goes while focus is elsewhere, the tab stop moves to its
