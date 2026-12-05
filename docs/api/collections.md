@@ -565,13 +565,15 @@ matchSegments(text, query, collator, options?): readonly MatchSegment[]
 - **`startsWith()` and `endsWith()`** compare only the slice at the start
   or the end, by the same rules (React Aria's `useFilter`).
 - **`matchRanges()`** returns where the query matches: `{ start, end }`
-  pairs, `end` excluded, in order and never overlapping. An empty query
-  matches nothing.
+  pairs, `end` excluded, in order and never overlapping. The query is
+  trimmed first, as Autocomplete filters with it, so the match of `'red '`
+  is `Red`. An empty query matches nothing.
 - **`matchSegments()`** cuts the text at those matches, ready to render:
   `{ text, isMatch }` pieces that join back into the whole text. With no
   match it returns one piece, the whole text.
 - **`{ mode: 'startsWith' }`** finds only a match at the start, as
   typeahead does; the default, `contains`, finds every match.
+  `{ shouldMatchFirstOnly: true }` finds only the first one.
 - **`canonicalLocale(tag)`** turns a BCP 47 tag into the form `Intl` takes,
   or `undefined` for an empty or invalid one. A POSIX locale (`en_US`,
   `de_DE.UTF-8`) gives its language and region.
