@@ -713,19 +713,19 @@ describes. The items are data (a
 [list collection](./collections.md#list-collections)), rendered as item
 parts: spread `itemProps(key)` into `connectItem()`.
 
-| Option                      | Description                                                                                                                                                                                                                      |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `collection()`              | The items. Disabled ones are skipped, unless `isFocusableWhenDisabled()`.                                                                                                                                                        |
-| `element(key)`              | An item's element: `ctx.itemElement('item', key)`.                                                                                                                                                                               |
-| `root()`                    | The composite's element: the arrows follow its reading direction (right to left, Left and Right swap), typeahead its language, and recovery focuses it when no item is left.                                                     |
-| `axis()`                    | `horizontal` (default), `vertical` or `both`.                                                                                                                                                                                    |
-| `isWrapping()`              | Moving past an end wraps to the other.                                                                                                                                                                                           |
-| `initialKey()`              | Where Tab enters before any item had focus, such as a tab list's selected tab; else the first enabled item.                                                                                                                      |
-| `isFocusableWhenDisabled()` | Disabled items stay in the arrow order and can take focus, as the APG suggests for a toolbar or a menu. An enabled item still takes the tab stop first.                                                                          |
-| `move(key, event)`          | Replaces the arrows, Home and End: the item a key moves focus to, such as the row below in a grid. `null` leaves the key alone. Keys with Alt never reach it. A key the collection lacks yet waits for it to render (see below). |
-| `allowsTypeahead()`         | Typing moves focus to the next item whose text starts with what was typed, as in a list, a tree or a menu. Off by default: a toolbar has none.                                                                                   |
-| `onMove(key, event)`        | After a key, typeahead included, moved focus: a tab list selects the tab there.                                                                                                                                                  |
-| `fallback(lost)`            | Where focus goes when the focused item leaves, instead of the next or the previous item (see [createFocusRecovery](#createfocusrecovery)); `null` lets it fall, `undefined` keeps the rule.                                      |
+| Option                       | Description                                                                                                                                                                                                                                            |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `collection()`               | The items. Disabled ones are skipped, unless `isFocusableWhenDisabled()`.                                                                                                                                                                              |
+| `element(key)`               | An item's element: `ctx.itemElement('item', key)`.                                                                                                                                                                                                     |
+| `root()`                     | The composite's element: the arrows follow its reading direction (right to left, Left and Right swap), typeahead its language, and recovery focuses it when no item is left.                                                                           |
+| `axis()`                     | `horizontal` (default), `vertical` or `both`.                                                                                                                                                                                                          |
+| `isWrapping()`               | Moving past an end wraps to the other.                                                                                                                                                                                                                 |
+| `initialKey()`               | Where Tab enters before any item had focus, such as a tab list's selected tab; else the first enabled item.                                                                                                                                            |
+| `isFocusableWhenDisabled()`  | Disabled items stay in the arrow order and can take focus, as the APG suggests for a toolbar or a menu. An enabled item still takes the tab stop first.                                                                                                |
+| `move(key, event)`           | Replaces the arrows, Home and End: the item a key moves focus to, such as the row below in a grid. `null` leaves the key alone. Keys whose modifiers the page keeps never reach it. A key the collection lacks yet waits for it to render (see below). |
+| `allowsTypeahead()`          | Typing moves focus to the next item whose text starts with what was typed, as in a list, a tree or a menu. Off by default: a toolbar has none.                                                                                                         |
+| `onMove(key, event, intent)` | After a key, typeahead included, moved focus: a tab list selects the tab there. `intent` is what the modifiers ask (see below).                                                                                                                        |
+| `fallback(lost)`             | Where focus goes when the focused item leaves, instead of the next or the previous item (see [createFocusRecovery](#createfocusrecovery)); `null` lets it fall, `undefined` keeps the rule.                                                            |
 
 It returns `tabStop()`, `focusedKey()`, `focus(key)`, `itemProps(key)`
 (the item's `tabindex` and its `focusin`, `focusout` and `keydown`
@@ -742,10 +742,33 @@ item focused last goes while focus is elsewhere, the tab stop moves to its
 neighbour the same way, rather than back to the first item. Focus moves
 without the browser's own scroll, which centers the item in Chromium, then
 scrolls the item just into view. A key an IME composition owns moves
-nothing. With `isFocusableWhenDisabled`, give disabled items `aria-disabled` rather than
+nothing, and neither does a key typed in a text field, in an item or as
+one: it moves the field's caret, selects its text or types. With `isFocusableWhenDisabled`, give disabled items `aria-disabled` rather than
 the `disabled` attribute, which takes them out of focus. See
 [Custom components](../guide/custom-components.md#a-composite-of-items) for a
 toolbar built on it.
+
+#### Modifiers
+
+Shift and Ctrl (Alt on Apple devices) with an arrow, Home or End move focus
+as the plain key does, as in React Aria's collections. `onMove` gets what
+they ask, so a list that selects can follow along:
+
+```ts
+onMove: (key, event, { isExtending, isFocusOnly }) => {
+  if (isExtending) extendSelectionTo(key, event);
+  else if (!isFocusOnly) selectOnly(key, event);
+  // Ctrl alone (Alt on a Mac): focus moved, the selection stays.
+},
+```
+
+Typing reports neither, even with Shift for a capital letter. Combinations
+the page keeps move nothing: Alt off Apple devices, where Alt with Left is
+Back, Command with an arrow on a Mac, and Ctrl with an arrow there.
+`navigationIntentOf(event)` reads the same from any key event, the device
+from its window ([`navigationIntent`](./collections.md#modifiers) is the
+DOM-free rule). A `move` built on `gridMove` or `treeKeyAction` passes
+`isApple: isApple(window)`, so Alt moves focus alone on a Mac there too.
 
 #### Items that render later
 
@@ -780,7 +803,12 @@ moves to the nearest item on screen:
 
 ```ts
 import { gridMove } from '@uniaria/core/collections';
-import { createRovingFocus, isRtl, spatialMove } from '@uniaria/core/dom';
+import {
+  createRovingFocus,
+  isApple,
+  isRtl,
+  spatialMove,
+} from '@uniaria/core/dom';
 
 // A grid of 7 columns, such as a month's days.
 const roving = createRovingFocus(ctx, {
@@ -799,6 +827,7 @@ const roving = createRovingFocus(ctx, {
       {
         isRtl: isRtl(ctx.element('root') as Element | null),
         shouldWrapRows: true,
+        isApple: isApple(event.view ?? window),
       },
     ),
 });
@@ -818,7 +847,9 @@ const cards = createRovingFocus(ctx, {
 `getBoundingClientRect()` (or your `rect(element, key)`) and sends an arrow to
 the nearest one that way. Its arrows are physical, so Left goes left in
 either reading direction; Home and End go to the first and last key. Both
-keep an arrow at an edge from scrolling the page. A grid needs
+keep an arrow at an edge from scrolling the page, and both move with Shift
+and Ctrl (Alt on Apple devices) as with the plain key (see
+[Modifiers](#modifiers)). A grid needs
 `role="grid"` on its root, `role="row"` on each row and `role="gridcell"` on
 each cell; cards that aren't a table can stay a list.
 

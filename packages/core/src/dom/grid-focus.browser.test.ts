@@ -237,6 +237,13 @@ describe('spatial focus with spatialMove', () => {
     expect(isPrevented()).toBe(true);
   });
 
+  it('moves with Shift as with the plain arrow', async () => {
+    const { buttons, focused } = render('spatial', SWATCHES, BOXES);
+    buttons.get('c')!.focus();
+    await userEvent.keyboard('{Shift>}{ArrowDown}{/Shift}');
+    expect(focused()).toBe('e');
+  });
+
   it('keeps arrows physical right to left', async () => {
     const { buttons, focused } = render('spatial', SWATCHES, BOXES, 'rtl');
     buttons.get('a')!.focus();

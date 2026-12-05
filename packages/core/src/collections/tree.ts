@@ -36,6 +36,7 @@
  */
 
 import type { GridKeyInput } from './grid';
+import { navigationIntent } from './navigation';
 import { createListCollection } from './list';
 import type { ListCollection } from './list';
 
@@ -214,6 +215,11 @@ export interface TreeKeyOptions {
    * of the same name, and `*` opens disabled branches too.
    */
   readonly isFocusableWhenDisabled?: boolean;
+  /**
+   * An Apple device: Alt moves focus alone there, and Ctrl and Meta with an
+   * arrow are the system's (`navigationIntent`).
+   */
+  readonly isApple?: boolean;
 }
 
 /**
@@ -227,8 +233,12 @@ export interface TreeKeyOptions {
  * Disabled rows are skipped, and `*` leaves disabled branches closed, unless
  * `isFocusableWhenDisabled` is set. `null` means the key is the tree's but has
  * nothing to do (Up on the first row, Right on a leaf), `undefined` that it
- * isn't the tree's: Enter, Space, letters, keys with Ctrl, Meta or Alt, and
- * arrows with Shift, which a definition may use to extend a selection.
+ * isn't the tree's: Enter, Space, letters, and modifiers
+ * `navigationIntent` leaves to the page.
+ *
+ * Shift and Ctrl (Alt on Apple devices) act as the plain key does, as in
+ * React Aria, so a tree that selects can extend its selection or move focus
+ * alone: read which with `navigationIntent(input)`.
  */
 export function treeKeyAction<Item>(
   tree: TreeCollection<Item>,
@@ -236,7 +246,12 @@ export function treeKeyAction<Item>(
   input: TreeKeyInput,
   options: TreeKeyOptions,
 ): TreeKeyAction | null | undefined {
-  if (input.ctrlKey || input.metaKey || input.altKey) return undefined;
+  const isStar = input.key === '*';
+  // Shift types the asterisk on most layouts, so only it may come with `*`.
+  const isLeftAlone = isStar
+    ? input.ctrlKey || input.metaKey || input.altKey
+    : !navigationIntent(input, { isApple: options.isApple });
+  if (isLeftAlone) return undefined;
   const { rows } = options;
   const isFocusableWhenDisabled = options.isFocusableWhenDisabled ?? false;
   const canFocus = (key: string) =>
@@ -257,8 +272,7 @@ export function treeKeyAction<Item>(
   const focus = (key: string | null): TreeKeyAction | null =>
     key === null || key === from ? null : { type: 'focus', key };
   const node = tree.get(from);
-  if (input.key === '*') {
-    // Shift types the asterisk on most layouts.
+  if (isStar) {
     const siblings = node?.parent
       ? tree.get(node.parent)!.children
       : tree.roots;
@@ -272,7 +286,6 @@ export function treeKeyAction<Item>(
     });
     return closed.length > 0 ? { type: 'expand', keys: closed } : null;
   }
-  if (input.shiftKey) return undefined;
   const isRtl = options.isRtl ?? false;
   const key =
     input.key === 'ArrowRight' && isRtl

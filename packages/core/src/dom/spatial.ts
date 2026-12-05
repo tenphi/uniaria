@@ -11,11 +11,14 @@
  * - Home and End go to the first and last key.
  * - An arrow with nothing that way stays on its item, so it doesn't scroll
  *   the page.
- * - Keys with a modifier are left alone, for the component's own shortcuts.
+ * - Shift and Ctrl (Alt on Apple devices) move as the plain key does, as
+ *   roving focus's arrows do, so a board that selects can extend its
+ *   selection (`navigationIntentOf`). Other modifiers are left alone.
  */
 
 import { arrowSpatialDirection, nearestInDirection } from '../collections';
 import type { SpatialRect } from '../collections';
+import { navigationIntentOf } from './events';
 
 export interface SpatialMoveOptions {
   /** The keys focus can move to, in document order. */
@@ -33,9 +36,7 @@ export function spatialMove(
   const rectOf = (element: Element, key: string) =>
     options.rect?.(element, key) ?? element.getBoundingClientRect();
   return (key, event) => {
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
-      return undefined;
-    }
+    if (!navigationIntentOf(event)) return undefined;
     const keys = options.keys();
     if (event.key === 'Home') return keys[0] ?? key;
     if (event.key === 'End') return keys[keys.length - 1] ?? key;

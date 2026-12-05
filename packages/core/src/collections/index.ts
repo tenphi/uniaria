@@ -12,8 +12,14 @@ export type {
   TypeaheadInput,
   TypeaheadResult,
 } from './typeahead';
-export { arrowDirection } from './navigation';
-export type { ArrowAxis, ArrowOptions } from './navigation';
+export { arrowDirection, navigationIntent } from './navigation';
+export type {
+  ArrowAxis,
+  ArrowOptions,
+  NavigationIntent,
+  NavigationIntentOptions,
+  NavigationKeyInput,
+} from './navigation';
 export { gridMove } from './grid';
 export {
   cellRange,
