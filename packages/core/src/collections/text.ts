@@ -134,12 +134,19 @@ export interface MatchRange {
 export interface MatchOptions {
   /** `contains` (default) finds every match; `startsWith` only one at the start. */
   readonly mode?: 'contains' | 'startsWith';
+  /**
+   * Find only the first match, as UI SDK highlights one; every match by
+   * default, as Cube UI Kit highlights them.
+   */
+  readonly shouldMatchFirstOnly?: boolean;
 }
 
 /**
  * Where `query` matches in `text`, as `collator` compares: every match that
  * doesn't overlap an earlier one, in order. Indexes are into
- * `text.normalize('NFC')`. An empty query matches nothing.
+ * `text.normalize('NFC')`. The query is trimmed first, as Autocomplete
+ * filters with it trimmed (and UI SDK and Cube UI Kit highlight), so a
+ * space typed after a word keeps its match. An empty query matches nothing.
  */
 export function matchRanges(
   text: string,
@@ -148,7 +155,7 @@ export function matchRanges(
   options: MatchOptions = {},
 ): readonly MatchRange[] {
   const source = text.normalize('NFC');
-  const sought = query.normalize('NFC');
+  const sought = query.trim().normalize('NFC');
   const length = sought.length;
   if (length === 0) return [];
   const isMatch = (at: number) =>
@@ -163,6 +170,7 @@ export function matchRanges(
     if (isMatch(at)) {
       const end = afterMarks(source, at + length);
       ranges.push({ start: at, end });
+      if (options.shouldMatchFirstOnly) break;
       at = end;
     } else {
       at++;

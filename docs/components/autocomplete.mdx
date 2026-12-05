@@ -228,9 +228,11 @@ On the element, the `filter` attribute takes a built-in filter's name
 Put each option's text in an `optionText` part. It gets `data-matched` while
 the filter is on and the text itself matched, not only a keyword. To mark the
 matched letters, cut the text with `matchSegments()` from
-`@uniaria/core/collections`, with the trimmed `inputValue` and a collator for
-the field's language. Read the text in a component of its own: only the
-option texts render again as the user types, not the list:
+`@uniaria/core/collections`, with the `inputValue` and a collator for the
+field's language. It trims the query, as the filter does; trimming in the
+selector too saves a render when only a space is typed. Read the text in a
+component of its own: only the option texts render again as the user types,
+not the list:
 
 ```tsx
 import { matchSegments, searchCollator } from '@uniaria/core/collections';

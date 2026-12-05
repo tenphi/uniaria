@@ -106,6 +106,31 @@ describe('matchRanges', () => {
     );
   });
 
+  it('trims the query, as Autocomplete filters with it', () => {
+    expect(matchRanges('Red apple', ' apple ', collator)).toEqual([
+      { start: 4, end: 9 },
+    ]);
+    expect(matchRanges('Red apple', 'red ', collator)).toEqual([
+      { start: 0, end: 3 },
+    ]);
+    expect(matchRanges('Apple', '   ', collator)).toEqual([]);
+    expect(matchSegments('Red apple', 'red ', collator)).toEqual([
+      { text: 'Red', isMatch: true },
+      { text: ' apple', isMatch: false },
+    ]);
+  });
+
+  it('finds only the first match when asked', () => {
+    const options = { shouldMatchFirstOnly: true };
+    expect(matchRanges('Ab ab AB', 'ab', collator, options)).toEqual([
+      { start: 0, end: 2 },
+    ]);
+    expect(matchSegments('aXa', 'a', collator, options)).toEqual([
+      { text: 'a', isMatch: true },
+      { text: 'Xa', isMatch: false },
+    ]);
+  });
+
   it('matches nothing for an empty query, or one longer than the text', () => {
     expect(matchRanges('Apple', '', collator)).toEqual([]);
     expect(matchRanges('Ap', 'Apple', collator)).toEqual([]);
