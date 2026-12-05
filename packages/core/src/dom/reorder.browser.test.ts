@@ -144,7 +144,23 @@ function mount({
     instance.setProps({ revision: ++revision });
     instance.sync();
   };
-  return { instance, root, items, changes, messages, presses, shown, rerender };
+  const restart = () => {
+    binder.stop();
+    instance.stop();
+    instance.start();
+    binder.start();
+  };
+  return {
+    instance,
+    root,
+    items,
+    changes,
+    messages,
+    presses,
+    shown,
+    rerender,
+    restart,
+  };
 }
 
 function key(target: Element, name: string, init: KeyboardEventInit = {}) {
@@ -188,6 +204,18 @@ const centerOf = (element: Element) => {
 };
 
 describe('createReorder with the keyboard', () => {
+  it('leaves no picked-up item behind when the instance stops mid-move', () => {
+    const { items, changes, restart } = mount();
+    const b = items.get('b')!;
+    b.focus();
+    key(b, 'Enter');
+    expect(b.hasAttribute('data-moving')).toBe(true);
+    // Stopped and started again, as Vue's <KeepAlive> does.
+    restart();
+    expect(b.hasAttribute('data-moving')).toBe(false);
+    expect(changes).toEqual([]);
+  });
+
   it('picks an item up, moves it with the arrows and drops it', async () => {
     const { instance, items, changes, messages, shown } = mount();
     const b = items.get('b')!;
