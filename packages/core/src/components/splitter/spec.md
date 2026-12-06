@@ -1,6 +1,6 @@
 # Splitter spec
 
-Status: draft
+Status: approved by @tenphi on 2026-12-06
 
 ## Summary
 
@@ -94,7 +94,7 @@ interface Panel {
   maxSize?: Size; // 100
   isCollapsible?: boolean; // false
   collapsedSize?: Size; // 0
-  shouldKeepSizeOnResize?: boolean; // Open questions 2
+  shouldKeepSizeOnResize?: boolean; // Resolved questions 2
 }
 ```
 
@@ -116,8 +116,8 @@ is what a consumer that saves the layout listens to.
 The change details' reasons (change details spec): `drag` for a handle
 drag, `step` for an arrow, Home or End, `collapse` for Enter or a
 double-click that collapses or expands a panel, `reset` for a double-click
-that puts back a panel's default size (Open questions 3), `resize` for the
-space changing (the root resized, or panels came or went), and `action`. A
+that puts back a panel's default size (Resolved questions 3), `resize` for
+the space changing (the root resized, or panels came or went), and `action`. A
 canceled drag (Escape) reports the layout it started from, with `drag`.
 
 ## Public state
@@ -191,7 +191,7 @@ the splitter and over iframes:
   once it comes back past half the way (UI SDK). A panel that can't
   collapse stops at its minimum, and the handle stays put until the pointer
   comes back to it.
-- **A double-click** on a handle: Open questions 3.
+- **A double-click** on a handle: Resolved questions 3.
 - Only the main button of a mouse, or one touch or pen, starts a drag.
 - The handles get `touch-action: none` inline, so a touch drags instead of
   scrolling.
@@ -327,42 +327,42 @@ and `expand` (a panel's key). Each commits once, with `action`.
 
 ## Mapping from Cube UI Kit
 
-| UI Kit `LayoutPanel`                                      | UniAria                                                                                           |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| A panel beside the Layout's content, `isResizable`        | A splitter with the panel and the content as its two panels                                       |
-| `size`, `onSizeChange` in pixels                          | `layout` in percent, `layoutCommit`; `shouldKeepSizeOnResize` keeps its pixels (Open questions 2) |
-| `defaultSize` (280), `minSize` (200), `maxSize`           | The panel's `defaultSize: '280px'`, `minSize`, `maxSize`                                          |
-| `isCollapsible`: a drag within 24px of the edge closes it | `isCollapsible`: a drag past half the way below the minimum collapses it                          |
-| A click on the handle collapses; a double-click resets    | Open questions 3                                                                                  |
-| Arrows: 10px, 50px with Shift; Home and End               | `step`, `pageStep` in percent; Home and End                                                       |
-| The handle's hint tooltip ("Drag to resize", …)           | The consumer's Tooltip on the handle                                                              |
-| Closing through `onOpenChange(false)`                     | `collapse()`, `collapsedKeys`; the consumer can also stop rendering the panel                     |
-| `ResizablePanel` (a panel with a handle, no keyboard)     | A splitter with two panels; its handle is a focusable separator                                   |
+| UI Kit `LayoutPanel`                                      | UniAria                                                                                               |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| A panel beside the Layout's content, `isResizable`        | A splitter with the panel and the content as its two panels                                           |
+| `size`, `onSizeChange` in pixels                          | `layout` in percent, `layoutCommit`; `shouldKeepSizeOnResize` keeps its pixels (Resolved questions 2) |
+| `defaultSize` (280), `minSize` (200), `maxSize`           | The panel's `defaultSize: '280px'`, `minSize`, `maxSize`                                              |
+| `isCollapsible`: a drag within 24px of the edge closes it | `isCollapsible`: a drag past half the way below the minimum collapses it                              |
+| A click on the handle collapses; a double-click resets    | Resolved questions 3                                                                                  |
+| Arrows: 10px, 50px with Shift; Home and End               | `step`, `pageStep` in percent; Home and End                                                           |
+| The handle's hint tooltip ("Drag to resize", …)           | The consumer's Tooltip on the handle                                                                  |
+| Closing through `onOpenChange(false)`                     | `collapse()`, `collapsedKeys`; the consumer can also stop rendering the panel                         |
+| `ResizablePanel` (a panel with a handle, no keyboard)     | A splitter with two panels; its handle is a focusable separator                                       |
 
 ## Differences from UI SDK, Cube UI Kit and the APG
 
 React Aria has no splitter.
 
-| Where               | UI SDK                                  | Cube UI Kit                                   | APG                   | UniAria                                            | Why                                                                                  |
-| ------------------- | --------------------------------------- | --------------------------------------------- | --------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Panels              | Any number                              | One panel and the content                     | Two panes             | Any number (Open questions 1)                      | An editor with a tree, a file and a preview                                          |
-| The layout's shape  | A list, in panel order                  | One size                                      | —                     | A record by key                                    | A saved layout survives a panel that comes or goes; a key reads better than an index |
-| Units               | Percent; pixel bounds                   | Pixels                                        | —                     | Percent; pixel bounds; a panel can keep its pixels | A sidebar keeps its width when the window resizes, as UI Kit's (Open questions 2)    |
-| Enter               | Collapses or restores                   | —                                             | Collapses or restores | As the APG                                         |                                                                                      |
-| Click, double-click | Double-click toggles collapse           | Click collapses, double-click resets the size | —                     | Open questions 3                                   |                                                                                      |
-| Arrows              | Along the axis; Shift for a large step  | Along the axis; Shift for a large step        | Along the axis        | As UI SDK                                          |                                                                                      |
-| Hit area            | A press near the handle drags it        | The handle's box                              | —                     | The handle's box                                   | The consumer's CSS sizes it; no document listener                                    |
-| Cursor              | Written on the whole page during a drag | The handle's                                  | —                     | The consumer's                                     | A look                                                                               |
-| Saving              | `autoSaveId`, `storage`                 | —                                             | —                     | `layoutCommit` and `defaultLayout`                 | Where to save is the app's choice                                                    |
-| A collapsed panel   | `inert` at size 0                       | Unmounted, or hidden with `hideOnClose`       | —                     | `inert` at size 0                                  | Its content keeps its state                                                          |
-| Server HTML         | No `tabindex` or values                 | —                                             | —                     | Values when the sizes are in percent               | A focusable separator needs a value, and percent sizes are known on the server       |
+| Where               | UI SDK                                  | Cube UI Kit                                   | APG                   | UniAria                                            | Why                                                                                   |
+| ------------------- | --------------------------------------- | --------------------------------------------- | --------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Panels              | Any number                              | One panel and the content                     | Two panes             | Any number (Resolved questions 1)                  | An editor with a tree, a file and a preview                                           |
+| The layout's shape  | A list, in panel order                  | One size                                      | —                     | A record by key                                    | A saved layout survives a panel that comes or goes; a key reads better than an index  |
+| Units               | Percent; pixel bounds                   | Pixels                                        | —                     | Percent; pixel bounds; a panel can keep its pixels | A sidebar keeps its width when the window resizes, as UI Kit's (Resolved questions 2) |
+| Enter               | Collapses or restores                   | —                                             | Collapses or restores | As the APG                                         |                                                                                       |
+| Click, double-click | Double-click toggles collapse           | Click collapses, double-click resets the size | —                     | Resolved questions 3                               |                                                                                       |
+| Arrows              | Along the axis; Shift for a large step  | Along the axis; Shift for a large step        | Along the axis        | As UI SDK                                          |                                                                                       |
+| Hit area            | A press near the handle drags it        | The handle's box                              | —                     | The handle's box                                   | The consumer's CSS sizes it; no document listener                                     |
+| Cursor              | Written on the whole page during a drag | The handle's                                  | —                     | The consumer's                                     | A look                                                                                |
+| Saving              | `autoSaveId`, `storage`                 | —                                             | —                     | `layoutCommit` and `defaultLayout`                 | Where to save is the app's choice                                                     |
+| A collapsed panel   | `inert` at size 0                       | Unmounted, or hidden with `hideOnClose`       | —                     | `inert` at size 0                                  | Its content keeps its state                                                           |
+| Server HTML         | No `tabindex` or values                 | —                                             | —                     | Values when the sizes are in percent               | A focusable separator needs a value, and percent sizes are known on the server        |
 
 ## Deviations from the WAI-ARIA pattern
 
 - **More than two panels.** Each handle is the APG's separator for the
   panel before it, with that panel as its primary pane.
 - **Shift with an arrow takes a page step,** as UI SDK and UI Kit do.
-- **A double-click** (Open questions 3). The APG has no pointer gestures.
+- **A double-click** (Resolved questions 3). The APG has no pointer gestures.
 
 ## Changes outside this spec
 
@@ -374,29 +374,31 @@ React Aria has no splitter.
 - **`dom/`:** none expected. `createDrag` captures the pointer, ends on
   Escape and a disabled part, and prevents the click after a drag.
 
-## Open questions
+## Resolved questions
+
+Decided by @tenphi on 2026-12-06, each as recommended.
 
 1. **Shape.** (a) A group of any number of panels, with a handle between
    each pair, as UI SDK. (b) One separator between two panes, as the APG
-   and UI Kit: typed parts (`start`, `handle`, `end`), no keys. **Recommended:
-   (a)**: two panels is its simplest case, and a third panel needs no other
+   and UI Kit: typed parts (`start`, `handle`, `end`), no keys. Decided:
+   (a): two panels is its simplest case, and a third panel needs no other
    component.
 2. **Units.** (a) Percent, with sizes and bounds also in `px` and `rem`, as
    UI SDK: a window resize keeps each panel's share, inside its pixel
    bounds. (b) Pixels, as UI Kit: the panel without a size takes the rest.
    (c) Percent, as (a), and a panel with `shouldKeepSizeOnResize` keeps its
    pixels when the space changes, the others sharing the difference.
-   **Recommended: (c)**: UI Kit's sidebars keep their width, and a layout
+   Decided: (c): UI Kit's sidebars keep their width, and a layout
    still adds up to 100 for saving.
 3. **Double-click and click on a handle.** (a) A double-click collapses or
    puts back the panel Enter would, as UI SDK; a click does nothing. (b) A
    click collapses and a double-click puts back the default size, as UI
    Kit; a click then waits for a possible second one. (c) A double-click
    collapses or puts back a collapsible panel, and puts back the default
-   size of one that can't collapse; a click does nothing. **Recommended:
-   (c)**: one gesture for both of UI Kit's needs, no wait after every click,
-   and no collapse from a stray click.
+   size of one that can't collapse; a click does nothing. Decided: (c):
+   one gesture for both of UI Kit's needs, no wait after every click, and
+   no collapse from a stray click.
 4. **Name.** (a) `splitter`, `<uni-splitter>`, after the APG's window
    splitter. (b) `resizable`, as UI SDK, which the agent bridge's kind keeps
-   either way. (c) `resizable-panels`. **Recommended: (a)**: it says what it
+   either way. (c) `resizable-panels`. Decided: (a): it says what it
    is, and `resizable` reads as a property of something else.
