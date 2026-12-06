@@ -459,9 +459,6 @@ export function createViewport(
     // No text selection and no native drag, as for a drag.
     event.preventDefault();
     const doc = node.ownerDocument;
-    if (doc.activeElement !== node && isFocusable(node)) {
-      node.focus({ preventScroll: true });
-    }
     const onMove = (move: PointerEvent) => {
       if (gesture !== current || !current.pointers.has(move.pointerId)) {
         return;
@@ -544,6 +541,11 @@ export function createViewport(
     if (!node || event.button !== 0) return;
     if (!event.isPrimary && event.pointerType !== 'mouse') return;
     if (!(options.shouldPan?.(event) ?? isEmptySpace(event))) return;
+    // A press on the background focuses the surface, as a click would; a
+    // pan from an item, with the middle button or Space, leaves focus be.
+    if (node.ownerDocument.activeElement !== node && isFocusable(node)) {
+      node.focus({ preventScroll: true });
+    }
     startPan(event, node);
   };
 
