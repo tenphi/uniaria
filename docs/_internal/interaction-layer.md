@@ -40,7 +40,7 @@ the items marked for a real device or screen reader stay open.
 | 13. Grid focus         | Built, as `move` for roving focus  | `collections/grid.ts`, `dom/spatial.ts`; their tests                            |
 | 14. Panels             | Built on presence                  | `dom/panel.ts`, `panel.browser.test.ts`                                         |
 | 15. Stick to bottom    | Built                              | `dom/stick-to-bottom.ts`, its browser tests                                     |
-| 16. Drag               | Built, with move and resize        | `dom/drag.ts`, `dom/reorder.ts`, `dom/move.ts`, `dom/resize.ts`, `collections/` |
+| 16. Drag               | Built, with move, resize and spans | `dom/drag.ts`, `dom/reorder.ts`, `dom/move.ts`, `dom/resize.ts`, `dom/spans.ts` |
 | 17. Inline edit        | Built                              | `dom/inline-edit.ts`, its browser tests                                         |
 | 18. Lasso              | Built                              | `dom/lasso.ts`, `dom/cell-range.ts`, `collections/cell-range.ts`                |
 | 19. Context menu       | Built; iOS unverified on a device  | `dom/context-menu.ts`, `dom/consumed-click.ts`, their tests                     |
@@ -323,9 +323,9 @@ where it asks rather than on whole units; the items, or a `handle`, get
 `touch-action: none`; a press in a text field, or one a control inside the
 item prevented, is left to it, as in `createReorder`; and the offset is
 CSS variables the consumer applies, not an inline `translate`, as
-`createReorder`'s `--drag-x` is. Not built from #123: `createSpans`, and
-the canvas `createViewport` and `createConnect`, which wait for a
-component that needs them.
+`createReorder`'s `--drag-x` is. Not built from #123: the canvas
+`createViewport` and `createConnect`, which wait for a component that
+needs them.
 
 Resizing boxes (issue #123) is UI SDK's `createResize` on `createDrag`: a
 press on a handle (`n` to `sw` by compass point) that moves 3 px drags its
@@ -354,6 +354,31 @@ work, as `moveTo()` does; and `resizeTo()` lands inside the limits rather
 than as given. React Aria has no box resizing (its `useMove` is
 `createDrag`); Cube UI Kit resizes one edge at a time (`ResizablePanel`,
 `ColumnResizer`, with a focusable `separator`), which Splitter covers.
+
+Spans on tracks (issue #123) are UI SDK's `createSpans` on `createDrag`
+and the span math in `collections/spans.ts` (`spanValueOnGrid`,
+`fitSpan`, `isSpanFree`, `stackSpans`): a press on a span that moves 3 px
+moves it along its track and to the nearest track across, one on an
+`edge` part resizes it, and one on an empty stretch draws a span
+(`create()`, the start floored and the end ceiled onto the grid, as in UI
+SDK); the spans live in a draft the definition renders, since a span
+changes track, and the drop asks for them once (reason `drag`); a click
+on a track makes a span `size()` long; the arrows along a track move a
+focused span a step, with Shift its end, the arrows across move it to the
+next track in `tracks()` order or document order, and Delete or Backspace
+delete it (reason `step`, and `clear` for a delete); with
+`allowsOverlap()` false, a drag stops where the span would overlap
+another. Where it differs from UI SDK: every span carries `--span-start`,
+`--span-size`, `--span-lane` and `--span-lanes`, so one CSS rule places
+spans and their lanes, rather than an inline style; edges are an item
+part, not `data-span-edge` markup, and only they get `touch-action:
+none`, so a timeline full of spans still scrolls by touch; Delete reports
+`clear` and `allowsDelete()` turns it off; a click that makes a span
+reports `press`; a track a moving span is over carries
+`data-drop-target`, as `createTransfer`'s lists do; spans that change
+mid-drag keep the dragged one where it is, or end the drag if it went;
+and keys, presses and text fields are handled as in `createMove`. React
+Aria and Cube UI Kit have no spans.
 
 The gesture math (issue #123) is UI SDK's `/gesture` as its own entry,
 `@uniaria/core/gesture`: a velocity tracker (least squares over 70 ms, 0

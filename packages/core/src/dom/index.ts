@@ -9,7 +9,7 @@
  * focusable/tabbable rules, the live announcer, outside interaction, the
  * dismissable layer stack, hiding everything outside a modal, scroll lock,
  * focus restoration, presence (enter and exit phases), drag, reordering,
- * moving and resizing,
+ * moving, resizing and spans on tracks,
  * positioning (one
  * wrapper, by script or by the consumer's CSS anchor positioning), in-view
  * and truncation checks, page-wide settings (`configure`), owner and link lookup, platform
@@ -184,6 +184,17 @@ export type {
   ResizeOptions,
   ResizeSize,
 } from './resize';
+export { createSpans, spansMessage } from './spans';
+export type {
+  SpanAction,
+  SpanChange,
+  SpanEdge,
+  Spans,
+  SpansContext,
+  SpansDraft,
+  SpansMessage,
+  SpansOptions,
+} from './spans';
 export type {
   Reorder,
   ReorderAxis,

@@ -1022,6 +1022,120 @@ setup(ctx) {
 // return api.resize.handleProps(box, handle);
 ```
 
+### createSpans
+
+```ts
+createSpans(ctx, options: SpansOptions): Spans
+```
+
+Spans on tracks the user draws, moves and resizes: events in a week
+calendar's days, bars in a Gantt chart's rows, clips on a video editor's
+layers. A span is `{ id, track, start, end }`, in the tracks' own units,
+like minutes from midnight. A drag changes a draft the definition renders
+as it goes, since a span can move to another track; the drop asks for the
+spans once. After UI SDK's `createSpans`, on the [span math](./collections.md#spans).
+
+| Option                                  | Description                                                                                                                                                                    |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `track`                                 | The track part, an item part keyed by track.                                                                                                                                   |
+| `item`                                  | The span part, an item part keyed by span id.                                                                                                                                  |
+| `edge?`                                 | A part inside a span to resize it by, keyed by `edgeKey()`.                                                                                                                    |
+| `edgeKey?(id, edge)`                    | An edge's key among the edge part's items; `` `${id}:${edge}` ``, where `edge` is `start` or `end`.                                                                            |
+| `spans()`                               | Every span now.                                                                                                                                                                |
+| `onSpansChange(spans, change, details)` | Spans changed: set these. Pass `change` on to the bindable and return what `set()` returns. `details` is `{ id, action }`: the span, and `draw`, `move`, `resize` or `delete`. |
+| `min?()`, `max?()`                      | Where tracks start and end, in their units; 0 and 100.                                                                                                                         |
+| `step?()`                               | What every start and end lands on, and how far an arrow moves; 1.                                                                                                              |
+| `minSize?()`, `maxSize?()`              | The shortest and longest a span can be; the step, and never less, and the whole track.                                                                                         |
+| `axis?()`                               | The way tracks run: `y` down, like a calendar's days, or `x` across, like a Gantt chart's rows; `y`.                                                                           |
+| `tracks?()`                             | The tracks in the order the arrows across go through; the rendered tracks in document order.                                                                                   |
+| `allowsOverlap?()`                      | Whether spans on one track may overlap; `true`.                                                                                                                                |
+| `allowsDelete?()`                       | Whether Delete and Backspace delete a span; `true`.                                                                                                                            |
+| `create?(span)`                         | Makes the span a press on an empty stretch draws: return it with a new `id` and anything else it needs, like a title, or `null` for none. Without it, nothing draws.           |
+| `size?()`                               | How long a span a click on a track makes; without it, a click makes none.                                                                                                      |
+| `isDisabled?(span)`                     | A span the user can't change. Code still can.                                                                                                                                  |
+| `label?(span)`                          | What screen readers call a span, like "Standup, Tuesday 9:00 to 9:30"; its track and range by default.                                                                         |
+| `message?(message)`                     | What screen readers hear after a change, in your language; `spansMessage`, in English, by default. `''` says nothing.                                                          |
+| `autoScroll?`                           | How a drag scrolls near a scroller's edge: [`createAutoScroll`](#createautoscroll)'s `edge`, `speed` and `inset`. `false` turns it off.                                        |
+
+It returns:
+
+| Member                         | Description                                                                                                                                                                 |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `spans()`                      | The spans to render: the draft's while a pointer drags, else the value. Render from it, so a span shows where the drag puts it.                                             |
+| `spansOn(track)`               | One track's spans, from `spans()`.                                                                                                                                          |
+| `draft()`                      | What a pointer is doing now: `{ id, action, edge?, spans }`, or `null`.                                                                                                     |
+| `action(id)`                   | What a pointer is doing to a span: `draw`, `move` or `resize`, if anything.                                                                                                 |
+| `trackProps(track, handlers?)` | A track's props: `data-drop-target` while a moving span is over it, and its handlers.                                                                                       |
+| `itemProps(id, handlers?)`     | A span's props: its placement, `data-dragging`, `data-resizing` or `data-drawing` while a pointer does that, `data-disabled`, and its handlers. Pass its other handlers in. |
+| `edgeProps(id, edge)`          | An edge's props: `data-edge`, and `data-resizing` while it drags.                                                                                                           |
+| `valueAt(track, x, y)`         | The value under a point on a track, on the grid: for a line that follows the pointer, or a "New event at 9:30" menu.                                                        |
+| `update(id, patch, change?)`   | Changes a span at once, inside the limits, and returns whether it took: a new `start` or `end` resizes it, both or a `track` moves it. The reason is `action` by default.   |
+| `remove(id, change?)`          | Deletes a span at once.                                                                                                                                                     |
+| `cancel()`                     | Ends a drag and puts the spans back.                                                                                                                                        |
+
+- **Placing spans.** Each span gets `--span-start` and `--span-size`,
+  fractions of its track, and `--span-lane` and `--span-lanes`, which put
+  spans that overlap side by side. One rule places every span in a
+  calendar's day:
+  `.event { position: absolute; top: calc(var(--span-start) * 100%); height: calc(var(--span-size) * 100%); left: calc(var(--span-lane) / var(--span-lanes) * 100%); width: calc(100% / var(--span-lanes)); }`.
+  For tracks that run across, swap the sides.
+- **Pointer.** A press on a span that moves 3 pixels moves it, along its
+  track and to the track under the pointer; one on an edge resizes it; one
+  on an empty stretch of a track draws a new span (`create()`). A click on
+  a track makes one `size()` long. A press in a text field, or one a
+  control inside the span took, is left to it. Escape puts the spans back.
+- **Keyboard.** On a focused span, the arrows along its track move it a
+  step, with Shift they move its end, and the arrows across move it to the
+  next track. Delete and Backspace delete it. The arrows across follow the
+  reading direction, and so do those along tracks that run across.
+- **Landing.** Every start and end lands on the `step()` grid, inside
+  `min()` and `max()`, and every size within `minSize()` and `maxSize()`.
+  With `allowsOverlap()` false, a drag stops where the span would overlap
+  another, and a key or a call that would does nothing.
+- **Spans that change** while one is dragged keep it where the drag put it;
+  if it goes, or would now overlap one, the drag ends.
+- **Focus.** Make spans focusable, as buttons or with `tabindex="0"`. A
+  span a key moved to another track keeps focus once your framework
+  renders it there.
+- **Screen readers.** Each change is announced with the span's `label()`:
+  "Standup, Tuesday 9:00 to 9:30.", "Added Lunch, Monday 12:00 to 13:00.",
+  "Deleted Lunch, Monday 12:00 to 13:00.".
+- **Touch.** Edges get `touch-action: none` inline unless they have an
+  inline value. Spans keep touch scrolling, so a finger can still scroll a
+  timeline full of them; drawing and moving need a mouse or a pen there.
+- **The change** comes once per drop, with the reason `drag`, per click
+  that makes a span, with `press`, per key, with `step`, and per delete,
+  with `clear`, and only when a span changed. Drawing needs a pointer, so
+  offer another way to add a span, like a button that sets the spans with
+  a new one.
+
+```ts
+// A week calendar whose events are a bindable in the props schema, in
+// minutes from midnight.
+setup(ctx) {
+  const { events } = ctx.props;
+  const spans = createSpans(ctx, {
+    track: 'day',
+    item: 'event',
+    edge: 'edge',
+    spans: () => events.get(),
+    onSpansChange: (next, change) => events.set(next, change),
+    min: () => 0,
+    max: () => 24 * 60,
+    step: () => 15,
+    create: (span) => ({ ...span, id: crypto.randomUUID(), title: 'New event' }),
+    label: (event) => `${event.title}, ${event.track}`,
+  });
+  return { spans };
+},
+// Render the events from api.spans.spansOn(day) with a selector. In
+// connectItem(): edges are keyed `${id}:${edge}`.
+// if (part === 'day') return api.spans.trackProps(key);
+// if (part === 'event') return api.spans.itemProps(key);
+// const [id, edge] = key.split(':');
+// return api.spans.edgeProps(id, edge);
+```
+
 ### createArea
 
 ```ts

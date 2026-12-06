@@ -465,6 +465,41 @@ const next = placeTreeRows(
 );
 ```
 
+## Spans
+
+```ts
+spanValueOnGrid(value: number, range, round?): number
+fitSpan(span: Span, keep: 'start' | 'end' | 'size', range: SpanRange): Span
+isSpanFree(spans: Span[], span: Span): boolean
+stackSpans(spans: Span[]): Map<string, { lane, lanes }>
+```
+
+The math for spans on tracks, apart from the DOM: events in a calendar's
+days, bars in a Gantt chart's rows. A span is `{ id, track, start, end }`
+in the tracks' own units, like minutes from midnight, and a `SpanRange` is
+`{ min, max, step, minSize?, maxSize? }`.
+[`createSpans`](./dom.md#createspans) uses them for drawing, moving and
+resizing; reach for them to lay out spans yourself.
+
+- `spanValueOnGrid(value, range, round?)` is `value` on the `step` grid,
+  counted from `min`, and inside the range. `round` picks the line:
+  `Math.floor` for the one before, `Math.ceil` for the one after.
+- `fitSpan(span, keep, range)` holds a span inside the range and its size
+  limits: `keep: 'start'` moves its end, `'end'` its start, and `'size'`
+  slides it whole, as a move does. A span is never shorter than a step.
+- `isSpanFree(spans, span)` is whether `span` overlaps no other span on its
+  track. Spans that only touch don't overlap.
+- `stackSpans(spans)` is each span's lane by id: spans that overlap, at
+  once or through others, share a lane count, and each takes the first
+  lane free at its start, so overlapping events share their day's width.
+
+```ts
+// An event's place in its day, for a server-rendered calendar.
+const lanes = stackSpans(events);
+const { lane, lanes: count } = lanes.get(event.id);
+const style = `top: ${(event.start / 1440) * 100}%; left: ${(lane / count) * 100}%; width: ${100 / count}%`;
+```
+
 ## Cell ranges
 
 ```ts
