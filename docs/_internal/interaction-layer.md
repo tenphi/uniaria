@@ -286,9 +286,31 @@ where it asks rather than on whole units; the items, or a `handle`, get
 item prevented, is left to it, as in `createReorder`; and the offset is
 CSS variables the consumer applies, not an inline `translate`, as
 `createReorder`'s `--drag-x` is. Not built from #123: `createResize`,
-`createArea`, `createSpans`, `createSwipeActions`, the gesture math, and
-the canvas `createViewport` and `createConnect`, which wait for a
-component that needs them.
+`createArea`, `createSpans`, and the canvas `createViewport` and
+`createConnect`, which wait for a component that needs them.
+
+The gesture math (issue #123) is UI SDK's `/gesture` as its own entry,
+`@uniaria/core/gesture`: a velocity tracker (least squares over 70 ms, 0
+after 40 ms at rest), `projectDistance`, `solveSpring`, `rubberBand` and
+`sectorOf`, DOM-free. A spring adds `isSettled(t)`, and invalid arguments
+throw. React Aria and Cube UI Kit have none.
+
+Swipe actions (issue #123) are UI SDK's `createSwipeActions` on
+`createDrag` and the gesture math: a press that moves 8 px across, more
+than up or down, swipes the row's `content` through `--swipe-x`; a release
+past half the actions, or a flick (0.3 px/ms), opens them; past them a row
+resists, or with `onFullSwipe` runs the action past `fullSwipe()` of its
+width (`data-full` first); one row opens at a time, and a press outside or
+a tap on the open row closes it; Left and Right open a side and move
+through its actions, the arrow toward the content and Escape close it; a
+closed side is `inert`; rows get `touch-action: pan-y`. Where it differs
+from UI SDK: Escape and a cancelled pointer put the row back as it was
+rather than settle it; `onOpenChange` reports each change with its
+details; the two sides are two item parts; and the open offset is measured
+as the row opens, so `connectItem()` reads no layout. createDrag prevents
+the press's default, so a press on a button in the content doesn't focus
+it (a press on the open actions isn't a swipe, and keeps its default).
+React Aria and Cube UI Kit have no swipe actions.
 
 Inline edit (issue #121) is UI SDK's `createInlineEdit` as an interaction:
 Enter or F2 starts with the text selected, a printable key starts over with

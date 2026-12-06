@@ -714,6 +714,120 @@ setup(ctx) {
 
 Not built yet: resizing and a floating preview.
 
+### createSwipeActions
+
+```ts
+createSwipeActions(ctx, options: SwipeActionsOptions): SwipeActions
+```
+
+Buttons behind a list's rows, as mail apps have: archive and delete in an
+inbox, clear on a notification. People swipe a row aside with a finger,
+mouse or pen to show them, or keep going to run one at once; the arrow keys
+open them from the keyboard. After UI SDK's `createSwipeActions`.
+
+Each row holds the `content` that moves, and the actions under it on one
+side or both. The `start` actions sit at the row's start (the left in
+English) and show when the row swipes toward its end; the `end` actions
+the other way.
+
+| Option                           | Description                                                                                                                   |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `row`                            | The row part: what a press swipes and the keys go to.                                                                         |
+| `content`                        | The part inside each row that moves aside.                                                                                    |
+| `startActions?`, `endActions?`   | The parts holding a row's actions at its start and its end, under the content.                                                |
+| `isDisabled?(key)`               | A row that can't be swiped or opened. One disabled during a swipe closes as the pointer lets go.                              |
+| `onFullSwipe?(key, side, event)` | Runs a side's action when a swipe goes past `fullSwipe()`, like archiving. Return `false` to refuse: the row settles instead. |
+| `fullSwipe?()`                   | How far across the row a full swipe goes, as a share of its width; 0.6.                                                       |
+| `onOpenChange?(open, change)`    | Hears the open row change, `{ key, side }` or `null`, with why: `drag`, `navigation`, `escape`, `outside`, `press`, `action`. |
+
+It returns:
+
+| Member                             | Description                                                                                                            |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `open()`                           | The open row, `{ key, side }`, or `null`.                                                                              |
+| `draft()`                          | The row a pointer swipes: `{ key, x, side, isFull }`, or `null`.                                                       |
+| `offset(key)`                      | How far a row has moved, in pixels, positive to the right.                                                             |
+| `rowProps(key, handlers?)`         | A row's handlers. Pass its other handlers in, so a key or a tap the row takes doesn't reach them.                      |
+| `contentProps(key)`                | `--swipe-x`, `data-swipe` (the side that shows), `data-swiping` while a pointer moves it, and `data-full`.             |
+| `actionsProps(key, side)`          | `data-side`, and `inert` until that side opens, so Tab and screen readers skip buttons nobody sees.                    |
+| `show(key, side, { shouldFocus })` | Opens a row's side, closing any other row. Returns `false` for a disabled row or a side without actions.               |
+| `close({ shouldFocus })`           | Closes the open row. Returns `false` when none was open. With `shouldFocus`, focus goes back to the row, as on Escape. |
+| `cancel()`                         | Ends a swipe and puts the row back.                                                                                    |
+
+- **Swiping.** A press that moves 8 pixels across, more than up or down,
+  swipes the row; one that moves up or down first stays a scroll. Rows get
+  `touch-action: pan-y` inline unless they have an inline value, so a
+  finger swipes across while the list scrolls. The click after a swipe is
+  prevented.
+- **Settling.** A release past half the actions' width leaves them open; a
+  quick flick opens or closes them whichever way it went. Past its actions
+  a row resists, or with `onFullSwipe` moves on toward a full swipe, and
+  the content gets `data-full` while letting go would run it. Escape puts
+  the row back as it was.
+- **One row at a time.** Opening a row closes the one before. A press
+  outside the open row closes it, and so does a tap on its content: that
+  tap's click reaches no handler you passed to `rowProps()`.
+- **Keyboard.** Left and Right open the actions on the side the row would
+  swipe toward and focus the first; then they move between the actions,
+  and the arrow toward the content, from the action beside it, closes
+  them. Escape closes them and puts focus back on the row. Arrows swap in
+  a right-to-left row, and a key with a modifier, or toward a side with no
+  actions, passes on: Up and Down stay yours, for roving focus.
+- **Code.** When an action removes a row, call `close()` too, so `open()`
+  doesn't name a row that's gone.
+
+```ts
+setup(ctx) {
+  const swipe = createSwipeActions(ctx, {
+    row: 'row',
+    content: 'content',
+    startActions: 'archive',
+    endActions: 'delete',
+    onFullSwipe: (key, side) => {
+      ctx.emit(side === 'start' ? 'archive' : 'remove', key);
+    },
+  });
+  return { swipe };
+},
+// In connectItem():
+// row → api.swipe.rowProps(key, roving.on)
+// content → api.swipe.contentProps(key)
+// archive → api.swipe.actionsProps(key, 'start')
+// delete → api.swipe.actionsProps(key, 'end')
+```
+
+```css
+[data-element='Row'] {
+  position: relative;
+  overflow: hidden;
+}
+[data-element='Content'] {
+  position: relative;
+  z-index: 1;
+  background: Canvas;
+  translate: var(--swipe-x, 0px);
+  transition: translate 0.2s;
+}
+[data-element='Content'][data-swiping] {
+  transition: none;
+}
+[data-element='Archive'],
+[data-element='Delete'] {
+  position: absolute;
+  inset-block: 0;
+  display: flex;
+}
+[data-element='Archive'] {
+  inset-inline-start: 0;
+}
+[data-element='Delete'] {
+  inset-inline-end: 0;
+}
+```
+
+Give every swipe another way in: the arrow keys reach the actions, and a
+menu or a button on the row can run them too.
+
 ### createLasso
 
 ```ts

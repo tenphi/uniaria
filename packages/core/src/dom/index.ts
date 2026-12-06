@@ -147,6 +147,15 @@ export type {
   ReorderMessage,
   ReorderOptions,
 } from './reorder';
+export { createSwipeActions } from './swipe-actions';
+export type {
+  SwipeActions,
+  SwipeActionsContext,
+  SwipeActionsOptions,
+  SwipeDraft,
+  SwipeOpen,
+  SwipeSide,
+} from './swipe-actions';
 export { createInlineEdit } from './inline-edit';
 export type {
   InlineEdit,
