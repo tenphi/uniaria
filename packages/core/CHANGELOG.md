@@ -1,5 +1,13 @@
 # @uniaria/core
 
+## 0.10.0
+
+### Minor Changes
+
+- [#188](https://github.com/tenphi/uniaria/pull/188) [`644f44f`](https://github.com/tenphi/uniaria/commit/644f44ff7cec8833b1bbbdac6739639a8805b241) Thanks [@tenphi](https://github.com/tenphi)! - Autocomplete's and Combobox's public state has `isFiltered`, whether the filter narrows the options now, and `query`, the trimmed text it matches, or `''` while it shows every option (after `showAll()`, with `filter: false`, or in a combo box after a choice). Highlight matched text from `query`, and the marks go away whenever the filter does.
+
+- [#190](https://github.com/tenphi/uniaria/pull/190) [`53c34c6`](https://github.com/tenphi/uniaria/commit/53c34c6b94b54f9a98573085f0dff9029b36de00) Thanks [@tenphi](https://github.com/tenphi)! - NumberInput (`@uniaria/core/number-input`, `useNumberInput` in `@uniaria/react/number-input` and `@uniaria/vue/number-input`): NumberField without Field. The box, the input and its two buttons, with every bit of NumberField's number behavior and no label, description, error or form value. Use it inside a design system's own field layout, with `labelledBy` naming the layout's label, or compose it in a definition of your own. NumberField is now Field and NumberInput, with no change to its API or behavior.
+
 ## 0.9.0
 
 ### Minor Changes
