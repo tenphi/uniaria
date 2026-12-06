@@ -640,6 +640,8 @@ Its own:
 | hasPopup                  | `boolean`                        | `false`   | no       | —             | Popup mode, for definitions: no attribute.                                                                                        |
 | isOpen                    | `boolean`                        | `false`   | yes      | `openChange`  | Popup mode, no attribute: whether the list shows. Inline mode ignores it.                                                         |
 | popupTrigger              | `'input' \| 'focus' \| 'manual'` | `'input'` | no       | —             | Popup mode, no attribute: Combobox's `popoverTrigger`, which Combobox passes on to it.                                            |
+| isLoading                 | `boolean`                        | `false`   | no       | —             | The items are loading ([Loading](#loading)). Attribute `loading`.                                                                 |
+| loadingDelay              | `number`                         | `1000`    | no       | —             | Milliseconds `isLoading` stays on before `data-loading` shows ([Loading](#loading)). Attribute `loading-delay`.                   |
 
 `hasPopup` says the list sits in a popup; it is not `aria-haspopup`, which
 a combobox carries implicitly. `popupTrigger` is Combobox's
@@ -761,6 +763,95 @@ does. Space types, and Shift+Arrows and Ctrl+A edit the text, so Listbox's
 range selection and select-all by keys don't apply. A Shift+press still
 extends a range, as in Listbox.
 
+### Loading
+
+Added on 2026-12-06 (owner, #126), after UI Kit's SearchComboBox and UI
+SDK's combobox. The consumer loads the items, filtering on the server with
+`filter: false`, through [`createAsyncOptions`](#async-options) or any data
+layer, and says so with `isLoading`:
+
+- **The list is busy at once.** The list carries `aria-busy="true"` while
+  `isLoading`, as in UI SDK, so a screen reader can wait for the update.
+- **The indicator waits.** The named parts carry `data-loading` only once
+  `isLoading` has stayed on for `loadingDelay` milliseconds (1000, UI
+  Kit's), and lose it as soon as `isLoading` ends, so a fast answer shows
+  no flicker. The spinner is the consumer's markup, shown by CSS on
+  `[data-loading]`, so nothing renders. There is no public state for it:
+  the consumer passes `isLoading` and knows it.
+- **The items stay as given.** Keeping the last results until the next
+  arrive is the data layer's; `createAsyncOptions` does it.
+- **The count waits for the answer.** While `isLoading`, no option count
+  is announced. When `isLoading` ends, the count is announced if the list
+  shows (popup mode) or focus is in Autocomplete (inline), even when it
+  didn't change, since it answers what was typed. UI SDK says results
+  again once they arrive, too.
+- **The empty part keeps its rules.** It shows while no option is there,
+  and it is the consumer's to write "Loading…" in it while `isLoading`
+  instead of "No match", as UI Kit never says "no results" while loading.
+- **Popup mode keeps the list open.** Typing while `isLoading` never closes
+  the list for having no match, and opens it on non-blank text as if
+  something matched, since the matches aren't known yet: UI Kit keeps a
+  list it showed open through a load. Nothing else changes: Escape, a
+  press outside and choosing close it as before.
+
+UI Kit's other loading polish stays out: a list that opens empty only
+after the delay (an empty part that says "Loading…" covers it), a loading
+row for the next page (`isLoadingMore`, `onLoadMore`) and the loading icon
+in the input, which is the consumer's markup.
+
+### Async options
+
+Added on 2026-12-06 (owner, #126): `createAsyncOptions(load, options)`
+from `@uniaria/core/async-options`, UI SDK's helper with its API. It
+loads options for the typed text, latest first, and is framework-free:
+
+```ts
+const fruit = createAsyncOptions(
+  async (query, { signal, page }) => {
+    const response = await fetch(`/fruit?q=${query}&page=${page}`, { signal });
+    return response.json(); // Item[] or { items, hasMore }
+  },
+  { debounce: 200, minLength: 1 },
+);
+fruit.subscribe(() => {
+  const { items, status } = fruit.getState();
+  combobox.items = items;
+  combobox.isLoading = status === 'loading';
+});
+combobox.addEventListener('inputchange', (event) =>
+  fruit.setQuery(event.detail),
+);
+```
+
+- **State** (`getState()`, `subscribe(listener)`): `query`, `items`,
+  `status` (`'idle'`, `'loading'` or `'error'`), `error` and `hasMore`.
+  A new object on every change, so `useSyncExternalStore` can read it.
+- **`setQuery(text)`** waits `debounce` milliseconds (200) after the last
+  call, then loads page 0. The status is `'loading'` from the first call,
+  so nothing says "no match" while typing pauses. Text shorter than
+  `minLength` (0) after trimming clears the items and loads nothing. The
+  same text while it is loading or waiting does nothing.
+- **Latest first.** A load that a newer one replaces is aborted through
+  the `signal` passed to `load`, and its answer, or its error, is dropped.
+  The last items stay while the next load runs.
+- **`loadMore()`** loads the next page and appends it, when the last
+  answer said `hasMore` and nothing is loading. A page that fails can be
+  asked for again.
+- **`reload()`** loads the current text again at once; **`cancel()`**
+  stops a waiting or running load and leaves the status `'idle'`.
+- **Options:** `debounce`, `query` (the first text, `''`), `immediate`
+  (load for it at once, `false`) and `minLength`.
+
+`useAsyncOptions(load, options)` in `@uniaria/react/async-options` and
+`@uniaria/vue/async-options` wraps it, as UI SDK's hooks do: it returns
+the state (React re-renders on each change, Vue returns a shallow ref)
+with `setQuery`, `reload` and `loadMore`, always calls the latest `load`,
+starts an `immediate` load only once mounted (never on the server), and
+cancels on unmount. Until that load starts, the status reads `'loading'`,
+so nothing says "no match" first. It is the one place the adapters
+subscribe a component to a store's whole state: that state is the items
+the component renders.
+
 ### Keyboard
 
 The Combobox spec's Keyboard table moves here, except the parts that are
@@ -868,6 +959,8 @@ The option count is announced politely, from `optionCountAnnouncement`:
   server-side filter (`filter: false`), Escape clearing the text,
   `showAll()`. Never on focus or on mount. A new count replaces one not yet
   read.
+- **Loading** (2026-12-06, #126): none while `isLoading`, and the count
+  once it ends ([Loading](#loading)).
 
 Development warns when the input or the list has no name. The list is
 named by the label or `labelledBy`, so an input named only by an
@@ -883,6 +976,8 @@ As Combobox's, without Popover's phases and positioning:
 - Listbox's on the options;
 - `hidden` on filtered-out options and groups;
 - `data-matched` on `optionText` whose text matched.
+- `data-loading` on the named parts once a load outlasts `loadingDelay`,
+  and `aria-busy` on the list while `isLoading` ([Loading](#loading)).
 
 `@uniaria/styles` gets an Autocomplete style built from TextField's input
 box and Listbox's list.
@@ -949,7 +1044,8 @@ The element follows `<uni-combobox>`, in inline mode:
 - **Items.** Without `items`, it reads them from the options.
 - **Attributes:** `disabled-keys`, `selection-mode`,
   `highlight-first-match`, `disabled`, `readonly`, `required`, `invalid`,
-  `focus-wrap`, `locale`, `labelled-by` and `described-by`.
+  `focus-wrap`, `locale`, `labelled-by`, `described-by`, `loading` and
+  `loading-delay`.
 - **Properties:** `items`, `filter`, `value`, `defaultValue`,
   `inputValue`, `defaultInputValue` and `optionCountAnnouncement`. Popup
   mode's props are properties too, as every prop is, and are for
