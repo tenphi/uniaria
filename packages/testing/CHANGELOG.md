@@ -1,5 +1,12 @@
 # @uniaria/testing
 
+## 0.12.0
+
+### Patch Changes
+
+- Updated dependencies [[`8796df8`](https://github.com/tenphi/uniaria/commit/8796df898ddba19b033dbd7d01d523052244abb6), [`ff53c79`](https://github.com/tenphi/uniaria/commit/ff53c791b1762ec23d3fc65d2a1edd52acb8fbea), [`079087c`](https://github.com/tenphi/uniaria/commit/079087c5c62bf98d95223138d0281e07d9befd03), [`3225147`](https://github.com/tenphi/uniaria/commit/322514792f50d34ec0934cae8e5e4e746b7cbd7a)]:
+  - @uniaria/core@0.12.0
+
 ## 0.11.0
 
 ### Patch Changes
