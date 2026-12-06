@@ -3,8 +3,12 @@ import type { ObservedChange } from '@uniaria/core/agent';
 import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import './combobox';
+import './number-field';
 import './slider';
+import './splitter';
 import './switch';
+import './tabs';
 
 afterEach(async () => {
   await releaseInput();
@@ -178,6 +182,130 @@ describe('observe', () => {
     expect(brief(changes)).toMatchObject([
       { key: 'checked', previous: true, value: false, source: 'mouse' },
     ]);
+  });
+
+  it('reports a key read from the state the change moves: the tab shown', async () => {
+    const { container } = render(`
+      <uni-tabs>
+        <div data-uni="tabs">
+          <div data-element="List" aria-label="Settings">
+            <button data-element="Tab" data-key="general">General</button>
+            <button data-element="Tab" data-key="email">Email</button>
+          </div>
+          <div data-element="Panel" data-key="general">General settings</div>
+          <div data-element="Panel" data-key="email">Email settings</div>
+        </div>
+      </uni-tabs>`);
+    const agent = createAgent();
+    const changes: ObservedChange[] = [];
+    const stop = observe((change) => changes.push(change));
+    await pointer.click(container.querySelectorAll('button')[1]!);
+    await agent.act({
+      steps: [{ ref: 'Settings', action: 'setValue', args: ['General'] }],
+    });
+    stop();
+    expect(brief(changes)).toMatchObject([
+      { key: 'value', previous: 'general', value: 'email', source: 'mouse' },
+      { key: 'value', previous: 'email', value: 'general', source: 'agent' },
+    ]);
+  });
+
+  it("reports each key one change moves: a splitter's layout and what it collapsed", async () => {
+    render(`
+      <uni-splitter>
+        <div data-uni="splitter" style="width: 402px; height: 100px">
+          <nav data-element="Panel" data-key="files" data-default-size="100px"
+            data-min-size="40px" data-collapsible>Files</nav>
+          <div data-element="Handle" data-key="files" aria-label="Files"
+            style="flex: none; width: 2px"></div>
+          <main data-element="Panel" data-key="editor">Editor</main>
+        </div>
+      </uni-splitter>`);
+    const agent = createAgent();
+    const [splitter] = agent.snapshot();
+    const changes: ObservedChange[] = [];
+    const stop = observe((change) => changes.push(change));
+    await agent.act({
+      steps: [{ ref: splitter!.ref, action: 'collapse', args: ['files'] }],
+    });
+    stop();
+    expect(brief(changes)).toMatchObject([
+      { key: 'layout', value: { files: 0, editor: 100 } },
+      { key: 'collapsed', previous: [], value: ['files'] },
+    ]);
+  });
+
+  it('reports the value an empty number field had: null', async () => {
+    render(`
+      <uni-number-field>
+        <div data-uni="number-field">
+          <label data-element="Label">Seats</label>
+          <input data-element="Input" />
+        </div>
+      </uni-number-field>`);
+    const agent = createAgent();
+    const changes: ObservedChange[] = [];
+    const stop = observe((change) => changes.push(change));
+    await agent.act({
+      steps: [{ ref: 'Seats', action: 'setValue', args: [5] }],
+    });
+    stop();
+    expect(brief(changes)).toMatchObject([
+      { key: 'value', previous: null, value: 5, source: 'agent' },
+    ]);
+  });
+
+  it("reports an autocomplete's query, an agent's and a person's", async () => {
+    const { container } = render(`
+      <uni-combobox>
+        <div data-uni="combobox">
+          <label data-element="Label">Fruit</label>
+          <div data-element="Wrapper">
+            <input data-element="Input" />
+            <button data-element="Button"></button>
+          </div>
+          <div data-element="Popover">
+            <div data-element="List">
+              <div data-element="Option" data-key="apple">Apple</div>
+              <div data-element="Option" data-key="banana">Banana</div>
+            </div>
+          </div>
+        </div>
+      </uni-combobox>`);
+    const agent = createAgent();
+    const changes: ObservedChange[] = [];
+    const stop = observe((change) => changes.push(change));
+    await agent.act({
+      steps: [{ ref: 'Fruit', action: 'setQuery', args: ['ban'] }],
+    });
+    container.querySelector('input')!.focus();
+    await keyboard.press('End');
+    await keyboard.press('Backspace');
+    stop();
+    const queries = brief(changes).filter((change) => change.key === 'query');
+    expect(queries).toMatchObject([
+      { previous: '', value: 'ban', source: 'agent' },
+      { previous: 'ban', value: 'ba', source: 'keyboard' },
+    ]);
+  });
+
+  it('hears a component that mounts and changes before the code waits', async () => {
+    const { container } = render(SWITCH);
+    const changes: ObservedChange[] = [];
+    const stop = observe((change) => changes.push(change));
+    container.querySelector('input')!.click();
+    const later = document.createElement('div');
+    later.innerHTML = SWITCH.replace('Wi-Fi', 'Bluetooth');
+    document.body.append(later);
+    later.querySelector('input')!.click();
+    await new Promise(requestAnimationFrame);
+    stop();
+    expect(changes.map(({ label, key, value }) => [label, key, value])).toEqual(
+      [
+        ['Wi-Fi', 'checked', true],
+        ['Bluetooth', 'checked', true],
+      ],
+    );
   });
 
   it('leaves out a component inside data-agent-hidden', async () => {
