@@ -1,0 +1,1559 @@
+/**
+ * Splitter conformance, from the spec approved by @tenphi on 2026-12-06
+ * (`packages/core/src/components/splitter/spec.md`): panels and handles as
+ * item parts keyed by `data-key`, each handle a `separator` for the panel
+ * before it; the inline layout styles and the consumer's inline values they
+ * yield to; the keyboard map in both orientations and right to left, a held
+ * key's single commit; pointer drags from where the handle was pressed, the
+ * collapse threshold, the cascade past a panel at its minimum, Escape, touch
+ * and double-clicks; `inert` on a panel collapsed to 0 with focus moved out;
+ * the `collapse` and `expand` actions; `layoutChange` and `layoutCommit`;
+ * pixel sizes and `shouldKeepSizeOnResize` as the space changes; public
+ * state, render counts, the warning for an unnamed handle and spoken
+ * output.
+ *
+ * Phase 11. Every scenario is skipped until the implementation raises the
+ * adapters to phase 11.
+ *
+ * Every scenario passes `panels`, which React needs and the element then
+ * takes as set; reading panels from markup is the element's own test.
+ *
+ * Geometry: a horizontal splitter is 400px of panels plus 2px per handle,
+ * so a percent is 4px. A drag moves the pointer to a mark: an element of
+ * the template, `pointer-events: none`, whose center sits at the mark's
+ * pixel along the axis, counted from the root's start edge.
+ */
+
+import { defineConformance, h, partSelector } from '@uniaria/testing';
+import type {
+  KeyboardInput,
+  Mounted,
+  PointerInput,
+  TemplateNode,
+} from '@uniaria/testing';
+import { expect, vi } from 'vitest';
+
+import type {
+  SplitterLayout,
+  SplitterPanel,
+  SplitterProps,
+  SplitterState,
+} from './types';
+
+type MountedSplitter = Mounted<SplitterProps, SplitterState>;
+
+const PHASE = { phase: 11 } as const;
+const TOUCH = { phase: 11, needs: ['touch'] } as const;
+
+const EVENTS = ['layoutChange', 'layoutCommit'];
+
+/** Two panels without sizes: 50 and 50. */
+const TWO: readonly SplitterPanel[] = [{ key: 'files' }, { key: 'editor' }];
+
+/** The spec's spoken-output example: Files at 25, from 10 to 60. */
+const BOUNDED: readonly SplitterPanel[] = [
+  { key: 'files', defaultSize: 25, minSize: 10, maxSize: 60 },
+  { key: 'editor' },
+];
+
+/** Files collapses to 0 below its minimum of 20. */
+const COLLAPSIBLE: readonly SplitterPanel[] = [
+  { key: 'files', minSize: 20, isCollapsible: true },
+  { key: 'editor' },
+];
+
+/** Three panels at 25, 50 and 25, each with a minimum. */
+const THREE: readonly SplitterPanel[] = [
+  { key: 'files', defaultSize: 25, minSize: 10 },
+  { key: 'editor', defaultSize: 50, minSize: 30 },
+  { key: 'preview', defaultSize: 25, minSize: 10 },
+];
+
+const STYLE = h(
+  'style',
+  null,
+  '.sp-root { position: relative; box-sizing: border-box; width: 402px;' +
+    ' height: 120px; margin: 0; padding: 0; border: 0; font: 12px/1 sans-serif }' +
+    ' .sp-root.sp-3 { width: 404px }' +
+    ' .sp-root.sp-v { width: 120px; height: 402px }' +
+    ' .sp-root.sp-v.sp-3 { height: 404px }' +
+    ' .sp-panel { overflow: hidden; margin: 0; padding: 0; border: 0 }' +
+    ' .sp-handle { flex: none; box-sizing: border-box; width: 2px;' +
+    ' margin: 0; padding: 0; border: 0; background: #888 }' +
+    ' .sp-v > .sp-handle { width: auto; height: 2px }' +
+    ' .sp-ruler { position: absolute; inset: 0; pointer-events: none }' +
+    ' .sp-mark { position: absolute; top: 0; left: 0; width: 2px; height: 2px }',
+);
+
+type Attrs = Readonly<Record<string, string>>;
+
+const title = (key: string) => key[0]!.toUpperCase() + key.slice(1);
+
+interface SplitterOptions {
+  /** The panels' keys, in order; a handle sits between each pair. */
+  readonly keys?: readonly string[];
+  readonly isVertical?: boolean;
+  /** Attributes on the root part. */
+  readonly root?: Attrs;
+  /** Attributes on a panel, by key. */
+  readonly panel?: Readonly<Record<string, Attrs>>;
+  /** Attributes on a handle, by the key of the panel before it. */
+  readonly handle?: Readonly<Record<string, Attrs>>;
+  /** A panel's content, by key; its title by default. */
+  readonly content?: Readonly<Record<string, readonly TemplateNode[]>>;
+  /** Handles named with `aria-label`, the title of the panel before; true. */
+  readonly isNamed?: boolean;
+  /** Where along the axis the marks a drag moves to are, in pixels. */
+  readonly marks?: readonly number[];
+  /** Text fields before and after, for Tab. */
+  readonly isBetween?: boolean;
+}
+
+/**
+ * A splitter as the spec's adapter surface writes it: a root around panel,
+ * handle, panel, …, each handle keyed by the panel before it.
+ */
+function splitter({
+  keys = ['files', 'editor'],
+  isVertical = false,
+  root = {},
+  panel = {},
+  handle = {},
+  content = {},
+  isNamed = true,
+  marks = [],
+  isBetween = false,
+}: SplitterOptions = {}): TemplateNode[] {
+  const children: TemplateNode[] = [];
+  keys.forEach((key, index) => {
+    children.push(
+      h(
+        'div',
+        { part: 'panel', 'data-key': key, class: 'sp-panel', ...panel[key] },
+        ...(content[key] ?? [title(key)]),
+      ),
+    );
+    if (index === keys.length - 1) return;
+    children.push(
+      h('div', {
+        part: 'handle',
+        'data-key': key,
+        class: 'sp-handle',
+        ...(isNamed ? { 'aria-label': title(key) } : {}),
+        ...handle[key],
+      }),
+    );
+  });
+  if (marks.length > 0) {
+    children.push(
+      h(
+        'div',
+        { class: 'sp-ruler', 'aria-hidden': 'true' },
+        ...marks.map((mark) =>
+          h('div', {
+            id: `mark-${mark}`,
+            class: 'sp-mark',
+            style: `${isVertical ? 'top' : 'left'}: ${mark - 1}px`,
+          }),
+        ),
+      ),
+    );
+  }
+  const node = h(
+    'div',
+    {
+      part: 'root',
+      class: `sp-root sp-${keys.length}${isVertical ? ' sp-v' : ''}`,
+      ...root,
+    },
+    ...children,
+  );
+  return isBetween
+    ? [
+        STYLE,
+        h('input', { id: 'before', 'aria-label': 'Before' }),
+        node,
+        h('input', { id: 'after', 'aria-label': 'After' }),
+      ]
+    : [STYLE, node];
+}
+
+function byId(mounted: MountedSplitter, id: string): HTMLElement {
+  const element = mounted.container.querySelector<HTMLElement>(`#${id}`);
+  if (!element) throw new Error(`No #${id}.`);
+  return element;
+}
+
+function activeElement(mounted: MountedSplitter): Element | null {
+  return mounted.container.ownerDocument.activeElement;
+}
+
+function itemPart(
+  mounted: MountedSplitter,
+  part: string,
+  key: string,
+): HTMLElement {
+  const element = mounted.container.querySelector<HTMLElement>(
+    `${partSelector('splitter', part)}[data-key="${key}"]`,
+  );
+  if (!element) throw new Error(`No ${part} "${key}".`);
+  return element;
+}
+
+const panel = (mounted: MountedSplitter, key: string) =>
+  itemPart(mounted, 'panel', key);
+const handle = (mounted: MountedSplitter, key: string) =>
+  itemPart(mounted, 'handle', key);
+const mark = (mounted: MountedSplitter, at: number) =>
+  byId(mounted, `mark-${at}`);
+
+/** The details of every recorded event of one name, in order. */
+function details(mounted: MountedSplitter, name: string): unknown[] {
+  return mounted.events
+    .filter((event) => event.name === name)
+    .map((event) => event.detail);
+}
+
+const changes = (mounted: MountedSplitter) => details(mounted, 'layoutChange');
+const commits = (mounted: MountedSplitter) => details(mounted, 'layoutCommit');
+
+/** A layout, to half a percent: drags divide pixels by the space. */
+function expectLayout(
+  actual: unknown,
+  expected: SplitterLayout,
+  message = 'layout',
+): void {
+  const layout = actual as SplitterLayout;
+  expect(Object.keys(layout).sort(), message).toEqual(
+    Object.keys(expected).sort(),
+  );
+  for (const [key, size] of Object.entries(expected)) {
+    expect(layout[key], `${message}: ${key}`).toBeCloseTo(size, 0);
+  }
+}
+
+/** Each layout in a list of recorded ones. */
+function expectLayouts(
+  actual: readonly unknown[],
+  expected: readonly SplitterLayout[],
+  message = 'layouts',
+): void {
+  expect(actual.length, `${message}: count`).toBe(expected.length);
+  expected.forEach((layout, index) =>
+    expectLayout(actual[index], layout, `${message} ${index}`),
+  );
+}
+
+/** A handle's `aria-valuenow`, `aria-valuemin` and `aria-valuemax`. */
+function values(element: HTMLElement): (string | null)[] {
+  return ['aria-valuenow', 'aria-valuemin', 'aria-valuemax'].map((name) =>
+    element.getAttribute(name),
+  );
+}
+
+/** The panel's inline `flex-grow`, the size the binder wrote. */
+function grow(element: HTMLElement): number {
+  return parseFloat(element.style.flexGrow);
+}
+
+/** Presses `key` with Shift held. */
+async function shifted(keyboard: KeyboardInput, key: string): Promise<void> {
+  await keyboard.down('Shift');
+  await keyboard.press(key);
+  await keyboard.up('Shift');
+}
+
+/**
+ * Records whether each keydown was prevented once the page has seen it,
+ * until `stop()`.
+ */
+function watchKeys(mounted: MountedSplitter): {
+  readonly prevented: Record<string, boolean>;
+  stop(): void;
+} {
+  const prevented: Record<string, boolean> = {};
+  const document = mounted.container.ownerDocument;
+  const onKeyDown = (event: KeyboardEvent) => {
+    prevented[event.key] = event.defaultPrevented;
+  };
+  document.addEventListener('keydown', onKeyDown);
+  return {
+    prevented,
+    stop: () => document.removeEventListener('keydown', onKeyDown),
+  };
+}
+
+/**
+ * Two real clicks, then the `dblclick` they stand for: the input commands
+ * press with a click count of 1, so a browser never sends one itself.
+ */
+async function doubleClick(
+  pointer: PointerInput,
+  element: HTMLElement,
+): Promise<void> {
+  await pointer.click(element);
+  await pointer.click(element);
+  const box = element.getBoundingClientRect();
+  element.dispatchEvent(
+    new MouseEvent('dblclick', {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      detail: 2,
+      button: 0,
+      clientX: box.left + box.width / 2,
+      clientY: box.top + box.height / 2,
+    }),
+  );
+}
+
+export const splitterConformance = defineConformance<
+  SplitterProps,
+  SplitterState
+>('splitter', ({ scenario, group }) => {
+  group('anatomy', () => {
+    scenario(
+      'each handle is a separator for the panel before it, with its value and bounds',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: splitter(),
+          props: { panels: BOUNDED },
+        });
+        const files = panel(mounted, 'files');
+        const separator = handle(mounted, 'files');
+        expect(separator.getAttribute('role')).toBe('separator');
+        expect(separator.getAttribute('tabindex')).toBe('0');
+        expect(separator.getAttribute('aria-orientation')).toBe('vertical');
+        expect(files.id).toMatch(/-panel-files$/);
+        expect(separator.getAttribute('aria-controls')).toBe(files.id);
+        expect(values(separator)).toEqual(['25', '10', '60']);
+        expect(separator.getAttribute('aria-disabled')).not.toBe('true');
+        for (const element of [
+          mounted.part(),
+          ...mounted.parts('panel'),
+          ...mounted.parts('handle'),
+        ]) {
+          expect(element.getAttribute('data-orientation')).toBe('horizontal');
+          for (const name of ['data-disabled', 'data-dragging']) {
+            expect(element.hasAttribute(name), name).toBe(false);
+          }
+        }
+        for (const name of [
+          'data-hovered',
+          'data-focused',
+          'data-focus-visible',
+        ]) {
+          expect(separator.hasAttribute(name), name).toBe(false);
+        }
+        for (const element of mounted.parts('panel')) {
+          for (const name of ['data-collapsed', 'data-collapsible', 'inert']) {
+            expect(element.hasAttribute(name), name).toBe(false);
+          }
+        }
+        expectLayout(mounted.state().layout, { files: 25, editor: 75 });
+        expect(mounted.state().collapsedKeys).toEqual([]);
+        expect(mounted.state().isDragging).toBe(false);
+        expect(mounted.state().isDisabled).toBe(false);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'with three panels each handle controls the panel before it, bounded by the panels on both sides',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: splitter({ keys: ['files', 'editor', 'preview'] }),
+          props: { panels: THREE },
+        });
+        expect(mounted.parts('handle')).toHaveLength(2);
+        const first = handle(mounted, 'files');
+        const second = handle(mounted, 'editor');
+        expect(first.getAttribute('aria-controls')).toBe(
+          panel(mounted, 'files').id,
+        );
+        expect(second.getAttribute('aria-controls')).toBe(
+          panel(mounted, 'editor').id,
+        );
+        // Files grows until Editor and Preview are at their minimums.
+        expect(values(first)).toEqual(['25', '10', '60']);
+        // Editor shrinks to its minimum and grows until Preview is at its.
+        expect(values(second)).toEqual(['50', '30', '65']);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'writes the layout inline: flex on the root, each panel’s share, no minimum from content, and touch-action on the handles',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: splitter(),
+          props: { panels: BOUNDED },
+        });
+        const root = mounted.part();
+        expect(root.style.display).toBe('flex');
+        expect(root.style.flexDirection).toBe('row');
+        for (const [key, size] of [
+          ['files', 25],
+          ['editor', 75],
+        ] as const) {
+          const element = panel(mounted, key);
+          expect(grow(element), key).toBeCloseTo(size, 3);
+          expect(element.style.flexShrink, key).toBe('1');
+          expect(element.style.flexBasis, key).toBe('0px');
+          expect(element.style.minWidth, key).toBe('0px');
+          expect(element.style.minHeight, key).toBe('0px');
+        }
+        expect(handle(mounted, 'files').style.touchAction).toBe('none');
+        expect(
+          panel(mounted, 'files').getBoundingClientRect().width,
+        ).toBeCloseTo(100, 0);
+        expect(
+          panel(mounted, 'editor').getBoundingClientRect().width,
+        ).toBeCloseTo(300, 0);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'vertical: the handle is a horizontal separator and the panels stack',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: splitter({ isVertical: true }),
+          props: { panels: BOUNDED, orientation: 'vertical' },
+        });
+        expect(handle(mounted, 'files').getAttribute('aria-orientation')).toBe(
+          'horizontal',
+        );
+        expect(mounted.part().style.flexDirection).toBe('column');
+        for (const element of [
+          mounted.part(),
+          ...mounted.parts('panel'),
+          ...mounted.parts('handle'),
+        ]) {
+          expect(element.getAttribute('data-orientation')).toBe('vertical');
+        }
+        expect(
+          panel(mounted, 'files').getBoundingClientRect().height,
+        ).toBeCloseTo(100, 0);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'keeps the inline values the consumer sets, and writes the rest',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: splitter({
+            root: { style: 'display: inline-flex' },
+            panel: {
+              files: { style: 'min-width: 40px' },
+              editor: { style: 'flex: 1 1 0px' },
+            },
+            handle: { files: { style: 'touch-action: pan-y' } },
+          }),
+          props: { panels: TWO },
+        });
+        const root = mounted.part();
+        const files = panel(mounted, 'files');
+        const editor = panel(mounted, 'editor');
+        const separator = handle(mounted, 'files');
+        expect(root.style.display).toBe('inline-flex');
+        expect(root.style.flexDirection).toBe('row');
+        expect(files.style.minWidth).toBe('40px');
+        expect(files.style.minHeight).toBe('0px');
+        expect(grow(files)).toBe(50);
+        expect(editor.style.flex).toBe('1 1 0px');
+        expect(editor.style.minWidth).toBe('0px');
+        expect(separator.style.touchAction).toBe('pan-y');
+      },
+      PHASE,
+    );
+
+    scenario(
+      'the consumer’s inline values stay as the layout changes',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: splitter({
+            panel: { editor: { style: 'flex: 1 1 0px' } },
+          }),
+          props: { panels: TWO },
+        });
+        handle(mounted, 'files').focus();
+        await keyboard.press('ArrowRight');
+        expectLayout(mounted.state().layout, { files: 51, editor: 49 });
+        expect(grow(panel(mounted, 'files'))).toBe(51);
+        expect(panel(mounted, 'editor').style.flex).toBe('1 1 0px');
+      },
+      PHASE,
+    );
+
+    scenario(
+      'a panel that can collapse is marked data-collapsible',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: splitter(),
+          props: { panels: COLLAPSIBLE },
+        });
+        expect(panel(mounted, 'files').hasAttribute('data-collapsible')).toBe(
+          true,
+        );
+        expect(panel(mounted, 'editor').hasAttribute('data-collapsible')).toBe(
+          false,
+        );
+      },
+      PHASE,
+    );
+  });
+
+  group('layout', () => {
+    scenario(
+      'panels without a size share what the others leave, and nothing is reported',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: splitter({ keys: ['files', 'editor', 'preview'] }),
+          props: {
+            panels: [
+              { key: 'files', defaultSize: 30 },
+              { key: 'editor' },
+              { key: 'preview', defaultSize: 20 },
+            ],
+          },
+          events: EVENTS,
+        });
+        expectLayout(mounted.state().layout, {
+          files: 30,
+          editor: 50,
+          preview: 20,
+        });
+        expect(grow(panel(mounted, 'editor'))).toBeCloseTo(50, 3);
+        expect(mounted.events).toEqual([]);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'defaultLayout seeds the layout, kept inside the bounds, without reporting',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: splitter(),
+          props: { panels: BOUNDED, defaultLayout: { files: 80, editor: 20 } },
+          events: EVENTS,
+        });
+        expectLayout(mounted.state().layout, { files: 60, editor: 40 });
+        expect(values(handle(mounted, 'files'))[0]).toBe('60');
+        expect(mounted.events).toEqual([]);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'a controlled layout follows props, and a key only requests a change',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: splitter(),
+          props: { panels: TWO, layout: { files: 50, editor: 50 } },
+          events: EVENTS,
+        });
+        handle(mounted, 'files').focus();
+        await keyboard.press('ArrowRight');
+        expectLayouts(changes(mounted), [{ files: 51, editor: 49 }]);
+        expect(values(handle(mounted, 'files'))[0]).toBe('50');
+        expect(grow(panel(mounted, 'files'))).toBe(50);
+        expectLayout(mounted.state().layout, { files: 50, editor: 50 });
+
+        await mounted.setProps({ layout: { files: 70, editor: 30 } });
+        expect(values(handle(mounted, 'files'))[0]).toBe('70');
+        expect(grow(panel(mounted, 'files'))).toBe(70);
+        expectLayout(mounted.state().layout, { files: 70, editor: 30 });
+        expect(changes(mounted)).toHaveLength(1);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'a controlled layout outside the bounds is shown as it would be kept, and not reported',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: splitter(),
+          props: { panels: BOUNDED, layout: { files: 80, editor: 20 } },
+          events: EVENTS,
+        });
+        expectLayout(mounted.state().layout, { files: 60, editor: 40 });
+        expect(values(handle(mounted, 'files'))[0]).toBe('60');
+        expect(grow(panel(mounted, 'files'))).toBeCloseTo(60, 3);
+        expect(mounted.events).toEqual([]);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'a panel with shouldKeepSizeOnResize keeps its pixels when the space changes, without a commit',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: splitter(),
+          props: {
+            panels: [
+              {
+                key: 'files',
+                defaultSize: '100px',
+                shouldKeepSizeOnResize: true,
+              },
+              { key: 'editor' },
+            ],
+          },
+          events: EVENTS,
+        });
+        expectLayout(mounted.state().layout, { files: 25, editor: 75 });
+        mounted.part().style.width = '802px';
+        await expect
+          .poll(() => mounted.state().layout.files)
+          .toBeCloseTo(12.5, 0);
+        expectLayout(mounted.state().layout, { files: 12.5, editor: 87.5 });
+        expect(
+          panel(mounted, 'files').getBoundingClientRect().width,
+        ).toBeCloseTo(100, 0);
+        expect(changes(mounted).length).toBeGreaterThan(0);
+        expectLayout(changes(mounted).at(-1), { files: 12.5, editor: 87.5 });
+        expect(commits(mounted)).toEqual([]);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'otherwise a panel keeps its share as the space changes, inside its pixel bounds',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: splitter(),
+          props: {
+            panels: [
+              { key: 'files', defaultSize: 30, minSize: '120px' },
+              { key: 'editor' },
+            ],
+          },
+          events: EVENTS,
+        });
+        expectLayout(mounted.state().layout, { files: 30, editor: 70 });
+        // 120px of 300 is 40 percent.
+        mounted.part().style.width = '302px';
+        await expect
+          .poll(() => mounted.state().layout.files)
+          .toBeCloseTo(40, 0);
+        expectLayout(changes(mounted).at(-1), { files: 40, editor: 60 });
+        expect(values(handle(mounted, 'files'))[1]).toBe('40');
+        // 120px of 800 is 15 percent: Files keeps its 40.
+        mounted.part().style.width = '802px';
+        await expect.poll(() => values(handle(mounted, 'files'))[1]).toBe('15');
+        expectLayout(mounted.state().layout, { files: 40, editor: 60 });
+        expect(commits(mounted)).toEqual([]);
+      },
+      PHASE,
+    );
+  });
+
+  group('keyboard', () => {
+    scenario(
+      'the arrows along the axis move the handle a step; the other arrows do nothing',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: splitter(),
+          props: { panels: TWO },
+          events: EVENTS,
+        });
+        const separator = handle(mounted, 'files');
+        separator.focus();
+        const keys = watchKeys(mounted);
+        try {
+          await keyboard.press('ArrowRight');
+          expectLayout(mounted.state().layout, { files: 51, editor: 49 });
+          expect(values(separator)[0]).toBe('51');
+          expect(grow(panel(mounted, 'files'))).toBe(51);
+          await keyboard.press('ArrowLeft');
+          await keyboard.press('ArrowLeft');
+          expectLayout(mounted.state().layout, { files: 49, editor: 51 });
+          await keyboard.press('ArrowUp');
+          await keyboard.press('ArrowDown');
+          expectLayout(mounted.state().layout, { files: 49, editor: 51 });
+          expect(keys.prevented).toEqual({
+            ArrowRight: true,
+            ArrowLeft: true,
+            ArrowUp: false,
+            ArrowDown: false,
+          });
+        } finally {
+          keys.stop();
+        }
+        expectLayouts(changes(mounted), [
+          { files: 51, editor: 49 },
+          { files: 50, editor: 50 },
+          { files: 49, editor: 51 },
+        ]);
+        expectLayouts(commits(mounted), [
+          { files: 51, editor: 49 },
+          { files: 50, editor: 50 },
+          { files: 49, editor: 51 },
+        ]);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'vertical: Down and Up move the handle; Left and Right do nothing',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: splitter({ isVertical: true }),
+          props: { panels: TWO, orientation: 'vertical' },
+        });
+        handle(mounted, 'files').focus();
+        await keyboard.press('ArrowDown');
+        expectLayout(mounted.state().layout, { files: 51, editor: 49 });
+        await keyboard.press('ArrowRight');
+        await keyboard.press('ArrowLeft');
+        expectLayout(mounted.state().layout, { files: 51, editor: 49 });
+        await keyboard.press('ArrowUp');
+        await keyboard.press('ArrowUp');
+        expectLayout(mounted.state().layout, { files: 49, editor: 51 });
+      },
+      PHASE,
+    );
+
+    scenario(
+      'right to left: Left grows the panel before',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: splitter({ root: { dir: 'rtl' } }),
+          props: { panels: TWO },
+        });
+        handle(mounted, 'files').focus();
+        await keyboard.press('ArrowLeft');
+        expectLayout(mounted.state().layout, { files: 51, editor: 49 });
+        await keyboard.press('ArrowRight');
+        await keyboard.press('ArrowRight');
+        expectLayout(mounted.state().layout, { files: 49, editor: 51 });
+      },
+      PHASE,
+    );
+
+    scenario(
+      'Shift with an arrow takes pageStep; step sets an arrow’s move',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: splitter(),
+          props: { panels: TWO, step: 5, pageStep: 20 },
+        });
+        handle(mounted, 'files').focus();
+        await keyboard.press('ArrowRight');
+        expectLayout(mounted.state().layout, { files: 55, editor: 45 });
+        await shifted(keyboard, 'ArrowRight');
+        expectLayout(mounted.state().layout, { files: 75, editor: 25 });
+        await shifted(keyboard, 'ArrowLeft');
+        expectLayout(mounted.state().layout, { files: 55, editor: 45 });
+      },
+      PHASE,
+    );
+
+    scenario(
+      'Shift with an arrow takes 10 by default',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: splitter(),
+          props: { panels: TWO },
+        });
+        handle(mounted, 'files').focus();
+        await shifted(keyboard, 'ArrowLeft');
+        expectLayout(mounted.state().layout, { files: 40, editor: 60 });
+      },
+      PHASE,
+    );
+
+    scenario(
+      'Home and End take the panel before to its smallest and its largest',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: splitter(),
+          props: { panels: BOUNDED },
+        });
+        const separator = handle(mounted, 'files');
+        separator.focus();
+        await keyboard.press('Home');
+        expectLayout(mounted.state().layout, { files: 10, editor: 90 });
+        expect(values(separator)).toEqual(['10', '10', '60']);
+        await keyboard.press('End');
+        expectLayout(mounted.state().layout, { files: 60, editor: 40 });
+        expect(values(separator)).toEqual(['60', '10', '60']);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'Home collapses a panel that can; a step out of collapsed opens it at its minimum, and a step past the minimum collapses it',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: splitter(),
+          props: { panels: COLLAPSIBLE },
+        });
+        const separator = handle(mounted, 'files');
+        separator.focus();
+        await keyboard.press('Home');
+        expectLayout(mounted.state().layout, { files: 0, editor: 100 });
+        expect(panel(mounted, 'files').hasAttribute('data-collapsed')).toBe(
+          true,
+        );
+        expect(values(separator)).toEqual(['0', '0', '100']);
+        await keyboard.press('ArrowRight');
+        expectLayout(mounted.state().layout, { files: 20, editor: 80 });
+        expect(panel(mounted, 'files').hasAttribute('data-collapsed')).toBe(
+          false,
+        );
+        await keyboard.press('ArrowLeft');
+        expectLayout(mounted.state().layout, { files: 0, editor: 100 });
+      },
+      PHASE,
+    );
+
+    scenario(
+      'a panel at its minimum passes the rest of a move to the next one',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: splitter({ keys: ['files', 'editor', 'preview'] }),
+          props: { panels: THREE },
+        });
+        handle(mounted, 'files').focus();
+        await shifted(keyboard, 'ArrowRight');
+        await shifted(keyboard, 'ArrowRight');
+        await shifted(keyboard, 'ArrowRight');
+        expectLayout(mounted.state().layout, {
+          files: 55,
+          editor: 30,
+          preview: 15,
+        });
+        await keyboard.press('End');
+        expectLayout(mounted.state().layout, {
+          files: 60,
+          editor: 30,
+          preview: 10,
+        });
+      },
+      PHASE,
+    );
+
+    scenario(
+      'Enter collapses the panel before, and puts it back at its size',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: splitter(),
+          props: {
+            panels: COLLAPSIBLE,
+            defaultLayout: { files: 40, editor: 60 },
+          },
+          events: EVENTS,
+        });
+        handle(mounted, 'files').focus();
+        await keyboard.press('Enter');
+        expectLayout(mounted.state().layout, { files: 0, editor: 100 });
+        expect(mounted.state().collapsedKeys).toEqual(['files']);
+        await keyboard.press('Enter');
+        expectLayout(mounted.state().layout, { files: 40, editor: 60 });
+        expect(mounted.state().collapsedKeys).toEqual([]);
+        expectLayouts(commits(mounted), [
+          { files: 0, editor: 100 },
+          { files: 40, editor: 60 },
+        ]);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'Enter collapses the panel after when only it can collapse',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: splitter(),
+          props: {
+            panels: [
+              { key: 'files' },
+              { key: 'editor', minSize: 20, isCollapsible: true },
+            ],
+          },
+        });
+        handle(mounted, 'files').focus();
+        await keyboard.press('Enter');
+        expectLayout(mounted.state().layout, { files: 100, editor: 0 });
+        expect(mounted.state().collapsedKeys).toEqual(['editor']);
+        await keyboard.press('Enter');
+        expectLayout(mounted.state().layout, { files: 50, editor: 50 });
+      },
+      PHASE,
+    );
+
+    scenario(
+      'Enter does nothing when neither panel can collapse',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: splitter(),
+          props: { panels: TWO },
+          events: EVENTS,
+        });
+        handle(mounted, 'files').focus();
+        await keyboard.press('Enter');
+        expectLayout(mounted.state().layout, { files: 50, editor: 50 });
+        expect(mounted.events).toEqual([]);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'a held key reports each repeat and commits once, when it is released',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: splitter(),
+          props: { panels: TWO },
+          events: EVENTS,
+        });
+        handle(mounted, 'files').focus();
+        await keyboard.down('ArrowRight');
+        await keyboard.down('ArrowRight');
+        await keyboard.down('ArrowRight');
+        expectLayouts(changes(mounted), [
+          { files: 51, editor: 49 },
+          { files: 52, editor: 48 },
+          { files: 53, editor: 47 },
+        ]);
+        expect(commits(mounted)).toEqual([]);
+        expect(mounted.state().isDragging).toBe(true);
+        await keyboard.up('ArrowRight');
+        expectLayouts(commits(mounted), [{ files: 53, editor: 47 }]);
+        expect(mounted.state().isDragging).toBe(false);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'a held key commits once when focus leaves',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: splitter({ isBetween: true }),
+          props: { panels: TWO },
+          events: EVENTS,
+        });
+        handle(mounted, 'files').focus();
+        await keyboard.down('ArrowRight');
+        expect(commits(mounted)).toEqual([]);
+        byId(mounted, 'after').focus();
+        expectLayouts(commits(mounted), [{ files: 51, editor: 49 }]);
+        await keyboard.up('ArrowRight');
+        expect(commits(mounted)).toHaveLength(1);
+      },
+      PHASE,
+    );
+  });
+
+  group('pointer', () => {
+    scenario(
+      'a drag moves the handle with the pointer from where it was pressed, reporting each move and committing once',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({ marks: [241, 161] }),
+          props: { panels: TWO },
+          events: EVENTS,
+        });
+        const separator = handle(mounted, 'files');
+        await pointer.down(separator);
+        await pointer.move(mark(mounted, 241));
+        expectLayout(mounted.state().layout, { files: 60, editor: 40 });
+        expect(values(separator)[0]).toBe('60');
+        expect(grow(panel(mounted, 'files'))).toBeCloseTo(60, 0);
+        expect(mounted.state().isDragging).toBe(true);
+        await pointer.move(mark(mounted, 161));
+        expectLayout(mounted.state().layout, { files: 40, editor: 60 });
+        expect(commits(mounted)).toEqual([]);
+        await pointer.up();
+        expect(mounted.state().isDragging).toBe(false);
+        expect(changes(mounted).length).toBeGreaterThanOrEqual(2);
+        expectLayout(changes(mounted).at(-1), { files: 40, editor: 60 });
+        expectLayouts(commits(mounted), [{ files: 40, editor: 60 }]);
+        expect(
+          panel(mounted, 'files').getBoundingClientRect().width,
+        ).toBeCloseTo(160, 0);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'while a handle is dragged the root, the panels and that handle are marked data-dragging',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({
+            keys: ['files', 'editor', 'preview'],
+            marks: [201],
+          }),
+          props: { panels: THREE },
+        });
+        await pointer.down(handle(mounted, 'files'));
+        await pointer.move(mark(mounted, 201));
+        for (const element of [
+          mounted.part(),
+          ...mounted.parts('panel'),
+          handle(mounted, 'files'),
+        ]) {
+          expect(element.hasAttribute('data-dragging')).toBe(true);
+        }
+        expect(handle(mounted, 'editor').hasAttribute('data-dragging')).toBe(
+          false,
+        );
+        await pointer.up();
+        for (const element of [
+          mounted.part(),
+          ...mounted.parts('panel'),
+          ...mounted.parts('handle'),
+        ]) {
+          expect(element.hasAttribute('data-dragging')).toBe(false);
+        }
+      },
+      PHASE,
+    );
+
+    scenario(
+      'a drag pushes past a panel at its minimum to the next one',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({
+            keys: ['files', 'editor', 'preview'],
+            marks: [201],
+          }),
+          props: { panels: THREE },
+          events: EVENTS,
+        });
+        await pointer.down(handle(mounted, 'files'));
+        await pointer.move(mark(mounted, 201));
+        await pointer.up();
+        expectLayout(mounted.state().layout, {
+          files: 50,
+          editor: 30,
+          preview: 20,
+        });
+        expectLayouts(commits(mounted), [
+          { files: 50, editor: 30, preview: 20 },
+        ]);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'a panel that can’t collapse stops at its bounds, and the handle waits for the pointer to come back',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({ marks: [21, 81, 341, 201] }),
+          props: { panels: BOUNDED },
+        });
+        await pointer.down(handle(mounted, 'files'));
+        await pointer.move(mark(mounted, 21));
+        expectLayout(mounted.state().layout, { files: 10, editor: 90 });
+        await pointer.move(mark(mounted, 81));
+        expectLayout(mounted.state().layout, { files: 20, editor: 80 });
+        await pointer.move(mark(mounted, 341));
+        expectLayout(mounted.state().layout, { files: 60, editor: 40 });
+        await pointer.move(mark(mounted, 201));
+        expectLayout(mounted.state().layout, { files: 50, editor: 50 });
+        await pointer.up();
+      },
+      PHASE,
+    );
+
+    scenario(
+      'past its minimum a collapsible panel collapses at half the way, and opens again coming back past it',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({ marks: [101, 61, 31] }),
+          props: { panels: COLLAPSIBLE },
+          events: EVENTS,
+        });
+        await pointer.down(handle(mounted, 'files'));
+        await pointer.move(mark(mounted, 101));
+        expectLayout(mounted.state().layout, { files: 25, editor: 75 });
+        // 15 percent: less than half the way from 20 to 0.
+        await pointer.move(mark(mounted, 61));
+        expectLayout(mounted.state().layout, { files: 20, editor: 80 });
+        // 7.5 percent: past half the way.
+        await pointer.move(mark(mounted, 31));
+        expectLayout(mounted.state().layout, { files: 0, editor: 100 });
+        expect(panel(mounted, 'files').hasAttribute('data-collapsed')).toBe(
+          true,
+        );
+        expect(mounted.state().collapsedKeys).toEqual(['files']);
+        await pointer.move(mark(mounted, 61));
+        expectLayout(mounted.state().layout, { files: 20, editor: 80 });
+        await pointer.up();
+        expectLayouts(commits(mounted), [{ files: 20, editor: 80 }]);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'vertical: the handle follows the pointer down',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({ isVertical: true, marks: [241] }),
+          props: { panels: TWO, orientation: 'vertical' },
+        });
+        await pointer.down(handle(mounted, 'files'));
+        await pointer.move(mark(mounted, 241));
+        await pointer.up();
+        expectLayout(mounted.state().layout, { files: 60, editor: 40 });
+      },
+      PHASE,
+    );
+
+    scenario(
+      'right to left: a drag toward the left grows the panel before',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({ root: { dir: 'rtl' }, marks: [161] }),
+          props: { panels: TWO },
+        });
+        await pointer.down(handle(mounted, 'files'));
+        await pointer.move(mark(mounted, 161));
+        await pointer.up();
+        expectLayout(mounted.state().layout, { files: 60, editor: 40 });
+      },
+      PHASE,
+    );
+
+    scenario(
+      'Escape during a drag puts the layout back where it started, without a commit',
+      async ({ mount, pointer, keyboard }) => {
+        const mounted = await mount({
+          template: splitter({ marks: [241, 161] }),
+          props: { panels: TWO },
+          events: EVENTS,
+        });
+        await pointer.down(handle(mounted, 'files'));
+        await pointer.move(mark(mounted, 241));
+        expectLayout(mounted.state().layout, { files: 60, editor: 40 });
+        await keyboard.press('Escape');
+        expectLayout(mounted.state().layout, { files: 50, editor: 50 });
+        expectLayout(changes(mounted).at(-1), { files: 50, editor: 50 });
+        expect(mounted.state().isDragging).toBe(false);
+        expect(mounted.part().hasAttribute('data-dragging')).toBe(false);
+        const reported = changes(mounted).length;
+        await pointer.move(mark(mounted, 161));
+        await pointer.up();
+        expectLayout(mounted.state().layout, { files: 50, editor: 50 });
+        expect(changes(mounted)).toHaveLength(reported);
+        expect(commits(mounted)).toEqual([]);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'a press focuses the handle without a focus ring, and changes nothing',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter(),
+          props: { panels: TWO },
+          events: EVENTS,
+        });
+        const separator = handle(mounted, 'files');
+        await pointer.click(separator);
+        expect(activeElement(mounted)).toBe(separator);
+        expect(separator.hasAttribute('data-focused')).toBe(true);
+        expect(separator.hasAttribute('data-focus-visible')).toBe(false);
+        expect(mounted.events).toEqual([]);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'only the main button drags',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({ marks: [241] }),
+          props: { panels: TWO },
+          events: EVENTS,
+        });
+        for (const button of ['right', 'middle'] as const) {
+          await pointer.down(handle(mounted, 'files'), { button });
+          await pointer.move(mark(mounted, 241));
+          await pointer.up({ button });
+        }
+        expectLayout(mounted.state().layout, { files: 50, editor: 50 });
+        expect(mounted.events).toEqual([]);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'disabling the splitter during a drag ends it, as finished',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({ marks: [241, 161] }),
+          props: { panels: TWO },
+          events: EVENTS,
+        });
+        await pointer.down(handle(mounted, 'files'));
+        await pointer.move(mark(mounted, 241));
+        await mounted.setProps({ isDisabled: true });
+        expect(mounted.state().isDragging).toBe(false);
+        expect(mounted.part().hasAttribute('data-dragging')).toBe(false);
+        expectLayout(mounted.state().layout, { files: 60, editor: 40 });
+        expectLayouts(commits(mounted), [{ files: 60, editor: 40 }]);
+        await pointer.move(mark(mounted, 161));
+        await pointer.up();
+        expectLayout(mounted.state().layout, { files: 60, editor: 40 });
+        expect(commits(mounted)).toHaveLength(1);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'a double-click collapses a collapsible panel and puts it back',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter(),
+          props: { panels: COLLAPSIBLE },
+          events: EVENTS,
+        });
+        await doubleClick(pointer, handle(mounted, 'files'));
+        expectLayout(mounted.state().layout, { files: 0, editor: 100 });
+        await doubleClick(pointer, handle(mounted, 'files'));
+        expectLayout(mounted.state().layout, { files: 50, editor: 50 });
+        expectLayouts(commits(mounted), [
+          { files: 0, editor: 100 },
+          { files: 50, editor: 50 },
+        ]);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'a double-click puts back the default size of a panel that can’t collapse',
+      async ({ mount, pointer, keyboard }) => {
+        const mounted = await mount({
+          template: splitter(),
+          props: {
+            panels: [
+              { key: 'files', defaultSize: 30, minSize: 10 },
+              { key: 'editor' },
+            ],
+          },
+          events: EVENTS,
+        });
+        handle(mounted, 'files').focus();
+        await shifted(keyboard, 'ArrowRight');
+        expectLayout(mounted.state().layout, { files: 40, editor: 60 });
+        mounted.clearEvents();
+        await doubleClick(pointer, handle(mounted, 'files'));
+        expectLayout(mounted.state().layout, { files: 30, editor: 70 });
+        expectLayouts(commits(mounted), [{ files: 30, editor: 70 }]);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'hovering a handle marks it data-hovered',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter(),
+          props: { panels: TWO },
+        });
+        const separator = handle(mounted, 'files');
+        await pointer.move(separator);
+        expect(separator.hasAttribute('data-hovered')).toBe(true);
+        await pointer.moveOutside(separator);
+        expect(separator.hasAttribute('data-hovered')).toBe(false);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'a touch drags a handle',
+      async ({ mount, touch }) => {
+        const mounted = await mount({
+          template: splitter({ marks: [241] }),
+          props: { panels: TWO },
+          events: EVENTS,
+        });
+        await touch.down(handle(mounted, 'files'));
+        await touch.move(mark(mounted, 241));
+        await touch.up();
+        expectLayout(mounted.state().layout, { files: 60, editor: 40 });
+        expectLayouts(commits(mounted), [{ files: 60, editor: 40 }]);
+      },
+      TOUCH,
+    );
+  });
+
+  group('focus and disabled', () => {
+    scenario(
+      'Tab reaches each handle in order, with a visible focus',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: splitter({
+            keys: ['files', 'editor', 'preview'],
+            isBetween: true,
+          }),
+          props: { panels: THREE },
+        });
+        byId(mounted, 'before').focus();
+        await keyboard.tab();
+        const first = handle(mounted, 'files');
+        expect(activeElement(mounted)).toBe(first);
+        expect(first.hasAttribute('data-focused')).toBe(true);
+        expect(first.hasAttribute('data-focus-visible')).toBe(true);
+        await keyboard.tab();
+        expect(activeElement(mounted)).toBe(handle(mounted, 'editor'));
+        expect(first.hasAttribute('data-focused')).toBe(false);
+        await keyboard.tab();
+        expect(activeElement(mounted)).toBe(byId(mounted, 'after'));
+      },
+      PHASE,
+    );
+
+    scenario(
+      'disabled: handles leave the tab order and take no keys or drags',
+      async ({ mount, keyboard, pointer }) => {
+        const mounted = await mount({
+          template: splitter({ isBetween: true, marks: [241] }),
+          props: { panels: TWO, isDisabled: true },
+          events: EVENTS,
+        });
+        const separator = handle(mounted, 'files');
+        expect(separator.getAttribute('aria-disabled')).toBe('true');
+        expect(separator.hasAttribute('tabindex')).toBe(false);
+        for (const element of [
+          mounted.part(),
+          ...mounted.parts('panel'),
+          ...mounted.parts('handle'),
+        ]) {
+          expect(element.hasAttribute('data-disabled')).toBe(true);
+        }
+        expect(mounted.state().isDisabled).toBe(true);
+        byId(mounted, 'before').focus();
+        await keyboard.tab();
+        expect(activeElement(mounted)).toBe(byId(mounted, 'after'));
+        separator.focus();
+        await keyboard.press('ArrowRight');
+        await keyboard.press('Home');
+        await pointer.down(separator);
+        await pointer.move(mark(mounted, 241));
+        await pointer.up();
+        expectLayout(mounted.state().layout, { files: 50, editor: 50 });
+        expect(mounted.events).toEqual([]);
+
+        await mounted.setProps({ isDisabled: false });
+        expect(separator.getAttribute('tabindex')).toBe('0');
+        expect(separator.getAttribute('aria-disabled')).not.toBe('true');
+        expect(mounted.part().hasAttribute('data-disabled')).toBe(false);
+      },
+      PHASE,
+    );
+  });
+
+  group('collapse and expand', () => {
+    scenario(
+      'collapse() collapses a panel to 0, making it inert and moving focus from inside it to its handle; expand() puts it back',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: splitter({
+            content: { files: [h('button', { id: 'open' }, 'Open')] },
+          }),
+          props: { panels: COLLAPSIBLE },
+          events: EVENTS,
+        });
+        byId(mounted, 'open').focus();
+        expect(await mounted.call('collapse', 'files')).toBe(true);
+        const files = panel(mounted, 'files');
+        expectLayout(mounted.state().layout, { files: 0, editor: 100 });
+        expect(mounted.state().collapsedKeys).toEqual(['files']);
+        expect(files.hasAttribute('data-collapsed')).toBe(true);
+        expect(files.hasAttribute('inert')).toBe(true);
+        expect(activeElement(mounted)).toBe(handle(mounted, 'files'));
+        expectLayouts(changes(mounted), [{ files: 0, editor: 100 }]);
+        expectLayouts(commits(mounted), [{ files: 0, editor: 100 }]);
+
+        expect(await mounted.call('collapse', 'files')).toBe(false);
+        expect(await mounted.call('expand', 'files')).toBe(true);
+        expectLayout(mounted.state().layout, { files: 50, editor: 50 });
+        expect(files.hasAttribute('inert')).toBe(false);
+        expect(files.hasAttribute('data-collapsed')).toBe(false);
+        expect(mounted.state().collapsedKeys).toEqual([]);
+        expect(await mounted.call('expand', 'files')).toBe(false);
+        expect(commits(mounted)).toHaveLength(2);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'collapse() and expand() refuse a panel that can’t collapse',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: splitter(),
+          props: { panels: COLLAPSIBLE },
+          events: EVENTS,
+        });
+        expect(await mounted.call('collapse', 'editor')).toBe(false);
+        expect(await mounted.call('expand', 'editor')).toBe(false);
+        expect(await mounted.call('collapse', 'nothing')).toBe(false);
+        expectLayout(mounted.state().layout, { files: 50, editor: 50 });
+        expect(mounted.events).toEqual([]);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'expand() puts back the size the panel had before it collapsed',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: splitter(),
+          props: {
+            panels: COLLAPSIBLE,
+            defaultLayout: { files: 35, editor: 65 },
+          },
+        });
+        await mounted.call('collapse', 'files');
+        await mounted.call('expand', 'files');
+        expectLayout(mounted.state().layout, { files: 35, editor: 65 });
+      },
+      PHASE,
+    );
+
+    scenario(
+      'a panel collapsed above 0 stays out of inert',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: splitter(),
+          props: {
+            panels: [
+              {
+                key: 'files',
+                minSize: 20,
+                isCollapsible: true,
+                collapsedSize: 5,
+              },
+              { key: 'editor' },
+            ],
+          },
+        });
+        await mounted.call('collapse', 'files');
+        expectLayout(mounted.state().layout, { files: 5, editor: 95 });
+        const files = panel(mounted, 'files');
+        expect(files.hasAttribute('data-collapsed')).toBe(true);
+        expect(files.hasAttribute('inert')).toBe(false);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'focus inside the last panel moves to the handle before it when it collapses',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: splitter({
+            content: { editor: [h('button', { id: 'save' }, 'Save')] },
+          }),
+          props: {
+            panels: [
+              { key: 'files' },
+              { key: 'editor', minSize: 20, isCollapsible: true },
+            ],
+          },
+        });
+        byId(mounted, 'save').focus();
+        await mounted.call('collapse', 'editor');
+        expect(panel(mounted, 'editor').hasAttribute('inert')).toBe(true);
+        expect(activeElement(mounted)).toBe(handle(mounted, 'files'));
+      },
+      PHASE,
+    );
+  });
+
+  group('renders', () => {
+    scenario(
+      'hovering, dragging, keys and collapsing render nothing',
+      async ({ mount, pointer, keyboard }) => {
+        const mounted = await mount({
+          template: splitter({ marks: [241] }),
+          props: { panels: COLLAPSIBLE },
+        });
+        const renders = mounted.renderCount();
+        const separator = handle(mounted, 'files');
+        await pointer.move(separator);
+        await pointer.down(separator);
+        await pointer.move(mark(mounted, 241));
+        await pointer.up();
+        await keyboard.press('ArrowLeft');
+        await keyboard.press('Enter');
+        await keyboard.press('Enter');
+        expectLayout(mounted.state().layout, { files: 59, editor: 41 });
+        expect(mounted.renderCount()).toBe(renders);
+      },
+      PHASE,
+    );
+  });
+
+  group('warnings', () => {
+    scenario(
+      'a handle with neither aria-label nor aria-labelledby warns in development',
+      async ({ mount }) => {
+        const spy = vi
+          .spyOn(console, 'warn')
+          .mockImplementation(() => undefined);
+        try {
+          await mount({
+            template: splitter({ isNamed: false }),
+            props: { panels: TWO },
+          });
+          const messages = spy.mock.calls.map((call) => String(call[0]));
+          expect(
+            messages.some(
+              (message) =>
+                message.includes('splitter') &&
+                message.includes('aria-labelledby'),
+            ),
+          ).toBe(true);
+        } finally {
+          spy.mockRestore();
+        }
+      },
+      PHASE,
+    );
+
+    scenario(
+      'a handle labelled by another element does not warn',
+      async ({ mount }) => {
+        const spy = vi
+          .spyOn(console, 'warn')
+          .mockImplementation(() => undefined);
+        try {
+          await mount({
+            template: [
+              h('span', { id: 'files-label' }, 'Files'),
+              ...splitter({
+                isNamed: false,
+                handle: { files: { 'aria-labelledby': 'files-label' } },
+              }),
+            ],
+            props: { panels: TWO },
+          });
+          const messages = spy.mock.calls.map((call) => String(call[0]));
+          expect(
+            messages.filter((message) => message.includes('aria-labelledby')),
+          ).toEqual([]);
+        } finally {
+          spy.mockRestore();
+        }
+      },
+      PHASE,
+    );
+  });
+
+  group('spoken output', () => {
+    scenario(
+      'reads a handle as a separator with its name, orientation, bounds, panel and value',
+      async ({ mount, spoken }) => {
+        await mount({ template: splitter(), props: { panels: BOUNDED } });
+        expect(await spoken()).toContain(
+          'separator, Files, orientated vertically, max value 60, min value 10, 1 control, 25',
+        );
+      },
+      PHASE,
+    );
+  });
+});
