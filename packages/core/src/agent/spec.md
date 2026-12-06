@@ -448,7 +448,13 @@ Each changes the runtime contract; the owner approved them with this spec
    definition's bindables report through their composer's, so a change
    reports once; with no observer, a change costs one lookup. The bridge
    turns each into the protocol's keys by reading the surface's `state`
-   with the value before and after.
+   with the value before and after. A `<key>Commit` event with details
+   (Slider's `valueCommit`, Splitter's `layoutCommit`) reports the commit
+   of `key` too, and the bridge reports a person's steps on such a key
+   once, at the commit, with the value from before the first step, as UI
+   SDK does (`ui-sdk:page/observe/registry.ts:597-650`); a change no
+   person made reports at once. `observe()` and `elementOf()` give the
+   same stream without an agent (UI SDK's `/observe`).
 
 ## Testing
 

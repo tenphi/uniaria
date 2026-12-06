@@ -37,7 +37,7 @@ const result = await agent[call.name](call.input);
 const stop = registerTools(agent, { allow: (step) => !step.confirm });
 ```
 
-Every change a step makes reports `source: 'agent'` in its change details, and `agent.subscribe(listener)` hears every change on the page.
+Every change a step makes reports `source: 'agent'` in its change details, and `agent.subscribe(listener)` hears every change on the page; a drag (Slider, Splitter) comes once, when it commits. `observe(listener, { within, isLive })` from `@uniaria/core/agent` hears the same without an agent, and `elementOf(ref)` finds a change's component.
 
 ## Prove it with a test
 

@@ -4,11 +4,12 @@ import {
   describeEntry,
   stageChanges,
 } from '@uniaria/core/history';
-import { releaseInput } from '@uniaria/testing/browser';
+import { pointer, releaseInput } from '@uniaria/testing/browser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
 import './select';
+import './slider';
 import './switch';
 import './text-field';
 
@@ -65,6 +66,21 @@ const PIN = `
       <input data-element="Input" type="password" value="1234" />
     </div>
   </uni-text-field>`;
+
+// A 200 px track at a fixed place, with a mark at 70% that takes no
+// pointer, so a drag to it ends at 70.
+const PRICE = `
+  <uni-slider default-value="50">
+    <div data-uni="slider" style="position: fixed; left: 40px; top: 40px; width: 200px">
+      <span data-element="Label">Price</span>
+      <div data-element="Track" style="position: relative; height: 20px">
+        <i data-at="70" style="position: absolute; left: 70%; width: 2px; height: 20px; translate: -50% 0; pointer-events: none"></i>
+        <div class="thumb" data-element="Thumb" style="position: absolute; left: var(--slider-position); width: 16px; height: 20px; translate: -50% 0">
+          <input data-element="Input" type="range" />
+        </div>
+      </div>
+    </div>
+  </uni-slider>`;
 
 function render(html: string): HTMLElement {
   const container = document.createElement('div');
@@ -273,6 +289,19 @@ describe('createHistory', () => {
     history.clear();
     expect(history.entries()).toEqual([]);
     expect(history.position()).toBe(0);
+  });
+
+  it('records a slider’s drag as one entry, which one step undoes', async () => {
+    const container = render(PRICE);
+    const { history } = record({ shouldCoalesce: false });
+    await pointer.down(container.querySelector('.thumb')!);
+    await pointer.move(container.querySelector('[data-at="70"]')!);
+    await pointer.up();
+    expect(history.entries()).toMatchObject([
+      { label: 'Price', previous: 50, value: 70, reason: 'drag' },
+    ]);
+    await history.seek(0);
+    expect(input('Price').value).toBe('50');
   });
 
   it('works with a spread agent, and refuses an object that isn’t one', () => {

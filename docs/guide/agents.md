@@ -242,7 +242,27 @@ const stop = agent.subscribe((change) => {
 ```
 
 A private value reads `"[redacted]"` there too, and a component an agent
-can't see reports only opening and closing.
+can't see reports only opening and closing. A Slider's drag or a Splitter's
+resize comes once, when it commits, with the value from before the drag, so
+an agent hears what a person did, not every pixel of it.
+
+`observe()` reports the same changes without creating an agent, for an
+activity log or analytics. `within` limits it to one part of the page,
+`isLive` hears every step of a drag, and `elementOf(ref)` finds a change's
+component on the page:
+
+```ts
+import { elementOf, observe } from '@uniaria/core/agent';
+
+const stop = observe(
+  (change) => {
+    if (change.source === 'agent') {
+      elementOf(change.ref)?.scrollIntoView({ block: 'nearest' });
+    }
+  },
+  { within: () => document.querySelector('#settings') },
+);
+```
 
 ## Components
 

@@ -20,7 +20,6 @@
 
 import type { AgentItem, Instance } from '../runtime';
 import { withChangeSource } from '../runtime';
-import { observeChanges } from '../runtime/observe';
 import { guardedActs } from './guard';
 import {
   buttonsOf,
@@ -39,6 +38,7 @@ import {
 } from './entries';
 import type { Entry, Page } from './entries';
 import { confirmOf, isMarkedSecret, isOffLimits } from './marks';
+import { listenChanges } from './observe';
 import {
   brief,
   differs,
@@ -87,8 +87,10 @@ export interface Agent {
   query(input: AgentQuery): Promise<AgentComponent[] | { error: string }>;
   /**
    * Calls `listener` with every change to a component, a person's or an
-   * agent's, until the returned function runs. A change to a component an
-   * agent can't see isn't reported, apart from it opening or closing.
+   * agent's, until the returned function runs. The same as `observe`: a
+   * change an interaction commits, like a slider's drag, comes once, when
+   * it commits. A change to a component an agent can't see isn't
+   * reported, apart from it opening or closing.
    */
   subscribe(listener: (change: ObservedChange) => void): () => void;
   /** `agentTools`: what the three take, for an agent that finds the bridge. */
@@ -1838,33 +1840,14 @@ export function createAgent(options: AgentOptions = {}): Agent {
       ),
     query: (input) => inTurn(() => query(input ?? {})),
     subscribe: (listener) =>
-      observeChanges(({ instance, key, value, previous, details }) => {
-        const entry = live().all.get(instance);
-        if (!entry || entry.isOffLimits || !entry.surface?.state) return;
-        const isListed = live().listed.includes(entry);
-        // A change becomes the protocol's keys it moves: `isSelected` is a
-        // switch's `checked` and a toggle button's `pressed`.
-        const as = (held: unknown) => ({ ...entry.state, [key]: held });
-        for (const name of stateKeys(entry)) {
-          const read = entry.surface.state[name]!;
-          const now = read(as(value), instance.api);
-          const was = read(as(previous), instance.api);
-          if (!differs(was, now)) continue;
-          if (!isListed && name !== 'open') continue;
-          listener({
-            ref: entry.ref,
-            component: entry.kind,
-            id: instance.id,
-            ...(entry.label === undefined ? {} : { label: entry.label }),
-            ...(entry.row === undefined ? {} : { row: entry.row }),
-            key: name,
-            value: redact(entry, now, name),
-            previous: redact(entry, was, name),
-            reason: details.reason,
-            source: details.source,
-          });
-        }
-      }),
+      listenChanges(
+        (change, entry, page) => {
+          if (change.key === 'open' || page.listed.includes(entry)) {
+            listener(change);
+          }
+        },
+        { read: live },
+      ),
     tools: agentTools,
   };
   guardedActs.set(agent.act, (steps, guard) =>

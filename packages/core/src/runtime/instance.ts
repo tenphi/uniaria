@@ -36,7 +36,7 @@ import type { ChangeOptions } from './change';
 import { createChangeDetails } from './change';
 import { reportChange } from './observe';
 import type { BindableSpec, EventsSchema, PropsSchema } from './schema';
-import { callbackName } from './schema';
+import { callbackName, stateName } from './schema';
 import { createStore } from './store';
 
 export interface InstanceOptions<D extends AnyDefinition> {
@@ -190,6 +190,21 @@ function idProps(definition: AnyDefinition): ReadonlyMap<string, string> {
     if (info.idOf !== undefined) result.set(info.idOf, info.key);
   }
   return result;
+}
+
+/**
+ * The bindable a commit event commits, by name: `valueCommit` → `value`,
+ * `openCommit` → `isOpen`.
+ */
+function committedBy(
+  definition: AnyDefinition,
+  event: string,
+): string | undefined {
+  if (!event.endsWith('Commit')) return undefined;
+  const name = event.slice(0, -'Commit'.length);
+  return definition.schema.props.find(
+    (info) => info.kind === 'bindable' && stateName(info.key) === name,
+  )?.key;
 }
 
 /** The id `values` give `part` through its `idOf` prop, if set. */
@@ -611,9 +626,27 @@ export function createInstance<D extends AnyDefinition>(
       },
       emit(name, detail, change) {
         const callback = readProps()[callbackName(name)] as Callback;
-        if (!callback) return;
-        if (change === undefined) callback(detail);
-        else callback(detail, createChangeDetails(change));
+        if (change === undefined) {
+          callback?.(detail);
+          return;
+        }
+        const details = createChangeDetails(change);
+        callback?.(detail, details);
+        // `valueCommit` commits `value`: the bridge reports its steps once.
+        const committed =
+          scoped === definition ? committedBy(scoped, name) : undefined;
+        const reader = committed && readers[committed];
+        if (reader && typeof reader === 'object') {
+          const value = reader.get();
+          reportChange({
+            instance,
+            key: committed,
+            value,
+            previous: value,
+            details,
+            isCommit: true,
+          });
+        }
       },
       element: (part) => {
         const own = partOf(part);
