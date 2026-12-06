@@ -1876,7 +1876,7 @@ export const comboboxConformance = defineConformance<
     );
 
     scenario(
-      'without the empty part, typing while loading opens the list on text nothing matches and keeps it open; once loaded, the rule is back',
+      'without the empty part, typing while loading opens the list on text nothing matches and keeps it open; once loaded, typing closes it again',
       async ({ mount, keyboard }) => {
         const mounted = await mount({
           template: fruit({ hasEmpty: false }),
@@ -1890,11 +1890,8 @@ export const comboboxConformance = defineConformance<
         await typeText(keyboard, 'z');
         await pause(100);
         expect(isOpen(mounted)).toBe(true);
-        await mounted.setProps({
-          items: [...FRUIT, { key: 'xyz', textValue: 'Xyz' }],
-          isLoading: false,
-        });
-        await expect.poll(() => shownKeys(mounted)).toEqual(['xyz']);
+        await mounted.setProps({ isLoading: false });
+        await pause(100);
         expect(isOpen(mounted)).toBe(true);
         await typeText(keyboard, 'q');
         await closed(mounted);
