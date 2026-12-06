@@ -680,6 +680,20 @@ describe('createReorder with a pointer', () => {
     expect(a.hasAttribute('data-dragging')).toBe(false);
   });
 
+  it('stops mid-drag without a word, leaving nothing picked up', () => {
+    const { instance, items, messages, changes } = mount();
+    const a = items.get('a')!;
+    const start = centerOf(a);
+    pointer('pointerdown', start, {}, a);
+    pointer('pointermove', { x: start.x, y: start.y + 50 });
+    expect(instance.getState().order).toEqual(['b', 'a', 'c', 'd']);
+    instance.stop();
+    expect(messages.map((message) => message.type)).toEqual(['grab', 'move']);
+    expect(instance.getState().order).toEqual(['a', 'b', 'c', 'd']);
+    expect(a.style.getPropertyValue('--drag-y')).toBe('');
+    expect(changes).toEqual([]);
+  });
+
   it('lets go with Escape', () => {
     const { instance, items, changes } = mount();
     const a = items.get('a')!;

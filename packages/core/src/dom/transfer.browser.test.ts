@@ -413,6 +413,26 @@ describe('createTransfer with a pointer', () => {
     expect(changes).toHaveLength(0);
   });
 
+  it('stops mid-drag without a word, leaving nothing picked up', () => {
+    const { instance, cards, columns, changes, messages } = mount();
+    const a = cards.get('a')!;
+    const start = centerOf(a);
+    pointer('pointerdown', start, {}, a);
+    const done = columns.get('done')!.getBoundingClientRect();
+    pointer('pointermove', { x: start.x + 10, y: start.y });
+    pointer('pointermove', { x: done.left + 20, y: done.top + 10 });
+    expect(instance.getState().lists.done).toEqual(['a']);
+    instance.stop();
+    expect(messages.map((message) => message.type)).toEqual(['grab', 'move']);
+    expect(document.querySelector('[data-drag-preview]')).toBeNull();
+    expect(instance.getState().lists).toEqual({
+      todo: ['a', 'b'],
+      doing: ['c'],
+      done: [],
+    });
+    expect(changes).toEqual([]);
+  });
+
   it('takes the nearest list when the pointer is between them', () => {
     const { instance, cards, columns } = mount();
     const a = cards.get('a')!;

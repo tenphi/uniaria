@@ -271,7 +271,10 @@ built: a key hint on each item (React Aria's
 ListBox reordering uses; moving between lists is `createTransfer`, below.
 A stop mid-move ends the draft and invalidates its items itself, since
 watchers don't run once the instance has stopped, so a restart (Vue's
-`<KeepAlive>`) shows nothing picked up.
+`<KeepAlive>`) shows nothing picked up. It ends the draft before it
+cancels the drag, so the drag's end finds nothing to put back and
+announces nothing; `createTransfer` and `createTreeReorder` stop the same
+way.
 
 Moving between lists (#111) is UI SDK's `createTransfer`: `createReorder`
 across lists, with a draft of every list, one `onTransfer(lists, change,

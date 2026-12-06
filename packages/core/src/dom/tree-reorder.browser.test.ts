@@ -514,6 +514,21 @@ describe('createTreeReorder with a pointer', () => {
     expect(changes[0]!.rows).toBe('b:1 a:1 a1:2 a2:2 c:1 c1:2');
   });
 
+  it('stops mid-drag without a word, leaving nothing picked up', () => {
+    const { instance, items, shown, messages, changes } = mount();
+    const b = items.get('b')!;
+    const start = centerOf(b);
+    pointer('pointerdown', start, {}, b);
+    pointer('pointermove', { x: start.x + 30, y: start.y });
+    expect(shown()).toBe('a:1 a1:2 a2:2 b:2 c:1 c1:2');
+    instance.stop();
+    expect(messages.map((message) => message.type)).toEqual(['grab', 'move']);
+    expect(shown()).toBe(TREE);
+    expect(instance.api.isMoving('b')).toBe(false);
+    expect(b.style.getPropertyValue('--drag-x')).toBe('');
+    expect(changes).toEqual([]);
+  });
+
   it('drags touch only from a handle, which gets touch-action', () => {
     const { items, instance } = mount({ hasHandles: true });
     const handle = items.get('b')!.querySelector('span')!;
