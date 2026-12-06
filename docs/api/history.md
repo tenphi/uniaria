@@ -117,8 +117,9 @@ and resolves with the ones it didn't put back:
   `allow` to go back, too.
 
 `staged.accept()` keeps the values: call it when the person takes the
-suggestion. Staging listens for those later edits until `revert()` or
-`accept()`.
+suggestion. Staging listens for those later edits until `revert()` ends or
+`accept()` is called. The first of the two decides: `accept()` once
+`revert()` began does nothing, and the rollback still keeps later edits.
 
 ## createUndoStack
 

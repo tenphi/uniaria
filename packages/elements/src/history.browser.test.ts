@@ -364,6 +364,31 @@ describe('stageChanges', () => {
     expect(input('Alerts').checked).toBe(false);
   });
 
+  it('keeps a later edit when accept() comes while the revert waits on allow', async () => {
+    render(NAME);
+    let isAsking = false;
+    const answers: ((isAllowed: boolean) => void)[] = [];
+    const agent = createAgent({
+      allow: () =>
+        isAsking
+          ? new Promise<boolean>((resolve) => answers.push(resolve))
+          : true,
+    });
+    const staged = await stageChanges(agent, [
+      { ref: 'Display name', value: 'Initech' },
+    ]);
+    isAsking = true;
+    const reverting = staged.revert();
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    // The first decision wins: the rollback goes on, still hearing edits.
+    staged.accept();
+    await typeAtEnd('Display name', '!');
+    expect(input('Display name').value).toBe('Initech!');
+    answers[0]!(true);
+    expect(await reverting).toMatchObject([{ key: 'value', before: 'Acme' }]);
+    expect(input('Display name').value).toBe('Initech!');
+  });
+
   it('keeps the values and stops listening once accepted', async () => {
     render(NAME);
     const agent = createAgent();
