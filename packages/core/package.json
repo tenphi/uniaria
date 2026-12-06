@@ -155,6 +155,11 @@
       "types": "./dist/async-options/index.d.ts",
       "default": "./dist/async-options/index.js"
     },
+    "./gesture": {
+      "uniaria-source": "./src/gesture/index.ts",
+      "types": "./dist/gesture/index.d.ts",
+      "default": "./dist/gesture/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [

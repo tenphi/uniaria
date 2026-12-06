@@ -187,4 +187,26 @@ const asyncOptions = [
   })),
 ];
 
-export default [...adapters, ...elements, ...styles, ...agent, ...asyncOptions];
+/**
+ * The math of throws, springs, stretches and directions (#123).
+ * @type {Check[]}
+ */
+const gesture = [
+  {
+    name: '@uniaria/core/gesture',
+    path: 'packages/core/dist/gesture/index.js',
+    import: {
+      'packages/core/dist/gesture/index.js':
+        '{ createVelocityTracker, projectDistance, solveSpring, rubberBand, sectorOf }',
+    },
+  },
+];
+
+export default [
+  ...adapters,
+  ...elements,
+  ...styles,
+  ...agent,
+  ...asyncOptions,
+  ...gesture,
+];
