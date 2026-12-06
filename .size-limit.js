@@ -164,4 +164,25 @@ const agent = [
   },
 ];
 
-export default [...adapters, ...elements, ...styles, ...agent];
+/**
+ * Options loaded for what the user types (#126), and the adapters' hooks
+ * around them.
+ * @type {Check[]}
+ */
+const asyncOptions = [
+  {
+    name: '@uniaria/core/async-options',
+    path: 'packages/core/dist/async-options/index.js',
+    import: {
+      'packages/core/dist/async-options/index.js': '{ createAsyncOptions }',
+    },
+  },
+  ...Object.entries(ADAPTERS).map(([name, { ignore }]) => ({
+    name: `@uniaria/${name}/async-options`,
+    path: named(name, 'async-options'),
+    import: { [named(name, 'async-options')]: '{ useAsyncOptions }' },
+    ignore,
+  })),
+];
+
+export default [...adapters, ...elements, ...styles, ...agent, ...asyncOptions];

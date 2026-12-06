@@ -27,6 +27,7 @@ const entries = {
   '@uniaria/vue/combobox': () => import('./combobox'),
   '@uniaria/vue/form': () => import('./form'),
   '@uniaria/vue/tabs': () => import('./tabs'),
+  '@uniaria/vue/async-options': () => import('./async-options'),
 };
 
 describe('SSR safety', () => {

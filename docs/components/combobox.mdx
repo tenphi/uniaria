@@ -210,18 +210,8 @@ const byDomain = (
 ) => endsWith(textValue, inputValue, collator);
 ```
 
-`filter: false` shows `items` as you give them, for filtering on a server from
-`inputchange`:
-
-```tsx
-const [query, setQuery] = useState('');
-const cities = useCitySearch(query); // your data
-const city = useCombobox({
-  items: cities,
-  filter: false,
-  onInputChange: setQuery,
-});
-```
+`filter: false` shows `items` as you give them, for filtering on a server
+(see [Loading from a server](#loading-from-a-server)).
 
 On the element, the `filter` attribute takes a built-in filter's name
 (`filter="startsWith"`); the `filter` property also takes a function, and
@@ -232,6 +222,41 @@ and mark it with `matchSegments()` and the `inputValue`, as on
 [Autocomplete](./autocomplete.mdx#highlighting-matches). `data-matched` on
 the part says the filter is on and the text itself matched: after a choice
 every option shows, and none has it.
+
+### Loading from a server
+
+To filter on a server, turn the built-in filter off (`filter: false`),
+show the items you loaded, and set `isLoading` while a load runs.
+[`createAsyncOptions`](../api/async-options.md) waits for typing to pause,
+drops answers a newer load replaces and keeps the last items meanwhile:
+
+```tsx
+import { useAsyncOptions } from '@uniaria/react/async-options';
+
+const options = useAsyncOptions(searchCities, { minLength: 1 });
+const city = useCombobox({
+  items: options.items,
+  filter: false,
+  isLoading: options.status === 'loading',
+  onInputChange: options.setQuery,
+});
+```
+
+- **Busy at once.** The list carries `aria-busy="true"` while `isLoading`.
+- **The indicator waits.** `data-loading` appears only once `isLoading` has
+  lasted `loadingDelay` milliseconds (1000), and goes as soon as it ends,
+  so a fast answer doesn't flicker. Show your spinner with CSS on
+  `[data-loading]`.
+- **The list stays open.** Typing while `isLoading` opens the list and
+  never closes it for having no match, since the matches aren't known yet.
+  Escape, a press outside and choosing still close it.
+- **The count waits.** No option count is announced while loading. Once the
+  load ends, the count is announced while the list is open, even if it
+  didn't change.
+- **The empty part** still shows while no option is there: write
+  "Loading…" in it while `isLoading`, rather than "No matches".
+
+On the element, set the `loading` attribute or the `isLoading` property.
 
 ### Choosing and settling
 
@@ -512,6 +537,8 @@ option's text, where you mark the matches.
 | `popoverTrigger`                                                                | `popover-trigger`                   | `'input' \| 'focus' \| 'manual'`                                                                                                         | `'input'`                     | What opens the list besides the button and the arrows.                                                                                                         |
 | `filter`                                                                        | `filter` (a name)                   | `'contains' \| 'startsWith' \| ((textValue: string, inputValue: string, item: Item, context: { collator, locale }) => boolean) \| false` | `'contains'`                  | Which options match the typed text: a built-in filter by name, or your own. `false` shows every item.                                                          |
 | `getKeywords`                                                                   | — (property)                        | `(item: Item) => readonly string[]`                                                                                                      |                               | More words the built-in filters match for an option, besides its text.                                                                                         |
+| `isLoading`                                                                     | `loading`                           | `boolean`                                                                                                                                | `false`                       | A load runs: the list is `aria-busy` and stays open, and `data-loading` follows after `loadingDelay` (see [Loading from a server](#loading-from-a-server)).    |
+| `loadingDelay`                                                                  | `loading-delay`                     | `number`                                                                                                                                 | `1000`                        | Milliseconds `isLoading` lasts before `data-loading` appears.                                                                                                  |
 | `allowsCustomValue`                                                             | `allows-custom-value`               | `boolean`                                                                                                                                | `false`                       | Text that matches no option becomes the value when it settles.                                                                                                 |
 | `isDisabled`                                                                    | `disabled`                          | `boolean`                                                                                                                                | `false`                       | The input and the button are natively disabled.                                                                                                                |
 | `isReadOnly`                                                                    | `readonly`                          | `boolean`                                                                                                                                | `false`                       | The input is natively read-only. The list opens from the button and the arrows and the highlight moves, but nothing is selected.                               |
@@ -617,6 +644,8 @@ On the custom element, read `element.instance.getState()`. See
 | `data-open`                                                       | named parts      | The list is open.                                                                       |
 | `data-entering`, `data-exiting`                                   | named parts      | The first frames after opening; closing, until your exit animations on the popover end. |
 | `data-empty`                                                      | named parts      | No option matches the text.                                                             |
+| `data-loading`                                                    | named parts      | `isLoading` has lasted `loadingDelay`.                                                  |
+| `aria-busy`                                                       | list             | `isLoading`.                                                                            |
 | `data-disabled`, `data-readonly`, `data-required`, `data-invalid` | named parts      | The combo box is disabled, read-only, required or invalid.                              |
 | `data-focus-within`, `data-focus-visible`                         | named parts      | Focus is in the root, and from the keyboard.                                            |
 | `data-pressed`, `data-hovered`                                    | button           | As on [Button](./button.mdx).                                                           |
@@ -688,7 +717,9 @@ composing, stay with the browser.
   active descendant is set.
 - **The option count** is announced politely when the list opens and when
   typing changes it while open: "3 options available". Matching disabled
-  options count too. Translate it with `optionCountAnnouncement`.
+  options count too. Translate it with `optionCountAnnouncement`. While
+  `isLoading` the list is `aria-busy` and the count waits, then it is
+  announced once the load ends.
 - **Spoken output.** The input reads "combobox, Fruit, has popup listbox, not
   expanded, autocomplete in list", and while an option is highlighted, "active
   descendant Banana". Filtered-out options aren't read.

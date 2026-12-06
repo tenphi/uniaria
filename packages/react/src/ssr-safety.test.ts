@@ -27,6 +27,7 @@ const entries = {
   '@uniaria/react/combobox': () => import('./combobox'),
   '@uniaria/react/form': () => import('./form'),
   '@uniaria/react/tabs': () => import('./tabs'),
+  '@uniaria/react/async-options': () => import('./async-options'),
 };
 
 describe('SSR safety', () => {

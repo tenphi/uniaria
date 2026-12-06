@@ -26,6 +26,7 @@ export default defineConfig({
     combobox: 'src/combobox.ts',
     form: 'src/form.ts',
     tabs: 'src/tabs.ts',
+    'async-options': 'src/async-options.ts',
   },
   format: 'esm',
   platform: 'neutral',

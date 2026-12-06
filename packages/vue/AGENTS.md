@@ -13,9 +13,10 @@ for internal state", and this package's [spec](./spec.md). Local rules:
 - Internal state never renders. `parts` and `getItemProps` read the current
   `connect()` when the render reads them; the store isn't reactive, so that
   subscribes the render to nothing. `useBehaviorState` is the only way a
-  render follows state: a `customRef` that reads the state when read and
-  triggers only when the store's notification changes the value a render
-  last read, so a prop change renders once.
+  render follows a behavior's state (`useAsyncOptions` follows loaded
+  items, which are data, in a shallow ref): a `customRef` that reads the
+  state when read and triggers only when the store's notification changes
+  the value a render last read, so a prop change renders once.
 - Props come as a getter, a ref, a reactive object (`defineProps()`) or a
   plain object read once. A pre-flush watcher calls `setProps()` before the
   render; `sync()` runs after the patch (`queuePostFlushCb`).

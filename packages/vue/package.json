@@ -115,6 +115,11 @@
       "types": "./dist/tabs.d.ts",
       "default": "./dist/tabs.js"
     },
+    "./async-options": {
+      "uniaria-source": "./src/async-options.ts",
+      "types": "./dist/async-options.d.ts",
+      "default": "./dist/async-options.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
