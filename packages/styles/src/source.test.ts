@@ -20,6 +20,7 @@ import { radio } from '@uniaria/core/radio';
 import { radioGroup } from '@uniaria/core/radio-group';
 import { select } from '@uniaria/core/select';
 import { slider } from '@uniaria/core/slider';
+import { splitter } from '@uniaria/core/splitter';
 import { toggleSwitch } from '@uniaria/core/switch';
 import { tabs } from '@uniaria/core/tabs';
 import { textField } from '@uniaria/core/text-field';
@@ -58,6 +59,7 @@ const DEFINITIONS: Record<
   tooltip,
   tabs,
   slider,
+  splitter,
 };
 
 /** Elements of the consumer's own that the styles expect, by component. */

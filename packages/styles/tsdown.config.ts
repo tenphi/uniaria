@@ -26,6 +26,7 @@ export default defineConfig({
     tooltip: 'src/components/tooltip.ts',
     tabs: 'src/components/tabs.ts',
     slider: 'src/components/slider.ts',
+    splitter: 'src/components/splitter.ts',
     build: 'src/build.ts',
     palette: 'src/palette/index.ts',
     tasty: 'src/plugin.ts',
