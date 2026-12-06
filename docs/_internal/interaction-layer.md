@@ -46,6 +46,7 @@ the items marked for a real device or screen reader stay open.
 | 19. Context menu       | Built; iOS unverified on a device                     | `dom/context-menu.ts`, `dom/consumed-click.ts`, their tests                     |
 | 20. Mobile viewport    | Built; unverified on a device                         | `dom/viewport.ts`, `dom/input-hints.ts`, their tests                            |
 | 21. Canvas             | Built, with connections; pinch unverified on a device | `dom/canvas.ts`, `dom/connect.ts`, their browser tests                          |
+| 22. Virtualization     | Built; Listbox runs on it                             | `dom/virtualizer.ts`, `dom/virtual.ts`, `virtual/`, their tests                 |
 
 Press is complete. Button's touch scenarios use real touch input, which only
 Chromium takes in the harness (DevTools `Input.dispatchTouchEvent`), so
@@ -429,6 +430,26 @@ its `aria-label` or text before its key; messages get both ports' names
 rather than a `label` function; and `onDraftChange()` lets the loose line
 be drawn without a render. React Aria and Cube UI Kit have no
 connections.
+
+Virtualization (issue #127) is UI SDK's `createVirtualizer` as
+`dom/virtualizer.ts`, on the `Virtualizer` engine `@uniaria/core/virtual`
+supplies (TanStack's `virtual-core`, behind UniAria's interface), and
+Listbox's virtualization (its spec, `components/listbox/virtualization.md`)
+now runs on it, adding only sections, option positions and Page Up and Page
+Down by geometry. It renders the rows in and near the view plus `keep()`'s
+keys, positions them with `translate` and logical insets through the
+binder, measures rows by key with a `ResizeObserver` (ignoring a hidden
+row's 0), and before the scroller has a size renders the first
+`initialItemCount`. `scrollTo(key, { align })` takes `auto`, `start`,
+`center` and `end`; the scroll margin is measured from the `list` part, so
+a sticky header inside the scroller is counted; `onEnd()` runs once per row
+count within `endThreshold` rows of the end. Where it differs from UI SDK:
+rows are keys, not indexes; `overscan` is 10, Listbox's, not 4; the margin
+is measured rather than given in px; and find in page doesn't reach rows
+that aren't rendered (UI SDK's `findable`), nor does a grid or masonry
+(`lanes`) virtualize. React Aria's virtualizer keeps the focused row
+rendered as `keep()` does; Cube UI Kit virtualizes flat lists with
+TanStack's React package.
 
 The gesture math (issue #123) is UI SDK's `/gesture` as its own entry,
 `@uniaria/core/gesture`: a velocity tracker (least squares over 70 ms, 0

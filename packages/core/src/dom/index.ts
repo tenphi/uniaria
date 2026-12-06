@@ -279,8 +279,18 @@ export type {
 export { elementEffect, mergeHandlers, partEffect, partElement } from './types';
 export type { DomHandlers, DomPartProps, InteractionContext } from './types';
 export type {
+  VirtualAlign,
   VirtualRowRange,
   VirtualRows,
   VirtualRowsOptions,
   Virtualizer,
 } from './virtual';
+export { createVirtualizer } from './virtualizer';
+export type {
+  VirtualItemSize,
+  VirtualScrollOptions,
+  VirtualStyle,
+  VirtualizerContext,
+  VirtualizerHandle,
+  VirtualizerOptions,
+} from './virtualizer';

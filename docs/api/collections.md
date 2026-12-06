@@ -824,6 +824,13 @@ In development, UniAria warns once when the `scroller` part is missing, when
 a pinned option in `renderedKeys` has no element, and, with an exact
 `itemSize`, when a row's measured size differs from it.
 
+### Your own list
+
+A definition of your own virtualizes with
+[`createVirtualizer`](./dom.md#createvirtualizer) from `@uniaria/core/dom`,
+the same code Listbox runs: a log, a table's rows or a strip of days, with
+the same engine.
+
 ### The Virtualizer interface
 
 The `virtualizer` prop takes any object with this shape, so another engine
@@ -844,14 +851,15 @@ interface Virtualizer {
 | `sizeOf(index)`         | A row's size along the axis: exact, or an estimate until measured.     |
 | `isHorizontal`, `isRtl` | The list's axis and direction.                                         |
 | `overscan`              | Rows kept beyond each edge of the view.                                |
+| `scrollMargin?`         | How far the rows' box starts into the scroller's content; 0.           |
 | `onChange()`            | Call it when the rows in view, the view's size or a row's size change. |
 
-| `VirtualRows`                            | Description                                                                                                                         |
-| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `update(options)`                        | New rows, sizes or overscan.                                                                                                        |
-| `viewSize()`                             | The view's length along the axis; `0` until the scroller has a size.                                                                |
-| `range()`                                | The first and last row in view with the overscan, both included, or `null` while the view has no size.                              |
-| `start(index)`, `size(index)`, `total()` | Where a row starts, its size, and the list's length.                                                                                |
-| `resize(index, size)`                    | A row's measured size. A row above the view keeps the first visible row in place.                                                   |
-| `scrollTo(index)`                        | Scrolls a row into view, to the nearest edge, inside the scroller's `scroll-padding`; once the view has a size, if it has none yet. |
-| `destroy()`                              | Stops observing the scroller.                                                                                                       |
+| `VirtualRows`                            | Description                                                                                                                                                                                               |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `update(options)`                        | New rows, sizes or overscan.                                                                                                                                                                              |
+| `viewSize()`                             | The view's length along the axis; `0` until the scroller has a size.                                                                                                                                      |
+| `range()`                                | The first and last row in view with the overscan, both included, or `null` while the view has no size.                                                                                                    |
+| `start(index)`, `size(index)`, `total()` | Where a row starts, its size, and the list's length.                                                                                                                                                      |
+| `resize(index, size)`                    | A row's measured size. A row above the view keeps the first visible row in place.                                                                                                                         |
+| `scrollTo(index, align?)`                | Scrolls a row into view inside the scroller's `scroll-padding`: to the nearest edge (`'auto'`), or with its `'start'`, `'center'` or `'end'` at the view's; once the view has a size, if it has none yet. |
+| `destroy()`                              | Stops observing the scroller.                                                                                                                                                                             |

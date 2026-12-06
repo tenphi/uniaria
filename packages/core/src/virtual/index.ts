@@ -25,6 +25,7 @@ import {
 import type { Rect, VirtualizerOptions } from '@tanstack/virtual-core';
 
 import type {
+  VirtualAlign,
   VirtualRowRange,
   VirtualRows,
   VirtualRowsOptions,
@@ -41,8 +42,10 @@ function create(initial: VirtualRowsOptions): VirtualRows {
   // The engine lays the rows out again only when its key function changes,
   // so each set of options gets a new one, and nothing else does.
   let getItemKey = (index: number) => options.keyOf(index);
-  /** A row to scroll to once the view has a size. */
-  let pending: number | null = null;
+  /** A row to scroll to once the view has a size, and where. */
+  let pending: { index: number; align: VirtualAlign } | null = null;
+  /** The engine counts the margin in every start; the interface doesn't. */
+  const margin = () => options.scrollMargin ?? 0;
   /** Reads the scroller's size now, rather than at the next resize. */
   let refresh: (() => void) | undefined;
 
@@ -57,6 +60,7 @@ function create(initial: VirtualRowsOptions): VirtualRows {
       horizontal: options.isHorizontal,
       isRtl: options.isRtl,
       overscan: options.overscan,
+      scrollMargin: margin(),
       scrollPaddingStart: padding.start,
       scrollPaddingEnd: padding.end,
       initialRect: { width: 0, height: 0 },
@@ -69,9 +73,9 @@ function create(initial: VirtualRowsOptions): VirtualRows {
         const read = () => {
           report({ width: element.clientWidth, height: element.clientHeight });
           if (pending !== null && viewSize() > 0) {
-            const index = pending;
+            const { index, align } = pending;
             pending = null;
-            scrollTo(index);
+            scrollTo(index, align);
           }
         };
         refresh = read;
@@ -104,11 +108,11 @@ function create(initial: VirtualRowsOptions): VirtualRows {
     return engine.measurementsCache[index];
   };
 
-  const scrollTo = (index: number): void => {
+  const scrollTo = (index: number, align: VirtualAlign = 'auto'): void => {
     if (index < 0 || index >= options.count) return;
     if (viewSize() === 0) refresh?.();
     if (viewSize() === 0) {
-      pending = index;
+      pending = { index, align };
       return;
     }
     pending = null;
@@ -130,7 +134,7 @@ function create(initial: VirtualRowsOptions): VirtualRows {
       }
     }
     engine.setOptions(engineOptions(padding));
-    engine.scrollToIndex(index, { align: 'auto' });
+    engine.scrollToIndex(index, { align });
   };
 
   return {
@@ -146,7 +150,10 @@ function create(initial: VirtualRowsOptions): VirtualRows {
       if (indexes.length === 0) return null;
       return { start: indexes[0]!, end: indexes[indexes.length - 1]! };
     },
-    start: (index) => item(index)?.start ?? 0,
+    start: (index) => {
+      const box = item(index);
+      return box ? box.start - margin() : 0;
+    },
     size: (index) => item(index)?.size ?? 0,
     total: () => engine.getTotalSize(),
     resize(index, size) {
@@ -164,6 +171,7 @@ function create(initial: VirtualRowsOptions): VirtualRows {
 export const virtualizer: Virtualizer = { create };
 
 export type {
+  VirtualAlign,
   VirtualRowRange,
   VirtualRows,
   VirtualRowsOptions,
