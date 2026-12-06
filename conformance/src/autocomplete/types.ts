@@ -37,6 +37,10 @@ export interface AutocompleteProps extends VirtualizationProps {
   shouldFocusWrap: boolean;
   locale: string | undefined;
   optionCountAnnouncement: (count: number) => string;
+  /** The items are loading (2026-12-06, #126). */
+  isLoading: boolean;
+  /** Milliseconds a load runs before `data-loading` shows. */
+  loadingDelay: number;
   inputId: string | undefined;
   listId: string | undefined;
   labelElementType: string;
