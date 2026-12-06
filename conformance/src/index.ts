@@ -29,6 +29,7 @@ import { popoverItemsConformance } from './popover/items.conformance';
 import { radioGroupConformance } from './radio-group/radio-group.conformance';
 import { selectConformance } from './select/select.conformance';
 import { selectItemsConformance } from './select/items.conformance';
+import { sliderConformance } from './slider/slider.conformance';
 import { comboboxConformance } from './combobox/combobox.conformance';
 import { comboboxItemsConformance } from './combobox/items.conformance';
 import { switchConformance } from './switch/switch.conformance';
@@ -60,6 +61,7 @@ export {
   radioGroupConformance,
   selectConformance,
   selectItemsConformance,
+  sliderConformance,
   comboboxConformance,
   comboboxItemsConformance,
   switchConformance,
@@ -123,6 +125,7 @@ export type {
 } from './popover/types';
 export type { RadioGroupProps, RadioGroupState } from './radio-group/types';
 export type { SelectItem, SelectProps, SelectState } from './select/types';
+export type { SliderProps, SliderState, SliderValue } from './slider/types';
 export type {
   ComboboxItem,
   ComboboxProps,
@@ -174,4 +177,6 @@ export const suites = [
   popoverInlineConformance,
   // The Tabs spec (phase 9).
   tabsConformance,
+  // The Slider spec (phase 11).
+  sliderConformance,
 ];
