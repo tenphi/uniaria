@@ -27,18 +27,21 @@
  *   range.
  * - **Pointer.** A mouse or pen press drops the range, and a drag from it
  *   paints one to the cell under the pointer. Touch only focuses, so a
- *   finger scrolls the grid.
+ *   finger scrolls the grid. Near a scroller's edge, a paint scrolls it
+ *   (`createAutoScroll`) and reaches the cells that come into view.
  * - **Announcements.** A range the keyboard changed is announced ("2 rows
  *   by 3 columns selected"), since only the active cell is read.
  *
- * Not built: scrolling near the grid's edge while painting, and ranges in
- * rows that aren't rendered (the layout's keys are the rendered grid's).
+ * Not built: ranges in rows that aren't rendered (the layout's keys are the
+ * rendered grid's).
  */
 
 import { cellRange, cellRangeChanges, cellsToText } from '../collections';
 import type { CellRange, GridLayout } from '../collections';
 import type { ChangeOptions } from '../runtime';
 import { announce } from './announcer';
+import { createAutoScroll } from './auto-scroll';
+import type { AutoScroll, AutoScrollSettings } from './auto-scroll';
 import { changeOf } from './change';
 import { createDrag } from './drag';
 import { isComposing } from './events';
@@ -90,6 +93,11 @@ export interface CellRangeOptions {
    * nothing.
    */
   message?(range: CellRange): string;
+  /**
+   * How a paint scrolls near a scroller's edge (`createAutoScroll`);
+   * `false` turns it off.
+   */
+  readonly autoScroll?: AutoScrollSettings | false;
 }
 
 export interface CellRangeSelection {
@@ -389,6 +397,38 @@ export function createCellRange(
     }
   };
 
+  let scroll: AutoScroll | null = null;
+  /** The pointer, for the cell under it once the grid has scrolled. */
+  let paintedAt: { x: number; y: number; event: Event } | null = null;
+
+  /** Paints from the pressed cell to the one under `x`, `y`. */
+  const paintTo = (x: number, y: number, event: Event) => {
+    const from = pressed;
+    if (from === null) return;
+    const doc = element(from)?.ownerDocument;
+    const hit = doc
+      ?.elementsFromPoint(x, y)
+      .map((node) => {
+        for (let each: Element | null = node; each; each = each.parentElement) {
+          const key = keyOf.get(each);
+          if (key !== undefined) return key;
+        }
+        return undefined;
+      })
+      .find((key) => key !== undefined);
+    if (hit === undefined) return;
+    select(
+      hit === from ? null : { anchor: from, end: hit },
+      changeOf('drag', event),
+    );
+  };
+
+  const stopScrolling = () => {
+    scroll?.stop();
+    scroll = null;
+    paintedAt = null;
+  };
+
   const paint = createDrag(ctx, {
     element: () => (pressed === null ? null : element(pressed)),
     threshold: 3,
@@ -407,39 +447,37 @@ export function createCellRange(
       innerHandlers
         .get(pressed)
         ?.dragstart?.(detail.event as unknown as DragEvent);
+      const settings = options.autoScroll;
+      const node = element(pressed);
+      scroll =
+        settings === false || !node
+          ? null
+          : createAutoScroll({
+              ...settings,
+              document: node.ownerDocument,
+              onScroll: () => {
+                const at = paintedAt;
+                if (at) ctx.batch(() => paintTo(at.x, at.y, at.event));
+              },
+            });
       return true;
     },
     onDrag: (detail) => {
-      const from = pressed;
-      if (from === null) return;
-      const doc = element(from)?.ownerDocument;
-      const hit = doc
-        ?.elementsFromPoint(detail.x, detail.y)
-        .map((node) => {
-          for (
-            let each: Element | null = node;
-            each;
-            each = each.parentElement
-          ) {
-            const key = keyOf.get(each);
-            if (key !== undefined) return key;
-          }
-          return undefined;
-        })
-        .find((key) => key !== undefined);
-      if (hit === undefined) return;
-      select(
-        hit === from ? null : { anchor: from, end: hit },
-        changeOf('drag', detail.event),
-      );
+      paintedAt = { x: detail.x, y: detail.y, event: detail.event as Event };
+      scroll?.update(detail.x, detail.y);
+      paintTo(detail.x, detail.y, detail.event as Event);
     },
     onDragEnd: () => {
+      stopScrolling();
       isPainting.set(false);
       pressed = null;
     },
   });
 
-  ctx.effect(() => () => paint.cancel());
+  ctx.effect(() => () => {
+    paint.cancel();
+    stopScrolling();
+  });
 
   /** Whether the press was Shift's stretch, which the cell's press skips. */
   const onPointerDown = (key: string, event: PointerEvent): boolean => {

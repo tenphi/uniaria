@@ -19,6 +19,8 @@ interface MountOptions {
   readonly hasHandles?: boolean;
   /** Other handlers for each item, passed to `itemProps()`. */
   readonly handlers?: (key: string) => DomHandlers;
+  /** The board's own style, in place of a plain 300 × 200 box. */
+  readonly rootStyle?: string;
 }
 
 /** A board of 40 px cards placed at their positions. */
@@ -27,6 +29,7 @@ function mount({
   options = {},
   hasHandles = false,
   handlers,
+  rootStyle = 'position: relative; width: 300px; height: 200px',
 }: MountOptions = {}) {
   let positions = { ...start };
   const changes: {
@@ -64,7 +67,7 @@ function mount({
   });
   const host = document.createElement('uni-board');
   const root = document.createElement('div');
-  root.setAttribute('style', 'position: relative; width: 300px; height: 200px');
+  root.setAttribute('style', rootStyle);
   const items = new Map<string, HTMLElement>();
   for (const [key, at] of Object.entries(start)) {
     const item = document.createElement('div');
@@ -112,6 +115,7 @@ function mount({
   };
   return {
     instance,
+    root,
     items,
     changes,
     messages,
@@ -324,6 +328,57 @@ describe('createMove with a pointer', () => {
     restart();
     expect(offset('a')).toEqual(['', '']);
     expect(items.get('a')!.hasAttribute('data-dragging')).toBe(false);
+  });
+});
+
+const frames = (count: number) =>
+  new Promise<void>((resolve) => {
+    const step = (left: number) =>
+      left ? requestAnimationFrame(() => step(left - 1)) : resolve();
+    step(count);
+  });
+
+describe('createMove near a scroller edge', () => {
+  it('scrolls the board while the pointer holds near its edge, and keeps the card under it', async () => {
+    const { root, items, offset, changes } = mount({
+      positions: { a: { x: 0, y: 0 }, b: { x: 0, y: 600 } },
+      rootStyle:
+        'position: relative; width: 300px; height: 120px; overflow: auto',
+    });
+    const a = items.get('a')!;
+    const start = centerOf(a);
+    const bottom = root.getBoundingClientRect().bottom - 4;
+    pointer('pointerdown', start, {}, a);
+    pointer('pointermove', { x: start.x, y: start.y + 10 });
+    pointer('pointermove', { x: start.x, y: bottom });
+    await frames(8);
+    const scrolled = root.scrollTop;
+    expect(scrolled).toBeGreaterThan(20);
+    // The card moved by the pointer's offset and by how far the board went.
+    expect(offset('a')).toEqual(['0px', `${bottom - start.y + scrolled}px`]);
+    pointer('pointerup', { x: start.x, y: bottom }, {}, a);
+    expect(changes).toHaveLength(1);
+    expect(changes[0]!.positions.a).toEqual({
+      x: 0,
+      y: bottom - start.y + scrolled,
+    });
+  });
+
+  it('scrolls nothing with autoScroll: false', async () => {
+    const { root, items } = mount({
+      positions: { a: { x: 0, y: 0 }, b: { x: 0, y: 600 } },
+      rootStyle:
+        'position: relative; width: 300px; height: 120px; overflow: auto',
+      options: { autoScroll: false },
+    });
+    // Firefox gives a scroller made where another just was that one's
+    // scroll.
+    root.scrollTop = 0;
+    const a = items.get('a')!;
+    const start = centerOf(a);
+    dragBy(a, [0, 10], [0, root.getBoundingClientRect().bottom - 4 - start.y]);
+    await frames(5);
+    expect(root.scrollTop).toBe(0);
   });
 });
 

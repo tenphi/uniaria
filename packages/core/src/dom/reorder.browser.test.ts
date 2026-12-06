@@ -28,6 +28,8 @@ interface MountOptions {
   readonly handlers?: (key: string) => DomHandlers;
   /** Items pressed with `createItemPress`, as in a list that selects. */
   readonly hasPress?: boolean;
+  /** The list's own style, in place of a plain column. */
+  readonly rootStyle?: string;
 }
 
 /**
@@ -43,6 +45,7 @@ function mount({
   dir = 'ltr',
   handlers,
   hasPress = false,
+  rootStyle,
 }: MountOptions = {}) {
   let order = [...keys];
   const presses: string[] = [];
@@ -97,9 +100,10 @@ function mount({
   root.dir = dir;
   root.setAttribute(
     'style',
-    columns
-      ? `display: flex; flex-wrap: wrap; width: ${columns * 40}px`
-      : 'display: flex; flex-direction: column; width: 120px',
+    rootStyle ??
+      (columns
+        ? `display: flex; flex-wrap: wrap; width: ${columns * 40}px`
+        : 'display: flex; flex-direction: column; width: 120px'),
   );
   const items = new Map<string, HTMLElement>();
   for (const key of keys) {
@@ -486,6 +490,64 @@ describe('createReorder with the keyboard', () => {
     expect(presses).toEqual(['a:Enter']);
     key(a, 'Enter');
     expect(presses).toEqual(['a:Enter', 'a:Enter']);
+  });
+});
+
+const frames = (count: number) =>
+  new Promise<void>((resolve) => {
+    const step = (left: number) =>
+      left ? requestAnimationFrame(() => step(left - 1)) : resolve();
+    step(count);
+  });
+
+describe('createReorder near a scroller edge', () => {
+  const keys = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'];
+  const rootStyle =
+    'display: flex; flex-direction: column; width: 120px; height: 120px; overflow: auto; position: relative';
+
+  it('scrolls the list while the pointer holds near its edge, and keeps the item under it', async () => {
+    const { instance, root, items, changes } = mount({ keys, rootStyle });
+    const a = items.get('a')!;
+    const start = centerOf(a);
+    pointer('pointerdown', start, {}, a);
+    const bottom = root.getBoundingClientRect().bottom - 4;
+    pointer('pointermove', { x: start.x, y: start.y + 10 });
+    pointer('pointermove', { x: start.x, y: bottom });
+    await frames(12);
+    expect(root.scrollTop).toBeGreaterThan(40);
+    // The pointer at rest points at rows the scroll brought up.
+    const order = instance.getState().order;
+    expect(order.indexOf('a')).toBeGreaterThan(3);
+    // Still under the pointer: its box holds the pointer.
+    const box = a.getBoundingClientRect();
+    const dy = Number.parseFloat(a.style.getPropertyValue('--drag-y'));
+    expect(box.top + dy).toBeLessThan(bottom);
+    expect(box.bottom + dy).toBeGreaterThan(bottom);
+    pointer('pointerup', { x: start.x, y: bottom }, {}, a);
+    expect(changes).toHaveLength(1);
+    expect(changes[0]!.keys.indexOf('a')).toBe(order.indexOf('a'));
+  });
+
+  it('scrolls nothing with autoScroll: false', async () => {
+    const { root, items } = mount({
+      keys,
+      rootStyle,
+      options: { autoScroll: false },
+    });
+    // Firefox gives a scroller made where another just was that one's
+    // scroll.
+    root.scrollTop = 0;
+    const a = items.get('a')!;
+    const start = centerOf(a);
+    pointer('pointerdown', start, {}, a);
+    pointer('pointermove', { x: start.x, y: start.y + 10 });
+    pointer('pointermove', {
+      x: start.x,
+      y: root.getBoundingClientRect().bottom - 4,
+    });
+    await frames(6);
+    expect(root.scrollTop).toBe(0);
+    pointer('pointerup', start, {}, a);
   });
 });
 

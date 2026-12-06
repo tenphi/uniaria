@@ -29,11 +29,15 @@
  *   `isTouched(key)` for items. Item boxes are read once, when it starts, in
  *   the surface's content coordinates, so a surface that scrolls while
  *   drawing keeps them right, and the rectangle follows the scroll.
+ * - **Scrolling.** Near a scroller's edge, the surface or the page scrolls
+ *   (`createAutoScroll`), and the rectangle grows with it.
  * - **End.** The selection changes once, when the pointer lifts; Escape
  *   lets go without selecting.
  */
 
 import { announce } from './announcer';
+import { createAutoScroll } from './auto-scroll';
+import type { AutoScroll, AutoScrollSettings } from './auto-scroll';
 import { createDrag } from './drag';
 import { isMac } from './platform';
 import type { DomHandlers, InteractionContext } from './types';
@@ -74,6 +78,11 @@ export interface LassoOptions {
   shouldStart?(event: PointerEvent): boolean;
   /** What screen readers hear when it selects; nothing by default. */
   message?(count: number): string;
+  /**
+   * How a drag scrolls near a scroller's edge (`createAutoScroll`);
+   * `false` turns it off.
+   */
+  readonly autoScroll?: AutoScrollSettings | false;
 }
 
 export interface Lasso {
@@ -113,6 +122,7 @@ export function createLasso(ctx: LassoContext, options: LassoOptions): Lasso {
   let start = { x: 0, y: 0 };
   let last = { x: 0, y: 0 };
   let surface: HTMLElement | null = null;
+  let scroll: AutoScroll | null = null;
 
   /** A client point in the surface's content coordinates. */
   const local = (element: HTMLElement, x: number, y: number) => {
@@ -152,6 +162,8 @@ export function createLasso(ctx: LassoContext, options: LassoOptions): Lasso {
   const onScroll = () => draw();
 
   const stop = () => {
+    scroll?.stop();
+    scroll = null;
     surface?.removeEventListener('scroll', onScroll);
     surface = null;
     items = [];
@@ -205,11 +217,22 @@ export function createLasso(ctx: LassoContext, options: LassoOptions): Lasso {
         });
       }
       element.addEventListener('scroll', onScroll, { passive: true });
+      const settings = options.autoScroll;
+      scroll =
+        settings === false
+          ? null
+          : createAutoScroll({
+              ...settings,
+              document: element.ownerDocument,
+              // The page scrolling moves the surface under a pointer at rest.
+              onScroll: () => ctx.batch(draw),
+            });
       draw();
       return true;
     },
     onDrag: (detail) => {
       last = { x: detail.x, y: detail.y };
+      scroll?.update(detail.x, detail.y);
       draw();
     },
     onDragEnd: (detail) => {
