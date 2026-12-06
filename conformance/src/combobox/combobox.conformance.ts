@@ -9,7 +9,9 @@
  * text settling on Enter and as focus leaves; Escape and Tab; presses on the
  * button, the options, the input and outside, and touch; the states; the
  * hidden input for forms, reset and required validation; focus within;
- * public state, render counts and spoken output. Phase 4.
+ * public state, render counts and spoken output. Phase 4. `isFiltered` and
+ * `query` joined the public state on 2026-12-06 (owner): the scenarios that
+ * read them are phase 10 until the adapters' runs reach it.
  *
  * Every scenario passes `items`; reading them from markup is the element's
  * own test.
@@ -36,6 +38,8 @@ type MountedCombobox = Mounted<ComboboxProps, ComboboxState>;
 
 const PHASE = { phase: 4 } as const;
 const TOUCH = { phase: 4, needs: ['touch'] } as const;
+/** `isFiltered` and `query` in the public state (owner, 2026-12-06). */
+const FILTER_STATE = { phase: 10 } as const;
 
 /** The named parts every template renders and the state attributes reach. */
 const PARTS = [
@@ -2099,6 +2103,8 @@ export const comboboxConformance = defineConformance<
           isErrorShown: false,
           isFocusWithin: false,
           isFocusVisible: false,
+          isFiltered: false,
+          query: '',
           isVirtualized: false,
           renderedKeys: ['apple', 'banana', 'cherry', 'date'],
           renderedSections: [],
@@ -2111,6 +2117,8 @@ export const comboboxConformance = defineConformance<
           isOpen: true,
           focusedKey: null,
           isFocusWithin: true,
+          isFiltered: true,
+          query: 'b',
         });
         await keyboard.press('ArrowDown');
         expect(mounted.state().focusedKey).toBe('banana');
@@ -2121,9 +2129,54 @@ export const comboboxConformance = defineConformance<
           inputValue: 'Banana',
           isOpen: false,
           focusedKey: null,
+          isFiltered: false,
+          query: '',
         });
       },
-      PHASE,
+      FILTER_STATE,
+    );
+
+    scenario(
+      'isFiltered and query follow typing; ArrowDown opens on every option, and only the revert on a second Escape stops the filter',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: fruit(),
+          props: { items: FRUIT },
+        });
+        input(mounted).focus();
+        await keyboard.press('ArrowDown');
+        await expect.poll(() => isOpen(mounted)).toBe(true);
+        expect(shownKeys(mounted)).toEqual([
+          'apple',
+          'banana',
+          'cherry',
+          'date',
+        ]);
+        expect(mounted.state()).toMatchObject({ isFiltered: false, query: '' });
+
+        await typeText(keyboard, ' ch');
+        expect(shownKeys(mounted)).toEqual(['cherry']);
+        expect(mounted.state()).toMatchObject({
+          inputValue: ' ch',
+          isFiltered: true,
+          query: 'ch',
+        });
+
+        await keyboard.press('Escape');
+        await closed(mounted);
+        expect(mounted.state()).toMatchObject({
+          inputValue: ' ch',
+          isFiltered: true,
+          query: 'ch',
+        });
+        await keyboard.press('Escape');
+        expect(mounted.state()).toMatchObject({
+          inputValue: '',
+          isFiltered: false,
+          query: '',
+        });
+      },
+      FILTER_STATE,
     );
 
     scenario(

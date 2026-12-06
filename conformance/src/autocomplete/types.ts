@@ -57,4 +57,8 @@ export interface AutocompleteState extends VirtualizationState {
   isErrorShown: boolean;
   isFocusWithin: boolean;
   isFocusVisible: boolean;
+  /** Whether the filter narrows the options now. */
+  isFiltered: boolean;
+  /** The trimmed text the filter matches now, or `''` while it shows every option. */
+  query: string;
 }
