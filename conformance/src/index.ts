@@ -30,6 +30,7 @@ import { radioGroupConformance } from './radio-group/radio-group.conformance';
 import { selectConformance } from './select/select.conformance';
 import { selectItemsConformance } from './select/items.conformance';
 import { sliderConformance } from './slider/slider.conformance';
+import { splitterConformance } from './splitter/splitter.conformance';
 import { comboboxConformance } from './combobox/combobox.conformance';
 import { comboboxItemsConformance } from './combobox/items.conformance';
 import { switchConformance } from './switch/switch.conformance';
@@ -64,6 +65,7 @@ export {
   sliderConformance,
   comboboxConformance,
   comboboxItemsConformance,
+  splitterConformance,
   switchConformance,
   tabsConformance,
   textFieldConformance,
@@ -127,6 +129,13 @@ export type { RadioGroupProps, RadioGroupState } from './radio-group/types';
 export type { SelectItem, SelectProps, SelectState } from './select/types';
 export type { SliderProps, SliderState, SliderValue } from './slider/types';
 export type {
+  SplitterLayout,
+  SplitterPanel,
+  SplitterProps,
+  SplitterSize,
+  SplitterState,
+} from './splitter/types';
+export type {
   ComboboxItem,
   ComboboxProps,
   ComboboxState,
@@ -179,4 +188,6 @@ export const suites = [
   tabsConformance,
   // The Slider spec (phase 11).
   sliderConformance,
+  // The Splitter spec (phase 11).
+  splitterConformance,
 ];
