@@ -692,6 +692,7 @@ export const select = defineBehavior({
       // the form gets one and `checkValidity()` sends it too; focus that
       // follows it in the same task shows, as React Aria shows it.
       let isReporting = false;
+      let handOff: ReturnType<typeof setTimeout> | undefined;
       const onInvalid = () => {
         isReporting = true;
         setTimeout(() => {
@@ -701,8 +702,22 @@ export const select = defineBehavior({
       const onFocus = () => {
         const trigger = triggerElement();
         if (!trigger) return;
-        if (isReporting) modalityTrackerFor(trigger)?.set('keyboard');
-        trigger.focus();
+        if (!isReporting) {
+          trigger.focus();
+          return;
+        }
+        // A task later, once the browser has shown its message on the
+        // hidden select: losing focus then closes it. Moved during the
+        // browser's own focus(), Firefox's message stayed over the page
+        // until a click, taking the presses under it (#189). Focus the page
+        // moved on meanwhile stays where it went.
+        clearTimeout(handOff);
+        handOff = setTimeout(() => {
+          const root = element.getRootNode() as Document | ShadowRoot;
+          if (root.activeElement !== element) return;
+          modalityTrackerFor(trigger)?.set('keyboard');
+          trigger.focus();
+        });
       };
       // Form reset goes back to the default, as NumberField's does:
       // defaultValue when uncontrolled, even one set after mount, and for a
@@ -732,6 +747,7 @@ export const select = defineBehavior({
         element.removeEventListener('invalid', onInvalid);
         element.removeEventListener('focus', onFocus);
         form?.removeEventListener('reset', onReset);
+        clearTimeout(handOff);
         for (const name of Object.keys(VISUALLY_HIDDEN)) {
           style.removeProperty(name);
         }
