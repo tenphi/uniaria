@@ -61,7 +61,9 @@ function create(initial: VirtualRowsOptions): VirtualRows {
       isRtl: options.isRtl,
       overscan: options.overscan,
       scrollMargin: margin(),
-      scrollPaddingStart: padding.start,
+      // What comes before the rows stays over them, like a sticky header,
+      // so a row scrolled to its start shows below it (UI SDK).
+      scrollPaddingStart: padding.start + margin(),
       scrollPaddingEnd: padding.end,
       initialRect: { width: 0, height: 0 },
       scrollToFn: elementScroll,
@@ -134,6 +136,18 @@ function create(initial: VirtualRowsOptions): VirtualRows {
       }
     }
     engine.setOptions(engineOptions(padding));
+    if (align === 'center') {
+      // The engine centres a row in the whole view; the rows' part of it
+      // starts past the margin and the scroll padding.
+      const box = item(index);
+      if (!box) return;
+      const view = viewSize() - padding.start - margin() - padding.end;
+      engine.scrollToOffset(
+        box.start + box.size / 2 - padding.start - margin() - view / 2,
+        { align: 'start' },
+      );
+      return;
+    }
     engine.scrollToIndex(index, { align });
   };
 
