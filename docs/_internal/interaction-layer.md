@@ -263,11 +263,28 @@ inside it become plain elements, since an upgraded copy would start an
 instance that joins its group or form through an id; and a copy of an
 element in a shadow root goes into that root, so its styles apply. Not
 built: a key hint on each item (React Aria's
-`aria-describedby`), moving between lists, and React Aria's native drag and
-drop, which UI Kit's ListBox reordering uses.
+`aria-describedby`) and React Aria's native drag and drop, which UI Kit's
+ListBox reordering uses; moving between lists is `createTransfer`, below.
 A stop mid-move ends the draft and invalidates its items itself, since
 watchers don't run once the instance has stopped, so a restart (Vue's
 `<KeepAlive>`) shows nothing picked up.
+
+Moving between lists (#111) is UI SDK's `createTransfer`: `createReorder`
+across lists, with a draft of every list, one `onTransfer(lists, change,
+move)` at the drop (reason `drag`, `move` saying what went where), the
+arrows along a list moving in it and the arrows across moving to the next
+list that `accepts()` the item at the same place, a pointer drag that
+always floats a `bindDragPreview` copy and goes to the list under the
+pointer or the nearest, auto scroll, and focus following the item into its
+new list. React Aria has no keyboard move between lists (its
+`useDraggableCollection` and `useDroppableCollection` drag between them
+with the native drag and drop API, and a keyboard drag picks a drop target
+with Tab), so UI SDK's keys stand. Where it differs from UI SDK: `axis`
+also takes lists of items that run left to right, stacked; the reason is
+`drag` with the source saying how, as in `createReorder`; `listProps()`
+marks the list the item is in (`data-drop-target`); and keys, presses and
+text fields are handled as in `createReorder`. Not built: moving into a
+virtualized list.
 
 Moving in two dimensions (issue #123, reduced scope) is UI SDK's
 `createMove` on `createDrag`: a pointer drags an item, or its `group()`,

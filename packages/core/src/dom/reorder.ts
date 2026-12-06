@@ -44,8 +44,9 @@
  *   or `message()`), since nothing else tells a screen reader where the
  *   item went.
  *
- * Not built: a description of the keys on each item, moving items between
- * lists, and virtualized lists (a drag measures the rendered items).
+ * Not built: a description of the keys on each item, and virtualized lists
+ * (a drag measures the rendered items). Moving items between lists is
+ * `createTransfer`.
  */
 
 import {
