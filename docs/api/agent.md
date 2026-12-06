@@ -110,7 +110,9 @@ value from before the drag, and `reason` and `source` are the commit's. A
 drag put back with Escape reports nothing. A change no person made (code's,
 an agent's) has no interaction to commit it, so it comes at once. A
 cancelled change isn't reported. A controlled component reports the change
-it asked for before its owner passes the value back.
+it asked for before its owner passes the value back. One change reports
+each key it moves, like a Splitter's `layout` and `collapsed`, and an
+autocomplete's `query` reports as its text changes.
 
 ## observe
 
@@ -150,11 +152,11 @@ observe((change) => {
 
 ## Marks
 
-| Attribute                   | Effect                                                                                      |
-| --------------------------- | ------------------------------------------------------------------------------------------- |
-| `data-agent-hidden`         | The element and everything in it is left out, and a step naming it fails.                   |
-| `data-agent-secret`         | Values inside read `"[redacted]"`, and failures say nothing of them.                        |
-| `data-agent-confirm="what"` | A step that changes something inside needs `allow` to answer `true`; `confirm` is the text. |
+| Attribute                   | Effect                                                                                                     |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `data-agent-hidden`         | The element and everything in it is left out, and a step naming it fails.                                  |
+| `data-agent-secret`         | Values, item labels and text inside read `"[redacted]"` or are left out, and failures say nothing of them. |
+| `data-agent-confirm="what"` | A step that changes something inside needs `allow` to answer `true`; `confirm` is the text.                |
 
 Password, one-time code and card fields (by `type` or `autocomplete`) are
 secret without a mark.

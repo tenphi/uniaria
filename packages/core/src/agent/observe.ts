@@ -14,15 +14,18 @@
 
 import type { Instance } from '../runtime';
 import { observeChanges } from '../runtime/observe';
-import { redact, scanPage, stateKeys } from './entries';
+import { changeKeys, redact, scanPage } from './entries';
 import type { Entry, Page } from './entries';
 import { differs } from './text';
 import type { ObservedChange } from './types';
 
-/** The page, read once until the code next waits. */
+/**
+ * The page, read once until the code next waits; `isFresh` reads it again,
+ * for a component that mounted since.
+ */
 let scanned: Page | undefined;
-const pageNow = (): Page => {
-  if (!scanned) {
+const pageNow = (isFresh = false): Page => {
+  if (!scanned || isFresh) {
     scanned = scanPage();
     queueMicrotask(() => (scanned = undefined));
   }
@@ -49,16 +52,21 @@ const isPersons = (source: string) =>
  * Calls `listener` with each change to a component an agent may see (not
  * `data-agent-hidden`), under the protocol's keys, with the entry it is
  * for, until the returned function runs. `read` gives the page; the
- * bridge passes its own, which it reads again after each step.
+ * bridge passes its own, which it reads again after each step. With
+ * `isFresh`, it reads the page again now: a component can mount and change
+ * before the code waits.
  */
 export function listenChanges(
   listener: (change: ObservedChange, entry: Entry, page: Page) => void,
-  { isLive = false, read = pageNow } = {},
+  {
+    isLive = false,
+    read = pageNow,
+  }: { isLive?: boolean; read?: (isFresh?: boolean) => Page } = {},
 ): () => void {
   /** The value before a person's first uncommitted step, by instance and key. */
   const started = new WeakMap<Instance, Map<string, unknown>>();
   return observeChanges(
-    ({ instance, key, value, previous, details, isCommit }) => {
+    ({ instance, key, value, previous, details, isCommit, readWith }) => {
       let from = previous;
       if (isCommit) {
         const held = started.get(instance);
@@ -75,16 +83,27 @@ export function listenChanges(
         if (held.has(key) !== isHeld) held.set(key, isHeld ? previous : value);
         if (isHeld) return;
       }
-      const page = read();
+      let page = read();
+      if (!page.all.has(instance)) page = read(true);
       const entry = page.all.get(instance);
-      if (!entry || entry.isOffLimits || !entry.surface?.state) return;
+      const surface = entry?.surface?.state;
+      if (!entry || entry.isOffLimits || !surface) return;
       // A change becomes the protocol's keys it moves: `isSelected` is a
-      // switch's `checked` and a toggle button's `pressed`.
-      const as = (held: unknown) => ({ ...entry.state, [key]: held });
-      for (const name of stateKeys(entry)) {
-        const readKey = entry.surface.state[name]!;
-        const now = readKey(as(value), instance.api);
-        const was = readKey(as(from), instance.api);
+      // switch's `checked` and a toggle button's `pressed`. Each is read
+      // from the component's public state with the bindable at the value
+      // before and after, so a key derived from it (Tabs' `value` from the
+      // tab shown, Splitter's `collapsed` from its layout) moves with it.
+      const names = changeKeys(entry);
+      const at = (held: unknown): unknown[] =>
+        readWith(held, () => {
+          const state = instance.getState();
+          return names.map((name) => surface[name]!(state, instance.api));
+        });
+      const nows = at(value);
+      const wases = at(from);
+      for (const [index, name] of names.entries()) {
+        const now = nows[index];
+        const was = wases[index];
         if (!differs(was, now)) continue;
         listener(
           {
@@ -157,19 +176,31 @@ export function observe(
  * changed.
  */
 export function elementOf(ref: string): Element | undefined {
-  for (const entry of pageNow().all.values()) {
-    if (entry.ref !== ref) continue;
-    const { elements } = entry;
-    return (
-      entry.parts.get('root') ??
-      elements.find(
-        (element) =>
-          !elements.some(
-            (other) => other !== element && other.contains(element),
-          ),
-      ) ??
-      elements[0]
-    );
-  }
-  return undefined;
+  const entry = entryOf(ref);
+  if (!entry) return undefined;
+  const { elements } = entry;
+  return (
+    entry.parts.get('root') ??
+    elements.find(
+      (element) =>
+        !elements.some((other) => other !== element && other.contains(element)),
+    ) ??
+    elements[0]
+  );
+}
+
+/** The component with this ref, from the page now, read again if needed. */
+const entryOf = (ref: string): Entry | undefined => {
+  const find = (page: Page) =>
+    [...page.all.values()].find((entry) => entry.ref === ref);
+  return find(pageNow()) ?? find(pageNow(true));
+};
+
+/**
+ * Every part element of the component with this ref, for telling where it
+ * is (history's `within`): a ref names one component, where two React
+ * roots or Vue apps can give two the same id.
+ */
+export function elementsOf(ref: string): readonly Element[] {
+  return entryOf(ref)?.elements ?? [];
 }
