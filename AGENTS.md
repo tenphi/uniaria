@@ -201,7 +201,10 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
   attribute or live DOM property, like Button's `elementType` and `href` and
   TextField's input `value`; a bindable adopts into its `default<Key>`) and
   `idOf` (the part whose id a plain prop sets, like Field's `controlId`; see
-  DOM, lifecycle and SSR).
+  DOM, lifecycle and SSR). `event<Detail>({ hasDetails: true })` declares a
+  commit event whose callback also gets the change's details, as a
+  bindable's does, from `ctx.emit(name, detail, change)` (Splitter's
+  `layoutCommit`; the Splitter spec, #123).
 - Event names are camelCase (`pressStart`, `openChange`): the DOM event is
   lowercase (`pressstart`) and the callback prop is `onPressStart`. A
   bindable's change event defaults to `<name>Change`, where the name drops an
@@ -239,8 +242,7 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
   Controls are one widget each: Button, ToggleButton, TextInput,
   NumberInput (TextInput and two Buttons; owner, 2026-12-06, #146), Listbox,
   Autocomplete, Popover, Dialog, Tabs, Splitter. Fields are Field around a
-  control, with a
-  form value: TextField (Field and TextInput), NumberField (Field and
+  control, with a form value: TextField (Field and TextInput), NumberField (Field and
   NumberInput), Select, Combobox, Slider (Field around its track and
   thumbs; owner, 2026-12-06, #123), and the checkbox, switch and radio
   components. One Field per control: TextInput and NumberInput have no
