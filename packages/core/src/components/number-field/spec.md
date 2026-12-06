@@ -1,6 +1,10 @@
 # NumberField spec
 
-Status: approved by @tenphi on 2026-10-17
+Status: approved by @tenphi on 2026-10-17. Since 2026-12-06 (owner, #146),
+NumberField is Field and NumberInput: NumberInput holds the number behavior
+this spec describes (Value, Keyboard, Pointer, touch and wheel,
+Announcements, Focus), and NumberField adds Field's labelling, the form
+value and the tooltip link ([NumberInput](../composition.md#numberinput)).
 
 ## Summary
 

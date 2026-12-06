@@ -68,7 +68,8 @@ to the highlighted option by its key.
 
 Each component has conformance scenarios, written from its approved
 specification before its implementation; TextInput, the input inside the
-text fields, is checked through TextField's. The same scenarios run:
+text fields, is checked through TextField's, and NumberInput through
+NumberField's. The same scenarios run:
 
 | Run                   | When        | What                                                                                                                                                             |
 | --------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |

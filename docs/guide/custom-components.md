@@ -361,6 +361,12 @@ compose them the same way:
   reset. Hover and focus come with it. It has no label and no element of
   its own: the behavior around it labels it. TextField is Field and
   TextInput.
+- **NumberInput** (`@uniaria/core/number-input`) is NumberField without
+  Field: the box, the input and its two buttons, with all of NumberField's
+  number behavior (parsing and formatting for the language, stepping by
+  keys, buttons and wheel, the bounds) and no label, description, error or
+  form value. NumberField is Field and NumberInput. See
+  [A number in your own field layout](#a-number-in-your-own-field-layout).
 - **Autocomplete** (`@uniaria/core/autocomplete`) is a text input that
   filters a list and moves a highlight through it while focus stays in the
   input. It has its own label, description and error parts, and an element.
@@ -447,6 +453,64 @@ export const hexInput = defineBehavior({
   given its value leaves the reset to you.
 - The veto can't refuse IME text in Chromium, which doesn't let a
   composition be cancelled.
+
+### A number in your own field layout
+
+Design systems often have a Field component of their own: a layout that
+puts a label, a description and an error around any control. Inside one,
+use NumberInput rather than NumberField, whose label would be a second one.
+Give it the label's id as `labelledBy`: the input takes its name from it,
+and so do the buttons, as "Increase Volume" and "Decrease Volume".
+
+```tsx
+import { useNumberInput } from '@uniaria/react/number-input';
+import { useId } from 'react';
+
+function Volume() {
+  const labelId = useId();
+  const volume = useNumberInput({
+    defaultValue: 5,
+    minValue: 0,
+    maxValue: 10,
+    labelledBy: labelId,
+  });
+  return (
+    <div className="field">
+      <span id={labelId} className="field-label">
+        Volume
+      </span>
+      <div {...volume.parts.root}>
+        <button {...volume.parts.decrement}>−</button>
+        <input {...volume.parts.input} />
+        <button {...volume.parts.increment}>+</button>
+      </div>
+    </div>
+  );
+}
+```
+
+- The layout owns the label and the messages. Point the input at a
+  description or an error with your own `aria-describedby`, since NumberInput
+  doesn't know them.
+- It has no form value: put a `name` on the input to submit its text, or use
+  NumberField, whose hidden input submits the number and which binds to a
+  [Form](../components/form.mdx) by `name`.
+- On a form reset it goes back to `defaultValue`, as NumberField does. Given
+  a `value`, it leaves the reset to you.
+- Compose it in a definition of your own as TextInput is above:
+  `ctx.use(numberInput, props, { parts: { root: 'box' } })` renders its box
+  on your `box` part. A slider's text box is one.
+
+|        | NumberInput                                                                                                                                                                                                                              |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Parts  | `root`, the box: a press on it outside a button focuses the input; `input`, as NumberField's without Field's attributes, plus `aria-labelledby` from `labelledBy`; `increment` and `decrement`, optional, as NumberField's               |
+| Props  | `value` (bindable, reported as `valueChange`), `minValue`, `maxValue`, `step`, `pageStep`, `formatOptions`, `locale`, `isWheelDisabled`, `isDisabled`, `isReadOnly`, `incrementLabel`, `decrementLabel`, `roleDescription`, `labelledBy` |
+| Events | `focusChange`, when the input gains or loses focus                                                                                                                                                                                       |
+| State  | `value`, `canIncrement`, `canDecrement`, `isFocused`, `isFocusVisible`, `isHovered`, `isDisabled`, `isReadOnly`                                                                                                                          |
+
+The state attributes are NumberField's: `data-hovered`, `data-focused`,
+`data-focus-visible`, `data-readonly` and `data-disabled` on the box and the
+input. The props work as [NumberField's](../components/number-field.mdx#props) do.
 
 ### A list behind a text box
 

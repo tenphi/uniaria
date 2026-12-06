@@ -35,10 +35,10 @@ Read the root [AGENTS.md](../../AGENTS.md) first, especially "Custom elements
   `html-custom-data.json`) from every entry's definition and docs page;
   `src/metadata.test.ts` fails while it is stale, as after any change to
   a definition's props, parts, events or actions.
-  TextInput has none, and `<uni-autocomplete>` has one: both are specified in
-  `packages/core/src/components/composition.md`, and their folders in
-  `packages/core/src/components/` (`text-input/`, `autocomplete/`) hold a
-  `spec.md` that points to it.
+  TextInput and NumberInput have none, and `<uni-autocomplete>` has one:
+  all three are specified in `packages/core/src/components/composition.md`,
+  and their folders in `packages/core/src/components/` (`text-input/`,
+  `number-input/`, `autocomplete/`) hold a `spec.md` that points to it.
 - `src/conformance-adapter.ts` implements the mount contract (it wraps the
   template's parts in the host and sets props as properties) and
   `src/conformance.browser.test.ts` runs every suite. Raise its `phase` as

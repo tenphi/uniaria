@@ -471,7 +471,7 @@ has named composables in `@uniaria/vue/<name>` (`useButton`,
 call, so the package imports in Node, and registers `<prefix>-<name>` (`uni-`
 by default). It returns the existing class when the name is already defined,
 and `undefined` where there is no `customElements`. Each component but
-TextInput, which only definitions compose, has a registering entry,
+TextInput and NumberInput, which only definitions compose, has a registering entry,
 `@uniaria/elements/<name>`.
 
 - **Props in through properties and attributes.** There is one property per
@@ -529,12 +529,13 @@ its own on a form reset.
 
 That is how there is exactly one implementation of each behavior, at two
 levels. Controls are behaviors for one widget: Button, ToggleButton,
-TextInput, Listbox, Autocomplete, Popover and Dialog. Fields put Field
-around a control and hold a form value. TextField is Field and TextInput,
-NumberField adds two Buttons to them, Select composes Field, Listbox,
+TextInput, NumberInput (TextInput and two Buttons), Listbox, Autocomplete,
+Popover and Dialog. Fields put Field around a control and hold a form
+value. TextField is Field and TextInput, NumberField is Field and
+NumberInput, Select composes Field, Listbox,
 Popover and a Button trigger, and Combobox is Autocomplete (Field,
 TextInput and Listbox) and Popover. A control is labelled by one Field:
-TextInput has none of its own, Listbox and Autocomplete carry Field's
+TextInput and NumberInput have none of their own, Listbox and Autocomplete carry Field's
 parts as optional parts, and a composite maps them rather than composing a
 second Field.
 

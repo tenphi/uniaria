@@ -89,8 +89,9 @@ Base UI and Zag.js, and when one of them fits better, see
 UniAria covers Button (with link mode), ToggleButton, Form, Field,
 TextField (inputs and text areas), NumberField, Checkbox, CheckboxGroup,
 Switch, RadioGroup, Dialog, Popover, Tooltip, Listbox, Autocomplete, Select
-and Combobox. TextInput, the input inside the text fields, has no element and
-is for your own definitions. See [Components](../components/index.mdx) and
+and Combobox. TextInput, the input inside the text fields, and NumberInput,
+the number input inside NumberField, have no element and are for your own
+definitions and field layouts. See [Components](../components/index.mdx) and
 [Custom components](./custom-components.md#build-on-the-controls).
 
 ## Agents

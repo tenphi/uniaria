@@ -10,6 +10,7 @@ const entries = {
   '@uniaria/vue/toggle-button': () => import('./toggle-button'),
   '@uniaria/vue/field': () => import('./field'),
   '@uniaria/vue/text-input': () => import('./text-input'),
+  '@uniaria/vue/number-input': () => import('./number-input'),
   '@uniaria/vue/text-field': () => import('./text-field'),
   '@uniaria/vue/number-field': () => import('./number-field'),
   '@uniaria/vue/checkbox': () => import('./checkbox'),

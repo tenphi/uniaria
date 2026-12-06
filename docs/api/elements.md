@@ -30,9 +30,10 @@ HTML.
 
 ## Registering entries
 
-Each component but TextInput has an entry that defines its element when
-imported, with the `uni-` prefix. TextInput has no element: a
-`<uni-text-field>` that renders only its input is the input on its own.
+Each component but TextInput and NumberInput has an entry that defines its
+element when imported, with the `uni-` prefix. They have no element: a
+`<uni-text-field>` that renders only its input is the input on its own, and
+a `<uni-number-field>` without a label part is the number input.
 
 | Entry                              | Element                | Class export       |
 | ---------------------------------- | ---------------------- | ------------------ |

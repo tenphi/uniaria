@@ -209,7 +209,7 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
 - Adapters are generic over definitions. `@uniaria/react`, `@uniaria/vue` and
   `@uniaria/elements` contain no component-specific behavior, only optional thin sugar
   (`@uniaria/elements` also has one registering entry per component that has
-  an element: every one but TextInput).
+  an element: every one but TextInput and NumberInput).
 - Composite components compose definitions with `ctx.use(def, props)`. Select
   is Listbox + Popover + trigger and Combobox is Autocomplete + Popover, where
   Autocomplete is Field + TextInput + Listbox (composition spec), so there is
@@ -236,11 +236,14 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
   no other link (owner, 2026-10-24, the composition spec).
 - Behaviors come in two levels, both public (owner, 2026-10-24, the
   composition spec, `packages/core/src/components/composition.md`).
-  Controls are one widget each: Button, ToggleButton, TextInput, Listbox,
+  Controls are one widget each: Button, ToggleButton, TextInput,
+  NumberInput (TextInput and two Buttons; owner, 2026-12-06, #146), Listbox,
   Autocomplete, Popover, Dialog, Tabs. Fields are Field around a control, with a
-  form value: TextField (Field and TextInput), NumberField (Field, TextInput
-  and two Buttons), Select, Combobox, and the checkbox, switch and radio
-  components. One Field per control: TextInput has no labelling, Listbox
+  form value: TextField (Field and TextInput), NumberField (Field and
+  NumberInput), Select, Combobox, and the checkbox, switch and radio
+  components. One Field per control: TextInput and NumberInput have no
+  labelling (NumberInput's `labelledBy` points at a label its consumer
+  renders), Listbox
   and Autocomplete keep Field's parts as optional parts, and a composite
   maps its control's Field instead of adding a second (Select leaves
   Listbox's out, Autocomplete labels its input and list with its own,
@@ -590,9 +593,11 @@ nested root apart exactly (`runtime/define.ts`: `partMarker()`):
 - No shadow DOM, no Lit. `defineElement` creates element classes inside the
   call, never at module scope.
 - Every component has an element except TextInput (owner, 2026-10-24, the
-  composition spec), which is only composed: a TextField that renders only
-  its input part is the input on its own. React and Vue can still render
-  TextInput with `useBehavior`, since the adapters are generic.
+  composition spec) and NumberInput (owner, 2026-12-06, #146), which are
+  only composed: a TextField that renders only its input part is the input
+  on its own, and a NumberField without a label is the number input. React
+  and Vue can still render them with `useBehavior`, since the adapters are
+  generic.
 - The element never creates, moves or removes nodes it did not create.
   Anything it must create (a live region) goes outside the consumer's tree;
   the one exception is the live announcer, which an open modal dialog hosts
@@ -708,14 +713,15 @@ One component per task, small commits, in this order:
 
 2. **Conformance scenarios.** Written from the approved spec in
    `conformance/src/<name>/`, in commits of their own, including
-   spoken-output checks with the virtual screen reader. TextInput has no
-   suite of its own: TextField's covers it, and browser tests next to it
-   cover the rest (composition spec).
+   spoken-output checks with the virtual screen reader. TextInput and
+   NumberInput have no suite of their own: TextField's and NumberField's
+   cover them, and browser tests cover the rest (composition spec).
 3. **Definition.** `packages/core/src/components/<name>/`, iterated until the
    scenarios pass in every adapter. Register the subpath in three places:
    `tsdown.config.ts` entry, `package.json` `exports`, and
    `src/ssr-safety.test.ts`.
-4. **Adapters and docs.** Element registering entry (TextInput has none),
+4. **Adapters and docs.** Element registering entry (TextInput and
+   NumberInput have none),
    a named-hook entry in React and in Vue (`@uniaria/react/<name>`,
    `@uniaria/vue/<name>`), registered as their `AGENTS.md` says, and the
    component's page in `docs/components/` with a live demo (see
@@ -738,12 +744,13 @@ joined on 2026-10-24 (owner, the composition spec), with TextField,
 NumberField and Combobox rebuilt on them. Form joined on 2026-10-24 (owner,
 the Form spec), with every field binding to it through Field. Tabs joined on
 2026-10-26 (owner, the Tabs spec), a control and a collection, with its
-element `<uni-tabs>`.
+element `<uni-tabs>`. NumberInput joined on 2026-12-06 (owner, #146), with
+NumberField rebuilt on it.
 
 Button also covers navigation (link mode with `href`); there is no separate
 Link component. Field plus a text control is `<Name>Field` (TextField,
 NumberField), and a text control without labelling is `<Name>Input`
-(TextInput; owner, 2026-10-24, the composition spec); TextField covers
+(TextInput, NumberInput; owner, 2026-10-24, the composition spec); TextField covers
 `<textarea>` too, so there is no separate TextArea.
 
 ## Conformance

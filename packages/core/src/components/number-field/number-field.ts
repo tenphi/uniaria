@@ -14,40 +14,20 @@
  */
 
 /**
- * NumberField, from the approved spec (`./spec.md`): Field and TextInput
- * composed on a native `<input type="text">`, Button composed twice for the
- * steppers, and `@internationalized/number` to parse and format. TextInput
- * holds the IME guard, hover and focus (composition spec); NumberField
- * passes it the text to show. Each edit is checked
- * before the browser applies it; the text is committed on blur, on Enter and
- * after a paste that replaces it, and stepped by the arrow and page keys,
- * Home and End, the buttons held down and the wheel. Modelled on React
- * Aria's `useNumberField`
+ * NumberField, from the approved spec (`./spec.md`): Field and NumberInput
+ * composed (composition spec, The components rebuilt on them). NumberInput
+ * holds everything about numbers: parsing and formatting, the edits it
+ * refuses, committing, stepping, the wheel and the buttons. NumberField adds
+ * Field's labelling, the hidden input that submits the number, the form
+ * binding and its reset, and the tooltip link. Modelled on React Aria's
+ * `useNumberField`
  * (`references/react-spectrum/packages/react-aria/src/numberfield/`).
  */
 
-import { NumberFormatter, NumberParser } from '@internationalized/number';
-
-import {
-  announce,
-  changeOf,
-  clearAnnouncer,
-  createRepeatPress,
-  isAndroid,
-  isComposing,
-  isIOS,
-  isIPhone,
-  localeOf,
-  watchLanguage,
-  mergeHandlers,
-  partEffect,
-  partElement,
-} from '../../dom';
-import { canonicalLocale } from '../../collections';
-import type { DomHandlers, DomPartProps, PressEvent } from '../../dom';
-import type { ChangeOptions, PartProps } from '../../runtime';
+import { changeOf, partEffect, partElement } from '../../dom';
+import type { DomPartProps } from '../../dom';
+import type { ChangeDetails, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
-import { NO_ITEM_PARTS, button } from '../button/button';
 import { formFieldProps, readFormProps } from '../field/binding';
 import {
   labelControl,
@@ -57,9 +37,8 @@ import {
 import { checkNumber } from '../form/constraints';
 import { formLink } from '../form/link';
 import type { Name } from '../form/values';
-import { textInput } from '../text-input/text-input';
+import { numberInput } from '../number-input/number-input';
 import { linkTooltip, tooltipLink } from '../tooltip/link';
-import { addDecimal, clamp, roundToStepPrecision, snapToStep } from './number';
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 
@@ -67,70 +46,9 @@ const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 const references = (...ids: (string | undefined)[]): string | undefined =>
   ids.filter(Boolean).join(' ') || undefined;
 
-/** Elements inside the wrapper that keep their own press. */
-const CONTROLS =
-  'a[href], button, input, select, textarea, label, [contenteditable], [tabindex]';
-
-/** VoiceOver reads a hyphen-minus next to a currency sign as nothing. */
-const MINUS = '−';
-
-type Platform = 'iphone' | 'android' | 'ios' | 'other';
-type Direction = 1 | -1;
-
-/** A number prop; `NaN` (an attribute that isn't a number) is unset. */
-const numberOr = (value: number | undefined): number | undefined =>
-  value === undefined || Number.isNaN(value) ? undefined : value;
-
 /** What the hidden input submits: the plain number, or `''` when empty. */
 const formValue = (value: number | null): string =>
   value === null ? '' : String(value);
-
-/** Format options as a key, so a new object with the same options is equal. */
-const optionsKey = (options: Intl.NumberFormatOptions): string =>
-  JSON.stringify(
-    Object.entries(options)
-      .filter(([, value]) => value !== undefined)
-      .sort(([a], [b]) => (a < b ? -1 : 1)),
-  );
-
-/**
- * The text an edit would leave (React Aria's `useFormattedTextField`):
- * `undefined` for an edit that is always allowed, `null` for one whose result
- * can't be known.
- */
-function nextText(
-  input: HTMLInputElement,
-  event: InputEvent,
-): string | null | undefined {
-  const { value } = input;
-  const start = input.selectionStart ?? value.length;
-  const end = input.selectionEnd ?? value.length;
-  switch (event.inputType) {
-    case 'historyUndo':
-    case 'historyRedo':
-    case 'insertLineBreak':
-      return undefined;
-    case 'deleteContent':
-    case 'deleteByCut':
-    case 'deleteByDrag':
-      return value.slice(0, start) + value.slice(end);
-    case 'deleteContentForward':
-      return start === end
-        ? value.slice(0, start) + value.slice(end + 1)
-        : value.slice(0, start) + value.slice(end);
-    case 'deleteContentBackward':
-      return start === end
-        ? value.slice(0, Math.max(start - 1, 0)) + value.slice(start)
-        : value.slice(0, start) + value.slice(end);
-    case 'deleteSoftLineBackward':
-    case 'deleteHardLineBackward':
-      return value.slice(start);
-    default:
-      return event.data === null
-        ? null
-        : value.slice(0, start) + event.data + value.slice(end);
-  }
-}
 
 export const numberField = defineBehavior({
   name: 'number-field',
@@ -190,96 +108,18 @@ export const numberField = defineBehavior({
   setup(ctx) {
     const { props } = ctx;
     // The field's own, or its form's, once Field is composed below. The
-    // controls take them as getters: a composed definition runs its props on
+    // input takes them as getters: a composed definition runs its props on
     // every prop read, and these read Field's.
     const formed: {
-      field?: { isDisabled(): boolean; isReadOnly(): boolean };
+      field?: {
+        isDisabled(): boolean;
+        isReadOnly(): boolean;
+        isRendered(part: 'label'): boolean;
+      };
     } = {};
     const isDisabled = () => formed.field?.isDisabled() ?? props.isDisabled();
     const isReadOnly = () => formed.field?.isReadOnly() ?? props.isReadOnly();
-    const min = () => numberOr(props.minValue());
-    const max = () => numberOr(props.maxValue());
-    const step = () => {
-      const value = numberOr(props.step());
-      return value !== undefined && value > 0 ? value : undefined;
-    };
 
-    // The input's language and the phone it is on, once it is attached. The
-    // server formats for `en-US` and writes the keyboard Android would get.
-    const inherited = ctx.state('en-US');
-    const platform = ctx.state<Platform | undefined>(undefined);
-    partEffect(ctx, 'input', (input) => {
-      const view = input.ownerDocument.defaultView;
-      const read = () => inherited.set(localeOf(input) ?? 'en-US');
-      read();
-      const stopWatching = watchLanguage(input.ownerDocument, () =>
-        ctx.batch(read),
-      );
-      if (!view) return stopWatching;
-      platform.set(
-        isIPhone(view)
-          ? 'iphone'
-          : isAndroid(view)
-            ? 'android'
-            : isIOS(view)
-              ? 'ios'
-              : 'other',
-      );
-      return stopWatching;
-    });
-    const locale = () => canonicalLocale(props.locale()) ?? inherited.get();
-
-    // Digits typed in another numbering system stay in it (React Aria).
-    const typedSystem = ctx.state<string | undefined>(undefined);
-    const options = ctx.memo(
-      () => [optionsKey(props.formatOptions())] as const,
-      (key): Intl.NumberFormatOptions =>
-        Object.fromEntries(JSON.parse(key) as [string, unknown][]),
-    );
-    // A copy each: the parser writes into the options it is given.
-    const parser = ctx.memo(
-      () => [locale(), options()] as const,
-      (tag, formatOptions) => new NumberParser(tag, { ...formatOptions }),
-    );
-    const formatter = ctx.memo(
-      () => [locale(), options(), typedSystem.get()] as const,
-      (tag, formatOptions, numberingSystem) =>
-        new NumberFormatter(
-          tag,
-          numberingSystem
-            ? { ...formatOptions, numberingSystem }
-            : formatOptions,
-        ),
-    );
-    const resolved = ctx.memo(
-      () => [formatter()] as const,
-      (current) => current.resolvedOptions(),
-    );
-    const format = (value: number | null) =>
-      value === null ? '' : formatter().format(value);
-    const isPartial = (text: string) =>
-      parser().isValidPartialNumber(text, min(), max());
-
-    /**
-     * A value as the field reads it: adopted markup text arrives as a
-     * string, parsed here, so it follows the locale the input turns out to
-     * have.
-     */
-    const numberOf = (raw: unknown, current: NumberParser): number | null => {
-      const value =
-        typeof raw === 'string' ? (raw.trim() ? current.parse(raw) : NaN) : raw;
-      return typeof value === 'number' && !Number.isNaN(value) ? value : null;
-    };
-    // The committed value.
-    const committed = ctx.memo(
-      () => [props.value.get() as unknown, parser()] as const,
-      numberOf,
-    );
-
-    // Bumped to write the parts again where the element and the state may
-    // differ: after a form reset, and after a value the consumer didn't take.
-    const resync = ctx.state(0);
-    const writeAgain = () => resync.set(resync.get() + 1);
     /**
      * Writes a value about to be reported to the hidden input, since the
      * binder writes parts only after the event: a `valueChange` listener's
@@ -289,338 +129,45 @@ export const numberField = defineBehavior({
       const hidden = partElement(ctx, 'hiddenInput') as HTMLInputElement | null;
       if (hidden) hidden.value = formValue(value);
     };
-    /**
-     * Reports a new value with the hidden input already holding it. A
-     * controlled value the consumer didn't take goes back after.
-     */
-    const report = (value: number | null, change: ChangeOptions) => {
-      writeHidden(value);
-      // A controlled value the consumer didn't take, or a cancelled one,
-      // goes back after.
-      if (!props.value.set(value, change) || props.value.isControlled()) {
-        writeAgain();
-      }
-    };
 
-    // The text typed since the last commit; without one the input shows the
-    // committed value. A new value, locale or format shows it again.
-    const draft = ctx.state<string | undefined>(undefined);
-    const text = () => draft.get() ?? format(committed());
-    ctx.watch(committed, () => draft.set(undefined));
-    ctx.watch(options, () => draft.set(undefined));
-    ctx.watch(locale, () => {
-      ctx.batch(() => {
-        draft.set(undefined);
-        typedSystem.set(undefined);
-      });
-    });
-    const typed = ctx.memo(
-      () => [text(), parser()] as const,
-      (current, currentParser) =>
-        current.trim() ? currentParser.parse(current) : NaN,
-    );
-
-    // A step is `step`, else 1, or 1% for percentages; a page 10 steps.
-    const stepSize = () =>
-      step() ?? (resolved().style === 'percent' ? 0.01 : 1);
-    const pageSize = () => {
-      const page = numberOr(props.pageStep());
-      return page !== undefined && page > 0
-        ? page
-        : roundToStepPrecision(stepSize() * 10, stepSize());
-    };
-    const snap = (value: number) => {
-      const size = step();
-      return size === undefined
-        ? clamp(value, min(), max())
-        : snapToStep(value, min(), max(), size);
-    };
-
-    /** Whether a step from the typed text would change it (React Aria). */
-    const canStep = (direction: Direction) => {
-      if (isDisabled() || isReadOnly()) return false;
-      const value = typed();
-      const bound = direction > 0 ? max() : min();
-      if (Number.isNaN(value) || bound === undefined) return true;
-      const snapped = snapToStep(value, min(), max(), stepSize());
-      if (direction > 0 ? snapped > value : snapped < value) return true;
-      const next = addDecimal(value, direction * stepSize());
-      return direction > 0 ? next <= bound : next >= bound;
-    };
-
-    /** Where a step goes from the typed text (React Aria's `safeNextStep`). */
-    const target = (direction: Direction, size: number) => {
-      const value = typed();
-      const unit = stepSize();
-      if (Number.isNaN(value)) {
-        const start = (direction > 0 ? min() : max()) ?? 0;
-        return snapToStep(start, min(), max(), unit);
-      }
-      // Off the step, the next step that way comes first.
-      const snapped = snapToStep(value, min(), max(), unit);
-      if (
-        size === unit &&
-        (direction > 0 ? snapped > value : snapped < value)
-      ) {
-        return snapped;
-      }
-      return snapToStep(
-        addDecimal(value, direction * size),
-        min(),
-        max(),
-        unit,
-      );
-    };
-
-    const say = (message: string) => {
-      const document = partElement(ctx, 'input')?.ownerDocument;
-      if (!document) return;
-      clearAnnouncer('assertive', document);
-      announce(message.replace('-', MINUS), { document });
-    };
-
-    /**
-     * Shows `value` and reports it, for a commit or a step, and announces
-     * the new text when it isn't what was typed.
-     */
-    const settle = (
-      value: number | null,
-      before: string,
-      change: ChangeOptions,
-    ) => {
-      const after = format(value);
-      ctx.batch(() => {
-        draft.set(undefined);
-        if (!Object.is(value, committed())) report(value, change);
-      });
-      if (after !== before) say(after);
-    };
-
-    /** Commits typed or pasted text (spec → Value, Commit). */
-    const commit = (input: string, change: ChangeOptions) => {
-      if (!input.trim()) return settle(null, input, change);
-      const value = parser().parse(input);
-      if (Number.isNaN(value)) return settle(committed(), input, change);
-      // Rounded to the precision the format shows, so the value is what
-      // the field displays.
-      settle(parser().parse(format(snap(value))), input, change);
-    };
-    // Untouched text is never judged: a consumer's value stays as given.
-    const commitDraft = (event: Event) => {
-      const current = draft.get();
-      if (current !== undefined) commit(current, changeOf('commit', event));
-    };
-
-    const stepBy = (direction: Direction, size: number, event: unknown) => {
-      if (!canStep(direction)) return false;
-      settle(target(direction, size), text(), changeOf('step', event));
-      return true;
-    };
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || isComposing(event)) return;
-      if (isDisabled() || isReadOnly()) return;
-      // Enter commits and still submits the form.
-      if (event.key === 'Enter') return commitDraft(event);
-      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
-        return;
-      }
-      switch (event.key) {
-        case 'ArrowUp':
-          stepBy(1, stepSize(), event);
-          break;
-        case 'ArrowDown':
-          stepBy(-1, stepSize(), event);
-          break;
-        case 'PageUp':
-          stepBy(1, pageSize(), event);
-          break;
-        case 'PageDown':
-          stepBy(-1, pageSize(), event);
-          break;
-        case 'Home': {
-          // Without that bound the caret moves, as in any text box.
-          const low = min();
-          if (low === undefined) return;
-          settle(low, text(), changeOf('step', event));
-          break;
-        }
-        case 'End': {
-          const high = max();
-          if (high === undefined) return;
-          settle(
-            snapToStep(high, min(), max(), stepSize()),
-            text(),
-            changeOf('step', event),
-          );
-          break;
-        }
-        default:
-          return;
-      }
-      event.preventDefault();
-    };
-
-    // TextInput holds the value back mid-composition. An invalid
-    // composition is undone at its end: Chromium doesn't let one be
-    // cancelled (crbug 1022204).
-    let beforeComposition:
-      { value: string; start: number | null; end: number | null } | undefined;
-    const type = (value: string) => {
-      ctx.batch(() => {
-        draft.set(value);
-        if (value.trim()) {
-          typedSystem.set(parser().getNumberingSystem(value));
-        }
-      });
-    };
-    const onCompositionStart = (event: CompositionEvent) => {
-      const input = event.target as HTMLInputElement;
-      beforeComposition = {
-        value: input.value,
-        start: input.selectionStart,
-        end: input.selectionEnd,
-      };
-    };
-    const onCompositionEnd = (event: CompositionEvent) => {
-      const input = event.target as HTMLInputElement;
-      if (isPartial(input.value)) return type(input.value);
-      if (!beforeComposition) return;
-      const { value, start, end } = beforeComposition;
-      input.value = value;
-      input.setSelectionRange(start, end);
-      type(value);
-      editing.api.revert();
-    };
-
-    // A paste over all the text is committed at once, so pasting
-    // `$1,234.50` works though its partial steps wouldn't (React Aria).
-    const onPaste = (event: ClipboardEvent) => {
-      if (event.defaultPrevented) return;
-      if (isDisabled() || isReadOnly()) return;
-      const input = event.target as HTMLInputElement;
-      const selected = (input.selectionEnd ?? 0) - (input.selectionStart ?? 0);
-      if (selected !== input.value.length) return;
-      event.preventDefault();
-      const pasted = event.clipboardData?.getData('text/plain').trim() ?? '';
-      if (pasted) typedSystem.set(parser().getNumberingSystem(pasted));
-      commit(pasted, changeOf('commit', event));
-    };
-
-    // The text, IME, hover and focus on the input. An edit `beforeinput`
-    // let through that isn't a partial number (one mid-composition) is put
-    // back at once.
-    const editing = ctx.use(
-      textInput,
+    // Everything about numbers, on the box, the input and the buttons. The
+    // buttons' default names end with the label, as the input's does.
+    const input = ctx.use(
+      numberInput,
       () => ({
-        value: text(),
-        onValueChange: (value: string) => {
-          if (isPartial(value)) type(value);
-          else editing.api.revert();
+        // Adopted markup text arrives as a string, which NumberInput parses.
+        value: props.value.get(),
+        onValueChange: (value: number | null, details: ChangeDetails) => {
+          writeHidden(value);
+          return props.value.set(value, details);
         },
+        minValue: props.minValue(),
+        maxValue: props.maxValue(),
+        step: props.step(),
+        pageStep: props.pageStep(),
+        formatOptions: props.formatOptions(),
+        locale: props.locale(),
+        isWheelDisabled: props.isWheelDisabled(),
         get isDisabled() {
           return isDisabled();
         },
         get isReadOnly() {
           return isReadOnly();
         },
+        incrementLabel: props.incrementLabel(),
+        decrementLabel: props.decrementLabel(),
+        roleDescription: props.roleDescription(),
+        get labelledBy() {
+          return references(
+            formed.field?.isRendered('label') ? ctx.ids.label : undefined,
+            props.labelledBy(),
+          );
+        },
         onFocusChange: (isFocused: boolean) =>
           ctx.emit('focusChange', isFocused),
       }),
-      { parts: { root: 'input' } },
+      { parts: { root: 'wrapper' } },
     );
-
-    // Each edit is checked before the browser applies it.
-    partEffect(ctx, 'input', (element) => {
-      const input = element as HTMLInputElement;
-      const onBeforeInput = (event: InputEvent) => {
-        const next = nextText(input, event);
-        if (next === undefined) return;
-        if (next === null || !isPartial(next)) event.preventDefault();
-      };
-      input.addEventListener('beforeinput', onBeforeInput);
-      return () => input.removeEventListener('beforeinput', onBeforeInput);
-    });
-
-    const isFocusWithin = (input: HTMLElement) => {
-      const active = input.ownerDocument.activeElement;
-      return (
-        active !== null &&
-        (active === input ||
-          active === partElement(ctx, 'increment') ||
-          active === partElement(ctx, 'decrement'))
-      );
-    };
-
-    // The wheel steps while focus is in the field and the pointer over the
-    // input; up increments, as Chromium's number input. React's wheel
-    // handlers are passive, so the listener is native.
-    partEffect(ctx, 'input', (input) => {
-      const onWheel = (event: WheelEvent) => {
-        if (props.isWheelDisabled() || isDisabled()) return;
-        if (isReadOnly() || !isFocusWithin(input)) return;
-        // A pinch zoom, or a mostly horizontal scroll.
-        if (event.ctrlKey) return;
-        if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
-        event.preventDefault();
-        stepBy(event.deltaY < 0 ? 1 : -1, stepSize(), event);
-      };
-      input.addEventListener('wheel', onWheel, { passive: false });
-      return () => input.removeEventListener('wheel', onWheel);
-    });
-
-    // Press and hold (React Aria's `useSpinButton`): a step at once, then
-    // after 400 ms one every 60 ms. A touch steps nothing at once, repeats
-    // after 600 ms, and steps once on release if it never repeated. One
-    // repeat press serves both buttons, so pressing one stops the other.
-    const repeatPress = createRepeatPress(ctx, {
-      onStep: (event) =>
-        stepBy(
-          event.target === partElement(ctx, 'increment') ? 1 : -1,
-          stepSize(),
-          event,
-        ),
-    });
-
-    // The input keeps focus, so a phone's keyboard stays open. Otherwise a
-    // mouse press focuses the input, and a touch or screen-reader press the
-    // button, so no keyboard opens and the reading position stays.
-    const focusOnPress = (event: PressEvent) => {
-      const input = partElement(ctx, 'input');
-      if (!input || input.ownerDocument.activeElement === input) return;
-      if (event.pointerType === 'mouse') input.focus();
-      else (event.target as HTMLElement).focus();
-    };
-    // The stepper held now. It stays enabled until it is released, so a
-    // press held to a bound goes on: disabling it would end the press and
-    // bring back the context menu and text selection under the finger.
-    const held = ctx.state<Direction | null>(null);
-    const stepper = (direction: Direction, part: 'increment' | 'decrement') =>
-      ctx.use(
-        button,
-        () => ({
-          isDisabled:
-            isDisabled() ||
-            isReadOnly() ||
-            (!canStep(direction) && held.get() !== direction),
-          isFocusableWhenDisabled: true,
-          shouldExcludeFromTabOrder: true,
-          shouldPreventFocusOnPress: true,
-          onPressStart: (event: PressEvent) => {
-            focusOnPress(event);
-            held.set(direction);
-            repeatPress.onPressStart(event);
-          },
-          onPressEnd: (event: PressEvent) => {
-            held.set(null);
-            repeatPress.onPressEnd(event);
-          },
-          onPress: repeatPress.onPress,
-        }),
-        { parts: { root: part, ...NO_ITEM_PARTS } },
-      );
-    const increment = stepper(1, 'increment');
-    const decrement = stepper(-1, 'decrement');
 
     // Hover, focus and typing on the input (Tooltip spec, Resolved
     // questions 2): a key closes the tooltip.
@@ -647,11 +194,15 @@ export const numberField = defineBehavior({
       toField: (value) => (typeof value === 'number' ? value : null),
       kind: 'text',
       defaultTrigger: 'blur',
-      isFocusWithin: () => editing.state().isFocused,
+      isFocusWithin: () => input.state().isFocused,
       check: (value) => {
         const doc = partElement(ctx, 'input')?.ownerDocument;
         return typeof value === 'number' && doc
-          ? checkNumber(doc, value, { min: min(), max: max(), step: step() })
+          ? checkNumber(doc, value, {
+              min: input.api.min(),
+              max: input.api.max(),
+              step: input.api.stepValue(),
+            })
           : null;
       },
       submitControls: () => {
@@ -663,123 +214,39 @@ export const numberField = defineBehavior({
 
     // Form reset goes back to the default, as TextField's does: defaultValue
     // when uncontrolled, even one set after mount, and for a controlled
-    // field without one, the value it mounted with, reported as `report()`
-    // does.
+    // field without one, the value it mounted with, with the hidden input
+    // written before it is reported. NumberInput drops its draft and writes
+    // its text again after the native reset.
     let initial: number | null | undefined;
     partEffect(ctx, 'input', (element) => {
-      if (initial === undefined) initial = committed();
+      if (initial === undefined) initial = input.api.committed();
       const form = (element as HTMLInputElement).form;
       if (!form) return;
-      let resyncTimer: ReturnType<typeof setTimeout> | undefined;
       const onReset = (event: Event) => {
         if (event.defaultPrevented) return;
-        ctx.batch(() => {
-          draft.set(undefined);
-          props.value.reset({
-            change: changeOf('reset', event),
-            fallback: initial,
-            readDefault: (raw) => numberOf(raw, parser()),
-            beforeReport: writeHidden,
-          });
-          if (props.value.isControlled()) writeAgain();
+        props.value.reset({
+          change: changeOf('reset', event),
+          fallback: initial,
+          readDefault: input.api.numberOf,
+          beforeReport: writeHidden,
         });
-        // The native reset runs after this event and puts back the value
-        // attribute, so the text is written again after it.
-        clearTimeout(resyncTimer);
-        resyncTimer = setTimeout(writeAgain);
       };
       form.addEventListener('reset', onReset);
-      return () => {
-        form.removeEventListener('reset', onReset);
-        clearTimeout(resyncTimer);
-      };
+      return () => form.removeEventListener('reset', onReset);
     });
-
-    // The wrapper draws the box around the input and the buttons, so a
-    // press on it outside any control focuses the input.
-    const focusInput = (event: MouseEvent) => {
-      const input = partElement(ctx, 'input');
-      const wrapper = partElement(ctx, 'wrapper');
-      if (!input || !wrapper || event.button !== 0 || isDisabled()) {
-        return;
-      }
-      const control = (event.target as Element).closest(CONTROLS);
-      if (control && wrapper.contains(control)) return;
-      event.preventDefault();
-      input.focus();
-    };
-
-    /** The phone keyboard with what can be typed (spec → Keyboard). */
-    const inputMode = () => {
-      const low = min();
-      const hasNegative = low === undefined || low < 0;
-      const hasDecimals = (resolved().maximumFractionDigits ?? 0) > 0;
-      switch (platform.get()) {
-        case 'iphone':
-          // An iPhone's number keyboards have no minus sign.
-          return hasNegative ? 'text' : hasDecimals ? 'decimal' : 'numeric';
-        case 'android':
-        case undefined:
-          // Android's numeric keyboard has a minus sign; decimal has none.
-          return !hasNegative && hasDecimals ? 'decimal' : 'numeric';
-        default:
-          return 'numeric';
-      }
-    };
 
     return {
       field: labelling,
-      increment,
-      decrement,
-      /**
-       * Sets the number as a commit does, snapped and rounded as the field
-       * shows it: the agent bridge's path (agent bridge spec, Runtime
-       * changes 3). Refused while disabled or read-only.
-       */
-      setNumber: (value: number | null, change: ChangeOptions): boolean => {
-        if (isDisabled() || isReadOnly()) return false;
-        const next =
-          value === null ? null : parser().parse(format(snap(value)));
-        settle(next, text(), change);
-        return true;
-      },
-      /** One step, as a stepper's press: the agent bridge's path. */
-      step: (direction: Direction): boolean =>
-        stepBy(direction, stepSize(), undefined),
-      /** The bounds and step, for the agent bridge. */
-      limits: () => ({
-        min: min() ?? null,
-        max: max() ?? null,
-        step: step() ?? null,
-      }),
-      committed,
-      text,
-      canStep,
-      inputMode,
-      isEnglish: () => locale().split('-')[0] === 'en',
-      platform: () => platform.get(),
-      editing,
-      focusInput,
-      /** No context menu over a held button. */
-      stepperHandlers: repeatPress.handlers,
-      handlers: {
-        keydown: onKeyDown,
-        paste: onPaste,
-        focusout: commitDraft,
-        compositionstart: onCompositionStart,
-        compositionend: onCompositionEnd,
-      } satisfies DomHandlers,
+      input,
+      // The agent bridge's paths (agent bridge spec, Runtime changes 3).
+      setNumber: input.api.setNumber,
+      step: input.api.step,
+      limits: input.api.limits,
     };
   },
   expose({ props, api }) {
-    const { isFocused, isFocusVisible, isHovered } = api.editing.state();
     return {
-      value: api.committed(),
-      canIncrement: api.canStep(1),
-      canDecrement: api.canStep(-1),
-      isFocused,
-      isFocusVisible,
-      isHovered,
+      ...api.input.state(),
       isDisabled: api.field.api.isDisabled(),
       isReadOnly: api.field.api.isReadOnly(),
       isRequired: props.isRequired(),
@@ -787,11 +254,10 @@ export const numberField = defineBehavior({
       isErrorShown: api.field.api.isErrorShown(),
     };
   },
-  connect({ props, ids, api }) {
+  connect({ api }) {
     const { control, ...parts } = api.field.connect();
-    const editing = api.editing.connect().root as DomPartProps;
-    const { isFocused, isFocusVisible, isHovered } = api.editing.state();
-    const isDisabled = api.field.api.isDisabled();
+    const box = api.input.connect();
+    const { isFocused, isFocusVisible, isHovered } = api.input.state();
     // Every field part, so the box, the label and the messages can be styled.
     const state = {
       'data-hovered': flag(isHovered),
@@ -803,87 +269,33 @@ export const numberField = defineBehavior({
       ...part,
       attrs: { ...part.attrs, ...state },
     });
-    const platform = api.platform();
-    const isApple = platform === 'iphone' || platform === 'ios';
-    const roleDescription =
-      props.roleDescription() ?? (api.isEnglish() ? 'Number field' : undefined);
-    const input: DomPartProps = {
-      ...editing,
-      attrs: {
-        ...editing.attrs,
-        ...control.attrs,
-        ...state,
-        type: 'text',
-        inputmode: api.inputMode(),
-        autocomplete: 'off',
-        autocorrect: 'off',
-        spellcheck: 'false',
-        // Left off on iOS, so VoiceOver reads the required state.
-        'aria-roledescription': isApple ? undefined : roleDescription,
-      },
-      on: mergeHandlers(editing.on ?? {}, api.handlers),
-    };
-
-    // A name the consumer passes is the whole name, so a translation can put
-    // the label anywhere ("Menge erhöhen"). The English default is followed
-    // by the field's label, by reference (Resolved questions 2).
-    const labelledBy = references(
-      api.field.api.isRendered('label') ? parts.label.attrs.id : undefined,
-      props.labelledBy(),
-    );
-    const stepper = (
-      composed: typeof api.increment,
-      id: string,
-      label: string | undefined,
-      fallback: string,
-    ): DomPartProps => {
-      const root = composed.connect().root as DomPartProps;
-      return {
-        ...root,
-        attrs: {
-          ...root.attrs,
-          id,
-          'aria-label': label ?? fallback,
-          'aria-labelledby':
-            label === undefined && labelledBy
-              ? `${id} ${labelledBy}`
-              : undefined,
-          'aria-controls': control.attrs.id,
-        },
-        on: mergeHandlers(root.on ?? {}, api.stepperHandlers),
-      };
-    };
-    const value = api.committed();
+    const input = box.input as DomPartProps;
+    const wrapper = box.root as DomPartProps;
 
     return {
       root: withState(parts.root),
       // The box around the input and the buttons, with Field's state
       // attributes as on the root.
       wrapper: {
-        attrs: { ...parts.root.attrs, ...state },
-        on: { mousedown: api.focusInput },
+        ...wrapper,
+        attrs: { ...wrapper.attrs, ...parts.root.attrs, ...state },
       } satisfies DomPartProps,
       label: withState(parts.label),
-      input,
-      increment: stepper(
-        api.increment,
-        ids.increment,
-        props.incrementLabel(),
-        'Increase',
-      ),
-      decrement: stepper(
-        api.decrement,
-        ids.decrement,
-        props.decrementLabel(),
-        'Decrease',
-      ),
+      // Field labels and describes the input, over NumberInput's
+      // `aria-labelledby`.
+      input: {
+        ...input,
+        attrs: { ...input.attrs, ...control.attrs, ...state },
+      } satisfies DomPartProps,
+      increment: box.increment,
+      decrement: box.decrement,
       hiddenInput: {
         attrs: {
           type: 'hidden',
-          disabled: flag(isDisabled),
+          disabled: flag(api.field.api.isDisabled()),
           ...api.field.api.submitAttrs(),
         },
-        properties: { value: formValue(value) },
+        properties: { value: formValue(api.input.state().value) },
       },
       description: withState(parts.description),
       error: withState(parts.error),

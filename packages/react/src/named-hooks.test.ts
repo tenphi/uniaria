@@ -7,6 +7,7 @@ const ENTRIES = {
   field: () => import('./field'),
   'text-input': () => import('./text-input'),
   'text-field': () => import('./text-field'),
+  'number-input': () => import('./number-input'),
   'number-field': () => import('./number-field'),
   checkbox: () => import('./checkbox'),
   'checkbox-group': () => import('./checkbox-group'),
