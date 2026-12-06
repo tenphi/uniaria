@@ -511,6 +511,9 @@ first `<option>` and one `<option>` per item, keeps its selection, `multiple`,
   in multiple mode.
 - With `isRequired`, the browser blocks submitting nothing. When the select
   is the form's first invalid control, focus moves to its trigger and shows.
+  The browser's own message would point at the hidden `<select>`, so it
+  closes as focus moves: show the error yourself, or let
+  [Form](./form.mdx) show it through the field's `errorText`.
   `form.checkValidity()` moves no focus.
 - Resetting the form goes back to `defaultValue`, even one set after the
   select rendered, and `valueChange` reports it. A controlled select gets a

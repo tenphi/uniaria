@@ -290,8 +290,14 @@ the list is hidden needs a real one (Resolved questions 1).
   the hidden `<select>` as the form's first invalid control and focuses it,
   focus moves to the trigger and shows, as React Aria. The `invalid` event
   alone moves none: every invalid control in the form gets one, and
-  `checkValidity()` sends it too. The browser's message points at the hidden
-  `<select>`, which sits inside the root.
+  `checkValidity()` sends it too. Focus moves a task after the browser's
+  report, unless the page moved it elsewhere meanwhile, so the browser's
+  message, which points at the hidden `<select>`, closes as it loses focus.
+  Moved during the browser's own `focus()`, Firefox's message stayed over
+  the page until a click and took the presses under it (#189). React Aria
+  suppresses the message instead (`preventDefault()` on `invalid`); here
+  the browser then focuses the next invalid control that isn't a select,
+  so the first one would lose focus.
 
 ## Pointer and touch
 

@@ -1,5 +1,25 @@
 # @uniaria/core
 
+## 0.11.0
+
+### Minor Changes
+
+- [#197](https://github.com/tenphi/uniaria/pull/197) [`d449b88`](https://github.com/tenphi/uniaria/commit/d449b88152a1bb141e0930d2920c01c01015a1d3) Thanks [@tenphi](https://github.com/tenphi)! - `stageChanges`: `revert()` no longer overwrites a field someone edited after staging began. Even an edit typed and deleted back to the staged value counts, and so does one made while the value waits on `allow` to go back. That field keeps the edit and is reported among the changes `revert()` didn't put back. The new `staged.accept()` keeps the values and stops listening for those edits.
+
+### Patch Changes
+
+- [#196](https://github.com/tenphi/uniaria/pull/196) [`1f6ef71`](https://github.com/tenphi/uniaria/commit/1f6ef71caf91d01f53264532da3ed4ed3b93581a) Thanks [@tenphi](https://github.com/tenphi)! - `createPanel`: a fragment link or a find-in-page match inside closed findable panels nested in each other now opens every one of them. After the browser's own `beforematch`, a panel leaves `hidden="until-found"` for the browser to remove, since the browser goes on to the next panel out only if the attribute is still there.
+
+- [#198](https://github.com/tenphi/uniaria/pull/198) [`663c0ba`](https://github.com/tenphi/uniaria/commit/663c0ba3cb633c6b423ecea852f576248028053e) Thanks [@tenphi](https://github.com/tenphi)! - Select: after a submit blocked by a required select with no value, Firefox's validation message no longer stays over the page, taking the presses under it until a click. Focus now moves to the trigger a task after the browser's report, so the message closes as the hidden `<select>` loses focus. Focus that the page moved elsewhere meanwhile stays where it went.
+
+## 0.10.0
+
+### Minor Changes
+
+- [#188](https://github.com/tenphi/uniaria/pull/188) [`644f44f`](https://github.com/tenphi/uniaria/commit/644f44ff7cec8833b1bbbdac6739639a8805b241) Thanks [@tenphi](https://github.com/tenphi)! - Autocomplete's and Combobox's public state has `isFiltered`, whether the filter narrows the options now, and `query`, the trimmed text it matches, or `''` while it shows every option (after `showAll()`, with `filter: false`, or in a combo box after a choice). Highlight matched text from `query`, and the marks go away whenever the filter does.
+
+- [#190](https://github.com/tenphi/uniaria/pull/190) [`53c34c6`](https://github.com/tenphi/uniaria/commit/53c34c6b94b54f9a98573085f0dff9029b36de00) Thanks [@tenphi](https://github.com/tenphi)! - NumberInput (`@uniaria/core/number-input`, `useNumberInput` in `@uniaria/react/number-input` and `@uniaria/vue/number-input`): NumberField without Field. The box, the input and its two buttons, with every bit of NumberField's number behavior and no label, description, error or form value. Use it inside a design system's own field layout, with `labelledBy` naming the layout's label, or compose it in a definition of your own. NumberField is now Field and NumberInput, with no change to its API or behavior.
+
 ## 0.9.0
 
 ### Minor Changes

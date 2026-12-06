@@ -1,5 +1,20 @@
 # @uniaria/testing
 
+## 0.11.0
+
+### Patch Changes
+
+- Updated dependencies [[`1f6ef71`](https://github.com/tenphi/uniaria/commit/1f6ef71caf91d01f53264532da3ed4ed3b93581a), [`663c0ba`](https://github.com/tenphi/uniaria/commit/663c0ba3cb633c6b423ecea852f576248028053e), [`d449b88`](https://github.com/tenphi/uniaria/commit/d449b88152a1bb141e0930d2920c01c01015a1d3)]:
+  - @uniaria/core@0.11.0
+
+## 0.10.0
+
+### Patch Changes
+
+- [#183](https://github.com/tenphi/uniaria/pull/183) [`2662e10`](https://github.com/tenphi/uniaria/commit/2662e104de0da2834dc5d9cbd751899172f72c98) Thanks [@tenphi](https://github.com/tenphi)! - `keyboard` from `@uniaria/testing/browser` no longer loses a key in WebKit now and then. WebKit sends a key to the frame it last knew had focus, and learns of a new one only at the page's next rendering update, so a key right after focus first moved into the test's frame (the first test of a file) could reach the page's top document. The first key after focus moves to another frame now waits for that update.
+- Updated dependencies [[`644f44f`](https://github.com/tenphi/uniaria/commit/644f44ff7cec8833b1bbbdac6739639a8805b241), [`53c34c6`](https://github.com/tenphi/uniaria/commit/53c34c6b94b54f9a98573085f0dff9029b36de00)]:
+  - @uniaria/core@0.10.0
+
 ## 0.9.0
 
 ### Patch Changes

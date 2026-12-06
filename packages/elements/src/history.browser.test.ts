@@ -305,4 +305,88 @@ describe('stageChanges', () => {
     expect(input('Alerts').checked).toBe(false);
     expect(await staged.revert()).toEqual([]);
   });
+
+  it('keeps a field someone edited after staging, and reports it', async () => {
+    render(NAME + ALERTS);
+    const staged = await stageChanges(createAgent(), [
+      { ref: 'Display name', value: 'Initech' },
+      { ref: 'Alerts', key: 'checked', value: true },
+    ]);
+    await typeAtEnd('Display name', '!');
+    expect(await staged.revert()).toMatchObject([
+      { key: 'value', before: 'Acme', value: 'Initech' },
+    ]);
+    expect(input('Display name').value).toBe('Initech!');
+    expect(input('Alerts').checked).toBe(false);
+  });
+
+  it('counts an edit undone back to the staged value as an edit', async () => {
+    render(NAME + ALERTS);
+    const staged = await stageChanges(createAgent(), [
+      { ref: 'Display name', value: 'Initech' },
+      { ref: 'Alerts', key: 'checked', value: true },
+    ]);
+    await typeAtEnd('Display name', '!');
+    await userEvent.keyboard('{Backspace}');
+    expect(input('Display name').value).toBe('Initech');
+    expect(await staged.revert()).toMatchObject([
+      { key: 'value', before: 'Acme' },
+    ]);
+    expect(input('Display name').value).toBe('Initech');
+    expect(input('Alerts').checked).toBe(false);
+  });
+
+  it('gives way to an edit made while the revert waits on allow', async () => {
+    render(NAME + ALERTS);
+    let isAsking = false;
+    const answers: ((isAllowed: boolean) => void)[] = [];
+    const agent = createAgent({
+      allow: () =>
+        isAsking
+          ? new Promise<boolean>((resolve) => answers.push(resolve))
+          : true,
+    });
+    const staged = await stageChanges(agent, [
+      { ref: 'Display name', value: 'Initech' },
+      { ref: 'Alerts', key: 'checked', value: true },
+    ]);
+    isAsking = true;
+    const reverting = staged.revert();
+    // Last change first: Alerts, then the name, which waits while the
+    // person types in it.
+    await vi.waitFor(() => expect(answers).toHaveLength(1));
+    answers[0]!(true);
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    await typeAtEnd('Display name', '!');
+    answers[1]!(true);
+    expect(await reverting).toMatchObject([{ key: 'value', before: 'Acme' }]);
+    expect(input('Display name').value).toBe('Initech!');
+    expect(input('Alerts').checked).toBe(false);
+  });
+
+  it('keeps the values and stops listening once accepted', async () => {
+    render(NAME);
+    const agent = createAgent();
+    let stops = 0;
+    // A spread agent keeps its own `act`, and with it the bridge's guard.
+    const counted = {
+      ...agent,
+      subscribe: (listener: Parameters<typeof agent.subscribe>[0]) => {
+        const stop = agent.subscribe(listener);
+        return () => {
+          stops++;
+          stop();
+        };
+      },
+    };
+    const staged = await stageChanges(counted, [
+      { ref: 'Display name', value: 'Initech' },
+    ]);
+    expect(stops).toBe(0);
+    staged.accept();
+    expect(stops).toBe(1);
+    expect(await staged.revert()).toEqual([]);
+    expect(stops).toBe(1);
+    expect(input('Display name').value).toBe('Initech');
+  });
 });

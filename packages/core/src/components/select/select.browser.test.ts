@@ -146,6 +146,42 @@ it('leaves focus on the first invalid control when it is not a select', () => {
   expect(focusedTriggers).toEqual([]);
 });
 
+// The browser's message points at the hidden select. Moving focus to the
+// trigger during the browser's own focus() left Firefox's message open over
+// the page for good, taking the presses meant for what lies under it (#189).
+it('leaves no browser message over the page after a blocked submit', async () => {
+  const form = document.createElement('form');
+  form.addEventListener('submit', (event) => event.preventDefault());
+  document.body.append(form);
+  const { part } = start(REQUIRED('fruit'), { isRequired: true }, form);
+  const under = document.createElement('button');
+  under.type = 'button';
+  under.style.cssText = 'display: block; width: 400px; height: 200px';
+  let presses = 0;
+  under.addEventListener('click', () => presses++);
+  form.append(under);
+  form.requestSubmit();
+  await expect.poll(() => document.activeElement).toBe(part('Trigger'));
+  expect(part('Trigger').hasAttribute('data-focus-visible')).toBe(true);
+  // Just below the trigger, where the message shows.
+  await userEvent.click(under, { position: { x: 60, y: 15 } });
+  expect(presses).toBe(1);
+});
+
+it('keeps focus that moved on before the trigger took it', async () => {
+  const form = document.createElement('form');
+  form.addEventListener('submit', (event) => event.preventDefault());
+  document.body.append(form);
+  const { part, after } = start(REQUIRED('fruit'), { isRequired: true }, form);
+  // The page's own handler, such as one that focuses an error summary.
+  part('HiddenSelect').addEventListener('invalid', () =>
+    setTimeout(() => after.focus()),
+  );
+  form.requestSubmit();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(document.activeElement).toBe(after);
+});
+
 // The last invalid select took focus.
 it('moves no focus on checkValidity()', () => {
   const { form, first, focusedTriggers } = invalidForm();

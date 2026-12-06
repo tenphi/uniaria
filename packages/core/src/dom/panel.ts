@@ -12,6 +12,13 @@
  *   A panel a match opens doesn't animate, since the browser scrolls to the
  *   match at once. A match in a nested panel bubbles past this one, so only
  *   the panel's own event opens it.
+ * - **Leaving `hidden` to the browser.** A match fires `beforematch` at each
+ *   closed panel around it, innermost first, and goes on to the next only
+ *   if the one before still has `hidden="until-found"` after its event
+ *   (the HTML spec's ancestor revealing algorithm). So a panel opened by
+ *   the browser's own event keeps the attribute until the browser removes
+ *   it; a script's event (untrusted) has no browser to remove it, so the
+ *   panel removes it at once.
  * - **Size variables.** `--panel-height` and `--panel-width` hold the
  *   panel's measured size while it opens or closes, `auto` once open and
  *   `0px` while closed, so CSS can animate the height (`interpolate-size`
@@ -67,6 +74,9 @@ export function createPanel(
   const size = ctx.state<Size>(options.isOpen() ? AUTO : ZERO);
   // Known once the panel's element attaches, in its own window.
   const canFind = ctx.state(false);
+  // The browser fired `beforematch` here and removes `hidden` once its
+  // listeners return: until then the attribute stays (see above).
+  const isAwaitingReveal = ctx.state(false);
   // Bumped by every change, so a stale measurement or wait does nothing.
   let generation = 0;
   let isRevealing = false;
@@ -74,7 +84,11 @@ export function createPanel(
   const element = () => partElement(ctx, options.part);
   const isFindable = () => (options.isFindable?.() ?? false) && canFind.get();
   const hidden = () =>
-    presence.isShown() ? undefined : isFindable() ? 'until-found' : '';
+    presence.isShown() && !isAwaitingReveal.get()
+      ? undefined
+      : isFindable()
+        ? 'until-found'
+        : '';
 
   /** Runs `then` once the panel's animations finish, a frame from now. */
   const afterAnimations = (panel: HTMLElement, then: () => void) => {
@@ -130,18 +144,34 @@ export function createPanel(
   partEffect(ctx, options.part, (panel) => {
     const view = panel.ownerDocument.defaultView;
     canFind.set(view !== null && supportsHiddenUntilFound(view));
+    let fallback: number | undefined;
+    const stopAwaiting = () => {
+      if (fallback !== undefined) view?.clearTimeout(fallback);
+      fallback = undefined;
+      if (isAwaitingReveal.get()) ctx.batch(() => isAwaitingReveal.set(false));
+    };
     const onBeforeMatch = (event: Event) => {
       if (event.target !== panel) return;
       isRevealing = true;
       try {
-        ctx.batch(() => options.onReveal?.(event));
+        ctx.batch(() => {
+          if (event.isTrusted) isAwaitingReveal.set(true);
+          options.onReveal?.(event);
+        });
       } finally {
         isRevealing = false;
+      }
+      // The browser removes `hidden` before this task ends, unless the
+      // panel left the page during its event: then stop waiting anyway.
+      if (event.isTrusted && view) {
+        if (fallback !== undefined) view.clearTimeout(fallback);
+        fallback = view.setTimeout(stopAwaiting);
       }
     };
     // Find in page removes `hidden` even when the opening is refused, and
     // a framework may render it as a boolean: put back what it should be.
     const keepHidden = () => {
+      stopAwaiting();
       const value = hidden();
       if (value === undefined || panel.getAttribute('hidden') === value) {
         return;
@@ -154,6 +184,7 @@ export function createPanel(
     return () => {
       observer?.disconnect();
       panel.removeEventListener('beforematch', onBeforeMatch);
+      stopAwaiting();
     };
   });
 

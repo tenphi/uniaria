@@ -102,13 +102,23 @@ const staged = await stageChanges(agent, [
   { ref: 'Display name', value: 'Initech' },
   { ref: 'Alerts', key: 'checked', value: true },
 ]);
-if (!(await confirmSuggestion())) await staged.revert();
+if (await confirmSuggestion()) staged.accept();
+else await staged.revert();
 ```
 
 `staged.applied` lists the changes that went on, each with the value it
 replaced (`before`). `staged.revert()` puts those back, last first, once,
-and resolves with the ones it couldn't, such as a private field's, whose
-value before reads `"[redacted]"`.
+and resolves with the ones it didn't put back:
+
+- a private field's, whose value before reads `"[redacted]"`;
+- one a step refused;
+- one someone changed after staging began, even back to the staged value:
+  their edit stays. That holds for an edit made while a value waits on
+  `allow` to go back, too.
+
+`staged.accept()` keeps the values: call it when the person takes the
+suggestion. Staging listens for those later edits until `revert()` or
+`accept()`.
 
 ## createUndoStack
 
