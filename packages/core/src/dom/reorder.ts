@@ -46,7 +46,7 @@
  *
  * Not built: a description of the keys on each item, and virtualized lists
  * (a drag measures the rendered items). Moving items between lists is
- * `createTransfer`.
+ * `createTransfer`, and a tree is `createTreeReorder`.
  */
 
 import {

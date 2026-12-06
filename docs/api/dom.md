@@ -623,7 +623,8 @@ setup(ctx) {
 // return { attrs: { ...roving.attrs, ...attrs, role: 'option' }, on };
 ```
 
-To move items between lists, use [`createTransfer`](#createtransfer).
+To move items between lists, use [`createTransfer`](#createtransfer); to
+reorder and nest a tree, [`createTreeReorder`](#createtreereorder).
 Not built yet: virtualized lists, since a drag measures the items that are
 rendered. Keep a menu item or a button that calls `move()` too, for users
 who can't drag or don't know the keys.
@@ -723,6 +724,107 @@ setup(ctx) {
 
 Keep a menu with a "Move to" item too, which calls `move()`, for users who
 can't drag or don't know the keys.
+
+### createTreeReorder
+
+```ts
+createTreeReorder(ctx, options: TreeReorderOptions): TreeReorder
+```
+
+Reordering and nesting a tree, with the keyboard or by dragging: an
+outline, a sidebar of pages, folders of files. It is
+[`createReorder`](#createreorder) for a tree: the rows live in a draft you
+render while one moves, and the drop asks for the new rows once, with the
+change reason `drag`. After UI SDK's `createTreeReorder`.
+
+The tree is a flat list of rows in reading order, each with its level from
+1, like a [tree collection](./collections.md#trees)'s `nodes`: `{ key,
+level }`. An item and the rows under it are one block, and move together.
+Render the rows flat, each indented by its level, and leave out the rows
+inside a collapsed item: only rows with an element on screen take part.
+
+| Option                              | Description                                                                                                                                                                                                                            |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `item`                              | The row part.                                                                                                                                                                                                                          |
+| `handle?`                           | A part inside each row to drag it by. A handle drags with touch too.                                                                                                                                                                   |
+| `rows()`                            | The rows now: `{ key, level }[]` in reading order.                                                                                                                                                                                     |
+| `onTreeReorder(rows, change, move)` | A row dropped somewhere new: set these rows. Pass `change` on to the bindable and return what `set()` returns. `move` is below.                                                                                                        |
+| `indent?()`                         | How far a drag goes sideways for each level, in pixels; 24.                                                                                                                                                                            |
+| `maxLevel?()`                       | The deepest level a row may reach; no limit by default.                                                                                                                                                                                |
+| `accepts?(key, parent)`             | Whether `parent` takes `key` as a child (`null`: the top level), like a folder that holds files while a file holds nothing. A row goes only where its parent takes it, at the nearest level that does; every row takes any by default. |
+| `isDisabled?(key)`                  | A row that can't be picked up. It still moves aside for others.                                                                                                                                                                        |
+| `grabKeys?()`                       | The keys that pick a row up and drop it: `['Enter', ' ']` by default.                                                                                                                                                                  |
+| `label?(key)`                       | The name screen readers hear for a row; its text by default. Pass it when a row's element holds others.                                                                                                                                |
+| `message?(message)`                 | What screen readers hear for each step; `treeReorderMessage`, in English, by default. `''` says nothing.                                                                                                                               |
+| `autoScroll?`                       | How a drag scrolls near a scroller's edge ([`createAutoScroll`](#createautoscroll)); `false` turns it off.                                                                                                                             |
+| `hasPreview?()`                     | A pointer drags a copy of the row above the page ([`bindDragPreview`](#binddragpreview)) while the row shows where it would drop.                                                                                                      |
+
+`move` is `{ key, parent, index }`: the picked-up item, its new parent
+(`null` at the top level) and its place among the parent's children, from 0.
+
+It returns:
+
+| Member                              | Description                                                                                                                     |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `rows()`                            | The rows to render: the draft while a row moves, else `rows()`.                                                                 |
+| `isMoving(key)`                     | The row is picked up, by itself or under the item that is.                                                                      |
+| `isDragging(key)`                   | A pointer drags the row.                                                                                                        |
+| `itemProps(key, handlers?)`         | Each row's props: `data-moving`, `data-dragging` and its handlers. Pass its other handlers in.                                  |
+| `handleProps(key)`                  | A handle's props.                                                                                                               |
+| `grab(key)`                         | Picks a row up, as Enter does.                                                                                                  |
+| `place(slot, level)`                | Moves the picked-up block to `slot` among the other rows on screen, at the level nearest `level` that fits.                     |
+| `drop(event?)`                      | Drops it where it is.                                                                                                           |
+| `cancel()`                          | Puts it back.                                                                                                                   |
+| `move(key, before, level, change?)` | Moves an item at once before the row `before` (`null`: the end), like an "Indent" menu item. The reason is `action` by default. |
+
+- **Keyboard.** Enter or Space picks the focused row up with everything
+  under it. Up and Down move it between the rows on screen, skipping a
+  place where it can't go. Right takes it in a level, under the row above,
+  and Left out a level (swapped right to left). Home and End move it to
+  the first and last place it fits. Enter or Space drops it, Escape puts it
+  back, and Tab or focus going anywhere else puts it back too.
+- **Levels on the way.** Up and Down aim for the level the row started at,
+  or the one Left and Right last gave it, so passing through a deeper
+  branch doesn't keep it there.
+- **Pointer.** A mouse or pen press that moves 3 pixels drags the row, and
+  the click after is prevented. Touch drags only from a `handle`. Up and
+  down it goes between the rows on screen, and every `indent()` sideways
+  is a level. The row gets `--drag-x` and `--drag-y` as in `createReorder`
+  (a tree usually applies only `--drag-y`, since its indent shows the
+  level), or with `hasPreview()` a copy follows the pointer. Near a
+  scroller's edge the tree scrolls. Escape lets go.
+- **No adoption.** A row never takes another item's children: where the
+  row below is deeper, it goes in as deep, as that row's sibling. With
+  `maxLevel()`, the deepest row under it stays within the limit too, and
+  with `accepts()` it goes only into the items that take it.
+- **Collapsed items.** A row moves past a collapsed item together with the
+  rows hidden inside it. Right on the row below a collapsed item puts it
+  in as the last child, hidden too: expand an item a row moves into, or
+  keep it rendered, so the keys still reach it.
+- **Screen readers** hear each step: "Picked up Notes, level 2 in Work,
+  position 1 of 3.", "Notes, level 1, position 2 of 4.", "Dropped Notes at
+  level 1, position 2 of 4.".
+- **Rows that change** while one moves keep it under the same parent,
+  after the same sibling. If the row goes, the move ends.
+
+```ts
+// An outline whose rows are a bindable in the props schema.
+setup(ctx) {
+  const { rows } = ctx.props;
+  const tree = createTreeReorder(ctx, {
+    item: 'row',
+    rows: () => rows.get(),
+    onTreeReorder: (next, change) => rows.set(next, change),
+    maxLevel: () => 4,
+  });
+  return { tree };
+},
+// Render api.tree.rows(), each indented by its level. In connectItem():
+// row → api.tree.itemProps(key, roving.on)
+```
+
+Keep "Indent", "Outdent", "Move up" and "Move down" menu items too, which
+call `move()`, for users who can't drag or don't know the keys.
 
 ### createMove
 

@@ -422,6 +422,49 @@ const index = gridDropIndex(rects, { x: detail.x, y: detail.y });
 const next = moveKeys(order, [dragged], index);
 ```
 
+### Reordering a tree
+
+```ts
+subtreeEnd(rows: TreeRow[], index: number): number
+treeRowPlace(rows: TreeRow[], index: number): TreeRowPlace
+treeLevelRange(above?: TreeRow, below?: TreeRow, maxLevel?): { min, max }
+moveTreeRows(rows: TreeRow[], key, before: Key | null, level): readonly TreeRow[]
+placeTreeRows(rows: TreeRow[], key, before: Key | null, level, maxLevel?): readonly TreeRow[]
+```
+
+The same for a tree, as a flat list of rows in reading order, each
+`{ key, level }` with levels from 1. An item and the rows under it are one
+block. [`createTreeReorder`](./dom.md#createtreereorder) uses them.
+
+- `subtreeEnd(rows, index)` is the index past the last row under
+  `rows[index]`.
+- `treeRowPlace(rows, index)` is where a row sits: `{ parent, index }`, its
+  parent's key (`null` at the top level) and its place among its siblings,
+  from 0.
+- `treeLevelRange(above, below)` is the levels a block can take between two
+  rows without changing anyone else's parent: no deeper than a child of the
+  row above, and no shallower than the row below, which would otherwise
+  become its child. With `maxLevel`, `min` can pass `max`: nothing fits
+  there.
+- `moveTreeRows(rows, key, before, level)` is the rows with the block at
+  `key` moved before the row `before` (`null`: the end) at `level`, the
+  rows under it keeping their levels relative to it. It returns the same
+  array when nothing moves or a key is missing.
+- `placeTreeRows(rows, key, before, level, maxLevel?)` is `moveTreeRows`
+  with the level held where the block fits there, its deepest row within
+  `maxLevel`. It returns the same array when nothing fits.
+
+```ts
+// "Indent": under the row above, as its last child.
+const index = rows.findIndex((row) => row.key === key);
+const next = placeTreeRows(
+  rows,
+  key,
+  rows[subtreeEnd(rows, index)]?.key ?? null,
+  rows[index].level + 1,
+);
+```
+
 ## Cell ranges
 
 ```ts
