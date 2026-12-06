@@ -31,6 +31,8 @@ interface MountOptions extends Partial<
   readonly dir?: 'ltr' | 'rtl';
   /** Render the scroller hidden, so it has no size. */
   readonly isHidden?: boolean;
+  /** Start without the engine, until `setVirtualized(true)`. */
+  readonly isVirtualizedAtFirst?: boolean;
 }
 
 /**
@@ -40,6 +42,8 @@ interface MountOptions extends Partial<
 function mount(options: MountOptions = {}) {
   let keys = keysOf(options.count ?? 1000);
   const keyListeners = new Set<() => void>();
+  let setVirtualized: (value: boolean) => void = () => undefined;
+  let setMeasured: (value: boolean) => void = () => undefined;
   const isHorizontal = options.isHorizontal?.() ?? false;
   const definition = defineBehavior({
     name: 'log',
@@ -49,8 +53,13 @@ function mount(options: MountOptions = {}) {
     setup(ctx) {
       const version = ctx.state(0);
       keyListeners.add(() => version.set(version.get() + 1));
+      const isVirtualized = ctx.state(options.isVirtualizedAtFirst ?? true);
+      setVirtualized = (value) => isVirtualized.set(value);
+      const isMeasured = ctx.state(false);
+      setMeasured = (value) => isMeasured.set(value);
       return createVirtualizer(ctx, {
-        virtualizer: () => engine,
+        virtualizer: () => (isVirtualized.get() ? engine : undefined),
+        shouldMeasureItems: () => isMeasured.get(),
         scroller: 'scroller',
         list: 'list',
         items: 'row',
@@ -126,6 +135,10 @@ function mount(options: MountOptions = {}) {
   };
   const unsubscribe = instance.subscribe(render);
   render();
+  // Firefox gives a scroller made in an earlier one's place its offset back,
+  // and the engine starts where the scroller is: each test starts at the top.
+  scroller.scrollTop = 0;
+  scroller.scrollLeft = 0;
   instance.start();
   binder.start();
   stops.push(() => {
@@ -145,6 +158,13 @@ function mount(options: MountOptions = {}) {
       keys = next;
     },
     header: () => scroller.firstElementChild as HTMLElement,
+    setVirtualized: (value: boolean) =>
+      instance.batch(() => setVirtualized(value)),
+    setMeasured: (value: boolean) => instance.batch(() => setMeasured(value)),
+    /** Where a row's top is in the scroller's view. */
+    top: (key: string) =>
+      rows.get(key)!.getBoundingClientRect().top -
+      scroller.getBoundingClientRect().top,
     setKeys(next: string[]) {
       keys = next;
       instance.batch(() => {
@@ -310,7 +330,7 @@ describe('createVirtualizer', () => {
     });
     await frame();
     expect(ends).toEqual([]);
-    // Rows 33 to 44 in view and the overscan: within 5 rows of row 49.
+    // Rows 35 to 44 in view: within 5 rows of row 49.
     await log.scroll(700);
     await expect.poll(() => ends).toEqual([50]);
     await log.scroll(720);
@@ -361,6 +381,148 @@ describe('createVirtualizer', () => {
         );
       })
       .toBe(60);
+  });
+
+  it('scrolls a right-to-left horizontal list to a row', async () => {
+    const rtl = mount({
+      count: 50,
+      itemSize: () => 40,
+      isHorizontal: () => true,
+      dir: 'rtl',
+    });
+    await frame();
+    rtl.api.scrollTo('row-30', { align: 'start' });
+    await frame();
+    // Right to left, the offset runs below 0.
+    expect(rtl.scroller.scrollLeft).toBe(-1200);
+    await expect.poll(() => rtl.rendered()).toContain('row-30');
+    rtl.api.scrollTo('row-2');
+    await frame();
+    expect(rtl.scroller.scrollLeft).toBe(-80);
+  });
+
+  it('keeps the scroll offset when it starts again', async () => {
+    const log = mount({ itemSize: () => 20 });
+    await frame();
+    await log.scroll(4000);
+    await expect.poll(() => log.rendered()[0]).toBe('row-198');
+    log.instance.stop();
+    log.instance.start();
+    await frame();
+    expect(log.scroller.scrollTop).toBe(4000);
+    await expect.poll(() => log.rendered()[0]).toBe('row-198');
+  });
+
+  it('keeps the scroll offset when the virtualizer turns on', async () => {
+    const log = mount({ itemSize: () => 20, isVirtualizedAtFirst: false });
+    await frame();
+    expect(log.rendered()).toHaveLength(1000);
+    await log.scroll(800);
+    log.setVirtualized(true);
+    await frame();
+    expect(log.scroller.scrollTop).toBe(800);
+    await expect.poll(() => log.rendered()[0]).toBe('row-38');
+  });
+
+  it('keeps the first visible row in place when a row above it grows at the end', async () => {
+    const log = mount({ count: 100, itemSize: () => 20 });
+    log.setMeasured(true);
+    await frame();
+    // Scrolled to the end: rows 90 to 99 in view, 88 and 89 above it.
+    await log.scroll(100_000);
+    await expect.poll(() => log.rendered()[0]).toBe('row-88');
+    const before = log.top('row-95');
+    log.rows.get('row-88')!.style.height = '60px';
+    await expect.poll(() => log.list.style.blockSize).toBe('2040px');
+    await frame();
+    // The list grew below the old end, so the view could follow.
+    expect(log.scroller.scrollTop).toBe(1840);
+    expect(log.top('row-95')).toBe(before);
+  });
+
+  it('shows the rows where they were while the engine holds a correction', async () => {
+    const log = mount({ count: 100, itemSize: () => 20 });
+    log.setMeasured(true);
+    await frame();
+    await log.scroll(100_000);
+    await expect.poll(() => log.rendered()[0]).toBe('row-88');
+    const before = log.top('row-95');
+    // Past the end, as an overscroll bounce reports it: the scroller can't
+    // take a write, so the engine holds the correction.
+    Object.defineProperty(log.scroller, 'scrollTop', {
+      configurable: true,
+      get: () => 1810,
+      set: () => undefined,
+    });
+    log.scroller.dispatchEvent(new Event('scroll'));
+    log.rows.get('row-88')!.style.height = '60px';
+    // The grown row reaches up instead, and the rows below it stay put.
+    await expect.poll(() => along(log.rows.get('row-88')!)).toBe(1760 - 40);
+    expect(along(log.rows.get('row-95')!)).toBe(1900);
+    expect(log.top('row-95')).toBe(before);
+    expect(log.list.style.blockSize).toBe('2000px');
+    // Back in range: the engine writes it, and the rows take their places.
+    delete (log.scroller as { scrollTop?: number }).scrollTop;
+    log.scroller.dispatchEvent(new Event('scroll'));
+    await expect.poll(() => log.list.style.blockSize).toBe('2040px');
+    await frame();
+    expect(along(log.rows.get('row-95')!)).toBe(1940);
+    expect(log.top('row-95')).toBe(before);
+  });
+
+  it('measures rows without a ResizeObserver loop error', async () => {
+    const errors: string[] = [];
+    const onError = (event: ErrorEvent) => errors.push(event.message);
+    window.addEventListener('error', onError);
+    try {
+      const log = mount({ rendered: () => 50 });
+      await frame();
+      for (const offset of [1000, 2000, 3000]) {
+        await log.scroll(offset);
+        await frame();
+      }
+      expect(log.rendered().length).toBeGreaterThan(0);
+    } finally {
+      window.removeEventListener('error', onError);
+    }
+    expect(errors).toEqual([]);
+  });
+
+  it('measures the rows rendered before the virtualizer was set', async () => {
+    const log = mount({
+      count: 100,
+      rendered: () => 50,
+      isVirtualizedAtFirst: false,
+    });
+    await frame();
+    log.setVirtualized(true);
+    await expect.poll(() => along(log.rows.get('row-2')!)).toBe(100);
+    expect(log.list.style.blockSize).not.toBe('');
+  });
+
+  it('drops measured sizes when the rows turn to an exact itemSize', async () => {
+    const log = mount({ count: 100, itemSize: () => 20, rendered: () => 50 });
+    log.setMeasured(true);
+    await expect.poll(() => along(log.rows.get('row-2')!)).toBe(100);
+    log.setMeasured(false);
+    await frame();
+    expect(along(log.rows.get('row-2')!)).toBe(40);
+  });
+
+  it('calls onEnd for the rows in view, not the overscan', async () => {
+    const ends: number[] = [];
+    const log = mount({
+      count: 25,
+      itemSize: () => 20,
+      overscan: () => 10,
+      onEnd: () => ends.push(1),
+    });
+    await frame();
+    await frame();
+    // Rows 0 to 9 in view, 19 with the overscan: row 14 is 10 from the end.
+    expect(ends).toEqual([]);
+    await log.scroll(100);
+    await expect.poll(() => ends).toEqual([1]);
   });
 
   it('never lists a key past the end when the keys shrink before a sync', async () => {

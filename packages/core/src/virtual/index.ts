@@ -19,7 +19,6 @@
 
 import {
   Virtualizer as Engine,
-  elementScroll,
   observeElementOffset,
 } from '@tanstack/virtual-core';
 import type { Rect, VirtualizerOptions } from '@tanstack/virtual-core';
@@ -48,6 +47,8 @@ function create(initial: VirtualRowsOptions): VirtualRows {
   const margin = () => options.scrollMargin ?? 0;
   /** Reads the scroller's size now, rather than at the next resize. */
   let refresh: (() => void) | undefined;
+  /** Right to left, a horizontal scroller's `scrollLeft` runs below 0. */
+  const sign = () => (options.isHorizontal && options.isRtl ? -1 : 1);
 
   const engineOptions = (
     padding: { start: number; end: number } = { start: 0, end: 0 },
@@ -66,7 +67,23 @@ function create(initial: VirtualRowsOptions): VirtualRows {
       scrollPaddingStart: padding.start + margin(),
       scrollPaddingEnd: padding.end,
       initialRect: { width: 0, height: 0 },
-      scrollToFn: elementScroll,
+      // A new engine (a restart, a virtualizer turned on) starts where the
+      // scroller is, rather than scrolling it back to the start.
+      initialOffset: () => {
+        const element = options.scroller;
+        return options.isHorizontal
+          ? element.scrollLeft * sign()
+          : element.scrollTop;
+      },
+      // The engine reads a right-to-left offset as `-scrollLeft` but writes
+      // it as is, which the browser clamps to 0: write it signed.
+      scrollToFn: (offset, { adjustments = 0, behavior }, instance) => {
+        instance.scrollElement?.scrollTo({
+          [options.isHorizontal ? 'left' : 'top']:
+            (offset + adjustments) * sign(),
+          behavior,
+        });
+      },
       observeElementOffset,
       // The view is the scroller's client box, which a scrollbar and borders
       // don't count in; read again on each resize.
@@ -108,6 +125,18 @@ function create(initial: VirtualRowsOptions): VirtualRows {
   const item = (index: number) => {
     engine.getTotalSize();
     return engine.measurementsCache[index];
+  };
+
+  /**
+   * A correction the engine holds while the scroller can't take a write
+   * (an overscroll bounce, a fling on iOS): until it writes it, the rows
+   * show shifted back by it, as its own `getVirtualItems()` gives them,
+   * and the total is shorter by it.
+   */
+  const held = (): number => {
+    const [first] = engine.getVirtualItems();
+    const box = first && engine.measurementsCache[first.index];
+    return box ? box.start - first.start : 0;
   };
 
   const scrollTo = (index: number, align: VirtualAlign = 'auto'): void => {
@@ -156,6 +185,14 @@ function create(initial: VirtualRowsOptions): VirtualRows {
       options = next;
       getItemKey = (index: number) => options.keyOf(index);
       engine.setOptions(engineOptions());
+      // `sizeOf` has every size UniAria knows, measured ones included: a
+      // size the engine kept from `resize()` would outlive a switch from
+      // measured rows to exact ones.
+      engine.measure();
+    },
+    committed() {
+      // What waited for the list's new length: a scroll that keeps a row
+      // in place, which the browser clamped while the list was shorter.
       engine._willUpdate();
     },
     viewSize,
@@ -164,9 +201,15 @@ function create(initial: VirtualRowsOptions): VirtualRows {
       if (indexes.length === 0) return null;
       return { start: indexes[0]!, end: indexes[indexes.length - 1]! };
     },
+    inView(): VirtualRowRange | null {
+      const visible = engine.calculateRange();
+      return visible
+        ? { start: visible.startIndex, end: visible.endIndex }
+        : null;
+    },
     start: (index) => {
       const box = item(index);
-      return box ? box.start - margin() : 0;
+      return box ? box.start - margin() - held() : 0;
     },
     size: (index) => item(index)?.size ?? 0,
     total: () => engine.getTotalSize(),
