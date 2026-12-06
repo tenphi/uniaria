@@ -1400,7 +1400,11 @@ It returns `isShown()`, `isEntering()` and `isExiting()`, as
   opening is refused, as a controlled value may, `hidden` goes back. A
   panel that a match opens doesn't animate, since the browser scrolls to
   the match at once. Only a match in the panel itself opens it: one in a
-  panel nested inside bubbles past. `hidden="until-found"` hides the
+  panel nested inside bubbles past. A match or a fragment link inside
+  closed panels nested in each other opens every one of them, innermost
+  first: after the browser's own `beforematch`, the panel leaves `hidden`
+  for the browser to remove, which it needs to go on to the next panel
+  out. `hidden="until-found"` hides the
   content but keeps the panel's box, so put padding and borders on an
   element inside it.
 - **Size variables.** `--panel-height` and `--panel-width` are `0px` while

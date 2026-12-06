@@ -199,7 +199,10 @@ Panels (issue #118) are `createPresence` plus UI SDK's `bindPanel` ideas:
 `hidden="until-found"` behind detection (`supportsHiddenUntilFound`, not
 Baseline: no Safari), `beforematch` calling the definition's `onReveal`,
 which reports the existing `browser` reason, the attribute put back when an
-opening is refused, and `--panel-height` and `--panel-width` measured while
+opening is refused, the attribute left for the browser to remove after its
+own `beforematch`, since the HTML spec's ancestor revealing algorithm stops
+before an outer closed panel once the inner one lost it during its event
+(#185), and `--panel-height` and `--panel-width` measured while
 opening and closing (`interpolate-size` isn't Baseline). Not adopted by
 Tabs: its panels are `hidden` by its approved spec, so that waits for the
 owner.
