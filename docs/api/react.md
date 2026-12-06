@@ -308,7 +308,8 @@ export function SaveButton(props: { isDirty: boolean; onSave(): void }) {
   element can.
 - **Refs** combine, and the combined ref keeps its identity across renders
   while both refs do, so the part never detaches. A React 19 ref that returns
-  a cleanup gets its cleanup called.
+  a cleanup gets its cleanup called. A `null` ref, such as a forwarded ref
+  nobody passed, adds nothing: the other ref is used as it is.
 - **`className`** joins; **`style`** merges, later keys winning.
 - **Anything else:** the later value wins, but `undefined` never replaces a
   value. An attribute UniAria owns still warns in development (see

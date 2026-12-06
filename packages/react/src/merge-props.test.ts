@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import type { Ref } from 'react';
+
 import { mergeProps } from './merge-props';
+
+/** A forwarded ref nobody passed, typed as React types one. */
+const none = null as Ref<unknown>;
 
 /** A stand-in for an event: what `mergeProps` reads is `defaultPrevented`. */
 function fakeEvent() {
@@ -107,5 +112,27 @@ describe('mergeProps', () => {
   it('keeps the same ref when both sides pass it', () => {
     const ref = vi.fn();
     expect(mergeProps({ ref }, { ref }).ref).toBe(ref);
+  });
+
+  it('keeps the other ref, unchanged, when one side passes null', () => {
+    const callback = vi.fn();
+    const object = { current: null as unknown };
+    for (const ref of [callback, object]) {
+      expect(mergeProps({ ref }, { ref: none }).ref).toBe(ref);
+      expect(mergeProps({ ref: none }, { ref }).ref).toBe(ref);
+    }
+    expect(mergeProps({ ref: none }, { ref: none }).ref).toBe(null);
+  });
+
+  it('keeps the cached pair when a null ref sits between them', () => {
+    const part = vi.fn();
+    const own = { current: null as unknown };
+    const pair = mergeProps({ ref: part }, { ref: own }).ref;
+    expect(mergeProps({ ref: part }, { ref: none }, { ref: own }).ref).toBe(
+      pair,
+    );
+    expect(mergeProps({ ref: none }, { ref: part }, { ref: own }).ref).toBe(
+      pair,
+    );
   });
 });

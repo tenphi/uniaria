@@ -9,7 +9,8 @@
  *   included.
  * - **Refs** combine. The combined ref is cached per pair, so it keeps its
  *   identity across renders while both refs do: a new ref on every render
- *   would detach and attach the part each time.
+ *   would detach and attach the part each time. A `null` ref adds nothing,
+ *   so the other ref is passed on unchanged.
  * - **`className`** joins; **`style`** merges, later keys winning.
  * - **Everything else**: the later value wins, but `undefined` never replaces
  *   one.
@@ -125,10 +126,15 @@ export function mergeProps<const T extends readonly object[]>(
           value as (...args: unknown[]) => unknown,
         );
       } else if (key === 'ref') {
-        result[key] =
-          current === value
-            ? value
-            : combineRefs(current as Ref<unknown>, value as Ref<unknown>);
+        // A `null` ref (a forwarded ref nobody passed) adds nothing: the
+        // other ref stays as it is, identity included.
+        if (current === null || current === value) result[key] = value;
+        else if (value !== null) {
+          result[key] = combineRefs(
+            current as Ref<unknown>,
+            value as Ref<unknown>,
+          );
+        }
       } else if (
         key === 'className' &&
         typeof current === 'string' &&
