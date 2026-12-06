@@ -1,5 +1,17 @@
 # @uniaria/core
 
+## 0.11.0
+
+### Minor Changes
+
+- [#197](https://github.com/tenphi/uniaria/pull/197) [`d449b88`](https://github.com/tenphi/uniaria/commit/d449b88152a1bb141e0930d2920c01c01015a1d3) Thanks [@tenphi](https://github.com/tenphi)! - `stageChanges`: `revert()` no longer overwrites a field someone edited after staging began. Even an edit typed and deleted back to the staged value counts, and so does one made while the value waits on `allow` to go back. That field keeps the edit and is reported among the changes `revert()` didn't put back. The new `staged.accept()` keeps the values and stops listening for those edits.
+
+### Patch Changes
+
+- [#196](https://github.com/tenphi/uniaria/pull/196) [`1f6ef71`](https://github.com/tenphi/uniaria/commit/1f6ef71caf91d01f53264532da3ed4ed3b93581a) Thanks [@tenphi](https://github.com/tenphi)! - `createPanel`: a fragment link or a find-in-page match inside closed findable panels nested in each other now opens every one of them. After the browser's own `beforematch`, a panel leaves `hidden="until-found"` for the browser to remove, since the browser goes on to the next panel out only if the attribute is still there.
+
+- [#198](https://github.com/tenphi/uniaria/pull/198) [`663c0ba`](https://github.com/tenphi/uniaria/commit/663c0ba3cb633c6b423ecea852f576248028053e) Thanks [@tenphi](https://github.com/tenphi)! - Select: after a submit blocked by a required select with no value, Firefox's validation message no longer stays over the page, taking the presses under it until a click. Focus now moves to the trigger a task after the browser's report, so the message closes as the hidden `<select>` loses focus. Focus that the page moved elsewhere meanwhile stays where it went.
+
 ## 0.10.0
 
 ### Minor Changes
