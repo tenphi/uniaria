@@ -72,6 +72,7 @@ and field layouts that compose them.
 | `switch`         | `toggleSwitch`  | `<uni-switch>`         | [Switch](../components/switch.mdx)                                                   |
 | `radio-group`    | `radioGroup`    | `<uni-radio-group>`    | [RadioGroup](../components/radio-group.mdx)                                          |
 | `radio`          | `radio`         | `<uni-radio>`          | [RadioGroup](../components/radio-group.mdx)                                          |
+| `slider`         | `slider`        | `<uni-slider>`         | [Slider](../components/slider.mdx)                                                   |
 | `dialog`         | `dialog`        | `<uni-dialog>`         | [Dialog](../components/dialog.mdx)                                                   |
 | `popover`        | `popover`       | `<uni-popover>`        | [Popover](../components/popover.mdx)                                                 |
 | `tooltip`        | `tooltip`       | `<uni-tooltip>`        | [Tooltip](../components/tooltip.mdx)                                                 |
@@ -97,7 +98,7 @@ import type { CheckboxProps, CheckboxState } from '@uniaria/core/checkbox';
 
 | Package             | Dependencies                                       | Peer dependencies                                                                                                                |
 | ------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `@uniaria/core`     | `@internationalized/number` (NumberField)          | None                                                                                                                             |
+| `@uniaria/core`     | `@internationalized/number` (NumberField, Slider)  | None                                                                                                                             |
 | `@uniaria/react`    | `@uniaria/core`                                    | `react` `^18.0.0 \|\| ^19.0.0`                                                                                                   |
 | `@uniaria/vue`      | `@uniaria/core`                                    | `vue` `^3.5.0`                                                                                                                   |
 | `@uniaria/elements` | `@uniaria/core`                                    | None                                                                                                                             |

@@ -22,3 +22,4 @@ export { dialogStyles, dialogTriggerStyles } from './components/dialog';
 export { popoverStyles, popoverTriggerStyles } from './components/popover';
 export { tooltipStyles } from './components/tooltip';
 export { tabsStyles } from './components/tabs';
+export { sliderStyles } from './components/slider';

@@ -21,6 +21,7 @@ import { popover } from '@uniaria/core/popover';
 import { radio } from '@uniaria/core/radio';
 import { radioGroup } from '@uniaria/core/radio-group';
 import { select } from '@uniaria/core/select';
+import { slider } from '@uniaria/core/slider';
 import { toggleSwitch } from '@uniaria/core/switch';
 import { tabs } from '@uniaria/core/tabs';
 import { textField } from '@uniaria/core/text-field';
@@ -71,6 +72,7 @@ const definitions: Readonly<Record<string, AnyDefinition>> = {
   combobox,
   form,
   tabs,
+  slider,
 };
 
 /** Form values a consumer writes as starting values in a Vue template. */

@@ -1,0 +1,441 @@
+---
+title: Slider
+description: A number, or a range of two, picked by dragging thumbs along a track, with keys that step it and a native range input in every thumb.
+---
+
+import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
+
+import css from './demos/slider.css?raw';
+import html from './demos/slider.html?raw';
+import javascript from './demos/slider.js?raw';
+
+A slider picks a number by moving a thumb along a track, or a range with two
+thumbs. Each thumb holds a native `<input type="range">`, which takes focus
+and the keys, submits the value with a form and lets a phone's screen reader
+adjust it with its own gestures. UniAria places nothing itself: it writes
+where each thumb and the fill go as CSS variables, and your CSS draws them,
+so a drag renders nothing in React or Vue.
+
+It follows the WAI-ARIA [Slider pattern](https://www.w3.org/WAI/ARIA/apg/patterns/slider/),
+and the [Multi-Thumb Slider pattern](https://www.w3.org/WAI/ARIA/apg/patterns/slider-multithumb/)
+for a range.
+
+<Preview
+  title="Slider"
+  scripts={['/demo/slider.js']}
+  html={html}
+  css={css}
+  javascript={javascript}
+/>
+
+## Usage
+
+<Tabs label="Usage">
+<Tab label="React">
+
+```tsx
+import { useSlider } from '@uniaria/react/slider';
+
+export function PriceFilter(props: {
+  onSearch(price: readonly [number, number]): void;
+}) {
+  const price = useSlider({
+    defaultValue: [200, 800],
+    maxValue: 1000,
+    step: 10,
+    formatOptions: { style: 'currency', currency: 'USD' },
+    name: 'price',
+    onValueCommit: (value) => props.onSearch(value as [number, number]),
+  });
+  return (
+    <div {...price.parts.root}>
+      <span {...price.parts.label}>Price</span>
+      <output {...price.parts.output} />
+      <div {...price.parts.track}>
+        <div {...price.parts.fill} />
+        <div {...price.parts.thumb}>
+          <input {...price.parts.input} />
+        </div>
+        <div {...price.parts.endThumb}>
+          <input {...price.parts.endInput} />
+        </div>
+      </div>
+    </div>
+  );
+}
+```
+
+Dragging a thumb renders nothing: UniAria writes the new places and the value
+text to the elements. `onValueCommit` reports once the drag ends, which is
+when a search or a save should run.
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+import { useSlider } from '@uniaria/vue/slider';
+
+const emit = defineEmits<{ search: [price: readonly [number, number]] }>();
+
+const price = useSlider({
+  defaultValue: [200, 800],
+  maxValue: 1000,
+  step: 10,
+  formatOptions: { style: 'currency', currency: 'USD' },
+  name: 'price',
+  onValueCommit: (value) => emit('search', value as [number, number]),
+});
+</script>
+
+<template>
+  <div v-bind="price.parts.root">
+    <span v-bind="price.parts.label">Price</span>
+    <output v-bind="price.parts.output" />
+    <div v-bind="price.parts.track">
+      <div v-bind="price.parts.fill" />
+      <div v-bind="price.parts.thumb">
+        <input v-bind="price.parts.input" />
+      </div>
+      <div v-bind="price.parts.endThumb">
+        <input v-bind="price.parts.endInput" />
+      </div>
+    </div>
+  </div>
+</template>
+```
+
+Dragging a thumb renders nothing: UniAria writes the new places and the value
+text to the elements. `onValueCommit` reports once the drag ends, which is
+when a search or a save should run.
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-slider id="volume" default-value="40" name="volume">
+  <div data-uni="slider">
+    <span data-element="Label">Volume</span>
+    <output data-element="Output"></output>
+    <div data-element="Track">
+      <div data-element="Fill"></div>
+      <div data-element="Thumb">
+        <input data-element="Input" type="range" />
+      </div>
+    </div>
+  </div>
+</uni-slider>
+
+<script type="module">
+  import '@uniaria/elements/slider';
+
+  document.querySelector('#volume').addEventListener('valuecommit', (event) => {
+    console.log('Volume', event.detail);
+  });
+</script>
+```
+
+A range's value is JSON in the attribute: `default-value="[200, 800]"`. The
+element reads no value from its markup, not even an input's `value`.
+
+</Tab>
+</Tabs>
+
+### One thumb or two
+
+The value's shape picks the slider: a number for one thumb, a pair for a
+range, and render `endThumb` and `endInput` for a range only. The value comes
+back in the shape it went in. Without a value, the slider starts at
+`minValue` with one thumb.
+
+A range's thumbs never cross and never push each other: each stops at the
+other. `minStepsBetweenThumbs` keeps them that many steps apart, for a range
+that can't be empty. A pair you pass is sorted and kept apart in what is
+shown.
+
+### Steps and bounds
+
+Values sit on `minValue + n × step`, between `minValue` and `maxValue`; when
+the step doesn't land on the maximum, the last step below it is the top. A
+value you pass that isn't on a step, or out of bounds, is shown where it
+would be kept, and not reported. Page Up, Page Down and Shift with an arrow
+move by `pageStep`: a tenth of the range by default, on the step, and at
+least one step.
+
+### The value text
+
+`formatOptions` and `locale` format the value as
+[NumberField](./number-field.mdx#formatting-and-locale) does. The text goes
+into each input's `aria-valuetext`, so a screen reader reads "$200" rather
+than "200", and into the optional `output` part, which UniAria fills in every
+adapter: "$200 – $800" for a range. Leave the output empty. A step with
+decimals shows at least as many.
+
+For a label of your own (a thumb with the value inside it), select the value
+in React or Vue and render it, or read the `valuechange` event on the
+element.
+
+### Placing the thumbs
+
+UniAria writes three CSS variables, as percentages of the track:
+`--slider-position` on each thumb, and `--slider-start` and `--slider-end` on
+the root, where the fill starts and ends (`0%` and the thumb's place with one
+thumb). The track's box is the scale. Give it `position: relative`, and place
+the parts against it:
+
+```css
+[data-uni='slider'] [data-element='Track'] {
+  position: relative;
+  height: 4px;
+}
+[data-uni='slider'] [data-element='Fill'] {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--slider-start);
+  inset-inline-end: calc(100% - var(--slider-end));
+}
+[data-uni='slider'] :is([data-element='Thumb'], [data-element='EndThumb']) {
+  position: absolute;
+  inset-inline-start: var(--slider-position);
+  top: 50%;
+  translate: -50% -50%;
+}
+[data-uni='slider'] [data-dragging]:is([data-element$='Thumb']) {
+  z-index: 1;
+}
+```
+
+Logical insets mirror a horizontal slider in a right-to-left page, which runs
+from the right. Each input lies invisibly over its thumb (below), so the
+thumb is what you see and press.
+
+### Committing
+
+`valueChange` reports every change: each step of a drag, each key. Once the
+change is done, `valueCommit` reports the value: when a drag ends, when a key
+is released (a held key commits once), when a track press is released, when a
+phone's screen reader adjusts it, and after an agent's action. A form reset
+reports no commit. Listen to `valueCommit` to save or fetch.
+
+Escape during a drag puts the value back where the drag started, and reports
+it with the reason `drag`.
+
+### Vertical
+
+`orientation: 'vertical'` runs from the bottom (the minimum) to the top, and
+writes `aria-orientation="vertical"` and `data-orientation="vertical"`. Place
+the thumbs with `bottom: var(--slider-position)` and give the track a height.
+Every arrow key works in either orientation.
+
+### In a form
+
+Give the slider a `name`, and UniAria writes it on each input, so the form
+gets one value per thumb: `formData.getAll('price')` is `['200', '800']` for a
+range. Without a `name`, nothing is submitted. A disabled slider submits
+nothing; a read-only one still submits.
+
+On the form's `reset`, an uncontrolled slider goes back to `defaultValue`,
+even one set after it rendered, or the value it started with, and
+`valueChange` reports it with the reason `reset`. A controlled slider reports
+the same value. In a [Form](./form.mdx), the form holds the number, or the
+pair, under the slider's `name`. See [Forms](../guide/forms.md).
+
+## Anatomy
+
+| Part          | Element                        | Notes                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `root`        | any; usually `div`             | The outermost element, around the other parts. Gets `role="group"`, `id` (unless it has one), `aria-labelledby` the label, `aria-describedby`, and `--slider-start` and `--slider-end`.                                                                                                                                                                                                                           |
+| `label`       | `span` by default; any element | Names the group and the thumbs. Never gets `for`, even on a `label`: VoiceOver on iOS would let it override the thumbs' names. A press on it focuses the first thumb.                                                                                                                                                                                                                                             |
+| `output`      | `output` by default            | Optional. UniAria writes the value text into it, `for` (the inputs' ids) and `aria-live="off"`. Leave it empty.                                                                                                                                                                                                                                                                                                   |
+| `track`       | any; usually `div`             | What a press lands on. Its box is the scale: give it `position: relative`. Gets `touch-action: none` inline.                                                                                                                                                                                                                                                                                                      |
+| `fill`        | any; usually `div`             | Optional. The part of the track between `--slider-start` and `--slider-end`. Gets only state attributes.                                                                                                                                                                                                                                                                                                          |
+| `thumb`       | any; usually `div`             | Inside the track, around `input`. Gets `--slider-position` and `touch-action: none` inline.                                                                                                                                                                                                                                                                                                                       |
+| `input`       | `input type="range"`           | Inside `thumb`. UniAria writes `type="range"`, `id` (unless it has one), `min` and `max` (its own bounds: in a range, the other thumb bounds it), `step`, `name`, `disabled`, `aria-orientation`, `aria-valuetext`, `aria-labelledby`, `aria-describedby`, `aria-invalid`, `aria-required`, `aria-readonly`, `aria-label` in a range, and the `value` property. It also lays it invisibly over its thumb (below). |
+| `endThumb`    | any; usually `div`             | A range's second thumb. As `thumb`.                                                                                                                                                                                                                                                                                                                                                                               |
+| `endInput`    | `input type="range"`           | Inside `endThumb`. As `input`.                                                                                                                                                                                                                                                                                                                                                                                    |
+| `description` | any                            | As [Field](./field.mdx)'s description.                                                                                                                                                                                                                                                                                                                                                                            |
+| `error`       | any                            | As Field's error: hidden until `isInvalid`.                                                                                                                                                                                                                                                                                                                                                                       |
+| `errorText`   | any, inside `error`            | Optional. In a [Form](./form.mdx), UniAria writes the first error's text here; leave it out to render errors yourself.                                                                                                                                                                                                                                                                                            |
+
+A part keeps an `id` you give it, and everything that refers to the part
+follows it; UniAria writes an `id` only on a part that has none (see
+[Ids](../guide/accessibility.md#ids)). Set `disabled` through the props, not
+on the inputs: UniAria writes it and removes yours.
+
+## Props
+
+| Prop                     | Attribute                                                        | Type                                  | Default                           | Description                                                                                                                            |
+| ------------------------ | ---------------------------------------------------------------- | ------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `value` / `defaultValue` | `default-value` (JSON); the `value` property makes it controlled | `number \| readonly [number, number]` | `minValue`                        | A number for one thumb, a pair for a range. Changes come from `valueChange`.                                                           |
+| `minValue`               | `min-value`                                                      | `number`                              | `0`                               | The lowest value: the bottom, or the start of the track.                                                                               |
+| `maxValue`               | `max-value`                                                      | `number`                              | `100`                             | The highest value.                                                                                                                     |
+| `step`                   | `step`                                                           | `number`                              | `1`                               | Values sit on `minValue + n × step`. An arrow key moves one step.                                                                      |
+| `pageStep`               | `page-step`                                                      | `number`                              | a tenth of the range, on the step | What Page Up, Page Down and Shift with an arrow move by; at least one step.                                                            |
+| `minStepsBetweenThumbs`  | `min-steps-between-thumbs`                                       | `number`                              | `0`                               | The steps a range keeps between its thumbs. With 0 they may meet but not cross.                                                        |
+| `orientation`            | `orientation`                                                    | `'horizontal' \| 'vertical'`          | `'horizontal'`                    | Vertical runs from the bottom to the top.                                                                                              |
+| `formatOptions`          | — (property only)                                                | `Intl.NumberFormatOptions`            | `{}`                              | How the value text is formatted.                                                                                                       |
+| `locale`                 | `locale`                                                         | `string`                              | the root's language               | A BCP 47 tag, such as `de-DE`.                                                                                                         |
+| `startThumbLabel`        | `start-thumb-label`                                              | `string`                              | `'Minimum'`                       | A range's first thumb is named this, then the label: "Minimum Price".                                                                  |
+| `endThumbLabel`          | `end-thumb-label`                                                | `string`                              | `'Maximum'`                       | The second thumb's.                                                                                                                    |
+| `isDisabled`             | `disabled`                                                       | `boolean`                             | `false`                           | Native `disabled` on the inputs: no focus, no drag, nothing submitted. Ends a drag.                                                    |
+| `isReadOnly`             | `readonly`                                                       | `boolean`                             | `false`                           | Focusable and submitted, but nothing moves it: `aria-readonly="true"`, since a native range ignores `readonly`. Ends a drag.           |
+| `isRequired`             | `required`                                                       | `boolean`                             | `false`                           | `aria-required="true"` on the inputs.                                                                                                  |
+| `isInvalid`              | `invalid`                                                        | `boolean`                             | —                                 | `aria-invalid="true"` on the inputs. Shows, links and announces the error. Unset in a [Form](./form.mdx), the form's errors decide it. |
+| `labelElementType`       | — (read from the label's tag)                                    | `string`                              | `'span'`                          | The label's tag.                                                                                                                       |
+| `labelledBy`             | `labelled-by`                                                    | `string`                              | —                                 | More ids that name the group and the thumbs, after the label's.                                                                        |
+| `describedBy`            | `described-by`                                                   | `string`                              | —                                 | More ids for `aria-describedby`, after the description and the error.                                                                  |
+
+In a [Form](./form.mdx), Slider also takes `name`, `form`, `validate`,
+`validationTrigger`, `validationDelay`, `validationMessages`, `dependsOn`,
+`isEqual` and `shouldPreserve`: see [Field props for the
+form](./form.mdx#field-props-for-the-form). Outside one, `name` still goes on
+each input.
+
+## Events
+
+| Event         | Callback prop   | Detail                                | When                                                                                                                                                  |
+| ------------- | --------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `valuechange` | `onValueChange` | `number \| readonly [number, number]` | Every change: each step of a drag, each key, a track press, a screen reader's adjustment, a form reset, an agent's action. Never for a value you set. |
+| `valuecommit` | `onValueCommit` | `number \| readonly [number, number]` | The change is done: a drag or a track press ends, a key is released, a screen reader adjusts it, an agent sets it. Not for a reset.                   |
+
+`onValueChange(value, details)` reports the reason `drag` (a thumb dragged,
+or Escape putting it back), `press` (a track press, and the drag that
+follows), `step` (a key), `input` (a phone's screen reader), `reset`, or
+`action` when an [agent](../guide/agents.md) sets it. See [Why a value
+changed](../guide/state.md#why-a-value-changed).
+
+The custom element dispatches each event on itself, bubbling, with the value
+in `detail`; `valuechange` is cancelable and carries the same `reason` and
+`source` as properties, and `event.preventDefault()` cancels the change. In
+React, the track's `onPointerDown`, `onKeyDown` and `onClick`, the label's
+`onClick`, the thumbs' `onPointerEnter` and `onPointerLeave`, and the inputs'
+`onFocus`, `onBlur`, `onKeyDown`, `onKeyUp` and `onInput` come from UniAria:
+add your own handlers with [`mergeProps`](../api/react.md#mergeprops) from
+`@uniaria/react`, so both run. In Vue, listeners you add next to `v-bind` run
+as well as UniAria's.
+
+## State
+
+| Field          | Type                                  | Meaning                                                       |
+| -------------- | ------------------------------------- | ------------------------------------------------------------- |
+| `value`        | `number \| readonly [number, number]` | The value, in its shape, on the step and between the bounds.  |
+| `isDragging`   | `boolean`                             | A thumb is being dragged, by the pointer or a held key.       |
+| `focusedThumb` | `0 \| 1 \| null`                      | The thumb whose input has focus.                              |
+| `isDisabled`   | `boolean`                             | The `isDisabled` prop, or the form's.                         |
+| `isReadOnly`   | `boolean`                             | The `isReadOnly` prop, or the form's.                         |
+| `isRequired`   | `boolean`                             | The `isRequired` prop.                                        |
+| `isInvalid`    | `boolean`                             | The `isInvalid` prop, else in a form whether it holds errors. |
+| `isErrorShown` | `boolean`                             | The error is shown: invalid and not disabled.                 |
+
+Dragging, stepping, hovering and focusing never render your component again.
+To render something from state in React or Vue, select it (in Vue, it is a
+ref), and the component renders again only when that value changes:
+
+```tsx
+const price = useSliderState(slider, (state) => state.value);
+```
+
+On the custom element, read `element.instance.getState()`. See
+[State](../guide/state.md).
+
+## Styling
+
+| Attribute or variable                                             | On                  | When                                                                                   |
+| ----------------------------------------------------------------- | ------------------- | -------------------------------------------------------------------------------------- |
+| `data-uni="slider"`                                               | root                | Always.                                                                                |
+| `data-element`                                                    | every other part    | Always.                                                                                |
+| `data-orientation`                                                | every part          | `horizontal` or `vertical`. Always present.                                            |
+| `data-dragging`                                                   | every part          | A thumb is being dragged. On a thumb and its input: that thumb.                        |
+| `data-hovered`, `data-focused`, `data-focus-visible`              | thumb and its input | The thumb's own: a mouse or pen over it, its input focused, from the keyboard.         |
+| `data-focus-within`, `data-focus-visible`                         | every other part    | A thumb has focus, from the keyboard.                                                  |
+| `data-disabled`, `data-readonly`, `data-invalid`, `data-required` | every part          | As on every field.                                                                     |
+| `--slider-position`                                               | thumb, endThumb     | The thumb's place: `0%` at the minimum, `100%` at the maximum.                         |
+| `--slider-start`, `--slider-end`                                  | root                | Where the fill starts and ends: `0%` and the thumb's place, or the two thumbs' places. |
+
+State attributes are present or absent, never `"false"`. Raise a dragged
+thumb above the other with `z-index` on `[data-dragging]`.
+
+UniAria sets these styles inline for the behavior, each only where you set
+none: `touch-action: none` on the track and the thumbs, so a touch drags
+instead of scrolling, and on each input `position: absolute`, `inset: 0`,
+`width` and `height` of 100%, `margin: 0`, `opacity: 0` and
+`pointer-events: none`, which lay it invisibly over its thumb. A screen
+reader's focus box then outlines the thumb, and the thumb takes the pointer.
+Give the thumb a position, `absolute` as above.
+
+### Default styles
+
+The optional [`@uniaria/styles`](../guide/default-styles.md) package styles
+every part, as in the demo above, whose CSS tab holds only the page's layout.
+The styles key on the root, so wrap the parts in one (`data-uni="slider"`
+inside `<uni-slider>`). The label and the value text share a row over the
+track, the description and the error go under it. The track is a 24-pixel
+row, the pointer's target, holding a 4-pixel rail in the border color and
+the fill in the accent. A thumb is a 16-pixel accent circle, darker under the
+pointer and while dragged, with the focus ring on itself; invalid, the fill
+and the thumbs take the danger color. Vertical, the track is a 160-pixel
+column.
+
+## Keyboard
+
+Keys act on the focused thumb.
+
+| Key                  | Behavior                                                                                            |
+| -------------------- | --------------------------------------------------------------------------------------------------- |
+| Tab                  | Moves between the thumbs, in markup order whatever their values, then out.                          |
+| ArrowRight, ArrowUp  | One step up. In a right-to-left page, ArrowRight goes down and ArrowLeft up on a horizontal slider. |
+| ArrowLeft, ArrowDown | One step down. Every arrow works in either orientation.                                             |
+| Shift with an arrow  | `pageStep` up or down.                                                                              |
+| Page Up, Page Down   | `pageStep` up or down.                                                                              |
+| Home, End            | The thumb's own bounds: in a range, the other thumb (less the gap) bounds it.                       |
+| Escape               | During a pointer drag: puts the value back where the drag started.                                  |
+
+A key UniAria handles is prevented, so the native range doesn't step as
+well. A held key repeats and commits once, when it is released or focus
+leaves. Read-only, the keys are prevented and nothing moves.
+
+## Accessibility
+
+- **The thumbs are native range inputs**, so their role is `slider` and
+  their value, minimum and maximum come from the input. A phone's screen
+  reader adjusts one with its own gestures (a swipe up or down on VoiceOver
+  and TalkBack), which reports the reason `input` and commits at once.
+- **Focus.** A press on a thumb focuses its input, without a focus ring and
+  without scrolling. A press on the track moves the nearest thumb there,
+  focuses it and keeps dragging it, so the keys work right after. A press on
+  the label focuses the first thumb, with a focus ring.
+- **Pressing and dragging.** A drag captures the pointer, so it goes on
+  outside the slider and the window. A thumb keeps its offset from the
+  pointer instead of jumping to it. On two stacked thumbs, the first move's
+  direction picks the thumb, so a range at its bounds can always be pulled
+  apart. Only the main mouse button, or one finger or pen, starts a drag.
+- **A name.** Render a `label` part, or pass `labelledBy`. In a range, each
+  thumb is named for itself, then the label: "Minimum Price" and "Maximum
+  Price", inside a group named "Price".
+- **Spoken output.** One thumb reads "slider, Volume, orientated
+  horizontally, max value 100, min value 0, current value 40". A range's
+  first thumb reads "slider, Minimum Price, …, max value 800, min value 0,
+  current value $200": its maximum is the other thumb's value, the bound it
+  can reach. Read-only adds "read only", disabled "disabled". The output
+  reads its text, but announces nothing as it changes: the thumb already
+  does.
+- **Agents.** The [agent bridge](../guide/agents.md#components) lists Slider
+  as `slider`, with `value`, `min` and `max`, and a `setValue` that takes a
+  number, or a pair for a range. A value out of bounds is refused, and one
+  between steps lands on the step, which the result says.
+
+## Compared with other libraries
+
+- **Each thumb is a native range input**, as in React Aria. The APG puts
+  `role="slider"` on the thumb itself, which touch screen readers may not
+  operate.
+- **`valueCommit`** reports every finished change, a screen reader's too, as
+  UI SDK's `onValueCommit`. React Aria's `onChangeEnd` skips a screen
+  reader's adjustment and reports each repeat of a held key.
+- **Read-only, the gap between thumbs and Escape during a drag** come from
+  UI SDK; React Aria has none of them.
+- **A press on stacked thumbs** waits for the first move to pick the thumb,
+  as in UI SDK. React Aria picks the nearest by value.
+- **Two thumbs at most**, as in Cube UI Kit. React Aria takes any number.
+- **`aria-valuetext` is always written**, so units and currency are read.
+  The APG writes it only when the number alone isn't clear.

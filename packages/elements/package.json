@@ -41,7 +41,9 @@
     "./src/form.ts",
     "./dist/form.js",
     "./src/tabs.ts",
-    "./dist/tabs.js"
+    "./dist/tabs.js",
+    "./src/slider.ts",
+    "./dist/slider.js"
   ],
   "exports": {
     ".": {
@@ -128,6 +130,11 @@
       "uniaria-source": "./src/tabs.ts",
       "types": "./dist/tabs.d.ts",
       "default": "./dist/tabs.js"
+    },
+    "./slider": {
+      "uniaria-source": "./src/slider.ts",
+      "types": "./dist/slider.d.ts",
+      "default": "./dist/slider.js"
     },
     "./radio": {
       "uniaria-source": "./src/radio.ts",

@@ -1865,6 +1865,169 @@
       ]
     },
     {
+      "name": "uni-slider",
+      "description": {
+        "kind": "markdown",
+        "value": "A number, or a range of two, picked by dragging thumbs along a track, with keys that step it and a native range input in every thumb."
+      },
+      "attributes": [
+        {
+          "name": "default-value",
+          "description": {
+            "kind": "markdown",
+            "value": "A number for one thumb, a pair for a range. Changes come from `valueChange`."
+          }
+        },
+        {
+          "name": "min-value",
+          "description": {
+            "kind": "markdown",
+            "value": "The lowest value: the bottom, or the start of the track."
+          }
+        },
+        {
+          "name": "max-value",
+          "description": { "kind": "markdown", "value": "The highest value." }
+        },
+        {
+          "name": "step",
+          "description": {
+            "kind": "markdown",
+            "value": "Values sit on `minValue + n × step`. An arrow key moves one step."
+          }
+        },
+        {
+          "name": "page-step",
+          "description": {
+            "kind": "markdown",
+            "value": "What Page Up, Page Down and Shift with an arrow move by; at least one step."
+          }
+        },
+        {
+          "name": "min-steps-between-thumbs",
+          "description": {
+            "kind": "markdown",
+            "value": "The steps a range keeps between its thumbs. With 0 they may meet but not cross."
+          }
+        },
+        {
+          "name": "orientation",
+          "description": {
+            "kind": "markdown",
+            "value": "Vertical runs from the bottom to the top."
+          },
+          "values": [{ "name": "horizontal" }, { "name": "vertical" }]
+        },
+        {
+          "name": "locale",
+          "description": {
+            "kind": "markdown",
+            "value": "A BCP 47 tag, such as `de-DE`."
+          }
+        },
+        {
+          "name": "start-thumb-label",
+          "description": {
+            "kind": "markdown",
+            "value": "A range's first thumb is named this, then the label: \"Minimum Price\"."
+          }
+        },
+        {
+          "name": "end-thumb-label",
+          "description": { "kind": "markdown", "value": "The second thumb's." }
+        },
+        {
+          "name": "disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "Native `disabled` on the inputs: no focus, no drag, nothing submitted. Ends a drag."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "readonly",
+          "description": {
+            "kind": "markdown",
+            "value": "Focusable and submitted, but nothing moves it: `aria-readonly=\"true\"`, since a native range ignores `readonly`. Ends a drag."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "required",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-required=\"true\"` on the inputs."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "invalid",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-invalid=\"true\"` on the inputs. Shows, links and announces the error. Unset in a Form, the form's errors decide it."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "labelled-by",
+          "description": {
+            "kind": "markdown",
+            "value": "More ids that name the group and the thumbs, after the label's."
+          }
+        },
+        {
+          "name": "described-by",
+          "description": {
+            "kind": "markdown",
+            "value": "More ids for `aria-describedby`, after the description and the error."
+          }
+        },
+        {
+          "name": "name",
+          "description": { "kind": "markdown", "value": "Sets `name`." }
+        },
+        {
+          "name": "validation-trigger",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `validationTrigger`."
+          }
+        },
+        {
+          "name": "validation-delay",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `validationDelay`."
+          }
+        },
+        {
+          "name": "depends-on",
+          "description": { "kind": "markdown", "value": "Sets `dependsOn`." }
+        },
+        {
+          "name": "preserve",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `shouldPreserve`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "form",
+          "description": {
+            "kind": "markdown",
+            "value": "The id of the element its `form` link names; an empty value means none."
+          }
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/slider/"
+        }
+      ]
+    },
+    {
       "name": "uni-radio",
       "description": {
         "kind": "markdown",
@@ -2256,6 +2419,13 @@
           }
         },
         {
+          "name": "slider",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-slider>`: The outermost element, around the other parts."
+          }
+        },
+        {
           "name": "switch",
           "description": {
             "kind": "markdown",
@@ -2473,7 +2643,7 @@
           "name": "Description",
           "description": {
             "kind": "markdown",
-            "value": "- `description` of `<uni-button>`: Optional.\n- `description` of `<uni-toggle-button>`: Optional.\n- `description` of `<uni-field>`: UniAria writes its `id` (unless it has one).\n- `description` of `<uni-text-field>`: As Field's description.\n- `description` of `<uni-checkbox>`: Optional.\n- `description` of `<uni-checkbox-group>`: Optional.\n- `description` of `<uni-dialog>`: Optional.\n- `description` of `<uni-popover>`: Optional.\n- `description` of `<uni-number-field>`: As Field's description.\n- `description` of `<uni-listbox>`: Optional.\n- `description` of `<uni-select>`: Optional.\n- `description` of `<uni-autocomplete>`: Optional.\n- `description` of `<uni-combobox>`: Optional.\n- `description` of `<uni-radio>`.\n- `description` of `<uni-radio-group>`: Optional.\n- `description` of `<uni-switch>`: Optional."
+            "value": "- `description` of `<uni-button>`: Optional.\n- `description` of `<uni-toggle-button>`: Optional.\n- `description` of `<uni-field>`: UniAria writes its `id` (unless it has one).\n- `description` of `<uni-text-field>`: As Field's description.\n- `description` of `<uni-checkbox>`: Optional.\n- `description` of `<uni-checkbox-group>`: Optional.\n- `description` of `<uni-dialog>`: Optional.\n- `description` of `<uni-popover>`: Optional.\n- `description` of `<uni-number-field>`: As Field's description.\n- `description` of `<uni-listbox>`: Optional.\n- `description` of `<uni-select>`: Optional.\n- `description` of `<uni-autocomplete>`: Optional.\n- `description` of `<uni-combobox>`: Optional.\n- `description` of `<uni-slider>`: As Field's description.\n- `description` of `<uni-radio>`.\n- `description` of `<uni-radio-group>`: Optional.\n- `description` of `<uni-switch>`: Optional."
           }
         },
         {
@@ -2484,17 +2654,38 @@
           }
         },
         {
+          "name": "EndInput",
+          "description": {
+            "kind": "markdown",
+            "value": "- `endInput` of `<uni-slider>`: Inside `endThumb`."
+          }
+        },
+        {
+          "name": "EndThumb",
+          "description": {
+            "kind": "markdown",
+            "value": "- `endThumb` of `<uni-slider>`: A range's second thumb."
+          }
+        },
+        {
           "name": "Error",
           "description": {
             "kind": "markdown",
-            "value": "- `error` of `<uni-field>`: UniAria writes its `id` (unless it has one), and `hidden` while the error isn't shown.\n- `error` of `<uni-text-field>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-checkbox>`: Optional.\n- `error` of `<uni-checkbox-group>`: Optional.\n- `error` of `<uni-number-field>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-listbox>`: Optional.\n- `error` of `<uni-select>`: Optional.\n- `error` of `<uni-autocomplete>`: Optional.\n- `error` of `<uni-combobox>`: Optional.\n- `error` of `<uni-form>`: Optional.\n- `error` of `<uni-radio-group>`: Optional.\n- `error` of `<uni-switch>`: Optional."
+            "value": "- `error` of `<uni-field>`: UniAria writes its `id` (unless it has one), and `hidden` while the error isn't shown.\n- `error` of `<uni-text-field>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-checkbox>`: Optional.\n- `error` of `<uni-checkbox-group>`: Optional.\n- `error` of `<uni-number-field>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-listbox>`: Optional.\n- `error` of `<uni-select>`: Optional.\n- `error` of `<uni-autocomplete>`: Optional.\n- `error` of `<uni-combobox>`: Optional.\n- `error` of `<uni-form>`: Optional.\n- `error` of `<uni-slider>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-radio-group>`: Optional.\n- `error` of `<uni-switch>`: Optional."
           }
         },
         {
           "name": "ErrorText",
           "description": {
             "kind": "markdown",
-            "value": "- `errorText` of `<uni-field>`: Optional.\n- `errorText` of `<uni-text-field>`: Optional.\n- `errorText` of `<uni-checkbox>`: Optional.\n- `errorText` of `<uni-checkbox-group>`: Optional.\n- `errorText` of `<uni-number-field>`: Optional.\n- `errorText` of `<uni-select>`: Optional.\n- `errorText` of `<uni-autocomplete>`.\n- `errorText` of `<uni-combobox>`: Optional.\n- `errorText` of `<uni-radio-group>`: Optional.\n- `errorText` of `<uni-switch>`: Optional."
+            "value": "- `errorText` of `<uni-field>`: Optional.\n- `errorText` of `<uni-text-field>`: Optional.\n- `errorText` of `<uni-checkbox>`: Optional.\n- `errorText` of `<uni-checkbox-group>`: Optional.\n- `errorText` of `<uni-number-field>`: Optional.\n- `errorText` of `<uni-select>`: Optional.\n- `errorText` of `<uni-autocomplete>`.\n- `errorText` of `<uni-combobox>`: Optional.\n- `errorText` of `<uni-slider>`: Optional.\n- `errorText` of `<uni-radio-group>`: Optional.\n- `errorText` of `<uni-switch>`: Optional."
+          }
+        },
+        {
+          "name": "Fill",
+          "description": {
+            "kind": "markdown",
+            "value": "- `fill` of `<uni-slider>`: Optional."
           }
         },
         {
@@ -2543,14 +2734,14 @@
           "name": "Input",
           "description": {
             "kind": "markdown",
-            "value": "- `input` of `<uni-text-field>`: UniAria writes Field's `id` (unless it has one), `aria-labelledby`, `aria-describedby`, `aria-invalid` and `aria-required`, plus `disabled`, `readonly` and the `value` property.\n- `input` of `<uni-checkbox>`: Required.\n- `input` of `<uni-number-field>`: UniAria writes Field's `id` (unless it has one), `aria-labelledby`, `aria-describedby`, `aria-invalid` and `aria-required`, plus `type=\"text\"`, `inputmode`, `autocomplete=\"off\"`, `autocorrect=\"off\"`, `spellcheck=\"false\"`, `aria-roledescription`, `disabled`, `readonly` and the `value` property (the text).\n- `input` of `<uni-autocomplete>`: The text.\n- `input` of `<uni-combobox>`: The text.\n- `input` of `<uni-radio>`.\n- `input` of `<uni-switch>`: Required."
+            "value": "- `input` of `<uni-text-field>`: UniAria writes Field's `id` (unless it has one), `aria-labelledby`, `aria-describedby`, `aria-invalid` and `aria-required`, plus `disabled`, `readonly` and the `value` property.\n- `input` of `<uni-checkbox>`: Required.\n- `input` of `<uni-number-field>`: UniAria writes Field's `id` (unless it has one), `aria-labelledby`, `aria-describedby`, `aria-invalid` and `aria-required`, plus `type=\"text\"`, `inputmode`, `autocomplete=\"off\"`, `autocorrect=\"off\"`, `spellcheck=\"false\"`, `aria-roledescription`, `disabled`, `readonly` and the `value` property (the text).\n- `input` of `<uni-autocomplete>`: The text.\n- `input` of `<uni-combobox>`: The text.\n- `input` of `<uni-slider>`: Inside `thumb`.\n- `input` of `<uni-radio>`.\n- `input` of `<uni-switch>`: Required."
           }
         },
         {
           "name": "Label",
           "description": {
             "kind": "markdown",
-            "value": "- `label` of `<uni-button>`: Optional.\n- `label` of `<uni-toggle-button>`: Optional.\n- `label` of `<uni-field>`: You own the content.\n- `label` of `<uni-text-field>`: As Field's label.\n- `label` of `<uni-checkbox>`: Names the checkbox.\n- `label` of `<uni-checkbox-group>`: Names the group.\n- `label` of `<uni-number-field>`: As Field's label.\n- `label` of `<uni-listbox>`: Optional.\n- `label` of `<uni-select>`: Names the trigger and the list.\n- `label` of `<uni-autocomplete>`: Names the input and the list.\n- `label` of `<uni-combobox>`: Names the input and the list.\n- `label` of `<uni-tabs>`: Optional.\n- `label` of `<uni-radio>`.\n- `label` of `<uni-radio-group>`: Names the radio.\n- `label` of `<uni-switch>`: Names the switch."
+            "value": "- `label` of `<uni-button>`: Optional.\n- `label` of `<uni-toggle-button>`: Optional.\n- `label` of `<uni-field>`: You own the content.\n- `label` of `<uni-text-field>`: As Field's label.\n- `label` of `<uni-checkbox>`: Names the checkbox.\n- `label` of `<uni-checkbox-group>`: Names the group.\n- `label` of `<uni-number-field>`: As Field's label.\n- `label` of `<uni-listbox>`: Optional.\n- `label` of `<uni-select>`: Names the trigger and the list.\n- `label` of `<uni-autocomplete>`: Names the input and the list.\n- `label` of `<uni-combobox>`: Names the input and the list.\n- `label` of `<uni-tabs>`: Optional.\n- `label` of `<uni-slider>`: Names the group and the thumbs.\n- `label` of `<uni-radio>`.\n- `label` of `<uni-radio-group>`: Names the radio.\n- `label` of `<uni-switch>`: Names the switch."
           }
         },
         {
@@ -2596,6 +2787,13 @@
           }
         },
         {
+          "name": "Output",
+          "description": {
+            "kind": "markdown",
+            "value": "- `output` of `<uni-slider>`: Optional."
+          }
+        },
+        {
           "name": "Panel",
           "description": {
             "kind": "markdown",
@@ -2638,10 +2836,24 @@
           }
         },
         {
+          "name": "Thumb",
+          "description": {
+            "kind": "markdown",
+            "value": "- `thumb` of `<uni-slider>`: Inside the track, around `input`."
+          }
+        },
+        {
           "name": "Title",
           "description": {
             "kind": "markdown",
             "value": "- `title` of `<uni-dialog>`: Names the dialog through `aria-labelledby`.\n- `title` of `<uni-popover>`: Optional."
+          }
+        },
+        {
+          "name": "Track",
+          "description": {
+            "kind": "markdown",
+            "value": "- `track` of `<uni-slider>`: What a press lands on."
           }
         },
         {

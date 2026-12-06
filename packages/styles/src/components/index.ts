@@ -33,6 +33,7 @@ import {
 import { radioStyles } from './radio';
 import { radioGroupStyles } from './radio-group';
 import { selectStyles } from './select';
+import { sliderStyles } from './slider';
 import { switchStyles } from './switch';
 import { tabsStyles } from './tabs';
 import { textFieldStyles } from './text-field';
@@ -94,6 +95,7 @@ export const COMPONENTS = {
   },
   tooltip: { styles: tooltipStyles },
   tabs: { styles: tabsStyles },
+  slider: { styles: sliderStyles },
 } as const satisfies Record<string, ComponentStyles>;
 
 export type ComponentName = keyof typeof COMPONENTS;

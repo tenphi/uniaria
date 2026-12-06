@@ -27,6 +27,7 @@ const COMPONENTS = {
   combobox: 'combobox',
   form: 'form',
   tabs: 'tabs',
+  slider: 'slider',
 };
 
 /**

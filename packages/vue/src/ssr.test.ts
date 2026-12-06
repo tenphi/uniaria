@@ -8,6 +8,7 @@ import { popover } from '@uniaria/core/popover';
 import { radio } from '@uniaria/core/radio';
 import { radioGroup } from '@uniaria/core/radio-group';
 import { select } from '@uniaria/core/select';
+import { slider } from '@uniaria/core/slider';
 import { toggleSwitch } from '@uniaria/core/switch';
 import { tabs } from '@uniaria/core/tabs';
 import { textField } from '@uniaria/core/text-field';
@@ -325,6 +326,41 @@ const Install = defineComponent(() => {
         ),
       ),
     ]);
+});
+
+const Price = defineComponent(() => {
+  const ui = useBehavior(slider, {
+    defaultValue: [20, 80],
+    formatOptions: { style: 'currency', currency: 'USD' },
+  });
+  return () =>
+    h('div', ui.parts.root, [
+      h('span', ui.parts.label, 'Price'),
+      h('div', ui.parts.track, [
+        h('div', ui.parts.thumb, [h('input', ui.parts.input)]),
+        h('div', ui.parts.endThumb, [h('input', ui.parts.endInput)]),
+      ]),
+    ]);
+});
+
+describe('Slider on the server', () => {
+  it('renders each thumb in place, with its bounds, value and name', async () => {
+    const result = await html(Price);
+    const root = result.match(/<div[^>]*>/)![0];
+    expect(root).toContain('role="group"');
+    expect(root).toContain('--slider-start:20%');
+    expect(root).toContain('--slider-end:80%');
+    const [start, end] = result.match(/<input[^>]*>/g)!;
+    expect(start).toContain('type="range"');
+    expect(start).toContain('min="0"');
+    expect(start).toContain('max="80"');
+    expect(start).toContain('value="20"');
+    expect(start).toContain('aria-label="Minimum"');
+    expect(start).toContain('aria-valuetext="$20.00"');
+    expect(end).toContain('min="20"');
+    expect(end).toContain('value="80"');
+    expect(result).toContain('--slider-position:80%');
+  });
 });
 
 describe('Tabs on the server', () => {

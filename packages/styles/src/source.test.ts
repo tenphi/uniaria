@@ -19,6 +19,7 @@ import { popover } from '@uniaria/core/popover';
 import { radio } from '@uniaria/core/radio';
 import { radioGroup } from '@uniaria/core/radio-group';
 import { select } from '@uniaria/core/select';
+import { slider } from '@uniaria/core/slider';
 import { toggleSwitch } from '@uniaria/core/switch';
 import { tabs } from '@uniaria/core/tabs';
 import { textField } from '@uniaria/core/text-field';
@@ -56,6 +57,7 @@ const DEFINITIONS: Record<
   popover,
   tooltip,
   tabs,
+  slider,
 };
 
 /** Elements of the consumer's own that the styles expect, by component. */
@@ -86,6 +88,7 @@ const UNIARIA_STATES = new Set([
   'empty',
   'virtualized',
   'instant',
+  'dragging',
 ]);
 
 /** Attributes the consumer writes, which the styles read. */
@@ -308,6 +311,10 @@ describe('the built CSS', () => {
       '--anchor-width',
       '--available-width',
       '--available-height',
+      // A slider's places, which UniAria writes (Slider spec).
+      '--slider-start',
+      '--slider-end',
+      '--slider-position',
     ]);
     const used = new Set(
       [...componentsCss(COMPONENT_NAMES).matchAll(/var\((--[\w-]+)/g)].map(

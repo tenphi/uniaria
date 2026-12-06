@@ -240,7 +240,8 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
   NumberInput (TextInput and two Buttons; owner, 2026-12-06, #146), Listbox,
   Autocomplete, Popover, Dialog, Tabs. Fields are Field around a control, with a
   form value: TextField (Field and TextInput), NumberField (Field and
-  NumberInput), Select, Combobox, and the checkbox, switch and radio
+  NumberInput), Select, Combobox, Slider (Field around its track and
+  thumbs; owner, 2026-12-06, #123), and the checkbox, switch and radio
   components. One Field per control: TextInput and NumberInput have no
   labelling (NumberInput's `labelledBy` points at a label its consumer
   renders), Listbox
@@ -612,9 +613,10 @@ nested root apart exactly (`runtime/define.ts`: `partMarker()`):
   A part can be declared element-owned: the consumer leaves it empty and
   UniAria writes its content, in every adapter. Select's displayed value
   (its text), its hidden `<select>` (its `<option>`s), Tooltip's `text`
-  (the text it shows) and Field's `errorText` (the first error a form
-  found) are the four (Select spec, Resolved questions 10 and 11; the items
-  spec, Resolved questions 5; the Form spec, Resolved questions 5).
+  (the text it shows), Field's `errorText` (the first error a form
+  found) and Slider's `output` (the value text) are the five (Select spec,
+  Resolved questions 10 and 11; the items spec, Resolved questions 5; the
+  Form spec, Resolved questions 5; the Slider spec, Anatomy).
 - Parts are found by a query that stops at nested UniAria elements of any
   kind (a nested element can still be a part itself), plus a
   `MutationObserver` for parts added later. Listeners are delegated from the
@@ -649,11 +651,11 @@ nested root apart exactly (`runtime/define.ts`: `partMarker()`):
 Small utilities are built in-house; only large, domain-heavy packages are
 reused. The approved runtime dependencies are:
 
-| Package                     | Used for                                                 |
-| --------------------------- | -------------------------------------------------------- |
-| `@internationalized/number` | Locale-aware number parsing and formatting (NumberField) |
-| `@internationalized/date`   | Calendars and date math (later date components)          |
-| `@tanstack/virtual-core`    | Virtualization (see Collections)                         |
+| Package                     | Used for                                                         |
+| --------------------------- | ---------------------------------------------------------------- |
+| `@internationalized/number` | Locale-aware number parsing and formatting (NumberField, Slider) |
+| `@internationalized/date`   | Calendars and date math (later date components)                  |
+| `@tanstack/virtual-core`    | Virtualization (see Collections)                                 |
 
 `@tanstack/virtual-core` is a development dependency bundled into
 `@uniaria/core/virtual`, with `process.env.NODE_ENV` compiled out of its
@@ -745,7 +747,8 @@ NumberField and Combobox rebuilt on them. Form joined on 2026-10-24 (owner,
 the Form spec), with every field binding to it through Field. Tabs joined on
 2026-10-26 (owner, the Tabs spec), a control and a collection, with its
 element `<uni-tabs>`. NumberInput joined on 2026-12-06 (owner, #146), with
-NumberField rebuilt on it.
+NumberField rebuilt on it. From #123 (owner, 2026-12-06): Slider, a field
+with its element `<uni-slider>`.
 
 Button also covers navigation (link mode with `href`); there is no separate
 Link component. Field plus a text control is `<Name>Field` (TextField,

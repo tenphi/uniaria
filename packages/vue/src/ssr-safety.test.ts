@@ -28,6 +28,7 @@ const entries = {
   '@uniaria/vue/form': () => import('./form'),
   '@uniaria/vue/tabs': () => import('./tabs'),
   '@uniaria/vue/async-options': () => import('./async-options'),
+  '@uniaria/vue/slider': () => import('./slider'),
 };
 
 describe('SSR safety', () => {

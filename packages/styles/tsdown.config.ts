@@ -25,6 +25,7 @@ export default defineConfig({
     popover: 'src/components/popover.ts',
     tooltip: 'src/components/tooltip.ts',
     tabs: 'src/components/tabs.ts',
+    slider: 'src/components/slider.ts',
     build: 'src/build.ts',
     palette: 'src/palette/index.ts',
     tasty: 'src/plugin.ts',

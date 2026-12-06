@@ -55,29 +55,29 @@ Booleans read as predicates (`isCanceled`), as everywhere in UniAria.
 One vocabulary for every component. The overlays' reasons are the ones
 their `dismiss` events already report.
 
-| Reason       | What asked for the change                                                 |
-| ------------ | ------------------------------------------------------------------------- |
-| `press`      | The control itself: a checkbox, switch, radio or toggle button toggled.   |
-| `input`      | Text typed, pasted or deleted in an input.                                |
-| `option`     | An option chosen: pressed, or Enter or Space on it.                       |
-| `navigation` | The keyboard moved the selection (a radio group's arrows).                |
-| `step`       | A step up or down: a stepper, an arrow key, Page Up or Down, Home or End. |
-| `commit`     | Typed text taken as the value: a number field's on blur or Enter.         |
-| `clear`      | Cleared: Escape in a combobox's input, or a clear button.                 |
-| `trigger`    | The trigger opened or closed an overlay.                                  |
-| `hover`      | A tooltip opened or closed with the pointer.                              |
-| `focus`      | A tooltip opened or closed with focus.                                    |
-| `escape`     | Escape closed it.                                                         |
-| `outside`    | A press outside closed it.                                                |
-| `blur`       | Focus left it.                                                            |
-| `scroll`     | Its anchor scrolled out of view.                                          |
-| `close`      | A close part, or a dialog's `method="dialog"` form.                       |
-| `parent`     | The overlay it was opened from closed.                                    |
-| `browser`    | The browser closed it (a light-dismiss UniAria didn't start).             |
-| `typing`     | Typing in a combobox or autocomplete opened its list.                     |
-| `reset`      | A form reset.                                                             |
-| `drag`       | An item dragged, or picked up and moved with the keyboard, and dropped.   |
-| `action`     | A public action: `open()`, `close()`, `setValue()`.                       |
+| Reason       | What asked for the change                                                                                                           |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `press`      | The control itself: a checkbox, switch, radio or toggle button toggled; a slider's track pressed, and the drag that follows.        |
+| `input`      | Text typed, pasted or deleted in an input; a phone's screen reader adjusting a slider.                                              |
+| `option`     | An option chosen: pressed, or Enter or Space on it.                                                                                 |
+| `navigation` | The keyboard moved the selection (a radio group's arrows).                                                                          |
+| `step`       | A step up or down: a stepper, an arrow key, Page Up or Down, Home or End.                                                           |
+| `commit`     | Typed text taken as the value: a number field's on blur or Enter.                                                                   |
+| `clear`      | Cleared: Escape in a combobox's input, or a clear button.                                                                           |
+| `trigger`    | The trigger opened or closed an overlay.                                                                                            |
+| `hover`      | A tooltip opened or closed with the pointer.                                                                                        |
+| `focus`      | A tooltip opened or closed with focus.                                                                                              |
+| `escape`     | Escape closed it.                                                                                                                   |
+| `outside`    | A press outside closed it.                                                                                                          |
+| `blur`       | Focus left it.                                                                                                                      |
+| `scroll`     | Its anchor scrolled out of view.                                                                                                    |
+| `close`      | A close part, or a dialog's `method="dialog"` form.                                                                                 |
+| `parent`     | The overlay it was opened from closed.                                                                                              |
+| `browser`    | The browser closed it (a light-dismiss UniAria didn't start).                                                                       |
+| `typing`     | Typing in a combobox or autocomplete opened its list.                                                                               |
+| `reset`      | A form reset.                                                                                                                       |
+| `drag`       | An item dragged, or picked up and moved with the keyboard, and dropped; a slider's thumb dragged, or the drag canceled with Escape. |
+| `action`     | A public action: `open()`, `close()`, `setValue()`.                                                                                 |
 
 Each component's page lists the reasons its callbacks report.
 
@@ -140,6 +140,7 @@ differently for it.
 | Tooltip                         | `isOpen`        | `hover`, `focus`, `trigger`, `escape`, `action`                                                                       |
 | Tabs                            | `value`         | `option` (a press, Enter or Space), `navigation` (arrows, Home and End), `action`                                     |
 | Field                           | `value`         | `input`, `action`                                                                                                     |
+| Slider                          | `value`         | `drag` (a thumb, and Escape back), `press` (the track), `step` (a key), `input` (a screen reader), `reset`, `action`  |
 
 A change an agent makes has the source `agent` and the reason `action`: `clear` when it clears a value, and `step` for a number field's steppers.
 

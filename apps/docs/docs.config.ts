@@ -82,6 +82,7 @@ export default defineDocsConfig({
               '/components/checkbox-group',
               '/components/switch',
               '/components/radio-group',
+              '/components/slider',
             ],
           },
           {

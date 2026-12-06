@@ -13,6 +13,7 @@ import { popover } from '../components/popover/popover';
 import { radio } from '../components/radio/radio';
 import { radioGroup } from '../components/radio-group/radio-group';
 import { select } from '../components/select/select';
+import { slider } from '../components/slider/slider';
 import { toggleSwitch } from '../components/switch/switch';
 import { tabs } from '../components/tabs/tabs';
 import { textField } from '../components/text-field/text-field';
@@ -89,6 +90,7 @@ describe('each surface declares the protocol the spec lists', () => {
     [popover, 'popover', ['open'], ['setOpen']],
     [tooltip, 'tooltip', ['open'], ['setOpen']],
     [tabs, 'tabs', ['value'], ['setValue']],
+    [slider, 'slider', ['value', 'min', 'max', 'step'], ['setValue']],
   ] as const)('%s', (definition, kind, state, actions) => {
     const {
       reported,
@@ -159,6 +161,21 @@ describe('actions run through the definition, as a person changes it', () => {
       expect(seats.reported().value).toBe(5);
     },
   );
+
+  it("sets a slider's number, or a range's pair, onto the step", () => {
+    const volume = surface(slider, { defaultValue: 50, step: 5 });
+    expect(volume.reported()).toEqual({ value: 50, min: 0, max: 100, step: 5 });
+    expect(volume.run('setValue', 72)).toBe(true);
+    expect(volume.reported().value).toBe(70);
+    const price = surface(slider, { defaultValue: [20, 80] });
+    expect(price.run('setValue', [30, 60])).toBe(true);
+    expect(price.reported().value).toEqual([30, 60]);
+    // A pair, in either order, for a range; a number for one thumb.
+    expect(price.run('setValue', [90, 10])).toBe(true);
+    expect(price.reported().value).toEqual([10, 90]);
+    expect(price.run('setValue', 40)).toBe(false);
+    expect(price.reported().value).toEqual([10, 90]);
+  });
 
   it("chooses a list's items by key and reports one value or a list", () => {
     const fruit = surface(listbox, { items: FRUIT });

@@ -27,6 +27,7 @@ export default defineConfig({
     form: 'src/form.ts',
     tabs: 'src/tabs.ts',
     'async-options': 'src/async-options.ts',
+    slider: 'src/slider.ts',
   },
   format: 'esm',
   platform: 'neutral',

@@ -30,6 +30,8 @@ Every part of a component carries its state, so a label or an icon styles from i
 
 Overlays get `--anchor-width`, `--available-width` and `--available-height` on their root (a Select's or Combobox's `popover` part): `min-width: var(--anchor-width)`, `max-height: var(--available-height)`. Animate them in with `[data-entering]` or `@starting-style`, and out with `[data-exiting]`: UniAria waits for the animation before it hides them.
 
+A Slider places nothing itself: it writes `--slider-position` on each thumb, and `--slider-start` and `--slider-end` on its root, as percentages of the track. Give the track `position: relative`, the thumbs `position: absolute; inset-inline-start: var(--slider-position)`, and the fill `inset-inline-start: var(--slider-start); inset-inline-end: calc(100% - var(--slider-end))`.
+
 ## Plain CSS
 
 ```css

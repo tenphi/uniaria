@@ -110,6 +110,11 @@
       "types": "./dist/tabs/index.d.ts",
       "default": "./dist/tabs/index.js"
     },
+    "./slider": {
+      "uniaria-source": "./src/components/slider/index.ts",
+      "types": "./dist/slider/index.d.ts",
+      "default": "./dist/slider/index.js"
+    },
     "./radio": {
       "uniaria-source": "./src/components/radio/index.ts",
       "types": "./dist/radio/index.d.ts",
