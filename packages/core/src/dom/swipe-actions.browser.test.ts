@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createInstance, defineBehavior } from '../runtime';
 import type { ChangeOptions } from '../runtime';
 import { createBinder } from './binder';
+import { createItemPress } from './press';
 import { createSwipeActions } from './swipe-actions';
 import type {
   SwipeActions,
@@ -11,6 +12,7 @@ import type {
   SwipeSide,
 } from './swipe-actions';
 import type { DomHandlers } from './types';
+import { mergeHandlers } from './types';
 
 const stops: (() => void)[] = [];
 afterEach(() => {
@@ -24,6 +26,8 @@ interface MountOptions {
   /** The sides each row has actions on; both by default. */
   readonly sides?: readonly SwipeSide[];
   readonly handlers?: (key: string) => DomHandlers;
+  /** Rows pressed with `createItemPress`, as in a list that opens a message. */
+  readonly hasPress?: boolean;
 }
 
 /**
@@ -35,15 +39,24 @@ function mount({
   dir = 'ltr',
   sides = ['start', 'end'],
   handlers,
+  hasPress = false,
 }: MountOptions = {}) {
   const changes: { open: SwipeOpen | null; change: ChangeOptions }[] = [];
+  const presses: string[] = [];
   const inbox = defineBehavior({
     name: 'inbox',
     parts: ['root'],
     itemParts: ['row', 'content', 'startActions', 'endActions'],
     props: {},
     setup(ctx) {
-      return createSwipeActions(ctx, {
+      const press = hasPress
+        ? createItemPress(ctx, {
+            element: (each) => ctx.itemElement('row', each) as HTMLElement,
+            isDisabled: () => false,
+            onPress: (each) => presses.push(each),
+          })
+        : null;
+      const swipe = createSwipeActions(ctx, {
         row: 'row',
         content: 'content',
         startActions: 'startActions',
@@ -51,11 +64,17 @@ function mount({
         onOpenChange: (open, change) => changes.push({ open, change }),
         ...options,
       });
+      return { ...swipe, press };
     },
     expose: () => ({}),
     connect: () => ({ root: { attrs: {} } }),
     connectItem: ({ api }, part, key) => {
-      if (part === 'row') return api.rowProps(key, handlers?.(key));
+      if (part === 'row') {
+        return api.rowProps(
+          key,
+          mergeHandlers(api.press?.handlers(key) ?? {}, handlers?.(key) ?? {}),
+        );
+      }
       if (part === 'content') return api.contentProps(key);
       return api.actionsProps(key, part === 'startActions' ? 'start' : 'end');
     },
@@ -129,7 +148,7 @@ function mount({
   const api = instance.api as unknown as SwipeActions;
   const x = (key: string) =>
     rows.get(key)!.content.style.getPropertyValue('--swipe-x');
-  return { api, rows, changes, outside, x, instance };
+  return { api, rows, changes, presses, outside, x, instance };
 }
 
 function pointer(
@@ -395,6 +414,32 @@ describe('createSwipeActions with a pointer', () => {
     pointer('pointerdown', centerOf(mute), mute);
     expect(api.open()).toEqual({ key: 'a', side: 'end' });
     expect(api.draft()).toBe(null);
+  });
+
+  it('ends a row press without pressing when a swipe starts', async () => {
+    const { rows, api, presses } = mount({ hasPress: true });
+    const { content } = rows.get('a')!;
+    const mouse = { pointerType: 'mouse' };
+    const click = () =>
+      content.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }),
+      );
+    const start = centerOf(content);
+    // A press that doesn't move still presses.
+    pointer('pointerdown', start, content, mouse);
+    pointer('pointerup', start, content, mouse);
+    click();
+    expect(presses).toEqual(['a']);
+    pointer('pointerdown', start, content, mouse);
+    for (const dx of [-20, -40, -60, -80]) {
+      await wait(16);
+      pointer('pointermove', { x: start.x + dx, y: start.y }, document, mouse);
+    }
+    await wait(60);
+    pointer('pointerup', { x: start.x - 80, y: start.y }, content, mouse);
+    click();
+    expect(api.open()).toEqual({ key: 'a', side: 'end' });
+    expect(presses).toEqual(['a']);
   });
 
   it('ignores a disabled row, and closes one disabled during a swipe', async () => {

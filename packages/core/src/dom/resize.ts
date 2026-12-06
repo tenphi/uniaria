@@ -220,7 +220,8 @@ export interface Resize {
   /**
    * A box's props: `--resize-x`, `--resize-y`, `--resize-width` and
    * `--resize-height`, `data-dragging` with the handle a pointer drags,
-   * and its handlers. Pass the box's other handlers in.
+   * and its handlers. Pass the box's other handlers in: a drag ends their
+   * press with their `dragstart`.
    */
   itemProps(key: string, handlers?: DomHandlers): DomPartProps;
   /**
@@ -432,6 +433,8 @@ export function createResize(
   /** The last events a handle took, so the box around it leaves them. */
   let handlePointer: Event | null = null;
   let handleKey: Event | null = null;
+  /** Each box's other handlers, for the `dragstart` that ends a press. */
+  const boxHandlers = new Map<string, DomHandlers>();
 
   const element = (key: string) =>
     (ctx.itemElement(options.item, key) as HTMLElement | null) ?? null;
@@ -627,6 +630,11 @@ export function createResize(
         ? { x: at.x, y: at.y, width: 0, height: 0 }
         : options.boxes()[key];
       if (!from) return false;
+      // A press on the box, or on a handle inside it, ends without
+      // pressing, as when the browser's own drag takes over.
+      if (!at) {
+        boxHandlers.get(key)?.dragstart?.(detail.event as unknown as DragEvent);
+      }
       setDraft({ key, handle, box: from });
       const settings = options.autoScroll;
       const node = pressed.element;
@@ -854,7 +862,7 @@ export function createResize(
     return current?.key === key ? current.box : (options.boxes()[key] ?? null);
   };
 
-  /** Each box's other handlers, kept per key. */
+  /** Each handle's handlers, kept per handle key. */
   const handleHandlers = new Map<string, DomHandlers>();
 
   return {
@@ -862,6 +870,7 @@ export function createResize(
     box: shown,
     isDragging: (key) => draft.get()?.key === key,
     itemProps(key, handlers = {}) {
+      boxHandlers.set(key, handlers);
       const current = draft.get();
       const box = shown(key);
       const { keydown, ...rest } = handlers;

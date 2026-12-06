@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createInstance, defineBehavior } from '../runtime';
 import type { ChangeOptions } from '../runtime';
 import { createBinder } from './binder';
+import { createItemPress } from './press';
 import { createResize } from './resize';
 import type {
   Resize,
@@ -13,6 +14,7 @@ import type {
   ResizeOptions,
 } from './resize';
 import type { DomHandlers } from './types';
+import { mergeHandlers } from './types';
 
 const stops: (() => void)[] = [];
 afterEach(() => {
@@ -43,6 +45,13 @@ interface MountOptions {
   readonly handlers?: (key: string) => DomHandlers;
   /** The frame's own style, in place of a plain 400 × 300 box. */
   readonly rootStyle?: string;
+  /** Boxes pressed with `createItemPress`, as in a list that selects. */
+  readonly hasPress?: boolean;
+  /**
+   * The frame's `pointerdown` calls `draw()` for every press, as the docs
+   * say, rather than only for one on the frame itself.
+   */
+  readonly drawsOnEveryPress?: boolean;
 }
 
 /** A frame of boxes placed by their custom properties, with handles. */
@@ -55,7 +64,10 @@ function mount({
   options = {},
   handlers,
   rootStyle = 'position: relative; width: 400px; height: 300px',
+  hasPress = false,
+  drawsOnEveryPress = false,
 }: MountOptions = {}) {
+  const presses: string[] = [];
   const changes: {
     boxes: Readonly<Record<string, ResizeBox>>;
     change: ChangeOptions;
@@ -92,8 +104,16 @@ function mount({
         },
         ...options,
       });
+      const press = hasPress
+        ? createItemPress(ctx, {
+            element: (each) => ctx.itemElement('box', each) as HTMLElement,
+            isDisabled: () => false,
+            onPress: (each) => presses.push(each),
+          })
+        : null;
       return {
         resize,
+        press,
         setBoxes: (next: Record<string, ResizeBox>) => boxes.set(next),
       };
     },
@@ -104,7 +124,7 @@ function mount({
         on: {
           // A press on empty space draws a box.
           pointerdown: (event: PointerEvent) => {
-            if (event.target !== root) return;
+            if (!drawsOnEveryPress && event.target !== root) return;
             const area = root.getBoundingClientRect();
             api.resize.draw(
               event,
@@ -117,7 +137,12 @@ function mount({
       },
     }),
     connectItem: ({ api }, part, key) => {
-      if (part === 'box') return api.resize.itemProps(key, handlers?.(key));
+      if (part === 'box') {
+        return api.resize.itemProps(
+          key,
+          mergeHandlers(api.press?.handlers(key) ?? {}, handlers?.(key) ?? {}),
+        );
+      }
       const [box, handle] = handleOf.get(key)!;
       return api.resize.handleProps(box, handle);
     },
@@ -186,6 +211,7 @@ function mount({
       handleElements.get(keyOf(key, handle))!,
     changes,
     messages,
+    presses,
     placed,
     stop,
     restart,
@@ -430,6 +456,29 @@ describe('createResize with a pointer', () => {
     pointer('pointerdown', start, {}, a);
     pointer('pointerup', start, {}, a);
     expect(changes).toHaveLength(1);
+  });
+
+  it('ends a box press without pressing when a drag moves or resizes the box', () => {
+    const { box, handle, changes, presses } = mount({ hasPress: true });
+    const a = box('a');
+    const click = (target: Element) =>
+      target.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }),
+      );
+    // A press that doesn't move still presses.
+    const start = centerOf(a);
+    pointer('pointerdown', start, {}, a);
+    pointer('pointerup', start, {}, a);
+    click(a);
+    expect(presses).toEqual(['a']);
+    dragBy(a, [[30, 0]]).drop();
+    click(a);
+    expect(changes).toHaveLength(1);
+    const e = handle('a', 'e');
+    dragBy(e, [[30, 0]]).drop();
+    click(e);
+    expect(changes).toHaveLength(2);
+    expect(presses).toEqual(['a']);
   });
 
   it('moves nothing when allowsMove says no, and leaves the box its touch scrolling', () => {

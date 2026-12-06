@@ -972,7 +972,8 @@ window might have all eight, a dashboard widget only `se`.
 - **Pointer.** A press on a handle that moves 3 pixels drags its edges, and
   one on the box moves it. Shift on a corner keeps the ratio. A press in a
   text field, or one a control inside the box took, is left to it. Escape
-  puts the box back.
+  puts the box back. A drag ends a press you passed to `itemProps()`
+  without pressing, as the browser's own drag does.
 - **Keyboard.** Arrows on a focused handle move its edges a step, with
   Shift a large step; an edge handle answers along its own axis. On an edge
   handle, Home and End take the box to its smallest and largest size, and
@@ -1472,7 +1473,8 @@ It returns:
   swipes the row; one that moves up or down first stays a scroll. Rows get
   `touch-action: pan-y` inline unless they have an inline value, so a
   finger swipes across while the list scrolls. The click after a swipe is
-  prevented.
+  prevented, and a swipe ends a press you passed to `rowProps()` without
+  pressing, as the browser's own drag does.
 - **Settling.** A release past half the actions' width leaves them open; a
   quick flick opens or closes them whichever way it went. Past its actions
   a row resists, or with `onFullSwipe` moves on toward a full swipe, and

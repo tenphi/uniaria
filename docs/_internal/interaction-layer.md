@@ -350,10 +350,12 @@ rounding the whole box, which could leave them; Alt with an arrow moves
 the box, as on `createMove`'s items, rather than plain arrows; handles
 carry no cursor (`resizeCursors` lists them for the consumer's CSS);
 `isDisabled()` stops the user only, so `resizeTo()` and `resizeBy()` still
-work, as `moveTo()` does; and `resizeTo()` lands inside the limits rather
-than as given. React Aria has no box resizing (its `useMove` is
-`createDrag`); Cube UI Kit resizes one edge at a time (`ResizablePanel`,
-`ColumnResizer`, with a focusable `separator`), which Splitter covers.
+work, as `moveTo()` does; `resizeTo()` lands inside the limits rather
+than as given; and a drag ends the press `itemProps()` was given with its
+`dragstart`, as in `createReorder`. React Aria has no box resizing (its
+`useMove` is `createDrag`); Cube UI Kit resizes one edge at a time
+(`ResizablePanel`, `ColumnResizer`, with a focusable `separator`), which
+Splitter covers.
 
 Spans on tracks (issue #123) are UI SDK's `createSpans` on `createDrag`
 and the span math in `collections/spans.ts` (`spanValueOnGrid`,
@@ -468,10 +470,12 @@ through its actions, the arrow toward the content and Escape close it; a
 closed side is `inert`; rows get `touch-action: pan-y`. Where it differs
 from UI SDK: Escape and a cancelled pointer put the row back as it was
 rather than settle it; `onOpenChange` reports each change with its
-details; the two sides are two item parts; and the open offset is measured
-as the row opens, so `connectItem()` reads no layout. createDrag prevents
-the press's default, so a press on a button in the content doesn't focus
-it (a press on the open actions isn't a swipe, and keeps its default).
+details; the two sides are two item parts; the open offset is measured as
+the row opens, so `connectItem()` reads no layout; and a swipe ends the
+press `rowProps()` was given with its `dragstart`, as in `createReorder`.
+createDrag prevents the press's default, so a press on a button in the
+content doesn't focus it (a press on the open actions isn't a swipe, and
+keeps its default).
 React Aria and Cube UI Kit have no swipe actions.
 
 A two-dimensional value (issue #123) is UI SDK's `createArea` on
