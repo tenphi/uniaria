@@ -1,6 +1,6 @@
 ---
 title: Agent bridge
-description: '@uniaria/core/agent: createAgent, registerTools and the protocol an AI agent reads.'
+description: '@uniaria/core/agent: createAgent, registerTools, observe and the protocol an AI agent reads.'
 ---
 
 `@uniaria/core/agent` hands the UniAria components on a page to an AI agent.
@@ -9,7 +9,13 @@ output and messages are UI SDK's. The [Agents guide](../guide/agents.md)
 shows how to use it; this page lists the API.
 
 ```ts
-import { agentTools, createAgent, registerTools } from '@uniaria/core/agent';
+import {
+  agentTools,
+  createAgent,
+  elementOf,
+  observe,
+  registerTools,
+} from '@uniaria/core/agent';
 ```
 
 ## createAgent
@@ -33,7 +39,7 @@ including ones that started before it was created.
 | `snapshot()`                  | `AgentComponent[]`                       | The components a person can reach now, in page order. A page with more than 100 ends with `{ ref: 'more', component: 'more', more }`. |
 | `act({ steps }, { signal }?)` | `Promise<ActResult>`                     | Runs the steps in order and stops at the first that fails. With `signal` aborted, a step waiting on `allow` fails as cancelled.       |
 | `query(input)`                | `Promise<AgentComponent[] \| { error }>` | Components whose label or row holds `text`, of `kind`, or one list's items (`within`), 50 at a time from `from`.                      |
-| `subscribe(listener)`         | `() => void`                             | Calls `listener` with every [change](#observedchange) on the page until the returned function runs.                                   |
+| `subscribe(listener)`         | `() => void`                             | Calls `listener` with every [change](#observedchange) to a component an agent can see until the returned function runs.               |
 | `tools`                       | `typeof agentTools`                      | The three tools, for a model API.                                                                                                     |
 
 `act` and `query` run one at a time, in the order they were called.
@@ -92,11 +98,55 @@ what `allow` receives, is the step resolved to its component:
 
 ### ObservedChange
 
-What `subscribe()` reports: `{ ref, component, id, label?, row?, key, value,
-previous, reason, source }`. `key` is the protocol's (`checked`, `value`,
-`open`, `query`), `reason` the
+What `subscribe()` and `observe()` report: `{ ref, component, id, label?,
+row?, key, value, previous, reason, source }`. `key` is the protocol's
+(`checked`, `value`, `open`, `query`), `reason` the
 [change's reason](../guide/state.md#why-a-value-changed), and `source`
 `agent` for a step's change.
+
+A change an interaction makes in steps and then commits, like a Slider's
+drag or a Splitter's resize, comes once, when it commits: `previous` is the
+value from before the drag, and `reason` and `source` are the commit's. A
+drag put back with Escape reports nothing. A change no person made (code's,
+an agent's) has no interaction to commit it, so it comes at once. A
+cancelled change isn't reported. A controlled component reports the change
+it asked for before its owner passes the value back.
+
+## observe
+
+```ts
+observe(listener: (change: ObservedChange) => void, options?: ObserveOptions): () => void
+```
+
+Calls `listener` with every change to a UniAria component on the page, a
+person's or an agent's, without an agent: for an activity log, analytics or
+an audit trail. It names components as `snapshot()` does and reports what
+`subscribe()` reports, also for components an agent can't see now (hidden
+ones), except those inside `data-agent-hidden`. Returns a function that
+stops it.
+
+| Option   | Type                                              | Description                                                                                                               |
+| -------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `within` | `Element \| (() => Element \| null \| undefined)` | Hears only components with a part inside this element. A function is read at each change, so the element may mount later. |
+| `isLive` | `boolean`                                         | Hears every step of an interaction, like each move of a Slider's drag, and no commits.                                    |
+
+## elementOf
+
+```ts
+elementOf(ref: string): Element | undefined
+```
+
+The element of a component by the ref `observe()`, `subscribe()` and
+`snapshot()` give it: its root part, else its outermost part. For pointing
+at a component, like scrolling an agent's change into view:
+
+```ts
+observe((change) => {
+  if (change.source === 'agent') {
+    elementOf(change.ref)?.scrollIntoView({ block: 'nearest' });
+  }
+});
+```
 
 ## Marks
 

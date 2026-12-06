@@ -44,6 +44,10 @@ await history.seek(0); // the panel as it was when recording started
 | `keys`           | `string[]`                         | The keys worth an entry, as the protocol names them. `value`, `checked` and `pressed` by default; add `open` to record overlays.                     |
 | `shouldCoalesce` | `boolean`                          | Folds a run of changes to one component's key, by one source for one reason, into one entry, like the letters of a word typed. `true` by default.    |
 
+A drag that commits, like a Slider's or a Splitter's, is one entry either
+way: the bridge reports it once, when it ends, so one undo puts back where
+the drag started.
+
 | Member                | Description                                                                                                                                                                 |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `entries()`           | Every entry, oldest first (below).                                                                                                                                          |

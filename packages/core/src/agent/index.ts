@@ -8,6 +8,8 @@
 
 export { createAgent } from './bridge';
 export type { Agent, AgentOptions } from './bridge';
+export { elementOf, observe } from './observe';
+export type { ObserveOptions } from './observe';
 export { registerTools } from './register';
 export { agentTools } from './tools';
 export type { AgentTool } from './tools';
