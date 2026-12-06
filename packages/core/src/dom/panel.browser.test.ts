@@ -46,19 +46,10 @@ afterEach(() => {
   document.head.querySelector('#panel-style')?.remove();
 });
 
-function render(props: Record<string, unknown> = {}, transition = '') {
-  if (transition) {
-    const style = document.createElement('style');
-    style.id = 'panel-style';
-    style.textContent = `#panel { height: var(--panel-height); overflow: hidden; transition: ${transition}; }`;
-    document.head.append(style);
-  }
+/** Binds a disclosure panel to an element already in the page. */
+function bind(panel: HTMLElement, props: Record<string, unknown> = {}) {
   const instance = createInstance(disclosurePanel, { props: props as never });
   const binder = createBinder(instance);
-  const panel = document.createElement('div');
-  panel.id = 'panel';
-  panel.innerHTML = '<p style="margin: 0; height: 60px">Ships in two days.</p>';
-  document.body.append(panel);
   binder.attach('panel', panel);
   instance.start();
   binder.start();
@@ -66,9 +57,59 @@ function render(props: Record<string, unknown> = {}, transition = '') {
     binder.stop();
     instance.stop();
   });
+  return instance;
+}
+
+function render(props: Record<string, unknown> = {}, transition = '') {
+  if (transition) {
+    const style = document.createElement('style');
+    style.id = 'panel-style';
+    style.textContent = `#panel { height: var(--panel-height); overflow: hidden; transition: ${transition}; }`;
+    document.head.append(style);
+  }
+  const panel = document.createElement('div');
+  panel.id = 'panel';
+  panel.innerHTML = '<p style="margin: 0; height: 60px">Ships in two days.</p>';
+  document.body.append(panel);
+  const instance = bind(panel, props);
   const toggle = () => instance.batch(() => instance.api.toggle());
   const height = () => panel.style.getPropertyValue('--panel-height');
   return { instance, panel, toggle, height };
+}
+
+/**
+ * A link far above two closed panels, one inside the other, around its
+ * target, as a page with a fragment link into nested sections has.
+ */
+function renderNested(props: { inner?: Record<string, unknown> } = {}) {
+  const changes: string[] = [];
+  const report =
+    (name: string) => (_value: boolean, details: { reason: string }) =>
+      changes.push(`${name} ${details.reason}`);
+  const link = document.createElement('a');
+  link.href = '#shipping';
+  link.textContent = 'Shipping';
+  const spacer = document.createElement('div');
+  spacer.style.height = '3000px';
+  const outer = document.createElement('div');
+  const inner = document.createElement('div');
+  const target = document.createElement('p');
+  target.id = 'shipping';
+  target.textContent = 'Ships in two days.';
+  inner.append(target);
+  outer.append(inner);
+  document.body.append(link, spacer, outer);
+  const outerInstance = bind(outer, { onExpandedChange: report('outer') });
+  const innerInstance = bind(inner, {
+    ...props.inner,
+    onExpandedChange: report('inner'),
+  });
+  stops.push(() => {
+    // The link moved this page to its fragment: leave it as it was.
+    history.replaceState(null, '', location.pathname + location.search);
+    window.scrollTo(0, 0);
+  });
+  return { link, outer, inner, target, outerInstance, innerInstance, changes };
 }
 
 describe('createPanel find in page', () => {
@@ -115,6 +156,55 @@ describe('createPanel find in page', () => {
     nested.dispatchEvent(new Event('beforematch', { bubbles: true }));
     expect(changes).toEqual([]);
   });
+
+  // A fragment link fires `beforematch` at each closed panel around its
+  // target, innermost first, and goes on to the next only if the one before
+  // still had `hidden="until-found"` after its event.
+  it.runIf(isSupported)(
+    'opens every closed panel around a fragment link’s target',
+    async () => {
+      const {
+        link,
+        outer,
+        inner,
+        target,
+        outerInstance,
+        innerInstance,
+        changes,
+      } = renderNested();
+      link.click();
+      await vi.waitFor(() => {
+        expect(innerInstance.getState().isExpanded).toBe(true);
+        expect(outerInstance.getState().isExpanded).toBe(true);
+      });
+      expect(changes).toEqual(['inner browser', 'outer browser']);
+      await vi.waitFor(() => {
+        expect(inner.hasAttribute('hidden')).toBe(false);
+        expect(outer.hasAttribute('hidden')).toBe(false);
+      });
+      const { top } = target.getBoundingClientRect();
+      expect(top).toBeGreaterThanOrEqual(0);
+      expect(top).toBeLessThan(window.innerHeight);
+    },
+  );
+
+  it.runIf(isSupported)(
+    'keeps a panel that refuses closed while the browser goes on',
+    async () => {
+      const { link, outer, inner, outerInstance, innerInstance, changes } =
+        renderNested({ inner: { shouldRefuseReveal: true } });
+      link.click();
+      await vi.waitFor(() =>
+        expect(outerInstance.getState().isExpanded).toBe(true),
+      );
+      expect(changes).toEqual(['outer browser']);
+      expect(innerInstance.getState().isExpanded).toBe(false);
+      expect(outer.hasAttribute('hidden')).toBe(false);
+      await vi.waitFor(() =>
+        expect(inner.getAttribute('hidden')).toBe('until-found'),
+      );
+    },
+  );
 
   it('puts hidden back when the opening is refused', async () => {
     const { panel } = render({ shouldRefuseReveal: true });
