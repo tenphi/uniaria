@@ -1,6 +1,6 @@
 {
   "name": "@uniaria/testing",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Testing tools for UniAria: test instances without a framework, the conformance suite runner, WAI-ARIA pattern checks and screen-reader helpers",
   "type": "module",
   "sideEffects": false,

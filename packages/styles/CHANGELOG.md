@@ -1,5 +1,15 @@
 # @uniaria/styles
 
+## 0.13.0
+
+### Minor Changes
+
+- [#212](https://github.com/tenphi/uniaria/pull/212) [`037badf`](https://github.com/tenphi/uniaria/commit/037badfe15c42d4235d76e552c89f1560de7c398) Thanks [@tenphi](https://github.com/tenphi)! - New Splitter component (`@uniaria/core/splitter`, `useSplitter` in `@uniaria/react/splitter` and `@uniaria/vue/splitter`, `<uni-splitter>` in `@uniaria/elements/splitter`, and its default look in `@uniaria/styles`): two or more panels side by side or stacked, with a focusable separator between each pair that resizes them by dragging or with the arrow keys, after the WAI-ARIA window splitter. Sizes are percent, `px` or `rem`; a panel can keep its pixels when the space changes, and collapse by a drag, Enter, a double-click or the `collapse(key)` and `expand(key)` actions. `layoutCommit` reports the layout to save. An event can now carry change details (`event({ hasDetails: true })`), and an element reads more item fields from its markup (`adopt.items.fields`).
+
+### Patch Changes
+
+- [#217](https://github.com/tenphi/uniaria/pull/217) [`9ff6560`](https://github.com/tenphi/uniaria/commit/9ff6560a4a4c69ca7385544f73bfbfa6af17e2fa) Thanks [@tenphi](https://github.com/tenphi)! - Tabs nested in a panel of tabs of the other orientation keep their own layout. Each part read the outer root's `orientation`, so horizontal tabs inside vertical ones laid out as a column with the line at their side. The parts now read their own orientation, and the line under the tab shown takes its place from the tab, as Splitter's handle does.
+
 ## 0.12.0
 
 ### Minor Changes
