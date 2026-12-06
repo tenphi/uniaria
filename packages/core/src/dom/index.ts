@@ -9,7 +9,7 @@
  * focusable/tabbable rules, the live announcer, outside interaction, the
  * dismissable layer stack, hiding everything outside a modal, scroll lock,
  * focus restoration, presence (enter and exit phases), drag, reordering,
- * moving, resizing and spans on tracks,
+ * moving, resizing, spans on tracks, a canvas's pan and zoom,
  * positioning (one
  * wrapper, by script or by the consumer's CSS anchor positioning), in-view
  * and truncation checks, page-wide settings (`configure`), owner and link lookup, platform
@@ -195,6 +195,16 @@ export type {
   SpansMessage,
   SpansOptions,
 } from './spans';
+export { createViewport, viewportMessage } from './canvas';
+export type {
+  CanvasPoint,
+  CanvasRect,
+  CanvasView,
+  Viewport,
+  ViewportContext,
+  ViewportOptions,
+  ViewportPadding,
+} from './canvas';
 export type {
   Reorder,
   ReorderAxis,

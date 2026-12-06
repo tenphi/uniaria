@@ -55,31 +55,31 @@ Booleans read as predicates (`isCanceled`), as everywhere in UniAria.
 One vocabulary for every component. The overlays' reasons are the ones
 their `dismiss` events already report.
 
-| Reason       | What asked for the change                                                                                                                                          |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `press`      | The control itself: a checkbox, switch, radio or toggle button toggled; a slider's track pressed, and the drag that follows; a click on a track that makes a span. |
-| `input`      | Text typed, pasted or deleted in an input; a phone's screen reader adjusting a slider.                                                                             |
-| `option`     | An option chosen: pressed, or Enter or Space on it.                                                                                                                |
-| `navigation` | The keyboard moved the selection (a radio group's arrows).                                                                                                         |
-| `step`       | A step up or down: a stepper, an arrow key, Page Up or Down, Home or End.                                                                                          |
-| `collapse`   | A splitter's panel collapsed or put back: Enter or a double-click.                                                                                                 |
-| `resize`     | A splitter's space changed: its root resized, or panels came or went.                                                                                              |
-| `commit`     | Typed text taken as the value: a number field's on blur or Enter.                                                                                                  |
-| `clear`      | Cleared: Escape in a combobox's input, or a clear button; Delete or Backspace on a span (`createSpans`).                                                           |
-| `trigger`    | The trigger opened or closed an overlay.                                                                                                                           |
-| `hover`      | A tooltip opened or closed with the pointer.                                                                                                                       |
-| `focus`      | A tooltip opened or closed with focus.                                                                                                                             |
-| `escape`     | Escape closed it.                                                                                                                                                  |
-| `outside`    | A press outside closed it.                                                                                                                                         |
-| `blur`       | Focus left it.                                                                                                                                                     |
-| `scroll`     | Its anchor scrolled out of view.                                                                                                                                   |
-| `close`      | A close part, or a dialog's `method="dialog"` form.                                                                                                                |
-| `parent`     | The overlay it was opened from closed.                                                                                                                             |
-| `browser`    | The browser closed it (a light-dismiss UniAria didn't start).                                                                                                      |
-| `typing`     | Typing in a combobox or autocomplete opened its list.                                                                                                              |
-| `reset`      | A form reset; a splitter's panel put back at its default size.                                                                                                     |
-| `drag`       | An item dragged, or picked up and moved with the keyboard, and dropped; a slider's thumb dragged, or the drag canceled with Escape; a splitter's handle dragged.   |
-| `action`     | A public action: `open()`, `close()`, `setValue()`.                                                                                                                |
+| Reason       | What asked for the change                                                                                                                                                                    |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `press`      | The control itself: a checkbox, switch, radio or toggle button toggled; a slider's track pressed, and the drag that follows; a click on a track that makes a span.                           |
+| `input`      | Text typed, pasted or deleted in an input; a phone's screen reader adjusting a slider.                                                                                                       |
+| `option`     | An option chosen: pressed, or Enter or Space on it.                                                                                                                                          |
+| `navigation` | The keyboard moved the selection (a radio group's arrows).                                                                                                                                   |
+| `step`       | A step up or down: a stepper, an arrow key, Page Up or Down, Home or End; a canvas's zoom keys, and its arrows (`createViewport`).                                                           |
+| `collapse`   | A splitter's panel collapsed or put back: Enter or a double-click.                                                                                                                           |
+| `resize`     | A splitter's space changed: its root resized, or panels came or went.                                                                                                                        |
+| `commit`     | Typed text taken as the value: a number field's on blur or Enter.                                                                                                                            |
+| `clear`      | Cleared: Escape in a combobox's input, or a clear button; Delete or Backspace on a span (`createSpans`).                                                                                     |
+| `trigger`    | The trigger opened or closed an overlay.                                                                                                                                                     |
+| `hover`      | A tooltip opened or closed with the pointer.                                                                                                                                                 |
+| `focus`      | A tooltip opened or closed with focus; a canvas panned to show the item keyboard focus reached.                                                                                              |
+| `escape`     | Escape closed it.                                                                                                                                                                            |
+| `outside`    | A press outside closed it.                                                                                                                                                                   |
+| `blur`       | Focus left it.                                                                                                                                                                               |
+| `scroll`     | Its anchor scrolled out of view; a canvas panned or zoomed by the wheel, or panned by a scroll the browser gave it.                                                                          |
+| `close`      | A close part, or a dialog's `method="dialog"` form.                                                                                                                                          |
+| `parent`     | The overlay it was opened from closed.                                                                                                                                                       |
+| `browser`    | The browser closed it (a light-dismiss UniAria didn't start).                                                                                                                                |
+| `typing`     | Typing in a combobox or autocomplete opened its list.                                                                                                                                        |
+| `reset`      | A form reset; a splitter's panel put back at its default size.                                                                                                                               |
+| `drag`       | An item dragged, or picked up and moved with the keyboard, and dropped; a slider's thumb dragged, or the drag canceled with Escape; a splitter's handle dragged; a canvas panned or pinched. |
+| `action`     | A public action: `open()`, `close()`, `setValue()`.                                                                                                                                          |
 
 Each component's page lists the reasons its callbacks report.
 

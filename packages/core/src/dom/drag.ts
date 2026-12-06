@@ -454,7 +454,7 @@ export function createDrag(
  * later click goes through. Only its default: UniAria never stops
  * propagation, so listeners still hear it.
  */
-function preventNextClick(doc: Document): void {
+export function preventNextClick(doc: Document): void {
   const view = doc.defaultView;
   const prevent = (event: Event) => {
     event.preventDefault();
