@@ -164,6 +164,7 @@ interface AdoptedItem {
   readonly key: string;
   readonly textValue?: string;
   readonly items?: AdoptedItem[];
+  readonly [field: string]: unknown;
 }
 
 /** An element's text as typeahead reads it: whitespace collapsed. */
@@ -203,12 +204,23 @@ function readItems(
       result.push({ key, items });
       continue;
     }
-    const item = {
-      key,
-      textValue: element.getAttribute('data-text-value') ?? textOf(element),
-    };
+    const item: Record<string, unknown> = { key };
+    if (adoption.hasText !== false) {
+      item.textValue =
+        element.getAttribute('data-text-value') ?? textOf(element);
+    }
+    for (const [attribute, { field, type }] of Object.entries(
+      adoption.fields ?? {},
+    )) {
+      if (type === 'boolean') {
+        if (element.hasAttribute(attribute)) item[field] = true;
+        continue;
+      }
+      const value = element.getAttribute(attribute);
+      if (value !== null) item[field] = value;
+    }
     const section = sections.find((each) => each.element.contains(element));
-    (section?.items ?? result).push(item);
+    (section?.items ?? result).push(item as AdoptedItem);
   }
   return result;
 }
@@ -229,6 +241,12 @@ export function defineElement<D extends AnyDefinition>(
   if (existing) return existing as unknown as UniElementConstructor<D>;
 
   const infos = definition.schema.props;
+  // Attributes items are read from, watched as the markers are.
+  const itemAttributes = infos.flatMap((info) =>
+    info.adopt && 'items' in info.adopt
+      ? Object.keys(info.adopt.items.fields ?? {})
+      : [],
+  );
   const byAttribute = new Map<string, PropInfo>();
   for (const info of infos) {
     if (info.attribute !== false) byAttribute.set(info.attribute, info);
@@ -367,10 +385,20 @@ export function defineElement<D extends AnyDefinition>(
               }
               if (!this.dispatchEvent(changeEvent)) details?.cancel();
             }
-          : (detail: unknown) => {
-              this.dispatchEvent(
-                new CustomEvent(domEventName(event), { detail, bubbles: true }),
-              );
+          : (detail: unknown, details?: ChangeDetails) => {
+              const plainEvent = new CustomEvent(domEventName(event), {
+                detail,
+                bubbles: true,
+              });
+              // A commit event (`layoutcommit`) says why and who, as a
+              // change event does, and can't be cancelled.
+              if (details) {
+                Object.assign(plainEvent, {
+                  reason: details.reason,
+                  source: details.source,
+                });
+              }
+              this.dispatchEvent(plainEvent);
             };
       }
       this.instance = createInstance(definition, {
@@ -390,7 +418,11 @@ export function defineElement<D extends AnyDefinition>(
 
     connectedCallback(): void {
       this.#scan();
-      this.#unobserve ??= observeParts(this, () => this.#scan());
+      this.#unobserve ??= observeParts(
+        this,
+        () => this.#scan(),
+        itemAttributes,
+      );
       this.#unprovide ??= provideOwner(this.instance as Instance, this);
       this.#provideOnRoot();
       // Linked before the first write, so a checkbox in a group starts with

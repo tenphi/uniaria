@@ -21,6 +21,7 @@ export type {
   BindableSpec,
   EventSpec,
   EventsSchema,
+  ItemField,
   ItemsAdoption,
   PropAdoption,
   PropInfo,

@@ -176,8 +176,14 @@ export function queryItemParts(
  * `data-text-value`), or a nested element's tag was defined as a host. A
  * change of text counts only inside one of the host's items, and classes
  * never do, so a consumer's class toggles and other text cost no rescan.
+ * `itemAttributes` are the attributes items are read from as well
+ * (`ItemsAdoption.fields`).
  */
-export function observeParts(host: Element, callback: () => void): () => void {
+export function observeParts(
+  host: Element,
+  callback: () => void,
+  itemAttributes: readonly string[] = [],
+): () => void {
   const view = host.ownerDocument.defaultView;
   if (!view) return () => undefined;
   const isRelevant = (record: MutationRecord): boolean => {
@@ -221,7 +227,12 @@ export function observeParts(host: Element, callback: () => void): () => void {
     subtree: true,
     characterData: true,
     attributes: true,
-    attributeFilter: [...MARKERS, 'data-key', 'data-text-value'],
+    attributeFilter: [
+      ...MARKERS,
+      'data-key',
+      'data-text-value',
+      ...itemAttributes,
+    ],
   });
   for (const each of host.querySelectorAll(':not(:defined)')) wait(each);
   return () => {

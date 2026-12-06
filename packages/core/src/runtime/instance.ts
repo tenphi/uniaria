@@ -609,8 +609,11 @@ export function createInstance<D extends AnyDefinition>(
         };
         watchers.push(watcher);
       },
-      emit(name, detail) {
-        (readProps()[callbackName(name)] as Callback)?.(detail);
+      emit(name, detail, change) {
+        const callback = readProps()[callbackName(name)] as Callback;
+        if (!callback) return;
+        if (change === undefined) callback(detail);
+        else callback(detail, createChangeDetails(change));
       },
       element: (part) => {
         const own = partOf(part);

@@ -32,6 +32,8 @@ export type ChangeReason =
   | 'typing'
   | 'reset'
   | 'drag'
+  | 'collapse'
+  | 'resize'
   | 'action';
 
 /** Who asked for a change. */
