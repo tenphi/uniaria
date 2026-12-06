@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { userEvent } from 'vitest/browser';
 
 import type { TreeRow } from '../collections';
 import { createInstance, defineBehavior, prop } from '../runtime';
@@ -365,9 +366,41 @@ describe('createTreeReorder with the keyboard', () => {
     expect(shown()).toBe('b:1 a:1 a1:2 a2:2 c:1 c1:2');
     key(b, 'ArrowDown');
     expect(shown()).toBe(TREE);
-    // Into the collapsed item, as its last child.
+    // Not into the collapsed item, where its rows are out of sight.
     key(b, 'ArrowRight');
-    expect(shown()).toBe('a:1 a1:2 a2:2 b:2 c:1 c1:2');
+    expect(shown()).toBe(TREE);
+  });
+
+  it('skips the inside of a collapsed item, so the keys keep the row', async () => {
+    // a holds a1, hidden while a is collapsed; x is open.
+    const { items, shown, messages, instance } = mount({
+      rows: 'x:1 x1:2 a:1 a1:2 b:1 c:1',
+      collapsed: ['a'],
+    });
+    const b = items.get('b')!;
+    b.focus();
+    await userEvent.keyboard('{Enter}');
+    // In a level would be inside a, out of sight: nothing fits.
+    await userEvent.keyboard('{ArrowRight}');
+    expect(shown()).toBe('x:1 x1:2 a:1 a1:2 b:1 c:1');
+    await nextTask();
+    expect(document.activeElement).toBe(b);
+    await userEvent.keyboard('{Escape}');
+    expect(instance.api.isMoving('b')).toBe(false);
+    expect(messages.map((message) => message.type)).toEqual(['grab', 'cancel']);
+    await nextTask();
+    expect(document.activeElement).toBe(b);
+    // x1 aims for level 2, but below a it goes on at level 1.
+    const x1 = items.get('x1')!;
+    x1.focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard('{ArrowDown}');
+    expect(shown()).toBe('x:1 a:1 a1:2 x1:1 b:1 c:1');
+    await nextTask();
+    expect(document.activeElement).toBe(x1);
+    await userEvent.keyboard('{Enter}');
+    expect(instance.api.isMoving('x1')).toBe(false);
+    expect(messages.at(-1)).toMatchObject({ type: 'drop', level: 1 });
   });
 
   it('puts the row back with Escape and Tab, and keeps other keys while up', async () => {

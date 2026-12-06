@@ -305,9 +305,12 @@ parent)` covers here, at the nearest level a parent takes the row. Where
 it differs from UI SDK as well: the pointer drag scrolls near an edge and
 keeps the row under the pointer (`--drag-x`, `--drag-y`) without a
 preview, as `createReorder` does; Home and End go to the first and last
-place the row fits rather than giving up where it doesn't; and keys,
-presses, handles and text fields are handled as in `createReorder`. Not
-built: expanding a collapsed item a row moves into, and virtualized trees.
+place the row fits rather than giving up where it doesn't; the keys skip
+a place inside a collapsed item (one whose rows are all off screen) as
+they skip a refused one, since the row would leave the screen and focus
+with it, while a pointer may still drop there; and keys, presses, handles
+and text fields are handled as in `createReorder`. Not built: expanding a
+collapsed item a row moves into, and virtualized trees.
 
 Moving in two dimensions (issue #123, reduced scope) is UI SDK's
 `createMove` on `createDrag`: a pointer drags an item, or its `group()`,

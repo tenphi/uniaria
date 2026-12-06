@@ -798,9 +798,13 @@ It returns:
   `maxLevel()`, the deepest row under it stays within the limit too, and
   with `accepts()` it goes only into the items that take it.
 - **Collapsed items.** A row moves past a collapsed item together with the
-  rows hidden inside it. Right on the row below a collapsed item puts it
-  in as the last child, hidden too: expand an item a row moves into, or
-  keep it rendered, so the keys still reach it.
+  rows hidden inside it. The keys never move a row into a collapsed item,
+  one whose rows are all left out, since it would leave the screen and
+  take focus with it: Right on the row below one does nothing, and Up and
+  Down go past it at the nearest level outside. An item with no rows under
+  it can't be told from an open one, so show the row the keys move into
+  it: open an item as it gains its first row. A pointer can still drop a
+  row into a collapsed item.
 - **Screen readers** hear each step: "Picked up Notes, level 2 in Work,
   position 1 of 3.", "Notes, level 1, position 2 of 4.", "Dropped Notes at
   level 1, position 2 of 4.".
