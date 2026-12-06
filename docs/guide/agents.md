@@ -318,7 +318,8 @@ await history.undoSource('agent');
 `seek(n)` steps the page back and forth through the entries, and
 `stageChanges()` tries an agent's suggestion on the real controls and takes
 it back if the person says no. Values go back as an agent's steps, so your
-`allow` is asked, and a private field's value is never put back.
+`allow` is asked; a private field's value is never put back, and a field the
+person edited after staging keeps their edit.
 
 ## Not included
 
