@@ -32,7 +32,10 @@
  *   gets `--drag-x` and `--drag-y`, how far to translate it to stay under
  *   the pointer while the list reorders around it. Escape lets go. Near
  *   a scroller's edge the list scrolls (`createAutoScroll`), and the item
- *   stays under the pointer while it does.
+ *   stays under the pointer while it does. With `hasPreview()`, a copy of
+ *   the item follows the pointer above the page (`bindDragPreview`) and the
+ *   item itself shows where it would drop, so a list that scrolls neither
+ *   clips it nor grows under it.
  * - **Groups.** `group(key)` names the keys that move with an item, like
  *   the selection; they gather into one block where the item is.
  * - **Focus.** A framework that moves a focused element's node to reorder
@@ -41,8 +44,8 @@
  *   or `message()`), since nothing else tells a screen reader where the
  *   item went.
  *
- * Not built: a floating preview, a description of the keys on each item, moving items between lists, and
- * virtualized lists (a drag measures the rendered items).
+ * Not built: a description of the keys on each item, moving items between
+ * lists, and virtualized lists (a drag measures the rendered items).
  */
 
 import {
@@ -54,6 +57,8 @@ import {
 import type { ChangeOptions } from '../runtime';
 import { announce } from './announcer';
 import { createAutoScroll, scrolledAround } from './auto-scroll';
+import { bindDragPreview } from './drag-preview';
+import type { DragPreview } from './drag-preview';
 import type { AutoScroll, AutoScrollSettings } from './auto-scroll';
 import { changeOf } from './change';
 import { createDrag } from './drag';
@@ -137,6 +142,12 @@ export interface ReorderOptions {
    * (`createAutoScroll`); `false` turns it off.
    */
   readonly autoScroll?: AutoScrollSettings | false;
+  /**
+   * Whether a pointer drags a copy of the item above the page
+   * (`bindDragPreview`) while the item itself shows where it would drop;
+   * `false`, so the item follows the pointer.
+   */
+  hasPreview?(): boolean;
 }
 
 export interface Reorder {
@@ -438,12 +449,18 @@ export function createReorder(
     scrollY: number;
     frame: number;
     readonly scroll: AutoScroll | null;
+    /** The copy that follows the pointer, with `hasPreview()`. */
+    readonly preview: DragPreview | null;
   } | null = null;
 
   // Layout offsets ignore transforms, so the translation doesn't count
   // itself, whether or not the styles apply it.
   const place = () => {
     if (!follow) return;
+    if (follow.preview) {
+      follow.preview.move(follow.pointerX, follow.pointerY);
+      return;
+    }
     const node = element(follow.key);
     if (!node) return;
     node.style.setProperty(
@@ -478,10 +495,24 @@ export function createReorder(
     }
   };
 
+  /** The copy that follows the pointer: the item in flight, not where it drops. */
+  const previewOf = (node: HTMLElement, from: { x: number; y: number }) => {
+    const preview = bindDragPreview(node, from);
+    preview.element.removeAttribute('data-moving');
+    preview.element.removeAttribute('data-dragging');
+    const count = draft.get()?.keys.length ?? 1;
+    if (count > 1) {
+      preview.element.setAttribute('data-drag-count', String(count));
+      preview.element.style.setProperty('--drag-count', String(count));
+    }
+    return preview;
+  };
+
   const stopFollowing = () => {
     if (!follow) return;
     const node = element(follow.key);
     follow.scroll?.stop();
+    follow.preview?.remove();
     if (follow.frame) {
       node?.ownerDocument.defaultView?.cancelAnimationFrame(follow.frame);
     }
@@ -512,10 +543,13 @@ export function createReorder(
       // own drag takes over.
       innerHandlers.get(key)?.dragstart?.(detail.event as unknown as DragEvent);
       const settings = options.autoScroll;
-      follow = {
-        key,
+      const from = {
         x: detail.x - detail.offsetX,
         y: detail.y - detail.offsetY,
+      };
+      follow = {
+        key,
+        ...from,
         left: node.offsetLeft,
         top: node.offsetTop,
         pointerX: detail.x,
@@ -543,6 +577,7 @@ export function createReorder(
                   placeAfterRender();
                 },
               }),
+        preview: options.hasPreview?.() ? previewOf(node, from) : null,
       };
       place();
       return true;

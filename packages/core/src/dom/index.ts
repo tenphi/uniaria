@@ -126,6 +126,8 @@ export type {
   AutoScrollOptions,
   AutoScrollSettings,
 } from './auto-scroll';
+export { bindDragPreview } from './drag-preview';
+export type { DragPreview } from './drag-preview';
 export { createReorder, reorderMessage } from './reorder';
 export { createMove, moveMessage } from './move';
 export type {

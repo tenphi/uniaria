@@ -551,6 +551,79 @@ describe('createReorder near a scroller edge', () => {
   });
 });
 
+describe('createReorder with a preview', () => {
+  it('drags a copy above the page while the item shows where it drops', async () => {
+    const { instance, items, changes } = mount({
+      options: { hasPreview: () => true },
+    });
+    const a = items.get('a')!;
+    const start = centerOf(a);
+    pointer('pointerdown', start, {}, a);
+    pointer('pointermove', { x: start.x, y: start.y + 50 });
+    const copy = document.querySelector<HTMLElement>('[data-drag-preview]')!;
+    expect(copy).not.toBeNull();
+    expect(copy.textContent).toBe('Item A');
+    expect(copy.hasAttribute('data-dragging')).toBe(false);
+    expect(copy.hasAttribute('data-moving')).toBe(false);
+    expect(copy.hasAttribute('data-drag-count')).toBe(false);
+    expect(instance.getState().order).toEqual(['b', 'a', 'c', 'd']);
+    pointer('pointermove', { x: start.x, y: start.y + 85 });
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    // The copy is under the pointer; the item sits where it would drop.
+    expect(copy.style.translate).toBe('0px 85px');
+    expect(a.style.getPropertyValue('--drag-y')).toBe('');
+    expect(a.hasAttribute('data-dragging')).toBe(true);
+    expect(instance.getState().order).toEqual(['b', 'c', 'a', 'd']);
+    pointer('pointerup', { x: start.x, y: start.y + 85 });
+    expect(copy.isConnected).toBe(false);
+    expect(changes).toHaveLength(1);
+    expect(changes[0]!.keys).toEqual(['b', 'c', 'a', 'd']);
+  });
+
+  it('counts a group on the copy, and takes the copy away on Escape', () => {
+    const { instance, items, changes } = mount({
+      options: {
+        hasPreview: () => true,
+        group: (key) => (key === 'a' || key === 'b' ? ['a', 'b'] : [key]),
+      },
+    });
+    const a = items.get('a')!;
+    const start = centerOf(a);
+    pointer('pointerdown', start, {}, a);
+    pointer('pointermove', { x: start.x, y: start.y + 10 });
+    const copy = document.querySelector<HTMLElement>('[data-drag-preview]')!;
+    expect(copy.getAttribute('data-drag-count')).toBe('2');
+    expect(copy.style.getPropertyValue('--drag-count')).toBe('2');
+    key(a, 'Escape');
+    expect(copy.isConnected).toBe(false);
+    expect(instance.getState().order).toEqual(['a', 'b', 'c', 'd']);
+    expect(changes).toHaveLength(0);
+  });
+
+  it('scrolls the list near its edge and moves the item on, with the copy at the pointer', async () => {
+    const { instance, root, items } = mount({
+      keys: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'],
+      rootStyle:
+        'display: flex; flex-direction: column; width: 120px; height: 120px; overflow: auto; position: relative',
+      options: { hasPreview: () => true },
+    });
+    root.scrollTop = 0;
+    const a = items.get('a')!;
+    const start = centerOf(a);
+    const bottom = root.getBoundingClientRect().bottom - 4;
+    pointer('pointerdown', start, {}, a);
+    pointer('pointermove', { x: start.x, y: start.y + 10 });
+    pointer('pointermove', { x: start.x, y: bottom });
+    await frames(12);
+    expect(root.scrollTop).toBeGreaterThan(40);
+    expect(instance.getState().order.indexOf('a')).toBeGreaterThan(3);
+    const copy = document.querySelector<HTMLElement>('[data-drag-preview]')!;
+    expect(copy.style.translate).toBe(`0px ${bottom - start.y}px`);
+    expect(a.style.getPropertyValue('--drag-y')).toBe('');
+    pointer('pointerup', { x: start.x, y: bottom }, {}, a);
+  });
+});
+
 describe('createReorder with a pointer', () => {
   it('drags an item with the mouse, following the pointer', async () => {
     const { instance, items, changes, shown } = mount();

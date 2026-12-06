@@ -255,8 +255,14 @@ grabs with Enter alone, as React Aria's keyboard drag starts; a key from a
 control inside the item, or a press in a text field, is left to it; and
 `itemProps(key, handlers)` takes the item's other handlers, keeps the keys
 it takes from them, and ends their press with `dragstart` when a drag
-starts, since a press doesn't check `defaultPrevented`. Not built: a
-floating preview, a key hint on each item (React Aria's
+starts, since a press doesn't check `defaultPrevented`. With
+`hasPreview()` (UI SDK's `preview`), a copy of the item from
+`bindDragPreview` follows the pointer in the top layer while the item marks
+where it drops. Where the copy differs from UI SDK's: UniAria elements
+inside it become plain elements, since an upgraded copy would start an
+instance that joins its group or form through an id; and a copy of an
+element in a shadow root goes into that root, so its styles apply. Not
+built: a key hint on each item (React Aria's
 `aria-describedby`), moving between lists, and React Aria's native drag and
 drop, which UI Kit's ListBox reordering uses.
 A stop mid-move ends the draft and invalidates its items itself, since
