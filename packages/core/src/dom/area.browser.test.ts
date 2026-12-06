@@ -275,6 +275,21 @@ describe('createArea with the keyboard', () => {
     expect(xInput.step).toBe('5');
     expect(xInput.value).toBe('70');
   });
+
+  it('keeps tiny steps, written in exponent form', () => {
+    const { xInput, value, instance } = mount({
+      value: { x: 0, y: 0 },
+      options: {
+        x: () => ({ min: 0, max: 1e-6, step: 1e-7 }),
+        y: () => ({ min: 0, max: 1, step: 2.5e-8 }),
+      },
+    });
+    expect(instance.api.set({ x: 3e-7, y: 5.1e-8 })).toBe(true);
+    expect(value()).toEqual({ x: 3e-7, y: 5e-8 });
+    xInput.focus();
+    key(xInput, 'ArrowRight');
+    expect(value().x).toBe(4e-7);
+  });
 });
 
 describe('createArea for screen readers', () => {

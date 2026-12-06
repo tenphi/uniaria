@@ -38,6 +38,7 @@
 
 import type { ChangeOptions } from '../runtime';
 import { changeOf } from './change';
+import { decimalsOf } from './decimals';
 import { createDrag } from './drag';
 import { isRtl } from './locale';
 import { isAndroid, isIOS } from './platform';
@@ -141,11 +142,14 @@ const axisOf = (axis: AreaAxis | undefined, name: string): Axis => {
   return { min, max, step, label: axis?.label ?? name };
 };
 
-/** Rounds away float error, to the decimals `step` has. */
+/**
+ * Rounds away float error, to one decimal past those `step` has, `1e-7`'s
+ * seven included. A step too fine to scale by keeps the value as it is.
+ */
 const precise = (value: number, step: number) => {
-  const decimals = (String(step).split('.')[1] ?? '').length;
-  const pow = 10 ** Math.min(decimals + 1, 15);
-  return Math.round(value * pow) / pow;
+  const pow = 10 ** (decimalsOf(step) + 1);
+  const rounded = Math.round(value * pow) / pow;
+  return Number.isFinite(rounded) ? rounded : value;
 };
 
 /** The step nearest `value` from the axis's minimum, within its range. */
