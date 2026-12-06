@@ -324,8 +324,8 @@ where it asks rather than on whole units; the items, or a `handle`, get
 item prevented, is left to it, as in `createReorder`; and the offset is
 CSS variables the consumer applies, not an inline `translate`, as
 `createReorder`'s `--drag-x` is. Not built from #123: `createResize`,
-`createArea`, `createSpans`, and the canvas `createViewport` and
-`createConnect`, which wait for a component that needs them.
+`createSpans`, and the canvas `createViewport` and `createConnect`, which
+wait for a component that needs them.
 
 The gesture math (issue #123) is UI SDK's `/gesture` as its own entry,
 `@uniaria/core/gesture`: a velocity tracker (least squares over 70 ms, 0
@@ -349,6 +349,27 @@ as the row opens, so `connectItem()` reads no layout. createDrag prevents
 the press's default, so a press on a button in the content doesn't focus
 it (a press on the open actions isn't a swipe, and keeps its default).
 React Aria and Cube UI Kit have no swipe actions.
+
+A two-dimensional value (issue #123) is UI SDK's `createArea` on
+`createDrag`: a press moves the thumb under it and a drag follows (y bottom
+to top, x with the reading direction), Escape puts the value back, the
+arrows step an axis (Shift ten steps), Page Up and Page Down step y by a
+tenth of its range, and Home and End take x to its ends. What screen
+readers get is React Aria's `useColorArea` rather than UI SDK's single
+`role="slider"` thumb, since a lone slider can't tell a phone's screen
+reader about the second axis: two native range inputs inside the thumb,
+`aria-roledescription` "2D slider", the one last used the only Tab stop and
+the other `aria-hidden` until a key changes the value, Up and Down moving
+focus to the y input, each input saying its axis first and then the other,
+and both reachable on iOS and Android, where a swipe sets one. Where it
+differs from React Aria: Home and End go to x's ends, as UI SDK's and a
+native range's do, not a page step; Shift steps ten steps rather than a
+page; and a swipe's `input` commits at once, as in Slider. Where it differs
+from UI SDK as well: `onCommit` reports only a change, once held keys are
+let go (Slider's rule); the position is `--area-x` and `--area-y` in
+percentages, from the inline start and the top, rather than an inline
+`inset-inline-start` and `top`; and the reasons are Slider's (`press`,
+`drag`, `step`, `input`). Cube UI Kit has no color area.
 
 Inline edit (issue #121) is UI SDK's `createInlineEdit` as an interaction:
 Enter or F2 starts with the text selected, a printable key starts over with

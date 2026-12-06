@@ -1,0 +1,355 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { bindable, createInstance, defineBehavior, prop } from '../runtime';
+import type { ChangeOptions } from '../runtime';
+import { createArea } from './area';
+import type { AreaOptions, AreaValue } from './area';
+import { createBinder } from './binder';
+
+const stops: (() => void)[] = [];
+afterEach(() => {
+  for (const stop of stops.splice(0)) stop();
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+});
+
+interface MountOptions {
+  readonly value?: AreaValue;
+  readonly options?: Partial<AreaOptions>;
+  readonly dir?: 'ltr' | 'rtl';
+  readonly isDisabled?: boolean;
+}
+
+/** A 200 × 100 px area whose value is uncontrolled, with its thumb and inputs. */
+function mount({
+  value = { x: 0.5, y: 0.5 },
+  options = {},
+  dir = 'ltr',
+  isDisabled = false,
+}: MountOptions = {}) {
+  const changes: { value: AreaValue; change: ChangeOptions }[] = [];
+  const commits: { value: AreaValue; change: ChangeOptions }[] = [];
+  const definition = defineBehavior({
+    name: 'area',
+    parts: ['root', 'thumb', 'xInput', 'yInput'],
+    props: {
+      value: bindable<AreaValue>(value),
+      isDisabled: prop(isDisabled),
+    },
+    setup(ctx) {
+      return createArea(ctx, {
+        area: 'root',
+        xInput: 'xInput',
+        yInput: 'yInput',
+        value: () => ctx.props.value.get(),
+        onChange: (next, change) => {
+          changes.push({ value: next, change });
+          return ctx.props.value.set(next, change);
+        },
+        onCommit: (next, change) => commits.push({ value: next, change }),
+        isDisabled: () => ctx.props.isDisabled(),
+        ...options,
+      });
+    },
+    expose: ({ props }) => ({ value: props.value.get() }),
+    connect: ({ api }) => ({
+      root: api.areaProps(),
+      thumb: api.thumbProps(),
+      xInput: api.inputProps('x'),
+      yInput: api.inputProps('y'),
+    }),
+  });
+  const host = document.createElement('uni-area');
+  const root = document.createElement('div');
+  root.dir = dir;
+  root.setAttribute(
+    'style',
+    'position: relative; width: 200px; height: 100px; margin: 20px',
+  );
+  const thumb = document.createElement('div');
+  thumb.setAttribute('style', 'position: absolute; width: 10px; height: 10px');
+  const xInput = document.createElement('input');
+  const yInput = document.createElement('input');
+  thumb.append(xInput, yInput);
+  root.append(thumb);
+  host.append(root);
+  document.body.append(host);
+  const instance = createInstance(definition, { props: {} });
+  const binder = createBinder(instance, { host });
+  binder.attach('root', root);
+  binder.attach('thumb', thumb);
+  binder.attach('xInput', xInput);
+  binder.attach('yInput', yInput);
+  instance.start();
+  binder.start();
+  stops.push(() => {
+    binder.stop();
+    instance.stop();
+  });
+  const setProps = (props: { isDisabled?: boolean }) => {
+    instance.setProps(props);
+    instance.sync();
+  };
+  /** A point on the area, from its top left, as fractions of its size. */
+  const at = (fx: number, fy: number) => {
+    const box = root.getBoundingClientRect();
+    return { x: box.left + fx * box.width, y: box.top + fy * box.height };
+  };
+  return {
+    instance,
+    root,
+    thumb,
+    xInput,
+    yInput,
+    changes,
+    commits,
+    setProps,
+    at,
+    value: () => instance.getState().value,
+  };
+}
+
+function key(target: Element, name: string, init: KeyboardEventInit = {}) {
+  const event = new KeyboardEvent('keydown', {
+    key: name,
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+    ...init,
+  });
+  target.dispatchEvent(event);
+  return event;
+}
+
+function keyUp(target: Element, name: string) {
+  target.dispatchEvent(
+    new KeyboardEvent('keyup', { key: name, bubbles: true, composed: true }),
+  );
+}
+
+function pointer(
+  type: string,
+  point: { x: number; y: number },
+  on: EventTarget = document,
+) {
+  const event = new PointerEvent(type, {
+    pointerId: 3,
+    pointerType: 'mouse',
+    isPrimary: true,
+    button: 0,
+    buttons: type === 'pointerup' ? 0 : 1,
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+    clientX: point.x,
+    clientY: point.y,
+  });
+  on.dispatchEvent(event);
+  return event;
+}
+
+describe('createArea with a pointer', () => {
+  it('moves to a press, follows a drag, and commits once on release', () => {
+    const { root, xInput, at, value, changes, commits, thumb } = mount();
+    pointer('pointerdown', at(0.25, 0.25), root);
+    // y runs bottom to top.
+    expect(value()).toEqual({ x: 0.25, y: 0.75 });
+    expect(changes[0]!.change).toMatchObject({
+      reason: 'press',
+      source: 'mouse',
+    });
+    expect(document.activeElement).toBe(xInput);
+    expect(root.hasAttribute('data-dragging')).toBe(true);
+    pointer('pointermove', at(0.9, 0.6));
+    expect(value()).toEqual({ x: 0.9, y: 0.4 });
+    expect(changes.at(-1)!.change.reason).toBe('drag');
+    expect(thumb.style.getPropertyValue('--area-x')).toBe('90%');
+    expect(thumb.style.getPropertyValue('--area-y')).toBe('60%');
+    expect(commits).toEqual([]);
+    // Past the edge, it stays at the bounds.
+    pointer('pointermove', at(1.5, 1.5));
+    expect(value()).toEqual({ x: 1, y: 0 });
+    pointer('pointerup', at(1.5, 1.5));
+    expect(commits).toHaveLength(1);
+    expect(commits[0]).toMatchObject({
+      value: { x: 1, y: 0 },
+      change: { reason: 'drag' },
+    });
+    expect(root.hasAttribute('data-dragging')).toBe(false);
+  });
+
+  it('commits a press released without moving, with the reason press', () => {
+    const { root, at, commits } = mount();
+    pointer('pointerdown', at(0.1, 0.1), root);
+    pointer('pointerup', at(0.1, 0.1));
+    expect(commits).toHaveLength(1);
+    expect(commits[0]!.change.reason).toBe('press');
+  });
+
+  it('puts the value back on Escape, without a commit', () => {
+    const { root, xInput, at, value, commits } = mount();
+    pointer('pointerdown', at(0.1, 0.1), root);
+    pointer('pointermove', at(0.2, 0.2));
+    expect(key(xInput, 'Escape').defaultPrevented).toBe(true);
+    expect(value()).toEqual({ x: 0.5, y: 0.5 });
+    pointer('pointerup', at(0.2, 0.2));
+    expect(commits).toEqual([]);
+  });
+
+  it('runs x from the right in a right-to-left page', () => {
+    const { root, at, value } = mount({ dir: 'rtl' });
+    pointer('pointerdown', at(0.25, 0.5), root);
+    expect(value().x).toBe(0.75);
+    pointer('pointerup', at(0.25, 0.5));
+  });
+
+  it('drags on touch instead of scrolling, and ignores a disabled area', () => {
+    const { root, at, value } = mount({ isDisabled: true });
+    expect(root.style.touchAction).toBe('none');
+    pointer('pointerdown', at(0.1, 0.1), root);
+    expect(value()).toEqual({ x: 0.5, y: 0.5 });
+    expect(root.hasAttribute('data-disabled')).toBe(true);
+  });
+});
+
+describe('createArea with the keyboard', () => {
+  it('steps each axis, ten steps with Shift, and commits on release', () => {
+    const { xInput, yInput, value, changes, commits } = mount();
+    xInput.focus();
+    expect(key(xInput, 'ArrowRight').defaultPrevented).toBe(true);
+    expect(value()).toEqual({ x: 0.51, y: 0.5 });
+    expect(changes[0]!.change).toMatchObject({
+      reason: 'step',
+      source: 'keyboard',
+    });
+    key(xInput, 'ArrowLeft', { shiftKey: true });
+    expect(value()).toEqual({ x: 0.41, y: 0.5 });
+    keyUp(xInput, 'ArrowLeft');
+    expect(commits).toHaveLength(1);
+    expect(commits[0]!.value).toEqual({ x: 0.41, y: 0.5 });
+    // Up and Down change y, and move focus to its input.
+    key(xInput, 'ArrowUp');
+    expect(value()).toEqual({ x: 0.41, y: 0.51 });
+    expect(document.activeElement).toBe(yInput);
+    key(yInput, 'PageDown');
+    expect(value()).toEqual({ x: 0.41, y: 0.41 });
+    key(yInput, 'End');
+    expect(value()).toEqual({ x: 1, y: 0.41 });
+    expect(document.activeElement).toBe(xInput);
+    key(xInput, 'Home');
+    expect(value()).toEqual({ x: 0, y: 0.41 });
+    keyUp(xInput, 'Home');
+    expect(commits).toHaveLength(2);
+    expect(commits[1]!.value).toEqual({ x: 0, y: 0.41 });
+  });
+
+  it('swaps Left and Right in a right-to-left page, and leaves other keys', () => {
+    const { xInput, value } = mount({ dir: 'rtl' });
+    xInput.focus();
+    key(xInput, 'ArrowRight');
+    expect(value().x).toBe(0.49);
+    expect(key(xInput, 'a').defaultPrevented).toBe(false);
+    expect(key(xInput, 'ArrowRight', { ctrlKey: true }).defaultPrevented).toBe(
+      false,
+    );
+  });
+
+  it('snaps to each axis step within its range', () => {
+    const { xInput, yInput, value, instance } = mount({
+      value: { x: 10, y: 0 },
+      options: {
+        x: () => ({ min: 0, max: 360, step: 5 }),
+        y: () => ({ min: 0, max: 100, step: 1 }),
+      },
+    });
+    xInput.focus();
+    key(xInput, 'ArrowRight', { shiftKey: true });
+    expect(value()).toEqual({ x: 60, y: 0 });
+    key(yInput, 'ArrowDown');
+    expect(value()).toEqual({ x: 60, y: 0 });
+    expect(instance.api.set({ x: 72.4, y: 33.3 })).toBe(true);
+    expect(value()).toEqual({ x: 70, y: 33 });
+    expect(instance.api.set({ x: 71, y: 33.2 })).toBe(false);
+    expect(xInput.min).toBe('0');
+    expect(xInput.max).toBe('360');
+    expect(xInput.step).toBe('5');
+    expect(xInput.value).toBe('70');
+  });
+});
+
+describe('createArea for screen readers', () => {
+  it('lists one 2D slider until a key changes the value', () => {
+    const { xInput, yInput } = mount();
+    expect(xInput.type).toBe('range');
+    expect(xInput.getAttribute('aria-roledescription')).toBe('2D slider');
+    expect(xInput.getAttribute('aria-valuetext')).toBe('X 50%, Y 50%');
+    expect(yInput.getAttribute('aria-valuetext')).toBe('Y 50%, X 50%');
+    expect(xInput.hasAttribute('tabindex')).toBe(false);
+    expect(xInput.hasAttribute('aria-hidden')).toBe(false);
+    expect(yInput.getAttribute('tabindex')).toBe('-1');
+    expect(yInput.getAttribute('aria-hidden')).toBe('true');
+    expect(xInput.getAttribute('aria-orientation')).toBe('horizontal');
+    expect(yInput.getAttribute('aria-orientation')).toBe('vertical');
+    expect(xInput.style.opacity).toBe('0');
+    expect(xInput.style.pointerEvents).toBe('none');
+    xInput.focus();
+    key(xInput, 'ArrowUp');
+    // After a key: both show, each saying only its own axis, and the y
+    // input is the Tab stop.
+    expect(document.activeElement).toBe(yInput);
+    expect(yInput.getAttribute('aria-valuetext')).toBe('Y 51%');
+    expect(xInput.getAttribute('aria-hidden')).toBeNull();
+    expect(yInput.hasAttribute('tabindex')).toBe(false);
+    expect(xInput.getAttribute('tabindex')).toBe('-1');
+    yInput.blur();
+    expect(xInput.getAttribute('aria-hidden')).toBe('true');
+    expect(yInput.getAttribute('aria-valuetext')).toBe('Y 51%, X 50%');
+  });
+
+  it('says what valueText and the labels give', () => {
+    const { xInput } = mount({
+      options: {
+        x: () => ({ label: 'Saturation' }),
+        y: () => ({ label: 'Brightness' }),
+      },
+    });
+    expect(xInput.getAttribute('aria-valuetext')).toBe(
+      'Saturation 50%, Brightness 50%',
+    );
+    const custom = mount({
+      options: {
+        valueText: (value, axis) => `${axis} is ${value[axis]}`,
+        roleDescription: () => 'Farbfläche',
+      },
+    });
+    expect(custom.xInput.getAttribute('aria-valuetext')).toBe(
+      'x is 0.5, y is 0.5',
+    );
+    expect(custom.xInput.getAttribute('aria-roledescription')).toBe(
+      'Farbfläche',
+    );
+  });
+
+  it('keeps both inputs reachable on a phone, where a swipe sets one', () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('iPhone');
+    const { xInput, yInput, value, commits } = mount();
+    expect(yInput.hasAttribute('tabindex')).toBe(false);
+    expect(yInput.hasAttribute('aria-hidden')).toBe(false);
+    yInput.value = '0.6';
+    yInput.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(value()).toEqual({ x: 0.5, y: 0.6 });
+    expect(commits).toHaveLength(1);
+    expect(commits[0]!.change.reason).toBe('input');
+    expect(xInput.value).toBe('0.5');
+  });
+
+  it('puts a swipe that did not take back on the input', () => {
+    const { xInput, value, setProps } = mount();
+    setProps({ isDisabled: true });
+    expect(xInput.disabled).toBe(true);
+    xInput.value = '0.9';
+    xInput.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(value().x).toBe(0.5);
+    expect(xInput.value).toBe('0.5');
+  });
+});

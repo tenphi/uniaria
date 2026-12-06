@@ -912,6 +912,89 @@ setup(ctx) {
 
 Not built yet: resizing and a floating preview.
 
+### createArea
+
+```ts
+createArea(ctx, options: AreaOptions): Area
+```
+
+A value in two dimensions picked on a surface: a color's saturation and
+brightness, a crop's focal point, an XY pad. A press moves the thumb under
+the pointer and a drag follows; the arrow keys step each axis. After UI
+SDK's `createArea`, with React Aria's `useColorArea` for what screen
+readers get.
+
+Its parts are the area, a thumb inside it, and two
+`<input type="range">`, one per axis, inside the thumb. The inputs take
+focus and the keys, and screen readers read them; they lie invisibly over
+the thumb.
+
+| Option                     | Description                                                                                                              |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `area`                     | The surface part a press picks a point on.                                                                               |
+| `xInput`, `yInput`         | The range input parts for the x and the y axis.                                                                          |
+| `value()`                  | The value now: `{ x, y }`.                                                                                               |
+| `onChange(value, change)`  | Set this value, snapped to each axis's step. Pass `change` on to the bindable and return what `set()` returns.           |
+| `onCommit?(value, change)` | The value a press, a drag, held keys or a swipe ended on, when it changed, as Slider's `valueCommit`.                    |
+| `x?()`, `y?()`             | Each axis's `{ min, max, step, label }`: 0, 1, 0.01, and `X` or `Y`. x runs with the reading direction, y bottom to top. |
+| `valueText?(value, axis)`  | What screen readers hear for one axis, like "Saturation 40%"; the axis's label and percentage by default.                |
+| `roleDescription?()`       | What screen readers call the inputs; "2D slider" by default.                                                             |
+| `isDisabled?()`            | The value can't change. A drag in progress ends.                                                                         |
+
+It returns:
+
+| Member                | Description                                                                                                        |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `areaProps()`         | The area's props: `role="group"`, `data-dragging`, `data-disabled`, `--area-x`, `--area-y` and its press handlers. |
+| `thumbProps()`        | The thumb's props: `data-dragging`, `data-disabled`, `--area-x` and `--area-y`.                                    |
+| `inputProps(axis)`    | An input's props: its range, value, value text and keys.                                                           |
+| `isDragging()`        | A pointer or held keys are changing the value.                                                                     |
+| `fractions()`         | Where the value sits, from 0 to 1 on each axis, y from the bottom: for a gradient.                                 |
+| `set(value, change?)` | Sets the value at once, snapped, and returns whether it changed. The reason is `action` by default.                |
+
+- **Position.** `--area-x` is the thumb's place from the inline start and
+  `--area-y` from the top, as percentages: position the thumb with
+  `inset-inline-start: var(--area-x); top: var(--area-y)`.
+- **Pointer.** A press on the area moves the thumb under it (the reason is
+  `press`) and focuses an input; a drag follows (`drag`); Escape puts the
+  value back. The area gets `touch-action: none`, so a finger drags
+  rather than scrolls.
+- **Keyboard.** The arrows step an axis, Shift ten steps; Page Up and Page
+  Down step y by a tenth of its range; Home and End take x to its ends.
+  Left and Right swap right to left. The reason is `step`.
+- **Screen readers.** Only the input last used is a Tab stop, and the other
+  is hidden, so one "2D slider" is listed; each says its own axis, then the
+  other ("Saturation 40%, Brightness 70%"). Up and Down move focus to the
+  y input, so its value is the one read, and after a key both inputs show,
+  each saying only its own axis. On iOS and Android both stay reachable,
+  and a swipe up or down on one sets it (`input`).
+- **Labels** are yours: put `aria-label` or `aria-labelledby` on the area
+  and on each input.
+
+```ts
+// A saturation and brightness picker, the color a bindable.
+setup(ctx) {
+  const { color } = ctx.props;
+  const area = createArea(ctx, {
+    area: 'area',
+    xInput: 'saturation',
+    yInput: 'brightness',
+    value: () => ({ x: color.get().s, y: color.get().b }),
+    onChange: ({ x, y }, change) =>
+      color.set({ ...color.get(), s: x, b: y }, change),
+    x: () => ({ min: 0, max: 100, step: 1, label: 'Saturation' }),
+    y: () => ({ min: 0, max: 100, step: 1, label: 'Brightness' }),
+  });
+  return { area };
+},
+connect: ({ api }) => ({
+  area: api.area.areaProps(),
+  thumb: api.area.thumbProps(),
+  saturation: api.area.inputProps('x'),
+  brightness: api.area.inputProps('y'),
+}),
+```
+
 ### createSwipeActions
 
 ```ts

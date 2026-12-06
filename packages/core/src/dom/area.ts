@@ -1,0 +1,479 @@
+/*
+ * Portions adapted from UI SDK
+ * (packages/core/src/foundation/direct-manipulation/area.ts):
+ * Copyright 2026 Vercel, Inc.
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not
+ * use this file except in compliance with the License. You may obtain a copy
+ * of the License at http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ * WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+ * License for the specific language governing permissions and limitations
+ * under the License.
+ */
+
+/**
+ * A value in two dimensions picked on a surface (issue #123): a color's
+ * saturation and brightness, a crop's focal point, an XY pad. UI SDK's
+ * `createArea`, with React Aria's `useColorArea` for what screen readers
+ * get, since no WAI-ARIA pattern covers two axes.
+ *
+ * - **Pointer.** A press on the area moves the thumb under it, and a drag
+ *   follows; Escape puts the value back. The y axis runs bottom to top,
+ *   like a chart, and x follows the reading direction.
+ * - **Keyboard** on the thumb's inputs: the arrows step an axis, Shift ten
+ *   steps; Page Up and Page Down step y by a tenth of its range; Home and
+ *   End take x to its ends (UI SDK, as a native range does).
+ * - **Two native range inputs**, one per axis, inside the thumb (React
+ *   Aria). Only the one last used is a Tab stop, and the other is hidden
+ *   until a key changes the value, so a screen reader lists one "2D
+ *   slider"; Up and Down move focus to the y input, so its value is the one
+ *   read. On iOS and Android both stay, so a swipe reaches each, and a
+ *   swipe up or down sets one through its `input` event.
+ * - **Commits.** `onCommit` reports the value once a press or drag ends,
+ *   once held keys are let go, and after each swipe, as Slider's
+ *   `valueCommit` does, and only when it changed.
+ */
+
+import type { ChangeOptions } from '../runtime';
+import { changeOf } from './change';
+import { createDrag } from './drag';
+import { isRtl } from './locale';
+import { isAndroid, isIOS } from './platform';
+import type { DomPartProps, InteractionContext } from './types';
+import { mergeHandlers, partEffect, partElement } from './types';
+
+/** A point in an area, in its own units. */
+export interface AreaValue {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** One axis's range and step. */
+export interface AreaAxis {
+  /** 0 by default. */
+  readonly min?: number;
+  /** 1 by default. */
+  readonly max?: number;
+  /** 0.01 by default. */
+  readonly step?: number;
+  /** The axis's name in the default value text: `X` or `Y`. */
+  readonly label?: string;
+}
+
+export type AreaAxisName = 'x' | 'y';
+
+export interface AreaOptions {
+  /** The surface a press picks a point on. */
+  readonly area: string;
+  /** The `<input type="range">` for the x axis, inside the thumb. */
+  readonly xInput: string;
+  /** The `<input type="range">` for the y axis, inside the thumb. */
+  readonly yInput: string;
+  /** The value now, like a bindable's `get()`. */
+  value(): AreaValue;
+  /**
+   * Asks for a new value, snapped to each axis's step. Pass `change` on to
+   * a bindable's `set()` and return what it returns.
+   */
+  onChange(value: AreaValue, change: ChangeOptions): boolean | void;
+  /** The value a press, a drag, held keys or a swipe ended on, when it changed. */
+  onCommit?(value: AreaValue, change: ChangeOptions): void;
+  /** The x axis, left to right in a left-to-right page. */
+  x?(): AreaAxis;
+  /** The y axis, bottom to top: a higher value sits higher. */
+  y?(): AreaAxis;
+  /**
+   * The text screen readers hear for one axis, like "Saturation 40%"; the
+   * axis's label and its percentage by default. An input says its own
+   * axis first, then the other.
+   */
+  valueText?(value: AreaValue, axis: AreaAxisName): string;
+  /** What screen readers call the inputs; "2D slider" by default. */
+  roleDescription?(): string;
+  isDisabled?(): boolean;
+}
+
+export interface Area {
+  /** The area's `role="group"`, state attributes, `--area-x`, `--area-y` and press handlers. */
+  areaProps(): DomPartProps;
+  /** The thumb's state attributes, `--area-x` and `--area-y`. */
+  thumbProps(): DomPartProps;
+  /** An input's attributes, value and key handlers. */
+  inputProps(axis: AreaAxisName): DomPartProps;
+  /** Whether a pointer or held keys are changing the value. */
+  isDragging(): boolean;
+  /** Where the value sits, from 0 to 1 on each axis, y from the bottom. */
+  fractions(): AreaValue;
+  /**
+   * Sets the value at once, snapped, and returns whether it changed. The
+   * reason is `action` by default.
+   */
+  set(value: AreaValue, change?: ChangeOptions): boolean;
+}
+
+/**
+ * The inline styles that lay an input invisibly over the thumb, out of
+ * the pointer's way, as Slider's. Written only where none is set inline.
+ */
+const OVERLAY: Readonly<Record<string, string>> = {
+  position: 'absolute',
+  inset: '0',
+  width: '100%',
+  height: '100%',
+  margin: '0',
+  opacity: '0',
+  'pointer-events': 'none',
+};
+
+interface Axis {
+  readonly min: number;
+  readonly max: number;
+  readonly step: number;
+  readonly label: string;
+}
+
+const axisOf = (axis: AreaAxis | undefined, name: string): Axis => {
+  const min = Number.isFinite(axis?.min) ? axis!.min! : 0;
+  const max = Math.max(min, Number.isFinite(axis?.max) ? axis!.max! : 1);
+  const step = axis?.step !== undefined && axis.step > 0 ? axis.step : 0.01;
+  return { min, max, step, label: axis?.label ?? name };
+};
+
+/** Rounds away float error, to the decimals `step` has. */
+const precise = (value: number, step: number) => {
+  const decimals = (String(step).split('.')[1] ?? '').length;
+  const pow = 10 ** Math.min(decimals + 1, 15);
+  return Math.round(value * pow) / pow;
+};
+
+/** The step nearest `value` from the axis's minimum, within its range. */
+const onStep = (value: number, axis: Axis) => {
+  const clamped = Math.min(axis.max, Math.max(axis.min, value));
+  const steps = Math.round((clamped - axis.min) / axis.step);
+  let snapped = precise(axis.min + steps * axis.step, axis.step);
+  if (snapped > axis.max) snapped = precise(snapped - axis.step, axis.step);
+  return snapped;
+};
+
+const fractionOf = (value: number, axis: Axis) =>
+  axis.max === axis.min
+    ? 0
+    : Math.min(1, Math.max(0, (value - axis.min) / (axis.max - axis.min)));
+
+const percent = (fraction: number) => `${Math.round(fraction * 1e6) / 1e4}%`;
+
+export function createArea(
+  ctx: InteractionContext,
+  options: AreaOptions,
+): Area {
+  const isDragging = ctx.state(false);
+  /** The input last used: the Tab stop. */
+  const focused = ctx.state<AreaAxisName>('x');
+  /** A key changed the value since focus came in: both inputs show. */
+  const hasKeyChange = ctx.state(false);
+
+  const x = () => axisOf(options.x?.(), 'X');
+  const y = () => axisOf(options.y?.(), 'Y');
+  const isDisabled = () => options.isDisabled?.() ?? false;
+  const input = (axis: AreaAxisName) =>
+    partElement(
+      ctx,
+      axis === 'x' ? options.xInput : options.yInput,
+    ) as HTMLInputElement | null;
+
+  const snap = (next: AreaValue): AreaValue => ({
+    x: onStep(next.x, x()),
+    y: onStep(next.y, y()),
+  });
+  const isSame = (a: AreaValue, b: AreaValue) => a.x === b.x && a.y === b.y;
+
+  /** Asks for `next`; returns whether it was a change that took. */
+  const change = (next: AreaValue, details: ChangeOptions) => {
+    const snapped = snap(next);
+    if (isSame(snapped, options.value())) return false;
+    return options.onChange(snapped, details) !== false;
+  };
+  const commit = (start: AreaValue, details: ChangeOptions) => {
+    const now = options.value();
+    if (!isSame(start, now)) options.onCommit?.(now, details);
+  };
+
+  /** What a screen reader hears for one axis. */
+  const textOf = (value: AreaValue, axis: AreaAxisName) => {
+    if (options.valueText) return options.valueText(value, axis);
+    const range = axis === 'x' ? x() : y();
+    return `${range.label} ${percent(fractionOf(value[axis], range))}`;
+  };
+
+  const isMobile = () => {
+    const view = partElement(ctx, options.area)?.ownerDocument.defaultView;
+    return !!view && (isIOS(view) || isAndroid(view));
+  };
+
+  /** Focuses an input as a press or a key does: no scrolling. */
+  const focusInput = (axis: AreaAxisName) => {
+    focused.set(axis);
+    const element = input(axis);
+    if (element && element.ownerDocument.activeElement !== element) {
+      element.focus({ preventScroll: true });
+    }
+  };
+
+  // Keys held down: the value they started from, committed on release.
+  let keys: { readonly start: AreaValue } | null = null;
+  const endKeys = (event?: Event) => {
+    const held = keys;
+    if (!held) return;
+    keys = null;
+    isDragging.set(false);
+    commit(held.start, changeOf('step', event));
+  };
+
+  // The pointer: a press moves the thumb under it, and a drag follows.
+  let gesture: {
+    readonly start: AreaValue;
+    reason: 'press' | 'drag';
+    stop(): void;
+  } | null = null;
+
+  /** The value under a point on the area, or `null` without one. */
+  const valueAt = (clientX: number, clientY: number): AreaValue | null => {
+    const area = partElement(ctx, options.area);
+    if (!area) return null;
+    const box = area.getBoundingClientRect();
+    if (!(box.width > 0) || !(box.height > 0)) return null;
+    let fx = (clientX - box.left) / box.width;
+    if (isRtl(area)) fx = 1 - fx;
+    const fy = 1 - (clientY - box.top) / box.height;
+    const ax = x();
+    const ay = y();
+    return {
+      x: ax.min + Math.min(1, Math.max(0, fx)) * (ax.max - ax.min),
+      y: ay.min + Math.min(1, Math.max(0, fy)) * (ay.max - ay.min),
+    };
+  };
+
+  const finish = (isCanceled: boolean, event?: Event) => {
+    const current = gesture;
+    if (!current) return;
+    gesture = null;
+    current.stop();
+    isDragging.set(false);
+    if (isCanceled) {
+      change(current.start, changeOf('drag', event));
+      return;
+    }
+    commit(current.start, changeOf(current.reason, event));
+  };
+
+  const begin = (event: PointerEvent): boolean => {
+    if (isDisabled()) return false;
+    // A press that missed its release, which no drag ends, ends here.
+    if (gesture) finish(false);
+    endKeys();
+    const pressed = valueAt(event.clientX, event.clientY);
+    if (!pressed) return false;
+    const start = options.value();
+    change(pressed, changeOf('press', event));
+    // A release before any move never reaches the drag's end.
+    const doc = (event.target as Node).ownerDocument ?? document;
+    const onRelease = (release: PointerEvent) => {
+      if (release.pointerId !== event.pointerId || drag.isDragging()) return;
+      ctx.batch(() => finish(false, release));
+    };
+    doc.addEventListener('pointerup', onRelease);
+    doc.addEventListener('pointercancel', onRelease);
+    gesture = {
+      start,
+      reason: 'press',
+      stop() {
+        doc.removeEventListener('pointerup', onRelease);
+        doc.removeEventListener('pointercancel', onRelease);
+      },
+    };
+    isDragging.set(true);
+    focusInput(focused.get());
+    return true;
+  };
+
+  const drag = createDrag(ctx, {
+    part: options.area,
+    // Disabled, a drag in progress ends, as finished.
+    isDisabled,
+    allowsKeyboard: () => false,
+    shouldStart: begin,
+    onDrag: (detail) => {
+      const current = gesture;
+      const pressed = valueAt(detail.x, detail.y);
+      if (!current || !pressed) return;
+      if (change(pressed, changeOf('drag', detail.event))) {
+        current.reason = 'drag';
+      }
+    },
+    onDragEnd: (detail) => finish(false, detail.event),
+  });
+
+  ctx.watch(isDisabled, (disabled) => {
+    if (!disabled) return;
+    finish(false);
+    endKeys();
+  });
+
+  // The inputs lie invisibly over the thumb, where none is set inline.
+  for (const part of [options.xInput, options.yInput]) {
+    partEffect(ctx, part, (element) => {
+      const written: string[] = [];
+      for (const [name, value] of Object.entries(OVERLAY)) {
+        if (element.style.getPropertyValue(name) !== '') continue;
+        element.style.setProperty(name, value);
+        written.push(name);
+      }
+      return () => {
+        for (const name of written) {
+          if (element.style.getPropertyValue(name) === OVERLAY[name]) {
+            element.style.removeProperty(name);
+          }
+        }
+      };
+    });
+  }
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.defaultPrevented || isDisabled()) return;
+    if (event.key === 'Escape') {
+      if (!gesture) return;
+      event.preventDefault();
+      finish(true, event);
+      drag.cancel();
+      return;
+    }
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const ax = x();
+    const ay = y();
+    const current = options.value();
+    const times = event.shiftKey ? 10 : 1;
+    const target = event.target as Element | null;
+    let next: AreaValue | undefined;
+    let axis: AreaAxisName = 'x';
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      const sign =
+        (event.key === 'ArrowRight' ? 1 : -1) * (isRtl(target) ? -1 : 1);
+      next = { ...current, x: current.x + sign * ax.step * times };
+    } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+      axis = 'y';
+      const sign = event.key === 'ArrowUp' ? 1 : -1;
+      next = { ...current, y: current.y + sign * ay.step * times };
+    } else if (event.key === 'PageUp' || event.key === 'PageDown') {
+      axis = 'y';
+      const sign = event.key === 'PageUp' ? 1 : -1;
+      const page = Math.max(ay.step, (ay.max - ay.min) / 10);
+      next = { ...current, y: current.y + sign * page };
+    } else if (event.key === 'Home' || event.key === 'End') {
+      next = { ...current, x: event.key === 'Home' ? ax.min : ax.max };
+    }
+    if (!next) return;
+    // The native range would step too.
+    event.preventDefault();
+    if (gesture) return;
+    keys ??= { start: current };
+    isDragging.set(true);
+    hasKeyChange.set(true);
+    change(next, changeOf('step', event));
+    focusInput(axis);
+  };
+
+  // A phone's screen reader sets an input and fires `input`: the value
+  // follows and commits at once (UI SDK's slider).
+  const onInput = (axis: AreaAxisName) => (event: Event) => {
+    const element = input(axis);
+    if (!element || event.target !== element) return;
+    const raw = Number(element.value);
+    const current = options.value();
+    if (!isDisabled() && Number.isFinite(raw)) {
+      const details = changeOf('input', event, element);
+      if (change({ ...current, [axis]: raw }, details)) {
+        commit(current, details);
+      }
+    }
+    // What didn't take goes back on the element.
+    const now = String(options.value()[axis]);
+    if (element.value !== now) element.value = now;
+  };
+
+  const inputHandlers = (axis: AreaAxisName) =>
+    ({
+      keydown: onKeyDown,
+      keyup: (event: KeyboardEvent) => endKeys(event),
+      input: onInput(axis),
+      focusin: () => focused.set(axis),
+      focusout: (event: FocusEvent) => {
+        // Moving to the other input keeps held keys and the shown inputs.
+        const next = event.relatedTarget;
+        if (next && next === input(axis === 'x' ? 'y' : 'x')) return;
+        endKeys(event);
+        hasKeyChange.set(false);
+      },
+    }) satisfies DomPartProps['on'];
+  const handlers = { x: inputHandlers('x'), y: inputHandlers('y') };
+  const areaHandlers = mergeHandlers(drag.handlers, {
+    click: () => {
+      // Listened to only so WebKit doesn't send a tap here to a nearby
+      // clickable element (UI SDK).
+    },
+  });
+
+  const fractions = (): AreaValue => {
+    const value = options.value();
+    return { x: fractionOf(value.x, x()), y: fractionOf(value.y, y()) };
+  };
+  /** `--area-x` from the inline start and `--area-y` from the top. */
+  const position = () => {
+    const at = fractions();
+    return { '--area-x': percent(at.x), '--area-y': percent(1 - at.y) };
+  };
+  const stateAttrs = () => ({
+    'data-disabled': isDisabled() ? '' : undefined,
+    'data-dragging': isDragging.get() ? '' : undefined,
+  });
+
+  return {
+    areaProps: () => ({
+      attrs: { role: 'group', ...stateAttrs() },
+      style: position(),
+      on: areaHandlers,
+    }),
+    thumbProps: () => ({ attrs: stateAttrs(), style: position() }),
+    inputProps(axis) {
+      const value = options.value();
+      const range = axis === 'x' ? x() : y();
+      const other: AreaAxisName = axis === 'x' ? 'y' : 'x';
+      const isShown =
+        isMobile() || focused.get() === axis || hasKeyChange.get();
+      return {
+        attrs: {
+          type: 'range',
+          min: String(range.min),
+          max: String(range.max),
+          step: String(range.step),
+          disabled: isDisabled() ? '' : undefined,
+          tabindex: isMobile() || focused.get() === axis ? undefined : '-1',
+          'aria-hidden': isShown ? undefined : 'true',
+          'aria-roledescription': options.roleDescription?.() ?? '2D slider',
+          'aria-orientation': axis === 'x' ? 'horizontal' : 'vertical',
+          // After a key, only the axis it changed; before, both.
+          'aria-valuetext': hasKeyChange.get()
+            ? textOf(value, axis)
+            : `${textOf(value, axis)}, ${textOf(value, other)}`,
+          ...stateAttrs(),
+        },
+        properties: { value: String(value[axis]) },
+        on: handlers[axis],
+      };
+    },
+    isDragging: () => isDragging.get(),
+    fractions,
+    set: (value, details = { reason: 'action' }) => change(value, details),
+  };
+}
