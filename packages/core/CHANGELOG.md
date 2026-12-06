@@ -1,5 +1,19 @@
 # @uniaria/core
 
+## 0.13.0
+
+### Minor Changes
+
+- [#212](https://github.com/tenphi/uniaria/pull/212) [`037badf`](https://github.com/tenphi/uniaria/commit/037badfe15c42d4235d76e552c89f1560de7c398) Thanks [@tenphi](https://github.com/tenphi)! - New Splitter component (`@uniaria/core/splitter`, `useSplitter` in `@uniaria/react/splitter` and `@uniaria/vue/splitter`, `<uni-splitter>` in `@uniaria/elements/splitter`, and its default look in `@uniaria/styles`): two or more panels side by side or stacked, with a focusable separator between each pair that resizes them by dragging or with the arrow keys, after the WAI-ARIA window splitter. Sizes are percent, `px` or `rem`; a panel can keep its pixels when the space changes, and collapse by a drag, Enter, a double-click or the `collapse(key)` and `expand(key)` actions. `layoutCommit` reports the layout to save. An event can now carry change details (`event({ hasDetails: true })`), and an element reads more item fields from its markup (`adopt.items.fields`).
+
+### Patch Changes
+
+- [#216](https://github.com/tenphi/uniaria/pull/216) [`2fde052`](https://github.com/tenphi/uniaria/commit/2fde0521ce50fa16e6966a38bc4e5b1897034e5f) Thanks [@tenphi](https://github.com/tenphi)! - `createAsyncOptions` no longer mixes two texts' pages ([#213](https://github.com/tenphi/uniaria/issues/213)). `hasMore` turns false as soon as the text changes and stays false until that text's first page loads, so `loadMore()` after a `cancel()` before the debounce fired no longer asks for the new text's next page and appends it to the old text's items.
+
+- [#215](https://github.com/tenphi/uniaria/pull/215) [`45a9794`](https://github.com/tenphi/uniaria/commit/45a979437ceef160f9d3da1dc54bb05757eba808) Thanks [@tenphi](https://github.com/tenphi)! - Slider's `valueCommit` now carries its change details, as `valueChange` does: `onValueCommit(value, details)` gets the reason of the change that ended (`drag`, `press`, `step`, `input` or `action`), and the element's `valuecommit` event has `reason` and `source` as properties.
+
+- [#218](https://github.com/tenphi/uniaria/pull/218) [`18f38a5`](https://github.com/tenphi/uniaria/commit/18f38a59f9974e74c4c4c4b439f5335fd6f88ad7) Thanks [@tenphi](https://github.com/tenphi)! - Slider and Splitter commit only a change that took. A controlled `valueCommit` or `layoutCommit` for a change that ends at once (a screen reader's adjustment, Enter, a double-click, a collapse, an action) now waits until the consumer passes the value back, and a change that is cancelled, refused or answered with another value commits nothing. Splitter's `setLayout` takes every panel's size and throws, changing nothing, when a panel is missing or the bounds would change the layout. A panel with a pixel `defaultSize` keeps its share when the space changes before anyone moved it, reported with `resize`. A drag whose release was missed ends before the next press starts.
+
 ## 0.12.0
 
 ### Minor Changes
