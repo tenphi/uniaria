@@ -56,6 +56,7 @@ import {
   validityProps,
 } from '../field/labelling';
 import { formLink } from '../form/link';
+import { createPendingCommit } from '../pending-commit';
 import type { SliderValue } from './values';
 import {
   displayOptions,
@@ -277,6 +278,24 @@ export const slider = defineBehavior({
       if (sameValues(start, values())) return;
       ctx.emit('valueCommit', reported(), change);
     };
+    // A change that commits at once waits for a controlled value to arrive.
+    const pending = createPendingCommit(ctx, {
+      read: values,
+      isSame: sameValues,
+    });
+    /** Asks for `next` and commits it once it took: an adjustment, an action. */
+    const changeNow = (
+      next: readonly number[],
+      change: () => ChangeOptions,
+    ): boolean => {
+      pending.clear();
+      if (sameValues(next, values())) return false;
+      const isTaken = setValues(next, change());
+      pending.after(next, isTaken, props.value.isControlled(), () =>
+        ctx.emit('valueCommit', reported(), change()),
+      );
+      return isTaken;
+    };
 
     // Keys: each press moves a thumb, and commits once the key comes up or
     // focus leaves, so a held key commits once (UI SDK).
@@ -318,6 +337,7 @@ export const slider = defineBehavior({
       event.preventDefault();
       if (isReadOnly() || gesture) return;
       if (!keys) {
+        pending.clear();
         keys = { start: current, thumb: index };
         isDragging.set(true);
         active.set(index);
@@ -335,12 +355,9 @@ export const slider = defineBehavior({
       if (!input || input !== inputElement(index)) return;
       const target = Number(input.value);
       if (!isLocked() && Number.isFinite(target)) {
-        const start = values();
-        setValues(
-          moveThumb(start, index, target, range()),
+        changeNow(moveThumb(values(), index, target, range()), () =>
           changeOf('input', event, input),
         );
-        commit(start, changeOf('input', event, input));
       }
       // What didn't take, read-only or controlled, goes back on the element.
       writeInputs();
@@ -412,6 +429,9 @@ export const slider = defineBehavior({
     /** A press starts a gesture; `false` leaves it alone. */
     const begin = (event: PointerEvent): boolean => {
       if (isReadOnly()) return false;
+      // A press that missed its release, which no drag ends, ends here.
+      if (gesture) finish(gesture, false);
+      pending.clear();
       const pressed = valueAt(event.clientX, event.clientY);
       if (pressed === null) return false;
       const current = values();
@@ -629,9 +649,7 @@ export const slider = defineBehavior({
       const current = values();
       if (asked.length !== current.length) return false;
       const next = valuesOf(isRange() ? asked : asked[0], range());
-      const start = current;
-      const isSet = setValues(next, changeOf('action'));
-      commit(start, changeOf('action'));
+      const isSet = changeNow(next, () => changeOf('action'));
       return isSet || sameValues(next, current);
     };
 

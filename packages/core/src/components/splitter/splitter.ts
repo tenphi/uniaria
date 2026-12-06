@@ -49,6 +49,7 @@ import {
 import type { DomHandlers, DomPartProps, DragDetail } from '../../dom';
 import type { AgentItem, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
+import { createPendingCommit } from '../pending-commit';
 import { createInlineStyles } from './inline-styles';
 import {
   boundsOf,
@@ -292,14 +293,24 @@ export const splitter = defineBehavior({
     const request = (next: readonly number[], change: ChangeOptions) =>
       props.layout.set(toRecord(next), change);
 
+    // A change that commits at once waits for a controlled layout to
+    // arrive, and a cancelled one commits nothing.
+    const pending = createPendingCommit(ctx, {
+      read: sizes,
+      isSame: isSameLayout,
+    });
+
     /**
-     * Asks for a layout and commits it at once: Enter, a double-click, an
-     * action. Returns whether it took.
+     * Asks for a layout and commits it once it took: Enter, a double-click,
+     * an action. Returns whether it took.
      */
     const changeNow = (next: readonly number[], change: ChangeOptions) => {
+      pending.clear();
       if (isSameLayout(next, sizes())) return false;
       const isTaken = request(next, change);
-      ctx.emit('layoutCommit', toRecord(next), change);
+      pending.after(next, isTaken, props.layout.isControlled(), () =>
+        ctx.emit('layoutCommit', layout(), change),
+      );
       return isTaken;
     };
 
@@ -392,6 +403,7 @@ export const splitter = defineBehavior({
           return false;
         }
         endKeys();
+        pending.clear();
         const start = sizes();
         session = {
           key,
@@ -425,18 +437,15 @@ export const splitter = defineBehavior({
         session = null;
         if (draggingKey.get() === drag?.key) draggingKey.set(null);
         if (!drag || !isLive) return;
-        const isMoved = !isSameLayout(drag.last, drag.start);
+        const isMoved = !isSameLayout(sizes(), drag.start);
         // Disabling the splitter ends a drag as finished (Props).
         if (detail.isCanceled && !props.isDisabled()) {
           if (isMoved) request(drag.start, changeOf('drag', detail.event));
           return;
         }
+        // The layout that took: a cancelled or refused change isn't one.
         if (isMoved) {
-          ctx.emit(
-            'layoutCommit',
-            toRecord(drag.last),
-            changeOf('drag', detail.event),
-          );
+          ctx.emit('layoutCommit', layout(), changeOf('drag', detail.event));
         }
       },
     });
@@ -454,7 +463,7 @@ export const splitter = defineBehavior({
     let pressing: {
       readonly key: string;
       readonly code: string;
-      last: readonly number[] | null;
+      readonly start: readonly number[];
       event: Event;
     } | null = null;
     /** Commits what the keys moved, as the key is released or focus leaves. */
@@ -465,10 +474,11 @@ export const splitter = defineBehavior({
       if (draggingKey.get() === held.key && !drag.isDragging()) {
         draggingKey.set(null);
       }
-      if (held.last) {
+      // The layout that took: a cancelled or refused change isn't one.
+      if (!isSameLayout(sizes(), held.start)) {
         ctx.emit(
           'layoutCommit',
-          toRecord(held.last),
+          layout(),
           changeOf('step', domEvent ?? held.event),
         );
       }
@@ -518,11 +528,16 @@ export const splitter = defineBehavior({
         endKeys(keyEvent);
       }
       if (keyEvent.repeat && pressing) draggingKey.set(key);
-      pressing ??= { key, code: keyEvent.key, last: null, event: keyEvent };
+      if (!pressing) pending.clear();
+      pressing ??= {
+        key,
+        code: keyEvent.key,
+        start: sizes(),
+        event: keyEvent,
+      };
       pressing.event = keyEvent;
       const next = resizeAt(sizes(), bounds(), index, delta, KEY_THRESHOLD);
       if (isSameLayout(next, sizes())) return;
-      pressing.last = next;
       request(next, changeOf('step', keyEvent));
     };
 
@@ -599,7 +614,11 @@ export const splitter = defineBehavior({
           keepPixels(before, keeps, previous, next),
           bounds(),
         );
-        if (!isSameLayout(target, before)) request(target, changeOf('resize'));
+        // Against what shows now too: a layout no one changed yet comes
+        // from the space, so its pixel sizes would follow it unreported.
+        if (!isSameLayout(target, before) || !isSameLayout(target, sizes())) {
+          request(target, changeOf('resize'));
+        }
       });
     };
 
@@ -856,8 +875,9 @@ export const splitter = defineBehavior({
       expand: (key: string): boolean => expand(String(key), changeOf('action')),
       /**
        * Sets a whole layout by key, fitted to the bounds, committed with
-       * `action`: the agent bridge's `setLayout`. Throws when it didn't
-       * take as given.
+       * `action`: the agent bridge's `setLayout`. Throws, changing nothing,
+       * for a layout that leaves out a panel (as UI SDK refuses one) or
+       * that fitting would change.
        */
       setLayout(value: unknown): boolean {
         if (
@@ -883,24 +903,31 @@ export const splitter = defineBehavior({
             );
           }
         }
+        const missing = keys().filter((key) => !(key in asked));
+        if (missing.length > 0) {
+          throw new Error(
+            `setLayout takes every panel’s size, not only some: ${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} missing. ` +
+              `The layout now: ${JSON.stringify(toRecord(sizes().map(Math.round)))}.`,
+          );
+        }
         const next = carryLayout(
           asked as Readonly<Record<string, number>>,
           keys(),
           bounds(),
         );
-        const isTaken = changeNow(next, changeOf('action'));
-        const took = toRecord(next.map((size) => Math.round(size * 10) / 10));
+        // Refused before anything changes, so the agent can ask again.
+        const fitted = toRecord(next.map((size) => Math.round(size * 10) / 10));
         if (
           Object.entries(asked).some(
-            ([key, size]) => Math.abs(took[key]! - (size as number)) > 0.5,
+            ([key, size]) => Math.abs(fitted[key]! - (size as number)) > 0.5,
           )
         ) {
           throw new Error(
-            `setLayout took ${JSON.stringify(took)}, not ${JSON.stringify(asked)}: ` +
+            `setLayout can’t take ${JSON.stringify(asked)}; it fits to ${JSON.stringify(fitted)}: ` +
               'the layout adds up to 100 and each panel stays within its bounds.',
           );
         }
-        return isTaken;
+        return changeNow(next, changeOf('action'));
       },
       /** The panels as agents see them: each one's key. */
       agentItems: (): AgentItem[] =>

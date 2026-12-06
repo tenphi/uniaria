@@ -11,24 +11,29 @@ function start(props: Record<string, unknown> = {}) {
   const changes: { value: unknown; reason: string; source?: string }[] = [];
   const commits: unknown[] = [];
   const commitReasons: string[] = [];
+  const callbacks = {
+    onValueChange: (value: unknown, change: ChangeDetails) =>
+      changes.push({ value, reason: change.reason, source: change.source }),
+    onValueCommit: (value: unknown, change: ChangeDetails) => {
+      commits.push(value);
+      commitReasons.push(change.reason);
+    },
+  };
   const instance = createInstance(slider, {
-    props: {
-      onValueChange: (value: unknown, change: ChangeDetails) =>
-        changes.push({ value, reason: change.reason, source: change.source }),
-      onValueCommit: (value: unknown, change: ChangeDetails) => {
-        commits.push(value);
-        commitReasons.push(change.reason);
-      },
-      ...props,
-    } as never,
+    props: { ...callbacks, ...props } as never,
   });
+  /** Renders new props as a consumer does, keeping the callbacks. */
+  const rerender = (next: Record<string, unknown>) => {
+    instance.setProps({ ...callbacks, ...next } as never);
+    instance.sync();
+  };
   instance.start();
   const part = (name: Part) =>
     (instance.connect() as unknown as Record<Part, PartLike>)[name];
   /** Calls a part's handler as the binder does, in a batch. */
   const fire = (name: Part, type: string, event: object) =>
     instance.batch(() => part(name).on?.[type]?.(event as never));
-  return { instance, changes, commits, commitReasons, part, fire };
+  return { instance, changes, commits, commitReasons, part, fire, rerender };
 }
 
 interface PartLike {
@@ -161,6 +166,26 @@ describe('the agent', () => {
     expect(changes).toMatchObject([{ value: 70, reason: 'action' }]);
     expect(commits).toEqual([70]);
     expect(commitReasons).toEqual(['action']);
+  });
+
+  it('commits a controlled value once the consumer passes it back', () => {
+    const { instance, changes, commits, commitReasons, rerender } = start({
+      value: 50,
+    });
+    instance.batch(() => instance.api.setFromAgent(70));
+    expect(changes.map(({ value }) => value)).toEqual([70]);
+    expect(commits).toEqual([]);
+    rerender({ value: 70 });
+    expect(commits).toEqual([70]);
+    expect(commitReasons).toEqual(['action']);
+  });
+
+  it('commits nothing for a controlled value refused, or answered with another', () => {
+    const { instance, commits, rerender } = start({ value: 50 });
+    instance.batch(() => instance.api.setFromAgent(70));
+    rerender({ value: 60 });
+    rerender({ value: 70 });
+    expect(commits).toEqual([]);
   });
 
   it("refuses a number for a range's pair", () => {

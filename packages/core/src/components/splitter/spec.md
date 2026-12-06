@@ -321,9 +321,11 @@ const isHidden = useSplitterState(split, (s) =>
 ## Agent bridge
 
 Kind `resizable`, as UI SDK's. State: `layout` (by key), `collapsed` (the
-collapsed keys). Actions, as UI SDK's: `setLayout` (a layout by key, fitted
-to the bounds; the result says when it didn't take as given), `collapse`
-and `expand` (a panel's key). Each commits once, with `action`.
+collapsed keys). Actions, as UI SDK's: `setLayout` (every panel's size by key;
+it throws, changing nothing, when a panel is missing or fitting to the
+bounds would change the layout), `collapse` and `expand` (a panel's key).
+Each commits once, with `action`, when the layout took: controlled, once
+the consumer passes it back.
 
 ## Mapping from Cube UI Kit
 
