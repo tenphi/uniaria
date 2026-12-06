@@ -8,6 +8,7 @@ import { field } from '../components/field/field';
 import { form } from '../components/form/form';
 import { listbox } from '../components/listbox/listbox';
 import { numberField } from '../components/number-field/number-field';
+import { numberInput } from '../components/number-input/number-input';
 import { popover } from '../components/popover/popover';
 import { radio } from '../components/radio/radio';
 import { radioGroup } from '../components/radio-group/radio-group';
@@ -57,6 +58,12 @@ describe('each surface declares the protocol the spec lists', () => {
     [textField, 'input', ['value'], ['setValue', 'clear']],
     [
       numberField,
+      'number-input',
+      ['value', 'min', 'max', 'step'],
+      ['setValue', 'increment', 'decrement', 'clear'],
+    ],
+    [
+      numberInput,
       'number-input',
       ['value', 'min', 'max', 'step'],
       ['setValue', 'increment', 'decrement', 'clear'],
@@ -133,22 +140,25 @@ describe('actions run through the definition, as a person changes it', () => {
     expect(name.reported()).toEqual({ value: '' });
   });
 
-  it('sets, steps and snaps a number', () => {
-    const seats = surface(numberField, {
-      defaultValue: 2,
-      minValue: 1,
-      maxValue: 10,
-      step: 2,
-    });
-    expect(seats.reported()).toEqual({ value: 2, min: 1, max: 10, step: 2 });
-    seats.run('setValue', 5);
-    expect(seats.reported().value).toBe(5);
-    seats.run('increment');
-    expect(seats.reported().value).toBe(7);
-    // Off its steps from the minimum, as a person's commit snaps it.
-    seats.run('setValue', 4.4);
-    expect(seats.reported().value).toBe(5);
-  });
+  it.each([numberField, numberInput])(
+    'sets, steps and snaps a number',
+    (definition) => {
+      const seats = surface(definition, {
+        defaultValue: 2,
+        minValue: 1,
+        maxValue: 10,
+        step: 2,
+      });
+      expect(seats.reported()).toEqual({ value: 2, min: 1, max: 10, step: 2 });
+      seats.run('setValue', 5);
+      expect(seats.reported().value).toBe(5);
+      seats.run('increment');
+      expect(seats.reported().value).toBe(7);
+      // Off its steps from the minimum, as a person's commit snaps it.
+      seats.run('setValue', 4.4);
+      expect(seats.reported().value).toBe(5);
+    },
+  );
 
   it("chooses a list's items by key and reports one value or a list", () => {
     const fruit = surface(listbox, { items: FRUIT });

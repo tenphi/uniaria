@@ -169,6 +169,8 @@ One registered instance is one entry, with these exceptions:
   on its own.
 - **TextInput** inside a field is that field's. On its own, rendered with
   `useBehavior`, it is an `input`.
+- **NumberInput** inside NumberField is NumberField's. On its own, it is a
+  `number-input` with NumberField's state and actions (#146).
 - **Form** isn't listed. Its fields are, and its submit button is a Button.
   A Field is listed only while it shows errors, as UI SDK's is
   (`ui-sdk:components/field/field.ts:646`).

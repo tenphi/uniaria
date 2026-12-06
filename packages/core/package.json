@@ -40,6 +40,11 @@
       "types": "./dist/text-input/index.d.ts",
       "default": "./dist/text-input/index.js"
     },
+    "./number-input": {
+      "uniaria-source": "./src/components/number-input/index.ts",
+      "types": "./dist/number-input/index.d.ts",
+      "default": "./dist/number-input/index.js"
+    },
     "./text-field": {
       "uniaria-source": "./src/components/text-field/index.ts",
       "types": "./dist/text-field/index.d.ts",

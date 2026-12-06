@@ -39,8 +39,9 @@ export function SaveButton({ onSave }: { onSave(): void }) {
 The components are Button, ToggleButton, Field, TextField, NumberField,
 Checkbox, CheckboxGroup, Switch, Radio, RadioGroup, Dialog, Popover,
 Tooltip, Listbox, Select, Autocomplete, Combobox and Form, plus TextInput,
-the unlabelled text input that TextField, NumberField and Autocomplete
-compose, which has no element.
+the unlabelled text input that TextField, NumberInput and Autocomplete
+compose, and NumberInput, the unlabelled number input that NumberField
+composes, which have no element.
 `@uniaria/core/dom` has the page-wide settings, `@uniaria/core/collections`
 the item model, `@uniaria/core/virtual` the virtualizer for long lists, and
 `@uniaria/core/agent` the agent bridge, which lets an AI agent read and

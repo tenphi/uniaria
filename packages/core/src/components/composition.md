@@ -1,6 +1,7 @@
 # Composition spec
 
-Status: approved by @tenphi on 2026-10-24
+Status: approved by @tenphi on 2026-10-24. NumberInput added on 2026-12-06
+(owner, #146).
 
 ## Summary
 
@@ -36,10 +37,13 @@ fields on the lower one:
      highlight through it while focus stays in the input. It is the part of
      Combobox that isn't about a value or showing the popup: in popup mode
      it still asks to open and close the list, and owns the button.
+   - **NumberInput** (added on 2026-12-06, #146): NumberField without
+     Field, for a composite's number box ([NumberInput](#numberinput)).
 
 2. **Fields**: a control with Field around it and a form value.
    - TextField becomes Field and TextInput.
-   - NumberField becomes Field, TextInput and two Buttons.
+   - NumberField becomes Field, TextInput and two Buttons, and then Field
+     and NumberInput.
    - Combobox becomes Autocomplete and Popover, plus how the text settles
      into a value.
 
@@ -92,8 +96,6 @@ Not part of this spec:
 - **Splitting Listbox.** It stays one behavior with optional labelling
   parts, which Select and Combobox already leave out
   ([One Field per control](#one-field-per-control)).
-- **A NumberInput** (NumberField without Field). It waits for a consumer,
-  such as a slider's number box or a color channel.
 - **Combining behaviors in React or Vue components**, that is, two
   behaviors' part props spread on one element
   ([Composing in a definition](#composing-in-a-definition)).
@@ -104,10 +106,10 @@ Not part of this spec:
 
 ### Two levels
 
-| Level    | Behaviors                                                               | What it owns                                                                                             | Labelled by                                                                                           |
-| -------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Controls | Button, ToggleButton, TextInput, Listbox, Autocomplete, Popover, Dialog | One widget: its keys, state, ARIA and part props. It may compose another (Popover's trigger is a Button) | Its content or title, the behavior around it, or its own optional Field parts (Listbox, Autocomplete) |
-| Fields   | TextField, NumberField, Select, Combobox                                | A form value, and Field around a control                                                                 | One Field: its own, or its control's (Combobox maps Autocomplete's)                                   |
+| Level    | Behaviors                                                                            | What it owns                                                                                             | Labelled by                                                                                           |
+| -------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Controls | Button, ToggleButton, TextInput, NumberInput, Listbox, Autocomplete, Popover, Dialog | One widget: its keys, state, ARIA and part props. It may compose another (Popover's trigger is a Button) | Its content or title, the behavior around it, or its own optional Field parts (Listbox, Autocomplete) |
+| Fields   | TextField, NumberField, Select, Combobox                                             | A form value, and Field around a control                                                                 | One Field: its own, or its control's (Combobox maps Autocomplete's)                                   |
 
 The table names the behaviors this spec touches. Checkbox, Switch and the
 groups are fields too.
@@ -245,9 +247,10 @@ A control's label, description and error come from one Field whose
 that owns the control composes Field, and a composite maps that Field's
 parts instead of adding a second one:
 
-- **TextInput has no labelling.** It is meant to be composed, and the
-  behavior around it labels it: TextField, NumberField, Autocomplete, or
-  the consumer's own.
+- **TextInput and NumberInput have no labelling.** They are meant to be
+  composed, and the behavior around them labels them: TextField,
+  NumberField, Autocomplete, a slider, or the consumer's own. NumberInput's
+  `labelledBy` only points at that label, for its buttons' names.
 - **Listbox and Autocomplete carry labelling.** They are components in
   their own right, so they keep Field's label, description and error as
   optional parts.
@@ -389,6 +392,139 @@ labels (TextField's spoken output).
 // React: an input labelled by the consumer
 const search = useBehavior(textInput, { defaultValue: '' });
 return <input {...search.parts.root} type="search" aria-label="Search" />;
+```
+
+## NumberInput
+
+Added on 2026-12-06 (owner, #146). NumberInput is NumberField without Field
+and without a form value: the box with the input and its two buttons, and
+everything NumberField does with numbers. It is the number box a composite
+puts under its own label: a slider's number box, two boxes for a range, a
+color channel. Cube UI Kit's Slider does the same with a bare NumberInput
+(`references/cube-ui-kit/src/components/Slider/SliderInput.tsx`:
+`isBare`, `insideForm={false}`).
+
+- `name: 'number-input'`; exported as `numberInput` from
+  `@uniaria/core/number-input`.
+- **Builds on:** TextInput (`{ parts: { root: 'input' } }`), Button twice,
+  `createRepeatPress` and the live announcer from `dom/`, and
+  `@internationalized/number`, as NumberField does today.
+- **Custom element:** none ([Resolved questions](#resolved-questions) 13).
+  React and Vue can render it with `useBehavior` and its named hooks.
+
+These sections of the NumberField spec move here unchanged: Value (Typing,
+Commit, Stepping, Controlled, Formatting and locale), Keyboard, Pointer,
+touch and wheel, Announcements and Focus. NumberField keeps Forms, Field's
+labelling and its tooltip.
+
+### Anatomy
+
+| Part      | Element            | Attributes UniAria owns                                                                                                                                                                                                                     | Notes                                                                                                                                      |
+| --------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| root      | any; usually `div` | state attributes                                                                                                                                                                                                                            | Optional. The box around the input and the buttons, NumberField's `wrapper`. A press on it outside any control focuses the input. No role. |
+| input     | `input`            | NumberField's input attributes except Field's; `aria-labelledby` (`labelledBy`)                                                                                                                                                             | The consumer owns `placeholder`, `name` (a NumberInput's text is its form value, if anything is), `id`, `aria-label` and the rest.         |
+| increment | `button`           | NumberField's: Button's, `id` (unless it has one), `tabindex="-1"`, `aria-label` (`incrementLabel`, else "Increase"), `aria-labelledby` (itself and `labelledBy`, with the default name only), `aria-controls` (the input), `aria-disabled` | Optional. UI Kit's SliderInput hides its buttons.                                                                                          |
+| decrement | `button`           | as increment, with `decrementLabel`                                                                                                                                                                                                         | Optional.                                                                                                                                  |
+
+State attributes on the root and the input: `data-hovered`,
+`data-focused`, `data-focus-visible`, `data-disabled` and `data-readonly`,
+as NumberField's. The buttons carry Button's own.
+
+Composed, NumberInput's parts carry the composer's markers: in NumberField
+the box is `data-element="Wrapper"`.
+
+### Props
+
+| Prop            | Type                       | Default                     | Bindable | Change event  | Notes                                                                                                                                                    |
+| --------------- | -------------------------- | --------------------------- | -------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| value           | `number \| null`           | `null`                      | yes      | `valueChange` | NumberField's. It adopts nothing itself: NumberField declares `adopt` on its own `value`.                                                                |
+| minValue        | `number \| undefined`      | —                           | no       | —             | NumberField's.                                                                                                                                           |
+| maxValue        | `number \| undefined`      | —                           | no       | —             | NumberField's.                                                                                                                                           |
+| step            | `number \| undefined`      | —                           | no       | —             | NumberField's.                                                                                                                                           |
+| pageStep        | `number \| undefined`      | 10 steps                    | no       | —             | NumberField's.                                                                                                                                           |
+| formatOptions   | `Intl.NumberFormatOptions` | `{}`                        | no       | —             | NumberField's.                                                                                                                                           |
+| locale          | `string \| undefined`      | the input's language        | no       | —             | NumberField's.                                                                                                                                           |
+| isWheelDisabled | `boolean`                  | `false`                     | no       | —             | NumberField's.                                                                                                                                           |
+| isDisabled      | `boolean`                  | `false`                     | no       | —             | The input is natively `disabled` and the buttons can't step.                                                                                             |
+| isReadOnly      | `boolean`                  | `false`                     | no       | —             | The input is natively `readonly`; no key, wheel or button changes the value.                                                                             |
+| incrementLabel  | `string \| undefined`      | "Increase" and `labelledBy` | no       | —             | NumberField's.                                                                                                                                           |
+| decrementLabel  | `string \| undefined`      | "Decrease" and `labelledBy` | no       | —             | NumberField's.                                                                                                                                           |
+| roleDescription | `string \| undefined`      | `'Number field'` in English | no       | —             | NumberField's.                                                                                                                                           |
+| labelledBy      | `string \| undefined`      | —                           | no       | —             | Ids of what names the number: the input's `aria-labelledby`, and the end of the buttons' default names. A composer that labels the input writes its own. |
+
+### Events
+
+| Event         | Detail           | When                                                    |
+| ------------- | ---------------- | ------------------------------------------------------- |
+| `valueChange` | `number \| null` | A commit or a step changed the value, as NumberField's. |
+| `focusChange` | `boolean`        | The input gained or lost focus.                         |
+
+### Public state
+
+| Field          | Type             | Meaning              |
+| -------------- | ---------------- | -------------------- |
+| value          | `number \| null` | NumberField's.       |
+| canIncrement   | `boolean`        | NumberField's.       |
+| canDecrement   | `boolean`        | NumberField's.       |
+| isFocused      | `boolean`        | The input has focus. |
+| isFocusVisible | `boolean`        | NumberField's.       |
+| isHovered      | `boolean`        | NumberField's.       |
+| isDisabled     | `boolean`        | The prop.            |
+| isReadOnly     | `boolean`        | The prop.            |
+
+### Value and forms
+
+- **Committing and stepping** are NumberField's: the text is a draft until
+  blur, Enter or a paste that replaces it, and `valueChange` reports
+  commits and steps, never keystrokes.
+- **No form value of its own.** It has no hidden input. Put `name` on the
+  input to submit the text, as a native input does; a composite with a
+  form value submits it itself.
+- **Form reset.** As TextInput's: on its form's `reset` it drops its draft
+  and writes its text again after the native reset. On its own, it resets
+  `value` as NumberField does (`defaultValue`, else the value it mounted
+  with); composed and given its value, it leaves that to the composer
+  ([Who resets a form value](#who-resets-a-form-value)).
+
+UniAria's composers read NumberInput's internal `api` for what NumberField
+needs: the committed number, the parser (to read a default as the locale
+does) and the agent bridge's paths (`setNumber`, `step`, `limits`).
+
+### Agent bridge
+
+On its own, it is a `number-input` with NumberField's state and actions
+(agent bridge spec, Components); in a field, the field's entry lists it,
+as TextInput's does.
+
+### Expected spoken output
+
+NumberField's, with the name `labelledBy` gives, as the virtual screen
+reader reads it in English (the browsing phrases):
+
+| What is read                                | Phrase                               |
+| ------------------------------------------- | ------------------------------------ |
+| the input, `labelledBy` naming "Volume"     | `Number field, Volume, 5`            |
+| the increment button, with its default name | `button, Increase Volume, 1 control` |
+| the decrement button, with its default name | `button, Decrease Volume, 1 control` |
+
+### Adapter surface
+
+```tsx
+// React: a slider's number box, labelled by the slider's label
+const box = useBehavior(numberInput, {
+  value,
+  onValueChange: setValue,
+  minValue: 0,
+  maxValue: 100,
+  labelledBy: labelId,
+});
+return (
+  <div {...box.parts.root}>
+    <button {...box.parts.decrement}>−</button>
+    <input {...box.parts.input} />
+    <button {...box.parts.increment}>+</button>
+  </div>
+);
 ```
 
 ## Autocomplete
@@ -833,7 +969,16 @@ wrapper and tooltip. Its API and behavior don't change.
 
 ### NumberField
 
-NumberField becomes Field, TextInput and two Buttons. It passes its text
+Since 2026-12-06 (#146), NumberField is Field and NumberInput
+(`{ parts: { root: 'wrapper' } }`). It passes its value and its number
+props to NumberInput, which holds what this section gave NumberField
+below, and keeps Field's labelling, the hidden input, the form binding and
+the form reset of its `value` (it writes the hidden input before each
+report), and its tooltip link. Its API, behavior and conformance suite
+don't change: the suite covers NumberInput, as TextField's covers
+TextInput.
+
+Before that, NumberField became Field, TextInput and two Buttons. It passes its text
 (the draft, or else the formatted value) to TextInput as a controlled
 `value`. From TextInput it gets the IME hold, hover, focus and the input's
 attributes. It keeps everything that is about numbers: parsing, the
@@ -1123,7 +1268,8 @@ The unchanged suites are what catch a difference.
 | CommandTextArea                                 | `role="combobox"` on a `<textarea>`, which HTML doesn't allow; the query is a token                  | Later ([Summary](#summary))                                                                           |
 | CommandMenu                                     | A searchbox in front of a menu, with virtual focus                                                   | Later, with Menu                                                                                      |
 | TextInput, TextArea, SearchInput, PasswordInput | TextInputBase, with the buffered value added to each field                                           | TextField, with TextInput inside; search and password buttons are the consumer's (TextField spec)     |
-| NumberInput                                     | TextInputBase, with its own text                                                                     | NumberField, with TextInput inside                                                                    |
+| NumberInput                                     | TextInputBase, with its own text                                                                     | NumberField: Field and NumberInput                                                                    |
+| SliderInput (a bare NumberInput, not in a form) | NumberInput with `isBare` and `insideForm={false}`                                                   | NumberInput, composed in the slider                                                                   |
 
 ## Differences from React Aria, Zag and the APG
 
@@ -1256,3 +1402,28 @@ recommendation, and is listed here for the owner to see.
     filtering it would hide the other options. (b) Combobox's rule in both
     modes: the filter waits for the user to type, so a restored search
     shows every option under its text. Decided: (a).
+
+Decided by @tenphi on 2026-12-06 (#146), as recommended, after an
+assessment from the consumer's side: a design system's own Field
+component, Cube UI Kit, and the composites that need a number box.
+
+13. **A NumberInput, and its element.** (a) NumberInput now, as a control
+    with no element, like TextInput: a NumberField that renders only its
+    wrapper is the stand-alone box. Slider's number box, two boxes for a
+    range and color channels compose it, as UI Kit's Slider renders a bare
+    NumberInput outside its form. (b) Wait longer, so a slider composes
+    NumberField with Field's parts left out and runs a Field it overrides.
+    (c) NumberInput with `<uni-number-input>`, a page and a suite of its
+    own. Decided: (a).
+14. **A design system's separate Field.** Many design systems have a Field
+    component that takes an input as its child. (a) That Field stays a
+    layout around the parts of a UniAria field behavior (TextField,
+    NumberField, Select), as UI Kit's `wrapWithField` is around its inputs.
+    A field-less control is for composites, and a custom control composes
+    Field in a definition. (b) Field becomes an owner that controls inside
+    it link to, as React Aria's slots or a context. That reverses Field's
+    Resolved questions 1, which keeps every id in one `connect()` and in
+    server HTML, and brings back two behaviors' part props on one element
+    ([Composing in a definition](#composing-in-a-definition)). (c) Every
+    box gets one part name (`wrapper`) for one CSS selector, renaming
+    Combobox's `anchor`. Decided: (a), without (c).

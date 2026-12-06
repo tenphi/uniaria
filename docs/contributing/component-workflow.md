@@ -127,7 +127,7 @@ decision it implements.
   `src/ssr-safety.test.ts`, plus a place in `sideEffects` in
   `packages/elements/package.json`, because importing it registers the
   element.
-- **Named hooks.** Every component, TextInput included, gets an entry in
+- **Named hooks.** Every component, TextInput and NumberInput included, gets an entry in
   React and in Vue: `packages/react/src/<name>.ts` and
   `packages/vue/src/<name>.ts` export `use<Name>`, built with `namedHook()`
   from `src/named-hooks.ts`, `use<Name>State`, which is `useBehaviorState`

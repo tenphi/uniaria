@@ -49,32 +49,34 @@ Import from these paths, never from files inside a package.
 ### Components
 
 Every component has a subpath of `@uniaria/core` that exports its definition,
-and every one but TextInput a registering entry of the same name in
-`@uniaria/elements`. TextInput is the native input inside the text fields,
-for definitions that compose it.
+and every one but TextInput and NumberInput a registering entry of the same
+name in `@uniaria/elements`. TextInput is the native input inside the text
+fields, and NumberInput the number input inside NumberField, for definitions
+and field layouts that compose them.
 
-| Subpath          | Definition      | Element                | Page                                                                     |
-| ---------------- | --------------- | ---------------------- | ------------------------------------------------------------------------ |
-| `button`         | `button`        | `<uni-button>`         | [Button](../components/button.mdx)                                       |
-| `toggle-button`  | `toggleButton`  | `<uni-toggle-button>`  | [ToggleButton](../components/toggle-button.mdx)                          |
-| `form`           | `form`          | `<uni-form>`           | [Form](../components/form.mdx)                                           |
-| `field`          | `field`         | `<uni-field>`          | [Field](../components/field.mdx)                                         |
-| `text-input`     | `textInput`     | None                   | [Custom components](../guide/custom-components.md#build-on-the-controls) |
-| `text-field`     | `textField`     | `<uni-text-field>`     | [TextField](../components/text-field.mdx)                                |
-| `number-field`   | `numberField`   | `<uni-number-field>`   | [NumberField](../components/number-field.mdx)                            |
-| `checkbox`       | `checkbox`      | `<uni-checkbox>`       | [Checkbox](../components/checkbox.mdx)                                   |
-| `checkbox-group` | `checkboxGroup` | `<uni-checkbox-group>` | [CheckboxGroup](../components/checkbox-group.mdx)                        |
-| `switch`         | `toggleSwitch`  | `<uni-switch>`         | [Switch](../components/switch.mdx)                                       |
-| `radio-group`    | `radioGroup`    | `<uni-radio-group>`    | [RadioGroup](../components/radio-group.mdx)                              |
-| `radio`          | `radio`         | `<uni-radio>`          | [RadioGroup](../components/radio-group.mdx)                              |
-| `dialog`         | `dialog`        | `<uni-dialog>`         | [Dialog](../components/dialog.mdx)                                       |
-| `popover`        | `popover`       | `<uni-popover>`        | [Popover](../components/popover.mdx)                                     |
-| `tooltip`        | `tooltip`       | `<uni-tooltip>`        | [Tooltip](../components/tooltip.mdx)                                     |
-| `listbox`        | `listbox`       | `<uni-listbox>`        | [Listbox](../components/listbox.mdx)                                     |
-| `autocomplete`   | `autocomplete`  | `<uni-autocomplete>`   | [Autocomplete](../components/autocomplete.mdx)                           |
-| `select`         | `select`        | `<uni-select>`         | [Select](../components/select.mdx)                                       |
-| `combobox`       | `combobox`      | `<uni-combobox>`       | [Combobox](../components/combobox.mdx)                                   |
-| `tabs`           | `tabs`          | `<uni-tabs>`           | [Tabs](../components/tabs.mdx)                                           |
+| Subpath          | Definition      | Element                | Page                                                                                 |
+| ---------------- | --------------- | ---------------------- | ------------------------------------------------------------------------------------ |
+| `button`         | `button`        | `<uni-button>`         | [Button](../components/button.mdx)                                                   |
+| `toggle-button`  | `toggleButton`  | `<uni-toggle-button>`  | [ToggleButton](../components/toggle-button.mdx)                                      |
+| `form`           | `form`          | `<uni-form>`           | [Form](../components/form.mdx)                                                       |
+| `field`          | `field`         | `<uni-field>`          | [Field](../components/field.mdx)                                                     |
+| `text-input`     | `textInput`     | None                   | [Custom components](../guide/custom-components.md#build-on-the-controls)             |
+| `text-field`     | `textField`     | `<uni-text-field>`     | [TextField](../components/text-field.mdx)                                            |
+| `number-input`   | `numberInput`   | None                   | [Custom components](../guide/custom-components.md#a-number-in-your-own-field-layout) |
+| `number-field`   | `numberField`   | `<uni-number-field>`   | [NumberField](../components/number-field.mdx)                                        |
+| `checkbox`       | `checkbox`      | `<uni-checkbox>`       | [Checkbox](../components/checkbox.mdx)                                               |
+| `checkbox-group` | `checkboxGroup` | `<uni-checkbox-group>` | [CheckboxGroup](../components/checkbox-group.mdx)                                    |
+| `switch`         | `toggleSwitch`  | `<uni-switch>`         | [Switch](../components/switch.mdx)                                                   |
+| `radio-group`    | `radioGroup`    | `<uni-radio-group>`    | [RadioGroup](../components/radio-group.mdx)                                          |
+| `radio`          | `radio`         | `<uni-radio>`          | [RadioGroup](../components/radio-group.mdx)                                          |
+| `dialog`         | `dialog`        | `<uni-dialog>`         | [Dialog](../components/dialog.mdx)                                                   |
+| `popover`        | `popover`       | `<uni-popover>`        | [Popover](../components/popover.mdx)                                                 |
+| `tooltip`        | `tooltip`       | `<uni-tooltip>`        | [Tooltip](../components/tooltip.mdx)                                                 |
+| `listbox`        | `listbox`       | `<uni-listbox>`        | [Listbox](../components/listbox.mdx)                                                 |
+| `autocomplete`   | `autocomplete`  | `<uni-autocomplete>`   | [Autocomplete](../components/autocomplete.mdx)                                       |
+| `select`         | `select`        | `<uni-select>`         | [Select](../components/select.mdx)                                                   |
+| `combobox`       | `combobox`      | `<uni-combobox>`       | [Combobox](../components/combobox.mdx)                                               |
+| `tabs`           | `tabs`          | `<uni-tabs>`           | [Tabs](../components/tabs.mdx)                                                       |
 
 Switch's definition is `toggleSwitch` because `switch` is a reserved word.
 `@uniaria/core/tooltip` also exports `tooltipLink`, the key other components

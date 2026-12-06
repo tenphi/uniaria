@@ -360,7 +360,7 @@ element changes, rather than reading the element once in `effect()`.
 `ctx.use(definition, props, options?)` runs another definition's `setup()` on
 this instance: the same store, lifecycle and elements. This is how
 ToggleButton is Button plus selection, TextField is Field and TextInput,
-Select is Listbox, Popover and Field, and Combobox is Autocomplete and
+NumberField is Field and NumberInput, Select is Listbox, Popover and Field, and Combobox is Autocomplete and
 Popover. [Build on the controls](../guide/custom-components.md#build-on-the-controls)
 composes TextInput and Autocomplete in definitions of your own.
 

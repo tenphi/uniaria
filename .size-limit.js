@@ -33,7 +33,11 @@ const COMPONENTS = {
  * Every definition an adapter renders: the components, and the controls
  * that have no element or styles of their own (composition spec).
  */
-const DEFINITIONS = { ...COMPONENTS, 'text-input': 'textInput' };
+const DEFINITIONS = {
+  ...COMPONENTS,
+  'text-input': 'textInput',
+  'number-input': 'numberInput',
+};
 
 const ADAPTERS = {
   react: { ignore: ['react', 'react-dom'] },

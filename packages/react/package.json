@@ -35,6 +35,11 @@
       "types": "./dist/text-field.d.ts",
       "default": "./dist/text-field.js"
     },
+    "./number-input": {
+      "uniaria-source": "./src/number-input.ts",
+      "types": "./dist/number-input.d.ts",
+      "default": "./dist/number-input.js"
+    },
     "./number-field": {
       "uniaria-source": "./src/number-field.ts",
       "types": "./dist/number-field.d.ts",

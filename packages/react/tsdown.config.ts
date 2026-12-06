@@ -10,6 +10,7 @@ export default defineConfig({
     field: 'src/field.ts',
     'text-input': 'src/text-input.ts',
     'text-field': 'src/text-field.ts',
+    'number-input': 'src/number-input.ts',
     'number-field': 'src/number-field.ts',
     checkbox: 'src/checkbox.ts',
     'checkbox-group': 'src/checkbox-group.ts',
