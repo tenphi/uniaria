@@ -60,11 +60,11 @@ import {
   treeRowAnchor,
   treeRowPlace,
 } from '../collections/tree-reorder';
-import type { ChangeOptions } from '../runtime';
+import type { ChangeDetails, ChangeOptions } from '../runtime';
 import { announce } from './announcer';
 import { createAutoScroll, scrolledAround } from './auto-scroll';
 import type { AutoScroll, AutoScrollSettings } from './auto-scroll';
-import { changeOf } from './change';
+import { changeOf, requestChange } from './change';
 import { createDrag } from './drag';
 import { bindDragPreview } from './drag-preview';
 import type { DragPreview } from './drag-preview';
@@ -116,14 +116,15 @@ export interface TreeReorderOptions {
   rows(): readonly TreeRow[];
   /**
    * Asks for new rows, once, when an item drops. Pass `change` on to a
-   * bindable's `set()` and return what it returns, so a refused change
-   * puts the item back. `move` says where the item went.
+   * bindable's `set()`. Cancelling it refuses the rows and puts the item
+   * back: `change.cancel()` here, or the bindable's owner cancelling the
+   * details it got. `move` says where the item went.
    */
   onTreeReorder(
     rows: readonly TreeRow[],
-    change: ChangeOptions,
+    change: ChangeDetails,
     move: TreeReorderMove,
-  ): boolean | void;
+  ): void;
   /** How far a drag goes sideways for each level, in CSS pixels; 24. */
   indent?(): number;
   /** The deepest level a row may reach, from 1; no limit by default. */
@@ -194,8 +195,8 @@ export interface TreeReorder {
   /**
    * Moves an item and the rows under it before the row `before`, or to the
    * end, at the level nearest `level` that fits there, like an "Indent"
-   * menu item, and returns whether the rows took. `change` is
-   * `{ reason: 'action' }` by default.
+   * menu item. Returns `false` when nothing changes or the change is
+   * cancelled. `change` is `{ reason: 'action' }` by default.
    */
   move(
     key: string,
@@ -241,8 +242,13 @@ export function createTreeReorder(
   options: TreeReorderOptions,
 ): TreeReorder {
   const draft = ctx.state<Draft | null>(null);
-  /** The key a pointer pressed, which a drag would move. */
+  /** The key the drag took a press on, which it moves. */
   let pressed: string | null = null;
+  /**
+   * The key of a press being offered to the drag, until it takes or leaves
+   * it: a second finger, which it leaves, never replaces the first's.
+   */
+  let offered: string | null = null;
   /** Stops listening for focus leaving a keyboard draft. */
   let stopWatchingFocus: (() => void) | null = null;
   /**
@@ -548,11 +554,13 @@ export function createTreeReorder(
     if (isSameTreeRows(current.rows, committed)) {
       say('drop', current.key, committed);
     } else if (
-      options.onTreeReorder(
-        current.rows,
-        changeOf('drag', event),
-        moveOf(current.rows, current.key),
-      ) === false
+      !requestChange(changeOf('drag', event), (change) =>
+        options.onTreeReorder(
+          current.rows,
+          change,
+          moveOf(current.rows, current.key),
+        ),
+      )
     ) {
       // Refused: the rows are back where `rows()` has them.
       say('cancel', current.key, committed);
@@ -668,19 +676,29 @@ export function createTreeReorder(
   };
 
   const drag = createDrag(ctx, {
-    element: () => (pressed === null ? null : element(pressed)),
+    element: () => {
+      const key = offered ?? pressed;
+      return key === null ? null : element(key);
+    },
     threshold: 3,
     allowsKeyboard: () => false,
     shouldCancelOnEscape: () => true,
     pointerTypes: options.handle ? ['mouse', 'pen', 'touch'] : ['mouse', 'pen'],
     // A press a control inside the row handled, or one in a text field,
     // stays theirs.
-    shouldStart: (event) =>
-      pressed !== null &&
-      draft.get() === null &&
-      !isDisabled(pressed) &&
-      !event.defaultPrevented &&
-      !isTextEntry(event.composedPath?.()[0] ?? event.target),
+    shouldStart: (event) => {
+      if (
+        offered === null ||
+        draft.get() !== null ||
+        isDisabled(offered) ||
+        event.defaultPrevented ||
+        isTextEntry(event.composedPath?.()[0] ?? event.target)
+      ) {
+        return false;
+      }
+      pressed = offered;
+      return true;
+    },
     onDragStart: (detail) => {
       const key = pressed;
       const node = key === null ? null : element(key);
@@ -778,9 +796,10 @@ export function createTreeReorder(
     if (!next || next === rows || isSameTreeRows(next, rows)) return false;
     const node = element(key);
     const hadFocus = !!node && node.ownerDocument.activeElement === node;
-    if (options.onTreeReorder(next, change, moveOf(next, key)) === false) {
-      return false;
-    }
+    const isTaken = requestChange(change, (asked) =>
+      options.onTreeReorder(next, asked, moveOf(next, key)),
+    );
+    if (!isTaken) return false;
     say('drop', key, next);
     if (hadFocus) keepFocus(key);
     return true;
@@ -845,8 +864,12 @@ export function createTreeReorder(
   };
 
   const onPointerDown = (key: string, event: PointerEvent) => {
-    pressed = key;
-    drag.handlers.pointerdown?.(event as never);
+    offered = key;
+    try {
+      drag.handlers.pointerdown?.(event as never);
+    } finally {
+      offered = null;
+    }
   };
 
   /** Each row's other handlers, for the `dragstart` that ends a press. */

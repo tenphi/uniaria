@@ -442,6 +442,43 @@ describe('createSwipeActions with a pointer', () => {
     expect(presses).toEqual(['a']);
   });
 
+  it('closes an open row on a tap without pressing it', async () => {
+    const { rows, api, presses } = mount({ hasPress: true });
+    const { content } = rows.get('a')!;
+    const touch = { pointerType: 'touch' };
+    api.show('a', 'end');
+    const start = centerOf(content);
+    pointer('pointerdown', start, content, touch);
+    pointer('pointerup', start, content, touch);
+    content.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }),
+    );
+    expect(api.open()).toBe(null);
+    // The press waited for its click; it must not click by itself later.
+    await wait(150);
+    expect(presses).toEqual([]);
+  });
+
+  it('keeps swiping the first finger’s row when a second touches another', async () => {
+    const { rows, x, api } = mount();
+    const a = rows.get('a')!.row;
+    const b = rows.get('b')!.row;
+    const start = centerOf(a);
+    pointer('pointerdown', start, a, { pointerId: 1 });
+    pointer('pointerdown', centerOf(b), b, { pointerId: 2, isPrimary: false });
+    let last = start;
+    for (const [dx] of slowly(-80)) {
+      await wait(16);
+      last = { x: start.x + dx, y: start.y };
+      pointer('pointermove', last, document, { pointerId: 1 });
+    }
+    expect(api.draft()).toMatchObject({ key: 'a', x: -80 });
+    expect(x('b')).toBe('');
+    await wait(60);
+    pointer('pointerup', last, a, { pointerId: 1 });
+    expect(api.open()).toEqual({ key: 'a', side: 'end' });
+  });
+
   it('ignores a disabled row, and closes one disabled during a swipe', async () => {
     let isDisabled = (key: string): boolean => key === 'b';
     const { rows, api, x } = mount({

@@ -199,6 +199,17 @@ describe('createArea with a pointer', () => {
     expect(root.hasAttribute('data-dragging')).toBe(false);
   });
 
+  it('commits a drag on a controlled value with the reason drag', async () => {
+    const { root, at, commits } = mount({ controlled: {} });
+    pointer('pointerdown', at(0.25, 0.25), root);
+    await Promise.resolve();
+    pointer('pointermove', at(0.9, 0.6));
+    await Promise.resolve();
+    pointer('pointerup', at(0.9, 0.6));
+    expect(commits).toHaveLength(1);
+    expect(commits[0]!.change.reason).toBe('drag');
+  });
+
   it('commits a press released without moving, with the reason press', () => {
     const { root, at, commits } = mount();
     pointer('pointerdown', at(0.1, 0.1), root);
@@ -406,7 +417,9 @@ describe('createArea for screen readers', () => {
     expect(refused.yInput.value).toBe('0.5');
     expect(refused.commits).toEqual([]);
 
-    const refusing = mount({ options: { onChange: () => false } });
+    const refusing = mount({
+      options: { onChange: (_value, change) => change.cancel() },
+    });
     refusing.yInput.value = '0.6';
     refusing.yInput.dispatchEvent(new Event('input', { bubbles: true }));
     await Promise.resolve();

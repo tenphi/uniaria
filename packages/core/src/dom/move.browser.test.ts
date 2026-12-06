@@ -338,6 +338,33 @@ const frames = (count: number) =>
     step(count);
   });
 
+describe('createMove with two pointers', () => {
+  const touch = (id: number, isPrimary: boolean) => ({
+    pointerId: id,
+    pointerType: 'touch',
+    isPrimary,
+  });
+
+  it('keeps dragging the item the first finger holds when a second lands on another', () => {
+    const { items, changes, offset } = mount();
+    const a = items.get('a')!;
+    const b = items.get('b')!;
+    const start = centerOf(a);
+    pointer('pointerdown', start, touch(1, true), a);
+    pointer('pointerdown', centerOf(b), touch(2, false), b);
+    pointer('pointermove', { x: start.x + 2, y: start.y }, touch(1, true));
+    pointer('pointermove', { x: start.x + 30, y: start.y }, touch(1, true));
+    expect(offset('a')).toEqual(['30px', '0px']);
+    expect(offset('b')).toEqual(['', '']);
+    pointer('pointerup', { x: start.x + 30, y: start.y }, touch(1, true), a);
+    expect(changes).toHaveLength(1);
+    expect(changes[0]!.positions).toEqual({
+      a: { x: 30, y: 0 },
+      b: { x: 100, y: 0 },
+    });
+  });
+});
+
 describe('createMove near a scroller edge', () => {
   it('scrolls the board while the pointer holds near its edge, and keeps the card under it', async () => {
     const { root, items, offset, changes } = mount({
@@ -477,9 +504,9 @@ describe('createMove from code', () => {
     expect(api.moveBy(['b'], 10, 0)).toBe(false);
   });
 
-  it('reports a refused change as not taken, and says nothing', () => {
+  it('reports a cancelled change as not taken, and says nothing', () => {
     const { instance, messages } = mount({
-      options: { onMove: () => false },
+      options: { onMove: (_positions, change) => change.cancel() },
     });
     const api = instance.api as unknown as {
       moveTo(key: string, point: MovePoint): boolean;

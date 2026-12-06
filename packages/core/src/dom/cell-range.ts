@@ -38,11 +38,11 @@
 
 import { cellRange, cellRangeChanges, cellsToText } from '../collections';
 import type { CellRange, GridLayout } from '../collections';
-import type { ChangeOptions } from '../runtime';
+import type { ChangeDetails, ChangeOptions } from '../runtime';
 import { announce } from './announcer';
 import { createAutoScroll } from './auto-scroll';
 import type { AutoScroll, AutoScrollSettings } from './auto-scroll';
-import { changeOf } from './change';
+import { changeOf, requestChange } from './change';
 import { createDrag } from './drag';
 import { isComposing } from './events';
 import { isRtl } from './locale';
@@ -76,10 +76,12 @@ export interface CellRangeOptions {
   /** The range now, or `null` for the active cell alone. */
   value(): CellRangeValue | null;
   /**
-   * Asks for a new range. Pass `change` on to a bindable's `set()` and
-   * return what it returns.
+   * Asks for a new range. Pass `change` on to a bindable's `set()`.
+   * Cancelling it refuses the change: `change.cancel()` here, or the
+   * bindable's owner cancelling the details it got. A controlled value
+   * that arrives on the next render isn't a refusal.
    */
-  onChange(value: CellRangeValue | null, change: ChangeOptions): boolean | void;
+  onChange(value: CellRangeValue | null, change: ChangeDetails): void;
   /** No range changes, and a paint in progress stops. */
   isDisabled?(): boolean;
   /**
@@ -119,8 +121,9 @@ export interface CellRangeSelection {
    */
   cellProps(key: string, handlers?: DomHandlers): DomPartProps;
   /**
-   * Selects a range, or `null` for the active cell alone; returns whether
-   * it took. `change` is `{ reason: 'action' }` by default.
+   * Selects a range, or `null` for the active cell alone. Returns `false`
+   * when nothing changes or the change is cancelled. `change` is
+   * `{ reason: 'action' }` by default.
    */
   select(value: CellRangeValue | null, change?: ChangeOptions): boolean;
   /** Selects every cell. */
@@ -255,7 +258,7 @@ export function createCellRange(
       if (!placeOf(value.anchor) || !placeOf(value.end)) return false;
     }
     if (isSameValue(options.value(), value)) return false;
-    return options.onChange(value, change) !== false;
+    return requestChange(change, (asked) => options.onChange(value, asked));
   };
 
   const say = (value: CellRangeValue | null) => {

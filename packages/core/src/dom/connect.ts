@@ -43,9 +43,9 @@
  */
 
 import { nearestInDirection, arrowSpatialDirection } from '../collections';
-import type { ChangeOptions } from '../runtime';
+import type { ChangeDetails, ChangeOptions } from '../runtime';
 import { announce } from './announcer';
-import { changeOf } from './change';
+import { changeOf, requestChange } from './change';
 import { createDrag } from './drag';
 import { isComposing } from './events';
 import type { ReorderContext } from './reorder';
@@ -84,8 +84,13 @@ export type ConnectRole = 'source' | 'target' | 'candidate';
 export interface ConnectOptions {
   /** The port part, an item part keyed by port. */
   readonly port: string;
-  /** Makes the connection; return `false` when it didn't go through. */
-  onConnect(from: string, to: string, change: ChangeOptions): boolean | void;
+  /**
+   * Makes the connection, like adding an edge to a bindable with `set()`,
+   * passing `change` on. Cancelling it says the connection didn't go
+   * through: `change.cancel()` here, or the bindable's owner cancelling the
+   * details it got.
+   */
+  onConnect(from: string, to: string, change: ChangeDetails): void;
   /** Whether `from` can connect to `to`; any other port by default. */
   canConnect?(from: string, to: string): boolean;
   /** A point on screen in your units, like a canvas viewport's `toCanvas`; client pixels by default. */
@@ -240,10 +245,12 @@ export function createConnect(
       stopOutside?.();
       if (!current) return false;
       setDraft(null);
-      if (!current.to) return false;
-      const isDone =
-        options.onConnect(current.from, current.to, change) !== false;
-      if (isDone) say('connect', current.from, current.to);
+      const { from, to } = current;
+      if (!to) return false;
+      const isDone = requestChange(change, (asked) =>
+        options.onConnect(from, to, asked),
+      );
+      if (isDone) say('connect', from, to);
       return isDone;
     });
 

@@ -360,7 +360,7 @@ describe('createConnect with the keyboard', () => {
     api.start('a:out');
     api.target('b:in');
     api.commit();
-    expect(connections[0]!.change).toEqual({ reason: 'action' });
+    expect(connections[0]!.change).toMatchObject({ reason: 'action' });
     api.start('a:out');
     api.keydown(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
     api.keydown(new KeyboardEvent('keydown', { key: 'ArrowUp' }));

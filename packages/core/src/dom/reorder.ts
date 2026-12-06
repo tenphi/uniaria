@@ -55,13 +55,13 @@ import {
   gridDropIndex,
   moveKeys,
 } from '../collections';
-import type { ChangeOptions } from '../runtime';
+import type { ChangeDetails, ChangeOptions } from '../runtime';
 import { announce } from './announcer';
 import { createAutoScroll, scrolledAround } from './auto-scroll';
 import { bindDragPreview } from './drag-preview';
 import type { DragPreview } from './drag-preview';
 import type { AutoScroll, AutoScrollSettings } from './auto-scroll';
-import { changeOf } from './change';
+import { changeOf, requestChange } from './change';
 import { createDrag } from './drag';
 import { isComposing } from './events';
 import { isRtl } from './locale';
@@ -109,10 +109,12 @@ export interface ReorderOptions {
   keys(): readonly string[];
   /**
    * Asks for a new order, once, when an item drops. Pass `change` on to a
-   * bindable's `set()` and return what it returns, so a refused change
-   * puts the item back: `(keys, change) => ctx.props.order.set(keys, change)`.
+   * bindable's `set()`: `(keys, change) => ctx.props.order.set(keys, change)`.
+   * Cancelling it refuses the order and puts the item back: `change.cancel()`
+   * here, or the bindable's owner cancelling the details it got. A
+   * controlled order that arrives on the next render isn't a refusal.
    */
-  onReorder(keys: readonly string[], change: ChangeOptions): boolean | void;
+  onReorder(keys: readonly string[], change: ChangeDetails): void;
   /** `vertical` (default), `horizontal` or `grid`. */
   axis?(): ReorderAxis;
   /** The keys that move with `key`, like the selection; `key` alone by default. */
@@ -179,8 +181,8 @@ export interface Reorder {
   cancel(): void;
   /**
    * Moves an item to `index` among the others at once, like a "Move to
-   * top" menu item, and returns whether the order took. `change` is
-   * `{ reason: 'action' }` by default.
+   * top" menu item. Returns `false` when nothing changes or the change is
+   * cancelled. `change` is `{ reason: 'action' }` by default.
    */
   move(key: string, index: number, change?: ChangeOptions): boolean;
 }
@@ -228,8 +230,13 @@ export function createReorder(
   options: ReorderOptions,
 ): Reorder {
   const draft = ctx.state<Draft | null>(null);
-  /** The key a pointer pressed, which a drag would move. */
+  /** The key the drag took a press on, which it moves. */
   let pressed: string | null = null;
+  /**
+   * The key of a press being offered to the drag, until it takes or leaves
+   * it: a second finger, which it leaves, never replaces the first's.
+   */
+  let offered: string | null = null;
   /** Stops listening for focus leaving a keyboard draft. */
   let stopWatchingFocus: (() => void) | null = null;
 
@@ -408,7 +415,9 @@ export function createReorder(
     if (isSameOrder(current.order, committed)) {
       say('drop', current, committed);
     } else if (
-      options.onReorder([...current.order], changeOf('drag', event)) === false
+      !requestChange(changeOf('drag', event), (change) =>
+        options.onReorder([...current.order], change),
+      )
     ) {
       // Refused: the items are back where `keys()` has them.
       say('cancel', current, committed);
@@ -523,19 +532,29 @@ export function createReorder(
   };
 
   const drag = createDrag(ctx, {
-    element: () => (pressed === null ? null : element(pressed)),
+    element: () => {
+      const key = offered ?? pressed;
+      return key === null ? null : element(key);
+    },
     threshold: 3,
     allowsKeyboard: () => false,
     shouldCancelOnEscape: () => true,
     pointerTypes: options.handle ? ['mouse', 'pen', 'touch'] : ['mouse', 'pen'],
     // A press a control inside the item handled, or one in a text field,
     // where it places the caret, stays theirs.
-    shouldStart: (event) =>
-      pressed !== null &&
-      draft.get() === null &&
-      !isDisabled(pressed) &&
-      !event.defaultPrevented &&
-      !isTextEntry(event.composedPath?.()[0] ?? event.target),
+    shouldStart: (event) => {
+      if (
+        offered === null ||
+        draft.get() !== null ||
+        isDisabled(offered) ||
+        event.defaultPrevented ||
+        isTextEntry(event.composedPath?.()[0] ?? event.target)
+      ) {
+        return false;
+      }
+      pressed = offered;
+      return true;
+    },
     onDragStart: (detail) => {
       const key = pressed;
       const node = key === null ? null : element(key);
@@ -630,7 +649,11 @@ export function createReorder(
     if (next === order) return false;
     const node = element(key);
     const hadFocus = !!node && node.ownerDocument.activeElement === node;
-    if (options.onReorder([...next], change) === false) return false;
+    if (
+      !requestChange(change, (asked) => options.onReorder([...next], asked))
+    ) {
+      return false;
+    }
     say('drop', { key, keys: [key] }, next);
     if (hadFocus) keepFocus(key);
     return true;
@@ -718,8 +741,12 @@ export function createReorder(
   };
 
   const onPointerDown = (key: string, event: PointerEvent) => {
-    pressed = key;
-    drag.handlers.pointerdown?.(event as never);
+    offered = key;
+    try {
+      drag.handlers.pointerdown?.(event as never);
+    } finally {
+      offered = null;
+    }
   };
 
   /** Each item's other handlers, for the `dragstart` that ends a press. */

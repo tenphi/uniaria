@@ -40,8 +40,8 @@ function mount({ view, options = {}, surfaceStyle = '' }: MountOptions = {}) {
         view: () => ctx.props.view.get(),
         onViewChange: (next, change) => {
           changes.push({ view: next, change });
-          if (isRefusing) return false;
-          return ctx.props.view.set(next, change);
+          if (isRefusing) return change.cancel();
+          ctx.props.view.set(next, change);
         },
         message: (zoom) => {
           messages.push(zoom);
@@ -237,7 +237,7 @@ describe('createViewport from code', () => {
     const { api, at, changes } = mount();
     expect(api.panBy(10, 20)).toBe(true);
     expect(api.view()).toEqual({ x: 10, y: 20, zoom: 1 });
-    expect(changes[0]!.change).toEqual({ reason: 'action' });
+    expect(changes[0]!.change).toMatchObject({ reason: 'action' });
     // The canvas point under the screen point stays there.
     const point = at(110, 120);
     const before = api.toCanvas(point.x, point.y);
@@ -282,7 +282,7 @@ describe('createViewport from code', () => {
     );
   });
 
-  it('returns false and keeps the view when the definition refuses it', () => {
+  it('returns false and keeps the view when the change is cancelled', () => {
     const { api, refuse, world } = mount();
     refuse();
     expect(api.panBy(10, 10)).toBe(false);
