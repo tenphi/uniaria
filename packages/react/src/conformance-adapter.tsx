@@ -18,6 +18,7 @@ import { popover } from '@uniaria/core/popover';
 import { radio } from '@uniaria/core/radio';
 import { radioGroup } from '@uniaria/core/radio-group';
 import { toggleSwitch } from '@uniaria/core/switch';
+import { splitter } from '@uniaria/core/splitter';
 import { tabs } from '@uniaria/core/tabs';
 import { field } from '@uniaria/core/field';
 import { listbox } from '@uniaria/core/listbox';
@@ -68,6 +69,7 @@ const definitions: Readonly<Record<string, AnyDefinition>> = {
   form,
   tabs,
   slider,
+  splitter,
 };
 
 /** Form values a consumer would pass as defaults in React. */
@@ -147,6 +149,14 @@ function renderNodes(
       // A consumer's id goes after the spread, where it overrides the
       // part's (root AGENTS.md → DOM, lifecycle and SSR).
       if (node.attrs.id !== undefined) props.id = node.attrs.id;
+      // So does a consumer's inline style, merged over the part's, as
+      // `style={{ ...part.style, ...own }}` writes it.
+      if (node.attrs.style !== undefined) {
+        props.style = {
+          ...(props.style as Record<string, string> | undefined),
+          ...styleObject(node.attrs.style),
+        };
+      }
     }
     return createElement(
       node.tag,

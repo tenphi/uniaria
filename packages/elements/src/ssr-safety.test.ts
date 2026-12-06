@@ -27,6 +27,7 @@ const entries = {
   '@uniaria/elements/form': () => import('./form'),
   '@uniaria/elements/tabs': () => import('./tabs'),
   '@uniaria/elements/slider': () => import('./slider'),
+  '@uniaria/elements/splitter': () => import('./splitter'),
 };
 
 describe('SSR safety', () => {
@@ -79,5 +80,7 @@ describe('SSR safety', () => {
     expect(UniTabs).toBeUndefined();
     const { UniSlider } = await import('./slider');
     expect(UniSlider).toBeUndefined();
+    const { UniSplitter } = await import('./splitter');
+    expect(UniSplitter).toBeUndefined();
   });
 });

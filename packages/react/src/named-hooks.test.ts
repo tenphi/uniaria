@@ -24,6 +24,7 @@ const ENTRIES = {
   form: () => import('./form'),
   tabs: () => import('./tabs'),
   slider: () => import('./slider'),
+  splitter: () => import('./splitter'),
 };
 
 const pascal = (subpath: string) =>

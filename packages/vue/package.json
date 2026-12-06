@@ -125,6 +125,11 @@
       "types": "./dist/slider.d.ts",
       "default": "./dist/slider.js"
     },
+    "./splitter": {
+      "uniaria-source": "./src/splitter.ts",
+      "types": "./dist/splitter.d.ts",
+      "default": "./dist/splitter.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [

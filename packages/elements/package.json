@@ -43,7 +43,9 @@
     "./src/tabs.ts",
     "./dist/tabs.js",
     "./src/slider.ts",
-    "./dist/slider.js"
+    "./dist/slider.js",
+    "./src/splitter.ts",
+    "./dist/splitter.js"
   ],
   "exports": {
     ".": {
@@ -135,6 +137,11 @@
       "uniaria-source": "./src/slider.ts",
       "types": "./dist/slider.d.ts",
       "default": "./dist/slider.js"
+    },
+    "./splitter": {
+      "uniaria-source": "./src/splitter.ts",
+      "types": "./dist/splitter.d.ts",
+      "default": "./dist/splitter.js"
     },
     "./radio": {
       "uniaria-source": "./src/radio.ts",

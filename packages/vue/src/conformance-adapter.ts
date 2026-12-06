@@ -23,6 +23,7 @@ import { radioGroup } from '@uniaria/core/radio-group';
 import { select } from '@uniaria/core/select';
 import { slider } from '@uniaria/core/slider';
 import { toggleSwitch } from '@uniaria/core/switch';
+import { splitter } from '@uniaria/core/splitter';
 import { tabs } from '@uniaria/core/tabs';
 import { textField } from '@uniaria/core/text-field';
 import { toggleButton } from '@uniaria/core/toggle-button';
@@ -73,6 +74,7 @@ const definitions: Readonly<Record<string, AnyDefinition>> = {
   form,
   tabs,
   slider,
+  splitter,
 };
 
 /** Form values a consumer writes as starting values in a Vue template. */
@@ -133,6 +135,11 @@ function renderNodes(
       // A consumer's id goes after `v-bind`, where it overrides the part's
       // (root AGENTS.md → DOM, lifecycle and SSR).
       if (node.attrs.id !== undefined) props.id = node.attrs.id;
+      // So does a consumer's inline style, which wins over the part's
+      // property by property.
+      if (node.attrs.style !== undefined) {
+        props.style = [part?.style, node.attrs.style];
+      }
     }
     props.key =
       isKeyed && dataKey !== undefined ? `${node.part}\n${dataKey}` : index;
