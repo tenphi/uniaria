@@ -8,7 +8,8 @@
  * the shared input-modality tracker, focus-within, focus scopes, the
  * focusable/tabbable rules, the live announcer, outside interaction, the
  * dismissable layer stack, hiding everything outside a modal, scroll lock,
- * focus restoration, presence (enter and exit phases), drag and reordering,
+ * focus restoration, presence (enter and exit phases), drag, reordering,
+ * moving and resizing,
  * positioning (one
  * wrapper, by script or by the consumer's CSS anchor positioning), in-view
  * and truncation checks, page-wide settings (`configure`), owner and link lookup, platform
@@ -165,6 +166,24 @@ export type {
   MovePoint,
   SnapGuide,
 } from './move';
+export {
+  createResize,
+  resizeBox,
+  resizeCursors,
+  resizeMessage,
+} from './resize';
+export type {
+  Resize,
+  ResizeBounds,
+  ResizeBox,
+  ResizeContext,
+  ResizeDraft,
+  ResizeHandle,
+  ResizeLimits,
+  ResizeMessage,
+  ResizeOptions,
+  ResizeSize,
+} from './resize';
 export type {
   Reorder,
   ReorderAxis,

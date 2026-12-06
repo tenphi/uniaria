@@ -23,28 +23,28 @@ parity with a React Aria button. The screen-reader matrix moved to the last
 gate. What is still unbuilt below waits for the component that needs it, and
 the items marked for a real device or screen reader stay open.
 
-| Area                   | Status                             | Where                                                            |
-| ---------------------- | ---------------------------------- | ---------------------------------------------------------------- |
-| 1. Press               | Built, except as noted             | `dom/press.ts`, `dom/repeat-press.ts`; Button conformance        |
-| 2. Hover               | Built                              | `dom/hover.ts`, `hover.browser.test.ts`; Button conformance      |
-| 3. Focus-visible       | Built                              | `dom/modality.ts`, `dom/focus.ts`, their tests                   |
-| 4. Focus-within        | Built                              | `dom/focus-within.ts`, its tests                                 |
-| 5. Focus scope         | Built, except as noted             | `dom/focus-scope.ts`, `dom/focusable.ts`, their tests            |
-| 6. Interact outside    | Built                              | `dom/interact-outside.ts`, layer tests                           |
-| 7. Dismissable layers  | Built                              | `dom/layers.ts`, its tests; Dialog and Popover conformance       |
-| 8. Scroll lock         | Built; iOS unverified on a device  | `dom/scroll-lock.ts`, its tests                                  |
-| 9. aria-hidden outside | Built, except shadow DOM           | `dom/hide-outside.ts`, `hide-outside.browser.test.ts`            |
-| 10. Live announcer     | Built                              | `dom/announcer.ts`, `announcer.browser.test.ts`                  |
-| 11. Typeahead          | Built, wired by Listbox and Select | `collections/typeahead.ts`; Listbox and Select conformance       |
-| 12. Focus recovery     | Built, wired by roving focus       | `dom/focus-recovery.ts`; `roving-focus.browser.test.ts`          |
-| 13. Grid focus         | Built, as `move` for roving focus  | `collections/grid.ts`, `dom/spatial.ts`; their tests             |
-| 14. Panels             | Built on presence                  | `dom/panel.ts`, `panel.browser.test.ts`                          |
-| 15. Stick to bottom    | Built                              | `dom/stick-to-bottom.ts`, its browser tests                      |
-| 16. Drag               | Built; move, not resize            | `dom/drag.ts`, `dom/reorder.ts`, `dom/move.ts`, `collections/`   |
-| 17. Inline edit        | Built                              | `dom/inline-edit.ts`, its browser tests                          |
-| 18. Lasso              | Built                              | `dom/lasso.ts`, `dom/cell-range.ts`, `collections/cell-range.ts` |
-| 19. Context menu       | Built; iOS unverified on a device  | `dom/context-menu.ts`, `dom/consumed-click.ts`, their tests      |
-| 20. Mobile viewport    | Built; unverified on a device      | `dom/viewport.ts`, `dom/input-hints.ts`, their tests             |
+| Area                   | Status                             | Where                                                                           |
+| ---------------------- | ---------------------------------- | ------------------------------------------------------------------------------- |
+| 1. Press               | Built, except as noted             | `dom/press.ts`, `dom/repeat-press.ts`; Button conformance                       |
+| 2. Hover               | Built                              | `dom/hover.ts`, `hover.browser.test.ts`; Button conformance                     |
+| 3. Focus-visible       | Built                              | `dom/modality.ts`, `dom/focus.ts`, their tests                                  |
+| 4. Focus-within        | Built                              | `dom/focus-within.ts`, its tests                                                |
+| 5. Focus scope         | Built, except as noted             | `dom/focus-scope.ts`, `dom/focusable.ts`, their tests                           |
+| 6. Interact outside    | Built                              | `dom/interact-outside.ts`, layer tests                                          |
+| 7. Dismissable layers  | Built                              | `dom/layers.ts`, its tests; Dialog and Popover conformance                      |
+| 8. Scroll lock         | Built; iOS unverified on a device  | `dom/scroll-lock.ts`, its tests                                                 |
+| 9. aria-hidden outside | Built, except shadow DOM           | `dom/hide-outside.ts`, `hide-outside.browser.test.ts`                           |
+| 10. Live announcer     | Built                              | `dom/announcer.ts`, `announcer.browser.test.ts`                                 |
+| 11. Typeahead          | Built, wired by Listbox and Select | `collections/typeahead.ts`; Listbox and Select conformance                      |
+| 12. Focus recovery     | Built, wired by roving focus       | `dom/focus-recovery.ts`; `roving-focus.browser.test.ts`                         |
+| 13. Grid focus         | Built, as `move` for roving focus  | `collections/grid.ts`, `dom/spatial.ts`; their tests                            |
+| 14. Panels             | Built on presence                  | `dom/panel.ts`, `panel.browser.test.ts`                                         |
+| 15. Stick to bottom    | Built                              | `dom/stick-to-bottom.ts`, its browser tests                                     |
+| 16. Drag               | Built, with move and resize        | `dom/drag.ts`, `dom/reorder.ts`, `dom/move.ts`, `dom/resize.ts`, `collections/` |
+| 17. Inline edit        | Built                              | `dom/inline-edit.ts`, its browser tests                                         |
+| 18. Lasso              | Built                              | `dom/lasso.ts`, `dom/cell-range.ts`, `collections/cell-range.ts`                |
+| 19. Context menu       | Built; iOS unverified on a device  | `dom/context-menu.ts`, `dom/consumed-click.ts`, their tests                     |
+| 20. Mobile viewport    | Built; unverified on a device      | `dom/viewport.ts`, `dom/input-hints.ts`, their tests                            |
 
 Press is complete. Button's touch scenarios use real touch input, which only
 Chromium takes in the harness (DevTools `Input.dispatchTouchEvent`), so
@@ -323,9 +323,37 @@ where it asks rather than on whole units; the items, or a `handle`, get
 `touch-action: none`; a press in a text field, or one a control inside the
 item prevented, is left to it, as in `createReorder`; and the offset is
 CSS variables the consumer applies, not an inline `translate`, as
-`createReorder`'s `--drag-x` is. Not built from #123: `createResize`,
-`createSpans`, and the canvas `createViewport` and `createConnect`, which
-wait for a component that needs them.
+`createReorder`'s `--drag-x` is. Not built from #123: `createSpans`, and
+the canvas `createViewport` and `createConnect`, which wait for a
+component that needs them.
+
+Resizing boxes (issue #123) is UI SDK's `createResize` on `createDrag`: a
+press on a handle (`n` to `sw` by compass point) that moves 3 px drags its
+edges through a draft box, a press on the box moves it (`allowsMove()`),
+and the drop asks for the boxes once (reason `drag`); Shift on a corner
+keeps the starting ratio unless `aspect()` sets one; the arrows on a
+handle move its edges (Shift a large step), an edge handle along its own
+axis only, and on an edge Home and End reach the smallest and largest
+size and the Page keys take a large step (reason `step`); `snap()`,
+`scale()`, Escape and `draw()`, which pulls a new box out of a press on
+empty space, are UI SDK's. Handles are sliders, as in UI SDK's image
+cropper, so a screen reader in browse mode passes the arrows on: the value
+is the width (the height for `n` and `s`) with the size as its text,
+following the committed box rather than the draft, so a drag is heard
+once; a move, a drawn box and a call from code are announced, since no
+focused slider speaks for them. Where it differs from UI SDK: every box
+always carries `--resize-x`, `--resize-y`, `--resize-width` and
+`--resize-height` (the draft's while dragged), so one CSS rule places
+every box with no inline `left` or `top`; a drop or a key puts the edges
+it moved on the grid and then inside the limits again, rather than
+rounding the whole box, which could leave them; Alt with an arrow moves
+the box, as on `createMove`'s items, rather than plain arrows; handles
+carry no cursor (`resizeCursors` lists them for the consumer's CSS);
+`isDisabled()` stops the user only, so `resizeTo()` and `resizeBy()` still
+work, as `moveTo()` does; and `resizeTo()` lands inside the limits rather
+than as given. React Aria has no box resizing (its `useMove` is
+`createDrag`); Cube UI Kit resizes one edge at a time (`ResizablePanel`,
+`ColumnResizer`, with a focusable `separator`), which Splitter covers.
 
 The gesture math (issue #123) is UI SDK's `/gesture` as its own entry,
 `@uniaria/core/gesture`: a velocity tracker (least squares over 70 ms, 0

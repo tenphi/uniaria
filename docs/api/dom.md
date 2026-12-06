@@ -910,7 +910,117 @@ setup(ctx) {
 // return api.move.itemProps(key, roving.on);
 ```
 
-Not built yet: resizing and a floating preview.
+Boxes that also resize are [`createResize`](#createresize). Not built yet: a floating preview.
+
+### createResize
+
+```ts
+createResize(ctx, options: ResizeOptions): Resize
+```
+
+Boxes the user resizes by handles on their edges and corners, and moves by
+dragging them: a crop on an image, a window on a desktop, a widget on a
+dashboard. A drag changes a draft box written straight to the element, so
+it renders nothing; the drop asks for the boxes once. After UI SDK's
+`createResize`.
+
+| Option                               | Description                                                                                                                                                      |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `item`                               | The box part, an item part.                                                                                                                                      |
+| `handle`                             | The handle part, an item part keyed by `handleKey()`.                                                                                                            |
+| `handleKey?(key, handle)`            | A handle's key among the handle part's items; `` `${key}:${handle}` ``.                                                                                          |
+| `boxes()`                            | Every box now, by key: `{ x, y, width, height }` in your units, usually CSS pixels.                                                                              |
+| `onResize(boxes, change)`            | Boxes changed: set these. Pass `change` on to the bindable and return what `set()` returns.                                                                      |
+| `isDisabled?(key)`                   | A box the user can't resize or move. Code still can.                                                                                                             |
+| `allowsMove?(key)`                   | Whether a press on the box, or Alt with an arrow, moves it; `true`.                                                                                              |
+| `min?(key)`, `max?(key)`             | The smallest and largest `{ width, height }`; 1 by 1 at least.                                                                                                   |
+| `bounds?(key)`                       | The area a box stays inside: `{ left, top, right, bottom }`, like the image under a crop.                                                                        |
+| `aspect?(key)`                       | Width over height to keep, like `16 / 9`. Without one, Shift on a corner keeps the ratio the box started with.                                                   |
+| `step?()`                            | The grid a drop or a key lands on, and how far an arrow moves; 1.                                                                                                |
+| `largeStep?()`                       | How far Shift with an arrow, or a Page key, moves; ten steps.                                                                                                    |
+| `scale?()`                           | Screen pixels per unit, like a canvas's zoom, so an edge keeps up with the pointer; 1.                                                                           |
+| `snap?(box, { key, handle, event })` | Pulls a drag onto something near, like another box's edge: return the box to use and the `guides` to draw. `event` is the pointer move, to read a held key from. |
+| `onDraftChange?(draft)`              | Hears the draft as a drag starts, on every step, and `null` as it ends: for something outside to follow it.                                                      |
+| `label?(key)`                        | The name screen readers hear for a box; its `aria-label` or text by default.                                                                                     |
+| `message?(message)`                  | What screen readers hear after a move, a drawn box or a call from code, in your language; `resizeMessage`, in English, by default. `''` says nothing.            |
+| `valueText?(box, key)`               | A handle's value text, in your language; `"240 by 160"` by default.                                                                                              |
+| `roleDescription?()`                 | A handle's `aria-roledescription`; `'resize handle'`.                                                                                                            |
+| `autoScroll?`                        | How a drag scrolls near a scroller's edge: [`createAutoScroll`](#createautoscroll)'s `edge`, `speed` and `inset`. `false` turns it off.                          |
+
+It returns:
+
+| Member                                   | Description                                                                                                                                           |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `draft()`                                | What a pointer drags now: `{ key, handle, box, guides? }`, or `null`.                                                                                 |
+| `box(key)`                               | The box as it shows now: the draft while a pointer drags it, else its own. For a size label that follows the drag.                                    |
+| `isDragging(key)`                        | A pointer drags the box, by a handle or to move it.                                                                                                   |
+| `itemProps(key, handlers?)`              | A box's props: its placement, `data-dragging` with the handle a pointer drags (`move` for the box), and its handlers. Pass its other handlers in.     |
+| `handleProps(key, handle)`               | A handle's props: `data-handle`, `data-dragging` while it drags, and for an edge or a corner the slider's role and values.                            |
+| `resizeTo(key, box, change?)`            | Sets a box at once, inside the limits, and returns whether it took. The reason is `action` by default.                                                |
+| `resizeBy(key, handle, dx, dy, change?)` | Moves a handle's edges by an offset at once, inside the limits, as a key does but off the grid.                                                       |
+| `draw(event, key, at, element)`          | Draws a new box under `key` from a press on empty space: call it from the surface's `pointerdown`, with the press `at` in your units and the surface. |
+| `cancel()`                               | Ends a drag and puts its box back.                                                                                                                    |
+
+Handles are `n`, `e`, `s`, `w`, `ne`, `nw`, `se` and `sw` by compass point,
+and `move` for a grip that moves the box. Use as many as the design needs: a
+window might have all eight, a dashboard widget only `se`.
+
+- **Placing the box.** Each box gets `--resize-x`, `--resize-y`,
+  `--resize-width` and `--resize-height` in pixels, from its box or, while
+  it's dragged, from the draft. One rule places every box:
+  `.box { position: absolute; left: var(--resize-x); top: var(--resize-y); width: var(--resize-width); height: var(--resize-height); }`.
+- **Pointer.** A press on a handle that moves 3 pixels drags its edges, and
+  one on the box moves it. Shift on a corner keeps the ratio. A press in a
+  text field, or one a control inside the box took, is left to it. Escape
+  puts the box back.
+- **Keyboard.** Arrows on a focused handle move its edges a step, with
+  Shift a large step; an edge handle answers along its own axis. On an edge
+  handle, Home and End take the box to its smallest and largest size, and
+  Page Up and Page Down move the edge a large step: up and down for `n` and
+  `s`, growing and shrinking for `e` and `w`. Alt with an arrow on the box
+  moves it, as on [`createMove`](#createmove)'s items. Arrows are physical,
+  as positions are.
+- **Landing.** A drop or a key puts the edges it moved on the `step()` grid,
+  then inside `min()`, `max()`, `bounds()` and `aspect()`. `resizeTo()` and
+  `resizeBy()` land where they ask, inside the limits.
+- **Screen readers.** Edge and corner handles are sliders, so a screen
+  reader passes the arrows on: the value is the width (the height for `n`
+  and `s`), its text the size. Render each as an empty element with an
+  `aria-label`, like "Bottom right corner", not a `<button>`, which can't be
+  a slider. The value follows the saved box, not the draft, so a drag is
+  heard once. A move, a drawn box and a call from code are announced: "Mail
+  moved to 120, 40.", "Mail resized to 240 by 160.".
+- **Touch.** Handles, and boxes that move, get `touch-action: none` inline
+  unless they have an inline value. `resizeCursors` lists the cursor that
+  suits each handle, for your styles.
+- **Drawing.** `draw()` pulls a corner out of the press once the pointer
+  moves 3 pixels, Shift keeps it square, and the drop asks for the new box
+  with the reason `drag`. Until then it's only the draft: render it from
+  `draft()`. Drawing needs a pointer, so offer another way to add a box,
+  like a button that calls `resizeTo()` with a new key.
+- **The change** comes once per drop, with the reason `drag`, or per key,
+  with `step`, and only when a box changed.
+
+```ts
+// A dashboard whose widget boxes are a bindable in the props schema.
+setup(ctx) {
+  const { boxes } = ctx.props;
+  const resize = createResize(ctx, {
+    item: 'widget',
+    handle: 'handle',
+    boxes: () => boxes.get(),
+    onResize: (next, change) => boxes.set(next, change),
+    step: () => 8,
+    min: () => ({ width: 96, height: 64 }),
+    bounds: () => ({ left: 0, top: 0, right: 960, bottom: 640 }),
+  });
+  return { resize };
+},
+// In connectItem(): handles are keyed `${key}:${handle}`.
+// if (part === 'widget') return api.resize.itemProps(key);
+// const [box, handle] = key.split(':');
+// return api.resize.handleProps(box, handle);
+```
 
 ### createArea
 
