@@ -9,7 +9,8 @@
  * focusable/tabbable rules, the live announcer, outside interaction, the
  * dismissable layer stack, hiding everything outside a modal, scroll lock,
  * focus restoration, presence (enter and exit phases), drag, reordering,
- * moving, resizing, spans on tracks, a canvas's pan and zoom,
+ * moving, resizing, spans on tracks, a canvas's pan and zoom and the
+ * connections drawn on it,
  * positioning (one
  * wrapper, by script or by the consumer's CSS anchor positioning), in-view
  * and truncation checks, page-wide settings (`configure`), owner and link lookup, platform
@@ -205,6 +206,15 @@ export type {
   ViewportOptions,
   ViewportPadding,
 } from './canvas';
+export { connectMessage, createConnect } from './connect';
+export type {
+  Connect,
+  ConnectContext,
+  ConnectDraft,
+  ConnectMessage,
+  ConnectOptions,
+  ConnectRole,
+} from './connect';
 export type {
   Reorder,
   ReorderAxis,
