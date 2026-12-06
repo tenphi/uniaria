@@ -472,11 +472,21 @@ binder, measures rows by key with a `ResizeObserver` (ignoring a hidden
 row's 0), and before the scroller has a size renders the first
 `initialItemCount`. `scrollTo(key, { align })` takes `auto`, `start`,
 `center` and `end`; the scroll margin is measured from the `list` part, and
-again when the scroller's children resize, so a sticky header inside the
-scroller is counted and a row scrolled to shows below it, as UI SDK's
-`scrollToIndex` does (the engine's own `scrollMargin` would put it under the
-header); `onEnd()` runs once per row
-count within `endThreshold` rows of the end. Where it differs from UI SDK:
+again when what comes before it inside the scroller resizes (never the list
+itself, whose length it writes: observing that loops the `ResizeObserver`),
+so a sticky header inside the scroller is counted and a row scrolled to
+shows below it, as UI SDK's `scrollToIndex` does (the engine's own
+`scrollMargin` would put it under the header); `onEnd()` runs once per row
+count when the last row in view, without the overscan, is within
+`endThreshold` rows of the end, as UI SDK's does. The engine lets a scroll
+that keeps a row in place land once the binder has written the list's new
+length (`committed()`, TanStack's `_willUpdate`), so a row growing above
+the view at the end of the list doesn't move it; it starts at the
+scroller's offset (TanStack's `initialOffset`), so a restart doesn't scroll
+back to the start; it writes a right-to-left horizontal offset signed, as
+it reads it; it shows the rows shifted while TanStack holds a correction
+during an overscroll bounce or an iOS fling; and rows already rendered when
+measuring turns on are observed from then on. Where it differs from UI SDK:
 rows are keys, not indexes; `overscan` is 10, Listbox's, not 4; the margin
 is measured rather than given in px; and find in page doesn't reach rows
 that aren't rendered (UI SDK's `findable`), nor does a grid or masonry

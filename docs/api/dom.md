@@ -2508,10 +2508,15 @@ Up and Page Down.
   nothing, and only a change of `renderedKeys` reaches your framework.
   Width is yours: `inset-inline-end: 0` or `inline-size: 100%` on rows.
   Gaps belong in the sizes, since absolutely positioned rows ignore margins.
-- **Measured rows** are observed while rendered, and sizes stay with their
-  keys, so sorting or filtering doesn't measure again. When a row above the
-  view changes size, the view keeps its place.
-- **Right to left**, a horizontal list starts at the right.
+- **Measured rows** are observed while rendered, rows rendered before the
+  engine was set included, and sizes stay with their keys, so sorting or
+  filtering doesn't measure again. When a row above the view changes size,
+  the view keeps its place, at the end of the list too. Turned to an exact
+  `itemSize`, the measured sizes are dropped.
+- **The scroll offset stays** when the engine starts again (an instance
+  stopped and started, a virtualizer set while the list is scrolled).
+- **Right to left**, a horizontal list starts at the right, and `scrollTo`
+  scrolls it the right way.
 
 ```ts
 import { createVirtualizer } from '@uniaria/core/dom';

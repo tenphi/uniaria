@@ -46,8 +46,17 @@ export interface VirtualRowRange {
 }
 
 export interface VirtualRows {
-  /** New rows, sizes or overscan: every size is read again. */
+  /**
+   * New rows, sizes or overscan: every size is read again. What it moves
+   * in the view waits for `committed()`.
+   */
   update(options: VirtualRowsOptions): void;
+  /**
+   * The list's length and the rows' places were written after `update()`
+   * or `resize()`: a scroll that keeps the first visible row in place can
+   * land now, where the browser clamped it while the list was shorter.
+   */
+  committed?(): void;
   /** The view's length along the axis: 0 until the scroller has a size. */
   viewSize(): number;
   /**
@@ -55,6 +64,8 @@ export interface VirtualRows {
    * `null` while the view has no size.
    */
   range(): VirtualRowRange | null;
+  /** The first and last row in view, without the overscan. */
+  inView?(): VirtualRowRange | null;
   /** Where a row starts along the axis, from the list's start. */
   start(index: number): number;
   size(index: number): number;
