@@ -671,11 +671,12 @@ export function createTransfer(
     },
   });
 
-  // Stopping mid-move puts the items back, without a word.
+  // Stopping mid-move puts the items back, without a word: the draft ends
+  // first, so the canceled drag's end finds nothing to put back and say.
   ctx.effect(() => () => {
-    drag.cancel();
     stopFollowing();
     endDraft();
+    drag.cancel();
   });
 
   if (options.handle) {

@@ -178,6 +178,42 @@ describe('createAutoScroll', () => {
     ]);
   });
 
+  it('scrolls no further than the end a scroller had as the drag reached it', async () => {
+    // A dragged item translated by the scroll grows the content as it goes.
+    const { box, inner } = scroller('', 'height: 300px');
+    const scroll = make({
+      onScroll: ({ scrolled }) => {
+        inner.style.height = `${300 + scrolled[0]!.y}px`;
+      },
+    });
+    scroll.update(100, 216);
+    await frames(30);
+    expect(box.scrollTop).toBeGreaterThan(90);
+    expect(box.scrollTop).toBeLessThanOrEqual(100);
+    // The next drag starts from the end the scroller has then.
+    scroll.stop();
+    scroll.update(100, 216);
+    await frames(3);
+    expect(box.scrollTop).toBeGreaterThan(100);
+  });
+
+  it('caps the page at the end it had as the drag reached it, too', async () => {
+    const height = window.innerHeight + 300;
+    document.body.setAttribute('style', `height: ${height}px; margin: 0`);
+    const page = document.scrollingElement!;
+    const end = page.scrollHeight - page.clientHeight;
+    expect(end).toBeGreaterThan(200);
+    const scroll = make({
+      onScroll: ({ scrolled }) => {
+        document.body.style.height = `${height + scrolled[0]!.y}px`;
+      },
+    });
+    scroll.update(50, window.innerHeight - 2);
+    await frames(40);
+    expect(window.scrollY).toBeGreaterThan(end - 20);
+    expect(window.scrollY).toBeLessThanOrEqual(end);
+  });
+
   it('looks past the element `ignore` returns', async () => {
     const { box } = scroller();
     const cover = document.createElement('div');

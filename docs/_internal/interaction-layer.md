@@ -262,14 +262,19 @@ starts, since a press doesn't check `defaultPrevented`. With
 `bindDragPreview` follows the pointer in the top layer while the item marks
 where it drops. Where the copy differs from UI SDK's: UniAria elements
 inside it become plain elements, since an upgraded copy would start an
-instance that joins its group or form through an id; and a copy of an
-element in a shadow root goes into that root, so its styles apply. Not
+instance that joins its group or form through an id, while other custom
+elements stay (`isUniHost`), so another library's icon that renders into
+its shadow root shows in the copy; and a copy of an element in a shadow
+root goes into that root, so its styles apply. Not
 built: a key hint on each item (React Aria's
 `aria-describedby`) and React Aria's native drag and drop, which UI Kit's
 ListBox reordering uses; moving between lists is `createTransfer`, below.
 A stop mid-move ends the draft and invalidates its items itself, since
 watchers don't run once the instance has stopped, so a restart (Vue's
-`<KeepAlive>`) shows nothing picked up.
+`<KeepAlive>`) shows nothing picked up. It ends the draft before it
+cancels the drag, so the drag's end finds nothing to put back and
+announces nothing; `createTransfer` and `createTreeReorder` stop the same
+way.
 
 Moving between lists (#111) is UI SDK's `createTransfer`: `createReorder`
 across lists, with a draft of every list, one `onTransfer(lists, change,
@@ -305,9 +310,12 @@ parent)` covers here, at the nearest level a parent takes the row. Where
 it differs from UI SDK as well: the pointer drag scrolls near an edge and
 keeps the row under the pointer (`--drag-x`, `--drag-y`) without a
 preview, as `createReorder` does; Home and End go to the first and last
-place the row fits rather than giving up where it doesn't; and keys,
-presses, handles and text fields are handled as in `createReorder`. Not
-built: expanding a collapsed item a row moves into, and virtualized trees.
+place the row fits rather than giving up where it doesn't; the keys skip
+a place inside a collapsed item (one whose rows are all off screen) as
+they skip a refused one, since the row would leave the screen and focus
+with it, while a pointer may still drop there; and keys, presses, handles
+and text fields are handled as in `createReorder`. Not built: expanding a
+collapsed item a row moves into, and virtualized trees.
 
 Moving in two dimensions (issue #123, reduced scope) is UI SDK's
 `createMove` on `createDrag`: a pointer drags an item, or its `group()`,
@@ -581,7 +589,12 @@ and a cell range repaints to the cell under the pointer. React Aria's
 fixed 20 px band, and pointer drags get none, so UI SDK's behavior stands.
 Where it differs from UI SDK: it goes through the pointer's document and
 that document's window rather than the globals, so a drag inside an iframe
-scrolls there.
+scrolls there; and a scroller goes no further than the end it had when
+the drag began scrolling it (either sign, for an axis that runs right to
+left), since an item translated to follow the pointer (`--drag-y` without
+a preview, `--move-y`) adds the distance scrolled to the scroll area and
+would scroll on past the content. Content added during the drag is
+reached by the next one.
 
 Context menus (#150) are React Aria's `useContextMenu`: `createContextMenu`
 for a part and `createItemContextMenu` for a collection's items. The

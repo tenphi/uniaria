@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { userEvent } from 'vitest/browser';
 
 import type { TreeRow } from '../collections';
 import { createInstance, defineBehavior, prop } from '../runtime';
@@ -18,6 +19,12 @@ afterEach(() => {
 });
 
 const nextTask = () => new Promise((resolve) => setTimeout(resolve));
+const frames = (count: number) =>
+  new Promise<void>((resolve) => {
+    const step = (left: number) =>
+      left ? requestAnimationFrame(() => step(left - 1)) : resolve();
+    step(count);
+  });
 
 /** Rows from `key:level` pairs. */
 const rowsOf = (text: string): TreeRow[] =>
@@ -43,6 +50,8 @@ interface MountOptions {
   readonly collapsed?: readonly string[];
   readonly dir?: 'ltr' | 'rtl';
   readonly hasHandles?: boolean;
+  /** The tree's own style, in place of a plain column. */
+  readonly rootStyle?: string;
 }
 
 /**
@@ -56,6 +65,7 @@ function mount({
   collapsed = [],
   dir = 'ltr',
   hasHandles = false,
+  rootStyle = 'display: flex; flex-direction: column; width: 200px',
 }: MountOptions = {}) {
   let rows = rowsOf(initial);
   const changes: {
@@ -94,10 +104,7 @@ function mount({
   const host = document.createElement('uni-tree');
   const root = document.createElement('div');
   root.dir = dir;
-  root.setAttribute(
-    'style',
-    'display: flex; flex-direction: column; width: 200px',
-  );
+  root.setAttribute('style', rootStyle);
   const items = new Map<string, HTMLElement>();
   for (const row of rows) {
     const item = document.createElement('div');
@@ -359,9 +366,41 @@ describe('createTreeReorder with the keyboard', () => {
     expect(shown()).toBe('b:1 a:1 a1:2 a2:2 c:1 c1:2');
     key(b, 'ArrowDown');
     expect(shown()).toBe(TREE);
-    // Into the collapsed item, as its last child.
+    // Not into the collapsed item, where its rows are out of sight.
     key(b, 'ArrowRight');
-    expect(shown()).toBe('a:1 a1:2 a2:2 b:2 c:1 c1:2');
+    expect(shown()).toBe(TREE);
+  });
+
+  it('skips the inside of a collapsed item, so the keys keep the row', async () => {
+    // a holds a1, hidden while a is collapsed; x is open.
+    const { items, shown, messages, instance } = mount({
+      rows: 'x:1 x1:2 a:1 a1:2 b:1 c:1',
+      collapsed: ['a'],
+    });
+    const b = items.get('b')!;
+    b.focus();
+    await userEvent.keyboard('{Enter}');
+    // In a level would be inside a, out of sight: nothing fits.
+    await userEvent.keyboard('{ArrowRight}');
+    expect(shown()).toBe('x:1 x1:2 a:1 a1:2 b:1 c:1');
+    await nextTask();
+    expect(document.activeElement).toBe(b);
+    await userEvent.keyboard('{Escape}');
+    expect(instance.api.isMoving('b')).toBe(false);
+    expect(messages.map((message) => message.type)).toEqual(['grab', 'cancel']);
+    await nextTask();
+    expect(document.activeElement).toBe(b);
+    // x1 aims for level 2, but below a it goes on at level 1.
+    const x1 = items.get('x1')!;
+    x1.focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard('{ArrowDown}');
+    expect(shown()).toBe('x:1 a:1 a1:2 x1:1 b:1 c:1');
+    await nextTask();
+    expect(document.activeElement).toBe(x1);
+    await userEvent.keyboard('{Enter}');
+    expect(instance.api.isMoving('x1')).toBe(false);
+    expect(messages.at(-1)).toMatchObject({ type: 'drop', level: 1 });
   });
 
   it('puts the row back with Escape and Tab, and keeps other keys while up', async () => {
@@ -475,6 +514,21 @@ describe('createTreeReorder with a pointer', () => {
     expect(changes[0]!.rows).toBe('b:1 a:1 a1:2 a2:2 c:1 c1:2');
   });
 
+  it('stops mid-drag without a word, leaving nothing picked up', () => {
+    const { instance, items, shown, messages, changes } = mount();
+    const b = items.get('b')!;
+    const start = centerOf(b);
+    pointer('pointerdown', start, {}, b);
+    pointer('pointermove', { x: start.x + 30, y: start.y });
+    expect(shown()).toBe('a:1 a1:2 a2:2 b:2 c:1 c1:2');
+    instance.stop();
+    expect(messages.map((message) => message.type)).toEqual(['grab', 'move']);
+    expect(shown()).toBe(TREE);
+    expect(instance.api.isMoving('b')).toBe(false);
+    expect(b.style.getPropertyValue('--drag-x')).toBe('');
+    expect(changes).toEqual([]);
+  });
+
   it('drags touch only from a handle, which gets touch-action', () => {
     const { items, instance } = mount({ hasHandles: true });
     const handle = items.get('b')!.querySelector('span')!;
@@ -496,6 +550,37 @@ describe('createTreeReorder with a pointer', () => {
         pointerType: 'touch',
       },
     );
+  });
+});
+
+describe('createTreeReorder near a scroller edge', () => {
+  it('scrolls no further than the rows go while the row follows the pointer', async () => {
+    const { root, items } = mount({
+      rows: Array.from({ length: 12 }, (_, at) => `r${at + 1}:1`).join(' '),
+      rootStyle:
+        'display: flex; flex-direction: column; width: 200px; height: 150px; overflow: auto; position: relative',
+    });
+    // The consumer's styles keep the dragged row under the pointer.
+    const style = document.createElement('style');
+    style.textContent =
+      '[data-dragging] { translate: var(--drag-x) var(--drag-y); }';
+    document.body.append(style);
+    root.scrollTop = 0;
+    const end = root.scrollHeight - root.clientHeight;
+    // About 210 px; the fonts each engine has move it by a pixel or two.
+    expect(end).toBeGreaterThan(150);
+    const row = items.get('r1')!;
+    const start = centerOf(row);
+    const bottom = root.getBoundingClientRect().bottom - 4;
+    pointer('pointerdown', start, {}, row);
+    pointer('pointermove', { x: start.x, y: start.y + 10 });
+    pointer('pointermove', { x: start.x, y: bottom });
+    await frames(60);
+    // The translated row grows the scroll area as it follows: the end of
+    // the rows still ends the scrolling.
+    expect(root.scrollTop).toBeGreaterThan(end - 20);
+    expect(root.scrollTop).toBeLessThanOrEqual(end);
+    pointer('pointerup', { x: start.x, y: bottom }, {}, row);
   });
 });
 

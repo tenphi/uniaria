@@ -798,9 +798,13 @@ It returns:
   `maxLevel()`, the deepest row under it stays within the limit too, and
   with `accepts()` it goes only into the items that take it.
 - **Collapsed items.** A row moves past a collapsed item together with the
-  rows hidden inside it. Right on the row below a collapsed item puts it
-  in as the last child, hidden too: expand an item a row moves into, or
-  keep it rendered, so the keys still reach it.
+  rows hidden inside it. The keys never move a row into a collapsed item,
+  one whose rows are all left out, since it would leave the screen and
+  take focus with it: Right on the row below one does nothing, and Up and
+  Down go past it at the nearest level outside. An item with no rows under
+  it can't be told from an open one, so show the row the keys move into
+  it: open an item as it gains its first row. A pointer can still drop a
+  row into a collapsed item.
 - **Screen readers** hear each step: "Picked up Notes, level 2 in Work,
   position 1 of 3.", "Notes, level 1, position 2 of 4.", "Dropped Notes at
   level 1, position 2 of 4.".
@@ -1735,6 +1739,12 @@ position on every move, and `stop()`, as the drag ends.
 - **Holding still.** It scrolls every frame while the pointer rests near
   an edge. `scrolledAround(element, scrolled)` sums how far the scrollers
   around an element went, to move a dragged item along with its content.
+- **The end stays put.** A scroller goes no further than the end it had
+  when the drag began scrolling it. A dragged item translated to stay under
+  the pointer adds to the scroll area as the content scrolls, which would
+  otherwise push the end away every frame. Content a scroller gains during
+  a drag, such as more rows loaded at the bottom, is reached by the next
+  drag.
 
 ```ts
 // A drag of your own: scroll near the edges, and find the target again
@@ -1771,7 +1781,8 @@ far as the pointer went from `from`, and `remove()`.
   testing, has no ids, and leaves radio groups and named `<details>`.
   UniAria elements inside it, like a `<uni-checkbox>` in a row, become
   plain elements with the same attributes and children, so no copy joins
-  a group or a form.
+  a group or a form. Other custom elements, like another library's icon,
+  stay as they are and render in the copy as they do in the page.
 - **Shadow roots.** A copy of an element in a shadow root goes into that
   root, so its styles still apply.
 

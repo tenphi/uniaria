@@ -41,7 +41,9 @@
  *   it out of an item that holds nothing, like a file (Cube UI Kit's tree
  *   table drops only on rows that take them).
  * - **Only rows on screen take part.** Rows inside a collapsed item have no
- *   element, so the block moves past them with their parent.
+ *   element, so the block moves past them with their parent. The keys never
+ *   move it into a collapsed item (one whose rows are all off screen), where
+ *   it would leave the screen and take focus with it; a pointer can.
  * - **Announcements.** Each step says the level, the parent and the place
  *   among siblings (`treeReorderMessage`, English, or `message()`).
  */
@@ -438,9 +440,34 @@ export function createTreeReorder(
   };
 
   /**
+   * Whether `parent` hides the rows under it, as a collapsed item does:
+   * it has rows of its own other than the block, and none is on screen.
+   */
+  const hidesChildren = (
+    rows: readonly TreeRow[],
+    parent: string | null,
+    block: ReadonlySet<string>,
+  ) => {
+    if (parent === null) return false;
+    const at = indexOfKey(rows, parent);
+    const level = rows[at]!.level;
+    let hasChildren = false;
+    for (let index = at + 1; index < rows.length; index++) {
+      const row = rows[index]!;
+      if (row.level <= level) break;
+      if (row.level !== level + 1 || block.has(row.key)) continue;
+      if (isShown(row)) return false;
+      hasChildren = true;
+    }
+    return hasChildren;
+  };
+
+  /**
    * The rows with the block at `key` moved between `above` and `below`, at
    * the level nearest `level` that fits there and whose parent `accepts()`
-   * it, the shallower first on a tie; `undefined` when none does.
+   * it, the shallower first on a tie; `undefined` when none does. With
+   * `shouldShow`, a parent that hides its rows refuses it too: a row the
+   * keys move in there would leave the screen, and focus with it.
    */
   const fit = (
     rows: readonly TreeRow[],
@@ -449,6 +476,7 @@ export function createTreeReorder(
     above: TreeRow | undefined,
     below: TreeRow | undefined,
     level: number,
+    shouldShow = false,
   ) => {
     const { min, max } = treeLevelRange(
       above,
@@ -458,7 +486,9 @@ export function createTreeReorder(
     if (min > max) return undefined;
     const target = Math.max(min, Math.min(max, level));
     const before = below?.key ?? null;
-    if (!options.accepts) return moveTreeRows(rows, key, before, target);
+    if (!options.accepts && !shouldShow) {
+      return moveTreeRows(rows, key, before, target);
+    }
     const levels = [target];
     for (let distance = 1; distance <= max - min; distance++) {
       if (target - distance >= min) levels.push(target - distance);
@@ -467,7 +497,9 @@ export function createTreeReorder(
     for (const each of levels) {
       const next = moveTreeRows(rows, key, before, each);
       const { parent } = treeRowPlace(next, indexOfKey(next, key));
-      if (options.accepts(key, parent)) return next;
+      if (options.accepts && !options.accepts(key, parent)) continue;
+      if (shouldShow && hidesChildren(next, parent, block)) continue;
+      return next;
     }
     return undefined;
   };
@@ -484,6 +516,7 @@ export function createTreeReorder(
       others[to - 1],
       others[to],
       level,
+      !current.isPointer,
     );
     if (!rows || rows === current.rows) return false;
     draft.set({ ...current, rows, hasMoved: true });
@@ -707,11 +740,12 @@ export function createTreeReorder(
     },
   });
 
-  // Stopping mid-move puts the rows back, without a word.
+  // Stopping mid-move puts the rows back, without a word: the draft ends
+  // first, so the canceled drag's end finds nothing to put back and say.
   ctx.effect(() => () => {
-    drag.cancel();
     stopFollowing();
     endDraft();
+    drag.cancel();
   });
 
   if (options.handle) {

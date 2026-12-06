@@ -528,6 +528,31 @@ describe('createReorder near a scroller edge', () => {
     expect(changes[0]!.keys.indexOf('a')).toBe(order.indexOf('a'));
   });
 
+  it('scrolls no further than the items go while the item follows the pointer', async () => {
+    const { root, items } = mount({ keys, rootStyle });
+    // The consumer's styles keep the dragged item under the pointer.
+    const style = document.createElement('style');
+    style.textContent =
+      '[data-dragging] { translate: var(--drag-x) var(--drag-y); }';
+    document.body.append(style);
+    root.scrollTop = 0;
+    // About 280 px; the fonts each engine has move it by a pixel or two.
+    const end = root.scrollHeight - root.clientHeight;
+    expect(end).toBeGreaterThan(200);
+    const a = items.get('a')!;
+    const start = centerOf(a);
+    const bottom = root.getBoundingClientRect().bottom - 4;
+    pointer('pointerdown', start, {}, a);
+    pointer('pointermove', { x: start.x, y: start.y + 10 });
+    pointer('pointermove', { x: start.x, y: bottom });
+    await frames(60);
+    // The translated item grows the scroll area as it follows: the end of
+    // the items still ends the scrolling.
+    expect(root.scrollTop).toBeGreaterThan(end - 20);
+    expect(root.scrollTop).toBeLessThanOrEqual(end);
+    pointer('pointerup', { x: start.x, y: bottom }, {}, a);
+  });
+
   it('scrolls nothing with autoScroll: false', async () => {
     const { root, items } = mount({
       keys,
@@ -654,6 +679,20 @@ describe('createReorder with a pointer', () => {
     });
     expect(a.style.getPropertyValue('--drag-y')).toBe('');
     expect(a.hasAttribute('data-dragging')).toBe(false);
+  });
+
+  it('stops mid-drag without a word, leaving nothing picked up', () => {
+    const { instance, items, messages, changes } = mount();
+    const a = items.get('a')!;
+    const start = centerOf(a);
+    pointer('pointerdown', start, {}, a);
+    pointer('pointermove', { x: start.x, y: start.y + 50 });
+    expect(instance.getState().order).toEqual(['b', 'a', 'c', 'd']);
+    instance.stop();
+    expect(messages.map((message) => message.type)).toEqual(['grab', 'move']);
+    expect(instance.getState().order).toEqual(['a', 'b', 'c', 'd']);
+    expect(a.style.getPropertyValue('--drag-y')).toBe('');
+    expect(changes).toEqual([]);
   });
 
   it('lets go with Escape', () => {
