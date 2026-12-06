@@ -30,20 +30,32 @@ export const tabsStyles = {
   alignItems: 'start',
   gap: '1x 2x',
 
+  // Every part carries the tabs' state attributes, so the parts read
+  // their own: a root's orientation would also reach the parts of tabs
+  // nested in one of its panels.
   Label: {
     // eslint-disable-next-line tasty/no-style-spread -- the shared field text
     ...fieldLabelStyles,
-    gridColumn: { '': false, 'orientation=vertical': '1' },
+    gridColumn: { '': false, '@own(orientation=vertical)': '1' },
   },
   List: {
     display: 'flex',
-    flow: { '': 'row', 'orientation=vertical': 'column' },
-    gridColumn: { '': false, 'orientation=vertical': '1' },
-    gap: { '': '1x', 'orientation=vertical': '.5x' },
-    padding: { '': '0 1x', 'orientation=vertical': '.5x' },
-    blockBorder: { '': '1bw #uni-border end', 'orientation=vertical': false },
-    inlineBorder: { '': false, 'orientation=vertical': '1bw #uni-border end' },
-    overflow: { '': 'auto hidden', 'orientation=vertical': 'hidden auto' },
+    flow: { '': 'row', '@own(orientation=vertical)': 'column' },
+    gridColumn: { '': false, '@own(orientation=vertical)': '1' },
+    gap: { '': '1x', '@own(orientation=vertical)': '.5x' },
+    padding: { '': '0 1x', '@own(orientation=vertical)': '.5x' },
+    blockBorder: {
+      '': '1bw #uni-border end',
+      '@own(orientation=vertical)': false,
+    },
+    inlineBorder: {
+      '': false,
+      '@own(orientation=vertical)': '1bw #uni-border end',
+    },
+    overflow: {
+      '': 'auto hidden',
+      '@own(orientation=vertical)': 'hidden auto',
+    },
   },
   Tab: {
     position: 'relative',
@@ -53,7 +65,7 @@ export const tabsStyles = {
     boxSizing: 'border-box',
     // eslint-disable-next-line tasty/consistent-token-usage -- WCAG 2.5.8 counts CSS pixels, whatever the root font size
     blockSize: 'min max(24px, $uni-control-height)',
-    margin: { '': '.5x 0', 'orientation=vertical': 0 },
+    margin: { '': '.5x 0', '@own(orientation=vertical)': 0 },
     padding: '(($uni-control-height - $uni-line-height) / 2) 1.5x',
     border: '0 #clear',
     radius: '1r',
@@ -89,22 +101,48 @@ export const tabsStyles = {
     },
 
     '$uni-tab-indicator': { '': 'none', '@own(selected)': '""' },
+    // The line's place and edge, from the tab's own orientation, since a
+    // pseudo-element has no state of its own.
+    '$uni-tab-line-inline-inset': {
+      '': '0',
+      '@own(orientation=vertical)': 'auto (-.5x)',
+    },
+    '$uni-tab-line-block-inset': {
+      '': 'auto (-.5x)',
+      '@own(orientation=vertical)': '0',
+    },
+    '$uni-tab-line-block-size': {
+      '': '0',
+      '@own(orientation=vertical)': 'auto',
+    },
+    '$uni-tab-line-inline-size': {
+      '': 'auto',
+      '@own(orientation=vertical)': '0',
+    },
+    '$uni-tab-line-block-width': {
+      '': '1ow',
+      '@own(orientation=vertical)': '0',
+    },
+    '$uni-tab-line-inline-width': {
+      '': '0',
+      '@own(orientation=vertical)': '1ow',
+    },
 
     // The line along the list's border: under the tab, through its margin,
     // or at its inline end, through the list's padding.
     '&::after': {
       content: '$uni-tab-indicator',
       position: 'absolute',
-      inlineInset: { '': '0', 'orientation=vertical': '-.5x end' },
-      blockInset: { '': '-.5x end', 'orientation=vertical': '0' },
-      blockSize: { '': '0', 'orientation=vertical': false },
-      inlineSize: { '': false, 'orientation=vertical': '0' },
-      blockBorder: { '': '1ow #current end', 'orientation=vertical': false },
-      inlineBorder: { '': false, 'orientation=vertical': '1ow #current end' },
+      inlineInset: '$uni-tab-line-inline-inset',
+      blockInset: '$uni-tab-line-block-inset',
+      blockSize: '$uni-tab-line-block-size',
+      inlineSize: '$uni-tab-line-inline-size',
+      blockBorder: '$uni-tab-line-block-width #current end',
+      inlineBorder: '$uni-tab-line-inline-width #current end',
       pointerEvents: 'none',
     },
   },
   Panel: {
-    gridColumn: { '': false, 'orientation=vertical': '2' },
+    gridColumn: { '': false, '@own(orientation=vertical)': '2' },
   },
 } satisfies Styles;
