@@ -6,7 +6,7 @@ import { chevronStyles } from '../shared/marks';
 import { popupStyles } from '../shared/popup';
 
 /**
- * Combobox: TextField's look (`../shared/input.ts`) with the anchor as
+ * Combobox: TextField's look (`../shared/input.ts`) with the wrapper as
  * the box around the input and the button, which is NumberField's quiet
  * button in the box, drawing a chevron; and the picker's popup
  * (`../shared/popup.ts`). The box keeps its ring while the keys move the
@@ -16,7 +16,7 @@ export const comboboxStyles = {
   // eslint-disable-next-line tasty/no-style-spread -- the shared field column, the same as Field's
   ...fieldStackStyles,
 
-  Anchor: {
+  Wrapper: {
     // eslint-disable-next-line tasty/no-style-spread -- TextField's wrapper
     ...wrappedInputStyles.Wrapper,
   },

@@ -418,16 +418,17 @@ the highlight again.
 
 ## Anatomy
 
-| Part          | Element                    | Notes                                                                                                      |
-| ------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `root`        | any, usually `div`         | Around every other part. Focus within it is what `focuschange` reports.                                    |
-| `label`       | `label` by default         | Names the input and the list. UniAria writes its `for`, so a click focuses the input.                      |
-| `input`       | `input`                    | The text. `type` is yours (`text` or `search`); UniAria writes the `value` property.                       |
-| `scroller`    | any, usually `div`         | Only when virtualized: the box that scrolls, around the list.                                              |
-| `list`        | any, usually `div` or `ul` | Always shown. Holds the options and groups. It's no tab stop, though it scrolls: focus stays in the input. |
-| `empty`       | any, outside the list      | Optional. Shown while no option matches, and describes the list then.                                      |
-| `description` | any                        | Optional. Describes the input.                                                                             |
-| `error`       | any                        | Optional. Shown and announced while `isInvalid`.                                                           |
+| Part          | Element                    | Notes                                                                                                                                        |
+| ------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `root`        | any, usually `div`         | Around every other part. Focus within it is what `focuschange` reports.                                                                      |
+| `label`       | `label` by default         | Names the input and the list. UniAria writes its `for`, so a click focuses the input.                                                        |
+| `wrapper`     | any, usually `div`         | Optional. A box around the input, for extras beside it such as an icon or a clear button. A press on it outside a control focuses the input. |
+| `input`       | `input`                    | The text. `type` is yours (`text` or `search`); UniAria writes the `value` property.                                                         |
+| `scroller`    | any, usually `div`         | Only when virtualized: the box that scrolls, around the list.                                                                                |
+| `list`        | any, usually `div` or `ul` | Always shown. Holds the options and groups. It's no tab stop, though it scrolls: focus stays in the input.                                   |
+| `empty`       | any, outside the list      | Optional. Shown while no option matches, and describes the list then.                                                                        |
+| `description` | any                        | Optional. Describes the input.                                                                                                               |
+| `error`       | any                        | Optional. Shown and announced while `isInvalid`.                                                                                             |
 
 A part keeps an `id` you give it, and everything that refers to the part
 follows it; UniAria writes an `id` only on a part that has none (see
@@ -559,7 +560,8 @@ The optional [`@uniaria/styles`](../guide/default-styles.md) package styles
 every part, as in the demo above, whose CSS tab holds only the page's layout and
 the list's height. The input is the field's box, as [Field](./field.mdx) draws
 a native input, and keeps its ring while the keys move the highlight, since
-focus stays in it. The list under it and the options are
+focus stays in it. The `wrapper` gets no look of its own, so the box stays on
+the input and extras sit beside it. The list under it and the options are
 [Listbox](./listbox.mdx#default-styles)'s: an option's text takes one line and
 ends in an ellipsis, so pair the list with an
 [option tooltip](#option-tooltips), and its extras sit before the check. When

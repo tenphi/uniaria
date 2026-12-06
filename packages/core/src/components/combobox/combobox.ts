@@ -69,7 +69,7 @@ export const combobox = defineBehavior({
   parts: [
     'root',
     'label',
-    'anchor',
+    'wrapper',
     'input',
     'button',
     'popover',
@@ -211,6 +211,9 @@ export const combobox = defineBehavior({
         parts: {
           trigger: 'input',
           root: 'popover',
+          // The box around the input and the button places the popup, as
+          // in UI Kit; it is the wrapper, as in TextField (#192).
+          anchor: 'wrapper',
           // Combobox has a description of its own; the rest it lacks.
           title: null,
           description: null,
@@ -588,7 +591,15 @@ export const combobox = defineBehavior({
     return {
       root: withState(parts.root),
       label: withState(parts.label),
-      anchor: withState(layerParts.anchor),
+      // Popover's anchor and Autocomplete's wrapper, whose press focuses
+      // the input.
+      wrapper: withState({
+        ...layerParts.anchor,
+        on: mergeHandlers(
+          (layerParts.anchor as DomPartProps).on ?? {},
+          (parts.wrapper as DomPartProps).on ?? {},
+        ),
+      }),
       input: {
         ...input,
         attrs: {
