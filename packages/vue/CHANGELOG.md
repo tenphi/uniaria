@@ -1,5 +1,18 @@
 # @uniaria/vue
 
+## 0.12.0
+
+### Minor Changes
+
+- [#206](https://github.com/tenphi/uniaria/pull/206) [`8796df8`](https://github.com/tenphi/uniaria/commit/8796df898ddba19b033dbd7d01d523052244abb6) Thanks [@tenphi](https://github.com/tenphi)! - Load options from a server ([#126](https://github.com/tenphi/uniaria/issues/126)). Autocomplete and Combobox take `isLoading` and `loadingDelay` (`loading` and `loading-delay` on the elements): the list is `aria-busy` while loading, `data-loading` appears once a load has lasted `loadingDelay` (1 s), the option count is announced once the load ends, and a Combobox keeps its list open while the matches load. `createAsyncOptions` (`@uniaria/core/async-options`) and `useAsyncOptions` (`@uniaria/react/async-options`, `@uniaria/vue/async-options`) load options for the typed text once typing pauses, latest first, with pages.
+
+- [#209](https://github.com/tenphi/uniaria/pull/209) [`079087c`](https://github.com/tenphi/uniaria/commit/079087c5c62bf98d95223138d0281e07d9befd03) Thanks [@tenphi](https://github.com/tenphi)! - New component: Slider (`@uniaria/core/slider`, `useSlider` in `@uniaria/react/slider` and `@uniaria/vue/slider`, `<uni-slider>` in `@uniaria/elements/slider`, and default styles in `@uniaria/styles/slider`). It picks a number, or a range with a pair, by dragging thumbs along a track. Each thumb holds a native range input that takes focus and the keys, submits the value and lets a phone's screen reader adjust it. UniAria writes `--slider-position` on each thumb and `--slider-start` and `--slider-end` on the root, so a drag renders nothing. `valueChange` reports every change with its reason (`drag`, `press`, `step`, `input`, `reset`, `action`), and `valueCommit` reports once the change is done. It also has read-only, a gap between a range's thumbs, Escape to undo a drag, and an agent bridge `slider` with `setValue`.
+
+### Patch Changes
+
+- Updated dependencies [[`8796df8`](https://github.com/tenphi/uniaria/commit/8796df898ddba19b033dbd7d01d523052244abb6), [`ff53c79`](https://github.com/tenphi/uniaria/commit/ff53c791b1762ec23d3fc65d2a1edd52acb8fbea), [`079087c`](https://github.com/tenphi/uniaria/commit/079087c5c62bf98d95223138d0281e07d9befd03), [`3225147`](https://github.com/tenphi/uniaria/commit/322514792f50d34ec0934cae8e5e4e746b7cbd7a)]:
+  - @uniaria/core@0.12.0
+
 ## 0.11.0
 
 ### Patch Changes
