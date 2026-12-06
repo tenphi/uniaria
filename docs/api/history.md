@@ -72,7 +72,8 @@ Display name to Acme Inc".
   `set<Key>` action (`setValue`, `setChecked`), as an agent's step: your
   `allow` is asked, and a controlled component's change callback can still
   refuse it, which counts as not put back. Putting values back records no
-  new entry.
+  new entry. The value goes back exactly: `"Acme"` after `"ACME"`, an empty
+  number field after a number.
 - **A newer change wins.** A change someone makes while a value waits on
   `allow` stays, and that value isn't put back.
 - **The future goes.** A change made after stepping back drops the entries

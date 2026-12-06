@@ -21,7 +21,7 @@
 
 import type { Agent, ObservedChange } from '../agent';
 import { guardedActs } from '../agent/guard';
-import { pageInstances } from '../dom/registry';
+import { elementsOf } from '../agent/observe';
 
 /** One change in the history. */
 export interface HistoryEntry {
@@ -188,14 +188,9 @@ export function createHistory(
     if (within === undefined) return true;
     const root = typeof within === 'function' ? within() : within;
     if (!root) return false;
-    for (const instance of pageInstances()) {
-      if (instance.id !== change.id) continue;
-      return (instance.definition.parts as readonly string[]).some((part) => {
-        const element = instance.element(part as never) as Node | null;
-        return !!element && root.contains(element);
-      });
-    }
-    return false;
+    // By ref, which names one component; two React roots or Vue apps can
+    // give two components one id.
+    return elementsOf(change.ref).some((element) => root.contains(element));
   };
 
   const heard = (observed: ObservedChange) => {

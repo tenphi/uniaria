@@ -34,6 +34,7 @@ import type {
 import { linkTarget, partMarker } from './define';
 import type { ChangeOptions } from './change';
 import { createChangeDetails } from './change';
+import type { ObservedChange } from './observe';
 import { reportChange } from './observe';
 import type { BindableSpec, EventsSchema, PropsSchema } from './schema';
 import { callbackName, stateName } from './schema';
@@ -451,6 +452,21 @@ export function createInstance<D extends AnyDefinition>(
   };
 
   /**
+   * A change report reading the state with one of the component's own
+   * bindables held at another value (`ObservedChange.readWith`).
+   */
+  let reading: { key: string; value: unknown } | null = null;
+  const readWith = <T>(key: string, value: unknown, read: () => T): T => {
+    const was = reading;
+    reading = { key, value };
+    try {
+      return read();
+    } finally {
+      reading = was;
+    }
+  };
+
+  /**
    * Runs one definition's `setup()` against this instance: the component
    * itself, or one it composes with `ctx.use()`. `readProps` returns its
    * props, `partOf` names this instance's part for each of its parts, or
@@ -464,6 +480,16 @@ export function createInstance<D extends AnyDefinition>(
     links: Set<LinkKey>,
   ): { api: unknown; view: ViewContext<string, PropsSchema, unknown> } => {
     const readers: Record<string, (() => unknown) | Bindable<unknown>> = {};
+    /** What a change report reads its state with (`readWith`). */
+    const reportOf = (
+      key: string,
+      change: Omit<ObservedChange, 'instance' | 'key' | 'readWith'>,
+    ): ObservedChange => ({
+      instance,
+      key,
+      ...change,
+      readWith: (value, read) => readWith(key, value, read),
+    });
     for (const info of scoped.schema.props) {
       const { key, defaultValue } = info;
       if (info.kind === 'prop') {
@@ -484,6 +510,7 @@ export function createInstance<D extends AnyDefinition>(
       const isControlled = () =>
         bound() !== null || readProps()[key] !== undefined;
       const get = () => {
+        if (reading?.key === key && scoped === definition) return reading.value;
         const target = bound();
         if (target) return target.get();
         if (readProps()[key] !== undefined) return readProps()[key];
@@ -524,7 +551,7 @@ export function createInstance<D extends AnyDefinition>(
               changed();
             }
             if (scoped === definition && !details.isCanceled) {
-              reportChange({ instance, key, value, previous, details });
+              reportChange(reportOf(key, { value, previous, details }));
             }
             return Object.is(get(), value);
           });
@@ -574,7 +601,7 @@ export function createInstance<D extends AnyDefinition>(
                 return get();
               }
               if (scoped === definition) {
-                reportChange({ instance, key, value: next, previous, details });
+                reportChange(reportOf(key, { value: next, previous, details }));
               }
             }
             return next;
@@ -638,14 +665,14 @@ export function createInstance<D extends AnyDefinition>(
         const reader = committed && readers[committed];
         if (reader && typeof reader === 'object') {
           const value = reader.get();
-          reportChange({
-            instance,
-            key: committed,
-            value,
-            previous: value,
-            details,
-            isCommit: true,
-          });
+          reportChange(
+            reportOf(committed, {
+              value,
+              previous: value,
+              details,
+              isCommit: true,
+            }),
+          );
         }
       },
       element: (part) => {
@@ -860,6 +887,8 @@ export function createInstance<D extends AnyDefinition>(
     getSnapshot: store.getSnapshot,
     subscribe: store.subscribe,
     getState() {
+      // A change report reading its state as of before or after: no cache.
+      if (reading) return definition.expose(view);
       if (
         exposed?.changes !== changes ||
         exposed.propsVersion !== propsVersion

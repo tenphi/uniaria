@@ -31,6 +31,13 @@ export interface ObservedChange {
    * that reads only changes finds nothing changed.
    */
   readonly isCommit?: boolean;
+  /**
+   * Runs `read` with the bindable reading `value` instead of its own, and
+   * the instance's `getState()` computed afresh from it: what the public
+   * state was before the change (`readWith(previous, …)`) or after it,
+   * which a controlled bindable's props don't hold yet.
+   */
+  readonly readWith: <T>(value: unknown, read: () => T) => T;
 }
 
 type Observer = (change: ObservedChange) => void;

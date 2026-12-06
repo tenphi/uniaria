@@ -8,8 +8,10 @@ import { pointer, releaseInput } from '@uniaria/testing/browser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
+import './number-field';
 import './select';
 import './slider';
+import './splitter';
 import './switch';
 import './text-field';
 
@@ -304,6 +306,87 @@ describe('createHistory', () => {
     expect(input('Price').value).toBe('50');
   });
 
+  it('undoes a change only in letter case or spaces', async () => {
+    render(NAME);
+    const { history } = record();
+    const field = input('Display name');
+    field.value = 'ACME ';
+    field.dispatchEvent(
+      new InputEvent('input', { bubbles: true, inputType: 'insertText' }),
+    );
+    expect(history.entries()).toMatchObject([
+      { previous: 'Acme', value: 'ACME ' },
+    ]);
+    expect(await history.seek(0)).toEqual([]);
+    expect(field.value).toBe('Acme');
+    expect(await history.seek(1)).toEqual([]);
+    expect(field.value).toBe('ACME ');
+  });
+
+  it('undoes an agent’s change to a slider with no default value', async () => {
+    render(`
+      <uni-slider>
+        <div data-uni="slider">
+          <span data-element="Label">Volume</span>
+          <div data-element="Track">
+            <div data-element="Thumb"><input data-element="Input" type="range" /></div>
+          </div>
+        </div>
+      </uni-slider>`);
+    const { agent, history } = record();
+    await agent.act({
+      steps: [{ ref: 'Volume', action: 'setValue', args: [40] }],
+    });
+    expect(history.entries()).toMatchObject([{ previous: 0, value: 40 }]);
+    expect(await history.seek(0)).toEqual([]);
+    expect(agent.snapshot()[0]).toMatchObject({ value: 0 });
+  });
+
+  it('undoes a splitter’s collapse', async () => {
+    render(`
+      <uni-splitter>
+        <div data-uni="splitter" style="width: 402px; height: 100px">
+          <nav data-element="Panel" data-key="files" data-default-size="100px"
+            data-min-size="40px" data-collapsible>Files</nav>
+          <div data-element="Handle" data-key="files" aria-label="Files"
+            style="flex: none; width: 2px"></div>
+          <main data-element="Panel" data-key="editor">Editor</main>
+        </div>
+      </uni-splitter>`);
+    const { agent, history } = record({ keys: ['layout'] });
+    const [splitter] = agent.snapshot();
+    const before = splitter!.layout;
+    await agent.act({
+      steps: [{ ref: splitter!.ref, action: 'collapse', args: ['files'] }],
+    });
+    expect(history.entries()).toMatchObject([
+      { key: 'layout', previous: before, value: { files: 0, editor: 100 } },
+    ]);
+    expect(await history.seek(0)).toEqual([]);
+    expect(agent.snapshot()[0]).toMatchObject({
+      layout: before,
+      collapsed: [],
+    });
+  });
+
+  it('undoes an agent’s number in an empty field back to empty', async () => {
+    render(`
+      <uni-number-field>
+        <div data-uni="number-field">
+          <label data-element="Label">Seats</label>
+          <input data-element="Input" />
+        </div>
+      </uni-number-field>`);
+    const { agent, history } = record();
+    await agent.act({
+      steps: [{ ref: 'Seats', action: 'setValue', args: [5] }],
+    });
+    expect(input('Seats').value).toBe('5');
+    expect(history.entries()).toMatchObject([{ previous: null, value: 5 }]);
+    expect(await history.seek(0)).toEqual([]);
+    expect(input('Seats').value).toBe('');
+  });
+
   it('works with a spread agent, and refuses an object that isn’t one', () => {
     const agent = createAgent();
     const history = createHistory({ ...agent });
@@ -315,6 +398,17 @@ describe('createHistory', () => {
 });
 
 describe('stageChanges', () => {
+  it('stages a value only its letter case tells apart', async () => {
+    render(NAME);
+    const agent = createAgent();
+    const staged = await stageChanges(agent, [
+      { ref: 'Display name', value: 'ACME' },
+    ]);
+    expect(input('Display name').value).toBe('ACME');
+    expect(await staged.revert()).toEqual([]);
+    expect(input('Display name').value).toBe('Acme');
+  });
+
   it('puts values on the controls, and takes them back', async () => {
     render(NAME + REGION + ALERTS);
     const agent = createAgent();
