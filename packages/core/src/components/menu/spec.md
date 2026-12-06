@@ -523,7 +523,9 @@ handling; reopening during the closing phase keeps focus in the menu.
 13. **The popup's role.** `role="presentation"` on the popover root, with
     `role="menu"` on the list inside, so header and footer fit and Chromium
     exposes no unnamed group. Select and Combobox have the same unnamed
-    group today; the same fix goes to them in a separate change.
-    **Recommended: as written.**
+    group today, and their conformance scenarios assert a popover "with no
+    role", so moving them to `presentation` changes conformance too: a
+    separate change, once you agree. **Recommended: as written, and the
+    same for Select and Combobox.**
 14. **Out of scope:** a menubar, a command palette, a small-screen tray,
     pending actions and unavailable items (Not part of Menu). **Agree?**
