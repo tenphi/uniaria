@@ -50,6 +50,7 @@ export default defineConfig({
     'form/index': 'src/components/form/index.ts',
     'tabs/index': 'src/components/tabs/index.ts',
     'slider/index': 'src/components/slider/index.ts',
+    'splitter/index': 'src/components/splitter/index.ts',
     'virtual/index': 'src/virtual/index.ts',
     'agent/index': 'src/agent/index.ts',
     'history/index': 'src/history/index.ts',

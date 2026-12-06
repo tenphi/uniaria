@@ -1,0 +1,1006 @@
+/**
+ * Splitter (spec, `./spec.md`): panels side by side, or stacked, with a
+ * handle between each pair that resizes them, the APG's window splitter.
+ * UI SDK's `resizable` is the model; Cube UI Kit's `LayoutPanel` adds sizes
+ * in pixels that stay when the window resizes and a reset to the default
+ * size.
+ *
+ * - **Layout.** `layout` is a bindable record by key, in percent of the
+ *   space the panels share; what the panels show is that record fitted to
+ *   their bounds (`./layout.ts`), so a layout from props that isn't kept
+ *   is shown as it would be, and not reported. Without one, panels start
+ *   at their `defaultSize`.
+ * - **Space.** The root and the handles are measured (a `ResizeObserver`),
+ *   so sizes in `px` and `rem` turn into percent. Until the first measure a
+ *   layout with them isn't known: handles take no keys and carry no values,
+ *   and panels lay out from their `defaultSize`, a pixel one as their flex
+ *   basis, so server HTML shows them at their sizes. When the space
+ *   changes, a panel with `shouldKeepSizeOnResize` keeps its pixels
+ *   (Resolved questions 2) and a pixel bound can move the layout, reported
+ *   with `resize` and never committed.
+ * - **Handles.** A pointer drag goes through `createDrag`, from the layout
+ *   the drag started with plus the pointer's offset, so the handle follows
+ *   the pointer from where it was pressed and waits at a bound for it to
+ *   come back; a collapsible panel snaps at half the way below its minimum.
+ *   Keys are the definition's own: a held key's repeats report each move
+ *   and commit once, on release or when focus leaves, and one step past a
+ *   collapsible panel's minimum collapses it. Enter and a double-click
+ *   collapse or expand (Resolved questions 3).
+ * - **Styles.** The layout is written inline through the part props, minus
+ *   each property the consumer set inline (`./inline-styles.ts`), so a drag
+ *   renders nothing in React or Vue.
+ * - **Collapsed to 0** a panel is `inert`, and focus inside it moves to the
+ *   handle beside it first.
+ */
+
+import {
+  changeOf,
+  createDrag,
+  createFocusWithin,
+  isComposing,
+  isDevelopment,
+  isRtl,
+  mergeHandlers,
+  modalityTrackerFor,
+  partEffect,
+  partElement,
+  warn,
+} from '../../dom';
+import type { DomHandlers, DomPartProps, DragDetail } from '../../dom';
+import type { AgentItem, ChangeOptions, PartProps } from '../../runtime';
+import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
+import { createInlineStyles } from './inline-styles';
+import {
+  boundsOf,
+  carryLayout,
+  endDelta,
+  handleBounds,
+  homeDelta,
+  initialLayout,
+  isAbsolute,
+  isCollapsed,
+  isSameLayout,
+  keepPixels,
+  fitLayout,
+  resizeAt,
+  resizePanel,
+  toggleTarget,
+} from './layout';
+import type { PanelBounds, SplitterSize } from './layout';
+
+export type { SplitterSize } from './layout';
+
+/** A panel, in order (spec, Props). */
+export interface SplitterPanel {
+  readonly key: string;
+  /** Without one, panels share what's left evenly. */
+  readonly defaultSize?: SplitterSize;
+  /** 0. */
+  readonly minSize?: SplitterSize;
+  /** 100. */
+  readonly maxSize?: SplitterSize;
+  readonly isCollapsible?: boolean;
+  /** 0. */
+  readonly collapsedSize?: SplitterSize;
+  /** It keeps its pixels when the space changes (Resolved questions 2). */
+  readonly shouldKeepSizeOnResize?: boolean;
+}
+
+/** Each panel's size in percent, by key, adding up to 100. */
+export type SplitterLayout = Readonly<Record<string, number>>;
+
+type Orientation = 'horizontal' | 'vertical';
+
+const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
+
+const NO_KEYS: readonly string[] = [];
+
+/** How a pointer collapses: past half the way below the minimum. */
+const POINTER_THRESHOLD = 0.5;
+/** How keys collapse: one step past the minimum. */
+const KEY_THRESHOLD = 1;
+
+/** A size as a flex basis before the space is known: `240px`, `16rem`. */
+const basisOf = (size: SplitterSize | undefined): string | undefined =>
+  isAbsolute(size) ? String(size).trim() : undefined;
+
+const px = (value: string): number => parseFloat(value) || 0;
+
+/** A panel as the consumer or the markup gave it: anything with a key. */
+function isPanel(value: unknown): value is SplitterPanel {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'key' in value &&
+    (typeof value.key === 'string' || typeof value.key === 'number')
+  );
+}
+
+/** A pointer drag or a held key in progress. */
+interface Session {
+  /** The handle's key. */
+  readonly key: string;
+  readonly index: number;
+  /** The layout it started from. */
+  readonly start: readonly number[];
+  /** The last layout it asked for. */
+  last: readonly number[];
+  /** Pointer drags: the axis runs right to left. */
+  readonly isReversed: boolean;
+}
+
+export const splitter = defineBehavior({
+  name: 'splitter',
+  parts: ['root'],
+  itemParts: ['panel', 'handle'],
+  props: {
+    // Without the property, the element reads its panels from their parts
+    // (Panels from markup).
+    panels: prop<readonly SplitterPanel[]>([], {
+      attribute: false,
+      adopt: {
+        items: {
+          item: 'panel',
+          hasText: false,
+          fields: {
+            'data-default-size': { field: 'defaultSize', type: 'text' },
+            'data-min-size': { field: 'minSize', type: 'text' },
+            'data-max-size': { field: 'maxSize', type: 'text' },
+            'data-collapsed-size': { field: 'collapsedSize', type: 'text' },
+            'data-collapsible': { field: 'isCollapsible', type: 'boolean' },
+            'data-keep-size': {
+              field: 'shouldKeepSizeOnResize',
+              type: 'boolean',
+            },
+          },
+        },
+      },
+    }),
+    layout: bindable<SplitterLayout | undefined>(undefined, { type: 'json' }),
+    orientation: prop<Orientation>('horizontal'),
+    step: prop(1),
+    pageStep: prop(10),
+    isDisabled: prop(false),
+  },
+  events: {
+    layoutCommit: event<SplitterLayout>({ hasDetails: true }),
+  },
+  actions: ['collapse', 'expand'],
+  setup(ctx) {
+    const { props } = ctx;
+
+    /** The pixels the panels share; 0 until measured. */
+    const space = ctx.state(0);
+    const remSize = ctx.state(16);
+    /** The handle a pointer drags, or a held key moves. */
+    const draggingKey = ctx.state<string | null>(null);
+    const focusedKey = ctx.state<string | null>(null);
+    const hoveredKey = ctx.state<string | null>(null);
+    /** Bumped when the root's inline values have been read. */
+    const rootStyleVersion = ctx.state(0);
+
+    const focusWithin = createFocusWithin(ctx, { part: 'root' });
+
+    const panels = ctx.memo(
+      () => [props.panels()] as const,
+      (list): readonly SplitterPanel[] => {
+        const seen = new Set<string>();
+        const result: SplitterPanel[] = [];
+        for (const panel of Array.isArray(list) ? list : []) {
+          if (!isPanel(panel)) continue;
+          const key = String(panel.key);
+          if (seen.has(key)) {
+            if (isDevelopment()) {
+              warn(
+                `splitter: the key "${key}" appears more than once; only ` +
+                  'the first panel with it is laid out.',
+              );
+            }
+            continue;
+          }
+          seen.add(key);
+          result.push(key === panel.key ? panel : { ...panel, key });
+        }
+        return result;
+      },
+    );
+    const keys = ctx.memo(
+      () => [panels()] as const,
+      (list) => list.map((panel) => panel.key),
+    );
+    const hasAbsolute = ctx.memo(
+      () => [panels()] as const,
+      (list) =>
+        list.some((panel) =>
+          [
+            panel.defaultSize,
+            panel.minSize,
+            panel.maxSize,
+            panel.collapsedSize,
+          ].some(isAbsolute),
+        ),
+    );
+    /** Sizes in `px` and `rem` are known once the space is measured. */
+    const isKnown = () => !hasAbsolute() || space.get() > 0;
+    const bounds = ctx.memo(
+      () => [panels(), space.get(), remSize.get()] as const,
+      (list, pixels, rem): readonly PanelBounds[] =>
+        list.map((panel) => boundsOf(panel, pixels, rem)),
+    );
+    /** The kept layout, in panel order. */
+    const sizes = ctx.memo(
+      () => [props.layout.get(), keys(), bounds()] as const,
+      (record, list, panelBounds): readonly number[] =>
+        typeof record === 'object' && record !== null
+          ? carryLayout(record, list, panelBounds)
+          : initialLayout(panelBounds),
+    );
+    const toRecord = (next: readonly number[]): SplitterLayout =>
+      Object.freeze(
+        Object.fromEntries(keys().map((key, index) => [key, next[index]!])),
+      );
+    const layout = ctx.memo(
+      () => [sizes()] as const,
+      (next): SplitterLayout => toRecord(next),
+    );
+    let lastCollapsed: readonly string[] = NO_KEYS;
+    /** The collapsed panels' keys, the same array while they stay. */
+    const collapsedKeys = ctx.memo(
+      () => [sizes(), bounds()] as const,
+      (next, panelBounds): readonly string[] => {
+        const list = keys().filter((_, index) =>
+          isCollapsed(panelBounds[index]!, next[index]!),
+        );
+        if (
+          list.length !== lastCollapsed.length ||
+          list.some((key, index) => key !== lastCollapsed[index])
+        ) {
+          lastCollapsed = list.length === 0 ? NO_KEYS : list;
+        }
+        return lastCollapsed;
+      },
+    );
+    /** Panels collapsed to 0, which are `inert`. */
+    const isHidden = (index: number): boolean => {
+      const panel = bounds()[index];
+      return (
+        !!panel && panel.collapsed === 0 && isCollapsed(panel, sizes()[index]!)
+      );
+    };
+    const isIdle = () => props.isDisabled() || !isKnown();
+
+    // The size each panel had before it last collapsed, for expand(): set
+    // by collapse(), and by a watcher for drags, keys and a controlled
+    // layout.
+    const restored = new Map<string, number>();
+    ctx.watch(layout, (next, previous) => {
+      const panelBounds = bounds();
+      keys().forEach((key, index) => {
+        const was = previous[key];
+        const panel = panelBounds[index]!;
+        if (
+          was !== undefined &&
+          isCollapsed(panel, next[key]!) &&
+          !isCollapsed(panel, was)
+        ) {
+          restored.set(key, was);
+        }
+      });
+    });
+
+    /** Asks for a layout; returns whether it took. */
+    const request = (next: readonly number[], change: ChangeOptions) =>
+      props.layout.set(toRecord(next), change);
+
+    /**
+     * Asks for a layout and commits it at once: Enter, a double-click, an
+     * action. Returns whether it took.
+     */
+    const changeNow = (next: readonly number[], change: ChangeOptions) => {
+      if (isSameLayout(next, sizes())) return false;
+      const isTaken = request(next, change);
+      ctx.emit('layoutCommit', toRecord(next), change);
+      return isTaken;
+    };
+
+    const indexOf = (key: string) => keys().indexOf(key);
+
+    /** Collapses a collapsible panel to its collapsed size (Actions). */
+    const collapse = (key: string, change: ChangeOptions): boolean => {
+      const index = indexOf(key);
+      const panel = bounds()[index];
+      if (!panel?.isCollapsible || !isKnown()) return false;
+      const current = sizes();
+      if (isCollapsed(panel, current[index]!)) return false;
+      const next = resizePanel(
+        current,
+        bounds(),
+        index,
+        panel.collapsed,
+        KEY_THRESHOLD,
+      );
+      if (!isCollapsed(panel, next[index]!)) return false;
+      restored.set(key, current[index]!);
+      return changeNow(next, change);
+    };
+
+    /**
+     * Puts a collapsed panel back at the size it had before it collapsed,
+     * or its minimum (Actions).
+     */
+    const expand = (key: string, change: ChangeOptions): boolean => {
+      const index = indexOf(key);
+      const panel = bounds()[index];
+      if (!panel || !isKnown()) return false;
+      const current = sizes();
+      if (!isCollapsed(panel, current[index]!)) return false;
+      const target = Math.min(
+        panel.max,
+        Math.max(panel.min, restored.get(key) ?? panel.min),
+      );
+      const next = resizePanel(current, bounds(), index, target, KEY_THRESHOLD);
+      if (isCollapsed(panel, next[index]!)) return false;
+      return changeNow(next, change);
+    };
+
+    /**
+     * Enter and a double-click on handle `index`: collapse or expand the
+     * panel Enter takes; a double-click on a pair where neither can
+     * collapse puts back the panel before at its default size (Resolved
+     * questions 3).
+     */
+    const toggle = (index: number, domEvent: Event, isDoubleClick: boolean) => {
+      const target = toggleTarget(bounds(), index);
+      if (target !== null) {
+        const key = keys()[target]!;
+        const change = changeOf('collapse', domEvent);
+        return isCollapsed(bounds()[target]!, sizes()[target]!)
+          ? expand(key, change)
+          : collapse(key, change);
+      }
+      if (!isDoubleClick) return false;
+      const initial = initialLayout(bounds())[index]!;
+      return changeNow(
+        resizePanel(sizes(), bounds(), index, initial, KEY_THRESHOLD),
+        changeOf('reset', domEvent),
+      );
+    };
+
+    // Pointer drags (Pointer and touch).
+    let session: Session | null = null;
+    /** The handle a press landed on, for `createDrag`. */
+    let pressedKey: string | null = null;
+    const handleElement = (key: string) =>
+      ctx.itemElement('handle', key) as HTMLElement | null;
+    /** The drag's offset along the axis, toward the end. */
+    const offsetOf = (detail: DragDetail, isReversed: boolean) =>
+      props.orientation() === 'vertical'
+        ? detail.offsetY
+        : isReversed
+          ? -detail.offsetX
+          : detail.offsetX;
+
+    const drag = createDrag(ctx, {
+      element: () => (pressedKey === null ? null : handleElement(pressedKey)),
+      isDisabled: isIdle,
+      shouldCancelOnEscape: () => true,
+      allowsKeyboard: () => false,
+      onDragStart() {
+        const key = pressedKey;
+        const index = key === null ? -1 : indexOf(key);
+        if (key === null || index === -1 || index >= keys().length - 1) {
+          return false;
+        }
+        endKeys();
+        const start = sizes();
+        session = {
+          key,
+          index,
+          start,
+          last: start,
+          isReversed:
+            props.orientation() === 'horizontal' && isRtl(handleElement(key)),
+        };
+        draggingKey.set(key);
+        return undefined;
+      },
+      onDrag(detail) {
+        const drag = session;
+        const pixels = space.get();
+        if (!drag || pixels <= 0) return;
+        const delta = (offsetOf(detail, drag.isReversed) / pixels) * 100;
+        const next = resizeAt(
+          drag.start,
+          bounds(),
+          drag.index,
+          delta,
+          POINTER_THRESHOLD,
+        );
+        if (isSameLayout(next, drag.last)) return;
+        drag.last = next;
+        request(next, changeOf('drag', detail.event));
+      },
+      onDragEnd(detail) {
+        const drag = session;
+        session = null;
+        if (draggingKey.get() === drag?.key) draggingKey.set(null);
+        if (!drag || !isLive) return;
+        const isMoved = !isSameLayout(drag.last, drag.start);
+        // Disabling the splitter ends a drag as finished (Props).
+        if (detail.isCanceled && !props.isDisabled()) {
+          if (isMoved) request(drag.start, changeOf('drag', detail.event));
+          return;
+        }
+        if (isMoved) {
+          ctx.emit(
+            'layoutCommit',
+            toRecord(drag.last),
+            changeOf('drag', detail.event),
+          );
+        }
+      },
+    });
+    // After createDrag's, so its cleanup runs first: a drag that a stop
+    // cancels puts nothing back.
+    let isLive = false;
+    ctx.effect(() => {
+      isLive = true;
+      return () => {
+        isLive = false;
+      };
+    });
+
+    // Keys (Keyboard): the definition's own, since a held key commits once.
+    let pressing: {
+      readonly key: string;
+      readonly code: string;
+      last: readonly number[] | null;
+      event: Event;
+    } | null = null;
+    /** Commits what the keys moved, as the key is released or focus leaves. */
+    const endKeys = (domEvent?: Event) => {
+      const held = pressing;
+      if (!held) return;
+      pressing = null;
+      if (draggingKey.get() === held.key && !drag.isDragging()) {
+        draggingKey.set(null);
+      }
+      if (held.last) {
+        ctx.emit(
+          'layoutCommit',
+          toRecord(held.last),
+          changeOf('step', domEvent ?? held.event),
+        );
+      }
+    };
+
+    /** How far a key moves handle `index`, or `null` for a key it ignores. */
+    const deltaOf = (index: number, keyEvent: KeyboardEvent): number | null => {
+      const current = sizes();
+      if (keyEvent.key === 'Home') return homeDelta(current, bounds(), index);
+      if (keyEvent.key === 'End') return endDelta(current, bounds(), index);
+      const isVertical = props.orientation() === 'vertical';
+      const forward = isVertical ? 'ArrowDown' : 'ArrowRight';
+      const backward = isVertical ? 'ArrowUp' : 'ArrowLeft';
+      let direction =
+        keyEvent.key === forward ? 1 : keyEvent.key === backward ? -1 : 0;
+      if (direction === 0) return null;
+      // In a right-to-left page, Left grows the panel before.
+      if (!isVertical && isRtl(handleElement(keys()[index]!))) {
+        direction = -direction;
+      }
+      return direction * (keyEvent.shiftKey ? props.pageStep() : props.step());
+    };
+
+    const onHandleKeyDown = (key: string, keyEvent: KeyboardEvent) => {
+      if (keyEvent.defaultPrevented || isComposing(keyEvent)) return;
+      if (isIdle() || drag.isDragging()) return;
+      const index = indexOf(key);
+      if (index === -1 || index >= keys().length - 1) return;
+      if (keyEvent.key === 'Enter') {
+        keyEvent.preventDefault();
+        if (keyEvent.repeat) return;
+        endKeys();
+        toggle(index, keyEvent, false);
+        return;
+      }
+      const delta = deltaOf(index, keyEvent);
+      if (delta === null) return;
+      keyEvent.preventDefault();
+      // Another key, or the same one pressed again rather than held,
+      // starts a move of its own.
+      if (
+        pressing &&
+        (pressing.key !== key ||
+          pressing.code !== keyEvent.key ||
+          !keyEvent.repeat)
+      ) {
+        endKeys(keyEvent);
+      }
+      if (keyEvent.repeat && pressing) draggingKey.set(key);
+      pressing ??= { key, code: keyEvent.key, last: null, event: keyEvent };
+      pressing.event = keyEvent;
+      const next = resizeAt(sizes(), bounds(), index, delta, KEY_THRESHOLD);
+      if (isSameLayout(next, sizes())) return;
+      pressing.last = next;
+      request(next, changeOf('step', keyEvent));
+    };
+
+    const onHandleKeyUp = (key: string, keyEvent: KeyboardEvent) => {
+      if (pressing?.key === key && pressing.code === keyEvent.key)
+        endKeys(keyEvent);
+    };
+
+    // Measuring the space (Space, in the module notes).
+    let root: HTMLElement | null = null;
+    let observer: ResizeObserver | null = null;
+    const handles = new Set<HTMLElement>();
+
+    /** The pixels left for the panels: the root's box less the handles. */
+    const measure = (element: HTMLElement): number => {
+      const view = element.ownerDocument.defaultView;
+      if (!view) return 0;
+      const isVertical = props.orientation() === 'vertical';
+      const style = view.getComputedStyle(element);
+      const box = element.getBoundingClientRect();
+      let left = isVertical
+        ? box.height -
+          px(style.borderTopWidth) -
+          px(style.borderBottomWidth) -
+          px(style.paddingTop) -
+          px(style.paddingBottom)
+        : box.width -
+          px(style.borderLeftWidth) -
+          px(style.borderRightWidth) -
+          px(style.paddingLeft) -
+          px(style.paddingRight);
+      let items = 0;
+      for (const key of keys()) {
+        if (ctx.itemElement('panel', key)) items++;
+        const handle = handleElement(key);
+        if (!handle) continue;
+        items++;
+        const own = view.getComputedStyle(handle);
+        const rect = handle.getBoundingClientRect();
+        left -= isVertical
+          ? rect.height + px(own.marginTop) + px(own.marginBottom)
+          : rect.width + px(own.marginLeft) + px(own.marginRight);
+      }
+      left -= px(isVertical ? style.rowGap : style.columnGap) * (items - 1);
+      return Math.max(0, left);
+    };
+
+    /**
+     * Takes a new space: a panel that keeps its size keeps its pixels, and
+     * the layout fits the bounds there, reported with `resize`. The first
+     * measure isn't a change.
+     */
+    const resize = () => {
+      if (!root) return;
+      const next = measure(root);
+      const view = root.ownerDocument.defaultView;
+      const rem =
+        px(
+          view?.getComputedStyle(root.ownerDocument.documentElement).fontSize ??
+            '',
+        ) || 16;
+      const previous = space.get();
+      if (Math.abs(next - previous) < 0.01 && rem === remSize.get()) return;
+      ctx.batch(() => {
+        const wasKnown = isKnown() && previous > 0;
+        const before = sizes();
+        space.set(next);
+        remSize.set(rem);
+        if (!wasKnown || next <= 0 || session) return;
+        const keeps = panels().map(
+          (panel) => panel.shouldKeepSizeOnResize === true,
+        );
+        const target = fitLayout(
+          keepPixels(before, keeps, previous, next),
+          bounds(),
+        );
+        if (!isSameLayout(target, before)) request(target, changeOf('resize'));
+      });
+    };
+
+    partEffect(ctx, 'root', (element) => {
+      root = element;
+      resize();
+      const Observer = element.ownerDocument.defaultView?.ResizeObserver;
+      if (Observer) {
+        observer = new Observer(() => resize());
+        observer.observe(element);
+        for (const handle of handles) observer.observe(handle);
+      }
+      return () => {
+        observer?.disconnect();
+        observer = null;
+        root = null;
+      };
+    });
+    ctx.watch(props.orientation, () => ctx.afterFlush(resize));
+
+    // A panel came or went: the layout carried over is reported.
+    ctx.watch(
+      () => keys().join('\n'),
+      () => {
+        const record = props.layout.get();
+        if (typeof record !== 'object' || record === null || !isKnown()) {
+          return;
+        }
+        const next = sizes();
+        const recordKeys = Object.keys(record);
+        if (
+          recordKeys.length !== keys().length ||
+          keys().some((key, index) => record[key] !== next[index])
+        ) {
+          request(next, changeOf('resize'));
+        }
+      },
+    );
+
+    // Inline styles that yield to the consumer's (Styling tokens).
+    const styles = createInlineStyles(ctx, (target) => {
+      if (target === 'root') {
+        rootStyleVersion.set(rootStyleVersion.get() + 1);
+        return;
+      }
+      ctx.invalidateItems([target.slice(target.indexOf(':') + 1)]);
+    });
+    ctx.effect(() => {
+      const element = partElement(ctx, 'root');
+      if (element) styles.attach('root', element);
+    });
+    partEffect(ctx, 'root', (element) => {
+      styles.attach('root', element);
+      return () => styles.detach('root', element);
+    });
+    for (const part of ['panel', 'handle'] as const) {
+      ctx.itemEffect(part, (key, element) => {
+        const target = `${part}:${key}`;
+        styles.attach(target, element as HTMLElement);
+        return () => styles.detach(target, element as HTMLElement);
+      });
+    }
+    ctx.itemEffect('handle', (_key, element) => {
+      const handle = element as HTMLElement;
+      handles.add(handle);
+      observer?.observe(handle);
+      return () => {
+        handles.delete(handle);
+        observer?.unobserve(handle);
+      };
+    });
+
+    // Focus inside a panel that collapses to 0 would be lost to `inert`:
+    // it moves to the handle beside it first (Focus).
+    const hiddenKeys = () =>
+      keys()
+        .filter((_, index) => isHidden(index))
+        .join('\n');
+    ctx.watch(hiddenKeys, () => {
+      const list = keys();
+      list.forEach((key, index) => {
+        if (!isHidden(index)) return;
+        const panel = ctx.itemElement('panel', key) as HTMLElement | null;
+        const active = panel?.ownerDocument.activeElement;
+        if (!panel || !active || !panel.contains(active)) return;
+        const beside = index < list.length - 1 ? key : list[index - 1];
+        if (beside !== undefined) {
+          handleElement(beside)?.focus({ preventScroll: true });
+        }
+      });
+    });
+
+    // Every item shows the layout, the drag and the focus: a splitter has
+    // a few, so all of them are written again.
+    const itemState = ctx.memo(
+      () =>
+        [
+          sizes(),
+          bounds(),
+          isKnown(),
+          draggingKey.get(),
+          focusedKey.get(),
+          hoveredKey.get(),
+          focusWithin.isFocusVisible(),
+        ] as const,
+      (...state) => state,
+    );
+    ctx.watch(itemState, () => ctx.invalidateItems());
+    ctx.watch(props.isDisabled, (isDisabled) => {
+      if (isDisabled) hoveredKey.set(null);
+    });
+    // A handle that unmounts under a resting pointer gets no pointerleave,
+    // and one that unmounts with focus no focusout.
+    ctx.itemEffect('handle', (key) => () => {
+      if (hoveredKey.get() === key) hoveredKey.set(null);
+      if (focusedKey.get() === key) focusedKey.set(null);
+    });
+
+    if (isDevelopment()) {
+      // A separator without a name reads as "separator, 25" (Anatomy).
+      let hasWarned = false;
+      ctx.itemEffect('handle', (key, element) => {
+        const handle = element as HTMLElement;
+        if (
+          hasWarned ||
+          handle.getAttribute('aria-label')?.trim() ||
+          handle.getAttribute('aria-labelledby')?.trim()
+        ) {
+          return;
+        }
+        hasWarned = true;
+        warn(
+          `splitter: the handle "${key}" has no name, so it reads as ` +
+            '"separator". Give it an aria-label or aria-labelledby, usually ' +
+            'the name of the panel before it.',
+        );
+      });
+    }
+
+    const handlerCache = new Map<string, DomHandlers>();
+    const handleHandlers = (key: string): DomHandlers => {
+      let handlers = handlerCache.get(key);
+      if (handlers) return handlers;
+      handlers = mergeHandlers({
+        pointerdown(pointerEvent) {
+          pressedKey = key;
+          drag.handlers.pointerdown?.(pointerEvent as never);
+        },
+        keydown: (keyEvent) => onHandleKeyDown(key, keyEvent),
+        keyup: (keyEvent) => onHandleKeyUp(key, keyEvent),
+        dblclick(mouseEvent) {
+          const index = indexOf(key);
+          if (isIdle() || index === -1 || index >= keys().length - 1) return;
+          endKeys();
+          toggle(index, mouseEvent, true);
+        },
+        focusin(focusEvent) {
+          if (focusEvent.target === handleElement(key)) focusedKey.set(key);
+        },
+        focusout(focusEvent) {
+          if (focusEvent.target !== handleElement(key)) return;
+          if (focusedKey.get() === key) focusedKey.set(null);
+          if (pressing?.key === key) endKeys(focusEvent);
+        },
+        pointerenter(pointerEvent) {
+          if (pointerEvent.pointerType === 'touch' || isIdle()) return;
+          const element = handleElement(key);
+          if (
+            pointerEvent.pointerType === 'mouse' &&
+            element &&
+            modalityTrackerFor(element)?.isEmulatingMouse()
+          ) {
+            return;
+          }
+          hoveredKey.set(key);
+        },
+        pointerleave() {
+          if (hoveredKey.get() === key) hoveredKey.set(null);
+        },
+      });
+      handlerCache.set(key, handlers);
+      return handlers;
+    };
+
+    /** Each panel's flex before the space is known (Styling tokens). */
+    const unknownFlex = (index: number): readonly [string, string, string] => {
+      const list = panels();
+      const panel = list[index]!;
+      const basis = basisOf(panel.defaultSize);
+      if (basis !== undefined) return ['0', '0', basis];
+      const given = list.filter(
+        (each) =>
+          each.defaultSize !== undefined && !isAbsolute(each.defaultSize),
+      );
+      const left = Math.max(
+        0,
+        100 -
+          given.reduce((total, each) => total + Number(each.defaultSize), 0),
+      );
+      const others = list.filter((each) => each.defaultSize === undefined);
+      const share = others.length > 0 ? left / others.length : 0;
+      const grow =
+        panel.defaultSize === undefined ? share : Number(panel.defaultSize);
+      return [String(Number.isFinite(grow) ? grow : share), '1', '0px'];
+    };
+
+    return {
+      keys,
+      sizes,
+      bounds,
+      layout,
+      collapsedKeys,
+      isKnown,
+      isHidden,
+      isIdle,
+      indexOf,
+      isDragging: () => draggingKey.get() !== null,
+      draggingKey: () => draggingKey.get(),
+      focusedKey: () => focusedKey.get(),
+      hoveredKey: () => hoveredKey.get(),
+      isFocusVisible: () =>
+        focusWithin.isFocusWithin() && focusWithin.isFocusVisible(),
+      base: () => ctx.ids.root,
+      handleHandlers,
+      /** The root's inline style, minus the consumer's. */
+      rootStyle: () => {
+        rootStyleVersion.get();
+        return styles.style('root', {
+          display: 'flex',
+          'flex-direction':
+            props.orientation() === 'vertical' ? 'column' : 'row',
+        });
+      },
+      /** A panel's inline style, minus the consumer's. */
+      panelStyle: (key: string, index: number) => {
+        const [grow, shrink, basis] = isKnown()
+          ? [String(sizes()[index]!), '1', '0px']
+          : unknownFlex(index);
+        return styles.style(`panel:${key}`, {
+          'flex-grow': grow,
+          'flex-shrink': shrink,
+          'flex-basis': basis,
+          'min-width': '0px',
+          'min-height': '0px',
+        });
+      },
+      /** A handle's inline style, minus the consumer's. */
+      handleStyle: (key: string) =>
+        styles.style(`handle:${key}`, { 'touch-action': 'none' }),
+      /** Collapses a panel: the public action, reported with `action`. */
+      collapse: (key: string): boolean =>
+        collapse(String(key), changeOf('action')),
+      /** Expands a panel: the public action, reported with `action`. */
+      expand: (key: string): boolean => expand(String(key), changeOf('action')),
+      /**
+       * Sets a whole layout by key, fitted to the bounds, committed with
+       * `action`: the agent bridge's `setLayout`. Throws when it didn't
+       * take as given.
+       */
+      setLayout(value: unknown): boolean {
+        if (
+          typeof value !== 'object' ||
+          value === null ||
+          Array.isArray(value)
+        ) {
+          throw new Error(
+            'setLayout takes each panel’s size in percent by key, like ' +
+              `${JSON.stringify(toRecord(sizes().map(Math.round)))}.`,
+          );
+        }
+        const asked = value as Readonly<Record<string, unknown>>;
+        for (const [key, size] of Object.entries(asked)) {
+          if (!keys().includes(key)) {
+            throw new Error(
+              `The splitter has no panel "${key}". Its panels are: ${keys().join(', ')}.`,
+            );
+          }
+          if (typeof size !== 'number' || !Number.isFinite(size)) {
+            throw new Error(
+              `setLayout takes sizes as numbers, in percent, not ${JSON.stringify(size)} for "${key}".`,
+            );
+          }
+        }
+        const next = carryLayout(
+          asked as Readonly<Record<string, number>>,
+          keys(),
+          bounds(),
+        );
+        const isTaken = changeNow(next, changeOf('action'));
+        const took = toRecord(next.map((size) => Math.round(size * 10) / 10));
+        if (
+          Object.entries(asked).some(
+            ([key, size]) => Math.abs(took[key]! - (size as number)) > 0.5,
+          )
+        ) {
+          throw new Error(
+            `setLayout took ${JSON.stringify(took)}, not ${JSON.stringify(asked)}: ` +
+              'the layout adds up to 100 and each panel stays within its bounds.',
+          );
+        }
+        return isTaken;
+      },
+      /** The panels as agents see them: each one's key. */
+      agentItems: (): AgentItem[] =>
+        keys().map((key) => ({ value: key, label: key })),
+    };
+  },
+  expose({ props, api }) {
+    return {
+      layout: api.layout(),
+      collapsedKeys: api.collapsedKeys(),
+      isDragging: api.isDragging(),
+      isDisabled: props.isDisabled(),
+    };
+  },
+  connect({ props, api }) {
+    return {
+      root: {
+        attrs: {
+          'data-orientation': props.orientation(),
+          'data-disabled': flag(props.isDisabled()),
+          'data-dragging': flag(api.isDragging()),
+        },
+        style: api.rootStyle(),
+      },
+    };
+  },
+  connectItem({ props, api }, part, key) {
+    const index = api.indexOf(key);
+    const count = api.keys().length;
+    const orientation = props.orientation();
+    const isDisabled = props.isDisabled();
+    const state = {
+      'data-orientation': orientation,
+      'data-disabled': flag(isDisabled),
+      'data-dragging': flag(api.isDragging()),
+    };
+    if (part === 'panel') {
+      // No panel with its key: left alone.
+      if (index === -1) return { attrs: {} };
+      const panel = api.bounds()[index]!;
+      return {
+        attrs: {
+          id: itemId(api.base(), 'panel', key),
+          inert: flag(api.isHidden(index)),
+          'data-collapsed': flag(isCollapsed(panel, api.sizes()[index]!)),
+          'data-collapsible': flag(panel.isCollapsible),
+          ...state,
+        },
+        style: api.panelStyle(key, index),
+      };
+    }
+    // A handle sits between its panel and the next one.
+    if (index === -1 || index >= count - 1) return { attrs: {} };
+    const isKnown = api.isKnown();
+    const sizes = api.sizes();
+    const range = isKnown ? handleBounds(sizes, api.bounds(), index) : null;
+    const isFocused = api.focusedKey() === key;
+    const handle: DomPartProps = {
+      attrs: {
+        role: 'separator',
+        // A focusable separator needs a value, so none until the layout is
+        // known (ARIA and state attributes per state).
+        tabindex: isDisabled || !isKnown ? undefined : '0',
+        'aria-orientation':
+          orientation === 'vertical' ? 'horizontal' : 'vertical',
+        'aria-controls': itemId(api.base(), 'panel', key),
+        'aria-valuenow': range ? String(Math.round(sizes[index]!)) : undefined,
+        'aria-valuemin': range ? String(Math.round(range.min)) : undefined,
+        'aria-valuemax': range ? String(Math.round(range.max)) : undefined,
+        'aria-disabled': isDisabled ? 'true' : undefined,
+        ...state,
+        'data-dragging': flag(api.draggingKey() === key),
+        'data-focused': flag(isFocused),
+        'data-focus-visible': flag(isFocused && api.isFocusVisible()),
+        'data-hovered': flag(!isDisabled && api.hoveredKey() === key),
+      },
+      style: api.handleStyle(key),
+      on: api.handleHandlers(key),
+    };
+    return handle as PartProps;
+  },
+  // The agent bridge's resizable (agent bridge spec, Components): the
+  // layout by key and the collapsed panels; each action commits once.
+  agent: {
+    kind: 'resizable',
+    state: {
+      layout: (state) => state.layout,
+      collapsed: (state) => state.collapsedKeys,
+    },
+    actions: {
+      setLayout: { run: (api, [layout]) => api.setLayout(layout) },
+      collapse: {
+        args: ['item'],
+        run: (api, [key]) => api.collapse(String(key)),
+      },
+      expand: {
+        args: ['item'],
+        run: (api, [key]) => api.expand(String(key)),
+      },
+    },
+    items: (api) => api.agentItems(),
+  },
+});

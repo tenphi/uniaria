@@ -28,6 +28,7 @@ const COMPONENTS = {
   form: 'form',
   tabs: 'tabs',
   slider: 'slider',
+  splitter: 'splitter',
 };
 
 /**
