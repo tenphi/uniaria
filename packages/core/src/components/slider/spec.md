@@ -98,7 +98,7 @@ follows (root AGENTS.md → DOM, lifecycle and SSR).
 | Event       | Detail                            | When                                                                                                                                                                           |
 | ----------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | valueChange | the value, and its change details | Every change: each step of a drag, each key, a track press, a screen reader's adjustment, a form reset, an action.                                                             |
-| valueCommit | the value, and its change details | Once the change is done: a drag ends, a key is released (a held key commits once), a track press is released, a screen reader adjusts it, an action. Not for a reset (UI SDK). |
+| valueCommit | the value                         | Once the change is done: a drag ends, a key is released (a held key commits once), a track press is released, a screen reader adjusts it, an action. Not for a reset (UI SDK). |
 
 The change details' reasons (change details spec): `drag` for a thumb drag,
 `press` for a track press and the drag that follows it, `step` for a key,
@@ -107,6 +107,9 @@ canceled drag (Escape) reports the value it started from, with `drag`.
 
 `valueCommit` is React Aria's `onChangeEnd` and UI SDK's `onValueCommit`. It
 is what a consumer that saves or fetches listens to (Resolved questions 4).
+It carries the value only, as React Aria's does: an event has one detail,
+and the `valueChange` just before it carries the details (found while
+building, 2026-12-06).
 
 ## Public state
 
@@ -164,7 +167,10 @@ range clamps a value to the bounds it had (UI SDK).
   multi-thumb example doesn't, its single-thumb ones do).
 - A press on the label focuses the first thumb, with a focus ring, as a
   keyboard user expects from a label.
-- `focus()` on the custom element focuses the first thumb (UI Kit's ref).
+- `focus()` on the custom element is the browser's own: the element factory
+  never overrides `HTMLElement`'s methods, so focus the first thumb itself
+  (`el.querySelector('[data-element="Thumb"]').focus()`), as UI Kit's ref
+  does (found while building, 2026-12-06).
 
 ## Pointer and touch
 

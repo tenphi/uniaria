@@ -23,6 +23,7 @@ const ENTRIES = {
   combobox: () => import('./combobox'),
   form: () => import('./form'),
   tabs: () => import('./tabs'),
+  slider: () => import('./slider'),
 };
 
 const pascal = (subpath: string) =>

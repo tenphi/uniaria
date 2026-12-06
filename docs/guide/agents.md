@@ -246,25 +246,26 @@ can't see reports only opening and closing.
 
 ## Components
 
-| Component     | Kind (`component`)             | State                     | Actions                                    |
-| ------------- | ------------------------------ | ------------------------- | ------------------------------------------ |
-| Button        | `button`                       | —                         | `press`                                    |
-| ToggleButton  | `toggle`                       | `pressed`                 | `setPressed`                               |
-| TextField     | `input` or `textarea`          | `value`                   | `setValue`, `clear`                        |
-| NumberField   | `number-input`                 | `value`, `min`, `max`     | `setValue`, `increment`, `decrement`       |
-| Checkbox      | `checkbox`                     | `checked`                 | `setChecked`                               |
-| Switch        | `switch`                       | `checked`                 | `setChecked`                               |
-| CheckboxGroup | `checkbox`                     | `value`, a list           | `setValue`, with its checkboxes as items   |
-| RadioGroup    | `radio`                        | `value`                   | `setValue`, with its radios as items       |
-| Listbox       | `listbox`                      | `value`, `multiple`       | `setValue`, `clear`                        |
-| Select        | `select`                       | `open`, `value`           | `setOpen`, `setValue`, `clear`             |
-| Combobox      | `combobox`                     | `open`, `value`, `query`  | `setOpen`, `setValue`, `clear`, `setQuery` |
-| Autocomplete  | `autocomplete`                 | `open`, `value`           | `setOpen`, `setValue`, `clear`             |
-| Dialog        | `dialog` or `alert-dialog`     | `open`, `text`, `buttons` | `setOpen`, `press`                         |
-| Popover       | `popover`                      | `open`, `text`, `buttons` | `setOpen`, `press`                         |
-| Tooltip       | `tooltip`                      | `open`                    | `setOpen`                                  |
-| Tabs          | `tabs`                         | `value`, the tab shown    | `setValue`, with its tabs as items         |
-| Field         | `field`, while it shows errors | `errors`                  | —                                          |
+| Component     | Kind (`component`)             | State                                      | Actions                                    |
+| ------------- | ------------------------------ | ------------------------------------------ | ------------------------------------------ |
+| Button        | `button`                       | —                                          | `press`                                    |
+| ToggleButton  | `toggle`                       | `pressed`                                  | `setPressed`                               |
+| TextField     | `input` or `textarea`          | `value`                                    | `setValue`, `clear`                        |
+| NumberField   | `number-input`                 | `value`, `min`, `max`                      | `setValue`, `increment`, `decrement`       |
+| Checkbox      | `checkbox`                     | `checked`                                  | `setChecked`                               |
+| Switch        | `switch`                       | `checked`                                  | `setChecked`                               |
+| CheckboxGroup | `checkbox`                     | `value`, a list                            | `setValue`, with its checkboxes as items   |
+| RadioGroup    | `radio`                        | `value`                                    | `setValue`, with its radios as items       |
+| Listbox       | `listbox`                      | `value`, `multiple`                        | `setValue`, `clear`                        |
+| Select        | `select`                       | `open`, `value`                            | `setOpen`, `setValue`, `clear`             |
+| Combobox      | `combobox`                     | `open`, `value`, `query`                   | `setOpen`, `setValue`, `clear`, `setQuery` |
+| Autocomplete  | `autocomplete`                 | `open`, `value`                            | `setOpen`, `setValue`, `clear`             |
+| Dialog        | `dialog` or `alert-dialog`     | `open`, `text`, `buttons`                  | `setOpen`, `press`                         |
+| Popover       | `popover`                      | `open`, `text`, `buttons`                  | `setOpen`, `press`                         |
+| Tooltip       | `tooltip`                      | `open`                                     | `setOpen`                                  |
+| Tabs          | `tabs`                         | `value`, the tab shown                     | `setValue`, with its tabs as items         |
+| Slider        | `slider`                       | `value` (a pair for a range), `min`, `max` | `setValue`                                 |
+| Field         | `field`, while it shows errors | `errors`                                   | —                                          |
 
 A radio is its group's item, and a checkbox in a group is listed on its own
 too. A form isn't listed: its fields are, and its submit button is a Button.

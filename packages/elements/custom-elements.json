@@ -4731,6 +4731,392 @@
     },
     {
       "kind": "javascript-module",
+      "path": "dist/slider.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "UniSlider",
+          "description": "A number, or a range of two, picked by dragging thumbs along a track, with keys that step it and a native range input in every thumb.",
+          "customElement": true,
+          "tagName": "uni-slider",
+          "superclass": { "name": "HTMLElement" },
+          "attributes": [
+            {
+              "name": "default-value",
+              "description": "A number for one thumb, a pair for a range. Changes come from `valueChange`.",
+              "type": { "text": "number | readonly [number, number]" },
+              "fieldName": "defaultValue"
+            },
+            {
+              "name": "min-value",
+              "description": "The lowest value: the bottom, or the start of the track.",
+              "type": { "text": "number" },
+              "default": "0",
+              "fieldName": "minValue"
+            },
+            {
+              "name": "max-value",
+              "description": "The highest value.",
+              "type": { "text": "number" },
+              "default": "100",
+              "fieldName": "maxValue"
+            },
+            {
+              "name": "step",
+              "description": "Values sit on `minValue + n × step`. An arrow key moves one step.",
+              "type": { "text": "number" },
+              "default": "1",
+              "fieldName": "step"
+            },
+            {
+              "name": "page-step",
+              "description": "What Page Up, Page Down and Shift with an arrow move by; at least one step.",
+              "type": { "text": "number" },
+              "fieldName": "pageStep"
+            },
+            {
+              "name": "min-steps-between-thumbs",
+              "description": "The steps a range keeps between its thumbs. With 0 they may meet but not cross.",
+              "type": { "text": "number" },
+              "default": "0",
+              "fieldName": "minStepsBetweenThumbs"
+            },
+            {
+              "name": "orientation",
+              "description": "Vertical runs from the bottom to the top.",
+              "type": { "text": "'horizontal' | 'vertical'" },
+              "default": "\"horizontal\"",
+              "fieldName": "orientation"
+            },
+            {
+              "name": "locale",
+              "description": "A BCP 47 tag, such as `de-DE`.",
+              "type": { "text": "string" },
+              "fieldName": "locale"
+            },
+            {
+              "name": "start-thumb-label",
+              "description": "A range's first thumb is named this, then the label: \"Minimum Price\".",
+              "type": { "text": "string" },
+              "fieldName": "startThumbLabel"
+            },
+            {
+              "name": "end-thumb-label",
+              "description": "The second thumb's.",
+              "type": { "text": "string" },
+              "fieldName": "endThumbLabel"
+            },
+            {
+              "name": "disabled",
+              "description": "Native `disabled` on the inputs: no focus, no drag, nothing submitted. Ends a drag.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isDisabled"
+            },
+            {
+              "name": "readonly",
+              "description": "Focusable and submitted, but nothing moves it: `aria-readonly=\"true\"`, since a native range ignores `readonly`. Ends a drag.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isReadOnly"
+            },
+            {
+              "name": "required",
+              "description": "`aria-required=\"true\"` on the inputs.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isRequired"
+            },
+            {
+              "name": "invalid",
+              "description": "`aria-invalid=\"true\"` on the inputs. Shows, links and announces the error. Unset in a Form, the form's errors decide it.",
+              "type": { "text": "boolean" },
+              "fieldName": "isInvalid"
+            },
+            {
+              "name": "labelled-by",
+              "description": "More ids that name the group and the thumbs, after the label's.",
+              "type": { "text": "string" },
+              "fieldName": "labelledBy"
+            },
+            {
+              "name": "described-by",
+              "description": "More ids for `aria-describedby`, after the description and the error.",
+              "type": { "text": "string" },
+              "fieldName": "describedBy"
+            },
+            {
+              "name": "name",
+              "description": "Sets `name`.",
+              "type": { "text": "string" },
+              "fieldName": "name"
+            },
+            {
+              "name": "validation-trigger",
+              "description": "Sets `validationTrigger`.",
+              "type": { "text": "string" },
+              "fieldName": "validationTrigger"
+            },
+            {
+              "name": "validation-delay",
+              "description": "Sets `validationDelay`.",
+              "type": { "text": "number" },
+              "fieldName": "validationDelay"
+            },
+            {
+              "name": "depends-on",
+              "description": "Sets `dependsOn`.",
+              "type": { "text": "unknown[]" },
+              "default": "[]",
+              "fieldName": "dependsOn"
+            },
+            {
+              "name": "preserve",
+              "description": "Sets `shouldPreserve`.",
+              "type": { "text": "boolean" },
+              "default": "true",
+              "fieldName": "shouldPreserve"
+            },
+            {
+              "name": "form",
+              "description": "The id of the element its `form` link names; an empty value means none.",
+              "type": { "text": "string" }
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": { "text": "number | readonly [number, number]" },
+              "description": "A number for one thumb, a pair for a range. Changes come from `valueChange`. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": { "text": "number | readonly [number, number]" },
+              "description": "A number for one thumb, a pair for a range. Changes come from `valueChange`.",
+              "attribute": "default-value"
+            },
+            {
+              "kind": "field",
+              "name": "minValue",
+              "type": { "text": "number" },
+              "description": "The lowest value: the bottom, or the start of the track.",
+              "default": "0",
+              "attribute": "min-value"
+            },
+            {
+              "kind": "field",
+              "name": "maxValue",
+              "type": { "text": "number" },
+              "description": "The highest value.",
+              "default": "100",
+              "attribute": "max-value"
+            },
+            {
+              "kind": "field",
+              "name": "step",
+              "type": { "text": "number" },
+              "description": "Values sit on `minValue + n × step`. An arrow key moves one step.",
+              "default": "1",
+              "attribute": "step"
+            },
+            {
+              "kind": "field",
+              "name": "pageStep",
+              "type": { "text": "number" },
+              "description": "What Page Up, Page Down and Shift with an arrow move by; at least one step.",
+              "attribute": "page-step"
+            },
+            {
+              "kind": "field",
+              "name": "minStepsBetweenThumbs",
+              "type": { "text": "number" },
+              "description": "The steps a range keeps between its thumbs. With 0 they may meet but not cross.",
+              "default": "0",
+              "attribute": "min-steps-between-thumbs"
+            },
+            {
+              "kind": "field",
+              "name": "orientation",
+              "type": { "text": "'horizontal' | 'vertical'" },
+              "description": "Vertical runs from the bottom to the top.",
+              "default": "\"horizontal\"",
+              "attribute": "orientation"
+            },
+            {
+              "kind": "field",
+              "name": "formatOptions",
+              "type": { "text": "Intl.NumberFormatOptions" },
+              "description": "How the value text is formatted."
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": { "text": "string" },
+              "description": "A BCP 47 tag, such as `de-DE`.",
+              "attribute": "locale"
+            },
+            {
+              "kind": "field",
+              "name": "startThumbLabel",
+              "type": { "text": "string" },
+              "description": "A range's first thumb is named this, then the label: \"Minimum Price\".",
+              "attribute": "start-thumb-label"
+            },
+            {
+              "kind": "field",
+              "name": "endThumbLabel",
+              "type": { "text": "string" },
+              "description": "The second thumb's.",
+              "attribute": "end-thumb-label"
+            },
+            {
+              "kind": "field",
+              "name": "isDisabled",
+              "type": { "text": "boolean" },
+              "description": "Native `disabled` on the inputs: no focus, no drag, nothing submitted. Ends a drag.",
+              "default": "false",
+              "attribute": "disabled"
+            },
+            {
+              "kind": "field",
+              "name": "isReadOnly",
+              "type": { "text": "boolean" },
+              "description": "Focusable and submitted, but nothing moves it: `aria-readonly=\"true\"`, since a native range ignores `readonly`. Ends a drag.",
+              "default": "false",
+              "attribute": "readonly"
+            },
+            {
+              "kind": "field",
+              "name": "isRequired",
+              "type": { "text": "boolean" },
+              "description": "`aria-required=\"true\"` on the inputs.",
+              "default": "false",
+              "attribute": "required"
+            },
+            {
+              "kind": "field",
+              "name": "isInvalid",
+              "type": { "text": "boolean" },
+              "description": "`aria-invalid=\"true\"` on the inputs. Shows, links and announces the error. Unset in a Form, the form's errors decide it.",
+              "attribute": "invalid"
+            },
+            {
+              "kind": "field",
+              "name": "labelElementType",
+              "type": { "text": "string" },
+              "description": "The label's tag.",
+              "default": "\"span\""
+            },
+            {
+              "kind": "field",
+              "name": "labelledBy",
+              "type": { "text": "string" },
+              "description": "More ids that name the group and the thumbs, after the label's.",
+              "attribute": "labelled-by"
+            },
+            {
+              "kind": "field",
+              "name": "describedBy",
+              "type": { "text": "string" },
+              "description": "More ids for `aria-describedby`, after the description and the error.",
+              "attribute": "described-by"
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": { "text": "string" },
+              "description": "The `name` prop.",
+              "attribute": "name"
+            },
+            {
+              "kind": "field",
+              "name": "validate",
+              "type": { "text": "string" },
+              "description": "The `validate` prop."
+            },
+            {
+              "kind": "field",
+              "name": "validationTrigger",
+              "type": { "text": "string" },
+              "description": "The `validationTrigger` prop.",
+              "attribute": "validation-trigger"
+            },
+            {
+              "kind": "field",
+              "name": "validationDelay",
+              "type": { "text": "number" },
+              "description": "The `validationDelay` prop.",
+              "attribute": "validation-delay"
+            },
+            {
+              "kind": "field",
+              "name": "validationMessages",
+              "type": { "text": "string" },
+              "description": "The `validationMessages` prop."
+            },
+            {
+              "kind": "field",
+              "name": "dependsOn",
+              "type": { "text": "unknown[]" },
+              "description": "The `dependsOn` prop.",
+              "default": "[]",
+              "attribute": "depends-on"
+            },
+            {
+              "kind": "field",
+              "name": "isEqual",
+              "type": { "text": "string" },
+              "description": "The `isEqual` prop."
+            },
+            {
+              "kind": "field",
+              "name": "shouldPreserve",
+              "type": { "text": "boolean" },
+              "description": "The `shouldPreserve` prop.",
+              "default": "true",
+              "attribute": "preserve"
+            },
+            {
+              "kind": "field",
+              "name": "instance",
+              "type": { "text": "Instance" },
+              "readonly": true,
+              "description": "The behavior instance the element drives."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": {
+                "text": "CustomEvent<number | readonly [number, number]>"
+              },
+              "description": "Every change: each step of a drag, each key, a track press, a screen reader's adjustment, a form reset, an agent's action. Never for a value you set. `detail` is the new `value`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+            },
+            {
+              "name": "valuecommit",
+              "type": { "text": "CustomEvent" },
+              "description": "The change is done: a drag or a track press ends, a key is released, a screen reader adjusts it, an agent sets it. Not for a reset."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "UniSlider",
+          "declaration": { "name": "UniSlider", "module": "dist/slider.js" }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "uni-slider",
+          "declaration": { "name": "UniSlider", "module": "dist/slider.js" }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "dist/radio.js",
       "declarations": [
         {

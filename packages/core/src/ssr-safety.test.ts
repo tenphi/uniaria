@@ -32,6 +32,7 @@ const entries = {
   '@uniaria/core/combobox': () => import('./components/combobox/index'),
   '@uniaria/core/form': () => import('./components/form/index'),
   '@uniaria/core/tabs': () => import('./components/tabs/index'),
+  '@uniaria/core/slider': () => import('./components/slider/index'),
   '@uniaria/core/virtual': () => import('./virtual/index'),
   '@uniaria/core/agent': () => import('./agent/index'),
   '@uniaria/core/history': () => import('./history/index'),

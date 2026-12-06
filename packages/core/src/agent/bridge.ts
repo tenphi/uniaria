@@ -1176,23 +1176,37 @@ export function createAgent(options: AgentOptions = {}): Agent {
           if (typeof value !== 'boolean') throw refuse(value, 'true or false');
           return;
         case 'number': {
-          const number =
-            typeof value === 'string' && value.trim() ? Number(value) : value;
-          if (typeof number !== 'number' || !Number.isFinite(number)) {
-            throw refuse(value, 'a number');
+          // A range slider's value is a list: one number for each thumb.
+          const held = entry.reported.value;
+          const count = Array.isArray(held) ? held.length : 0;
+          const expected = count
+            ? `a list of ${count} numbers, one for each thumb`
+            : 'a number';
+          if (count && (!Array.isArray(value) || value.length !== count)) {
+            throw refuse(value, expected);
           }
-          const { min, max } = entry.reported;
-          const isLow = typeof min === 'number' && Number.isFinite(min);
-          const isHigh = typeof max === 'number' && Number.isFinite(max);
-          if (
-            (isLow && number < (min as number)) ||
-            (isHigh && number > (max as number))
-          ) {
-            throw new Error(
-              `${action} on ${name} takes a number ${isLow && isHigh ? `from ${min} to ${max}` : isLow ? `of ${min} or more` : `of ${max} or less`}, not ${number}.`,
-            );
-          }
-          out[at] = number;
+          const toNumber = (raw: unknown): number => {
+            const number =
+              typeof raw === 'string' && raw.trim() ? Number(raw) : raw;
+            if (typeof number !== 'number' || !Number.isFinite(number)) {
+              throw refuse(value, expected);
+            }
+            const { min, max } = entry.reported;
+            const isLow = typeof min === 'number' && Number.isFinite(min);
+            const isHigh = typeof max === 'number' && Number.isFinite(max);
+            if (
+              (isLow && number < (min as number)) ||
+              (isHigh && number > (max as number))
+            ) {
+              throw new Error(
+                `${action} on ${name} takes ${count ? 'numbers' : 'a number'} ${isLow && isHigh ? `from ${min} to ${max}` : isLow ? `of ${min} or more` : `of ${max} or less`}, not ${number}.`,
+              );
+            }
+            return number;
+          };
+          out[at] = count
+            ? (value as readonly unknown[]).map(toNumber)
+            : toNumber(value);
           return;
         }
         case 'text': {
@@ -1484,12 +1498,24 @@ export function createAgent(options: AgentOptions = {}): Agent {
       );
     }
     // A number the component moved, like one snapped to its step, isn't
-    // the one asked for.
-    if (goal && !isSecret && typeof goal.value === 'number') {
+    // the one asked for; nor is a list of them, like a range slider's.
+    const isNumbers = (value: unknown): value is readonly number[] | number =>
+      typeof value === 'number' ||
+      (Array.isArray(value) &&
+        value.length > 0 &&
+        value.every((each) => typeof each === 'number'));
+    const isMoved = (now: number, asked: number) =>
+      Math.abs(now - asked) > 1e-9 * Math.max(1, Math.abs(asked));
+    if (goal && !isSecret && isNumbers(goal.value)) {
       const now = reported()[goal.key];
+      const asked = goal.value;
       if (
-        typeof now === 'number' &&
-        Math.abs(now - goal.value) > 1e-9 * Math.max(1, Math.abs(goal.value))
+        isNumbers(now) &&
+        (typeof asked === 'number'
+          ? typeof now === 'number' && isMoved(now, asked)
+          : Array.isArray(now) &&
+            now.length === asked.length &&
+            now.some((each, at) => isMoved(each, asked[at]!)))
       ) {
         const { step } = reported();
         const steps =

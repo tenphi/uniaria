@@ -24,6 +24,7 @@ export default defineConfig({
     combobox: 'src/combobox.ts',
     form: 'src/form.ts',
     tabs: 'src/tabs.ts',
+    slider: 'src/slider.ts',
   },
   format: 'esm',
   platform: 'neutral',

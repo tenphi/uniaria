@@ -1,0 +1,313 @@
+/*
+ * Portions adapted from UI SDK (packages/core/src/components/slider/slider-values.ts,
+ * packages/core/src/foundation/number/format.ts):
+ * Copyright 2026 Vercel, Inc.
+ * Portions adapted from React Spectrum (react-stately slider/useSliderState.ts):
+ * Copyright 2020 Adobe. All rights reserved.
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not
+ * use this file except in compliance with the License. You may obtain a copy
+ * of the License at http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ * WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+ * License for the specific language governing permissions and limitations
+ * under the License.
+ */
+
+/**
+ * Slider's arithmetic (`./spec.md`, Props and Keyboard), DOM-free: a value
+ * kept on the step and between the bounds, a range kept sorted with its gap,
+ * each thumb's own bounds, the thumb a press or a first move picks, where a
+ * key takes a thumb, and the value text's decimals. Values sit on
+ * `min + n × step`, as React Aria's and UI SDK's.
+ */
+
+import {
+  addDecimal,
+  clamp,
+  roundToStepPrecision,
+  snapToStep,
+} from '../number-input/number';
+
+/** A number for one thumb, a pair for a range. */
+export type SliderValue = number | readonly [number, number];
+
+/** The bounds, the step and the gap a range keeps, in values. */
+export interface SliderRange {
+  readonly min: number;
+  readonly max: number;
+  readonly step: number;
+  /** `minStepsBetweenThumbs` steps, as a value. */
+  readonly gap: number;
+}
+
+const finite = (value: unknown, fallback: number): number =>
+  typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+
+/** The props' bounds and step, made usable: a step above 0, max ≥ min. */
+export function rangeOf(
+  minValue: unknown,
+  maxValue: unknown,
+  step: unknown,
+  minStepsBetweenThumbs: unknown,
+): SliderRange {
+  const min = finite(minValue, 0);
+  const max = Math.max(finite(maxValue, 100), min);
+  const size = finite(step, 1) > 0 ? finite(step, 1) : 1;
+  const steps = Math.max(0, Math.round(finite(minStepsBetweenThumbs, 0)));
+  return {
+    min,
+    max,
+    step: size,
+    gap: roundToStepPrecision(steps * size, size),
+  };
+}
+
+/** The highest value on the step: `max`, or the last step below it. */
+export function lastStep(range: SliderRange): number {
+  return snapToStep(range.max, range.min, range.max, range.step);
+}
+
+/** A value on the step, between the bounds. */
+export function snapped(value: number, range: SliderRange): number {
+  return snapToStep(
+    clamp(value, range.min, range.max),
+    range.min,
+    range.max,
+    range.step,
+  );
+}
+
+/** Whether a raw value is a range: a pair. */
+export function isRangeValue(raw: unknown): boolean {
+  return Array.isArray(raw);
+}
+
+const numberOf = (raw: unknown): number | undefined => {
+  const value = typeof raw === 'string' && raw.trim() ? Number(raw) : raw;
+  return typeof value === 'number' && Number.isFinite(value)
+    ? value
+    : undefined;
+};
+
+/**
+ * The values a raw value keeps, one per thumb: on the step, between the
+ * bounds, a pair sorted and at least the gap apart where the range has
+ * room. Without a value, the minimum.
+ */
+export function valuesOf(raw: unknown, range: SliderRange): number[] {
+  if (Array.isArray(raw)) {
+    const first = snapped(numberOf(raw[0]) ?? range.min, range);
+    const second = snapped(numberOf(raw[1]) ?? first, range);
+    let low = Math.min(first, second);
+    let high = Math.max(first, second);
+    if (roundToStepPrecision(high - low, range.step) < range.gap) {
+      high = Math.min(addDecimal(low, range.gap), lastStep(range));
+      low = Math.max(
+        roundToStepPrecision(high - range.gap, range.step),
+        range.min,
+      );
+    }
+    return [low, high];
+  }
+  return [snapped(numberOf(raw) ?? range.min, range)];
+}
+
+/** Values in a raw value's shape: a number, or a pair. */
+export function shapeOf(
+  values: readonly number[],
+  isRange: boolean,
+): SliderValue {
+  return isRange
+    ? [values[0] ?? 0, values[1] ?? values[0] ?? 0]
+    : (values[0] ?? 0);
+}
+
+export function sameValues(
+  a: readonly number[],
+  b: readonly number[],
+): boolean {
+  return a.length === b.length && a.every((value, at) => value === b[at]);
+}
+
+/** A thumb's own bounds: the slider's, less the other thumb and the gap. */
+export function thumbBounds(
+  values: readonly number[],
+  index: number,
+  range: SliderRange,
+): { readonly lower: number; readonly upper: number } {
+  const top = lastStep(range);
+  if (values.length < 2) return { lower: range.min, upper: top };
+  const [low = range.min, high = top] = values;
+  return index === 0
+    ? {
+        lower: range.min,
+        upper: Math.max(
+          range.min,
+          roundToStepPrecision(high - range.gap, range.step),
+        ),
+      }
+    : {
+        lower: Math.min(top, addDecimal(low, range.gap)),
+        upper: top,
+      };
+}
+
+/**
+ * The values with one thumb moved toward `target`: on the step, and stopped
+ * at its own bounds, so thumbs never cross or push.
+ */
+export function moveThumb(
+  values: readonly number[],
+  index: number,
+  target: number,
+  range: SliderRange,
+): number[] {
+  const { lower, upper } = thumbBounds(values, index, range);
+  const next = [...values];
+  next[index] = clamp(snapped(target, range), lower, upper);
+  return next;
+}
+
+/** The thumbs that share a thumb's value, in order. */
+export function stackAt(values: readonly number[], index: number): number[] {
+  return values.flatMap((value, other) =>
+    value === values[index] ? [other] : [],
+  );
+}
+
+/**
+ * The thumb a press on the track moves: the nearest by the distance before
+ * snapping, the first on a tie (UI SDK). On stacked thumbs, the side of the
+ * press picks; a press right on them picks none yet (`null`), and the first
+ * move's direction will.
+ */
+export function thumbForPress(
+  values: readonly number[],
+  pressed: number,
+): { readonly index: number | null; readonly stack: number[] } {
+  let nearest = 0;
+  values.forEach((value, index) => {
+    const best = values[nearest] ?? value;
+    if (Math.abs(value - pressed) < Math.abs(best - pressed)) nearest = index;
+  });
+  const stack = stackAt(values, nearest);
+  const value = values[nearest] ?? pressed;
+  if (stack.length === 1) return { index: nearest, stack };
+  if (pressed < value) return { index: stack[0] ?? nearest, stack };
+  if (pressed > value) return { index: stack[stack.length - 1]!, stack };
+  return { index: null, stack };
+}
+
+/** On stacked thumbs, the one a move in `direction` takes. */
+export function thumbForDirection(
+  stack: readonly number[],
+  direction: number,
+): number {
+  return (direction < 0 ? stack[0] : stack[stack.length - 1]) ?? 0;
+}
+
+/** Where a value sits, from 0 to 100, for `--slider-position`. */
+export function percentOf(value: number, range: SliderRange): number {
+  if (!(range.max > range.min)) return 0;
+  const fraction =
+    (clamp(value, range.min, range.max) - range.min) / (range.max - range.min);
+  return Math.round(fraction * 100 * 10_000) / 10_000;
+}
+
+/**
+ * Page Up and Page Down's step: `pageStep` on the step, or a tenth of the
+ * range on the step; never less than one step (React Aria's `pageSize`).
+ */
+export function pageStepOf(
+  range: SliderRange,
+  pageStep: number | undefined,
+): number {
+  const size = range.max - range.min;
+  const wanted =
+    typeof pageStep === 'number' && Number.isFinite(pageStep) && pageStep > 0
+      ? pageStep
+      : size / 10;
+  return Math.max(snapToStep(wanted, 0, size, range.step), range.step);
+}
+
+export interface KeyContext {
+  readonly shiftKey: boolean;
+  readonly isRtl: boolean;
+  readonly orientation: 'horizontal' | 'vertical';
+  readonly pageStep: number;
+}
+
+/**
+ * Where a key takes a thumb, or `null` for a key the slider leaves alone.
+ * Every arrow works in either orientation; Right goes down in a
+ * right-to-left page on a horizontal slider. Shift takes a page step.
+ */
+export function keyTarget(
+  key: string,
+  context: KeyContext,
+  current: number,
+  bounds: { readonly lower: number; readonly upper: number },
+  range: SliderRange,
+): number | null {
+  const isFlipped = context.isRtl && context.orientation === 'horizontal';
+  const amount = context.shiftKey ? context.pageStep : range.step;
+  switch (key) {
+    case 'ArrowUp':
+      return addDecimal(current, amount);
+    case 'ArrowDown':
+      return addDecimal(current, -amount);
+    case 'ArrowRight':
+      return addDecimal(current, isFlipped ? -amount : amount);
+    case 'ArrowLeft':
+      return addDecimal(current, isFlipped ? amount : -amount);
+    case 'PageUp':
+      return addDecimal(current, context.pageStep);
+    case 'PageDown':
+      return addDecimal(current, -context.pageStep);
+    case 'Home':
+      return bounds.lower;
+    case 'End':
+      return bounds.upper;
+    default:
+      return null;
+  }
+}
+
+/** How many decimals a number shows: `1e-7` has 7. */
+export function decimalsOf(value: number): number {
+  const text = String(value).toLowerCase();
+  const exponent = text.indexOf('e-');
+  if (exponent >= 0) {
+    const mantissa = text.slice(0, exponent).split('.')[1]?.length ?? 0;
+    return mantissa + Number(text.slice(exponent + 2));
+  }
+  return text.split('.')[1]?.length ?? 0;
+}
+
+/**
+ * The value text's options: without a maximum of the consumer's, at least
+ * the step's decimals, and never fewer than Intl would show, so a step of
+ * 0.0001 never reads as 0 and dollars keep their cents (UI SDK).
+ */
+export function displayOptions(
+  options: Intl.NumberFormatOptions,
+  step: number,
+  defaultDecimals: number,
+): Intl.NumberFormatOptions {
+  if (
+    options.maximumFractionDigits !== undefined ||
+    options.maximumSignificantDigits !== undefined
+  ) {
+    return options;
+  }
+  const decimals = decimalsOf(step) + (options.style === 'percent' ? -2 : 0);
+  return {
+    ...options,
+    maximumFractionDigits: Math.min(
+      100,
+      Math.max(options.minimumFractionDigits ?? 0, decimals, defaultDecimals),
+    ),
+  };
+}

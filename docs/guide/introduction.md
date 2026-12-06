@@ -59,8 +59,8 @@ Chromium, Firefox and WebKit, check what a screen reader would say, and run
 nightly against VoiceOver and NVDA. See [Accessibility](./accessibility.md).
 
 **Small and dependency-light.** Small utilities are written in-house. The only
-runtime dependencies are `@internationalized/number` for NumberField's
-locale-aware numbers, and TanStack Virtual, bundled into the optional
+runtime dependencies are `@internationalized/number` for NumberField's and
+Slider's locale-aware numbers, and TanStack Virtual, bundled into the optional
 `@uniaria/core/virtual` entry.
 
 ## What UniAria is not
@@ -88,8 +88,8 @@ Base UI and Zag.js, and when one of them fits better, see
 
 UniAria covers Button (with link mode), ToggleButton, Form, Field,
 TextField (inputs and text areas), NumberField, Checkbox, CheckboxGroup,
-Switch, RadioGroup, Dialog, Popover, Tooltip, Listbox, Autocomplete, Select
-and Combobox. TextInput, the input inside the text fields, and NumberInput,
+Switch, RadioGroup, Slider, Dialog, Popover, Tooltip, Listbox, Autocomplete,
+Select, Combobox and Tabs. TextInput, the input inside the text fields, and NumberInput,
 the number input inside NumberField, have no element and are for your own
 definitions and field layouts. See [Components](../components/index.mdx) and
 [Custom components](./custom-components.md#build-on-the-controls).

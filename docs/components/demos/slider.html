@@ -1,0 +1,39 @@
+<form id="filters">
+  <uni-slider id="volume" default-value="40" name="volume">
+    <div data-uni="slider">
+      <span data-element="Label">Volume</span>
+      <output data-element="Output"></output>
+      <div data-element="Track">
+        <div data-element="Fill"></div>
+        <div data-element="Thumb">
+          <input data-element="Input" type="range" />
+        </div>
+      </div>
+    </div>
+  </uni-slider>
+
+  <uni-slider
+    id="price"
+    default-value="[200, 800]"
+    max-value="1000"
+    step="10"
+    min-steps-between-thumbs="5"
+    name="price"
+  >
+    <div data-uni="slider">
+      <span data-element="Label">Price</span>
+      <output data-element="Output"></output>
+      <div data-element="Track">
+        <div data-element="Fill"></div>
+        <div data-element="Thumb">
+          <input data-element="Input" type="range" />
+        </div>
+        <div data-element="EndThumb">
+          <input data-element="EndInput" type="range" />
+        </div>
+      </div>
+      <p data-element="Description">Per night, at least $50 apart.</p>
+    </div>
+  </uni-slider>
+</form>
+<output id="log">Drag a thumb, press the track or use the arrow keys.</output>

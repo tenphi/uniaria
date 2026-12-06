@@ -23,6 +23,7 @@ import { field } from '@uniaria/core/field';
 import { listbox } from '@uniaria/core/listbox';
 import { numberField } from '@uniaria/core/number-field';
 import { select } from '@uniaria/core/select';
+import { slider } from '@uniaria/core/slider';
 import { textField } from '@uniaria/core/text-field';
 import { toggleButton } from '@uniaria/core/toggle-button';
 import { tooltip } from '@uniaria/core/tooltip';
@@ -66,6 +67,7 @@ const definitions: Readonly<Record<string, AnyDefinition>> = {
   combobox,
   form,
   tabs,
+  slider,
 };
 
 /** Form values a consumer would pass as defaults in React. */

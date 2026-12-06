@@ -102,6 +102,11 @@
       "types": "./dist/tabs.d.ts",
       "default": "./dist/tabs.js"
     },
+    "./slider": {
+      "uniaria-source": "./src/components/slider.ts",
+      "types": "./dist/slider.d.ts",
+      "default": "./dist/slider.js"
+    },
     "./build": {
       "uniaria-source": "./src/build.ts",
       "types": "./dist/build.d.ts",

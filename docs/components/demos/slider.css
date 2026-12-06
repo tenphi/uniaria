@@ -1,0 +1,18 @@
+/* The page's layout. The sliders' look is @uniaria/styles' default. */
+:root {
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+}
+body {
+  display: grid;
+  gap: 2rem;
+  margin: 1.5rem;
+  background: var(--uni-surface-color);
+  color: var(--uni-text-color);
+}
+form {
+  display: grid;
+  gap: 2rem;
+  max-width: 22rem;
+}

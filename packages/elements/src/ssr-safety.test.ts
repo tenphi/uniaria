@@ -26,6 +26,7 @@ const entries = {
   '@uniaria/elements/combobox': () => import('./combobox'),
   '@uniaria/elements/form': () => import('./form'),
   '@uniaria/elements/tabs': () => import('./tabs'),
+  '@uniaria/elements/slider': () => import('./slider'),
 };
 
 describe('SSR safety', () => {
@@ -76,5 +77,7 @@ describe('SSR safety', () => {
     expect(UniForm).toBeUndefined();
     const { UniTabs } = await import('./tabs');
     expect(UniTabs).toBeUndefined();
+    const { UniSlider } = await import('./slider');
+    expect(UniSlider).toBeUndefined();
   });
 });

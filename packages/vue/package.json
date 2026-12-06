@@ -120,6 +120,11 @@
       "types": "./dist/async-options.d.ts",
       "default": "./dist/async-options.js"
     },
+    "./slider": {
+      "uniaria-source": "./src/slider.ts",
+      "types": "./dist/slider.d.ts",
+      "default": "./dist/slider.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
