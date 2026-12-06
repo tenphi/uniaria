@@ -11,7 +11,9 @@
  * `action` and leaves the text; Escape clearing the text; presses in the
  * list keeping or bringing focus to the input, and touch; the states; the
  * text in forms and on reset; focus within; public state, render counts,
- * spoken output and the virtualized list. Phase 6.
+ * spoken output and the virtualized list. Phase 6. `isFiltered` and `query`
+ * joined the public state on 2026-12-06 (owner): the scenarios that read
+ * them are phase 10 until the adapters' runs reach it.
  *
  * Popup mode is for definitions that compose Autocomplete, and Combobox's
  * suite covers it. Every scenario passes `items`; reading them from markup
@@ -43,6 +45,8 @@ type MountedAutocomplete = Mounted<AutocompleteProps, AutocompleteState>;
 
 const PHASE = { phase: 6 } as const;
 const TOUCH = { phase: 6, needs: ['touch'] } as const;
+/** `isFiltered` and `query` in the public state (owner, 2026-12-06). */
+const FILTER_STATE = { phase: 10 } as const;
 
 /** The named parts every template renders and the state attributes reach. */
 const PARTS = ['root', 'label', 'input', 'list', 'empty', 'error'];
@@ -2026,6 +2030,8 @@ export const autocompleteConformance = defineConformance<
           isErrorShown: false,
           isFocusWithin: false,
           isFocusVisible: false,
+          isFiltered: false,
+          query: '',
           isVirtualized: false,
           renderedKeys: ['apple', 'banana', 'cherry', 'date'],
           renderedSections: [],
@@ -2037,6 +2043,8 @@ export const autocompleteConformance = defineConformance<
           isOpen: true,
           focusedKey: null,
           isFocusWithin: true,
+          isFiltered: true,
+          query: 'b',
         });
         await keyboard.press('ArrowDown');
         expect(mounted.state().focusedKey).toBe('banana');
@@ -2046,9 +2054,72 @@ export const autocompleteConformance = defineConformance<
           inputValue: 'b',
           isOpen: true,
           focusedKey: 'banana',
+          isFiltered: true,
+          query: 'b',
         });
       },
-      PHASE,
+      FILTER_STATE,
+    );
+
+    scenario(
+      'isFiltered and query say what the filter matches now: trimmed text, nothing while it shows every option',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: fruit(),
+          props: { items: FRUIT },
+        });
+        input(mounted).focus();
+        await keyboard.press('Space');
+        expect(shownKeys(mounted)).toEqual(ALL);
+        expect(mounted.state()).toMatchObject({
+          inputValue: ' ',
+          isFiltered: false,
+          query: '',
+        });
+
+        await typeText(keyboard, 'ch ');
+        expect(shownKeys(mounted)).toEqual(['cherry']);
+        expect(mounted.state()).toMatchObject({
+          inputValue: ' ch ',
+          isFiltered: true,
+          query: 'ch',
+        });
+
+        await retype(mounted, keyboard, 'zz');
+        expect(shownKeys(mounted)).toEqual([]);
+        expect(mounted.state()).toMatchObject({
+          isEmpty: true,
+          isFiltered: true,
+          query: 'zz',
+        });
+
+        await mounted.call('showAll');
+        expect(shownKeys(mounted)).toEqual(ALL);
+        expect(mounted.state()).toMatchObject({
+          inputValue: 'zz',
+          isFiltered: false,
+          query: '',
+        });
+
+        await retype(mounted, keyboard, 'b');
+        expect(mounted.state()).toMatchObject({ isFiltered: true, query: 'b' });
+        await retype(mounted, keyboard, '');
+        expect(mounted.state()).toMatchObject({
+          inputValue: '',
+          isFiltered: false,
+          query: '',
+        });
+
+        await mounted.setProps({ filter: false });
+        await retype(mounted, keyboard, 'ch');
+        expect(shownKeys(mounted)).toEqual(ALL);
+        expect(mounted.state()).toMatchObject({
+          inputValue: 'ch',
+          isFiltered: false,
+          query: '',
+        });
+      },
+      FILTER_STATE,
     );
 
     scenario(
