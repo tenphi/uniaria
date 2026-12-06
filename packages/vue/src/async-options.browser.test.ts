@@ -50,10 +50,11 @@ function search(
     context: AsyncOptionsContext,
   ) => Promise<readonly Fruit[]>,
   isImmediate = false,
+  debounce?: number,
 ) {
   return defineComponent({
     setup() {
-      const options = useAsyncOptions(load, { isImmediate });
+      const options = useAsyncOptions(load, { isImmediate, debounce });
       const fruit = useCombobox(() => ({
         items: options.state.value.items,
         filter: false,
@@ -101,6 +102,10 @@ afterEach(async () => {
   document.body.replaceChildren();
 });
 
+/** A pause no gap between two test keystrokes reaches, even on a busy CI runner, so typing loads once. */
+const TYPING_PAUSE = 1000;
+const POLL_TIMEOUT = TYPING_PAUSE + 3000;
+
 async function typeText(text: string): Promise<void> {
   for (const character of text) await keyboard.press(character);
 }
@@ -113,14 +118,14 @@ const optionTexts = (container: HTMLElement) =>
 describe('useAsyncOptions', () => {
   it('loads for what is typed once typing pauses, busy while it loads', async () => {
     const { calls, load } = server();
-    const container = mount(search(load));
+    const container = mount(search(load, false, TYPING_PAUSE));
     const input = container.querySelector('input')!;
     const list = container.querySelector<HTMLElement>('[data-element="List"]')!;
     input.focus();
     await typeText('ap');
     await expect.poll(() => list.getAttribute('aria-busy')).toBe('true');
     await expect
-      .poll(() => optionTexts(container))
+      .poll(() => optionTexts(container), { timeout: POLL_TIMEOUT })
       .toEqual(['Apple', 'Apricot']);
     expect(calls.map((call) => call.query)).toEqual(['ap']);
     await expect.poll(() => list.hasAttribute('aria-busy')).toBe(false);
