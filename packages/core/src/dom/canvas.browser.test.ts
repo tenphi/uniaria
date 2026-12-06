@@ -387,8 +387,9 @@ describe('createViewport with a pointer', () => {
     expect(near).toBeTruthy();
   });
 
-  it('pans with the middle button from anywhere, before the items hear it', () => {
+  it('pans with the middle button from anywhere, before the items hear it, and leaves focus be', () => {
     const { near, at, view } = mount();
+    near.focus();
     let wasPrevented: boolean | undefined;
     near.addEventListener('pointerdown', (event) => {
       wasPrevented = event.defaultPrevented;
@@ -397,6 +398,7 @@ describe('createViewport with a pointer', () => {
     expect(wasPrevented).toBe(true);
     pointer('pointermove', at(100, 80), document, { buttons: 4 });
     expect(view()).toEqual({ x: 40, y: 20, zoom: 1 });
+    expect(document.activeElement).toBe(near);
     pointer('pointerup', at(100, 80), document, { button: 1 });
   });
 
