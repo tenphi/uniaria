@@ -565,7 +565,12 @@ and a cell range repaints to the cell under the pointer. React Aria's
 fixed 20 px band, and pointer drags get none, so UI SDK's behavior stands.
 Where it differs from UI SDK: it goes through the pointer's document and
 that document's window rather than the globals, so a drag inside an iframe
-scrolls there.
+scrolls there; and a scroller goes no further than the end it had when
+the drag began scrolling it (either sign, for an axis that runs right to
+left), since an item translated to follow the pointer (`--drag-y` without
+a preview, `--move-y`) adds the distance scrolled to the scroll area and
+would scroll on past the content. Content added during the drag is
+reached by the next one.
 
 Context menus (#150) are React Aria's `useContextMenu`: `createContextMenu`
 for a part and `createItemContextMenu` for a collection's items. The

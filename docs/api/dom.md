@@ -1726,6 +1726,12 @@ position on every move, and `stop()`, as the drag ends.
 - **Holding still.** It scrolls every frame while the pointer rests near
   an edge. `scrolledAround(element, scrolled)` sums how far the scrollers
   around an element went, to move a dragged item along with its content.
+- **The end stays put.** A scroller goes no further than the end it had
+  when the drag began scrolling it. A dragged item translated to stay under
+  the pointer adds to the scroll area as the content scrolls, which would
+  otherwise push the end away every frame. Content a scroller gains during
+  a drag, such as more rows loaded at the bottom, is reached by the next
+  drag.
 
 ```ts
 // A drag of your own: scroll near the edges, and find the target again

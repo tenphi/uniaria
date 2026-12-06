@@ -18,6 +18,12 @@ afterEach(() => {
 });
 
 const nextTask = () => new Promise((resolve) => setTimeout(resolve));
+const frames = (count: number) =>
+  new Promise<void>((resolve) => {
+    const step = (left: number) =>
+      left ? requestAnimationFrame(() => step(left - 1)) : resolve();
+    step(count);
+  });
 
 /** Rows from `key:level` pairs. */
 const rowsOf = (text: string): TreeRow[] =>
@@ -43,6 +49,8 @@ interface MountOptions {
   readonly collapsed?: readonly string[];
   readonly dir?: 'ltr' | 'rtl';
   readonly hasHandles?: boolean;
+  /** The tree's own style, in place of a plain column. */
+  readonly rootStyle?: string;
 }
 
 /**
@@ -56,6 +64,7 @@ function mount({
   collapsed = [],
   dir = 'ltr',
   hasHandles = false,
+  rootStyle = 'display: flex; flex-direction: column; width: 200px',
 }: MountOptions = {}) {
   let rows = rowsOf(initial);
   const changes: {
@@ -94,10 +103,7 @@ function mount({
   const host = document.createElement('uni-tree');
   const root = document.createElement('div');
   root.dir = dir;
-  root.setAttribute(
-    'style',
-    'display: flex; flex-direction: column; width: 200px',
-  );
+  root.setAttribute('style', rootStyle);
   const items = new Map<string, HTMLElement>();
   for (const row of rows) {
     const item = document.createElement('div');
@@ -496,6 +502,36 @@ describe('createTreeReorder with a pointer', () => {
         pointerType: 'touch',
       },
     );
+  });
+});
+
+describe('createTreeReorder near a scroller edge', () => {
+  it('scrolls no further than the rows go while the row follows the pointer', async () => {
+    const { root, items } = mount({
+      rows: Array.from({ length: 12 }, (_, at) => `r${at + 1}:1`).join(' '),
+      rootStyle:
+        'display: flex; flex-direction: column; width: 200px; height: 150px; overflow: auto; position: relative',
+    });
+    // The consumer's styles keep the dragged row under the pointer.
+    const style = document.createElement('style');
+    style.textContent =
+      '[data-dragging] { translate: var(--drag-x) var(--drag-y); }';
+    document.body.append(style);
+    root.scrollTop = 0;
+    const end = root.scrollHeight - root.clientHeight;
+    expect(end).toBe(210);
+    const row = items.get('r1')!;
+    const start = centerOf(row);
+    const bottom = root.getBoundingClientRect().bottom - 4;
+    pointer('pointerdown', start, {}, row);
+    pointer('pointermove', { x: start.x, y: start.y + 10 });
+    pointer('pointermove', { x: start.x, y: bottom });
+    await frames(60);
+    // The translated row grows the scroll area as it follows: the end of
+    // the rows still ends the scrolling.
+    expect(root.scrollTop).toBeGreaterThan(end - 20);
+    expect(root.scrollTop).toBeLessThanOrEqual(end);
+    pointer('pointerup', { x: start.x, y: bottom }, {}, row);
   });
 });
 
