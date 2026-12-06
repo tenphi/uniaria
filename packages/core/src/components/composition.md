@@ -544,6 +544,8 @@ and `ComboboxPopoverTrigger` an alias of it.
 | isErrorShown     | `boolean`           | Field's.                                                                                       |
 | isFocusWithin    | `boolean`           | Focus is in Autocomplete, as `focusChange` counts it.                                          |
 | isFocusVisible   | `boolean`           | That focus came from the keyboard.                                                             |
+| isFiltered       | `boolean`           | The filter narrows the options now (owner, 2026-12-06).                                        |
+| query            | `string`            | The trimmed text the filter matches, or `''` while it shows every option (owner, 2026-12-06).  |
 | isVirtualized    | `boolean`           | Listbox's.                                                                                     |
 | renderedKeys     | `readonly string[]` | Listbox's.                                                                                     |
 | renderedSections | `readonly string[]` | Listbox's.                                                                                     |
