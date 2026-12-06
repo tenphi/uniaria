@@ -2401,7 +2401,7 @@
           "name": "Anchor",
           "description": {
             "kind": "markdown",
-            "value": "- `anchor` of `<uni-select>`: Optional.\n- `anchor` of `<uni-combobox>`: Optional."
+            "value": "- `anchor` of `<uni-select>`: Optional."
           }
         },
         {
@@ -2646,7 +2646,7 @@
           "name": "Wrapper",
           "description": {
             "kind": "markdown",
-            "value": "- `wrapper` of `<uni-text-field>`: Optional.\n- `wrapper` of `<uni-checkbox>`: Optional.\n- `wrapper` of `<uni-number-field>`: Optional.\n- `wrapper` of `<uni-radio>`.\n- `wrapper` of `<uni-switch>`: Optional."
+            "value": "- `wrapper` of `<uni-text-field>`: Optional.\n- `wrapper` of `<uni-checkbox>`: Optional.\n- `wrapper` of `<uni-number-field>`: Optional.\n- `wrapper` of `<uni-autocomplete>`: Optional.\n- `wrapper` of `<uni-combobox>`: Optional.\n- `wrapper` of `<uni-radio>`.\n- `wrapper` of `<uni-switch>`: Optional."
           }
         }
       ]

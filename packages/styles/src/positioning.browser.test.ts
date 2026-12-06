@@ -115,12 +115,12 @@ describe.skipIf(!CSS.supports('position-area: top'))('in CSS mode', () => {
     expect(box(popup).left).toBeCloseTo(box(trigger).left, 0);
   });
 
-  test('a combobox’s list opens below its anchor, from its start', async () => {
+  test('a combobox’s list opens below its wrapper, from its start', async () => {
     await mountHtml(`
       <uni-combobox>
         <div data-uni="combobox">
           <label data-element="Label">Fruit</label>
-          <div data-element="Anchor">
+          <div data-element="Wrapper">
             <input data-element="Input" />
             <button data-element="Button"></button>
           </div>
@@ -130,10 +130,10 @@ describe.skipIf(!CSS.supports('position-area: top'))('in CSS mode', () => {
     const root = rootOf('combobox');
     await pointer.click(part(root, 'Button'));
     await settle();
-    const anchor = part(root, 'Anchor');
+    const wrapper = part(root, 'Wrapper');
     const popup = part(root, 'Popover');
     expectPlacedByCss(popup);
-    expect(box(popup).top - box(anchor).bottom).toBeCloseTo(8, 0);
-    expect(box(popup).left).toBeCloseTo(box(anchor).left, 0);
+    expect(box(popup).top - box(wrapper).bottom).toBeCloseTo(8, 0);
+    expect(box(popup).left).toBeCloseTo(box(wrapper).left, 0);
   });
 });

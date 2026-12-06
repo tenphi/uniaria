@@ -568,6 +568,7 @@ It has two modes:
 | ----------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | root        | any; usually `div`         | state attributes                                                                                                                                                                                                                                                                                                     | Optional. Field's root, around every other part.                           |
 | label       | `label` by default         | Field's                                                                                                                                                                                                                                                                                                              | Optional. Names the input and the list.                                    |
+| wrapper     | any; usually `div`         | Field's root attributes; state attributes                                                                                                                                                                                                                                                                            | Optional. The box around the input and the button, as TextField's.         |
 | input       | `input`                    | Combobox's, but not native `required`: `role="combobox"`, `aria-autocomplete="list"`, `aria-expanded`, `aria-controls`, `aria-activedescendant`, Field's control attributes, `autocomplete="off"`, `autocorrect="off"`, `spellcheck="false"`, `readonly`, `disabled`; TextInput's `value` property; state attributes | `type` is the consumer's.                                                  |
 | button      | `button`                   | Combobox's button attributes                                                                                                                                                                                                                                                                                         | Optional; popup mode only. Opens and closes the list without taking focus. |
 | popup       | any                        | state attributes                                                                                                                                                                                                                                                                                                     | Optional; popup mode only. The element the composer shows the list in.     |
@@ -916,6 +917,10 @@ From the Combobox spec:
   highlights, and the button never taking focus.
 - **Pointer and touch.** The rules for the input, the button and the
   options, from its Pointer and touch section.
+- **The wrapper** (2026-12-06, #192). A press on it outside a control of
+  its own (an `input`, a `button`, a link, a `label`, anything focusable)
+  has its `mousedown` prevented and focuses the input, as TextField's
+  does. A press on the rest of the root does nothing.
 
 Popup mode: focus leaving Autocomplete closes the list, and its
 focus-within counts the popup part, so focus on a control in the popup
@@ -971,7 +976,7 @@ named by the label or `labelledBy`, so an input named only by an
 As Combobox's, without Popover's phases and positioning:
 
 - `data-open`, `data-empty`, the state attributes and the focus attributes
-  on the named parts;
+  on the named parts, the wrapper included;
 - Button's on the button;
 - Listbox's on the options;
 - `hidden` on filtered-out options and groups;
@@ -1525,6 +1530,7 @@ component, Cube UI Kit, and the composites that need a number box.
     server HTML, and brings back two behaviors' part props on one element
     ([Composing in a definition](#composing-in-a-definition)). (c) Every
     box gets one part name (`wrapper`) for one CSS selector, renaming
-    Combobox's `anchor`. Decided: (a). (c) is decided on its own, since it
-    changes Combobox's scenarios; renaming is fine while UniAria has no
-    consumers (owner, 2026-12-06), see #192.
+    Combobox's `anchor`. Decided: (a). (c) was decided on its own, since it
+    changes Combobox's scenarios, and taken on 2026-12-06 (owner, #192):
+    renaming is fine while UniAria has no consumers. Autocomplete gained an
+    optional `wrapper`, and Combobox's `anchor` became its `wrapper`.

@@ -183,7 +183,7 @@ describe('checkPattern on UniAria elements', () => {
       <uni-combobox>
         <div data-uni="combobox">
           <label data-element="Label">Fruit</label>
-          <div data-element="Anchor">
+          <div data-element="Wrapper">
             <input data-element="Input" placeholder="Type to search" />
             <button data-element="Button"></button>
           </div>

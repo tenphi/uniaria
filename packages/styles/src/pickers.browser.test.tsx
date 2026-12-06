@@ -126,7 +126,7 @@ const COMBOBOX = `
   <uni-combobox>
     <div data-uni="combobox">
       <label data-element="Label">Fruit</label>
-      <div data-element="Anchor">
+      <div data-element="Wrapper">
         <input data-element="Input" />
         <button data-element="Button"></button>
       </div>
@@ -266,7 +266,7 @@ function ReactCombobox() {
   return (
     <div {...fruit.parts.root}>
       <label {...fruit.parts.label}>Fruit</label>
-      <div {...fruit.parts.anchor}>
+      <div {...fruit.parts.wrapper}>
         <input {...fruit.parts.input} />
         <button {...fruit.parts.button} />
       </div>
@@ -602,14 +602,14 @@ describe.each([
   });
 
   describe('Combobox', () => {
-    test('the anchor is the box, with the button inside it', async () => {
+    test('the wrapper is the box, with the button inside it', async () => {
       const root = await adapter.combobox();
-      const anchor = box(part(root, 'Anchor'));
+      const wrapper = box(part(root, 'Wrapper'));
       const button = box(part(root, 'Button'));
-      expect(anchor.height).toBeCloseTo(32, 0);
+      expect(wrapper.height).toBeCloseTo(32, 0);
       expect([button.width, button.height]).toEqual([24, 24]);
-      expect(anchor.right - button.right).toBeCloseTo(
-        button.top - anchor.top,
+      expect(wrapper.right - button.right).toBeCloseTo(
+        button.top - wrapper.top,
         1,
       );
       expect(style(part(root, 'Button'), '::before').content).not.toBe('none');
@@ -645,7 +645,7 @@ describe.each([
       );
       expect(highlighted).not.toBeNull();
       expect(ring(highlighted!).width).toBe(2);
-      expect(ring(part(root, 'Anchor')).width).toBe(2);
+      expect(ring(part(root, 'Wrapper')).width).toBe(2);
     });
   });
 

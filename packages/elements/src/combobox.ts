@@ -8,7 +8,7 @@
  * ```html
  * <uni-combobox required>
  *   <label data-element="Label">Fruit</label>
- *   <div data-element="Anchor">
+ *   <div data-element="Wrapper">
  *     <input data-element="Input" />
  *     <button data-element="Button"><svg aria-hidden="true">…</svg></button>
  *   </div>

@@ -49,7 +49,7 @@ export function FruitCombobox() {
   return (
     <div {...fruit.parts.root}>
       <label {...fruit.parts.label}>Fruit</label>
-      <div {...fruit.parts.anchor}>
+      <div {...fruit.parts.wrapper}>
         <input {...fruit.parts.input} />
         <button {...fruit.parts.button}>
           <ChevronIcon aria-hidden />
@@ -90,7 +90,7 @@ const fruit = useCombobox({ items: fruits });
 <template>
   <div v-bind="fruit.parts.root">
     <label v-bind="fruit.parts.label">Fruit</label>
-    <div v-bind="fruit.parts.anchor">
+    <div v-bind="fruit.parts.wrapper">
       <input v-bind="fruit.parts.input" />
       <button v-bind="fruit.parts.button">
         <ChevronIcon aria-hidden="true" />
@@ -120,7 +120,7 @@ const fruit = useCombobox({ items: fruits });
 <uni-combobox>
   <div data-uni="combobox">
     <label data-element="Label">Fruit</label>
-    <div data-element="Anchor">
+    <div data-element="Wrapper">
       <input data-element="Input" />
       <button data-element="Button"><svg aria-hidden="true">…</svg></button>
     </div>
@@ -473,22 +473,22 @@ cutting it.
 
 ## Anatomy
 
-| Part          | Element                    | Notes                                                                                                                                                                                                                                                                           |
-| ------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `root`        | any, usually `div`         | Around every other part. Focus leaving it settles the text and closes the list.                                                                                                                                                                                                 |
-| `label`       | `label` by default         | Names the input and the list. UniAria writes its `for`, so a click focuses the input.                                                                                                                                                                                           |
-| `anchor`      | any, usually `div`         | Optional. The box around the input and the button: the popover is placed against it and `--anchor-width` is its width. Without it, the input. Extras beside the input, such as a count or a button of yours, go in it too, as a prefix or a suffix goes in TextField's wrapper. |
-| `input`       | `input`                    | The text. `type` is yours (`text` or `search`); UniAria writes the `value` property.                                                                                                                                                                                            |
-| `button`      | `button`                   | Optional. Opens and closes the list without taking focus. Its icon is yours, hidden with `aria-hidden`.                                                                                                                                                                         |
-| `popover`     | any, usually `div`         | Always rendered, after the input. Hidden while closed.                                                                                                                                                                                                                          |
-| `arrow`       | any, inside the popover    | Optional. Points at the anchor.                                                                                                                                                                                                                                                 |
-| `scroller`    | any, usually `div`         | Only when virtualized: the box that scrolls, around the list.                                                                                                                                                                                                                   |
-| `list`        | any, usually `div` or `ul` | Inside the popover. Holds the options and groups.                                                                                                                                                                                                                               |
-| `empty`       | any                        | Optional, inside the popover and outside the list. Shown while no option matches, and keeps the list open then.                                                                                                                                                                 |
-| `description` | any                        | Optional. Describes the input.                                                                                                                                                                                                                                                  |
-| `error`       | any                        | Optional. Shown and announced while `isInvalid`.                                                                                                                                                                                                                                |
-| `errorText`   | any, inside `error`        | Optional. In a [Form](./form.mdx), UniAria writes the first error's text here; leave it out to render errors yourself.                                                                                                                                                          |
-| `hiddenInput` | `input`                    | Optional. Submits the value; UniAria makes it `type="hidden"` and writes its value.                                                                                                                                                                                             |
+| Part          | Element                    | Notes                                                                                                                                                                                                                                                                                                                              |
+| ------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `root`        | any, usually `div`         | Around every other part. Focus leaving it settles the text and closes the list.                                                                                                                                                                                                                                                    |
+| `label`       | `label` by default         | Names the input and the list. UniAria writes its `for`, so a click focuses the input.                                                                                                                                                                                                                                              |
+| `wrapper`     | any, usually `div`         | Optional. The box around the input and the button: the popover is placed against it and `--anchor-width` is its width. Without it, the input. Extras beside the input, such as a count or a button of yours, go in it too, as a prefix or a suffix goes in TextField's wrapper. A press on it outside a control focuses the input. |
+| `input`       | `input`                    | The text. `type` is yours (`text` or `search`); UniAria writes the `value` property.                                                                                                                                                                                                                                               |
+| `button`      | `button`                   | Optional. Opens and closes the list without taking focus. Its icon is yours, hidden with `aria-hidden`.                                                                                                                                                                                                                            |
+| `popover`     | any, usually `div`         | Always rendered, after the input. Hidden while closed.                                                                                                                                                                                                                                                                             |
+| `arrow`       | any, inside the popover    | Optional. Points at the wrapper.                                                                                                                                                                                                                                                                                                   |
+| `scroller`    | any, usually `div`         | Only when virtualized: the box that scrolls, around the list.                                                                                                                                                                                                                                                                      |
+| `list`        | any, usually `div` or `ul` | Inside the popover. Holds the options and groups.                                                                                                                                                                                                                                                                                  |
+| `empty`       | any                        | Optional, inside the popover and outside the list. Shown while no option matches, and keeps the list open then.                                                                                                                                                                                                                    |
+| `description` | any                        | Optional. Describes the input.                                                                                                                                                                                                                                                                                                     |
+| `error`       | any                        | Optional. Shown and announced while `isInvalid`.                                                                                                                                                                                                                                                                                   |
+| `errorText`   | any, inside `error`        | Optional. In a [Form](./form.mdx), UniAria writes the first error's text here; leave it out to render errors yourself.                                                                                                                                                                                                             |
+| `hiddenInput` | `input`                    | Optional. Submits the value; UniAria makes it `type="hidden"` and writes its value.                                                                                                                                                                                                                                                |
 
 A part keeps an `id` you give it, and everything that refers to the part
 follows it; UniAria writes an `id` only on a part that has none (see
@@ -633,7 +633,7 @@ native `required`, `readonly` and `disabled`, for `:required`, `:read-only` and
 `:disabled`.
 
 The popover gets Popover's custom properties, as on
-[Select](./select.mdx#styling): `--anchor-width` (the anchor's width, else the
+[Select](./select.mdx#styling): `--anchor-width` (the wrapper's width, else the
 input's), `--available-width` and `--available-height`. Use them on the
 popover:
 
@@ -650,7 +650,7 @@ popover:
 
 The optional [`@uniaria/styles`](../guide/default-styles.md) package styles
 every part, as in the demo above, whose CSS tab holds only the page's layout.
-The anchor is the field's box, as [TextField](./text-field.mdx)'s wrapper,
+The wrapper is the field's box, as [TextField](./text-field.mdx)'s is,
 around the input and the button, a quiet 24-pixel button that draws a chevron,
 so leave your icon out. The box keeps its ring while the keys move the
 highlight, since focus stays in the input. The popover, its motion and the

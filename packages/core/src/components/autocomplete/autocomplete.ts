@@ -99,6 +99,9 @@ const ACTIVE_DESCENDANT_DELAY = 500;
 const CONTROLS =
   'input, textarea, select, button, a[href], [tabindex], [contenteditable]';
 
+/** Elements in the wrapper that keep their own press, as in TextField. */
+const WRAPPER_CONTROLS = `${CONTROLS}, label`;
+
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 
 /** Unknown filter names warned about once per page, not per option. */
@@ -135,6 +138,7 @@ export const autocomplete = defineBehavior({
   parts: [
     'root',
     'label',
+    'wrapper',
     'input',
     'button',
     'popup',
@@ -796,6 +800,19 @@ export const autocomplete = defineBehavior({
       }
     };
 
+    // The wrapper draws the box around the input, as TextField's: a press
+    // on it outside any control focuses the input (#192).
+    const onWrapperMouseDown = (mouseEvent: MouseEvent) => {
+      const wrapper = partElement(ctx, 'wrapper');
+      if (!wrapper || mouseEvent.button !== 0 || isDisabled()) return;
+      const control = (mouseEvent.target as Element | null)?.closest(
+        WRAPPER_CONTROLS,
+      );
+      if (control && wrapper.contains(control)) return;
+      mouseEvent.preventDefault();
+      focusInput();
+    };
+
     const onInputFocus = (focusEvent: FocusEvent) => {
       if (!isPopup() || isFocusingFromPress) return;
       if (props.popupTrigger() === 'focus') {
@@ -1002,6 +1019,7 @@ export const autocomplete = defineBehavior({
         mousedown: onMouseDown,
       } satisfies DomHandlers,
       onButtonPointerDown,
+      onWrapperMouseDown,
       // As a press on the button opens it (Actions).
       open: () => open('button'),
       close: () => close(),
@@ -1131,6 +1149,11 @@ export const autocomplete = defineBehavior({
     return {
       root: withState(fieldParts.root),
       label: withState(fieldParts.label),
+      // The box around the input, with the state attributes, as TextField's.
+      wrapper: {
+        attrs: { ...fieldParts.root.attrs, ...state },
+        on: { mousedown: api.onWrapperMouseDown },
+      } satisfies DomPartProps,
       input,
       button: buttonPart,
       popup: {

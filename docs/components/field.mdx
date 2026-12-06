@@ -323,7 +323,7 @@ const fruit = useCombobox({ items: fruits, name: 'fruit' });
 
 <div {...fruit.parts.root}>
   <label {...fruit.parts.label}>Fruit</label>
-  <div {...fruit.parts.anchor}>{/* the input and its button */}</div>
+  <div {...fruit.parts.wrapper}>{/* the input and its button */}</div>
   <p {...fruit.parts.description}>We deliver it fresh.</p>
   <p {...fruit.parts.error}>
     <span {...fruit.parts.errorText} />
