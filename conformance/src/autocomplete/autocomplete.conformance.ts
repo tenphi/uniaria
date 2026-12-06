@@ -15,7 +15,9 @@
  * joined the public state on 2026-12-06 (owner): the scenarios that read
  * them are phase 10 until the adapters' runs reach it. The optional
  * `wrapper` around the input joined on 2026-12-06 (owner, #192), as in
- * TextField: its scenarios are phase 11.
+ * TextField: its scenarios are phase 11. Loading (`isLoading`,
+ * `loadingDelay`) joined on 2026-12-06 (owner, #126): the list busy, the
+ * delayed `data-loading` and the count waiting for the load, phase 12.
  *
  * Popup mode is for definitions that compose Autocomplete, and Combobox's
  * suite covers it. Every scenario passes `items`; reading them from markup
@@ -51,6 +53,8 @@ const TOUCH = { phase: 6, needs: ['touch'] } as const;
 const FILTER_STATE = { phase: 10 } as const;
 /** The optional wrapper around the input (owner, 2026-12-06, #192). */
 const WRAPPER = { phase: 11 } as const;
+/** Loading (owner, 2026-12-06, #126). */
+const LOADING = { phase: 12 } as const;
 
 /** The named parts every template renders and the state attributes reach. */
 const PARTS = ['root', 'label', 'input', 'list', 'empty', 'error'];
@@ -1852,6 +1856,98 @@ export const autocompleteConformance = defineConformance<
         expect(active(mounted)).toBe(input(mounted));
       },
       TOUCH,
+    );
+  });
+
+  group('loading', () => {
+    scenario(
+      'the list is busy at once; the named parts carry data-loading only once a load outlasts loadingDelay, and lose it as it ends',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: fruit(),
+          props: { items: FRUIT, loadingDelay: 300 },
+        });
+        const list = mounted.part('list');
+        expect(list.hasAttribute('aria-busy')).toBe(false);
+        await mounted.setProps({ isLoading: true });
+        expect(list.getAttribute('aria-busy')).toBe('true');
+        expectOnEveryPart(mounted, 'data-loading', false);
+        await expect
+          .poll(() => mounted.part('root').hasAttribute('data-loading'))
+          .toBe(true);
+        expectOnEveryPart(mounted, 'data-loading', true);
+        expect(list.getAttribute('aria-busy')).toBe('true');
+        await mounted.setProps({ isLoading: false });
+        expect(list.hasAttribute('aria-busy')).toBe(false);
+        expectOnEveryPart(mounted, 'data-loading', false);
+      },
+      LOADING,
+    );
+
+    scenario(
+      'a load that ends before loadingDelay never shows data-loading, and the delay is a second by default',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: fruit(),
+          props: { items: FRUIT, loadingDelay: 300 },
+        });
+        const root = mounted.part('root');
+        await mounted.setProps({ isLoading: true });
+        await pause(100);
+        await mounted.setProps({ isLoading: false });
+        await pause(400);
+        expect(root.hasAttribute('data-loading')).toBe(false);
+
+        const slow = await mount({
+          template: fruit(),
+          props: { items: FRUIT },
+        });
+        await slow.setProps({ isLoading: true });
+        await pause(600);
+        expect(slow.part('root').hasAttribute('data-loading')).toBe(false);
+        await expect
+          .poll(() => slow.part('root').hasAttribute('data-loading'), {
+            timeout: 2000,
+          })
+          .toBe(true);
+      },
+      LOADING,
+    );
+
+    scenario(
+      'while loading no option count is announced; when the load ends the count is, even unchanged, while focus is in',
+      async ({ mount, keyboard, listen }) => {
+        const mounted = await mount({
+          template: fruit(),
+          props: { items: FRUIT, filter: false },
+        });
+        input(mounted).focus();
+        const heard = await listen();
+        await mounted.setProps({ isLoading: true });
+        await typeText(keyboard, 'a');
+        await mounted.setProps({ items: FRUIT.slice(0, 2) });
+        await pause(100);
+        expect(await heard()).toEqual([]);
+        await mounted.setProps({ isLoading: false });
+        await expect.poll(heard).toEqual(['polite: 2 options available']);
+
+        await mounted.setProps({ isLoading: true });
+        await typeText(keyboard, 'p');
+        await mounted.setProps({ isLoading: false });
+        await expect
+          .poll(heard)
+          .toEqual([
+            'polite: 2 options available',
+            'polite: 2 options available',
+          ]);
+
+        byId(mounted, 'after').focus();
+        await mounted.setProps({ isLoading: true });
+        await mounted.setProps({ isLoading: false });
+        await pause(100);
+        expect(await heard()).toHaveLength(2);
+      },
+      LOADING,
     );
   });
 
