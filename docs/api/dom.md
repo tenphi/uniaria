@@ -177,6 +177,17 @@ off.
 
 ## Interactions
 
+**Asking for a change.** The interactions that change a value
+(`createReorder`, `createTransfer`, `createTreeReorder`, `createMove`,
+`createResize`, `createSpans`, `createViewport`, `createConnect`,
+`createArea` and `createCellRange`) ask for it through a callback that gets
+the change's details: pass them on to your bindable's `set()`. A change is
+refused only when those details are cancelled, by you with
+`change.cancel()` or by the bindable's owner cancelling the details it got.
+Then the interaction puts its draft back and says so. A controlled value
+that arrives on the owner's next render isn't a refusal, so the callback's
+return value is ignored.
+
 ### createPress
 
 ```ts
@@ -537,7 +548,7 @@ asks for the new order once, with the change reason `drag`. After UI SDK's
 | `item`                    | The item part.                                                                                                                                       |
 | `handle?`                 | A part inside each item to drag it by, rather than the whole item. A handle drags with touch too.                                                    |
 | `keys()`                  | The order now, by key.                                                                                                                               |
-| `onReorder(keys, change)` | An item dropped somewhere new: set this order. Pass `change` on to the bindable and return what `set()` returns, so a refusal puts it back.          |
+| `onReorder(keys, change)` | An item dropped somewhere new: set this order. Pass `change` on to the bindable's `set()`; cancelling it puts the item back.                         |
 | `axis?()`                 | `vertical` (default), `horizontal`, or `grid` for rows that wrap.                                                                                    |
 | `group?(key)`             | The keys that move with `key`, like the selection; `key` alone by default.                                                                           |
 | `isDisabled?(key)`        | An item that can't be picked up. It still moves aside for others.                                                                                    |
@@ -550,18 +561,18 @@ asks for the new order once, with the change reason `drag`. After UI SDK's
 
 It returns:
 
-| Member                      | Description                                                                                                            |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `order()`                   | The order to render: the draft while an item moves, else `keys()`.                                                     |
-| `isMoving(key)`             | The item is picked up, by itself or with its group.                                                                    |
-| `isDragging(key)`           | A pointer drags the item.                                                                                              |
-| `itemProps(key, handlers?)` | Each item's props: `data-moving`, `data-dragging` and its handlers. Pass the item's other handlers in (see below).     |
-| `handleProps(key)`          | A handle's props.                                                                                                      |
-| `grab(key)`                 | Picks an item up, as Enter does.                                                                                       |
-| `moveTo(index)`             | Moves the picked-up items to `index` among the others.                                                                 |
-| `drop(event?)`              | Drops them where they are.                                                                                             |
-| `cancel()`                  | Puts them back.                                                                                                        |
-| `move(key, index, change?)` | Moves an item at once, like a "Move to top" menu item, and returns whether it took. The reason is `action` by default. |
+| Member                      | Description                                                                                                                                                    |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `order()`                   | The order to render: the draft while an item moves, else `keys()`.                                                                                             |
+| `isMoving(key)`             | The item is picked up, by itself or with its group.                                                                                                            |
+| `isDragging(key)`           | A pointer drags the item.                                                                                                                                      |
+| `itemProps(key, handlers?)` | Each item's props: `data-moving`, `data-dragging` and its handlers. Pass the item's other handlers in (see below).                                             |
+| `handleProps(key)`          | A handle's props.                                                                                                                                              |
+| `grab(key)`                 | Picks an item up, as Enter does.                                                                                                                               |
+| `moveTo(index)`             | Moves the picked-up items to `index` among the others.                                                                                                         |
+| `drop(event?)`              | Drops them where they are.                                                                                                                                     |
+| `cancel()`                  | Puts them back.                                                                                                                                                |
+| `move(key, index, change?)` | Moves an item at once, like a "Move to top" menu item, and returns `false` when nothing changes or the change is cancelled. The reason is `action` by default. |
 
 - **Keyboard.** Enter or Space picks the focused item up. The arrows, Home
   and End move it, Enter or Space drops it, and Escape puts it back. Tab,
@@ -642,23 +653,23 @@ every list's order live in a draft you render, and the drop asks for the
 new lists once, with the change reason `drag`. After UI SDK's
 `createTransfer`.
 
-| Option                            | Description                                                                                                                                          |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `item`                            | The item part.                                                                                                                                       |
-| `list`                            | The list part, an item part keyed by the list's key.                                                                                                 |
-| `handle?`                         | A part inside each item to drag it by. A handle drags with touch too.                                                                                |
-| `lists()`                         | Every list now: `{ [list]: keys }`.                                                                                                                  |
-| `onTransfer(lists, change, move)` | Items dropped somewhere new: set these lists. Pass `change` on to the bindable and return what `set()` returns. `move` says what went where (below). |
-| `order?()`                        | The lists in the order the arrows across go through them; the order of `lists()`.                                                                    |
-| `axis?()`                         | `vertical` (default): items top to bottom, the lists side by side. `horizontal`: items left to right, the lists stacked.                             |
-| `accepts?(key, list)`             | Whether a list takes an item, like a column at its limit; every list does.                                                                           |
-| `group?(key)`                     | The keys that move with `key`, like the selection; `key` alone by default.                                                                           |
-| `isDisabled?(key)`                | An item that can't be picked up.                                                                                                                     |
-| `grabKeys?()`                     | The keys that pick an item up and drop it: `['Enter', ' ']` by default.                                                                              |
-| `label?(key)`                     | The name screen readers hear for an item; its text by default.                                                                                       |
-| `listLabel?(list)`                | The name screen readers hear for a list; its key by default.                                                                                         |
-| `message?(message)`               | What screen readers hear for each step; `transferMessage`, in English, by default. `''` says nothing.                                                |
-| `autoScroll?`                     | How a drag scrolls near a scroller's edge ([`createAutoScroll`](#createautoscroll)); `false` turns it off.                                           |
+| Option                            | Description                                                                                                                                                       |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `item`                            | The item part.                                                                                                                                                    |
+| `list`                            | The list part, an item part keyed by the list's key.                                                                                                              |
+| `handle?`                         | A part inside each item to drag it by. A handle drags with touch too.                                                                                             |
+| `lists()`                         | Every list now: `{ [list]: keys }`.                                                                                                                               |
+| `onTransfer(lists, change, move)` | Items dropped somewhere new: set these lists. Pass `change` on to the bindable's `set()`; cancelling it puts the items back. `move` says what went where (below). |
+| `order?()`                        | The lists in the order the arrows across go through them; the order of `lists()`.                                                                                 |
+| `axis?()`                         | `vertical` (default): items top to bottom, the lists side by side. `horizontal`: items left to right, the lists stacked.                                          |
+| `accepts?(key, list)`             | Whether a list takes an item, like a column at its limit; every list does.                                                                                        |
+| `group?(key)`                     | The keys that move with `key`, like the selection; `key` alone by default.                                                                                        |
+| `isDisabled?(key)`                | An item that can't be picked up.                                                                                                                                  |
+| `grabKeys?()`                     | The keys that pick an item up and drop it: `['Enter', ' ']` by default.                                                                                           |
+| `label?(key)`                     | The name screen readers hear for an item; its text by default.                                                                                                    |
+| `listLabel?(list)`                | The name screen readers hear for a list; its key by default.                                                                                                      |
+| `message?(message)`               | What screen readers hear for each step; `transferMessage`, in English, by default. `''` says nothing.                                                             |
+| `autoScroll?`                     | How a drag scrolls near a scroller's edge ([`createAutoScroll`](#createautoscroll)); `false` turns it off.                                                        |
 
 `move` is `{ key, from, to, index, moved }`: the picked-up item, the list
 it started in and the one it went to, its place there, and every item that
@@ -748,7 +759,7 @@ inside a collapsed item: only rows with an element on screen take part.
 | `item`                              | The row part.                                                                                                                                                                                                                          |
 | `handle?`                           | A part inside each row to drag it by. A handle drags with touch too.                                                                                                                                                                   |
 | `rows()`                            | The rows now: `{ key, level }[]` in reading order.                                                                                                                                                                                     |
-| `onTreeReorder(rows, change, move)` | A row dropped somewhere new: set these rows. Pass `change` on to the bindable and return what `set()` returns. `move` is below.                                                                                                        |
+| `onTreeReorder(rows, change, move)` | A row dropped somewhere new: set these rows. Pass `change` on to the bindable's `set()`; cancelling it puts the row back. `move` is below.                                                                                             |
 | `indent?()`                         | How far a drag goes sideways for each level, in pixels; 24.                                                                                                                                                                            |
 | `maxLevel?()`                       | The deepest level a row may reach; no limit by default.                                                                                                                                                                                |
 | `accepts?(key, parent)`             | Whether `parent` takes `key` as a child (`null`: the top level), like a folder that holds files while a file holds nothing. A row goes only where its parent takes it, at the nearest level that does; every row takes any by default. |
@@ -847,7 +858,7 @@ once. After UI SDK's `createMove`.
 | `item`                           | The item part.                                                                                                                                                             |
 | `handle?`                        | A part inside each item to drag it by, rather than the whole item.                                                                                                         |
 | `positions()`                    | Every item's position now, by key: `{ x, y }` in your units, usually CSS pixels.                                                                                           |
-| `onMove(positions, change)`      | Items moved: set these positions. Pass `change` on to the bindable and return what `set()` returns.                                                                        |
+| `onMove(positions, change)`      | Items moved: set these positions. Pass `change` on to the bindable's `set()`; cancelling it refuses them.                                                                  |
 | `group?(key)`                    | The keys that move with `key`, like the selection; `key` alone by default. Disabled items stay.                                                                            |
 | `isDisabled?(key)`               | An item the user can't move.                                                                                                                                               |
 | `step?()`                        | The grid a drop or a nudge lands on, and how far Alt with an arrow moves; 1.                                                                                               |
@@ -862,15 +873,15 @@ once. After UI SDK's `createMove`.
 
 It returns:
 
-| Member                          | Description                                                                                                                            |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `draft()`                       | What a pointer drags now: `{ keys, dx, dy, guides? }`, or `null`.                                                                      |
-| `isDragging(key)`               | A pointer drags the item, by itself or with its group.                                                                                 |
-| `itemProps(key, handlers?)`     | Each item's props: `data-dragging`, `--move-x` and `--move-y` while it's dragged, and its handlers. Pass the item's other handlers in. |
-| `handleProps(key)`              | A handle's props.                                                                                                                      |
-| `moveBy(keys, dx, dy, change?)` | Moves items by an offset at once, and returns whether it took. The reason is `action` by default.                                      |
-| `moveTo(key, point, change?)`   | Moves one item to a point at once.                                                                                                     |
-| `cancel()`                      | Ends a drag and puts its items back.                                                                                                   |
+| Member                          | Description                                                                                                                               |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `draft()`                       | What a pointer drags now: `{ keys, dx, dy, guides? }`, or `null`.                                                                         |
+| `isDragging(key)`               | A pointer drags the item, by itself or with its group.                                                                                    |
+| `itemProps(key, handlers?)`     | Each item's props: `data-dragging`, `--move-x` and `--move-y` while it's dragged, and its handlers. Pass the item's other handlers in.    |
+| `handleProps(key)`              | A handle's props.                                                                                                                         |
+| `moveBy(keys, dx, dy, change?)` | Moves items by an offset at once, and returns `false` when nothing changes or the change is cancelled. The reason is `action` by default. |
+| `moveTo(key, point, change?)`   | Moves one item to a point at once.                                                                                                        |
+| `cancel()`                      | Ends a drag and puts its items back.                                                                                                      |
 
 - **Pointer.** A press that moves 3 pixels drags the item, or its group,
   and the click after is prevented. A press in a text field, or one a
@@ -935,7 +946,7 @@ it renders nothing; the drop asks for the boxes once. After UI SDK's
 | `handle`                             | The handle part, an item part keyed by `handleKey()`.                                                                                                            |
 | `handleKey?(key, handle)`            | A handle's key among the handle part's items; `` `${key}:${handle}` ``.                                                                                          |
 | `boxes()`                            | Every box now, by key: `{ x, y, width, height }` in your units, usually CSS pixels.                                                                              |
-| `onResize(boxes, change)`            | Boxes changed: set these. Pass `change` on to the bindable and return what `set()` returns.                                                                      |
+| `onResize(boxes, change)`            | Boxes changed: set these. Pass `change` on to the bindable's `set()`; cancelling it refuses them.                                                                |
 | `isDisabled?(key)`                   | A box the user can't resize or move. Code still can.                                                                                                             |
 | `allowsMove?(key)`                   | Whether a press on the box, or Alt with an arrow, moves it; `true`.                                                                                              |
 | `min?(key)`, `max?(key)`             | The smallest and largest `{ width, height }`; 1 by 1 at least.                                                                                                   |
@@ -961,7 +972,7 @@ It returns:
 | `isDragging(key)`                        | A pointer drags the box, by a handle or to move it.                                                                                                   |
 | `itemProps(key, handlers?)`              | A box's props: its placement, `data-dragging` with the handle a pointer drags (`move` for the box), and its handlers. Pass its other handlers in.     |
 | `handleProps(key, handle)`               | A handle's props: `data-handle`, `data-dragging` while it drags, and for an edge or a corner the slider's role and values.                            |
-| `resizeTo(key, box, change?)`            | Sets a box at once, inside the limits, and returns whether it took. The reason is `action` by default.                                                |
+| `resizeTo(key, box, change?)`            | Sets a box at once, inside the limits, and returns `false` when nothing changes or the change is cancelled. The reason is `action` by default.        |
 | `resizeBy(key, handle, dx, dy, change?)` | Moves a handle's edges by an offset at once, inside the limits, as a key does but off the grid.                                                       |
 | `draw(event, key, at, element)`          | Draws a new box under `key` from a press on empty space: call it from the surface's `pointerdown`, with the press `at` in your units and the surface. |
 | `cancel()`                               | Ends a drag and puts its box back.                                                                                                                    |
@@ -1044,43 +1055,43 @@ like minutes from midnight. A drag changes a draft the definition renders
 as it goes, since a span can move to another track; the drop asks for the
 spans once. After UI SDK's `createSpans`, on the [span math](./collections.md#spans).
 
-| Option                                  | Description                                                                                                                                                                    |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `track`                                 | The track part, an item part keyed by track.                                                                                                                                   |
-| `item`                                  | The span part, an item part keyed by span id.                                                                                                                                  |
-| `edge?`                                 | A part inside a span to resize it by, keyed by `edgeKey()`.                                                                                                                    |
-| `edgeKey?(id, edge)`                    | An edge's key among the edge part's items; `` `${id}:${edge}` ``, where `edge` is `start` or `end`.                                                                            |
-| `spans()`                               | Every span now.                                                                                                                                                                |
-| `onSpansChange(spans, change, details)` | Spans changed: set these. Pass `change` on to the bindable and return what `set()` returns. `details` is `{ id, action }`: the span, and `draw`, `move`, `resize` or `delete`. |
-| `min?()`, `max?()`                      | Where tracks start and end, in their units; 0 and 100.                                                                                                                         |
-| `step?()`                               | What every start and end lands on, and how far an arrow moves; 1.                                                                                                              |
-| `minSize?()`, `maxSize?()`              | The shortest and longest a span can be; the step, and never less, and the whole track.                                                                                         |
-| `axis?()`                               | The way tracks run: `y` down, like a calendar's days, or `x` across, like a Gantt chart's rows; `y`.                                                                           |
-| `tracks?()`                             | The tracks in the order the arrows across go through; the rendered tracks in document order.                                                                                   |
-| `allowsOverlap?()`                      | Whether spans on one track may overlap; `true`.                                                                                                                                |
-| `allowsDelete?()`                       | Whether Delete and Backspace delete a span; `true`.                                                                                                                            |
-| `create?(span)`                         | Makes the span a press on an empty stretch draws: return it with a new `id` and anything else it needs, like a title, or `null` for none. Without it, nothing draws.           |
-| `size?()`                               | How long a span a click on a track makes; without it, a click makes none.                                                                                                      |
-| `isDisabled?(span)`                     | A span the user can't change. Code still can.                                                                                                                                  |
-| `label?(span)`                          | What screen readers call a span, like "Standup, Tuesday 9:00 to 9:30"; its track and range by default.                                                                         |
-| `message?(message)`                     | What screen readers hear after a change, in your language; `spansMessage`, in English, by default. `''` says nothing.                                                          |
-| `autoScroll?`                           | How a drag scrolls near a scroller's edge: [`createAutoScroll`](#createautoscroll)'s `edge`, `speed` and `inset`. `false` turns it off.                                        |
+| Option                                  | Description                                                                                                                                                                          |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `track`                                 | The track part, an item part keyed by track.                                                                                                                                         |
+| `item`                                  | The span part, an item part keyed by span id.                                                                                                                                        |
+| `edge?`                                 | A part inside a span to resize it by, keyed by `edgeKey()`.                                                                                                                          |
+| `edgeKey?(id, edge)`                    | An edge's key among the edge part's items; `` `${id}:${edge}` ``, where `edge` is `start` or `end`.                                                                                  |
+| `spans()`                               | Every span now.                                                                                                                                                                      |
+| `onSpansChange(spans, change, details)` | Spans changed: set these. Pass `change` on to the bindable's `set()`; cancelling it refuses them. `details` is `{ id, action }`: the span, and `draw`, `move`, `resize` or `delete`. |
+| `min?()`, `max?()`                      | Where tracks start and end, in their units; 0 and 100.                                                                                                                               |
+| `step?()`                               | What every start and end lands on, and how far an arrow moves; 1.                                                                                                                    |
+| `minSize?()`, `maxSize?()`              | The shortest and longest a span can be; the step, and never less, and the whole track.                                                                                               |
+| `axis?()`                               | The way tracks run: `y` down, like a calendar's days, or `x` across, like a Gantt chart's rows; `y`.                                                                                 |
+| `tracks?()`                             | The tracks in the order the arrows across go through; the rendered tracks in document order.                                                                                         |
+| `allowsOverlap?()`                      | Whether spans on one track may overlap; `true`.                                                                                                                                      |
+| `allowsDelete?()`                       | Whether Delete and Backspace delete a span; `true`.                                                                                                                                  |
+| `create?(span)`                         | Makes the span a press on an empty stretch draws: return it with a new `id` and anything else it needs, like a title, or `null` for none. Without it, nothing draws.                 |
+| `size?()`                               | How long a span a click on a track makes; without it, a click makes none.                                                                                                            |
+| `isDisabled?(span)`                     | A span the user can't change. Code still can.                                                                                                                                        |
+| `label?(span)`                          | What screen readers call a span, like "Standup, Tuesday 9:00 to 9:30"; its track and range by default.                                                                               |
+| `message?(message)`                     | What screen readers hear after a change, in your language; `spansMessage`, in English, by default. `''` says nothing.                                                                |
+| `autoScroll?`                           | How a drag scrolls near a scroller's edge: [`createAutoScroll`](#createautoscroll)'s `edge`, `speed` and `inset`. `false` turns it off.                                              |
 
 It returns:
 
-| Member                         | Description                                                                                                                                                                               |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `spans()`                      | The spans to render: the draft's while a pointer drags, else the value. Render from it, so a span shows where the drag puts it.                                                           |
-| `spansOn(track)`               | One track's spans, from `spans()`.                                                                                                                                                        |
-| `draft()`                      | What a pointer is doing now: `{ id, action, edge?, spans }`, or `null`.                                                                                                                   |
-| `action(id)`                   | What a pointer is doing to a span: `draw`, `move` or `resize`, if anything.                                                                                                               |
-| `trackProps(track, handlers?)` | A track's props: `data-drop-target` while a moving span is over it, and its handlers.                                                                                                     |
-| `itemProps(id, handlers?)`     | A span's props: its placement, `data-dragging`, `data-resizing` or `data-drawing` while a pointer does that, `data-disabled`, and its handlers. Pass its other handlers in.               |
-| `edgeProps(id, edge)`          | An edge's props: `data-edge`, and `data-resizing` while it drags.                                                                                                                         |
-| `valueAt(track, x, y)`         | The value under a point on a track, on the grid: for a line that follows the pointer, or a "New event at 9:30" menu.                                                                      |
-| `update(id, patch, change?)`   | Changes a span at once, on the grid and inside the limits, and returns whether it took: a new `start` or `end` resizes it, both or a `track` moves it. The reason is `action` by default. |
-| `remove(id, change?)`          | Deletes a span at once.                                                                                                                                                                   |
-| `cancel()`                     | Ends a drag and puts the spans back.                                                                                                                                                      |
+| Member                         | Description                                                                                                                                                                                                                       |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `spans()`                      | The spans to render: the draft's while a pointer drags, else the value. Render from it, so a span shows where the drag puts it.                                                                                                   |
+| `spansOn(track)`               | One track's spans, from `spans()`.                                                                                                                                                                                                |
+| `draft()`                      | What a pointer is doing now: `{ id, action, edge?, spans }`, or `null`.                                                                                                                                                           |
+| `action(id)`                   | What a pointer is doing to a span: `draw`, `move` or `resize`, if anything.                                                                                                                                                       |
+| `trackProps(track, handlers?)` | A track's props: `data-drop-target` while a moving span is over it, and its handlers.                                                                                                                                             |
+| `itemProps(id, handlers?)`     | A span's props: its placement, `data-dragging`, `data-resizing` or `data-drawing` while a pointer does that, `data-disabled`, and its handlers. Pass its other handlers in.                                                       |
+| `edgeProps(id, edge)`          | An edge's props: `data-edge`, and `data-resizing` while it drags.                                                                                                                                                                 |
+| `valueAt(track, x, y)`         | The value under a point on a track, on the grid: for a line that follows the pointer, or a "New event at 9:30" menu.                                                                                                              |
+| `update(id, patch, change?)`   | Changes a span at once, on the grid and inside the limits, and returns `false` when nothing changes or the change is cancelled: a new `start` or `end` resizes it, both or a `track` moves it. The reason is `action` by default. |
+| `remove(id, change?)`          | Deletes a span at once.                                                                                                                                                                                                           |
+| `cancel()`                     | Ends a drag and puts the spans back.                                                                                                                                                                                              |
 
 - **Placing spans.** Each span gets `--span-start` and `--span-size`,
   fractions of its track, and `--span-lane` and `--span-lanes`, which put
@@ -1163,7 +1174,7 @@ SDK's `createViewport`.
 | `surface`                    | The part that clips the canvas and takes the gestures.                                                                                                         |
 | `world`                      | The part inside it that holds every item.                                                                                                                      |
 | `view()`                     | The view now: `{ x, y, zoom }`, the canvas origin's offset from the surface's top left in CSS pixels, and its scale. `undefined` is `{ x: 0, y: 0, zoom: 1 }`. |
-| `onViewChange(view, change)` | The view changed: set it. Pass `change` on to the bindable and return what `set()` returns.                                                                    |
+| `onViewChange(view, change)` | The view changed: set it. Pass `change` on to the bindable's `set()`; cancelling it refuses it.                                                                |
 | `minZoom?()`, `maxZoom?()`   | The smallest and largest zoom; 0.1 and 4.                                                                                                                      |
 | `shouldPan?(event)`          | Whether a press pans: on the surface or the world themselves by default, the empty space between items. A press an item took never pans.                       |
 | `panStep?()`                 | How far an arrow pans the focused surface, in screen pixels; 40.                                                                                               |
@@ -1172,23 +1183,23 @@ SDK's `createViewport`.
 
 It returns:
 
-| Member                               | Description                                                                                                                            |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `view()`                             | The view now.                                                                                                                          |
-| `toCanvas(clientX, clientY)`         | A point on screen, like a pointer's, in canvas units: where a new node goes, or where a drop lands.                                    |
-| `toScreen(point)`                    | A canvas point on screen, in client pixels: where to open a menu for a node.                                                           |
-| `rectOf(element)`                    | Where an element is on the canvas, like a port inside a node, from its box on screen.                                                  |
-| `visible()`                          | The part of the canvas on the surface now: `{ left, top, right, bottom }`, for rendering only what shows.                              |
-| `isPanning()`                        | A pointer pans or pinches now.                                                                                                         |
-| `setView(view, change?)`             | Moves to a view, its zoom within bounds, and returns whether it took. The reason is `action` by default.                               |
-| `panBy(dx, dy, change?)`             | Pans by screen pixels.                                                                                                                 |
-| `zoomTo(zoom, at?, change?)`         | Zooms to a scale, keeping the canvas point under the screen point `at` still; the surface's middle by default.                         |
-| `zoomBy(factor, at?, change?)`       | Zooms by a factor, like `1.25` in and `0.8` out.                                                                                       |
-| `fit(rect, { padding?, maxZoom? }?)` | Shows a canvas box whole, in the middle of the room `padding` leaves (32 px), zooming in no further than `maxZoom` (1): "Zoom to fit". |
-| `reveal(rect, { padding? }?)`        | Pans the least that brings a canvas box into view, with `padding` (24 px) around it.                                                   |
-| `surfaceProps(handlers?)`            | The surface's props: `data-panning` while it pans or Space is held, for a grab cursor, and its handlers.                               |
-| `worldProps()`                       | The world's props: its `transform`, `transform-origin` and `--canvas-zoom`.                                                            |
-| `cancel()`                           | Ends a pan or a pinch where it is.                                                                                                     |
+| Member                               | Description                                                                                                                                      |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `view()`                             | The view now.                                                                                                                                    |
+| `toCanvas(clientX, clientY)`         | A point on screen, like a pointer's, in canvas units: where a new node goes, or where a drop lands.                                              |
+| `toScreen(point)`                    | A canvas point on screen, in client pixels: where to open a menu for a node.                                                                     |
+| `rectOf(element)`                    | Where an element is on the canvas, like a port inside a node, from its box on screen.                                                            |
+| `visible()`                          | The part of the canvas on the surface now: `{ left, top, right, bottom }`, for rendering only what shows.                                        |
+| `isPanning()`                        | A pointer pans or pinches now.                                                                                                                   |
+| `setView(view, change?)`             | Moves to a view, its zoom within bounds, and returns `false` when nothing changes or the change is cancelled. The reason is `action` by default. |
+| `panBy(dx, dy, change?)`             | Pans by screen pixels.                                                                                                                           |
+| `zoomTo(zoom, at?, change?)`         | Zooms to a scale, keeping the canvas point under the screen point `at` still; the surface's middle by default.                                   |
+| `zoomBy(factor, at?, change?)`       | Zooms by a factor, like `1.25` in and `0.8` out.                                                                                                 |
+| `fit(rect, { padding?, maxZoom? }?)` | Shows a canvas box whole, in the middle of the room `padding` leaves (32 px), zooming in no further than `maxZoom` (1): "Zoom to fit".           |
+| `reveal(rect, { padding? }?)`        | Pans the least that brings a canvas box into view, with `padding` (24 px) around it.                                                             |
+| `surfaceProps(handlers?)`            | The surface's props: `data-panning` while it pans or Space is held, for a grab cursor, and its handlers.                                         |
+| `worldProps()`                       | The world's props: its `transform`, `transform-origin` and `--canvas-zoom`.                                                                      |
+| `cancel()`                           | Ends a pan or a pinch where it is.                                                                                                               |
 
 `padding` is one number for every side, or one per side, like
 `{ bottom: 64 }` above a toolbar.
@@ -1272,16 +1283,16 @@ can take it; letting go there connects. The keyboard starts at a port, the
 arrows go through the ports that can take it, and Enter connects. After UI
 SDK's `createConnect`.
 
-| Option                        | Description                                                                                                               |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `port`                        | The port part, an item part keyed by port.                                                                                |
-| `onConnect(from, to, change)` | Make the connection, like adding an edge to a bindable. Return `false` when it didn't go through.                         |
-| `canConnect?(from, to)`       | Whether `from` can connect to `to`: an output to another node's input, once. Any other port by default.                   |
-| `point?(clientX, clientY)`    | A point on screen in your units, like [`createViewport`](#createviewport)'s `toCanvas`; client pixels by default.         |
-| `radius?()`                   | How near, in screen pixels, the pointer comes to a port to snap onto it; 28.                                              |
-| `label?(port)`                | What screen readers call a port, like "Resize, output"; its `aria-label`, text or key by default.                         |
-| `message?(message)`           | What screen readers hear at each step, in your language; `connectMessage`, in English, by default. `''` says nothing.     |
-| `onDraftChange?(draft)`       | Hears the draft on every change, and `null` as it ends: to draw the loose line straight into an SVG path, with no render. |
+| Option                        | Description                                                                                                                                      |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `port`                        | The port part, an item part keyed by port.                                                                                                       |
+| `onConnect(from, to, change)` | Make the connection, like adding an edge to a bindable, passing `change` on to its `set()`. Cancelling it says the connection didn't go through. |
+| `canConnect?(from, to)`       | Whether `from` can connect to `to`: an output to another node's input, once. Any other port by default.                                          |
+| `point?(clientX, clientY)`    | A point on screen in your units, like [`createViewport`](#createviewport)'s `toCanvas`; client pixels by default.                                |
+| `radius?()`                   | How near, in screen pixels, the pointer comes to a port to snap onto it; 28.                                                                     |
+| `label?(port)`                | What screen readers call a port, like "Resize, output"; its `aria-label`, text or key by default.                                                |
+| `message?(message)`           | What screen readers hear at each step, in your language; `connectMessage`, in English, by default. `''` says nothing.                            |
+| `onDraftChange?(draft)`       | Hears the draft on every change, and `null` as it ends: to draw the loose line straight into an SVG path, with no render.                        |
 
 It returns:
 
@@ -1377,7 +1388,7 @@ the thumb.
 | `area`                     | The surface part a press picks a point on.                                                                               |
 | `xInput`, `yInput`         | The range input parts for the x and the y axis.                                                                          |
 | `value()`                  | The value now: `{ x, y }`.                                                                                               |
-| `onChange(value, change)`  | Set this value, snapped to each axis's step. Pass `change` on to the bindable and return what `set()` returns.           |
+| `onChange(value, change)`  | Set this value, snapped to each axis's step. Pass `change` on to the bindable's `set()`; cancelling it refuses it.       |
 | `onCommit?(value, change)` | The value a press, a drag, held keys or a swipe ended on, when it changed, as Slider's `valueCommit`.                    |
 | `x?()`, `y?()`             | Each axis's `{ min, max, step, label }`: 0, 1, 0.01, and `X` or `Y`. x runs with the reading direction, y bottom to top. |
 | `valueText?(value, axis)`  | What screen readers hear for one axis, like "Saturation 40%"; the axis's label and percentage by default.                |
@@ -1386,14 +1397,14 @@ the thumb.
 
 It returns:
 
-| Member                | Description                                                                                                        |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `areaProps()`         | The area's props: `role="group"`, `data-dragging`, `data-disabled`, `--area-x`, `--area-y` and its press handlers. |
-| `thumbProps()`        | The thumb's props: `data-dragging`, `data-disabled`, `--area-x` and `--area-y`.                                    |
-| `inputProps(axis)`    | An input's props: its range, value, value text and keys.                                                           |
-| `isDragging()`        | A pointer or held keys are changing the value.                                                                     |
-| `fractions()`         | Where the value sits, from 0 to 1 on each axis, y from the bottom: for a gradient.                                 |
-| `set(value, change?)` | Sets the value at once, snapped, and returns whether it changed. The reason is `action` by default.                |
+| Member                | Description                                                                                                                              |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `areaProps()`         | The area's props: `role="group"`, `data-dragging`, `data-disabled`, `--area-x`, `--area-y` and its press handlers.                       |
+| `thumbProps()`        | The thumb's props: `data-dragging`, `data-disabled`, `--area-x` and `--area-y`.                                                          |
+| `inputProps(axis)`    | An input's props: its range, value, value text and keys.                                                                                 |
+| `isDragging()`        | A pointer or held keys are changing the value.                                                                                           |
+| `fractions()`         | Where the value sits, from 0 to 1 on each axis, y from the bottom: for a gradient.                                                       |
+| `set(value, change?)` | Sets the value at once, snapped, and returns `false` when nothing changes or the change is cancelled. The reason is `action` by default. |
 
 - **Position.** `--area-x` is the thumb's place from the inline start and
   `--area-y` from the top, as percentages: position the thumb with
@@ -1630,7 +1641,7 @@ is the [cell range helpers](./collections.md#cell-ranges).
 | `layout()`                | The grid's `keys`, row by row, and its `columns`.                                                                                       |
 | `active()`                | The active cell, which keeps focus: the roving focus's `tabStop()`.                                                                     |
 | `value()`                 | The range now, `{ anchor, end }`, or `null` for the active cell alone.                                                                  |
-| `onChange(value, change)` | Asks for a new range. Pass `change` on to the bindable and return what `set()` returns.                                                 |
+| `onChange(value, change)` | Asks for a new range. Pass `change` on to the bindable's `set()`; cancelling it refuses it.                                             |
 | `isDisabled?()`           | No range changes, and a paint in progress stops.                                                                                        |
 | `reveal?(key)`            | Shows a cell the keyboard grew the range to; scrolls it into view by default.                                                           |
 | `message?(range)`         | What screen readers hear after the keyboard changes the range; `cellRangeMessage`, in English, by default.                              |

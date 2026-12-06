@@ -37,8 +37,8 @@
  *   value commits once the value arrives as asked (`./pending-commit.ts`).
  */
 
-import type { ChangeOptions } from '../runtime';
-import { changeOf } from './change';
+import type { ChangeDetails, ChangeOptions } from '../runtime';
+import { changeOf, requestChange } from './change';
 import { decimalsOf } from './decimals';
 import { createDrag } from './drag';
 import { isRtl } from './locale';
@@ -78,9 +78,12 @@ export interface AreaOptions {
   value(): AreaValue;
   /**
    * Asks for a new value, snapped to each axis's step. Pass `change` on to
-   * a bindable's `set()` and return what it returns.
+   * a bindable's `set()`.
+   * Cancelling it refuses the change: `change.cancel()` here, or the
+   * bindable's owner cancelling the details it got. A controlled value
+   * that arrives on the next render isn't a refusal.
    */
-  onChange(value: AreaValue, change: ChangeOptions): boolean | void;
+  onChange(value: AreaValue, change: ChangeDetails): void;
   /** The value a press, a drag, held keys or a swipe ended on, when it changed. */
   onCommit?(value: AreaValue, change: ChangeOptions): void;
   /** The x axis, left to right in a left-to-right page. */
@@ -110,8 +113,8 @@ export interface Area {
   /** Where the value sits, from 0 to 1 on each axis, y from the bottom. */
   fractions(): AreaValue;
   /**
-   * Sets the value at once, snapped, and returns whether it changed. The
-   * reason is `action` by default.
+   * Sets the value at once, snapped, and returns `false` when nothing
+   * changes or the change is cancelled. The reason is `action` by default.
    */
   set(value: AreaValue, change?: ChangeOptions): boolean;
 }
@@ -195,11 +198,11 @@ export function createArea(
   });
   const isSame = (a: AreaValue, b: AreaValue) => a.x === b.x && a.y === b.y;
 
-  /** Asks for `next`; returns whether it was a change that took. */
+  /** Asks for `next`; returns whether it was a change, and not cancelled. */
   const change = (next: AreaValue, details: ChangeOptions) => {
     const snapped = snap(next);
     if (isSame(snapped, options.value())) return false;
-    return options.onChange(snapped, details) !== false;
+    return requestChange(details, (asked) => options.onChange(snapped, asked));
   };
   const commit = (start: AreaValue, details: ChangeOptions) => {
     const now = options.value();
@@ -411,11 +414,11 @@ export function createArea(
       const asked = snap({ ...current, [axis]: raw });
       pending.clear();
       if (!isSame(asked, current)) {
-        change(asked, details);
+        const isAsked = change(asked, details);
         // Uncontrolled, the value took inside the request; controlled, it
-        // arrives with the consumer's next render, and a refusal never does.
+        // arrives with the consumer's next render. A cancelled one never does.
         const hasChanged = !isSame(options.value(), current);
-        pending.after(keyOf(asked), hasChanged, !hasChanged, () =>
+        pending.after(keyOf(asked), hasChanged, isAsked && !hasChanged, () =>
           options.onCommit?.(options.value(), details),
         );
       }

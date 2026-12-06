@@ -46,11 +46,11 @@
  * Resizing boxes is `createResize`. Not built: a floating preview.
  */
 
-import type { ChangeOptions } from '../runtime';
+import type { ChangeDetails, ChangeOptions } from '../runtime';
 import { announce } from './announcer';
 import { createAutoScroll, scrolledAround } from './auto-scroll';
 import type { AutoScroll, AutoScrollSettings } from './auto-scroll';
-import { changeOf } from './change';
+import { changeOf, requestChange } from './change';
 import { createDrag } from './drag';
 import { isComposing } from './events';
 import { isTextEntry } from './shortcuts';
@@ -120,13 +120,16 @@ export interface MoveOptions {
   positions(): Readonly<Record<string, MovePoint>>;
   /**
    * Asks for new positions, once per drop or nudge. Pass `change` on to a
-   * bindable's `set()` and return what it returns:
+   * bindable's `set()`:
    * `(positions, change) => ctx.props.positions.set(positions, change)`.
+   * Cancelling it refuses the change: `change.cancel()` here, or the
+   * bindable's owner cancelling the details it got. A controlled value
+   * that arrives on the next render isn't a refusal.
    */
   onMove(
     positions: Readonly<Record<string, MovePoint>>,
-    change: ChangeOptions,
-  ): boolean | void;
+    change: ChangeDetails,
+  ): void;
   /** The keys that move with `key`, like the selection; `key` alone by default. */
   group?(key: string): Iterable<string>;
   /** An item that can't be moved by the user. */
@@ -181,14 +184,20 @@ export interface Move {
   itemProps(key: string, handlers?: DomHandlers): DomPartProps;
   /** A handle's props. */
   handleProps(key: string): DomPartProps;
-  /** Moves items by an offset at once; the reason is `action` by default. Returns whether it took. */
+  /**
+   * Moves items by an offset at once; the reason is `action` by default.
+   * Returns `false` when nothing changes or the change is cancelled.
+   */
   moveBy(
     keys: Iterable<string>,
     dx: number,
     dy: number,
     change?: ChangeOptions,
   ): boolean;
-  /** Moves one item to a point at once. Returns whether it took. */
+  /**
+   * Moves one item to a point at once. Returns `false` when nothing changes
+   * or the change is cancelled.
+   */
   moveTo(key: string, point: MovePoint, change?: ChangeOptions): boolean;
   /** Ends a drag and puts its items back. */
   cancel(): void;
@@ -217,8 +226,13 @@ function clamp(value: number, min: number, max: number): number {
 
 export function createMove(ctx: MoveContext, options: MoveOptions): Move {
   const draft = ctx.state<MoveDraft | null>(null);
-  /** The key a pointer pressed, which a drag would move. */
+  /** The key the drag took a press on, which it moves. */
   let pressed: string | null = null;
+  /**
+   * The key of a press being offered to the drag, until it takes or leaves
+   * it: a second finger, which it leaves, never replaces the first's.
+   */
+  let offered: string | null = null;
 
   const element = (key: string) =>
     (ctx.itemElement(options.item, key) as HTMLElement | null) ?? null;
@@ -291,7 +305,9 @@ export function createMove(ctx: MoveContext, options: MoveOptions): Move {
     ) {
       return false;
     }
-    if (options.onMove(next, change) === false) return false;
+    if (!requestChange(change, (asked) => options.onMove(next, asked))) {
+      return false;
+    }
     const first = keys[0];
     if (first !== undefined) {
       const text = (options.message ?? moveMessage)({
@@ -342,18 +358,28 @@ export function createMove(ctx: MoveContext, options: MoveOptions): Move {
   };
 
   const drag = createDrag(ctx, {
-    element: () => (pressed === null ? null : element(pressed)),
+    element: () => {
+      const key = offered ?? pressed;
+      return key === null ? null : element(key);
+    },
     threshold: 3,
     allowsKeyboard: () => false,
     shouldCancelOnEscape: () => true,
     // A press a control inside the item handled, or one in a text field,
     // where it places the caret, stays theirs.
-    shouldStart: (event) =>
-      pressed !== null &&
-      draft.get() === null &&
-      !isDisabled(pressed) &&
-      !event.defaultPrevented &&
-      !isTextEntry(event.composedPath?.()[0] ?? event.target),
+    shouldStart: (event) => {
+      if (
+        offered === null ||
+        draft.get() !== null ||
+        isDisabled(offered) ||
+        event.defaultPrevented ||
+        isTextEntry(event.composedPath?.()[0] ?? event.target)
+      ) {
+        return false;
+      }
+      pressed = offered;
+      return true;
+    },
     onDragStart: (detail) => {
       const keys = pressed === null ? [] : group(pressed);
       if (!keys.length) return false;
@@ -441,8 +467,12 @@ export function createMove(ctx: MoveContext, options: MoveOptions): Move {
   });
 
   const onPointerDown = (key: string, event: PointerEvent) => {
-    pressed = key;
-    drag.handlers.pointerdown?.(event as never);
+    offered = key;
+    try {
+      drag.handlers.pointerdown?.(event as never);
+    } finally {
+      offered = null;
+    }
   };
 
   const onKeyDown = (key: string, event: KeyboardEvent) => {

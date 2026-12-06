@@ -615,6 +615,32 @@ describe('createResize with a pointer', () => {
   });
 });
 
+describe('createResize with two pointers', () => {
+  const touch = (id: number, isPrimary: boolean) => ({
+    pointerId: id,
+    pointerType: 'touch',
+    isPrimary,
+  });
+
+  it('keeps resizing the box the first finger holds when a second lands on another', () => {
+    const { api, handle, changes } = mount();
+    const se = handle('a', 'se');
+    const nw = handle('b', 'nw');
+    const start = centerOf(se);
+    pointer('pointerdown', start, touch(1, true), se);
+    pointer('pointerdown', centerOf(nw), touch(2, false), nw);
+    pointer('pointermove', { x: start.x + 2, y: start.y }, touch(1, true));
+    pointer('pointermove', { x: start.x + 20, y: start.y }, touch(1, true));
+    expect(api.resize.draft()).toMatchObject({ key: 'a', handle: 'se' });
+    pointer('pointerup', { x: start.x + 20, y: start.y }, touch(1, true), se);
+    expect(changes).toHaveLength(1);
+    expect(changes[0]!.boxes).toEqual({
+      a: { x: 20, y: 20, width: 120, height: 60 },
+      b: { x: 200, y: 150, width: 80, height: 80 },
+    });
+  });
+});
+
 describe('createResize drawing a box', () => {
   it('pulls a new box out of a press on empty space, and asks for it on the grid', () => {
     const { api, root, changes, messages } = mount({
@@ -867,7 +893,7 @@ describe('createResize from code', () => {
       api.resize.resizeTo('a', { x: 390, y: -10, width: 500, height: 50 }),
     ).toBe(true);
     expect(changes[0]!.boxes.a).toEqual({ x: 0, y: 0, width: 400, height: 50 });
-    expect(changes[0]!.change).toEqual({ reason: 'action' });
+    expect(changes[0]!.change).toMatchObject({ reason: 'action' });
     expect(api.resize.resizeBy('a', 'e', -15, 0)).toBe(true);
     expect(changes[1]!.boxes.a!.width).toBe(385);
     expect(messages.map((each) => each.box.width)).toEqual([400, 385]);
@@ -910,8 +936,10 @@ describe('createResize from code', () => {
     });
   });
 
-  it('reports a refused change as not taken, and says nothing', () => {
-    const { api, messages } = mount({ options: { onResize: () => false } });
+  it('reports a cancelled change as not taken, and says nothing', () => {
+    const { api, messages } = mount({
+      options: { onResize: (_boxes, change) => change.cancel() },
+    });
     expect(api.resize.resizeBy('a', 'se', 10, 10)).toBe(false);
     expect(messages).toEqual([]);
   });

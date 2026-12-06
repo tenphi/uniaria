@@ -48,11 +48,11 @@
  */
 
 import { dropIndex } from '../collections';
-import type { ChangeOptions } from '../runtime';
+import type { ChangeDetails, ChangeOptions } from '../runtime';
 import { announce } from './announcer';
 import { createAutoScroll } from './auto-scroll';
 import type { AutoScroll, AutoScrollSettings } from './auto-scroll';
-import { changeOf } from './change';
+import { changeOf, requestChange } from './change';
 import { createDrag } from './drag';
 import { bindDragPreview } from './drag-preview';
 import type { DragPreview } from './drag-preview';
@@ -113,13 +113,15 @@ export interface TransferOptions {
   lists(): TransferLists;
   /**
    * Items dropped somewhere new: set these lists. Pass `change` on to the
-   * bindable and return what `set()` returns, so a refusal puts them back.
+   * bindable's `set()`. Cancelling it refuses the lists and puts the items
+   * back: `change.cancel()` here, or the bindable's owner cancelling the
+   * details it got.
    */
   onTransfer(
     lists: TransferLists,
-    change: ChangeOptions,
+    change: ChangeDetails,
     move: TransferMove,
-  ): boolean | void;
+  ): void;
   /** The lists in the order the arrows across go through them; `lists()`'s. */
   order?(): readonly string[];
   /**
@@ -180,8 +182,8 @@ export interface Transfer {
   cancel(): void;
   /**
    * Moves an item to `index` in `list` at once, like a "Move to Done" menu
-   * item, and returns whether the lists took. `change` is
-   * `{ reason: 'action' }` by default.
+   * item. Returns `false` when nothing changes or the change is cancelled.
+   * `change` is `{ reason: 'action' }` by default.
    */
   move(
     key: string,
@@ -279,8 +281,13 @@ export function createTransfer(
   options: TransferOptions,
 ): Transfer {
   const draft = ctx.state<Draft | null>(null);
-  /** The key a pointer pressed, which a drag would move. */
+  /** The key the drag took a press on, which it moves. */
   let pressed: string | null = null;
+  /**
+   * The key of a press being offered to the drag, until it takes or leaves
+   * it: a second finger, which it leaves, never replaces the first's.
+   */
+  let offered: string | null = null;
   let stopWatchingFocus: (() => void) | null = null;
 
   const element = (key: string) =>
@@ -524,11 +531,9 @@ export function createTransfer(
     if (isSameLists(current.lists, committed)) {
       say('drop', current, committed);
     } else if (
-      options.onTransfer(
-        current.lists,
-        changeOf('drag', event),
-        moveOf(current, committed),
-      ) === false
+      !requestChange(changeOf('drag', event), (change) =>
+        options.onTransfer(current.lists, change, moveOf(current, committed)),
+      )
     ) {
       // Refused: the items are back where `lists()` has them.
       say('cancel', current, committed);
@@ -594,19 +599,29 @@ export function createTransfer(
   const handleHandlers = new Map<string, DomHandlers>();
 
   const drag = createDrag(ctx, {
-    element: () => (pressed === null ? null : element(pressed)),
+    element: () => {
+      const key = offered ?? pressed;
+      return key === null ? null : element(key);
+    },
     threshold: 3,
     allowsKeyboard: () => false,
     shouldCancelOnEscape: () => true,
     pointerTypes: options.handle ? ['mouse', 'pen', 'touch'] : ['mouse', 'pen'],
     // A press a control inside the item handled, or one in a text field,
     // where it places the caret, stays theirs.
-    shouldStart: (event) =>
-      pressed !== null &&
-      draft.get() === null &&
-      !isDisabled(pressed) &&
-      !event.defaultPrevented &&
-      !isTextEntry(event.composedPath?.()[0] ?? event.target),
+    shouldStart: (event) => {
+      if (
+        offered === null ||
+        draft.get() !== null ||
+        isDisabled(offered) ||
+        event.defaultPrevented ||
+        isTextEntry(event.composedPath?.()[0] ?? event.target)
+      ) {
+        return false;
+      }
+      pressed = offered;
+      return true;
+    },
     onDragStart: (detail) => {
       const key = pressed;
       const node = key === null ? null : element(key);
@@ -707,7 +722,11 @@ export function createTransfer(
     const node = element(key);
     const hadFocus = !!node && node.ownerDocument.activeElement === node;
     const moved = moveOf({ key, keys: [key], from, lists: next }, now);
-    if (options.onTransfer(next, change, moved) === false) return false;
+    if (
+      !requestChange(change, (asked) => options.onTransfer(next, asked, moved))
+    ) {
+      return false;
+    }
     say('drop', { key, keys: [key] }, next);
     if (hadFocus) keepFocus(key);
     return true;
@@ -795,8 +814,12 @@ export function createTransfer(
   };
 
   const onPointerDown = (key: string, event: PointerEvent) => {
-    pressed = key;
-    drag.handlers.pointerdown?.(event as never);
+    offered = key;
+    try {
+      drag.handlers.pointerdown?.(event as never);
+    } finally {
+      offered = null;
+    }
   };
 
   return {

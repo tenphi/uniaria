@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createInstance, defineBehavior, prop } from '../runtime';
-import type { ChangeOptions } from '../runtime';
+import {
+  createChangeDetails,
+  createInstance,
+  defineBehavior,
+  prop,
+} from '../runtime';
+import type { ChangeDetails, ChangeOptions } from '../runtime';
 import { createBinder } from './binder';
 import { createItemPress } from './press';
 import { createReorder, reorderMessage } from './reorder';
@@ -437,8 +442,10 @@ describe('createReorder with the keyboard', () => {
     expect(changes[0]!.keys).toEqual(['a', 'd', 'b', 'c', 'e']);
   });
 
-  it('puts the item back when the change is refused', () => {
-    const onReorder = vi.fn(() => false);
+  it('puts the item back when the change is cancelled', () => {
+    const onReorder = vi.fn((_keys: readonly string[], change: ChangeDetails) =>
+      change.cancel(),
+    );
     const { instance, items, messages } = mount({ options: { onReorder } });
     const a = items.get('a')!;
     a.focus();
@@ -448,6 +455,48 @@ describe('createReorder with the keyboard', () => {
     expect(onReorder).toHaveBeenCalledOnce();
     expect(instance.getState().order).toEqual(['a', 'b', 'c', 'd']);
     expect(messages.at(-1)).toMatchObject({ type: 'cancel', position: 1 });
+  });
+
+  it("takes a cancel from the owner of the bindable it's passed to", () => {
+    // `Bindable.set()` hands its owner details made from `change` this way.
+    const { items, messages } = mount({
+      options: {
+        onReorder: (_keys, change) => createChangeDetails(change).cancel(),
+      },
+    });
+    const a = items.get('a')!;
+    a.focus();
+    // Alt with an arrow moves at once: cancelled, it says nothing.
+    key(a, 'ArrowDown', { altKey: true });
+    expect(messages).toEqual([]);
+    key(a, 'Enter');
+    key(a, 'ArrowDown');
+    key(a, 'Enter');
+    expect(messages.at(-1)).toMatchObject({ type: 'cancel' });
+  });
+
+  it('takes a controlled order that arrives on the next render', async () => {
+    let order = ['a', 'b', 'c', 'd'];
+    const { instance, items, messages, rerender } = mount({
+      options: {
+        keys: () => order,
+        // The owner's render brings the order later, as React's does.
+        onReorder: (next) => {
+          queueMicrotask(() => {
+            order = [...next];
+            rerender();
+          });
+        },
+      },
+    });
+    const a = items.get('a')!;
+    a.focus();
+    key(a, 'Enter');
+    key(a, 'ArrowDown');
+    key(a, 'Enter');
+    expect(messages.at(-1)).toMatchObject({ type: 'drop', position: 2 });
+    await Promise.resolve();
+    expect(instance.getState().order).toEqual(['b', 'a', 'c', 'd']);
   });
 
   it('follows the order when items change while one moves', () => {
@@ -769,6 +818,28 @@ describe('createReorder with a pointer', () => {
         pointerType: 'touch',
       },
     );
+  });
+
+  it('keeps dragging the first finger’s item when a second touches another handle', () => {
+    const { instance, items, root, changes } = mount({ hasHandles: true });
+    const handleA = root.querySelector<HTMLElement>('#handle-a')!;
+    const handleB = root.querySelector<HTMLElement>('#handle-b')!;
+    const touch = (pointerId: number, isPrimary: boolean) => ({
+      pointerId,
+      pointerType: 'touch',
+      isPrimary,
+    });
+    const start = centerOf(handleA);
+    const end = { x: start.x, y: centerOf(items.get('c')!).y + 10 };
+    pointer('pointerdown', start, touch(1, true), handleA);
+    pointer('pointerdown', centerOf(handleB), touch(2, false), handleB);
+    pointer('pointermove', { x: start.x, y: start.y + 5 }, touch(1, true));
+    pointer('pointermove', end, touch(1, true));
+    expect(instance.api.isDragging('a')).toBe(true);
+    expect(instance.api.isDragging('b')).toBe(false);
+    pointer('pointerup', end, touch(1, true));
+    expect(changes).toHaveLength(1);
+    expect(changes[0]!.keys.indexOf('a')).toBeGreaterThan(0);
   });
 
   it('leaves a press in a text field to it', () => {

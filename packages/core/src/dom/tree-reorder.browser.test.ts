@@ -440,9 +440,9 @@ describe('createTreeReorder with the keyboard', () => {
     expect(instance.api.isMoving('c')).toBe(true);
   });
 
-  it('puts the row back when the change is refused', () => {
+  it('puts the row back when the change is cancelled', () => {
     const { items, shown, messages } = mount({
-      options: { onTreeReorder: () => false },
+      options: { onTreeReorder: (_rows, change) => change.cancel() },
     });
     const b = items.get('b')!;
     b.focus();
@@ -550,6 +550,27 @@ describe('createTreeReorder with a pointer', () => {
         pointerType: 'touch',
       },
     );
+  });
+
+  it('keeps dragging the first finger’s row when a second touches another handle', () => {
+    const { items, instance, changes } = mount({ hasHandles: true });
+    const handleB = items.get('b')!.querySelector('span')!;
+    const handleC = items.get('c')!.querySelector('span')!;
+    const touch = (pointerId: number, isPrimary: boolean) => ({
+      pointerId,
+      pointerType: 'touch',
+      isPrimary,
+    });
+    const start = centerOf(items.get('b')!);
+    const end = { x: start.x + 30, y: start.y };
+    pointer('pointerdown', start, touch(1, true), handleB);
+    pointer('pointerdown', centerOf(handleC), touch(2, false), handleC);
+    pointer('pointermove', end, touch(1, true));
+    expect(instance.api.isDragging('b')).toBe(true);
+    expect(instance.api.isDragging('c')).toBe(false);
+    pointer('pointerup', end, touch(1, true));
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatchObject({ move: { key: 'b', parent: 'a' } });
   });
 });
 

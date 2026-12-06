@@ -244,6 +244,18 @@ back what it moved; a new press of the same kind ends a drag whose release
 the page missed; and the part gets `touch-action: none` inline, yielding to
 the consumer's, where React Aria leaves it to the consumer. Arrows are
 physical, as in both. `shouldStart` and `pointerTypes` came with the lasso.
+The interactions that ask for a value (`createReorder`, `createTransfer`,
+`createTreeReorder`, `createMove`, `createResize`, `createSpans`,
+`createViewport`, `createConnect`, `createArea`, `createCellRange`) ask
+through a callback that gets the change's details (`requestChange` in
+`dom/change.ts`), and take the change as refused only when those are
+cancelled: by the consumer, or by the owner of the bindable they were
+passed on to. Neither what the callback returns nor what `Bindable.set()`
+returns is read, since a controlled value arrives on the owner's next
+render, after the request. Those that start a drag on a press offer it to
+`createDrag` and take it only in `shouldStart`, so a second finger, which
+the drag leaves, never replaces the first one's press.
+
 Reordering (issue #111) is UI SDK's `createReorder` on `createDrag`, with
 the DOM-free math in `collections/reorder.ts` (`moveKeys`, `dropIndex`,
 `gridDropIndex`, UI SDK's `movedTo`, `dropIndex` and `gridDropIndex`). It

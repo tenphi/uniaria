@@ -23,7 +23,7 @@ interface MountOptions {
   readonly lists?: TransferLists;
   readonly options?: Partial<TransferOptions>;
   readonly axis?: 'vertical' | 'horizontal';
-  /** Whether `onTransfer` refuses. */
+  /** Whether `onTransfer` cancels the change. */
   readonly isRefused?: boolean;
 }
 
@@ -58,9 +58,8 @@ function mount({
         lists: () => lists,
         onTransfer: (next, change, move) => {
           changes.push({ lists: next, change, move });
-          if (isRefused) return false;
+          if (isRefused) return change.cancel();
           lists = next;
-          return true;
         },
         axis: () => axis,
         message: (message) => {
@@ -336,7 +335,7 @@ describe('createTransfer with the keyboard', () => {
     expect(instance.getState().lists.todo).toEqual(['b', 'a']);
   });
 
-  it('says a refused drop put the item back', () => {
+  it('says a cancelled drop put the item back', () => {
     const { instance, cards, changes, messages } = mount({ isRefused: true });
     const a = cards.get('a')!;
     a.focus();
@@ -389,6 +388,29 @@ describe('createTransfer with a pointer', () => {
     await nextTask();
     // Focus followed the card into its new list.
     expect(document.activeElement).toBe(a);
+  });
+
+  it('keeps dragging the first pen’s item when a second presses another', () => {
+    const { instance, cards, columns, changes } = mount();
+    const a = cards.get('a')!;
+    const c = cards.get('c')!;
+    const pen = (pointerId: number, isPrimary: boolean) => ({
+      pointerId,
+      pointerType: 'pen',
+      isPrimary,
+    });
+    const start = centerOf(a);
+    const done = columns.get('done')!.getBoundingClientRect();
+    const target = { x: done.left + 20, y: done.top + 10 };
+    pointer('pointerdown', start, pen(1, true), a);
+    pointer('pointerdown', centerOf(c), pen(2, false), c);
+    pointer('pointermove', { x: start.x + 10, y: start.y }, pen(1, true));
+    pointer('pointermove', target, pen(1, true));
+    expect(instance.api.isDragging('a')).toBe(true);
+    expect(instance.api.isDragging('c')).toBe(false);
+    pointer('pointerup', target, pen(1, true));
+    expect(changes).toHaveLength(1);
+    expect(changes[0]!.move).toMatchObject({ key: 'a', to: 'done' });
   });
 
   it('places the item among a list’s items by the pointer, and puts it back on Escape', () => {
@@ -456,7 +478,7 @@ describe('createTransfer from code and over changes', () => {
       doing: ['c'],
       done: ['b'],
     });
-    expect(changes[0]!.change).toEqual({ reason: 'action' });
+    expect(changes[0]!.change).toMatchObject({ reason: 'action' });
     expect(messages.at(-1)).toMatchObject({ type: 'drop', list: 'done' });
     expect(instance.api.move('b', 'done', 0)).toBe(false);
     expect(instance.api.move('missing', 'done', 0)).toBe(false);
