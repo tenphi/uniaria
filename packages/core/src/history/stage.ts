@@ -9,7 +9,9 @@
  * its value went on, even back to the same value, since putting the old
  * value back would undo their edit. It hears changes through the bridge's
  * `subscribe()`, as history does, and writes through the bridge's guard, so
- * an edit made while a write waits on `allow` still wins.
+ * an edit made while a write waits on `allow` still wins. The first of
+ * `revert()` and `accept()` decides (#205): `accept()` during a rollback
+ * would stop the listening the rollback relies on.
  *
  * Adapted from UI SDK (https://github.com/vercel-labs/ui),
  * packages/core/src/page/history/stage.ts, at 0.1.0-beta.24.
@@ -48,7 +50,9 @@ export interface Staged {
   revert(): Promise<AppliedChange[]>;
   /**
    * Keeps the values, as when the person accepts the preview, and stops
-   * listening for later edits. `revert()` then puts nothing back.
+   * listening for later edits. `revert()` then puts nothing back. The
+   * first decision wins: once `revert()` began, this does nothing, and the
+   * rollback keeps hearing edits until it ends (#205).
    */
   accept(): void;
 }
@@ -178,6 +182,8 @@ export async function stageChanges(
       return failed;
     },
     accept() {
+      // A rollback still running needs the listener to keep later edits.
+      if (isSettled) return;
       isSettled = true;
       stopListening();
     },
