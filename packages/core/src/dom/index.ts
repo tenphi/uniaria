@@ -138,6 +138,14 @@ export type {
   TransferMove,
   TransferOptions,
 } from './transfer';
+export { createTreeReorder, treeReorderMessage } from './tree-reorder';
+export type {
+  TreeReorder,
+  TreeReorderContext,
+  TreeReorderMessage,
+  TreeReorderMove,
+  TreeReorderOptions,
+} from './tree-reorder';
 export { createMove, moveMessage } from './move';
 export type {
   Move,

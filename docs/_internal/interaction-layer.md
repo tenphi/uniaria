@@ -286,6 +286,27 @@ marks the list the item is in (`data-drop-target`); and keys, presses and
 text fields are handled as in `createReorder`. Not built: moving into a
 virtualized list.
 
+Reordering a tree (#111) is UI SDK's `createTreeReorder`: the tree is a
+flat list of `{ key, level }` rows, levels from 1 as `aria-level` counts
+(UI SDK's depths start at 0), an item and the rows under it move as one
+block through a draft, and the drop asks once (`onTreeReorder(rows,
+change, move)`, reason `drag`, `move` naming the new parent and place). Up
+and Down move it between the rows on screen at the level it aims for,
+skipping places it can't go; Left and Right take it out a level and in
+one; a pointer goes a level per `indent()` sideways; a block never adopts
+the rows below it (`treeLevelRange`), and `maxLevel()` limits its deepest
+row. The pure math is in `collections/tree-reorder.ts`. React Aria's tree
+drags with the native drag and drop API, and a keyboard drag picks a drop
+target with Tab, so UI SDK's keys stand; Cube UI Kit's tree table only
+drops on rows its `dropOnRow.isTarget` accepts, which `accepts(key,
+parent)` covers here, at the nearest level a parent takes the row. Where
+it differs from UI SDK as well: the pointer drag scrolls near an edge and
+keeps the row under the pointer (`--drag-x`, `--drag-y`) without a
+preview, as `createReorder` does; Home and End go to the first and last
+place the row fits rather than giving up where it doesn't; and keys,
+presses, handles and text fields are handled as in `createReorder`. Not
+built: expanding a collapsed item a row moves into, and virtualized trees.
+
 Moving in two dimensions (issue #123, reduced scope) is UI SDK's
 `createMove` on `createDrag`: a pointer drags an item, or its `group()`,
 through a draft offset the items get as `--move-x` and `--move-y`, and the

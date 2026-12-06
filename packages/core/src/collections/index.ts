@@ -33,6 +33,14 @@ export { arrowSpatialDirection, nearestInDirection } from './spatial';
 export type { SpatialDirection, SpatialRect } from './spatial';
 export { dropIndex, gridDropIndex, moveKeys } from './reorder';
 export type { ReorderRect } from './reorder';
+export {
+  moveTreeRows,
+  placeTreeRows,
+  subtreeEnd,
+  treeLevelRange,
+  treeRowPlace,
+} from './tree-reorder';
+export type { TreeRow, TreeRowPlace } from './tree-reorder';
 export { createSelection } from './selection';
 export type { Selection, SelectionOptions } from './selection';
 export { createListCollection } from './list';
