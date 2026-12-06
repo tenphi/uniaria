@@ -1,5 +1,65 @@
 # @uniaria/core
 
+## 0.15.0
+
+### Minor Changes
+
+- [#242](https://github.com/tenphi/uniaria/pull/242) [`05e6f97`](https://github.com/tenphi/uniaria/commit/05e6f97d64db4d2d4898125d308290f903f63cf4) Thanks [@tenphi](https://github.com/tenphi)! - The agent bridge reports a drag once, as UI SDK does, and `@uniaria/core/agent` gains `observe` and `elementOf`.
+  
+  - **`agent.subscribe()`:** a person's steps on a key a component commits, like a Slider's drag or a Splitter's resize, now come once, when the drag commits, with the value from before it. A drag put back with Escape reports nothing. Changes from code or an agent still come at once. `createHistory` and `stageChanges` hear changes through it, so one undo now takes back a whole drag.
+  - **`observe(listener, { within, isLive })`:** the same change stream without creating an agent, for activity logs and analytics. `within` limits it to one part of the page, and `isLive` hears every step of a drag instead.
+  - **`elementOf(ref)`:** the element of a component by the ref a change or a snapshot gives it.
+  - A definition's `<key>Commit` event with details (Slider's `valueCommit`, Splitter's `layoutCommit`) now reports the commit of `key` to the bridge.
+
+- [#241](https://github.com/tenphi/uniaria/pull/241) [`8da050a`](https://github.com/tenphi/uniaria/commit/8da050a2beabb84e9a8ec4566534a63a71623d11) Thanks [@tenphi](https://github.com/tenphi)! - Interactions that ask for a change now refuse it only when it is cancelled. `onReorder`, `onTransfer`, `onTreeReorder` (`createReorder`, `createTransfer`, `createTreeReorder`), `onMove` (`createMove`), `onResize` (`createResize`), `onSpansChange` (`createSpans`), `onViewChange` (`createViewport`), `onChange` (`createArea`, `createCellRange`) and `onConnect` (`createConnect`) get full `ChangeDetails` and return nothing.
+  
+  - **Refusing:** call `change.cancel()` in the callback, or pass `change` on to a bindable's `set()`, whose owner can cancel the details it gets.
+  - **Controlled values:** a value that arrives with the next render is no longer taken for a refusal. A controlled reorder used to snap back and announce a cancel; it now drops and announces the drop.
+  - **Breaking:** returning `false` no longer refuses. Call `change.cancel()` instead.
+  - `createArea` commits a drag on a controlled value with the reason `drag`, and commits typed input once the controlled value arrives.
+
+- [#233](https://github.com/tenphi/uniaria/pull/233) [`48283c8`](https://github.com/tenphi/uniaria/commit/48283c84e326421818fbed7307c6563b1d1ab2f0) Thanks [@tenphi](https://github.com/tenphi)! - Add `createVirtualizer` to `@uniaria/core/dom`: render only the rows of any long list in and near the view (a log, a table's rows, a horizontal strip), with exact or measured sizes, kept rows, `scrollTo(key, { align })`, a scroll margin for a sticky header and `onEnd` for loading more. Listbox, Select and Combobox virtualize through it. The `Virtualizer` engine interface gains an optional `scrollMargin` and an `align` argument to `scrollTo`.
+
+### Patch Changes
+
+- [#236](https://github.com/tenphi/uniaria/pull/236) [`3289f99`](https://github.com/tenphi/uniaria/commit/3289f9904f54d2ded294a9d8d6c7e9e03c8dbc7d) Thanks [@tenphi](https://github.com/tenphi)! - Fix four bugs in the direct-manipulation interactions:
+  
+  - `createSpans` and `createConnect` follow only the press a drag started from: a second finger, or another pointer, no longer takes over a drag or draws a span.
+  - `fitSpan` keeps a slid span inside its size limits and the range, and moves the kept edge back when the shortest span from it would leave the range. `createSpans`' `update()` puts a span on the grid too.
+  - `createViewport` lets a smooth `scrollIntoView()` finish before it turns the scroll into a pan, and with `revealsFocus()` false a focus scroll no longer pans.
+  - `createViewport`'s zoom keys announce the zoom asked for, which a controlled view shows a render later.
+
+- [#239](https://github.com/tenphi/uniaria/pull/239) [`fa002c1`](https://github.com/tenphi/uniaria/commit/fa002c1c8a1d66962dde6441ee7c4ad1826cb0b3) Thanks [@tenphi](https://github.com/tenphi)! - Fix direct manipulation in `@uniaria/core/dom` and `@uniaria/core/gesture`:
+  
+  - A swipe in `createSwipeActions`, and moving or resizing a box in `createResize`, now end a press you passed in (such as `createItemPress`), so the row or box isn't also pressed.
+  - `createArea` commits a screen reader's swipe on a controlled value once the value comes back, and keeps tiny steps such as `1e-7` instead of rounding them away.
+  - `createResize`'s `draw()` leaves a press that a box or a handle took, so a surface that calls it for every press no longer draws a new box when you drag an existing one. `resizeTo()` keeps `aspect()`.
+  - `createMove`'s Alt+arrow nudge stops a whole group at a bound, keeping the gaps between its items.
+  - `sectorOf` gives the right wedge for any `start`, including more than a whole turn.
+
+- [#237](https://github.com/tenphi/uniaria/pull/237) [`993aba3`](https://github.com/tenphi/uniaria/commit/993aba38aa71859cacf68ca304d0d6af3aa6646f) Thanks [@tenphi](https://github.com/tenphi)! - Auto scroll in `@uniaria/core/dom` no longer scrolls on past the end of a list when the dragged item follows the pointer without a preview (`translate: var(--drag-x) var(--drag-y)`): a scroller now goes no further than the end it had when the drag began scrolling it. This fixes `createReorder`, `createTreeReorder`, `createMove` and every other drag that scrolls.
+  
+  `createTreeReorder` no longer moves a row into a collapsed item with the keyboard, where the row disappeared, focus fell to the page and Escape or Enter could no longer reach it. Right next to a collapsed item now does nothing, and Up and Down go past it.
+  
+  `bindDragPreview`, and the drag previews of `createReorder`, `createTransfer` and `createTreeReorder`, keep other libraries' custom elements in the copy, such as an icon that draws itself in a shadow root, which used to show blank. Only UniAria's own elements become plain ones.
+  
+  Stopping an instance in the middle of a pointer drag no longer tells screen readers that the item moved back, in `createReorder`, `createTransfer` and `createTreeReorder`.
+
+- [#241](https://github.com/tenphi/uniaria/pull/241) [`8da050a`](https://github.com/tenphi/uniaria/commit/8da050a2beabb84e9a8ec4566534a63a71623d11) Thanks [@tenphi](https://github.com/tenphi)! - A second finger or pen no longer takes over a drag. While one pointer drags in `createReorder`, `createTransfer`, `createTreeReorder`, `createMove`, `createResize` or `createSwipeActions`, a second pointer that presses another item used to move or swipe that item instead. The first pointer's item now keeps the drag, and a second finger never taps an open swipe row closed.
+
+- [#241](https://github.com/tenphi/uniaria/pull/241) [`8da050a`](https://github.com/tenphi/uniaria/commit/8da050a2beabb84e9a8ec4566534a63a71623d11) Thanks [@tenphi](https://github.com/tenphi)! - `createSwipeActions`: a tap that closes an open row no longer presses the row about 80 ms later. The row's press waited for the click the swipe kept, then clicked by itself; it now ends without pressing, as when a swipe starts.
+
+- [#243](https://github.com/tenphi/uniaria/pull/243) [`a397b6e`](https://github.com/tenphi/uniaria/commit/a397b6e920653c003da10b65ee582befdab136d5) Thanks [@tenphi](https://github.com/tenphi)! - `createVirtualizer` and the `@uniaria/core/virtual` engine fixes:
+  
+  - `scrollTo` works in a right-to-left horizontal list; the browser clamped the unsigned offset to the start.
+  - The scroll offset stays when the engine starts again: an instance stopped and started (React's Activity and Suspense), or a virtualizer set while the list is scrolled.
+  - A row growing above the view at the end of the list no longer moves the view: the engine's correction lands once the list's new length is written.
+  - Rows rendered before measuring turned on (a virtualizer set later) are measured; switching to an exact `itemSize` drops the measured sizes.
+  - Rows stay where they are while the engine holds a correction during an overscroll bounce or an iOS fling.
+  - No "ResizeObserver loop" error with a `list` part: only what comes before the list is observed for the scroll margin.
+  - `onEnd` counts from the last row in view, without the overscan, as its docs say.
+  - The `Virtualizer` interface's `VirtualRows` takes two optional methods, `committed()` and `inView()`.
+
 ## 0.14.0
 
 ### Minor Changes
