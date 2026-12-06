@@ -320,7 +320,8 @@ real case is Cube Cloud's dashboard board, outside the package: its
 `BoardDragActiveProvider` publishes a flag that flips only as a board drag
 starts and ends, so `Tabs` doesn't render on every move, which a selector
 on `draft() !== null` gives here. Where it differs from UI SDK: the draft stays inside `bounds()` for
-the whole group, so nothing jumps back on the drop; a call from code lands
+the whole group, so nothing jumps back on the drop, and so does a nudge, so
+a group at a bound keeps its gaps; a call from code lands
 where it asks rather than on whole units; the items, or a `handle`, get
 `touch-action: none`; a press in a text field, or one a control inside the
 item prevented, is left to it, as in `createReorder`; and the offset is

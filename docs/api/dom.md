@@ -878,9 +878,10 @@ It returns:
   draft offset grows by how far the content went, so the items stay under
   the pointer.
 - **Landing.** A drop or a nudge lands on the `step()` grid, inside
-  `bounds()`. The draft stays inside the bounds too, for the whole group, so
-  nothing jumps as it drops. `moveBy()` and `moveTo()` land where they ask,
-  inside the bounds.
+  `bounds()`. The draft and a nudge stay inside the bounds for the whole
+  group, so nothing jumps as it drops and a group at a bound keeps its
+  gaps. `moveBy()` and `moveTo()` land where they ask, each item inside its
+  bounds.
 - **Keyboard.** Alt with an arrow nudges the focused item's group a step,
   with Shift a large step; the plain arrows stay with your roving focus.
   Arrows are physical, as positions are. Alt with Left is also Back in

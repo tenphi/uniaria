@@ -439,6 +439,22 @@ describe('createMove with the keyboard', () => {
     expect(messages.at(-1)).toMatchObject({ keys: ['a', 'b'] });
     expect(moveMessage(messages.at(-1)!)).toBe('2 items moved to 1, 0.');
   });
+
+  it('stops a group nudged into a bound as a whole, keeping its gaps', () => {
+    const { items, changes, positions } = mount({
+      options: {
+        group: () => ['a', 'b'],
+        bounds: () => ({ minX: 0, minY: 0, maxX: 150, maxY: 150 }),
+      },
+    });
+    const a = items.get('a')!;
+    for (let press = 0; press < 8; press++) {
+      key(a, 'ArrowRight', { altKey: true, shiftKey: true });
+    }
+    expect(positions()).toEqual({ a: { x: 50, y: 0 }, b: { x: 150, y: 0 } });
+    // Five nudges of ten moved it; the rest found it at the bound.
+    expect(changes).toHaveLength(5);
+  });
 });
 
 describe('createMove from code', () => {
