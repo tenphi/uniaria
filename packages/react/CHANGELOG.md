@@ -1,5 +1,13 @@
 # @uniaria/react
 
+## 0.11.0
+
+### Patch Changes
+
+- [#195](https://github.com/tenphi/uniaria/pull/195) [`876ca33`](https://github.com/tenphi/uniaria/commit/876ca33270f84521aa41d1d1ae6c0b8352efdccb) Thanks [@tenphi](https://github.com/tenphi)! - `mergeProps` no longer throws when one side's `ref` is `null`, such as a forwarded ref nobody passed: it keeps the other ref as it is, identity included.
+- Updated dependencies [[`1f6ef71`](https://github.com/tenphi/uniaria/commit/1f6ef71caf91d01f53264532da3ed4ed3b93581a), [`663c0ba`](https://github.com/tenphi/uniaria/commit/663c0ba3cb633c6b423ecea852f576248028053e), [`d449b88`](https://github.com/tenphi/uniaria/commit/d449b88152a1bb141e0930d2920c01c01015a1d3)]:
+  - @uniaria/core@0.11.0
+
 ## 0.10.0
 
 ### Minor Changes
