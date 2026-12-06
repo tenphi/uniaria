@@ -352,7 +352,8 @@ the box, as on `createMove`'s items, rather than plain arrows; handles
 carry no cursor (`resizeCursors` lists them for the consumer's CSS);
 `isDisabled()` stops the user only, so `resizeTo()` and `resizeBy()` still
 work, as `moveTo()` does; `resizeTo()` lands inside the limits rather
-than as given; and a drag ends the press `itemProps()` was given with its
+than as given, `aspect()` included (the size that changed more leads, as
+on a corner); and a drag ends the press `itemProps()` was given with its
 `dragstart`, as in `createReorder`. React Aria has no box resizing (its
 `useMove` is `createDrag`); Cube UI Kit resizes one edge at a time
 (`ResizablePanel`, `ColumnResizer`, with a focusable `separator`), which

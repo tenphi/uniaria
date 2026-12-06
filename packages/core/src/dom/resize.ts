@@ -229,7 +229,11 @@ export interface Resize {
    * for an edge or a corner the slider's role and values.
    */
   handleProps(key: string, handle: ResizeHandle): DomPartProps;
-  /** Sets a box at once, inside the limits; the reason is `action` by default. Returns whether it took. */
+  /**
+   * Sets a box at once, inside the limits; the reason is `action` by
+   * default. With `aspect()`, the size that changed more leads and the
+   * other follows the ratio. Returns whether it took.
+   */
   resizeTo(key: string, box: ResizeBox, change?: ChangeOptions): boolean;
   /** Moves a handle's edges by an offset, inside the limits, as a key does but off the grid. */
   resizeBy(
@@ -977,30 +981,42 @@ export function createResize(
       return { attrs, on };
     },
     resizeTo(key, box, change = { reason: 'action' }) {
-      const { bounds, min, max } = limits(key);
+      const { bounds, min, max, aspect: ratio } = limits(key);
       const least = min ?? { width: 1, height: 1 };
       const room = (most: number | undefined, from?: number, to?: number) =>
         Math.min(
           most ?? Infinity,
           from === undefined || to === undefined ? Infinity : to - from,
         );
-      const width = clamp(
-        box.width,
-        least.width,
-        Math.max(least.width, room(max?.width, bounds?.left, bounds?.right)),
-      );
-      const height = clamp(
-        box.height,
-        least.height,
-        Math.max(least.height, room(max?.height, bounds?.top, bounds?.bottom)),
-      );
+      const roomX = room(max?.width, bounds?.left, bounds?.right);
+      const roomY = room(max?.height, bounds?.top, bounds?.bottom);
+      const current = options.boxes()[key];
+      let width: number;
+      let height: number;
+      if (ratio) {
+        // The size that changed more leads and the other follows, as a
+        // corner's edges do in a drag (`resizeBox`); then both fit.
+        const doesWidthLead =
+          current?.width && current.height
+            ? Math.abs(box.width / current.width - 1) >=
+              Math.abs(box.height / current.height - 1)
+            : box.width >= box.height * ratio;
+        width = clamp(
+          doesWidthLead ? box.width : box.height * ratio,
+          Math.max(least.width, least.height * ratio),
+          Math.min(roomX, roomY * ratio),
+        );
+        height = width / ratio;
+      } else {
+        width = clamp(box.width, least.width, Math.max(least.width, roomX));
+        height = clamp(box.height, least.height, Math.max(least.height, roomY));
+      }
       const x = bounds
         ? clamp(box.x, bounds.left, Math.max(bounds.left, bounds.right - width))
         : box.x;
       const y = bounds
         ? clamp(box.y, bounds.top, Math.max(bounds.top, bounds.bottom - height))
         : box.y;
-      const current = options.boxes()[key];
       // A box that only changes place is announced as moved.
       const handle =
         current?.width === width && current.height === height ? 'move' : 'se';

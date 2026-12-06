@@ -983,7 +983,9 @@ window might have all eight, a dashboard widget only `se`.
   as positions are.
 - **Landing.** A drop or a key puts the edges it moved on the `step()` grid,
   then inside `min()`, `max()`, `bounds()` and `aspect()`. `resizeTo()` and
-  `resizeBy()` land where they ask, inside the limits.
+  `resizeBy()` land where they ask, inside the limits. With `aspect()`,
+  `resizeTo()` keeps the size that changed more and makes the other fit
+  the ratio, as a corner drag does.
 - **Screen readers.** Edge and corner handles are sliders, so a screen
   reader passes the arrows on: the value is the width (the height for `n`
   and `s`), its text the size. Render each as an empty element with an

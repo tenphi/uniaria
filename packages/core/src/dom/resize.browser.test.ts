@@ -879,6 +879,37 @@ describe('createResize from code', () => {
     expect(messages.at(-1)!.handle).toBe('move');
   });
 
+  it('keeps aspect() in a box set from code, the size that changed more leading', () => {
+    const { api, changes } = mount({
+      options: { aspect: () => 2, bounds: () => BOUNDS },
+    });
+    // Box A is 100 by 60: the height changed more, so it leads.
+    expect(
+      api.resize.resizeTo('a', { x: 0, y: 0, width: 100, height: 100 }),
+    ).toBe(true);
+    expect(changes[0]!.boxes.a).toEqual({
+      x: 0,
+      y: 0,
+      width: 200,
+      height: 100,
+    });
+    api.resize.resizeTo('a', { x: 0, y: 0, width: 300, height: 100 });
+    expect(changes[1]!.boxes.a).toEqual({
+      x: 0,
+      y: 0,
+      width: 300,
+      height: 150,
+    });
+    // At most 400 wide inside the bounds, so 200 high, and moved inside.
+    api.resize.resizeTo('a', { x: 50, y: 250, width: 1000, height: 150 });
+    expect(changes[2]!.boxes.a).toEqual({
+      x: 0,
+      y: 100,
+      width: 400,
+      height: 200,
+    });
+  });
+
   it('reports a refused change as not taken, and says nothing', () => {
     const { api, messages } = mount({ options: { onResize: () => false } });
     expect(api.resize.resizeBy('a', 'se', 10, 10)).toBe(false);
