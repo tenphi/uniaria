@@ -1429,4 +1429,6 @@ component, Cube UI Kit, and the composites that need a number box.
     server HTML, and brings back two behaviors' part props on one element
     ([Composing in a definition](#composing-in-a-definition)). (c) Every
     box gets one part name (`wrapper`) for one CSS selector, renaming
-    Combobox's `anchor`. Decided: (a), without (c).
+    Combobox's `anchor`. Decided: (a). (c) is decided on its own, since it
+    changes Combobox's scenarios; renaming is fine while UniAria has no
+    consumers (owner, 2026-12-06), see #192.
