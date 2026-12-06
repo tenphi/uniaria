@@ -197,6 +197,8 @@ Listbox's `action` closes the list and isn't reported.
 | isErrorShown   | `boolean`           | Field's.                                                     |
 | isFocusWithin  | `boolean`           | Focus is in the combo box.                                   |
 | isFocusVisible | `boolean`           | That focus came from the keyboard.                           |
+| isFiltered     | `boolean`           | The filter narrows the options now (owner, 2026-12-06).      |
+| query          | `string`            | The trimmed text the filter matches, or `''`.                |
 
 ## Actions
 

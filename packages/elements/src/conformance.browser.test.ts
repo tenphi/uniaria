@@ -3,17 +3,28 @@
  * roadmap phase it has reached.
  */
 
-import { suites, tabsConformance } from '@uniaria/conformance';
+import {
+  autocompleteConformance,
+  comboboxConformance,
+  suites,
+  tabsConformance,
+} from '@uniaria/conformance';
 import { runConformance } from '@uniaria/testing/browser';
 
 import { elementsAdapter } from './conformance-adapter';
 
-// Tabs (phase 9) runs ahead of the inline popover (phase 8), which isn't
-// built yet: the other suites stay at phase 7 until it is, and then this is
-// one run at phase 9.
+// Tabs (phase 9) and the filter state in Autocomplete's and Combobox's
+// public state (phase 10) run ahead of the inline popover (phase 8), which
+// isn't built yet: the other suites stay at phase 7 until it is, and then
+// this is one run at phase 10.
+const ahead: readonly (typeof suites)[number][] = [
+  autocompleteConformance,
+  comboboxConformance,
+  tabsConformance,
+];
 runConformance(
   elementsAdapter,
-  suites.filter((suite) => suite !== tabsConformance),
+  suites.filter((suite) => !ahead.includes(suite)),
   { phase: 7 },
 );
-runConformance(elementsAdapter, [tabsConformance], { phase: 9 });
+runConformance(elementsAdapter, ahead, { phase: 10 });
