@@ -179,6 +179,52 @@ describe('createAsyncOptions', () => {
     expect(calls).toHaveLength(3);
   });
 
+  it("never appends a new text's page to the last text's items (#213)", async () => {
+    const { calls, load } = deferred();
+    const options = createAsyncOptions(load, {
+      query: 'red',
+      isImmediate: true,
+      debounce: 60_000,
+    });
+    calls[0]!.resolve({ items: ['red-0'], hasMore: true });
+    await flush();
+    options.setQuery('blue');
+    // The red rows stay while blue waits, but their pages aren't blue's.
+    expect(options.getState()).toMatchObject({
+      items: ['red-0'],
+      hasMore: false,
+    });
+    options.cancel();
+    options.loadMore();
+    expect(calls.map(({ query, context }) => [query, context.page])).toEqual([
+      ['red', 0],
+    ]);
+    // Blue pages once its first page loaded.
+    options.reload();
+    calls[1]!.resolve({ items: ['blue-0'], hasMore: true });
+    await flush();
+    options.loadMore();
+    expect(calls[2]).toMatchObject({ query: 'blue', context: { page: 1 } });
+    calls[2]!.resolve({ items: ['blue-1'] });
+    await flush();
+    expect(options.getState().items).toEqual(['blue-0', 'blue-1']);
+  });
+
+  it('stops a running page for new text, and pages none of the old items after cancel', async () => {
+    const { calls, load } = deferred();
+    const options = createAsyncOptions(load, { debounce: 0 });
+    options.setQuery('red');
+    await flush();
+    calls[0]!.resolve({ items: ['red-0'], hasMore: true });
+    await flush();
+    options.loadMore();
+    options.setQuery('blue');
+    expect(calls[1]!.context.signal.aborted).toBe(true);
+    options.cancel();
+    options.loadMore();
+    expect(calls).toHaveLength(2);
+  });
+
   it('loads at once with isImmediate, again on reload, and stops on cancel', async () => {
     const { calls, load } = deferred();
     const options = createAsyncOptions(load, {

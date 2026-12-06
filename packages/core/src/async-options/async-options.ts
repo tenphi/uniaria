@@ -26,7 +26,11 @@ export interface AsyncOptionsState<Item> {
   readonly status: AsyncOptionsStatus;
   /** Why the last load failed. */
   readonly error: unknown;
-  /** Whether `loadMore()` has another page to load. */
+  /**
+   * Whether `loadMore()` has another page to load for the current text.
+   * False from the moment the text changes until its first page loads, so
+   * one list never mixes pages of two texts (#213).
+   */
   readonly hasMore: boolean;
 }
 
@@ -206,7 +210,14 @@ export function createAsyncOptions<Item>(
       stop();
       // Loading from the first key press: while typing pauses, the last
       // items aren't an answer to the new text, so nothing says "no match".
-      set({ query: next, status: 'loading', error: undefined });
+      // Their pages are the old text's: a `cancel()` before the pause ends
+      // mustn't let `loadMore()` append the new text's next page to them.
+      set({
+        query: next,
+        status: 'loading',
+        error: undefined,
+        hasMore: next === state.query && state.hasMore,
+      });
       timer = setTimeout(() => {
         timer = undefined;
         run(0);
