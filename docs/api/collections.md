@@ -486,7 +486,9 @@ resizing; reach for them to lay out spans yourself.
   `Math.floor` for the one before, `Math.ceil` for the one after.
 - `fitSpan(span, keep, range)` holds a span inside the range and its size
   limits: `keep: 'start'` moves its end, `'end'` its start, and `'size'`
-  slides it whole, as a move does. A span is never shorter than a step.
+  slides it whole, as a move does, resized to the limits first. The kept
+  edge moves too when the shortest span from it would leave the range. A
+  span is never shorter than a step, nor longer than the range.
 - `isSpanFree(spans, span)` is whether `span` overlaps no other span on its
   track. Spans that only touch don't overlap.
 - `stackSpans(spans)` is each span's lane by id: spans that overlap, at

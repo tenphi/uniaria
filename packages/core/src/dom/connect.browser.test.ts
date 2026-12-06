@@ -154,11 +154,13 @@ function pointer(
   type: string,
   [x, y]: readonly [number, number],
   on: EventTarget = document,
+  init: PointerEventInit = {},
 ) {
   const event = new PointerEvent(type, {
     pointerId: 4,
     pointerType: 'mouse',
     isPrimary: true,
+    ...init,
     button: 0,
     buttons: type === 'pointerup' ? 0 : 1,
     bubbles: true,
@@ -227,6 +229,20 @@ describe('createConnect with a pointer', () => {
     });
     expect(api.draft()).toBeNull();
     expect(Object.values(roles()).every((role) => role === null)).toBe(true);
+  });
+
+  it('draws from the port the first finger holds when a second lands on another', () => {
+    const { ports, connections } = mount();
+    const first = { pointerId: 1, pointerType: 'touch', isPrimary: true };
+    const second = { pointerId: 2, pointerType: 'touch', isPrimary: false };
+    pointer('pointerdown', PORTS['a:out']!, ports.get('a:out'), first);
+    pointer('pointerdown', PORTS['b:out']!, ports.get('b:out'), second);
+    pointer('pointermove', [150, 150], document, first);
+    pointer('pointermove', [245, 195], document, first);
+    pointer('pointerup', [245, 195], document, first);
+    expect(connections.map(({ from, to }) => [from, to])).toEqual([
+      ['a:out', 'c:in'],
+    ]);
   });
 
   it('connects nothing released away from a port, or after Escape', () => {

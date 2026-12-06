@@ -1059,19 +1059,19 @@ spans once. After UI SDK's `createSpans`, on the [span math](./collections.md#sp
 
 It returns:
 
-| Member                         | Description                                                                                                                                                                 |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `spans()`                      | The spans to render: the draft's while a pointer drags, else the value. Render from it, so a span shows where the drag puts it.                                             |
-| `spansOn(track)`               | One track's spans, from `spans()`.                                                                                                                                          |
-| `draft()`                      | What a pointer is doing now: `{ id, action, edge?, spans }`, or `null`.                                                                                                     |
-| `action(id)`                   | What a pointer is doing to a span: `draw`, `move` or `resize`, if anything.                                                                                                 |
-| `trackProps(track, handlers?)` | A track's props: `data-drop-target` while a moving span is over it, and its handlers.                                                                                       |
-| `itemProps(id, handlers?)`     | A span's props: its placement, `data-dragging`, `data-resizing` or `data-drawing` while a pointer does that, `data-disabled`, and its handlers. Pass its other handlers in. |
-| `edgeProps(id, edge)`          | An edge's props: `data-edge`, and `data-resizing` while it drags.                                                                                                           |
-| `valueAt(track, x, y)`         | The value under a point on a track, on the grid: for a line that follows the pointer, or a "New event at 9:30" menu.                                                        |
-| `update(id, patch, change?)`   | Changes a span at once, inside the limits, and returns whether it took: a new `start` or `end` resizes it, both or a `track` moves it. The reason is `action` by default.   |
-| `remove(id, change?)`          | Deletes a span at once.                                                                                                                                                     |
-| `cancel()`                     | Ends a drag and puts the spans back.                                                                                                                                        |
+| Member                         | Description                                                                                                                                                                               |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `spans()`                      | The spans to render: the draft's while a pointer drags, else the value. Render from it, so a span shows where the drag puts it.                                                           |
+| `spansOn(track)`               | One track's spans, from `spans()`.                                                                                                                                                        |
+| `draft()`                      | What a pointer is doing now: `{ id, action, edge?, spans }`, or `null`.                                                                                                                   |
+| `action(id)`                   | What a pointer is doing to a span: `draw`, `move` or `resize`, if anything.                                                                                                               |
+| `trackProps(track, handlers?)` | A track's props: `data-drop-target` while a moving span is over it, and its handlers.                                                                                                     |
+| `itemProps(id, handlers?)`     | A span's props: its placement, `data-dragging`, `data-resizing` or `data-drawing` while a pointer does that, `data-disabled`, and its handlers. Pass its other handlers in.               |
+| `edgeProps(id, edge)`          | An edge's props: `data-edge`, and `data-resizing` while it drags.                                                                                                                         |
+| `valueAt(track, x, y)`         | The value under a point on a track, on the grid: for a line that follows the pointer, or a "New event at 9:30" menu.                                                                      |
+| `update(id, patch, change?)`   | Changes a span at once, on the grid and inside the limits, and returns whether it took: a new `start` or `end` resizes it, both or a `track` moves it. The reason is `action` by default. |
+| `remove(id, change?)`          | Deletes a span at once.                                                                                                                                                                   |
+| `cancel()`                     | Ends a drag and puts the spans back.                                                                                                                                                      |
 
 - **Placing spans.** Each span gets `--span-start` and `--span-size`,
   fractions of its track, and `--span-lane` and `--span-lanes`, which put
@@ -1158,7 +1158,7 @@ SDK's `createViewport`.
 | `minZoom?()`, `maxZoom?()`   | The smallest and largest zoom; 0.1 and 4.                                                                                                                      |
 | `shouldPan?(event)`          | Whether a press pans: on the surface or the world themselves by default, the empty space between items. A press an item took never pans.                       |
 | `panStep?()`                 | How far an arrow pans the focused surface, in screen pixels; 40.                                                                                               |
-| `revealsFocus?()`            | Whether keyboard focus on an item off screen pans to it; `true`.                                                                                               |
+| `revealsFocus?()`            | Whether keyboard focus on an item off screen pans to it, and a scroll the browser gives the surface does; `true`.                                              |
 | `message?(zoom)`             | What screen readers hear after a zoom key, in your language; `viewportMessage`, in English ("Zoom 150%"), by default. `''` says nothing.                       |
 
 It returns:
@@ -1203,14 +1203,16 @@ It returns:
   [`createSpans`](#createspans) leave it. Space counts while focus is on
   nothing it presses or types into.
 - **Keyboard.** `+` and `-` zoom at the middle and `0` goes back to 100%,
-  and screen readers hear the new zoom. The arrows pan while the surface
+  and screen readers hear the zoom asked for. The arrows pan while the surface
   itself has focus, five times as far with Shift. Keys typed into a field,
   and keys with Ctrl or ⌘ (the browser's own zoom), are left alone.
 - **Focus.** Keyboard focus that moves to an item off screen pans the least
   to show it. Focus a press moves stays put, so an item pressed at the edge
   doesn't slide out from under the pointer. A scroll the browser gives the
   surface, as focus and `scrollIntoView()` do even with `overflow: hidden`,
-  turns into a pan, so nothing jumps.
+  turns into a pan once it ends, so nothing jumps and a smooth scroll runs
+  its course. With `revealsFocus()` false, it only goes back, so focus
+  pans nothing.
 - **Touch.** The surface gets `touch-action: none` inline unless it has an
   inline value, so fingers pan and pinch the canvas, not the page.
 - **The change** comes on every step of a pan, with the reason `drag`

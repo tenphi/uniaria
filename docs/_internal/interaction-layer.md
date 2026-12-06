@@ -377,8 +377,11 @@ none`, so a timeline full of spans still scrolls by touch; Delete reports
 reports `press`; a track a moving span is over carries
 `data-drop-target`, as `createTransfer`'s lists do; spans that change
 mid-drag keep the dragged one where it is, or end the drag if it went;
-and keys, presses and text fields are handled as in `createMove`. React
-Aria and Cube UI Kit have no spans.
+and keys, presses and text fields are handled as in `createMove`. A press
+becomes the one a drag runs from only once `createDrag` takes it
+(`shouldStart`), so a second finger or another pointer never takes over a
+drag, nor makes a span; `createConnect` does the same with its ports.
+React Aria and Cube UI Kit have no spans.
 
 A canvas's pan and zoom (issue #123) is UI SDK's `createViewport`, in
 `dom/canvas.ts` (`dom/viewport.ts` is the mobile viewport): one
@@ -404,8 +407,10 @@ consumer ask for by hand; Shift with a vertical wheel pans across; the
 arrows pan a focused surface; keyboard focus reveals the item it reaches,
 but focus a press moved doesn't, since createDrag focuses an item as it
 grabs it; and a scroll the browser gives the surface (focus and
-`scrollIntoView()` scroll an `overflow: hidden` box) becomes a pan,
-instead of UI SDK's findable pane with a spacer, which adds a node to the
+`scrollIntoView()` scroll an `overflow: hidden` box) becomes a pan once
+it ends (`scrollend`, else 120 ms after its last `scroll` event, since
+`scrollend` isn't Baseline), so a smooth scroll isn't cut short, and only
+goes back with `revealsFocus()` false, instead of UI SDK's findable pane with a spacer, which adds a node to the
 consumer's tree. Not built: find in page reaching an item off screen,
 which needs that pane, and panning near the edge while an item drags.
 React Aria and Cube UI Kit have no canvas.

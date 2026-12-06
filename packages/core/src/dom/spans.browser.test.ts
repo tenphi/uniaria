@@ -640,4 +640,52 @@ describe('createSpans from code', () => {
     expect(api.spans.remove('b')).toBe(false);
     expect(api.spans.update('zz', { start: 0 })).toBe(false);
   });
+
+  it('puts a changed span on the grid and inside the size limits', () => {
+    const { api, changes } = mount({ options: { minSize: () => 30 } });
+    expect(api.spans.update('a', { start: 10, end: 11 })).toBe(true);
+    expect(changes[0]!.spans[0]).toMatchObject({ start: 15, end: 45 });
+    expect(api.spans.update('a', { start: -100, end: 400 })).toBe(true);
+    expect(changes[1]!.spans[0]).toMatchObject({ start: 0, end: 240 });
+  });
+});
+
+describe('createSpans with two pointers', () => {
+  const touch = (id: number, isPrimary: boolean) => ({
+    pointerId: id,
+    pointerType: 'touch',
+    isPrimary,
+  });
+
+  it('keeps dragging the span the first finger holds when a second lands on another', () => {
+    const { api, span, at, changes } = mount();
+    pointer('pointerdown', at('mon', 90), touch(1, true), span('a'));
+    pointer('pointerdown', at('tue', 60), touch(2, false), span('b'));
+    pointer('pointermove', at('mon', 95), touch(1, true));
+    pointer('pointermove', at('mon', 135), touch(1, true));
+    expect(api.spans.draft()).toMatchObject({ id: 'a', action: 'move' });
+    pointer('pointerup', at('mon', 135), touch(1, true), span('a'));
+    expect(changes).toHaveLength(1);
+    expect(changes[0]!.details).toEqual({ id: 'a', action: 'move' });
+    expect(changes[0]!.spans).toEqual([
+      { id: 'a', track: 'mon', start: 105, end: 165 },
+      START[1],
+    ]);
+  });
+
+  it('makes nothing from a second finger on an empty track', () => {
+    let made = 0;
+    const { api, span, track, at, changes } = mount({
+      options: { create: (each) => ({ ...each, id: `new${++made}` }) },
+    });
+    pointer('pointerdown', at('mon', 90), touch(1, true), span('a'));
+    pointer('pointerdown', at('wed', 60), touch(2, false), track('wed'));
+    expect(made).toBe(0);
+    pointer('pointermove', at('mon', 95), touch(1, true));
+    pointer('pointermove', at('mon', 135), touch(1, true));
+    expect(api.spans.draft()).toMatchObject({ id: 'a', action: 'move' });
+    pointer('pointerup', at('mon', 135), touch(1, true), span('a'));
+    expect(changes).toHaveLength(1);
+    expect(changes[0]!.spans.map((each) => each.id)).toEqual(['a', 'b']);
+  });
 });
