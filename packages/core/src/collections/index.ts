@@ -33,6 +33,8 @@ export { arrowSpatialDirection, nearestInDirection } from './spatial';
 export type { SpatialDirection, SpatialRect } from './spatial';
 export { dropIndex, gridDropIndex, moveKeys } from './reorder';
 export type { ReorderRect } from './reorder';
+export { fitSpan, isSpanFree, spanValueOnGrid, stackSpans } from './spans';
+export type { Span, SpanLane, SpanRange } from './spans';
 export {
   moveTreeRows,
   placeTreeRows,
