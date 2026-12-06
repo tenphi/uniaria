@@ -333,8 +333,9 @@ export function sectorOf(
   if (!(wedges >= 1) || !(Math.hypot(dx, dy) >= (options.deadZone ?? 18))) {
     return -1;
   }
-  // atan2(dx, −dy) is the angle clockwise from up; + 2 keeps it positive.
-  const turn =
-    (Math.atan2(dx, -dy) / (2 * Math.PI) - (options.start ?? 0) + 2) % 1;
+  // atan2(dx, −dy) is the angle clockwise from up, as a share of a turn,
+  // brought into [0, 1) whatever whole turns `start` adds.
+  const angle = Math.atan2(dx, -dy) / (2 * Math.PI) - (options.start ?? 0);
+  const turn = ((angle % 1) + 1) % 1;
   return Math.round(turn * wedges) % wedges;
 }
