@@ -152,6 +152,12 @@ export function createConnect(
   const draft = ctx.state<ConnectDraft | null>(null);
   const ports = new Map<string, HTMLElement>();
   let pressed: { key: string; element: HTMLElement } | null = null;
+  /**
+   * A press the drag hasn't taken yet: it becomes `pressed` only in
+   * `shouldStart`, so a second finger the drag turns away never changes
+   * the port a drag runs from.
+   */
+  let offered: { key: string; element: HTMLElement } | null = null;
   /** The ports a pointer drag can land on, and their middles on screen, measured as it starts. */
   let targets: { key: string; x: number; y: number }[] = [];
   /** Stops listening for the press that lets go of a keyboard connection. */
@@ -264,10 +270,14 @@ export function createConnect(
   };
 
   const drag = createDrag(ctx, {
-    element: () => pressed?.element ?? null,
+    element: () => (offered ?? pressed)?.element ?? null,
     allowsKeyboard: () => false,
     shouldCancelOnEscape: () => true,
-    shouldStart: (event) => pressed !== null && !event.defaultPrevented,
+    shouldStart: (event) => {
+      if (!offered || event.defaultPrevented) return false;
+      pressed = offered;
+      return true;
+    },
     onDragStart: (detail) => {
       const from = pressed?.key;
       if (from === undefined) return false;
@@ -397,8 +407,12 @@ export function createConnect(
           pointerdown: (event) => {
             const element = portElement(key);
             if (!element) return;
-            pressed = { key, element };
-            drag.handlers.pointerdown?.(event as never);
+            offered = { key, element };
+            try {
+              drag.handlers.pointerdown?.(event as never);
+            } finally {
+              offered = null;
+            }
           },
         } satisfies DomHandlers;
         portHandlers.set(key, on);

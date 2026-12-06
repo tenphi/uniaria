@@ -184,6 +184,8 @@ function click(target: Element) {
 }
 
 const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+/** Past the wait a scroll of the surface takes to count as done. */
+const settled = () => new Promise((resolve) => setTimeout(resolve, 200));
 
 /** The world's offset and scale, however the engine writes the transform. */
 function placed(world: HTMLElement) {
@@ -488,6 +490,16 @@ describe('createViewport with the keyboard', () => {
     expect(messages).toHaveLength(4);
   });
 
+  it('announces the zoom asked for, which a view applied later shows only then', () => {
+    const asked: CanvasView[] = [];
+    const { surface, messages } = mount({
+      options: { onViewChange: (next) => void asked.push(next) },
+    });
+    key(surface, '+', { shiftKey: true });
+    expect(asked.map((each) => each.zoom)).toEqual([1.25]);
+    expect(messages).toEqual([1.25]);
+  });
+
   it('leaves keys typed into a field and keys with Ctrl or ⌘', () => {
     const { surface, field, view } = mount();
     expect(key(field, '+').defaultPrevented).toBe(false);
@@ -522,26 +534,48 @@ describe('createViewport and focus', () => {
     expect(changes.at(-1)!.change.reason).toBe('focus');
   });
 
-  it('reveals nothing with revealsFocus false', () => {
-    const { far, surface, view } = mount({
+  it('reveals nothing with revealsFocus false', async () => {
+    const { far, surface, view, changes } = mount({
       options: { revealsFocus: () => false },
     });
     modalityTrackerFor(surface)!.set('keyboard');
     far.focus({ preventScroll: true });
     expect(view()).toEqual({ x: 0, y: 0, zoom: 1 });
+    // The scroll a plain focus() gives the surface goes back, and pans
+    // nothing either.
+    far.blur();
+    far.focus();
+    await expect
+      .poll(() => [surface.scrollLeft, surface.scrollTop])
+      .toEqual([0, 0]);
+    await settled();
+    expect(view()).toEqual({ x: 0, y: 0, zoom: 1 });
+    expect(changes).toHaveLength(0);
   });
 
   it('turns a scroll the browser gives the surface into a pan', async () => {
     const { surface, world, view, changes } = mount();
     surface.scrollLeft = 100;
     surface.scrollTop = 50;
-    await frame();
-    await frame();
+    await expect.poll(view).toEqual({ x: -100, y: -50, zoom: 1 });
     expect(surface.scrollLeft).toBe(0);
     expect(surface.scrollTop).toBe(0);
-    expect(view()).toEqual({ x: -100, y: -50, zoom: 1 });
     expect(changes.at(-1)!.change.reason).toBe('scroll');
     expect(placed(world)).toEqual({ x: -100, y: -50, zoom: 1 });
+  });
+
+  it('lets a smooth scrollIntoView() finish, then turns it into a pan', async () => {
+    const { far, surface, view } = mount();
+    far.scrollIntoView({ behavior: 'smooth', block: 'end', inline: 'end' });
+    await expect.poll(() => view().x, { timeout: 3000 }).toBeLessThan(-500);
+    await expect
+      .poll(() => [surface.scrollLeft, surface.scrollTop])
+      .toEqual([0, 0]);
+    const box = far.getBoundingClientRect();
+    const room = surface.getBoundingClientRect();
+    expect(box.right).toBeLessThanOrEqual(room.right);
+    expect(box.bottom).toBeLessThanOrEqual(room.bottom);
+    expect(box.left).toBeGreaterThanOrEqual(room.left);
   });
 
   it('leaves the far item in view after a plain focus() from the keyboard', async () => {

@@ -68,7 +68,9 @@ export function spanValueOnGrid(
 
 /**
  * `span` inside the range and its size limits: `keep: 'start'` moves its
- * end, `'end'` its start, and `'size'` slides it whole.
+ * end, `'end'` its start, and `'size'` slides it whole. The kept edge moves
+ * too when the shortest span from it would leave the range, and a range
+ * shorter than the shortest span holds a span the range's length.
  */
 export function fitSpan<S extends Span>(
   span: S,
@@ -77,16 +79,23 @@ export function fitSpan<S extends Span>(
 ): S {
   let { start, end } = span;
   const { min, max } = range;
-  const shortest = Math.max(range.minSize ?? range.step, range.step);
-  const longest = range.maxSize ?? max - min;
+  const whole = max - min;
+  const shortest = Math.min(
+    whole,
+    Math.max(range.minSize ?? range.step, range.step),
+  );
+  const longest = Math.max(shortest, Math.min(range.maxSize ?? whole, whole));
+  const sized = (size: number) => Math.min(longest, Math.max(shortest, size));
   if (keep === 'size') {
-    const size = end - start;
+    const size = sized(end - start);
     start = Math.min(Math.max(start, min), max - size);
     end = start + size;
   } else if (keep === 'start') {
-    end = Math.min(max, start + longest, Math.max(end, start + shortest));
+    start = Math.min(Math.max(start, min), max - shortest);
+    end = Math.min(max, start + sized(end - start));
   } else {
-    start = Math.max(min, end - longest, Math.min(start, end - shortest));
+    end = Math.max(Math.min(end, max), min + shortest);
+    start = Math.max(min, end - sized(end - start));
   }
   return { ...span, start, end };
 }
