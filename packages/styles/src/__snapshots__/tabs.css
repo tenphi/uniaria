@@ -5,15 +5,13 @@
   [data-uni="tabs"]:where(:not([data-disabled])) [data-element="Label"]:where(:not([data-uni="tabs"] [data-uni]:not([data-uni="tabs"]) *)) { color: var(--uni-text-color); --current-color: var(--uni-text-color); }
 }
 
-[data-uni="tabs"]:where(:not([data-orientation="vertical"])) [data-element="List"]:where(:not([data-uni="tabs"] [data-uni]:not([data-uni="tabs"]) *)) { overflow: auto hidden; display: flex; gap: var(--uni-gap); flex-flow: row; padding: 0 var(--uni-gap); border-block-start: 0 solid var(--uni-border-color); border-block-end: var(--uni-border-width) solid var(--uni-border-color); }
+[data-uni="tabs"] [data-element="List"]:where(:not([data-uni="tabs"] [data-uni]:not([data-uni="tabs"]) *)):where(:not([data-orientation="vertical"])) { overflow: auto hidden; display: flex; gap: var(--uni-gap); flex-flow: row; padding: 0 var(--uni-gap); border-block-start: 0 solid var(--uni-border-color); border-block-end: var(--uni-border-width) solid var(--uni-border-color); }
 
-[data-uni="tabs"] [data-element="Tab"]:where(:not([data-uni="tabs"] [data-uni]:not([data-uni="tabs"]) *))::after { content: var(--uni-tab-indicator); position: absolute; pointer-events: none; }
-
-[data-uni="tabs"]:where(:not([data-orientation="vertical"])) [data-element="Tab"]:where(:not([data-uni="tabs"] [data-uni]:not([data-uni="tabs"]) *))::after { inset-inline: 0; inset-block: auto calc(-0.5 * var(--uni-gap)); block-size: 0; min-block-size: initial; max-block-size: initial; border-block-start: 0 solid currentcolor; border-block-end: var(--uni-outline-width) solid currentcolor; }
+[data-uni="tabs"] [data-element="Tab"]:where(:not([data-uni="tabs"] [data-uni]:not([data-uni="tabs"]) *))::after { content: var(--uni-tab-indicator); position: absolute; inset-inline: var(--uni-tab-line-inline-inset); inset-block: var(--uni-tab-line-block-inset); block-size: var(--uni-tab-line-block-size); min-block-size: initial; max-block-size: initial; inline-size: var(--uni-tab-line-inline-size); min-inline-size: initial; max-inline-size: initial; border-block-start: 0 solid currentcolor; border-block-end: var(--uni-tab-line-block-width) solid currentcolor; border-inline-start: 0 solid currentcolor; border-inline-end: var(--uni-tab-line-inline-width) solid currentcolor; pointer-events: none; }
 
 [data-uni="tabs"] [data-element="Tab"]:where(:not([data-uni="tabs"] [data-uni]:not([data-uni="tabs"]) *)) { position: relative; white-space: nowrap; display: flex; align-items: center; flex-shrink: 0; box-sizing: border-box; block-size: auto; min-block-size: max(24px, var(--uni-control-height)); max-block-size: initial; padding: calc(calc(var(--uni-control-height) - var(--uni-line-height)) / 2) calc(1.5 * var(--uni-gap)); border: 0 solid transparent; border-radius: var(--uni-radius); font-size: var(--uni-font-size); line-height: var(--uni-line-height); font-weight: 500; font-family: inherit; }
 
-[data-uni="tabs"]:where(:not([data-orientation="vertical"])) [data-element="Tab"]:where(:not([data-uni="tabs"] [data-uni]:not([data-uni="tabs"]) *)) { margin: calc(0.5 * var(--uni-gap)) 0; }
+[data-uni="tabs"] [data-element="Tab"]:where(:not([data-uni="tabs"] [data-uni]:not([data-uni="tabs"]) *)):where(:not([data-orientation="vertical"])) { margin: calc(0.5 * var(--uni-gap)) 0; --uni-tab-line-inline-inset: 0; --uni-tab-line-block-inset: auto calc(calc(-0.5 * var(--uni-gap))); --uni-tab-line-block-size: 0; --uni-tab-line-inline-size: auto; --uni-tab-line-block-width: var(--uni-outline-width); --uni-tab-line-inline-width: 0; }
 
 [data-uni="tabs"] [data-element="Tab"]:where(:not([data-uni="tabs"] [data-uni]:not([data-uni="tabs"]) *)):where(:not([data-hovered]):not([data-pressed])) { background-color: transparent; }
 
@@ -39,13 +37,11 @@
   [data-uni="tabs"]:where([data-disabled]) [data-element="Label"]:where(:not([data-uni="tabs"] [data-uni]:not([data-uni="tabs"]) *)) { color: var(--uni-disabled-text-color); --current-color: var(--uni-disabled-text-color); }
 }
 
-[data-uni="tabs"]:where([data-orientation="vertical"]) [data-element="Label"]:where(:not([data-uni="tabs"] [data-uni]:not([data-uni="tabs"]) *)) { grid-column: 1; }
+[data-uni="tabs"] [data-element="Label"]:where(:not([data-uni="tabs"] [data-uni]:not([data-uni="tabs"]) *)):where([data-orientation="vertical"]) { grid-column: 1; }
 
-[data-uni="tabs"]:where([data-orientation="vertical"]) [data-element="List"]:where(:not([data-uni="tabs"] [data-uni]:not([data-uni="tabs"]) *)) { overflow: hidden auto; display: flex; gap: calc(0.5 * var(--uni-gap)); flex-flow: column; grid-column: 1; padding: calc(0.5 * var(--uni-gap)); border-inline-start: 0 solid var(--uni-border-color); border-inline-end: var(--uni-border-width) solid var(--uni-border-color); }
+[data-uni="tabs"] [data-element="List"]:where(:not([data-uni="tabs"] [data-uni]:not([data-uni="tabs"]) *)):where([data-orientation="vertical"]) { overflow: hidden auto; display: flex; gap: calc(0.5 * var(--uni-gap)); flex-flow: column; grid-column: 1; padding: calc(0.5 * var(--uni-gap)); border-inline-start: 0 solid var(--uni-border-color); border-inline-end: var(--uni-border-width) solid var(--uni-border-color); }
 
-[data-uni="tabs"]:where([data-orientation="vertical"]) [data-element="Tab"]:where(:not([data-uni="tabs"] [data-uni]:not([data-uni="tabs"]) *))::after { inset-inline: auto calc(-0.5 * var(--uni-gap)); inset-block: 0; inline-size: 0; min-inline-size: initial; max-inline-size: initial; border-inline-start: 0 solid currentcolor; border-inline-end: var(--uni-outline-width) solid currentcolor; }
-
-[data-uni="tabs"]:where([data-orientation="vertical"]) [data-element="Tab"]:where(:not([data-uni="tabs"] [data-uni]:not([data-uni="tabs"]) *)) { margin: 0px; }
+[data-uni="tabs"] [data-element="Tab"]:where(:not([data-uni="tabs"] [data-uni]:not([data-uni="tabs"]) *)):where([data-orientation="vertical"]) { margin: 0px; --uni-tab-line-inline-inset: auto calc(calc(-0.5 * var(--uni-gap))); --uni-tab-line-block-inset: 0; --uni-tab-line-block-size: auto; --uni-tab-line-inline-size: 0; --uni-tab-line-block-width: 0; --uni-tab-line-inline-width: var(--uni-outline-width); }
 
 [data-uni="tabs"] [data-element="Tab"]:where(:not([data-uni="tabs"] [data-uni]:not([data-uni="tabs"]) *)):where(:not([data-pressed])[data-hovered]) { background-color: var(--uni-surface-hover-color); }
 
@@ -61,7 +57,7 @@
 
 [data-uni="tabs"] [data-element="Tab"]:where(:not([data-uni="tabs"] [data-uni]:not([data-uni="tabs"]) *)):where([data-selected]) { --uni-tab-indicator: ""; }
 
-[data-uni="tabs"]:where([data-orientation="vertical"]) [data-element="Panel"]:where(:not([data-uni="tabs"] [data-uni]:not([data-uni="tabs"]) *)) { grid-column: 2; }
+[data-uni="tabs"] [data-element="Panel"]:where(:not([data-uni="tabs"] [data-uni]:not([data-uni="tabs"]) *)):where([data-orientation="vertical"]) { grid-column: 2; }
 
 [data-uni="tabs"]:where([data-orientation="vertical"]) { grid-template-columns: auto minmax(0, 1fr); }
 

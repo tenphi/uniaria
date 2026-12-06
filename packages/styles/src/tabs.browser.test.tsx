@@ -303,3 +303,57 @@ describe.each([
     );
   });
 });
+
+describe('nested tabs', () => {
+  afterEach(() => {
+    unmount();
+  });
+
+  /** Tabs inside the first panel of tabs of the other orientation. */
+  async function nested(outer: 'horizontal' | 'vertical'): Promise<{
+    readonly inner: HTMLElement;
+  }> {
+    const inner = outer === 'vertical' ? 'horizontal' : 'vertical';
+    const markup = (orientation: string, id: string, content: string) => `
+      <uni-tabs orientation="${orientation}">
+        <div data-uni="tabs" id="${id}">
+          <div data-element="List">
+            <button data-element="Tab" data-key="a">A</button>
+            <button data-element="Tab" data-key="b">B</button>
+          </div>
+          <div data-element="Panel" data-key="a">${content}</div>
+          <div data-element="Panel" data-key="b">B</div>
+        </div>
+      </uni-tabs>`;
+    await mountHtml(
+      markup(outer, 'outer', markup(inner, 'inner', 'Inner content')),
+    );
+    return { inner: page.container.querySelector<HTMLElement>('#inner')! };
+  }
+
+  // A root's state reaching into tabs nested in one of its panels would
+  // lay the inner tabs out in the outer orientation.
+  test('horizontal tabs in a vertical panel keep their row and their line under the tab', async () => {
+    const { inner } = await nested('vertical');
+    expect(style(list(inner)).flexDirection).toBe('row');
+    expect(parseFloat(style(list(inner)).borderBottomWidth)).toBeGreaterThan(0);
+    expect(parseFloat(style(list(inner)).borderRightWidth)).toBe(0);
+    expect(parseFloat(line(tab(inner, 'a')).borderBottomWidth)).toBe(2);
+    expect(parseFloat(line(tab(inner, 'a')).borderRightWidth)).toBe(0);
+    expect(
+      panel(inner, 'a').getBoundingClientRect().top,
+    ).toBeGreaterThanOrEqual(list(inner).getBoundingClientRect().bottom);
+  });
+
+  test('vertical tabs in a horizontal panel keep their column and their line at the end', async () => {
+    const { inner } = await nested('horizontal');
+    expect(style(list(inner)).flexDirection).toBe('column');
+    expect(parseFloat(style(list(inner)).borderRightWidth)).toBeGreaterThan(0);
+    expect(parseFloat(style(list(inner)).borderBottomWidth)).toBe(0);
+    expect(parseFloat(line(tab(inner, 'a')).borderRightWidth)).toBe(2);
+    expect(parseFloat(line(tab(inner, 'a')).borderBottomWidth)).toBe(0);
+    expect(
+      panel(inner, 'a').getBoundingClientRect().left,
+    ).toBeGreaterThanOrEqual(list(inner).getBoundingClientRect().right);
+  });
+});
