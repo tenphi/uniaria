@@ -129,6 +129,15 @@ export type {
 export { bindDragPreview } from './drag-preview';
 export type { DragPreview } from './drag-preview';
 export { createReorder, reorderMessage } from './reorder';
+export { createTransfer, transferMessage } from './transfer';
+export type {
+  Transfer,
+  TransferContext,
+  TransferLists,
+  TransferMessage,
+  TransferMove,
+  TransferOptions,
+} from './transfer';
 export { createMove, moveMessage } from './move';
 export type {
   Move,

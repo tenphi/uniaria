@@ -623,10 +623,106 @@ setup(ctx) {
 // return { attrs: { ...roving.attrs, ...attrs, role: 'option' }, on };
 ```
 
-Not built yet: moving items between lists, and virtualized lists: a drag
-measures the items that are rendered. Keep a menu item or a
-button that calls `move()` too, for users who can't drag or don't know the
-keys.
+To move items between lists, use [`createTransfer`](#createtransfer).
+Not built yet: virtualized lists, since a drag measures the items that are
+rendered. Keep a menu item or a button that calls `move()` too, for users
+who can't drag or don't know the keys.
+
+### createTransfer
+
+```ts
+createTransfer(ctx, options: TransferOptions): Transfer
+```
+
+Moving items between lists, with the keyboard or by dragging them: cards
+across a board's columns, files between folders, people between teams. It
+is [`createReorder`](#createreorder) across lists: the moving items and
+every list's order live in a draft you render, and the drop asks for the
+new lists once, with the change reason `drag`. After UI SDK's
+`createTransfer`.
+
+| Option                            | Description                                                                                                                                          |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `item`                            | The item part.                                                                                                                                       |
+| `list`                            | The list part, an item part keyed by the list's key.                                                                                                 |
+| `handle?`                         | A part inside each item to drag it by. A handle drags with touch too.                                                                                |
+| `lists()`                         | Every list now: `{ [list]: keys }`.                                                                                                                  |
+| `onTransfer(lists, change, move)` | Items dropped somewhere new: set these lists. Pass `change` on to the bindable and return what `set()` returns. `move` says what went where (below). |
+| `order?()`                        | The lists in the order the arrows across go through them; the order of `lists()`.                                                                    |
+| `axis?()`                         | `vertical` (default): items top to bottom, the lists side by side. `horizontal`: items left to right, the lists stacked.                             |
+| `accepts?(key, list)`             | Whether a list takes an item, like a column at its limit; every list does.                                                                           |
+| `group?(key)`                     | The keys that move with `key`, like the selection; `key` alone by default.                                                                           |
+| `isDisabled?(key)`                | An item that can't be picked up.                                                                                                                     |
+| `grabKeys?()`                     | The keys that pick an item up and drop it: `['Enter', ' ']` by default.                                                                              |
+| `label?(key)`                     | The name screen readers hear for an item; its text by default.                                                                                       |
+| `listLabel?(list)`                | The name screen readers hear for a list; its key by default.                                                                                         |
+| `message?(message)`               | What screen readers hear for each step; `transferMessage`, in English, by default. `''` says nothing.                                                |
+| `autoScroll?`                     | How a drag scrolls near a scroller's edge ([`createAutoScroll`](#createautoscroll)); `false` turns it off.                                           |
+
+`move` is `{ key, from, to, index, moved }`: the picked-up item, the list
+it started in and the one it went to, its place there, and every item that
+moved with the list it came from.
+
+It returns:
+
+| Member                            | Description                                                                                     |
+| --------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `lists()`                         | The lists to render: the draft while an item moves, else `lists()`.                             |
+| `isMoving(key)`                   | The item is picked up, by itself or with its group.                                             |
+| `isDragging(key)`                 | A pointer drags the item.                                                                       |
+| `targetList()`                    | The list the picked-up item is in now, or `null`.                                               |
+| `itemProps(key, handlers?)`       | Each item's props: `data-moving`, `data-dragging` and its handlers. Pass its other handlers in. |
+| `handleProps(key)`                | A handle's props.                                                                               |
+| `listProps(list)`                 | A list's props: `data-drop-target` while the picked-up item is in it.                           |
+| `grab(key)`                       | Picks an item up, as Enter does.                                                                |
+| `moveTo(list, index)`             | Moves the picked-up items to `index` in `list`.                                                 |
+| `drop(event?)`                    | Drops them where they are.                                                                      |
+| `cancel()`                        | Puts them back.                                                                                 |
+| `move(key, list, index, change?)` | Moves an item at once, like a "Move to Done" menu item. The reason is `action` by default.      |
+
+- **Keyboard.** Enter or Space picks the focused item up. The arrows along
+  its list move it there, Home and End to the list's ends, and the arrows
+  across move it to the next list that takes it, at the same place. Enter
+  or Space drops it, Escape puts it back, and Tab or focus going anywhere
+  else puts it back too. Left and Right swap right to left.
+- **Pointer.** A mouse or pen press that moves 3 pixels drags the item, and
+  the click after is prevented. Touch drags only from a `handle`. A copy of
+  the item follows the pointer above the page
+  ([`bindDragPreview`](#binddragpreview)), with `data-drag-preview`, while
+  the item itself shows where it would drop. The list under the pointer
+  takes it, else the nearest one. Near a scroller's edge it scrolls.
+  Escape lets go.
+- **Lists that refuse.** A list `accepts()` turns down is skipped, as is
+  one that doesn't take every item of a group.
+- **Focus.** An item that had focus keeps it in its new list, once your
+  framework rendered it there.
+- **Screen readers** hear each step: "Picked up Write docs, To do, position
+  2 of 5.", "Write docs, Doing, position 1 of 3.", "Dropped Write docs in
+  Doing, position 1 of 3.".
+- **Items that change** while one moves keep its place among those still
+  there. If the item goes, or the list it moved to, the move ends.
+
+```ts
+// A board whose columns are a bindable in the props schema.
+setup(ctx) {
+  const { columns } = ctx.props;
+  const transfer = createTransfer(ctx, {
+    item: 'card',
+    list: 'column',
+    lists: () => columns.get(),
+    onTransfer: (lists, change) => columns.set(lists, change),
+    listLabel: (list) => names[list],
+  });
+  return { transfer };
+},
+// Render api.transfer.lists() rather than the columns prop. In connectItem():
+// part === 'column'
+//   ? api.transfer.listProps(key)
+//   : api.transfer.itemProps(key, roving.on);
+```
+
+Keep a menu with a "Move to" item too, which calls `move()`, for users who
+can't drag or don't know the keys.
 
 ### createMove
 
