@@ -1,7 +1,9 @@
 /**
  * The commit of a change that ends at once (a screen reader's adjustment,
  * Enter, a double-click, an action), reported only for a value that took.
- * Slider's `valueCommit` and Splitter's `layoutCommit` use it.
+ * Slider's `valueCommit`, Splitter's `layoutCommit` and `createArea`'s
+ * `onCommit` use it; it sits in `dom/` so interactions can, since `dom/`
+ * can't import components.
  *
  * Uncontrolled, the value takes inside the request. Controlled, it takes
  * on the consumer's next render, after the request's batch, so the commit

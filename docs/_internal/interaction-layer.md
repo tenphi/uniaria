@@ -488,7 +488,8 @@ focus to the y input, each input saying its axis first and then the other,
 and both reachable on iOS and Android, where a swipe sets one. Where it
 differs from React Aria: Home and End go to x's ends, as UI SDK's and a
 native range's do, not a page step; Shift steps ten steps rather than a
-page; and a swipe's `input` commits at once, as in Slider. Where it differs
+page; and a swipe's `input` commits at once, as in Slider, a controlled
+value once it arrives as asked (`dom/pending-commit.ts`). Where it differs
 from UI SDK as well: `onCommit` reports only a change, once held keys are
 let go (Slider's rule); the position is `--area-x` and `--area-y` in
 percentages, from the inline start and the top, rather than an inline

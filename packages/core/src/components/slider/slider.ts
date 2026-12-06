@@ -47,6 +47,7 @@ import {
   watchLanguage,
 } from '../../dom';
 import type { DomHandlers, DomPartProps, DragDetail } from '../../dom';
+import { createPendingCommit } from '../../dom/pending-commit';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { formFieldProps, readFormProps } from '../field/binding';
@@ -56,7 +57,6 @@ import {
   validityProps,
 } from '../field/labelling';
 import { formLink } from '../form/link';
-import { createPendingCommit } from '../pending-commit';
 import type { SliderValue } from './values';
 import {
   displayOptions,

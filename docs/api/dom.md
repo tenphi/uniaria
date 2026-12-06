@@ -1399,7 +1399,8 @@ It returns:
   other ("Saturation 40%, Brightness 70%"). Up and Down move focus to the
   y input, so its value is the one read, and after a key both inputs show,
   each saying only its own axis. On iOS and Android both stay reachable,
-  and a swipe up or down on one sets it (`input`).
+  and a swipe up or down on one sets it (`input`) and commits it at once,
+  or for a controlled value once you pass the new value back.
 - **Labels** are yours: put `aria-label` or `aria-labelledby` on the area
   and on each input.
 
