@@ -42,7 +42,7 @@
  *   (`createAutoScroll`), and the draft grows by how far the content went,
  *   so the items stay under a pointer at rest.
  *
- * Not built: resizing and a floating preview.
+ * Resizing boxes is `createResize`. Not built: a floating preview.
  */
 
 import type { ChangeOptions } from '../runtime';
