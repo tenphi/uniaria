@@ -1136,6 +1136,118 @@ setup(ctx) {
 // return api.spans.edgeProps(id, edge);
 ```
 
+### createViewport
+
+```ts
+createViewport(ctx, options: ViewportOptions): Viewport
+```
+
+A viewport onto a canvas larger than the screen: a node editor, a
+whiteboard, a floor plan. It pans and zooms one world part, which holds
+every item, with a single transform, so items keep plain positions in
+canvas units however far the view goes. The view is a bindable like any
+value, written straight to the world, so panning renders nothing. After UI
+SDK's `createViewport`.
+
+| Option                       | Description                                                                                                                                                    |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `surface`                    | The part that clips the canvas and takes the gestures.                                                                                                         |
+| `world`                      | The part inside it that holds every item.                                                                                                                      |
+| `view()`                     | The view now: `{ x, y, zoom }`, the canvas origin's offset from the surface's top left in CSS pixels, and its scale. `undefined` is `{ x: 0, y: 0, zoom: 1 }`. |
+| `onViewChange(view, change)` | The view changed: set it. Pass `change` on to the bindable and return what `set()` returns.                                                                    |
+| `minZoom?()`, `maxZoom?()`   | The smallest and largest zoom; 0.1 and 4.                                                                                                                      |
+| `shouldPan?(event)`          | Whether a press pans: on the surface or the world themselves by default, the empty space between items. A press an item took never pans.                       |
+| `panStep?()`                 | How far an arrow pans the focused surface, in screen pixels; 40.                                                                                               |
+| `revealsFocus?()`            | Whether keyboard focus on an item off screen pans to it; `true`.                                                                                               |
+| `message?(zoom)`             | What screen readers hear after a zoom key, in your language; `viewportMessage`, in English ("Zoom 150%"), by default. `''` says nothing.                       |
+
+It returns:
+
+| Member                               | Description                                                                                                                            |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `view()`                             | The view now.                                                                                                                          |
+| `toCanvas(clientX, clientY)`         | A point on screen, like a pointer's, in canvas units: where a new node goes, or where a drop lands.                                    |
+| `toScreen(point)`                    | A canvas point on screen, in client pixels: where to open a menu for a node.                                                           |
+| `rectOf(element)`                    | Where an element is on the canvas, like a port inside a node, from its box on screen.                                                  |
+| `visible()`                          | The part of the canvas on the surface now: `{ left, top, right, bottom }`, for rendering only what shows.                              |
+| `isPanning()`                        | A pointer pans or pinches now.                                                                                                         |
+| `setView(view, change?)`             | Moves to a view, its zoom within bounds, and returns whether it took. The reason is `action` by default.                               |
+| `panBy(dx, dy, change?)`             | Pans by screen pixels.                                                                                                                 |
+| `zoomTo(zoom, at?, change?)`         | Zooms to a scale, keeping the canvas point under the screen point `at` still; the surface's middle by default.                         |
+| `zoomBy(factor, at?, change?)`       | Zooms by a factor, like `1.25` in and `0.8` out.                                                                                       |
+| `fit(rect, { padding?, maxZoom? }?)` | Shows a canvas box whole, in the middle of the room `padding` leaves (32 px), zooming in no further than `maxZoom` (1): "Zoom to fit". |
+| `reveal(rect, { padding? }?)`        | Pans the least that brings a canvas box into view, with `padding` (24 px) around it.                                                   |
+| `surfaceProps(handlers?)`            | The surface's props: `data-panning` while it pans or Space is held, for a grab cursor, and its handlers.                               |
+| `worldProps()`                       | The world's props: its `transform`, `transform-origin` and `--canvas-zoom`.                                                            |
+| `cancel()`                           | Ends a pan or a pinch where it is.                                                                                                     |
+
+`padding` is one number for every side, or one per side, like
+`{ bottom: 64 }` above a toolbar.
+
+- **Markup.** The surface clips: give it `position: relative` and
+  `overflow: hidden`, and `tabindex="0"` for the keys. The world sits at its
+  top left (`position: absolute; left: 0; top: 0`) and holds the items, each
+  placed in canvas units. `--canvas-zoom` is the scale, for a border that
+  stays 1 px: `border-width: calc(1px / var(--canvas-zoom))`.
+- **Wheel.** The wheel and a trackpad's two-finger scroll pan, Shift with a
+  wheel pans across, and Ctrl or ⌘ with the wheel zooms at the pointer, as
+  a trackpad pinch does, which browsers send as Ctrl with the wheel. A
+  wheel over a box inside that can still scroll that way scrolls it, and
+  the canvas pans once it reaches its end.
+- **Pointer.** A press on empty space that moves 3 pixels pans, and the
+  click after is prevented, so a click on the surface is a press that
+  stayed put. A second finger pinches about the fingers' middle. The middle
+  button, or a press while Space is held, pans from anywhere, on an item
+  too: the press is prevented before the items hear it, so
+  [`createMove`](#createmove), [`createResize`](#createresize) and
+  [`createSpans`](#createspans) leave it. Space counts while focus is on
+  nothing it presses or types into.
+- **Keyboard.** `+` and `-` zoom at the middle and `0` goes back to 100%,
+  and screen readers hear the new zoom. The arrows pan while the surface
+  itself has focus, five times as far with Shift. Keys typed into a field,
+  and keys with Ctrl or ⌘ (the browser's own zoom), are left alone.
+- **Focus.** Keyboard focus that moves to an item off screen pans the least
+  to show it. Focus a press moves stays put, so an item pressed at the edge
+  doesn't slide out from under the pointer. A scroll the browser gives the
+  surface, as focus and `scrollIntoView()` do even with `overflow: hidden`,
+  turns into a pan, so nothing jumps.
+- **Touch.** The surface gets `touch-action: none` inline unless it has an
+  inline value, so fingers pan and pinch the canvas, not the page.
+- **The change** comes on every step of a pan, with the reason `drag`
+  (a pinch too), per wheel turn and per scroll the browser gave, with
+  `scroll`, per key, with `step`, and per reveal, with `focus`, and only
+  when the view changed.
+- **With the other interactions.** Pass the zoom to
+  [`createMove`](#createmove)'s and [`createResize`](#createresize)'s
+  `scale()`, so a dragged node keeps up with the pointer, and turn presses
+  into canvas points with `toCanvas()`.
+
+```ts
+// A node editor whose view is a bindable in the props schema.
+setup(ctx) {
+  const { view, positions } = ctx.props;
+  const viewport = createViewport(ctx, {
+    surface: 'surface',
+    world: 'world',
+    view: () => view.get(),
+    onViewChange: (next, change) => view.set(next, change),
+    minZoom: () => 0.25,
+    maxZoom: () => 2,
+  });
+  const move = createMove(ctx, {
+    item: 'node',
+    positions: () => positions.get(),
+    onMove: (next, change) => positions.set(next, change),
+    scale: () => viewport.view().zoom,
+  });
+  return { viewport, move };
+},
+connect: ({ api }) => ({
+  surface: api.viewport.surfaceProps(),
+  world: api.viewport.worldProps(),
+}),
+```
+
 ### createArea
 
 ```ts
