@@ -298,15 +298,16 @@ each input.
 | `valuechange` | `onValueChange` | `number \| readonly [number, number]` | Every change: each step of a drag, each key, a track press, a screen reader's adjustment, a form reset, an agent's action. Never for a value you set. |
 | `valuecommit` | `onValueCommit` | `number \| readonly [number, number]` | The change is done: a drag or a track press ends, a key is released, a screen reader adjusts it, an agent sets it. Not for a reset.                   |
 
-`onValueChange(value, details)` reports the reason `drag` (a thumb dragged,
-or Escape putting it back), `press` (a track press, and the drag that
-follows), `step` (a key), `input` (a phone's screen reader), `reset`, or
-`action` when an [agent](../guide/agents.md) sets it. See [Why a value
+Both callbacks get `(value, details)`. The reason is `drag` (a thumb
+dragged, or Escape putting it back), `press` (a track press, and the drag
+that follows), `step` (a key), `input` (a phone's screen reader), `reset`
+(only on `valueChange`), or `action` when an [agent](../guide/agents.md)
+sets it. `valueCommit`'s is the reason of the change that ended. See [Why a value
 changed](../guide/state.md#why-a-value-changed).
 
 The custom element dispatches each event on itself, bubbling, with the value
-in `detail`; `valuechange` is cancelable and carries the same `reason` and
-`source` as properties, and `event.preventDefault()` cancels the change. In
+in `detail` and the same `reason` and `source` as properties.
+`valuechange` is cancelable: `event.preventDefault()` cancels the change. In
 React, the track's `onPointerDown`, `onKeyDown` and `onClick`, the label's
 `onClick`, the thumbs' `onPointerEnter` and `onPointerLeave`, and the inputs'
 `onFocus`, `onBlur`, `onKeyDown`, `onKeyUp` and `onInput` come from UniAria:
