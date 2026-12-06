@@ -831,7 +831,10 @@ combobox.addEventListener('inputchange', (event) =>
   call, then loads page 0. The status is `'loading'` from the first call,
   so nothing says "no match" while typing pauses. Text shorter than
   `minLength` (0) after trimming clears the items and loads nothing. The
-  same text while it is loading or waiting does nothing.
+  same text while it is loading or waiting does nothing. `undefined` is
+  `''`, so a Combobox's `onInputChange` passes straight in. UI SDK's
+  `composing` flag stays out: the pause covers text an input method is
+  composing, and UniAria's `inputChange` doesn't report it.
 - **Latest first.** A load that a newer one replaces is aborted through
   the `signal` passed to `load`, and its answer, or its error, is dropped.
   The last items stay while the next load runs.
@@ -840,14 +843,15 @@ combobox.addEventListener('inputchange', (event) =>
   asked for again.
 - **`reload()`** loads the current text again at once; **`cancel()`**
   stops a waiting or running load and leaves the status `'idle'`.
-- **Options:** `debounce`, `query` (the first text, `''`), `immediate`
-  (load for it at once, `false`) and `minLength`.
+- **Options:** `debounce`, `query` (the first text, `''`), `isImmediate`
+  (load for it at once, `false`; UI SDK's `immediate`, renamed as a
+  predicate) and `minLength`.
 
 `useAsyncOptions(load, options)` in `@uniaria/react/async-options` and
 `@uniaria/vue/async-options` wraps it, as UI SDK's hooks do: it returns
 the state (React re-renders on each change, Vue returns a shallow ref)
 with `setQuery`, `reload` and `loadMore`, always calls the latest `load`,
-starts an `immediate` load only once mounted (never on the server), and
+starts an `isImmediate` load only once mounted (never on the server), and
 cancels on unmount. Until that load starts, the status reads `'loading'`,
 so nothing says "no match" first. It is the one place the adapters
 subscribe a component to a store's whole state: that state is the items

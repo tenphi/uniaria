@@ -21,7 +21,9 @@ for internal state". Local rules:
 - Internal state never re-renders. Render part props from the current
   snapshot with a `ref`, and let the DOM binder from `@uniaria/core/dom` write
   later changes. `useSyncExternalStore` appears only inside
-  `useBehaviorState`, with the selected value as the snapshot (cached per
+  `useBehaviorState` and `useAsyncOptions` (`src/async-options.ts`, whose
+  state is the items a component renders, not internal state). In
+  `useBehaviorState` the snapshot is the selected value (cached per
   store version so it stays stable). It ignores the notification from the
   post-commit `sync()` when it already rendered the value that notification
   brings: React records the rendered snapshot only in a passive effect, so

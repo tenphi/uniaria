@@ -117,6 +117,7 @@ export default defineDocsConfig({
               '/api/collections',
               '/api/agent',
               '/api/history',
+              '/api/async-options',
             ],
           },
           {

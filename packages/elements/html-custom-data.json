@@ -1392,6 +1392,21 @@
           "valueSet": "v"
         },
         {
+          "name": "loading",
+          "description": {
+            "kind": "markdown",
+            "value": "A load runs: the list is `aria-busy`, and `data-loading` follows after `loadingDelay` (see Loading from a server)."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "loading-delay",
+          "description": {
+            "kind": "markdown",
+            "value": "Milliseconds `isLoading` lasts before `data-loading` appears."
+          }
+        },
+        {
           "name": "filter",
           "description": {
             "kind": "markdown",
@@ -1551,6 +1566,21 @@
             "value": "Text that matches no option becomes the value when it settles."
           },
           "valueSet": "v"
+        },
+        {
+          "name": "loading",
+          "description": {
+            "kind": "markdown",
+            "value": "A load runs: the list is `aria-busy` and stays open, and `data-loading` follows after `loadingDelay` (see Loading from a server)."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "loading-delay",
+          "description": {
+            "kind": "markdown",
+            "value": "Milliseconds `isLoading` lasts before `data-loading` appears."
+          }
         },
         {
           "name": "disabled",

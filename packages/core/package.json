@@ -140,6 +140,11 @@
       "types": "./dist/history/index.d.ts",
       "default": "./dist/history/index.js"
     },
+    "./async-options": {
+      "uniaria-source": "./src/async-options/index.ts",
+      "types": "./dist/async-options/index.d.ts",
+      "default": "./dist/async-options/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [

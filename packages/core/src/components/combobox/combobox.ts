@@ -132,6 +132,9 @@ export const combobox = defineBehavior({
       { attribute: false },
     ),
     allowsCustomValue: prop(false),
+    // Autocomplete's loading (#126).
+    isLoading: prop(false),
+    loadingDelay: prop(1000),
     isDisabled: prop(false),
     isReadOnly: prop(false, { attribute: 'readonly' }),
     ...validityProps,
@@ -276,6 +279,8 @@ export const combobox = defineBehavior({
         popupTrigger: props.popoverTrigger(),
         filter: props.filter(),
         getKeywords: props.getKeywords(),
+        isLoading: props.isLoading(),
+        loadingDelay: props.loadingDelay(),
         isDisabled: props.isDisabled(),
         isReadOnly: props.isReadOnly(),
         isRequired: props.isRequired(),
@@ -577,6 +582,7 @@ export const combobox = defineBehavior({
       'data-empty': flag(searchState.isEmpty),
       'data-focus-within': flag(searchState.isFocusWithin),
       'data-focus-visible': flag(searchState.isFocusVisible),
+      'data-loading': flag(api.search.api.isLoadingShown()),
     };
     const withState = (part: PartProps): DomPartProps => {
       const own = part as DomPartProps;

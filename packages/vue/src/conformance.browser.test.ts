@@ -15,16 +15,17 @@ import { runConformance } from '@uniaria/testing/browser';
 import { vueAdapter } from './conformance-adapter';
 
 // The phase each suite runs at. Tabs (phase 9), the filter state in
-// Autocomplete's and Combobox's public state (phase 10) and the Combobox
-// wrapper (phase 11, #192) run ahead of the inline popover (phase 8), which
-// isn't built yet: the other suites stay at phase 7 until it is. A phase per
+// Autocomplete's and Combobox's public state (phase 10), the Combobox
+// wrapper (phase 11, #192) and loading (phase 12, #126) run ahead of the
+// inline popover (phase 8), which isn't built yet: the other suites stay at
+// phase 7 until it is. A phase per
 // suite lets work on different suites raise its own without the others.
 // One run per suite keeps the roadmap order: a scenario can leave the
 // browser in a state the next suite would notice (Firefox's validation
 // bubble after Select's required submit, #189).
 const phases = new Map<(typeof suites)[number], number>([
-  [autocompleteConformance, 11],
-  [comboboxConformance, 11],
+  [autocompleteConformance, 12],
+  [comboboxConformance, 12],
   [comboboxItemsConformance, 11],
   [tabsConformance, 9],
 ]);

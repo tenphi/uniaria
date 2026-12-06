@@ -99,6 +99,12 @@ const ACTIVE_DESCENDANT_DELAY = 500;
 const CONTROLS =
   'input, textarea, select, button, a[href], [tabindex], [contenteditable]';
 
+/**
+ * Milliseconds a load runs before `data-loading` shows, so a fast answer
+ * shows no flicker: UI Kit's `loadingDelay` (#126).
+ */
+const DEFAULT_LOADING_DELAY = 1000;
+
 /** Elements in the wrapper that keep their own press, as in TextField. */
 const WRAPPER_CONTROLS = `${CONTROLS}, label`;
 
@@ -192,6 +198,9 @@ export const autocomplete = defineBehavior({
     shouldHighlightFirstMatch: prop(false, {
       attribute: 'highlight-first-match',
     }),
+    // Loading (#126): the list is busy at once, `data-loading` waits.
+    isLoading: prop(false),
+    loadingDelay: prop(DEFAULT_LOADING_DELAY),
     // Popup mode, for definitions that show the list in a popup.
     hasPopup: prop(false, { attribute: false }),
     isOpen: bindable(false, { attribute: false }),
@@ -637,11 +646,40 @@ export const autocomplete = defineBehavior({
       },
     );
 
+    // Loading (#126): `data-loading` waits for `loadingDelay` and ends with
+    // the load, so a fast answer shows no flicker.
+    const isLoadingShown = ctx.state(false);
+    let loadingTimer: ReturnType<typeof setTimeout> | undefined;
+    const followLoading = (isLoading: boolean) => {
+      clearTimeout(loadingTimer);
+      loadingTimer = undefined;
+      if (!isLoading) {
+        isLoadingShown.set(false);
+        return;
+      }
+      loadingTimer = setTimeout(
+        () => {
+          loadingTimer = undefined;
+          isLoadingShown.set(true);
+        },
+        Math.max(0, props.loadingDelay()),
+      );
+    };
+    ctx.effect(() => {
+      followLoading(props.isLoading());
+      return () => clearTimeout(loadingTimer);
+    });
+    ctx.watch(() => props.isLoading(), followLoading);
+
     // The option count, politely (Live announcements): in popup mode when
     // the list opens and when it changes while open; inline whenever it
     // changes while focus is in Autocomplete, never on focus or mount.
+    // While loading it waits (`LOADING`), and once the load ends it is
+    // said even unchanged, since it answers what was typed (#126).
+    const LOADING = -2;
     ctx.watch(
       () => {
+        if (props.isLoading()) return LOADING;
         const count = list.api.collection().options.length;
         if (isPopup()) return props.isOpen.get() ? count : -1;
         return focusWithin.isFocusWithin() ? count : -1;
@@ -649,7 +687,7 @@ export const autocomplete = defineBehavior({
       (count, previous) => {
         const document = inputElement()?.ownerDocument;
         if (count < 0 || !document) return;
-        if (!isPopup() && previous < 0) return;
+        if (!isPopup() && previous === -1) return;
         clearAnnouncer('polite', document);
         announce(props.optionCountAnnouncement()(count), {
           politeness: 'polite',
@@ -668,8 +706,9 @@ export const autocomplete = defineBehavior({
       if (isPopup()) {
         const matches = matchesFor(typed);
         const isEmpty = matches !== null && matches.size === 0;
-        // With no empty part, nothing matching closes the list (Filtering).
-        const canShow = !isEmpty || list.api.hasEmpty();
+        // With no empty part, nothing matching closes the list (Filtering),
+        // unless the matches are still loading (#126).
+        const canShow = !isEmpty || list.api.hasEmpty() || props.isLoading();
         if (props.isOpen.get()) {
           if (!canShow) close(change);
         } else if (
@@ -1005,6 +1044,7 @@ export const autocomplete = defineBehavior({
       query,
       isTextMatch,
       isDescendantHeld: () => isDescendantHeld.get(),
+      isLoadingShown: () => isLoadingShown.get(),
       section: (key: string) => collection().section(key),
       isFocusWithin: focusWithin.isFocusWithin,
       isFocusVisible: focusWithin.isFocusVisible,
@@ -1075,6 +1115,7 @@ export const autocomplete = defineBehavior({
       'data-empty': flag(api.list.state().isEmpty),
       'data-focus-within': flag(api.isFocusWithin()),
       'data-focus-visible': flag(api.isFocusVisible()),
+      'data-loading': flag(api.isLoadingShown()),
     };
     const withState = (part: PartProps): DomPartProps => {
       const own = part as DomPartProps;
@@ -1169,6 +1210,7 @@ export const autocomplete = defineBehavior({
         attrs: {
           ...listRoot.attrs,
           'aria-labelledby': control.attrs['aria-labelledby'],
+          'aria-busy': props.isLoading() ? 'true' : undefined,
           ...tabStop,
           ...state,
         },

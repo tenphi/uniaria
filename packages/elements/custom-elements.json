@@ -3301,6 +3301,20 @@
               "fieldName": "shouldHighlightFirstMatch"
             },
             {
+              "name": "loading",
+              "description": "A load runs: the list is `aria-busy`, and `data-loading` follows after `loadingDelay` (see Loading from a server).",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isLoading"
+            },
+            {
+              "name": "loading-delay",
+              "description": "Milliseconds `isLoading` lasts before `data-loading` appears.",
+              "type": { "text": "number" },
+              "default": "1000",
+              "fieldName": "loadingDelay"
+            },
+            {
               "name": "filter",
               "description": "Which options match the typed text: a built-in filter by name, or your own. `false` shows every item.",
               "type": {
@@ -3474,6 +3488,22 @@
               "description": "Typing highlights the first match (see The highlight while typing).",
               "default": "false",
               "attribute": "highlight-first-match"
+            },
+            {
+              "kind": "field",
+              "name": "isLoading",
+              "type": { "text": "boolean" },
+              "description": "A load runs: the list is `aria-busy`, and `data-loading` follows after `loadingDelay` (see Loading from a server).",
+              "default": "false",
+              "attribute": "loading"
+            },
+            {
+              "kind": "field",
+              "name": "loadingDelay",
+              "type": { "text": "number" },
+              "description": "Milliseconds `isLoading` lasts before `data-loading` appears.",
+              "default": "1000",
+              "attribute": "loading-delay"
             },
             {
               "kind": "field",
@@ -3771,6 +3801,20 @@
               "fieldName": "allowsCustomValue"
             },
             {
+              "name": "loading",
+              "description": "A load runs: the list is `aria-busy` and stays open, and `data-loading` follows after `loadingDelay` (see Loading from a server).",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isLoading"
+            },
+            {
+              "name": "loading-delay",
+              "description": "Milliseconds `isLoading` lasts before `data-loading` appears.",
+              "type": { "text": "number" },
+              "default": "1000",
+              "fieldName": "loadingDelay"
+            },
+            {
               "name": "disabled",
               "description": "The input and the button are natively disabled.",
               "type": { "text": "boolean" },
@@ -4022,6 +4066,22 @@
               "description": "Text that matches no option becomes the value when it settles.",
               "default": "false",
               "attribute": "allows-custom-value"
+            },
+            {
+              "kind": "field",
+              "name": "isLoading",
+              "type": { "text": "boolean" },
+              "description": "A load runs: the list is `aria-busy` and stays open, and `data-loading` follows after `loadingDelay` (see Loading from a server).",
+              "default": "false",
+              "attribute": "loading"
+            },
+            {
+              "kind": "field",
+              "name": "loadingDelay",
+              "type": { "text": "number" },
+              "description": "Milliseconds `isLoading` lasts before `data-loading` appears.",
+              "default": "1000",
+              "attribute": "loading-delay"
             },
             {
               "kind": "field",

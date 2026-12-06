@@ -1,0 +1,145 @@
+/**
+ * `useAsyncOptions` (#126): a Combobox filtered on the server, an
+ * immediate load that starts once mounted, and the load cancelled when
+ * the component unmounts.
+ */
+
+import { keyboard, releaseInput } from '@uniaria/testing/browser';
+import type { App } from 'vue';
+import { createApp, defineComponent, h } from 'vue';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { useAsyncOptions } from './async-options';
+import type { AsyncOptionsContext } from './async-options';
+import { useCombobox } from './combobox';
+
+interface Fruit {
+  readonly key: string;
+  readonly textValue: string;
+}
+
+const FRUIT: readonly Fruit[] = [
+  { key: 'apple', textValue: 'Apple' },
+  { key: 'apricot', textValue: 'Apricot' },
+  { key: 'banana', textValue: 'Banana' },
+];
+
+/** Answers after `ms`, with the fruit whose name starts with the text. */
+function server(ms = 20) {
+  const calls: { query: string; context: AsyncOptionsContext }[] = [];
+  const load = (query: string, context: AsyncOptionsContext) => {
+    calls.push({ query, context });
+    return new Promise<readonly Fruit[]>((resolve) => {
+      setTimeout(
+        () =>
+          resolve(
+            FRUIT.filter((fruit) =>
+              fruit.textValue.toLowerCase().startsWith(query.toLowerCase()),
+            ),
+          ),
+        ms,
+      );
+    });
+  };
+  return { calls, load };
+}
+
+function search(
+  load: (
+    query: string,
+    context: AsyncOptionsContext,
+  ) => Promise<readonly Fruit[]>,
+  isImmediate = false,
+) {
+  return defineComponent({
+    setup() {
+      const options = useAsyncOptions(load, { isImmediate });
+      const fruit = useCombobox(() => ({
+        items: options.state.value.items,
+        filter: false,
+        isLoading: options.state.value.status === 'loading',
+        loadingDelay: 0,
+        onInputChange: options.setQuery,
+      }));
+      return () =>
+        h('div', fruit.parts.root, [
+          h('label', fruit.parts.label, 'Fruit'),
+          h('div', fruit.parts.wrapper, [h('input', fruit.parts.input)]),
+          h('div', fruit.parts.popover, [
+            h(
+              'div',
+              fruit.parts.list,
+              options.state.value.items.map((item) =>
+                h(
+                  'div',
+                  { key: item.key, ...fruit.getItemProps('option', item.key) },
+                  item.textValue,
+                ),
+              ),
+            ),
+          ]),
+          h('output', { 'data-testid': 'status' }, options.state.value.status),
+        ]);
+    },
+  });
+}
+
+let app: App | undefined;
+
+function mount(component: ReturnType<typeof defineComponent>): HTMLElement {
+  const container = document.createElement('div');
+  document.body.append(container);
+  app = createApp(component);
+  app.mount(container);
+  return container;
+}
+
+afterEach(async () => {
+  await releaseInput();
+  app?.unmount();
+  app = undefined;
+  document.body.replaceChildren();
+});
+
+async function typeText(text: string): Promise<void> {
+  for (const character of text) await keyboard.press(character);
+}
+
+const optionTexts = (container: HTMLElement) =>
+  [...container.querySelectorAll('[data-element="Option"]')].map(
+    (option) => option.textContent,
+  );
+
+describe('useAsyncOptions', () => {
+  it('loads for what is typed once typing pauses, busy while it loads', async () => {
+    const { calls, load } = server();
+    const container = mount(search(load));
+    const input = container.querySelector('input')!;
+    const list = container.querySelector<HTMLElement>('[data-element="List"]')!;
+    input.focus();
+    await typeText('ap');
+    await expect.poll(() => list.getAttribute('aria-busy')).toBe('true');
+    await expect
+      .poll(() => optionTexts(container))
+      .toEqual(['Apple', 'Apricot']);
+    expect(calls.map((call) => call.query)).toEqual(['ap']);
+    await expect.poll(() => list.hasAttribute('aria-busy')).toBe(false);
+  });
+
+  it('starts an immediate load once mounted, and cancels on unmount', async () => {
+    const { calls, load } = server(50);
+    const container = mount(search(load, true));
+    expect(container.querySelector('[data-testid="status"]')!.textContent).toBe(
+      'loading',
+    );
+    await expect.poll(() => calls.length).toBe(1);
+    await expect.poll(() => optionTexts(container)).toHaveLength(3);
+
+    container.querySelector('input')!.focus();
+    await typeText('b');
+    await expect.poll(() => calls.length).toBe(2);
+    app!.unmount();
+    app = undefined;
+    expect(calls[1]!.context.signal.aborted).toBe(true);
+  });
+});
