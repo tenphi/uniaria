@@ -1,0 +1,506 @@
+---
+title: Splitter
+description: Panels side by side or stacked, with a handle between each pair that resizes them by dragging or with the arrow keys, and panels that collapse.
+---
+
+import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
+
+import css from './demos/splitter.css?raw';
+import html from './demos/splitter.html?raw';
+import javascript from './demos/splitter.js?raw';
+
+A splitter lays out two or more panels side by side, or stacked, with a
+handle between each pair: an editor's file tree beside the code, a mail
+client's message list, a sidebar beside the content. Drag a handle to resize
+the panels on either side of it, or focus it and use the arrow keys. A panel
+can collapse: past its minimum, with Enter on its handle, or with a
+double-click.
+
+There is no native element underneath. Each handle gets `role="separator"`,
+a tab stop, and a value: the size of the panel before it. UniAria writes the
+layout inline, as flex sizes, so a drag renders nothing in React or Vue.
+
+It follows the WAI-ARIA [Window Splitter pattern](https://www.w3.org/WAI/ARIA/apg/patterns/windowsplitter/).
+
+<Preview
+  title="Splitter"
+  scripts={['/demo/splitter.js']}
+  html={html}
+  css={css}
+  javascript={javascript}
+/>
+
+## Usage
+
+<Tabs label="Usage">
+<Tab label="React">
+
+```tsx
+import { useSplitter, useSplitterState } from '@uniaria/react/splitter';
+import type { SplitterLayout } from '@uniaria/core/splitter';
+
+export function Editor(props: {
+  saved?: SplitterLayout;
+  onSave(layout: SplitterLayout): void;
+}) {
+  const split = useSplitter({
+    panels: [
+      {
+        key: 'files',
+        defaultSize: '240px',
+        minSize: '160px',
+        maxSize: 50,
+        isCollapsible: true,
+        shouldKeepSizeOnResize: true,
+      },
+      { key: 'code', minSize: 30 },
+    ],
+    defaultLayout: props.saved,
+    onLayoutCommit: props.onSave,
+  });
+  const isHidden = useSplitterState(split, (state) =>
+    state.collapsedKeys.includes('files'),
+  );
+  return (
+    <>
+      <button
+        onClick={() =>
+          isHidden
+            ? split.actions.expand('files')
+            : split.actions.collapse('files')
+        }
+      >
+        {isHidden ? 'Show files' : 'Hide files'}
+      </button>
+      <div {...split.parts.root}>
+        <nav {...split.getItemProps('panel', 'files')}>…</nav>
+        <div {...split.getItemProps('handle', 'files')} aria-label="Files" />
+        <main {...split.getItemProps('panel', 'code')}>…</main>
+      </div>
+    </>
+  );
+}
+```
+
+`getItemProps(part, key)` returns the props of one panel or handle. A drag,
+a key and a collapse render nothing: UniAria writes the new sizes to the
+elements. The component renders again only for what it selects, here
+whether the file tree is collapsed.
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+import type { SplitterLayout } from '@uniaria/core/splitter';
+import { useSplitter, useSplitterState } from '@uniaria/vue/splitter';
+
+const props = defineProps<{ saved?: SplitterLayout }>();
+const emit = defineEmits<{ save: [layout: SplitterLayout] }>();
+
+const split = useSplitter({
+  panels: [
+    {
+      key: 'files',
+      defaultSize: '240px',
+      minSize: '160px',
+      maxSize: 50,
+      isCollapsible: true,
+      shouldKeepSizeOnResize: true,
+    },
+    { key: 'code', minSize: 30 },
+  ],
+  defaultLayout: props.saved,
+  onLayoutCommit: (layout) => emit('save', layout),
+});
+const isHidden = useSplitterState(split, (state) =>
+  state.collapsedKeys.includes('files'),
+);
+const toggle = () =>
+  isHidden.value
+    ? split.actions.expand('files')
+    : split.actions.collapse('files');
+</script>
+
+<template>
+  <button @click="toggle">{{ isHidden ? 'Show files' : 'Hide files' }}</button>
+  <div v-bind="split.parts.root">
+    <nav v-bind="split.getItemProps('panel', 'files')">…</nav>
+    <div v-bind="split.getItemProps('handle', 'files')" aria-label="Files" />
+    <main v-bind="split.getItemProps('panel', 'code')">…</main>
+  </div>
+</template>
+```
+
+`getItemProps(part, key)` returns the props of one panel or handle. A drag,
+a key and a collapse render nothing: UniAria writes the new sizes to the
+elements. `isHidden` is a ref that triggers only when the file tree
+collapses or opens.
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-splitter id="editor">
+  <div data-uni="splitter">
+    <nav
+      data-element="Panel"
+      data-key="files"
+      data-default-size="240px"
+      data-min-size="160px"
+      data-max-size="50"
+      data-collapsible
+      data-keep-size
+    >
+      …
+    </nav>
+    <div data-element="Handle" data-key="files" aria-label="Files"></div>
+    <main data-element="Panel" data-key="code" data-min-size="30">…</main>
+  </div>
+</uni-splitter>
+
+<script type="module">
+  import '@uniaria/elements/splitter';
+
+  const editor = document.querySelector('#editor');
+  editor.addEventListener('layoutcommit', (event) => {
+    localStorage.setItem('editor-layout', JSON.stringify(event.detail));
+  });
+</script>
+```
+
+The element reads its panels from the markup (see below), or from its
+`panels` property.
+
+</Tab>
+</Tabs>
+
+### Panels and sizes
+
+`panels` is an array in the order of the panels. Every panel needs a key, a
+string that is unique in the list. Its sizes are optional:
+
+| Field                    | Type      | Default | Meaning                                                                                                   |
+| ------------------------ | --------- | ------- | --------------------------------------------------------------------------------------------------------- |
+| `key`                    | `string`  | —       | The panel's key. Its panel part, and the handle after it, carry it.                                       |
+| `defaultSize`            | `Size`    | —       | Its size before any layout. Panels without one share what's left evenly.                                  |
+| `minSize`                | `Size`    | `0`     | The smallest it gets, collapse aside.                                                                     |
+| `maxSize`                | `Size`    | `100`   | The largest it gets.                                                                                      |
+| `isCollapsible`          | `boolean` | `false` | It can collapse to `collapsedSize`, below its minimum.                                                    |
+| `collapsedSize`          | `Size`    | `0`     | Its size while collapsed.                                                                                 |
+| `shouldKeepSizeOnResize` | `boolean` | `false` | When the splitter's space changes, it keeps its pixels and the other panels share the difference (below). |
+
+A `Size` is a number, in percent, or a string in `px` or `rem`
+(`'240px'`, `'15rem'`). Percent is of the space the panels share: the
+splitter's content box less the handles and any gap.
+
+### The layout
+
+The layout is each panel's size in percent, by key, adding up to 100:
+`{ files: 25, code: 75 }`. It is kept inside every panel's bounds. A layout
+you pass that isn't is shown as it would be kept, and not reported.
+
+Uncontrolled, `defaultLayout` seeds it, else the panels' `defaultSize`s.
+A saved layout carries over panels that came or went: a panel that is new
+takes its default share, and the others keep their proportions. Controlled,
+a change is asked for with `layoutchange` and shown once `layout` changes:
+
+```tsx
+const [layout, setLayout] = useState<SplitterLayout>();
+const split = useSplitter({ panels, layout, onLayoutChange: setLayout });
+```
+
+`layoutchange` reports every move: each step of a drag, each key, a
+collapse, and the space changing under panels with sizes in pixels.
+`layoutcommit` reports once the change is done, so save the layout there.
+
+Sizes in `px` and `rem` are measured once the root has an element, so a
+layout with them is known only in the browser. Until then, and on the
+server, a panel's flex comes from its `defaultSize`, a pixel size as its
+basis: server HTML and the first paint already show the panels at their
+sizes. The handles carry no value and take no keys until the first measure.
+
+### Saving the layout
+
+Save `layoutcommit`'s layout where you like (a cookie a server reads, a user
+setting) and pass it back as `defaultLayout`. A cookie lets the server
+render the saved layout:
+
+```tsx
+const split = useSplitter({
+  panels,
+  defaultLayout: readLayoutCookie(),
+  onLayoutCommit: (layout) => {
+    document.cookie = `layout=${JSON.stringify(layout)}; path=/`;
+  },
+});
+```
+
+### Pixel sizes that stay
+
+A sidebar usually keeps its width when the window resizes. With
+`shouldKeepSizeOnResize`, the panel keeps its pixels when the splitter's
+space changes, and the panels without it share the difference. The layout
+still adds up to 100, reported with the reason `resize` and never committed.
+
+Without it, every panel keeps its share, and a bound in pixels can still
+move the layout when the space changes.
+
+### Collapsing
+
+A panel with `isCollapsible` collapses to its `collapsedSize`:
+
+- **A drag** past half the way from its minimum to its collapsed size, and
+  it opens again once the pointer comes back past half the way. A panel that
+  can't collapse stops at its minimum.
+- **Enter** on its handle collapses the panel before the handle, or puts it
+  back. When only the panel after can collapse, that one.
+- **A double-click** on the handle does what Enter does. On a handle whose
+  panels can't collapse, it puts the panel before back at its default size.
+- **One arrow step** past the minimum collapses it, and one out of
+  collapsed puts it at its minimum.
+- **`collapse(key)` and `expand(key)`**, the actions, for a toolbar's toggle.
+
+Expanding puts a panel back at the size it had before it collapsed, or its
+minimum. A panel collapsed to 0 gets `inert`, so its content leaves the tab
+order and the accessibility tree, and keeps its state. Read which panels are
+collapsed from the `collapsedKeys` state.
+
+### Panels from markup
+
+Without a `panels` property, `<uni-splitter>` reads its panels from the
+markup: every `panel` part, in document order, its key from `data-key`, and
+its sizes from `data-default-size`, `data-min-size`, `data-max-size` and
+`data-collapsed-size` (`"30"` is 30 percent, `"240px"` and `"16rem"` keep
+their unit), `data-collapsible` and `data-keep-size`. It reads them again
+when you add or remove panels or change one of those attributes.
+
+Each handle carries the `data-key` of the panel before it. A
+`<uni-splitter>` inside a panel is a splitter of its own: its panels aren't
+the outer one's, as in the demo.
+
+### Orientation
+
+`orientation: 'vertical'` stacks the panels from the top, with handles that
+move up and down. Horizontal panels sit side by side from the start: from
+the right in a right-to-left page, where ArrowLeft grows the panel before.
+
+## Anatomy
+
+| Part   | Element            | Notes                                                                                                                     |
+| ------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `root` | any, usually `div` | Holds the panels and the handles, a handle between each pair of panels. Gets `display: flex` and `flex-direction` inline. |
+
+Item parts repeat once per panel and are keyed by the panel's key: in React
+and Vue you pass it to `getItemProps(part, key)`, on the element each part
+carries it as `data-key`.
+
+| Part     | Element            | Notes                                                                                                                                                                                                                                                |
+| -------- | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `panel`  | any, usually `div` | One per panel. Gets an `id`, `flex-grow`, `flex-shrink`, `flex-basis`, `min-width: 0` and `min-height: 0` inline, and `inert` while collapsed to 0. Its content, and scrolling it, are yours.                                                        |
+| `handle` | any, usually `div` | Between two panels, keyed by the panel before. Gets `role="separator"`, `tabindex="0"`, `aria-orientation`, `aria-controls` (the panel before), `aria-valuenow`, `aria-valuemin`, `aria-valuemax`, `aria-disabled`, and `touch-action: none` inline. |
+
+Name each handle with `aria-label` or `aria-labelledby`, usually the name of
+the panel before it. Panel ids are made from the root's id and the key
+(`<root id>-panel-<key>`), so `aria-controls` always finds them. A handle
+after the last panel, or a part whose key is no panel, gets nothing.
+
+Each style UniAria writes yields to the same property set inline by you, so
+`style="flex: none"` on a panel keeps it out of the layout. In React and
+Vue, merge your inline styles with the part's
+(`style={{ ...part.style, ...yours }}`, or
+[`mergeProps`](../api/react.md#mergeprops)).
+
+## Props
+
+| Prop                       | Attribute               | Type                               | Default                | Description                                                                                      |
+| -------------------------- | ----------------------- | ---------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------ |
+| `panels`                   | — (property, or markup) | `readonly Panel[]`                 | `[]`                   | The panels, in order (see Panels and sizes). The element reads them from its markup while unset. |
+| `layout` / `defaultLayout` | `default-layout` (JSON) | `Readonly<Record<string, number>>` | from the panels' sizes | Each panel's size in percent, by key. Reported by `layoutchange`.                                |
+| `orientation`              | `orientation`           | `'horizontal' \| 'vertical'`       | `'horizontal'`         | Side by side, or stacked.                                                                        |
+| `step`                     | `step`                  | `number`                           | `1`                    | An arrow key's move, in percent.                                                                 |
+| `pageStep`                 | `page-step`             | `number`                           | `10`                   | Shift with an arrow, in percent.                                                                 |
+| `isDisabled`               | `disabled`              | `boolean`                          | `false`                | No drags and no keys; the handles leave the tab order. Ends a drag, as finished.                 |
+
+Development builds warn when a handle has no name, and when a key appears
+twice.
+
+## Events
+
+| Event          | Callback prop    | Detail   | When                                                                                                                                                  |
+| -------------- | ---------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `layoutchange` | `onLayoutChange` | `Layout` | Every change: each move of a drag, each key, a collapse, an action, and the space changing under panels with pixel sizes. Never for a layout you set. |
+| `layoutcommit` | `onLayoutCommit` | `Layout` | Once a change is done: a drag ends, a key is released (a held key commits once), a collapse, an action. Not for the space changing.                   |
+
+Both callbacks get `(layout, details)`, with the reason `drag` (a handle
+dragged; Escape puts back the layout the drag started from, without a
+commit), `step` (an arrow, Home or End), `collapse` (Enter or a
+double-click that collapses or expands a panel), `reset` (a double-click
+that puts back a panel's default size), `resize` (the space changed, or
+panels came or went) or `action`. See [Why a value
+changed](../guide/state.md#why-a-value-changed).
+
+The element dispatches both on itself, bubbling, with the layout in
+`event.detail` and the same `reason` and `source` as properties.
+`layoutchange` is cancelable: `event.preventDefault()` cancels the change.
+In React, UniAria's part props include each handle's `onPointerDown`,
+`onKeyDown`, `onKeyUp`, `onDoubleClick`, `onFocus`, `onBlur`,
+`onPointerEnter` and `onPointerLeave`: don't replace them, and add your own
+with [`mergeProps`](../api/react.md#mergeprops) from `@uniaria/react`, which
+runs yours first. In Vue, listeners you add next to `v-bind` run as well as
+UniAria's.
+
+## Actions
+
+| Action          | What it does                                                                                                                                   |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `collapse(key)` | Collapses a collapsible panel to its collapsed size; its neighbors take the space. Returns whether it collapsed.                               |
+| `expand(key)`   | Puts a collapsed panel back at the size it had before it collapsed, or its minimum; its neighbors give the space. Returns whether it expanded. |
+
+Both report `layoutchange` and `layoutcommit` with `action`. Call them as
+`split.actions.collapse('files')` in React and Vue, and as
+`element.collapse('files')` on the element. A whole layout is set through
+`layout`, or the `layout` property on the element.
+
+## State
+
+| Field           | Type                               | Meaning                                                                                |
+| --------------- | ---------------------------------- | -------------------------------------------------------------------------------------- |
+| `layout`        | `Readonly<Record<string, number>>` | The layout shown. It changes on every move of a drag: select it only when you need it. |
+| `collapsedKeys` | `readonly string[]`                | The panels at their collapsed size, in order.                                          |
+| `isDragging`    | `boolean`                          | A handle is being dragged, by the pointer or a held key.                               |
+| `isDisabled`    | `boolean`                          | The `isDisabled` prop.                                                                 |
+
+Select what you need, and the component renders again only when it
+changes:
+
+```tsx
+const isPreviewShown = useSplitterState(
+  split,
+  (state) => !state.collapsedKeys.includes('preview'),
+);
+```
+
+On the custom element, read `element.layout` or
+`element.instance.getState()`. See [State](../guide/state.md).
+
+## Styling
+
+| Attribute                            | On                   | When                                                                         |
+| ------------------------------------ | -------------------- | ---------------------------------------------------------------------------- |
+| `data-uni="splitter"`                | root                 | Always.                                                                      |
+| `data-element="Panel"`, `"Handle"`   | the other parts      | Always.                                                                      |
+| `data-orientation`                   | every part           | `horizontal` or `vertical`. Always present.                                  |
+| `data-dragging`                      | every part; a handle | A drag is on; on a handle, that handle is dragged. Set a cursor on the root. |
+| `data-hovered`                       | handle               | A mouse or pen is over the handle.                                           |
+| `data-focused`, `data-focus-visible` | handle               | The handle has focus; from the keyboard.                                     |
+| `data-collapsed`                     | panel                | The panel is at its collapsed size.                                          |
+| `data-collapsible`                   | panel                | The panel can collapse.                                                      |
+| `data-disabled`                      | every part           | The splitter is disabled.                                                    |
+
+State attributes are present or absent, never `"false"`. The look of a
+handle is yours: its size, line, grip and cursor. A thin handle is easier to
+reach with a wider area a pseudo-element draws around it, since the handle
+is what the pointer presses:
+
+```css
+[data-uni='splitter'] [data-element='Handle'] {
+  flex: none;
+  width: 1px;
+  position: relative;
+  background: gray;
+  cursor: col-resize;
+}
+[data-uni='splitter'] [data-element='Handle']::before {
+  content: '';
+  position: absolute;
+  inset: 0 -4px;
+}
+[data-uni='splitter'][data-dragging] {
+  cursor: col-resize;
+}
+```
+
+To animate keys and collapses, put a transition on the panels'
+`flex-grow`, and turn it off while `data-dragging`.
+
+### Default styles
+
+The optional [`@uniaria/styles`](../guide/default-styles.md) package styles
+every part, as in the demo above, whose CSS tab holds only the page's layout.
+The styles key on the root, so wrap the parts in one
+(`data-uni="splitter"` inside `<uni-splitter>`). A handle is a hairline in
+the border color, the accent's border while the pointer is over it or drags
+it, with the focus ring around it on keyboard focus. Its pointer area is 8
+pixels across, centered on the line, and 24 under a coarse pointer. The
+cursor is the resize one on the handle, and on the whole splitter while a
+drag is on. Panels scroll their content, and ease their size when a key or
+a collapse changes it, never during a drag.
+
+## Keyboard
+
+On a handle. In a vertical splitter, ArrowDown and ArrowUp take the place of
+ArrowRight and ArrowLeft.
+
+| Key                   | Behavior                                                                                                                                 |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Tab                   | The handles are tab stops, in document order.                                                                                            |
+| ArrowRight, ArrowLeft | One `step`: the panel before grows, or shrinks, and the one after gives or takes the space. In a right-to-left page, ArrowLeft grows it. |
+| ArrowDown, ArrowUp    | Horizontal: not handled. Vertical: as ArrowRight and ArrowLeft.                                                                          |
+| Shift with an arrow   | One `pageStep`.                                                                                                                          |
+| Home                  | The panel before goes to its smallest: its minimum, or collapsed if it can collapse.                                                     |
+| End                   | The panel before goes to its largest.                                                                                                    |
+| Enter                 | Collapses the panel before, or puts it back; when only the panel after can collapse, that one.                                           |
+| Escape                | During a drag with the pointer: puts back the layout the drag started from.                                                              |
+
+A held key repeats, reports each move and commits once, when it is released
+or focus leaves. A panel that reaches its minimum passes the rest of a move
+on to the next panel on that side, so one handle can push several panels.
+
+## Accessibility
+
+- **A press** on a handle focuses it, without a focus ring and without
+  scrolling, and drags it. The handle follows the pointer from where it was
+  pressed, so it doesn't jump, and the drag goes on outside the splitter and
+  over iframes. Only the main button, or one touch or pen, starts a drag;
+  the handles get `touch-action: none`, so a touch drags instead of
+  scrolling.
+- **A name.** Give each handle an `aria-label` or `aria-labelledby`: a
+  separator without one reads as "separator, 25".
+- **Values.** `aria-valuenow` is the size of the panel before, and
+  `aria-valuemin` and `aria-valuemax` the smallest and largest it can get by
+  that handle, each rounded to a whole percent.
+- **Collapsed panels.** A panel collapsed to 0 is `inert`. Focus inside it
+  would be lost, so it moves first to the handle beside the panel: the one
+  after it, or for the last panel the one before.
+- **Spoken output.** A handle labelled "Files", with the panel before at 25%
+  and able to go from 10% to 60%, reads "separator, Files, orientated
+  vertically, max value 60, min value 10, 1 control, 25". "1 control" is the
+  panel before.
+- **Agents.** The [agent bridge](../guide/agents.md) lists a splitter as
+  `resizable`, with its `layout` and its `collapsed` panels as state, and the
+  actions `setLayout` (a layout by key, kept inside the bounds: the step
+  fails when the result isn't the layout asked for), `collapse` and
+  `expand`.
+
+## Compared with other libraries
+
+React Aria has no splitter.
+
+- **Any number of panels**, as in UI SDK's `resizable`. The APG and Cube UI
+  Kit's layout panel have two.
+- **The layout is a record by key**, where UI SDK's is a list in panel
+  order: a saved layout survives a panel that comes or goes.
+- **A panel can keep its pixels** when the space changes
+  (`shouldKeepSizeOnResize`), as UI Kit's sidebars do. UI SDK keeps each
+  panel's share, inside pixel bounds.
+- **A double-click** collapses or puts back a collapsible panel, as in UI
+  SDK, and puts back the default size of one that can't collapse, as UI
+  Kit's double-click does. A single click does nothing: UI Kit's collapses.
+- **Shift with an arrow** takes a page step, as UI SDK and UI Kit do; the
+  APG has no such key.
+- **No hit area beyond the handle**, no cursor on the whole page and no
+  saving to `localStorage`, which UI SDK has: your CSS sizes the handle and
+  sets the cursor, and you save the layout where you like.
+- **Server HTML** carries the handles' values when the sizes are in
+  percent. UI SDK renders none.

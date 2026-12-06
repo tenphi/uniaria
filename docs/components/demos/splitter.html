@@ -1,0 +1,51 @@
+<uni-splitter id="editor">
+  <div data-uni="splitter" class="window">
+    <nav
+      data-element="Panel"
+      data-key="files"
+      data-default-size="160px"
+      data-min-size="120px"
+      data-max-size="50"
+      data-collapsible
+      data-keep-size
+    >
+      <ul>
+        <li>index.html</li>
+        <li>styles.css</li>
+        <li>main.js</li>
+      </ul>
+    </nav>
+    <div data-element="Handle" data-key="files" aria-label="Files"></div>
+    <main data-element="Panel" data-key="code" data-min-size="30">
+      <uni-splitter id="code" orientation="vertical">
+        <div data-uni="splitter" class="stack">
+          <div data-element="Panel" data-key="source" data-min-size="20">
+            <code>document.querySelector('#editor')</code>
+          </div>
+          <div
+            data-element="Handle"
+            data-key="source"
+            aria-label="Source"
+          ></div>
+          <div
+            data-element="Panel"
+            data-key="terminal"
+            data-default-size="35"
+            data-min-size="20"
+            data-collapsible
+          >
+            <code>$ pnpm dev</code>
+          </div>
+        </div>
+      </uni-splitter>
+    </main>
+    <div data-element="Handle" data-key="code" aria-label="Code"></div>
+    <aside data-element="Panel" data-key="preview" data-min-size="15">
+      <p>Preview</p>
+    </aside>
+  </div>
+</uni-splitter>
+
+<button type="button" id="toggle">Hide files</button>
+
+<output id="log">Drag a handle, or focus one and use the arrow keys.</output>
