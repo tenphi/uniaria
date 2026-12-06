@@ -135,6 +135,10 @@ function mount(options: MountOptions = {}) {
   };
   const unsubscribe = instance.subscribe(render);
   render();
+  // Firefox gives a scroller made in an earlier one's place its offset back,
+  // and the engine starts where the scroller is: each test starts at the top.
+  scroller.scrollTop = 0;
+  scroller.scrollLeft = 0;
   instance.start();
   binder.start();
   stops.push(() => {
