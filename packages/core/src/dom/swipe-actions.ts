@@ -518,6 +518,9 @@ export function createSwipeActions(
             if (tapped === key && shown.get()?.key === key) {
               tapped = null;
               event.preventDefault();
+              // The row's press waits for this click and would click by
+              // itself without it: end it without pressing, as a swipe does.
+              handlers.dragstart?.(event as unknown as DragEvent);
               close({ change: changeOf('press', event) });
               return;
             }
