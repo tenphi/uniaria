@@ -234,9 +234,11 @@ export type InputProps<P extends PropsSchema, E extends EventsSchema> = {
       : never
   ]?: (value: ValueOf<P[K]>, details: ChangeDetails) => void;
 } & {
-  readonly [K in keyof E & string as `on${Capitalize<K>}`]?: (
-    detail: DetailOf<E[K]>,
-  ) => void;
+  readonly [
+    K in keyof E & string as `on${Capitalize<K>}`
+  ]?: E[K] extends EventSpec<infer Detail, true>
+    ? (detail: Detail, details: ChangeDetails) => void
+    : (detail: DetailOf<E[K]>) => void;
 };
 
 export interface SetupContext<
@@ -267,8 +269,16 @@ export interface SetupContext<
    * each flush. Active only between `start()` and `stop()`.
    */
   watch<T>(read: () => T, callback: (value: T, previous: T) => void): void;
-  /** Reports an event: calls the consumer's `on<Name>` callback. */
-  emit<K extends keyof E & string>(name: K, detail: DetailOf<E[K]>): void;
+  /**
+   * Reports an event: calls the consumer's `on<Name>` callback. An event
+   * declared with `hasDetails` gets the change's details from `change`, as
+   * `Bindable.set()` makes them.
+   */
+  emit<K extends keyof E & string>(
+    name: K,
+    detail: DetailOf<E[K]>,
+    change?: ChangeOptions,
+  ): void;
   /**
    * The element registered for a part, or `null`. Opaque here: `dom/`
    * helpers type it.

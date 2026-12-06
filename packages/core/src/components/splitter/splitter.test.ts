@@ -1,0 +1,305 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import type { ChangeDetails } from '../../runtime';
+import { createInstance } from '../../runtime';
+import type { SplitterLayout, SplitterPanel } from './splitter';
+import { splitter } from './splitter';
+
+const TWO: readonly SplitterPanel[] = [{ key: 'files' }, { key: 'editor' }];
+const COLLAPSIBLE: readonly SplitterPanel[] = [
+  { key: 'files', minSize: 20, isCollapsible: true },
+  { key: 'editor' },
+];
+
+const install = (props: Record<string, unknown> = {}) =>
+  createInstance(splitter, { props: { panels: TWO, ...props } as never });
+
+/** Records each layout reported and its reason. */
+function recorder() {
+  const log: string[] = [];
+  const entry =
+    (name: string) => (layout: SplitterLayout, details: ChangeDetails) =>
+      log.push(
+        `${name} ${details.reason} ${Object.values(layout)
+          .map((size) => Math.round(size))
+          .join('/')}`,
+      );
+  return {
+    log,
+    props: {
+      onLayoutChange: entry('change'),
+      onLayoutCommit: entry('commit'),
+    },
+  };
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('the layout', () => {
+  it('starts from the panels’ default sizes, the others sharing the rest', () => {
+    const instance = install({
+      panels: [
+        { key: 'files', defaultSize: 30 },
+        { key: 'editor' },
+        { key: 'preview', defaultSize: '20' },
+      ],
+    });
+    expect(instance.getState().layout).toEqual({
+      files: 30,
+      editor: 50,
+      preview: 20,
+    });
+  });
+
+  it('fits defaultLayout and a controlled layout to the bounds', () => {
+    const bounded = [{ key: 'files', maxSize: 60 }, { key: 'editor' }];
+    expect(
+      install({
+        panels: bounded,
+        defaultLayout: { files: 80, editor: 20 },
+      }).getState().layout,
+    ).toEqual({ files: 60, editor: 40 });
+    expect(
+      install({ panels: bounded, layout: { files: 90, editor: 10 } }).getState()
+        .layout,
+    ).toEqual({ files: 60, editor: 40 });
+  });
+
+  it('carries a saved layout over panels that came or went', () => {
+    const instance = install({
+      panels: [{ key: 'files' }, { key: 'editor' }, { key: 'preview' }],
+      defaultLayout: { files: 20, editor: 80, gone: 50 },
+    });
+    const { layout } = instance.getState();
+    expect(layout.preview).toBeCloseTo(100 / 3, 6);
+    expect(layout.files! / layout.editor!).toBeCloseTo(0.25, 6);
+  });
+
+  it('lays out the first key of a duplicate, with a warning', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const instance = install({
+      panels: [{ key: 'files' }, { key: 'files' }, { key: 'editor' }],
+    });
+    expect(Object.keys(instance.getState().layout)).toEqual([
+      'files',
+      'editor',
+    ]);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('"files" appears more than once'),
+    );
+  });
+});
+
+describe('part props', () => {
+  it('writes each panel’s share inline, and the handle’s ARIA', () => {
+    const instance = install({
+      panels: [
+        { key: 'files', defaultSize: 25, minSize: 10 },
+        { key: 'editor' },
+      ],
+    });
+    expect(instance.connect().root.style).toEqual({
+      display: 'flex',
+      'flex-direction': 'row',
+    });
+    expect(instance.connectItem('panel', 'files').style).toEqual({
+      'flex-grow': '25',
+      'flex-shrink': '1',
+      'flex-basis': '0px',
+      'min-width': '0px',
+      'min-height': '0px',
+    });
+    const handle = instance.connectItem('handle', 'files');
+    expect(handle.attrs).toMatchObject({
+      role: 'separator',
+      tabindex: '0',
+      'aria-orientation': 'vertical',
+      'aria-controls': `${instance.ids.root}-panel-files`,
+      'aria-valuenow': '25',
+      'aria-valuemin': '10',
+      'aria-valuemax': '100',
+    });
+    expect(handle.style).toEqual({ 'touch-action': 'none' });
+  });
+
+  it('makes panel ids from the root’s id and the encoded key', () => {
+    const instance = install({
+      panels: [{ key: 'file tree' }, { key: 'editor' }],
+    });
+    expect(instance.connectItem('panel', 'file tree').attrs.id).toBe(
+      `${instance.ids.root}-panel-file%20tree`,
+    );
+  });
+
+  it('leaves alone a handle after the last panel and parts with no panel', () => {
+    const instance = install();
+    expect(instance.connectItem('handle', 'editor').attrs).toEqual({
+      'data-element': 'Handle',
+    });
+    expect(instance.connectItem('panel', 'preview').attrs).toEqual({
+      'data-element': 'Panel',
+    });
+  });
+
+  it('before the space is known, lays out pixel sizes as a basis and gives handles no value', () => {
+    const instance = install({
+      panels: [
+        { key: 'files', defaultSize: '240px', minSize: '160px' },
+        { key: 'editor', defaultSize: 70 },
+        { key: 'preview' },
+      ],
+    });
+    expect(instance.connectItem('panel', 'files').style).toMatchObject({
+      'flex-grow': '0',
+      'flex-shrink': '0',
+      'flex-basis': '240px',
+    });
+    expect(instance.connectItem('panel', 'editor').style).toMatchObject({
+      'flex-grow': '70',
+      'flex-basis': '0px',
+    });
+    expect(instance.connectItem('panel', 'preview').style).toMatchObject({
+      'flex-grow': '30',
+    });
+    const handle = instance.connectItem('handle', 'files').attrs;
+    expect(handle.role).toBe('separator');
+    for (const name of [
+      'tabindex',
+      'aria-valuenow',
+      'aria-valuemin',
+      'aria-valuemax',
+    ]) {
+      expect(handle[name], name).toBeUndefined();
+    }
+  });
+
+  it('a disabled splitter takes its handles out of the tab order', () => {
+    const handle = install({ isDisabled: true }).connectItem('handle', 'files');
+    expect(handle.attrs.tabindex).toBeUndefined();
+    expect(handle.attrs['aria-disabled']).toBe('true');
+    expect(handle.attrs['data-disabled']).toBe('');
+  });
+
+  it('a vertical splitter stacks, its handles horizontal separators', () => {
+    const instance = install({ orientation: 'vertical' });
+    expect(instance.connect().root.style?.['flex-direction']).toBe('column');
+    expect(
+      instance.connectItem('handle', 'files').attrs['aria-orientation'],
+    ).toBe('horizontal');
+  });
+});
+
+describe('collapse and expand', () => {
+  it('collapse() and expand() report and commit with action', () => {
+    const { log, props } = recorder();
+    const instance = install({ panels: COLLAPSIBLE, ...props });
+    expect(instance.actions.collapse('files')).toBe(true);
+    expect(instance.getState().collapsedKeys).toEqual(['files']);
+    expect(instance.connectItem('panel', 'files').attrs).toMatchObject({
+      inert: '',
+      'data-collapsed': '',
+      'data-collapsible': '',
+    });
+    expect(instance.actions.expand('files')).toBe(true);
+    expect(instance.getState().collapsedKeys).toEqual([]);
+    expect(log).toEqual([
+      'change action 0/100',
+      'commit action 0/100',
+      'change action 50/50',
+      'commit action 50/50',
+    ]);
+  });
+
+  it('expand() opens at the minimum when it never had another size', () => {
+    const instance = install({
+      panels: COLLAPSIBLE,
+      defaultLayout: { files: 0, editor: 100 },
+    });
+    expect(instance.getState().collapsedKeys).toEqual(['files']);
+    expect(instance.actions.expand('files')).toBe(true);
+    expect(instance.getState().layout).toEqual({ files: 20, editor: 80 });
+  });
+
+  it('a controlled layout only requests, and still commits', () => {
+    const { log, props } = recorder();
+    const instance = install({
+      panels: COLLAPSIBLE,
+      layout: { files: 50, editor: 50 },
+      ...props,
+    });
+    expect(instance.actions.collapse('files')).toBe(false);
+    expect(instance.getState().layout).toEqual({ files: 50, editor: 50 });
+    expect(log).toEqual(['change action 0/100', 'commit action 0/100']);
+  });
+
+  it('refuses panels that can’t collapse, unknown keys, and a layout not known yet', () => {
+    const { log, props } = recorder();
+    const instance = install({ panels: COLLAPSIBLE, ...props });
+    expect(instance.actions.collapse('editor')).toBe(false);
+    expect(instance.actions.expand('files')).toBe(false);
+    expect(instance.actions.collapse('nothing')).toBe(false);
+    const unknown = install({
+      panels: [
+        { key: 'files', minSize: '100px', isCollapsible: true },
+        { key: 'editor' },
+      ],
+    });
+    expect(unknown.actions.collapse('files')).toBe(false);
+    expect(log).toEqual([]);
+  });
+});
+
+describe('the agent bridge', () => {
+  const run = (
+    instance: ReturnType<typeof install>,
+    action: string,
+    ...args: unknown[]
+  ) =>
+    instance.batch(() =>
+      splitter.agent!.actions![action]!.run(instance.api, args),
+    );
+
+  it('is a resizable reporting its layout and collapsed panels', () => {
+    const instance = install({ panels: COLLAPSIBLE });
+    const { agent } = splitter;
+    expect(agent?.kind).toBe('resizable');
+    run(instance, 'collapse', 'files');
+    const state = instance.getState();
+    expect(agent?.state?.layout?.(state, instance.api)).toEqual({
+      files: 0,
+      editor: 100,
+    });
+    expect(agent?.state?.collapsed?.(state, instance.api)).toEqual(['files']);
+    expect(agent?.items?.(instance.api, [])).toEqual([
+      { value: 'files', label: 'files' },
+      { value: 'editor', label: 'editor' },
+    ]);
+  });
+
+  it('setLayout commits once with action, fitted to the bounds', () => {
+    const { log, props } = recorder();
+    const instance = install({ ...props });
+    expect(run(instance, 'setLayout', { files: 30, editor: 70 })).toBe(true);
+    expect(instance.getState().layout).toEqual({ files: 30, editor: 70 });
+    expect(log).toEqual(['change action 30/70', 'commit action 30/70']);
+  });
+
+  it('setLayout says when the layout didn’t take as given', () => {
+    const instance = install({
+      panels: [{ key: 'files', maxSize: 60 }, { key: 'editor' }],
+    });
+    expect(() => run(instance, 'setLayout', { files: 80, editor: 20 })).toThrow(
+      'setLayout took {"files":60,"editor":40}',
+    );
+    expect(instance.getState().layout).toEqual({ files: 60, editor: 40 });
+    expect(() => run(instance, 'setLayout', { files: 50, tree: 50 })).toThrow(
+      'no panel "tree"',
+    );
+    expect(() => run(instance, 'setLayout', [50, 50])).toThrow('by key');
+    expect(() => run(instance, 'setLayout', { files: '50' })).toThrow(
+      'as numbers',
+    );
+  });
+});

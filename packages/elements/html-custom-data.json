@@ -2028,6 +2028,58 @@
       ]
     },
     {
+      "name": "uni-splitter",
+      "description": {
+        "kind": "markdown",
+        "value": "Panels side by side or stacked, with a handle between each pair that resizes them by dragging or with the arrow keys, and panels that collapse."
+      },
+      "attributes": [
+        {
+          "name": "default-layout",
+          "description": {
+            "kind": "markdown",
+            "value": "Each panel's size in percent, by key. Reported by `layoutchange`."
+          }
+        },
+        {
+          "name": "orientation",
+          "description": {
+            "kind": "markdown",
+            "value": "Side by side, or stacked."
+          },
+          "values": [{ "name": "horizontal" }, { "name": "vertical" }]
+        },
+        {
+          "name": "step",
+          "description": {
+            "kind": "markdown",
+            "value": "An arrow key's move, in percent."
+          }
+        },
+        {
+          "name": "page-step",
+          "description": {
+            "kind": "markdown",
+            "value": "Shift with an arrow, in percent."
+          }
+        },
+        {
+          "name": "disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "No drags and no keys; the handles leave the tab order. Ends a drag, as finished."
+          },
+          "valueSet": "v"
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/splitter/"
+        }
+      ]
+    },
+    {
       "name": "uni-radio",
       "description": {
         "kind": "markdown",
@@ -2426,6 +2478,13 @@
           }
         },
         {
+          "name": "splitter",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-splitter>`: Holds the panels and the handles, a handle between each pair of panels."
+          }
+        },
+        {
           "name": "switch",
           "description": {
             "kind": "markdown",
@@ -2703,6 +2762,13 @@
           }
         },
         {
+          "name": "Handle",
+          "description": {
+            "kind": "markdown",
+            "value": "- `handle` of `<uni-splitter>`, an item: give it a `data-key`: Between two panels, keyed by the panel before."
+          }
+        },
+        {
           "name": "HiddenInput",
           "description": {
             "kind": "markdown",
@@ -2797,7 +2863,7 @@
           "name": "Panel",
           "description": {
             "kind": "markdown",
-            "value": "- `panel` of `<uni-tabs>`, an item: give it a `data-key`: Anywhere in the component, usually after the list."
+            "value": "- `panel` of `<uni-tabs>`, an item: give it a `data-key`: Anywhere in the component, usually after the list.\n- `panel` of `<uni-splitter>`, an item: give it a `data-key`: One per panel."
           }
         },
         {

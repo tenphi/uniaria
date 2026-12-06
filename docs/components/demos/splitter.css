@@ -1,0 +1,36 @@
+/* The page's layout. The splitter's look is @uniaria/styles' default. */
+:root {
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+}
+body {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+  margin: 1.5rem;
+  background: var(--uni-surface-color);
+  color: var(--uni-text-color);
+}
+uni-splitter#editor {
+  justify-self: stretch;
+}
+.window {
+  box-sizing: border-box;
+  block-size: 16rem;
+  border: 1px solid var(--uni-border-color);
+  border-radius: 0.375rem;
+}
+.stack {
+  block-size: 100%;
+}
+ul,
+code,
+p {
+  display: block;
+  margin: 0;
+  padding: 0.75rem;
+}
+ul {
+  list-style: none;
+}

@@ -21,6 +21,7 @@
 | A panel anchored to a trigger                 | Popover       | `popover`        | `<uni-popover>`                    |
 | A short hint on hover and focus               | Tooltip       | `tooltip`        | `<uni-tooltip>`                    |
 | One panel at a time, chosen from tabs         | Tabs          | `tabs`           | `<uni-tabs>`                       |
+| Panels resized with handles between them      | Splitter      | `splitter`       | `<uni-splitter>`                   |
 | A label, description and error for a control  | Field         | `field`          | `<uni-field>`                      |
 | Values, checks, submit and reset              | Form          | `form`           | `<uni-form>`                       |
 

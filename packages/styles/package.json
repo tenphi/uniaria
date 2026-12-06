@@ -107,6 +107,11 @@
       "types": "./dist/slider.d.ts",
       "default": "./dist/slider.js"
     },
+    "./splitter": {
+      "uniaria-source": "./src/components/splitter.ts",
+      "types": "./dist/splitter.d.ts",
+      "default": "./dist/splitter.js"
+    },
     "./build": {
       "uniaria-source": "./src/build.ts",
       "types": "./dist/build.d.ts",

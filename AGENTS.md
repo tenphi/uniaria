@@ -201,7 +201,10 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
   attribute or live DOM property, like Button's `elementType` and `href` and
   TextField's input `value`; a bindable adopts into its `default<Key>`) and
   `idOf` (the part whose id a plain prop sets, like Field's `controlId`; see
-  DOM, lifecycle and SSR).
+  DOM, lifecycle and SSR). `event<Detail>({ hasDetails: true })` declares a
+  commit event whose callback also gets the change's details, as a
+  bindable's does, from `ctx.emit(name, detail, change)` (Splitter's
+  `layoutCommit`; the Splitter spec, #123).
 - Event names are camelCase (`pressStart`, `openChange`): the DOM event is
   lowercase (`pressstart`) and the callback prop is `onPressStart`. A
   bindable's change event defaults to `<name>Change`, where the name drops an
@@ -238,8 +241,8 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
   composition spec, `packages/core/src/components/composition.md`).
   Controls are one widget each: Button, ToggleButton, TextInput,
   NumberInput (TextInput and two Buttons; owner, 2026-12-06, #146), Listbox,
-  Autocomplete, Popover, Dialog, Tabs. Fields are Field around a control, with a
-  form value: TextField (Field and TextInput), NumberField (Field and
+  Autocomplete, Popover, Dialog, Tabs, Splitter. Fields are Field around a
+  control, with a form value: TextField (Field and TextInput), NumberField (Field and
   NumberInput), Select, Combobox, Slider (Field around its track and
   thumbs; owner, 2026-12-06, #123), and the checkbox, switch and radio
   components. One Field per control: TextInput and NumberInput have no
@@ -271,12 +274,13 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
 - `actions` lists the members of `api` consumers may call, each run in a
   batch: `instance.actions`, the React and Vue handles' `actions`, and one method per
   action on the custom element (`element.open()`). Only the overlays,
-  Autocomplete, Form and Field have any: `open` and `close` on Dialog,
+  Autocomplete, Form, Field and Splitter have any: `open` and `close` on Dialog,
   Popover, Tooltip, Select and Combobox (owner, 2026-10-19); `open`, `close`
   and `showAll` on Autocomplete, whose `open` and `close` do nothing inline
   (owner, 2026-10-24, the composition spec); Form's `submit`, `reset`,
   `validate`, `setValue` and the rest, and Field's `setValue` for a custom
-  control (owner, 2026-10-24, the Form spec). Dialog also has
+  control (owner, 2026-10-24, the Form spec); Splitter's `collapse(key)`
+  and `expand(key)` (owner, 2026-12-06, the Splitter spec). Dialog also has
   `openForResult()`, which opens it and returns a promise that settles with
   why it closed and its return value, which `close(returnValue)` gives
   (#124). `open()` stays synchronous, since awaiting it means "it opened".
@@ -748,7 +752,8 @@ the Form spec), with every field binding to it through Field. Tabs joined on
 2026-10-26 (owner, the Tabs spec), a control and a collection, with its
 element `<uni-tabs>`. NumberInput joined on 2026-12-06 (owner, #146), with
 NumberField rebuilt on it. From #123 (owner, 2026-12-06): Slider, a field
-with its element `<uni-slider>`.
+with its element `<uni-slider>`, and Splitter, a control with its element
+`<uni-splitter>`.
 
 Button also covers navigation (link mode with `href`); there is no separate
 Link component. Field plus a text control is `<Name>Field` (TextField,

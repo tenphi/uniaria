@@ -5117,6 +5117,153 @@
     },
     {
       "kind": "javascript-module",
+      "path": "dist/splitter.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "UniSplitter",
+          "description": "Panels side by side or stacked, with a handle between each pair that resizes them by dragging or with the arrow keys, and panels that collapse.",
+          "customElement": true,
+          "tagName": "uni-splitter",
+          "superclass": { "name": "HTMLElement" },
+          "attributes": [
+            {
+              "name": "default-layout",
+              "description": "Each panel's size in percent, by key. Reported by `layoutchange`.",
+              "type": { "text": "Readonly<Record<string, number>>" },
+              "fieldName": "defaultLayout"
+            },
+            {
+              "name": "orientation",
+              "description": "Side by side, or stacked.",
+              "type": { "text": "'horizontal' | 'vertical'" },
+              "default": "\"horizontal\"",
+              "fieldName": "orientation"
+            },
+            {
+              "name": "step",
+              "description": "An arrow key's move, in percent.",
+              "type": { "text": "number" },
+              "default": "1",
+              "fieldName": "step"
+            },
+            {
+              "name": "page-step",
+              "description": "Shift with an arrow, in percent.",
+              "type": { "text": "number" },
+              "default": "10",
+              "fieldName": "pageStep"
+            },
+            {
+              "name": "disabled",
+              "description": "No drags and no keys; the handles leave the tab order. Ends a drag, as finished.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isDisabled"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "panels",
+              "type": { "text": "readonly Panel[]" },
+              "description": "The panels, in order (see Panels and sizes). The element reads them from its markup while unset.",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "layout",
+              "type": { "text": "Readonly<Record<string, number>>" },
+              "description": "Each panel's size in percent, by key. Reported by `layoutchange`. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultLayout",
+              "type": { "text": "Readonly<Record<string, number>>" },
+              "description": "Each panel's size in percent, by key. Reported by `layoutchange`.",
+              "attribute": "default-layout"
+            },
+            {
+              "kind": "field",
+              "name": "orientation",
+              "type": { "text": "'horizontal' | 'vertical'" },
+              "description": "Side by side, or stacked.",
+              "default": "\"horizontal\"",
+              "attribute": "orientation"
+            },
+            {
+              "kind": "field",
+              "name": "step",
+              "type": { "text": "number" },
+              "description": "An arrow key's move, in percent.",
+              "default": "1",
+              "attribute": "step"
+            },
+            {
+              "kind": "field",
+              "name": "pageStep",
+              "type": { "text": "number" },
+              "description": "Shift with an arrow, in percent.",
+              "default": "10",
+              "attribute": "page-step"
+            },
+            {
+              "kind": "field",
+              "name": "isDisabled",
+              "type": { "text": "boolean" },
+              "description": "No drags and no keys; the handles leave the tab order. Ends a drag, as finished.",
+              "default": "false",
+              "attribute": "disabled"
+            },
+            {
+              "kind": "field",
+              "name": "instance",
+              "type": { "text": "Instance" },
+              "readonly": true,
+              "description": "The behavior instance the element drives."
+            },
+            {
+              "kind": "method",
+              "name": "collapse",
+              "description": "The `collapse` action, as `instance.actions.collapse()`."
+            },
+            {
+              "kind": "method",
+              "name": "expand",
+              "description": "The `expand` action, as `instance.actions.expand()`."
+            }
+          ],
+          "events": [
+            {
+              "name": "layoutchange",
+              "type": {
+                "text": "CustomEvent<Readonly<Record<string, number>>>"
+              },
+              "description": "Every change: each move of a drag, each key, a collapse, an action, and the space changing under panels with pixel sizes. Never for a layout you set. `detail` is the new `layout`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+            },
+            {
+              "name": "layoutcommit",
+              "type": { "text": "CustomEvent" },
+              "description": "Once a change is done: a drag ends, a key is released (a held key commits once), a collapse, an action. Not for the space changing."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "UniSplitter",
+          "declaration": { "name": "UniSplitter", "module": "dist/splitter.js" }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "uni-splitter",
+          "declaration": { "name": "UniSplitter", "module": "dist/splitter.js" }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "dist/radio.js",
       "declarations": [
         {

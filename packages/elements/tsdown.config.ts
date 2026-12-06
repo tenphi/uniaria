@@ -25,6 +25,7 @@ export default defineConfig({
     form: 'src/form.ts',
     tabs: 'src/tabs.ts',
     slider: 'src/slider.ts',
+    splitter: 'src/splitter.ts',
   },
   format: 'esm',
   platform: 'neutral',

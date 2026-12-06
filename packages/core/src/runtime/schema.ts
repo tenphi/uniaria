@@ -51,6 +51,21 @@ export type PropAdoption =
 export interface ItemsAdoption {
   readonly item: string;
   readonly section?: string;
+  /**
+   * More of each item read from its part's attributes, by attribute: the
+   * field it sets, and its type, `text` for the attribute's value or
+   * `boolean` for whether it is there. Splitter's panels read their sizes
+   * this way (`data-min-size` → `minSize`).
+   */
+  readonly fields?: Readonly<Record<string, ItemField>>;
+  /** `false` leaves out `textValue`, for items with no text (panels). */
+  readonly hasText?: boolean;
+}
+
+/** One field an item reads from an attribute (`ItemsAdoption.fields`). */
+export interface ItemField {
+  readonly field: string;
+  readonly type: 'text' | 'boolean';
 }
 
 export interface PropOptions {
@@ -92,10 +107,16 @@ export interface BindableSpec<T, Event extends string | undefined = undefined> {
   readonly options: PropOptions;
 }
 
-export interface EventSpec<Detail> {
+export interface EventSpec<Detail, HasDetails extends boolean = boolean> {
   readonly kind: 'event';
   /** Type-only: the detail the event carries. */
   readonly detail?: Detail;
+  /**
+   * Its callback also gets the change's details, as a bindable's does
+   * (change details spec): a commit event such as Splitter's
+   * `layoutCommit`. `ctx.emit()` passes them.
+   */
+  readonly hasDetails?: HasDetails;
 }
 
 export function prop<T>(
@@ -120,8 +141,16 @@ export function bindable<T, const Event extends string | undefined = undefined>(
   };
 }
 
-export function event<Detail = void>(): EventSpec<Detail> {
-  return { kind: 'event' };
+export function event<Detail = void>(): EventSpec<Detail, false>;
+export function event<Detail = void>(options: {
+  readonly hasDetails: true;
+}): EventSpec<Detail, true>;
+export function event<Detail = void>(options?: {
+  readonly hasDetails: boolean;
+}): EventSpec<Detail> {
+  return options?.hasDetails
+    ? { kind: 'event', hasDetails: true }
+    : { kind: 'event' };
 }
 
 // The schema holds specs of every value type.

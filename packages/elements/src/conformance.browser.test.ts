@@ -8,6 +8,7 @@ import {
   comboboxConformance,
   comboboxItemsConformance,
   sliderConformance,
+  splitterConformance,
   suites,
   tabsConformance,
 } from '@uniaria/conformance';
@@ -17,7 +18,7 @@ import { elementsAdapter } from './conformance-adapter';
 
 // The phase each suite runs at. Tabs (phase 9), the filter state in
 // Autocomplete's and Combobox's public state (phase 10), the Combobox
-// wrapper (phase 11, #192), loading (phase 12, #126) and Slider (phase 11)
+// wrapper (phase 11, #192), loading (phase 12, #126), Slider and Splitter (phase 11)
 // run ahead of the inline popover (phase 8), which isn't built yet: the
 // other suites stay at phase 7 until it is. A phase per
 // suite lets work on different suites raise its own without the others.
@@ -28,6 +29,7 @@ const phases = new Map<(typeof suites)[number], number>([
   [autocompleteConformance, 12],
   [comboboxConformance, 12],
   [comboboxItemsConformance, 11],
+  [splitterConformance, 11],
   [tabsConformance, 9],
   [sliderConformance, 11],
 ]);

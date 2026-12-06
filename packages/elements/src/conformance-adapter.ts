@@ -36,6 +36,7 @@ import './combobox';
 import './form';
 import './tabs';
 import './slider';
+import './splitter';
 import type { UniElement } from './define-element';
 
 /**
