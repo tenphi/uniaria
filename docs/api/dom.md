@@ -532,20 +532,21 @@ While an item moves, it moves through a draft order you render; the drop
 asks for the new order once, with the change reason `drag`. After UI SDK's
 `createReorder`.
 
-| Option                    | Description                                                                                                                                 |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `item`                    | The item part.                                                                                                                              |
-| `handle?`                 | A part inside each item to drag it by, rather than the whole item. A handle drags with touch too.                                           |
-| `keys()`                  | The order now, by key.                                                                                                                      |
-| `onReorder(keys, change)` | An item dropped somewhere new: set this order. Pass `change` on to the bindable and return what `set()` returns, so a refusal puts it back. |
-| `axis?()`                 | `vertical` (default), `horizontal`, or `grid` for rows that wrap.                                                                           |
-| `group?(key)`             | The keys that move with `key`, like the selection; `key` alone by default.                                                                  |
-| `isDisabled?(key)`        | An item that can't be picked up. It still moves aside for others.                                                                           |
-| `grabKeys?()`             | The keys that pick an item up and drop it: `['Enter', ' ']` by default. Pass `['Enter']` where Space selects.                               |
-| `allowsAltArrows?()`      | Alt with an arrow, Home or End moves the focused item at once; `false`.                                                                     |
-| `label?(key)`             | The name screen readers hear for an item; its text by default.                                                                              |
-| `message?(message)`       | What screen readers hear for each step, in your language; `reorderMessage`, in English, by default. `''` says nothing.                      |
-| `autoScroll?`             | How a drag scrolls near a scroller's edge: [`createAutoScroll`](#createautoscroll)'s `edge`, `speed` and `inset`. `false` turns it off.     |
+| Option                    | Description                                                                                                                                          |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `item`                    | The item part.                                                                                                                                       |
+| `handle?`                 | A part inside each item to drag it by, rather than the whole item. A handle drags with touch too.                                                    |
+| `keys()`                  | The order now, by key.                                                                                                                               |
+| `onReorder(keys, change)` | An item dropped somewhere new: set this order. Pass `change` on to the bindable and return what `set()` returns, so a refusal puts it back.          |
+| `axis?()`                 | `vertical` (default), `horizontal`, or `grid` for rows that wrap.                                                                                    |
+| `group?(key)`             | The keys that move with `key`, like the selection; `key` alone by default.                                                                           |
+| `isDisabled?(key)`        | An item that can't be picked up. It still moves aside for others.                                                                                    |
+| `grabKeys?()`             | The keys that pick an item up and drop it: `['Enter', ' ']` by default. Pass `['Enter']` where Space selects.                                        |
+| `allowsAltArrows?()`      | Alt with an arrow, Home or End moves the focused item at once; `false`.                                                                              |
+| `label?(key)`             | The name screen readers hear for an item; its text by default.                                                                                       |
+| `message?(message)`       | What screen readers hear for each step, in your language; `reorderMessage`, in English, by default. `''` says nothing.                               |
+| `autoScroll?`             | How a drag scrolls near a scroller's edge: [`createAutoScroll`](#createautoscroll)'s `edge`, `speed` and `inset`. `false` turns it off.              |
+| `hasPreview?()`           | Whether a pointer drags a copy of the item above the page ([`bindDragPreview`](#binddragpreview)) while the item shows where it would drop; `false`. |
 
 It returns:
 
@@ -581,6 +582,11 @@ It returns:
 - **Scrolling.** Held near a scroller's edge, a drag scrolls it, the
   faster the closer, and the item moves on to the rows that come into
   view, staying under the pointer.
+- **A preview.** With `hasPreview`, a copy of the item follows the pointer
+  above the page, with `data-drag-preview`, while the item itself stays in
+  the list where it would drop: a list that scrolls neither clips it nor
+  grows under it. A group's copy gets `data-drag-count` and
+  `--drag-count`, to show how many move.
 - **Groups.** With `group`, the items moving with the picked-up item gather
   into one block where it is, and move together.
 - **Focus.** A framework that moves a node to reorder it drops its focus to
@@ -617,8 +623,8 @@ setup(ctx) {
 // return { attrs: { ...roving.attrs, ...attrs, role: 'option' }, on };
 ```
 
-Not built yet: a floating preview, moving items between lists, and
-virtualized lists: a drag measures the items that are rendered. Keep a menu item or a
+Not built yet: moving items between lists, and virtualized lists: a drag
+measures the items that are rendered. Keep a menu item or a
 button that calls `move()` too, for users who can't drag or don't know the
 keys.
 
@@ -903,6 +909,43 @@ const scroll = createAutoScroll({
 });
 // On each pointer move: scroll.update(event.clientX, event.clientY).
 // As the drag ends: scroll.stop().
+```
+
+### bindDragPreview
+
+```ts
+bindDragPreview(element, from: { x, y }): DragPreview
+```
+
+A copy of a dragged element that follows the pointer above everything
+else, for a drag of your own. `createReorder` uses it with `hasPreview`.
+The element stays in the page, where it would land, so your framework
+keeps rendering it. After UI SDK's `bindDragPreview`.
+
+It returns `element` (the copy, for styles a drag sets as it goes),
+`move(x, y)` with the pointer's viewport position, which moves the copy as
+far as the pointer went from `from`, and `remove()`.
+
+- **The copy** sits in the top layer where the browser has the Popover
+  API, else fixed at the highest `z-index`. It starts at the element's
+  place and size, and keeps the styles it would lose away from its
+  ancestors: font, color, padding, border and background. Style it with
+  `[data-drag-preview]`, such as a shadow.
+- **Nothing reacts to it.** It is hidden from screen readers and from hit
+  testing, has no ids, and leaves radio groups and named `<details>`.
+  UniAria elements inside it, like a `<uni-checkbox>` in a row, become
+  plain elements with the same attributes and children, so no copy joins
+  a group or a form.
+- **Shadow roots.** A copy of an element in a shadow root goes into that
+  root, so its styles still apply.
+
+```ts
+const preview = bindDragPreview(element, {
+  x: event.clientX,
+  y: event.clientY,
+});
+// On each pointer move: preview.move(event.clientX, event.clientY).
+// As the drag ends: preview.remove().
 ```
 
 ### createHover
