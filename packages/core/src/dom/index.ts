@@ -127,6 +127,14 @@ export type {
   AutoScrollSettings,
 } from './auto-scroll';
 export { bindDragPreview } from './drag-preview';
+export { createArea } from './area';
+export type {
+  Area,
+  AreaAxis,
+  AreaAxisName,
+  AreaOptions,
+  AreaValue,
+} from './area';
 export type { DragPreview } from './drag-preview';
 export { createReorder, reorderMessage } from './reorder';
 export { createTransfer, transferMessage } from './transfer';
