@@ -249,14 +249,16 @@ export function createDrag(
         ? event.pointerType
         : 'mouse';
     if (!pointerTypes().includes(pointerType)) return;
-    if (options.shouldStart?.(event) === false) return;
     if (running) {
       // The press that started it, bubbling to a part around.
       if (running.down === event) return;
-      // A press of the same kind means the drag missed its release.
+      // A press of the same kind means the drag missed its release. It
+      // ends before `shouldStart` hears the new press, so a definition
+      // that keeps a gesture per press never ends the new one with it.
       if (running.down.pointerType !== event.pointerType) return;
       end(running, running.last, true);
     }
+    if (options.shouldStart?.(event) === false) return;
     // No text selection and no native drag, as in React Aria; focus moves
     // as a press's would.
     event.preventDefault();

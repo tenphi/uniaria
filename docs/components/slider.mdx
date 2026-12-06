@@ -215,7 +215,10 @@ thumb is what you see and press.
 change is done, `valueCommit` reports the value: when a drag ends, when a key
 is released (a held key commits once), when a track press is released, when a
 phone's screen reader adjusts it, and after an agent's action. A form reset
-reports no commit. Listen to `valueCommit` to save or fetch.
+reports no commit. Listen to `valueCommit` to save or fetch. A change that
+ends at once (a screen reader, an action) commits only a value that
+took: controlled, once you pass back the value it asked for. A change you
+cancel, or answer with another value, commits nothing.
 
 Escape during a drag puts the value back where the drag started, and reports
 it with the reason `drag`.

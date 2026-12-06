@@ -127,6 +127,32 @@ describe('<uni-splitter>', () => {
     expect(host.layout).toEqual({ files: 0, editor: 100 });
   });
 
+  it('keeps a pixel default’s share when the space changes before anyone moved it, and reports it', async () => {
+    const host = render(`
+      <uni-splitter>
+        <div data-uni="splitter" style="width: 402px; height: 100px">
+          <nav data-element="Panel" data-key="files" data-default-size="100px">Files</nav>
+          <div data-element="Handle" data-key="files" aria-label="Files"
+            style="flex: none; width: 2px"></div>
+          <main data-element="Panel" data-key="editor">Editor</main>
+        </div>
+      </uni-splitter>`);
+    const reasons: string[] = [];
+    host.addEventListener('layoutchange', (event) =>
+      reasons.push((event as UniChangeEvent).reason),
+    );
+    expect(host.instance.getState().layout).toEqual({ files: 25, editor: 75 });
+    host.querySelector<HTMLElement>('[data-uni="splitter"]')!.style.width =
+      '802px';
+    // The resize observer reports on the next frame.
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    );
+    // Only a panel with data-keep-size keeps its pixels.
+    expect(host.instance.getState().layout).toEqual({ files: 25, editor: 75 });
+    expect(reasons).toEqual(['resize']);
+  });
+
   it('leaves the panels of a splitter inside a panel to that one', () => {
     const outer = render(`
       <uni-splitter id="outer">

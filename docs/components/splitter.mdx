@@ -213,6 +213,10 @@ const split = useSplitter({ panels, layout, onLayoutChange: setLayout });
 `layoutchange` reports every move: each step of a drag, each key, a
 collapse, and the space changing under panels with sizes in pixels.
 `layoutcommit` reports once the change is done, so save the layout there.
+A change that ends at once (a double-click, Enter, a collapse, an action)
+commits only a layout that took: controlled, once you pass back the layout
+it asked for. A change you cancel, or answer with another layout, commits
+nothing.
 
 Sizes in `px` and `rem` are measured once the root has an element, so a
 layout with them is known only in the browser. Until then, and on the
@@ -479,9 +483,9 @@ on to the next panel on that side, so one handle can push several panels.
   panel before.
 - **Agents.** The [agent bridge](../guide/agents.md) lists a splitter as
   `resizable`, with its `layout` and its `collapsed` panels as state, and the
-  actions `setLayout` (a layout by key, kept inside the bounds: the step
-  fails when the result isn't the layout asked for), `collapse` and
-  `expand`.
+  actions `setLayout` (every panel's size by key; the step fails, changing
+  nothing, when a panel is missing or the bounds would change the layout),
+  `collapse` and `expand`.
 
 ## Compared with other libraries
 

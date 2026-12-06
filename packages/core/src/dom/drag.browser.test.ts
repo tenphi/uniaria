@@ -211,6 +211,22 @@ describe('createDrag', () => {
     pointer('pointerup', { ...center, pointerId: 10 });
   });
 
+  it('ends the missed drag before shouldStart hears the new press', () => {
+    const order: string[] = [];
+    const { element, center } = mount({
+      shouldStart: (event) => {
+        order.push(`shouldStart ${event.pointerId}`);
+        return true;
+      },
+      onDragEnd: () => order.push('end'),
+    });
+    pointer('pointerdown', center, element);
+    pointer('pointermove', { x: center.x + 10, y: center.y });
+    pointer('pointerdown', { ...center, pointerId: 10 }, element);
+    expect(order).toEqual(['shouldStart 9', 'end', 'shouldStart 10']);
+    pointer('pointerup', { ...center, pointerId: 10 });
+  });
+
   it('cancels on Escape only when asked, and prevents its default', () => {
     const { element, log, center } = mount();
     pointer('pointerdown', center, element);

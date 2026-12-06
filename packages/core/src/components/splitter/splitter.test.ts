@@ -222,16 +222,72 @@ describe('collapse and expand', () => {
     expect(instance.getState().layout).toEqual({ files: 20, editor: 80 });
   });
 
-  it('a controlled layout only requests, and still commits', () => {
+  it('a controlled layout only requests, and commits once it comes back', () => {
     const { log, props } = recorder();
     const instance = install({
       panels: COLLAPSIBLE,
       layout: { files: 50, editor: 50 },
       ...props,
     });
+    instance.start();
     expect(instance.actions.collapse('files')).toBe(false);
     expect(instance.getState().layout).toEqual({ files: 50, editor: 50 });
+    expect(log).toEqual(['change action 0/100']);
+    instance.setProps({
+      panels: COLLAPSIBLE,
+      layout: { files: 0, editor: 100 },
+      ...props,
+    } as never);
+    instance.sync();
     expect(log).toEqual(['change action 0/100', 'commit action 0/100']);
+  });
+
+  it('a controlled layout the consumer refuses, or answers with another, commits nothing', () => {
+    const { log, props } = recorder();
+    const instance = install({
+      panels: COLLAPSIBLE,
+      layout: { files: 50, editor: 50 },
+      ...props,
+    });
+    instance.start();
+    instance.actions.collapse('files');
+    instance.setProps({
+      panels: COLLAPSIBLE,
+      layout: { files: 40, editor: 60 },
+      ...props,
+    } as never);
+    instance.sync();
+    expect(log).toEqual(['change action 0/100']);
+  });
+
+  it('a cancelled change commits nothing: an action, a key', () => {
+    const log: string[] = [];
+    const instance = install({
+      panels: COLLAPSIBLE,
+      defaultLayout: { files: 40, editor: 60 },
+      onLayoutChange: (_: SplitterLayout, details: ChangeDetails) =>
+        details.cancel(),
+      onLayoutCommit: (layout: SplitterLayout) =>
+        log.push(Object.values(layout).join('/')),
+    });
+    instance.start();
+    expect(instance.actions.collapse('files')).toBe(false);
+    expect(instance.getState().layout).toEqual({ files: 40, editor: 60 });
+    const key = (type: string) =>
+      instance.batch(() =>
+        instance.connectItem('handle', 'files').on?.[type]?.({
+          key: 'ArrowRight',
+          repeat: false,
+          shiftKey: false,
+          isComposing: false,
+          defaultPrevented: false,
+          preventDefault: () => undefined,
+        } as never),
+      );
+    key('keydown');
+    key('keyup');
+    expect(instance.getState().layout).toEqual({ files: 40, editor: 60 });
+    expect(log).toEqual([]);
   });
 
   it('refuses panels that can’t collapse, unknown keys, and a layout not known yet', () => {
@@ -286,14 +342,17 @@ describe('the agent bridge', () => {
     expect(log).toEqual(['change action 30/70', 'commit action 30/70']);
   });
 
-  it('setLayout says when the layout didn’t take as given', () => {
+  it('setLayout refuses, changing nothing, a layout fitting would change', () => {
+    const { log, props } = recorder();
     const instance = install({
       panels: [{ key: 'files', maxSize: 60 }, { key: 'editor' }],
+      ...props,
     });
     expect(() => run(instance, 'setLayout', { files: 80, editor: 20 })).toThrow(
-      'setLayout took {"files":60,"editor":40}',
+      'it fits to {"files":60,"editor":40}',
     );
-    expect(instance.getState().layout).toEqual({ files: 60, editor: 40 });
+    expect(instance.getState().layout).toEqual({ files: 50, editor: 50 });
+    expect(log).toEqual([]);
     expect(() => run(instance, 'setLayout', { files: 50, tree: 50 })).toThrow(
       'no panel "tree"',
     );
@@ -301,5 +360,18 @@ describe('the agent bridge', () => {
     expect(() => run(instance, 'setLayout', { files: '50' })).toThrow(
       'as numbers',
     );
+  });
+
+  it('setLayout refuses, changing nothing, a layout that leaves out a panel', () => {
+    const { log, props } = recorder();
+    const instance = install({
+      defaultLayout: { files: 40, editor: 60 },
+      ...props,
+    });
+    expect(() => run(instance, 'setLayout', { files: 30 })).toThrow(
+      'editor is missing',
+    );
+    expect(instance.getState().layout).toEqual({ files: 40, editor: 60 });
+    expect(log).toEqual([]);
   });
 });
