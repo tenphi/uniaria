@@ -23,6 +23,7 @@
  * `min + n × step`, as React Aria's and UI SDK's.
  */
 
+import { decimalsOf } from '../../dom/decimals';
 import {
   addDecimal,
   clamp,
@@ -273,17 +274,6 @@ export function keyTarget(
     default:
       return null;
   }
-}
-
-/** How many decimals a number shows: `1e-7` has 7. */
-export function decimalsOf(value: number): number {
-  const text = String(value).toLowerCase();
-  const exponent = text.indexOf('e-');
-  if (exponent >= 0) {
-    const mantissa = text.slice(0, exponent).split('.')[1]?.length ?? 0;
-    return mantissa + Number(text.slice(exponent + 2));
-  }
-  return text.split('.')[1]?.length ?? 0;
 }
 
 /**

@@ -33,13 +33,16 @@
  *   swipe up or down sets one through its `input` event.
  * - **Commits.** `onCommit` reports the value once a press or drag ends,
  *   once held keys are let go, and after each swipe, as Slider's
- *   `valueCommit` does, and only when it changed.
+ *   `valueCommit` does, and only when it changed. A swipe on a controlled
+ *   value commits once the value arrives as asked (`./pending-commit.ts`).
  */
 
 import type { ChangeOptions } from '../runtime';
 import { changeOf } from './change';
+import { decimalsOf } from './decimals';
 import { createDrag } from './drag';
 import { isRtl } from './locale';
+import { createPendingCommit } from './pending-commit';
 import { isAndroid, isIOS } from './platform';
 import type { DomPartProps, InteractionContext } from './types';
 import { mergeHandlers, partEffect, partElement } from './types';
@@ -141,11 +144,14 @@ const axisOf = (axis: AreaAxis | undefined, name: string): Axis => {
   return { min, max, step, label: axis?.label ?? name };
 };
 
-/** Rounds away float error, to the decimals `step` has. */
+/**
+ * Rounds away float error, to one decimal past those `step` has, `1e-7`'s
+ * seven included. A step too fine to scale by keeps the value as it is.
+ */
 const precise = (value: number, step: number) => {
-  const decimals = (String(step).split('.')[1] ?? '').length;
-  const pow = 10 ** Math.min(decimals + 1, 15);
-  return Math.round(value * pow) / pow;
+  const pow = 10 ** (decimalsOf(step) + 1);
+  const rounded = Math.round(value * pow) / pow;
+  return Number.isFinite(rounded) ? rounded : value;
 };
 
 /** The step nearest `value` from the axis's minimum, within its range. */
@@ -199,6 +205,13 @@ export function createArea(
     const now = options.value();
     if (!isSame(start, now)) options.onCommit?.(now, details);
   };
+  // A swipe's commit waits for a controlled value to arrive. Read as text,
+  // so a `value()` that builds a new object each time reads as the same.
+  const keyOf = (value: AreaValue) => `${value.x} ${value.y}`;
+  const pending = createPendingCommit(ctx, {
+    read: () => keyOf(options.value()),
+    isSame: (a, b) => a === b,
+  });
 
   /** What a screen reader hears for one axis. */
   const textOf = (value: AreaValue, axis: AreaAxisName) => {
@@ -270,6 +283,7 @@ export function createArea(
 
   const begin = (event: PointerEvent): boolean => {
     if (isDisabled()) return false;
+    pending.clear();
     // A press that missed its release, which no drag ends, ends here.
     if (gesture) finish(false);
     endKeys();
@@ -377,6 +391,7 @@ export function createArea(
     // The native range would step too.
     event.preventDefault();
     if (gesture) return;
+    pending.clear();
     keys ??= { start: current };
     isDragging.set(true);
     hasKeyChange.set(true);
@@ -393,8 +408,16 @@ export function createArea(
     const current = options.value();
     if (!isDisabled() && Number.isFinite(raw)) {
       const details = changeOf('input', event, element);
-      if (change({ ...current, [axis]: raw }, details)) {
-        commit(current, details);
+      const asked = snap({ ...current, [axis]: raw });
+      pending.clear();
+      if (!isSame(asked, current)) {
+        change(asked, details);
+        // Uncontrolled, the value took inside the request; controlled, it
+        // arrives with the consumer's next render, and a refusal never does.
+        const hasChanged = !isSame(options.value(), current);
+        pending.after(keyOf(asked), hasChanged, !hasChanged, () =>
+          options.onCommit?.(options.value(), details),
+        );
       }
     }
     // What didn't take goes back on the element.

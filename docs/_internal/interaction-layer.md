@@ -320,7 +320,8 @@ real case is Cube Cloud's dashboard board, outside the package: its
 `BoardDragActiveProvider` publishes a flag that flips only as a board drag
 starts and ends, so `Tabs` doesn't render on every move, which a selector
 on `draft() !== null` gives here. Where it differs from UI SDK: the draft stays inside `bounds()` for
-the whole group, so nothing jumps back on the drop; a call from code lands
+the whole group, so nothing jumps back on the drop, and so does a nudge, so
+a group at a bound keeps its gaps; a call from code lands
 where it asks rather than on whole units; the items, or a `handle`, get
 `touch-action: none`; a press in a text field, or one a control inside the
 item prevented, is left to it, as in `createReorder`; and the offset is
@@ -336,7 +337,8 @@ handle move its edges (Shift a large step), an edge handle along its own
 axis only, and on an edge Home and End reach the smallest and largest
 size and the Page keys take a large step (reason `step`); `snap()`,
 `scale()`, Escape and `draw()`, which pulls a new box out of a press on
-empty space, are UI SDK's. Handles are sliders, as in UI SDK's image
+empty space and leaves one a box or a handle took (UI SDK's `accepts()`),
+are UI SDK's. Handles are sliders, as in UI SDK's image
 cropper, so a screen reader in browse mode passes the arrows on: the value
 is the width (the height for `n` and `s`) with the size as its text,
 following the committed box rather than the draft, so a drag is heard
@@ -350,10 +352,13 @@ rounding the whole box, which could leave them; Alt with an arrow moves
 the box, as on `createMove`'s items, rather than plain arrows; handles
 carry no cursor (`resizeCursors` lists them for the consumer's CSS);
 `isDisabled()` stops the user only, so `resizeTo()` and `resizeBy()` still
-work, as `moveTo()` does; and `resizeTo()` lands inside the limits rather
-than as given. React Aria has no box resizing (its `useMove` is
-`createDrag`); Cube UI Kit resizes one edge at a time (`ResizablePanel`,
-`ColumnResizer`, with a focusable `separator`), which Splitter covers.
+work, as `moveTo()` does; `resizeTo()` lands inside the limits rather
+than as given, `aspect()` included (the size that changed more leads, as
+on a corner); and a drag ends the press `itemProps()` was given with its
+`dragstart`, as in `createReorder`. React Aria has no box resizing (its
+`useMove` is `createDrag`); Cube UI Kit resizes one edge at a time
+(`ResizablePanel`, `ColumnResizer`, with a focusable `separator`), which
+Splitter covers.
 
 Spans on tracks (issue #123) are UI SDK's `createSpans` on `createDrag`
 and the span math in `collections/spans.ts` (`spanValueOnGrid`,
@@ -476,10 +481,12 @@ through its actions, the arrow toward the content and Escape close it; a
 closed side is `inert`; rows get `touch-action: pan-y`. Where it differs
 from UI SDK: Escape and a cancelled pointer put the row back as it was
 rather than settle it; `onOpenChange` reports each change with its
-details; the two sides are two item parts; and the open offset is measured
-as the row opens, so `connectItem()` reads no layout. createDrag prevents
-the press's default, so a press on a button in the content doesn't focus
-it (a press on the open actions isn't a swipe, and keeps its default).
+details; the two sides are two item parts; the open offset is measured as
+the row opens, so `connectItem()` reads no layout; and a swipe ends the
+press `rowProps()` was given with its `dragstart`, as in `createReorder`.
+createDrag prevents the press's default, so a press on a button in the
+content doesn't focus it (a press on the open actions isn't a swipe, and
+keeps its default).
 React Aria and Cube UI Kit have no swipe actions.
 
 A two-dimensional value (issue #123) is UI SDK's `createArea` on
@@ -496,7 +503,8 @@ focus to the y input, each input saying its axis first and then the other,
 and both reachable on iOS and Android, where a swipe sets one. Where it
 differs from React Aria: Home and End go to x's ends, as UI SDK's and a
 native range's do, not a page step; Shift steps ten steps rather than a
-page; and a swipe's `input` commits at once, as in Slider. Where it differs
+page; and a swipe's `input` commits at once, as in Slider, a controlled
+value once it arrives as asked (`dom/pending-commit.ts`). Where it differs
 from UI SDK as well: `onCommit` reports only a change, once held keys are
 let go (Slider's rule); the position is `--area-x` and `--area-y` in
 percentages, from the inline start and the top, rather than an inline

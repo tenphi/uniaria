@@ -125,7 +125,8 @@ export interface SwipeActions {
   offset(key: string): number;
   /**
    * A row's props: its pointer, key and click handlers. Pass the row's
-   * other handlers in, so a key or a tap the row takes doesn't reach them.
+   * other handlers in, so a key or a tap the row takes doesn't reach them,
+   * and a swipe ends their press with their `dragstart`.
    */
   rowProps(key: string, handlers?: DomHandlers): DomPartProps;
   /**
@@ -290,6 +291,8 @@ export function createSwipeActions(
   };
 
   let rowWidth = 1;
+  /** Each row's other handlers, for the `dragstart` that ends a press. */
+  const innerHandlers = new Map<string, DomHandlers>();
 
   const drag = createDrag(ctx, {
     element: () => (pressed ? row(pressed.key) : null),
@@ -320,6 +323,11 @@ export function createSwipeActions(
         return false;
       }
       tapped = null;
+      // A press on the row ends without pressing, as when the browser's
+      // own drag takes over.
+      innerHandlers
+        .get(pressed.key)
+        ?.dragstart?.(detail.event as unknown as DragEvent);
       rowWidth = row(pressed.key)?.getBoundingClientRect().width || 1;
       tracker.reset();
       tracker.add(detail.event.timeStamp, detail.x);
@@ -492,6 +500,7 @@ export function createSwipeActions(
     draft: () => draft.get(),
     offset,
     rowProps(key, handlers = {}) {
+      innerHandlers.set(key, handlers);
       const { keydown, click, ...rest } = handlers;
       return {
         attrs: {},

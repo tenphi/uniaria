@@ -47,9 +47,9 @@ import {
   warn,
 } from '../../dom';
 import type { DomHandlers, DomPartProps, DragDetail } from '../../dom';
+import { createPendingCommit } from '../../dom/pending-commit';
 import type { AgentItem, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
-import { createPendingCommit } from '../pending-commit';
 import { createInlineStyles } from './inline-styles';
 import {
   boundsOf,

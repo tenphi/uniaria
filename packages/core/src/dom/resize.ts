@@ -220,7 +220,8 @@ export interface Resize {
   /**
    * A box's props: `--resize-x`, `--resize-y`, `--resize-width` and
    * `--resize-height`, `data-dragging` with the handle a pointer drags,
-   * and its handlers. Pass the box's other handlers in.
+   * and its handlers. Pass the box's other handlers in: a drag ends their
+   * press with their `dragstart`.
    */
   itemProps(key: string, handlers?: DomHandlers): DomPartProps;
   /**
@@ -228,7 +229,11 @@ export interface Resize {
    * for an edge or a corner the slider's role and values.
    */
   handleProps(key: string, handle: ResizeHandle): DomPartProps;
-  /** Sets a box at once, inside the limits; the reason is `action` by default. Returns whether it took. */
+  /**
+   * Sets a box at once, inside the limits; the reason is `action` by
+   * default. With `aspect()`, the size that changed more leads and the
+   * other follows the ratio. Returns whether it took.
+   */
   resizeTo(key: string, box: ResizeBox, change?: ChangeOptions): boolean;
   /** Moves a handle's edges by an offset, inside the limits, as a key does but off the grid. */
   resizeBy(
@@ -243,7 +248,9 @@ export interface Resize {
    * pointer moves 3 px: the drag pulls a corner out from `at`, the press
    * in box units, Shift keeps it square, and the drop asks for it with the
    * reason `drag`. Call it from the surface's `pointerdown`, with the
-   * surface's element. Until the drop, the box is only the draft.
+   * surface's element: a press a box or a handle took, bubbling on, or one
+   * that was prevented, is left alone. Until the drop, the box is only the
+   * draft.
    */
   draw(
     event: PointerEvent,
@@ -432,6 +439,10 @@ export function createResize(
   /** The last events a handle took, so the box around it leaves them. */
   let handlePointer: Event | null = null;
   let handleKey: Event | null = null;
+  /** The last press the drag took, so `draw()` leaves it as it bubbles on. */
+  let taken: Event | null = null;
+  /** Each box's other handlers, for the `dragstart` that ends a press. */
+  const boxHandlers = new Map<string, DomHandlers>();
 
   const element = (key: string) =>
     (ctx.itemElement(options.item, key) as HTMLElement | null) ?? null;
@@ -614,12 +625,16 @@ export function createResize(
     shouldCancelOnEscape: () => true,
     // A press a control inside the box handled, or one in a text field,
     // where it places the caret, stays theirs.
-    shouldStart: (event) =>
-      pressed !== null &&
-      draft.get() === null &&
-      !isDisabled(pressed.key) &&
-      !event.defaultPrevented &&
-      !isTextEntry(event.composedPath?.()[0] ?? event.target),
+    shouldStart: (event) => {
+      const isTaken =
+        pressed !== null &&
+        draft.get() === null &&
+        !isDisabled(pressed.key) &&
+        !event.defaultPrevented &&
+        !isTextEntry(event.composedPath?.()[0] ?? event.target);
+      if (isTaken) taken = event;
+      return isTaken;
+    },
     onDragStart: (detail) => {
       if (!pressed) return false;
       const { key, handle, at } = pressed;
@@ -627,6 +642,11 @@ export function createResize(
         ? { x: at.x, y: at.y, width: 0, height: 0 }
         : options.boxes()[key];
       if (!from) return false;
+      // A press on the box, or on a handle inside it, ends without
+      // pressing, as when the browser's own drag takes over.
+      if (!at) {
+        boxHandlers.get(key)?.dragstart?.(detail.event as unknown as DragEvent);
+      }
       setDraft({ key, handle, box: from });
       const settings = options.autoScroll;
       const node = pressed.element;
@@ -854,7 +874,7 @@ export function createResize(
     return current?.key === key ? current.box : (options.boxes()[key] ?? null);
   };
 
-  /** Each box's other handlers, kept per key. */
+  /** Each handle's handlers, kept per handle key. */
   const handleHandlers = new Map<string, DomHandlers>();
 
   return {
@@ -862,6 +882,7 @@ export function createResize(
     box: shown,
     isDragging: (key) => draft.get()?.key === key,
     itemProps(key, handlers = {}) {
+      boxHandlers.set(key, handlers);
       const current = draft.get();
       const box = shown(key);
       const { keydown, ...rest } = handlers;
@@ -960,30 +981,42 @@ export function createResize(
       return { attrs, on };
     },
     resizeTo(key, box, change = { reason: 'action' }) {
-      const { bounds, min, max } = limits(key);
+      const { bounds, min, max, aspect: ratio } = limits(key);
       const least = min ?? { width: 1, height: 1 };
       const room = (most: number | undefined, from?: number, to?: number) =>
         Math.min(
           most ?? Infinity,
           from === undefined || to === undefined ? Infinity : to - from,
         );
-      const width = clamp(
-        box.width,
-        least.width,
-        Math.max(least.width, room(max?.width, bounds?.left, bounds?.right)),
-      );
-      const height = clamp(
-        box.height,
-        least.height,
-        Math.max(least.height, room(max?.height, bounds?.top, bounds?.bottom)),
-      );
+      const roomX = room(max?.width, bounds?.left, bounds?.right);
+      const roomY = room(max?.height, bounds?.top, bounds?.bottom);
+      const current = options.boxes()[key];
+      let width: number;
+      let height: number;
+      if (ratio) {
+        // The size that changed more leads and the other follows, as a
+        // corner's edges do in a drag (`resizeBox`); then both fit.
+        const doesWidthLead =
+          current?.width && current.height
+            ? Math.abs(box.width / current.width - 1) >=
+              Math.abs(box.height / current.height - 1)
+            : box.width >= box.height * ratio;
+        width = clamp(
+          doesWidthLead ? box.width : box.height * ratio,
+          Math.max(least.width, least.height * ratio),
+          Math.min(roomX, roomY * ratio),
+        );
+        height = width / ratio;
+      } else {
+        width = clamp(box.width, least.width, Math.max(least.width, roomX));
+        height = clamp(box.height, least.height, Math.max(least.height, roomY));
+      }
       const x = bounds
         ? clamp(box.x, bounds.left, Math.max(bounds.left, bounds.right - width))
         : box.x;
       const y = bounds
         ? clamp(box.y, bounds.top, Math.max(bounds.top, bounds.bottom - height))
         : box.y;
-      const current = options.boxes()[key];
       // A box that only changes place is announced as moved.
       const handle =
         current?.width === width && current.height === height ? 'move' : 'se';
@@ -1001,6 +1034,9 @@ export function createResize(
       );
     },
     draw(event, key, at, node) {
+      // A press a box or a handle took, bubbling on to the surface, stays
+      // theirs, as does one a control prevented (UI SDK's `accepts`).
+      if (event.defaultPrevented || event === taken) return;
       press({ key, handle: 'se', element: node, at }, event);
     },
     cancel: () => drag.cancel(),

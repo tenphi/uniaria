@@ -28,9 +28,10 @@
  *   arrows stay with the roving focus. Arrows are physical, as positions
  *   are. A key pressed in a text field inside the item is left to it.
  * - **Landing.** A drop or a nudge lands on the `step()` grid and inside
- *   `bounds()`. The draft stays inside the bounds too, for the whole group,
- *   so nothing jumps back as it drops. A call from code (`moveBy`,
- *   `moveTo`) lands where it asks, inside the bounds.
+ *   `bounds()`. The draft and a nudge stay inside the bounds for the whole
+ *   group, so nothing jumps back as it drops and a group at a bound keeps
+ *   its gaps. A call from code (`moveBy`, `moveTo`) lands where it asks,
+ *   each item inside its bounds.
  * - **Snapping.** `snap()` may pull the draft onto something near and say
  *   which guides to draw; the drop still lands on the grid.
  * - **Touch.** Items, or their `handle` parts, get `touch-action: none`
@@ -460,13 +461,11 @@ export function createMove(ctx: MoveContext, options: MoveOptions): Move {
     }
     event.preventDefault();
     const by = event.shiftKey ? (options.largeStep?.() ?? step() * 10) : step();
-    commit(
-      group(key),
-      direction[0] * by,
-      direction[1] * by,
-      changeOf('step', event),
-      step(),
-    );
+    const keys = group(key);
+    // The whole group stops at a bound, as a drag's draft does, rather
+    // than each item alone, which would close the gaps between them.
+    const { dx, dy } = bounded(keys, direction[0] * by, direction[1] * by);
+    commit(keys, dx, dy, changeOf('step', event), step());
   };
 
   /** Each item's other handlers, for the `dragstart` that ends a press. */

@@ -878,9 +878,10 @@ It returns:
   draft offset grows by how far the content went, so the items stay under
   the pointer.
 - **Landing.** A drop or a nudge lands on the `step()` grid, inside
-  `bounds()`. The draft stays inside the bounds too, for the whole group, so
-  nothing jumps as it drops. `moveBy()` and `moveTo()` land where they ask,
-  inside the bounds.
+  `bounds()`. The draft and a nudge stay inside the bounds for the whole
+  group, so nothing jumps as it drops and a group at a bound keeps its
+  gaps. `moveBy()` and `moveTo()` land where they ask, each item inside its
+  bounds.
 - **Keyboard.** Alt with an arrow nudges the focused item's group a step,
   with Shift a large step; the plain arrows stay with your roving focus.
   Arrows are physical, as positions are. Alt with Left is also Back in
@@ -972,7 +973,8 @@ window might have all eight, a dashboard widget only `se`.
 - **Pointer.** A press on a handle that moves 3 pixels drags its edges, and
   one on the box moves it. Shift on a corner keeps the ratio. A press in a
   text field, or one a control inside the box took, is left to it. Escape
-  puts the box back.
+  puts the box back. A drag ends a press you passed to `itemProps()`
+  without pressing, as the browser's own drag does.
 - **Keyboard.** Arrows on a focused handle move its edges a step, with
   Shift a large step; an edge handle answers along its own axis. On an edge
   handle, Home and End take the box to its smallest and largest size, and
@@ -982,7 +984,9 @@ window might have all eight, a dashboard widget only `se`.
   as positions are.
 - **Landing.** A drop or a key puts the edges it moved on the `step()` grid,
   then inside `min()`, `max()`, `bounds()` and `aspect()`. `resizeTo()` and
-  `resizeBy()` land where they ask, inside the limits.
+  `resizeBy()` land where they ask, inside the limits. With `aspect()`,
+  `resizeTo()` keeps the size that changed more and makes the other fit
+  the ratio, as a corner drag does.
 - **Screen readers.** Edge and corner handles are sliders, so a screen
   reader passes the arrows on: the value is the width (the height for `n`
   and `s`), its text the size. Render each as an empty element with an
@@ -995,7 +999,8 @@ window might have all eight, a dashboard widget only `se`.
   suits each handle, for your styles.
 - **Drawing.** `draw()` pulls a corner out of the press once the pointer
   moves 3 pixels, Shift keeps it square, and the drop asks for the new box
-  with the reason `drag`. Until then it's only the draft: render it from
+  with the reason `drag`. It leaves a press a box or a handle took, or one
+  that was prevented, so the surface can call it for every press. Until then it's only the draft: render it from
   `draft()`. Drawing needs a pointer, so offer another way to add a box,
   like a button that calls `resizeTo()` with a new key.
 - **The change** comes once per drop, with the reason `drag`, or per key,
@@ -1401,7 +1406,8 @@ It returns:
   other ("Saturation 40%, Brightness 70%"). Up and Down move focus to the
   y input, so its value is the one read, and after a key both inputs show,
   each saying only its own axis. On iOS and Android both stay reachable,
-  and a swipe up or down on one sets it (`input`).
+  and a swipe up or down on one sets it (`input`) and commits it at once,
+  or for a controlled value once you pass the new value back.
 - **Labels** are yours: put `aria-label` or `aria-labelledby` on the area
   and on each input.
 
@@ -1473,7 +1479,8 @@ It returns:
   swipes the row; one that moves up or down first stays a scroll. Rows get
   `touch-action: pan-y` inline unless they have an inline value, so a
   finger swipes across while the list scrolls. The click after a swipe is
-  prevented.
+  prevented, and a swipe ends a press you passed to `rowProps()` without
+  pressing, as the browser's own drag does.
 - **Settling.** A release past half the actions' width leaves them open; a
   quick flick opens or closes them whichever way it went. Past its actions
   a row resists, or with `onFullSwipe` moves on toward a full swipe, and
