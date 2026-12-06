@@ -66,13 +66,13 @@ combobox.addEventListener('inputchange', (event) =>
 `subscribe(listener)` calls `listener` after each change and returns an
 unsubscribe.
 
-| Field     | Type                             | What it holds                                                                        |
-| --------- | -------------------------------- | ------------------------------------------------------------------------------------ |
-| `query`   | `string`                         | The text the items are for, or are loading for.                                      |
-| `items`   | `readonly Item[]`                | The loaded items. The previous ones stay while the next load runs.                   |
-| `status`  | `'idle' \| 'loading' \| 'error'` | Loading from the first `setQuery()`, so nothing says "no match" while typing pauses. |
-| `error`   | `unknown`                        | Why the last load failed.                                                            |
-| `hasMore` | `boolean`                        | Whether `loadMore()` has another page.                                               |
+| Field     | Type                             | What it holds                                                                                                        |
+| --------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `query`   | `string`                         | The text the items are for, or are loading for.                                                                      |
+| `items`   | `readonly Item[]`                | The loaded items. The previous ones stay while the next load runs.                                                   |
+| `status`  | `'idle' \| 'loading' \| 'error'` | Loading from the first `setQuery()`, so nothing says "no match" while typing pauses.                                 |
+| `error`   | `unknown`                        | Why the last load failed.                                                                                            |
+| `hasMore` | `boolean`                        | Whether `loadMore()` has another page for the current text. False once the text changes, until its first page loads. |
 
 ### Methods
 
@@ -83,7 +83,9 @@ unsubscribe.
   had `hasMore` and nothing is loading. A page that failed is asked for
   again. Call it when the list scrolls near its end.
 - **`reload()`** loads the current text again, at once.
-- **`cancel()`** stops a waiting or running load.
+- **`cancel()`** stops a waiting or running load. The last items stay, and
+  if the text changed, `loadMore()` does nothing until `reload()` loads its
+  first page, so one list never mixes two texts' pages.
 
 ## useAsyncOptions
 
