@@ -10,11 +10,15 @@ type Part = 'input' | 'endInput' | 'output' | 'root' | 'thumb' | 'endThumb';
 function start(props: Record<string, unknown> = {}) {
   const changes: { value: unknown; reason: string; source?: string }[] = [];
   const commits: unknown[] = [];
+  const commitReasons: string[] = [];
   const instance = createInstance(slider, {
     props: {
       onValueChange: (value: unknown, change: ChangeDetails) =>
         changes.push({ value, reason: change.reason, source: change.source }),
-      onValueCommit: (value: unknown) => commits.push(value),
+      onValueCommit: (value: unknown, change: ChangeDetails) => {
+        commits.push(value);
+        commitReasons.push(change.reason);
+      },
       ...props,
     } as never,
   });
@@ -24,7 +28,7 @@ function start(props: Record<string, unknown> = {}) {
   /** Calls a part's handler as the binder does, in a batch. */
   const fire = (name: Part, type: string, event: object) =>
     instance.batch(() => part(name).on?.[type]?.(event as never));
-  return { instance, changes, commits, part, fire };
+  return { instance, changes, commits, commitReasons, part, fire };
 }
 
 interface PartLike {
@@ -72,7 +76,9 @@ describe('the value', () => {
 
 describe('the keys', () => {
   it('step with the reason step, and commit once the key comes up', () => {
-    const { fire, changes, commits, instance } = start({ defaultValue: 50 });
+    const { fire, changes, commits, commitReasons, instance } = start({
+      defaultValue: 50,
+    });
     const press = key('ArrowRight');
     fire('input', 'keydown', press);
     expect(press.defaultPrevented).toBe(true);
@@ -81,6 +87,8 @@ describe('the keys', () => {
     expect(instance.getState().isDragging).toBe(true);
     fire('input', 'keyup', {});
     expect(commits).toEqual([51]);
+    // The commit carries its change's details, as the change does.
+    expect(commitReasons).toEqual(['step']);
     expect(instance.getState().isDragging).toBe(false);
   });
 
@@ -143,12 +151,16 @@ describe('the keys', () => {
 
 describe('the agent', () => {
   it('sets the value with the reason action, and commits it', () => {
-    const { instance, changes, commits } = start({ defaultValue: 50, step: 5 });
+    const { instance, changes, commits, commitReasons } = start({
+      defaultValue: 50,
+      step: 5,
+    });
     const isSet = instance.batch(() => instance.api.setFromAgent(72));
     expect(isSet).toBe(true);
     // The bridge adds the source `agent` around the action.
     expect(changes).toMatchObject([{ value: 70, reason: 'action' }]);
     expect(commits).toEqual([70]);
+    expect(commitReasons).toEqual(['action']);
   });
 
   it("refuses a number for a range's pair", () => {

@@ -56,14 +56,17 @@ function render(attributes: string, options: { isRange?: boolean } = {}) {
 function record(host: Element) {
   const changes: { value: unknown; reason: string }[] = [];
   const commits: unknown[] = [];
+  const commitReasons: string[] = [];
   host.addEventListener('valuechange', (event) => {
     const change = event as UniChangeEvent;
     changes.push({ value: change.detail, reason: change.reason });
   });
-  host.addEventListener('valuecommit', (event) =>
-    commits.push((event as CustomEvent).detail),
-  );
-  return { changes, commits };
+  host.addEventListener('valuecommit', (event) => {
+    const commit = event as UniChangeEvent;
+    commits.push(commit.detail);
+    commitReasons.push(commit.reason);
+  });
+  return { changes, commits, commitReasons };
 }
 
 const input = (host: Element, part = 'Input') =>
@@ -72,7 +75,7 @@ const input = (host: Element, part = 'Input') =>
 describe('the reasons a change reports', () => {
   it('drag for a thumb, press for the track, step for a key', async () => {
     const { host, at } = render('default-value="50"');
-    const { changes, commits } = record(host);
+    const { changes, commits, commitReasons } = record(host);
     await pointer.down(host.querySelector('.thumb')!);
     await pointer.move(at(70));
     await pointer.up();
@@ -87,6 +90,8 @@ describe('the reasons a change reports', () => {
       { value: 31, reason: 'step' },
     ]);
     expect(commits).toEqual([70, 30, 31]);
+    // A commit carries the reason of the change that ended.
+    expect(commitReasons).toEqual(['drag', 'press', 'step']);
   });
 
   it('drag for Escape, back to where the drag started, with no commit', async () => {

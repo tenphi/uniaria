@@ -162,7 +162,7 @@ export const slider = defineBehavior({
     ...formFieldProps,
   },
   events: {
-    valueCommit: event<SliderValue>(),
+    valueCommit: event<SliderValue>({ hasDetails: true }),
   },
   setup(ctx) {
     const { props } = ctx;
@@ -269,22 +269,25 @@ export const slider = defineBehavior({
       if (sameValues(next, values())) return false;
       return props.value.set(shapeOf(next, isRange()), change);
     };
-    /** Reports `valueCommit` when the values differ from where they started. */
-    const commit = (start: readonly number[]) => {
+    /**
+     * Reports `valueCommit`, with the change's details, when the values
+     * differ from where they started.
+     */
+    const commit = (start: readonly number[], change: ChangeOptions) => {
       if (sameValues(start, values())) return;
-      ctx.emit('valueCommit', reported());
+      ctx.emit('valueCommit', reported(), change);
     };
 
     // Keys: each press moves a thumb, and commits once the key comes up or
     // focus leaves, so a held key commits once (UI SDK).
     let keys: { start: readonly number[]; thumb: number } | null = null;
-    const endKeys = () => {
+    const endKeys = (event?: Event) => {
       const held = keys;
       if (!held) return;
       keys = null;
       isDragging.set(false);
       active.set(null);
-      commit(held.start);
+      commit(held.start, changeOf('step', event));
     };
     const onKeyDown = (index: number) => (event: KeyboardEvent) => {
       if (event.defaultPrevented || isDisabled()) return;
@@ -337,7 +340,7 @@ export const slider = defineBehavior({
           moveThumb(start, index, target, range()),
           changeOf('input', event, input),
         );
-        commit(start);
+        commit(start, changeOf('input', event, input));
       }
       // What didn't take, read-only or controlled, goes back on the element.
       writeInputs();
@@ -393,7 +396,7 @@ export const slider = defineBehavior({
         setValues(current.start, changeOf('drag', event));
         return;
       }
-      commit(current.start);
+      commit(current.start, changeOf(current.reason, event));
     };
 
     /** Escape during a pointer drag puts the values back (UI SDK). */
@@ -545,8 +548,8 @@ export const slider = defineBehavior({
     const inputHandlers = INPUTS.map((_part, index): DomHandlers =>
       mergeHandlers(focus[index]?.handlers ?? {}, {
         keydown: onKeyDown(index),
-        keyup: () => endKeys(),
-        focusout: () => endKeys(),
+        keyup: (event) => endKeys(event),
+        focusout: (event) => endKeys(event),
         input: onInput(index),
       }),
     );
@@ -628,7 +631,7 @@ export const slider = defineBehavior({
       const next = valuesOf(isRange() ? asked : asked[0], range());
       const start = current;
       const isSet = setValues(next, changeOf('action'));
-      commit(start);
+      commit(start, changeOf('action'));
       return isSet || sameValues(next, current);
     };
 
