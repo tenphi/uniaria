@@ -400,9 +400,12 @@ Added on 2026-12-06 (owner, #146). NumberInput is NumberField without Field
 and without a form value: the box with the input and its two buttons, and
 everything NumberField does with numbers. It is the number box a composite
 puts under its own label: a slider's number box, two boxes for a range, a
-color channel. Cube UI Kit's Slider does the same with a bare NumberInput
-(`references/cube-ui-kit/src/components/Slider/SliderInput.tsx`:
-`isBare`, `insideForm={false}`).
+color channel. React Aria Components' Slider does the same: a NumberField
+in a thumb's slot is bound to that thumb and labelled by the slider's
+label (`references/react-spectrum/packages/react-aria-components/src/Slider.tsx`:
+`getNumberFieldProps`). Cube UI Kit has a `SliderInput` file, a bare
+NumberInput, but its Slider never renders it and the package doesn't
+export it.
 
 - `name: 'number-input'`; exported as `numberInput` from
   `@uniaria/core/number-input`.
@@ -1269,7 +1272,7 @@ The unchanged suites are what catch a difference.
 | CommandMenu                                     | A searchbox in front of a menu, with virtual focus                                                   | Later, with Menu                                                                                      |
 | TextInput, TextArea, SearchInput, PasswordInput | TextInputBase, with the buffered value added to each field                                           | TextField, with TextInput inside; search and password buttons are the consumer's (TextField spec)     |
 | NumberInput                                     | TextInputBase, with its own text                                                                     | NumberField: Field and NumberInput                                                                    |
-| SliderInput (a bare NumberInput, not in a form) | NumberInput with `isBare` and `insideForm={false}`                                                   | NumberInput, composed in the slider                                                                   |
+| SliderInput (a bare NumberInput, not in a form) | NumberInput with `isBare` and `insideForm={false}`; unused and not exported                          | NumberInput, composed in the slider                                                                   |
 
 ## Differences from React Aria, Zag and the APG
 
@@ -1410,8 +1413,8 @@ component, Cube UI Kit, and the composites that need a number box.
 13. **A NumberInput, and its element.** (a) NumberInput now, as a control
     with no element, like TextInput: a NumberField that renders only its
     wrapper is the stand-alone box. Slider's number box, two boxes for a
-    range and color channels compose it, as UI Kit's Slider renders a bare
-    NumberInput outside its form. (b) Wait longer, so a slider composes
+    range and color channels compose it, as React Aria Components' Slider
+    binds a NumberField to each thumb, labelled by the slider. (b) Wait longer, so a slider composes
     NumberField with Field's parts left out and runs a Field it overrides.
     (c) NumberInput with `<uni-number-input>`, a page and a suite of its
     own. Decided: (a).
@@ -1426,4 +1429,6 @@ component, Cube UI Kit, and the composites that need a number box.
     server HTML, and brings back two behaviors' part props on one element
     ([Composing in a definition](#composing-in-a-definition)). (c) Every
     box gets one part name (`wrapper`) for one CSS selector, renaming
-    Combobox's `anchor`. Decided: (a), without (c).
+    Combobox's `anchor`. Decided: (a). (c) is decided on its own, since it
+    changes Combobox's scenarios; renaming is fine while UniAria has no
+    consumers (owner, 2026-12-06), see #192.
