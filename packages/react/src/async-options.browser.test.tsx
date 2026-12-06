@@ -50,14 +50,16 @@ function server(ms = 20) {
 function Search({
   load,
   isImmediate = false,
+  debounce,
 }: {
   load: (
     query: string,
     context: AsyncOptionsContext,
   ) => Promise<readonly Fruit[]>;
   isImmediate?: boolean;
+  debounce?: number;
 }) {
-  const options = useAsyncOptions(load, { isImmediate });
+  const options = useAsyncOptions(load, { isImmediate, debounce });
   const fruit = useCombobox({
     items: options.items,
     filter: false,
@@ -105,6 +107,10 @@ afterEach(async () => {
   document.body.replaceChildren();
 });
 
+/** A pause no gap between two test keystrokes reaches, even on a busy CI runner, so typing loads once. */
+const TYPING_PAUSE = 1000;
+const POLL_TIMEOUT = TYPING_PAUSE + 3000;
+
 async function typeText(text: string): Promise<void> {
   for (const character of text) await keyboard.press(character);
 }
@@ -117,19 +123,21 @@ const optionTexts = (container: HTMLElement) =>
 describe('useAsyncOptions', () => {
   it('loads for what is typed once typing pauses, busy while it loads', async () => {
     const { calls, load } = server();
-    const container = render(<Search load={load} />);
+    const container = render(<Search load={load} debounce={TYPING_PAUSE} />);
     const input = container.querySelector('input')!;
     const list = container.querySelector<HTMLElement>('[data-element="List"]')!;
     input.focus();
     await typeText('ap');
     expect(list.getAttribute('aria-busy')).toBe('true');
     await expect
-      .poll(() => optionTexts(container))
+      .poll(() => optionTexts(container), { timeout: POLL_TIMEOUT })
       .toEqual(['Apple', 'Apricot']);
     expect(calls.map((call) => call.query)).toEqual(['ap']);
     expect(list.hasAttribute('aria-busy')).toBe(false);
     await typeText('r');
-    await expect.poll(() => optionTexts(container)).toEqual(['Apricot']);
+    await expect
+      .poll(() => optionTexts(container), { timeout: POLL_TIMEOUT })
+      .toEqual(['Apricot']);
   });
 
   it('starts an immediate load once mounted, once under StrictMode, and cancels on unmount', async () => {
