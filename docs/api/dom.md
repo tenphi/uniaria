@@ -2445,21 +2445,21 @@ through it with their `virtualizer` prop; a definition of your own calls it
 directly. The engine comes from `@uniaria/core/virtual`, so only lists that
 virtualize load it.
 
-| Option                      | Description                                                                                                                |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `virtualizer()`             | The engine, `virtualizer` from `@uniaria/core/virtual`. Without one every key renders and no style is written.             |
-| `scroller`                  | The part that scrolls. Its CSS gives it a height and `overflow: auto`.                                                     |
-| `list?`                     | The part the rows sit in, when something comes before it inside the scroller, such as a sticky header.                     |
-| `items`                     | The item part, or parts, that are rows.                                                                                    |
-| `keys()`                    | Every row's key, in order: the same array until they change (derive it with `ctx.memo`).                                   |
-| `itemSize?()`               | A row's size in px along the list's axis, or one per key: exact, or an estimate with `shouldMeasureItems`.                 |
-| `shouldMeasureItems?()`     | Measure each rendered row. Without `itemSize` every row is measured, estimated at 32.                                      |
-| `overscan?()`               | Rows rendered past each edge of the view; 10.                                                                              |
-| `isHorizontal?()`           | The list runs across, not down.                                                                                            |
-| `keep?()`                   | Keys that stay rendered wherever the view is: the focused row, the one `aria-activedescendant` names, a row being pressed. |
-| `initialItemCount?()`       | Rows rendered before the scroller has a size: on the server, or in a popover that hasn't opened; 20.                       |
-| `onEnd?()`, `endThreshold?` | Called once per row count when the rows in view come within `endThreshold` rows (10) of the last: load the next page.      |
-| `name?`                     | Your definition's name, for development warnings.                                                                          |
+| Option                      | Description                                                                                                                                                       |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `virtualizer()`             | The engine, `virtualizer` from `@uniaria/core/virtual`. Without one every key renders and no style is written.                                                    |
+| `scroller`                  | The part that scrolls. Its CSS gives it a height and `overflow: auto`.                                                                                            |
+| `list?`                     | The part the rows sit in, when something comes before it inside the scroller, such as a sticky header: `scrollTo` shows a row below it, and its size is followed. |
+| `items`                     | The item part, or parts, that are rows.                                                                                                                           |
+| `keys()`                    | Every row's key, in order: the same array until they change (derive it with `ctx.memo`).                                                                          |
+| `itemSize?()`               | A row's size in px along the list's axis, or one per key: exact, or an estimate with `shouldMeasureItems`.                                                        |
+| `shouldMeasureItems?()`     | Measure each rendered row. Without `itemSize` every row is measured, estimated at 32.                                                                             |
+| `overscan?()`               | Rows rendered past each edge of the view; 10.                                                                                                                     |
+| `isHorizontal?()`           | The list runs across, not down.                                                                                                                                   |
+| `keep?()`                   | Keys that stay rendered wherever the view is: the focused row, the one `aria-activedescendant` names, a row being pressed.                                        |
+| `initialItemCount?()`       | Rows rendered before the scroller has a size: on the server, or in a popover that hasn't opened; 20.                                                              |
+| `onEnd?()`, `endThreshold?` | Called once per row count when the rows in view come within `endThreshold` rows (10) of the last: load the next page.                                             |
+| `name?`                     | Your definition's name, for development warnings.                                                                                                                 |
 
 It returns `renderedKeys()`, the keys to render in list order (a new array
 only when they change), the styles to spread into each part (`scrollerStyle()`,

@@ -843,16 +843,16 @@ interface Virtualizer {
 }
 ```
 
-| `VirtualRowsOptions`    | Description                                                            |
-| ----------------------- | ---------------------------------------------------------------------- |
-| `scroller`              | The element that scrolls.                                              |
-| `count`                 | How many rows. A row is an option or a section's label row.            |
-| `keyOf(index)`          | A row's key: measured sizes stay with it when the rows change.         |
-| `sizeOf(index)`         | A row's size along the axis: exact, or an estimate until measured.     |
-| `isHorizontal`, `isRtl` | The list's axis and direction.                                         |
-| `overscan`              | Rows kept beyond each edge of the view.                                |
-| `scrollMargin?`         | How far the rows' box starts into the scroller's content; 0.           |
-| `onChange()`            | Call it when the rows in view, the view's size or a row's size change. |
+| `VirtualRowsOptions`    | Description                                                                                                                              |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `scroller`              | The element that scrolls.                                                                                                                |
+| `count`                 | How many rows. A row is an option or a section's label row.                                                                              |
+| `keyOf(index)`          | A row's key: measured sizes stay with it when the rows change.                                                                           |
+| `sizeOf(index)`         | A row's size along the axis: exact, or an estimate until measured.                                                                       |
+| `isHorizontal`, `isRtl` | The list's axis and direction.                                                                                                           |
+| `overscan`              | Rows kept beyond each edge of the view.                                                                                                  |
+| `scrollMargin?`         | How far the rows' box starts into the scroller's content, such as below a sticky header, which `scrollTo` keeps a row out from under; 0. |
+| `onChange()`            | Call it when the rows in view, the view's size or a row's size change.                                                                   |
 
 | `VirtualRows`                            | Description                                                                                                                                                                                               |
 | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -441,8 +441,11 @@ keys, positions them with `translate` and logical insets through the
 binder, measures rows by key with a `ResizeObserver` (ignoring a hidden
 row's 0), and before the scroller has a size renders the first
 `initialItemCount`. `scrollTo(key, { align })` takes `auto`, `start`,
-`center` and `end`; the scroll margin is measured from the `list` part, so
-a sticky header inside the scroller is counted; `onEnd()` runs once per row
+`center` and `end`; the scroll margin is measured from the `list` part, and
+again when the scroller's children resize, so a sticky header inside the
+scroller is counted and a row scrolled to shows below it, as UI SDK's
+`scrollToIndex` does (the engine's own `scrollMargin` would put it under the
+header); `onEnd()` runs once per row
 count within `endThreshold` rows of the end. Where it differs from UI SDK:
 rows are keys, not indexes; `overscan` is 10, Listbox's, not 4; the margin
 is measured rather than given in px; and find in page doesn't reach rows

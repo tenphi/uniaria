@@ -63,7 +63,9 @@ export interface VirtualizerOptions {
   readonly scroller: string;
   /**
    * The part the rows sit in, inside the scroller, if anything comes before
-   * it there (a sticky header): its offset is the scroll margin.
+   * it there (a sticky header): its offset is the scroll margin, measured
+   * again when the scroller's children resize, and `scrollTo` shows a row
+   * below it.
    */
   readonly list?: string;
   /** The item parts that are rows, measured by key. */
@@ -221,7 +223,7 @@ export function createVirtualizer(
   let isScrollerRtl = false;
 
   /** The rows' box's offset from the start of the scroller's content. */
-  const scrollMargin = (element: HTMLElement): number => {
+  const offsetOf = (element: HTMLElement): number => {
     const list = options.list ? partElement(ctx, options.list) : null;
     if (!list || list === element || !element.contains(list)) return 0;
     const outer = element.getBoundingClientRect();
@@ -236,8 +238,14 @@ export function createVirtualizer(
     return inner.left - outer.left - element.clientLeft + element.scrollLeft;
   };
 
+  const scrollMargin = (element: HTMLElement) =>
+    Math.max(0, Math.round(offsetOf(element)));
+  /** The margin the engine was last given. */
+  let margin = 0;
+
   const engineOptions = (element: HTMLElement): VirtualRowsOptions => {
     const current = rows();
+    margin = scrollMargin(element);
     return {
       scroller: element,
       count: current.keys.length,
@@ -246,7 +254,7 @@ export function createVirtualizer(
       isHorizontal: !isVertical(),
       isRtl: isScrollerRtl,
       overscan: overscan(),
-      scrollMargin: Math.max(0, Math.round(scrollMargin(element))),
+      scrollMargin: margin,
       onChange: () => bump(version),
     };
   };
@@ -264,7 +272,28 @@ export function createVirtualizer(
         bump(version);
         bump(geometry);
       });
+      // What comes before the rows can change size later (a header's font
+      // loads), moving the rows' box: the engine takes the new margin.
+      const view = element.ownerDocument.defaultView;
+      const observer = view?.ResizeObserver
+        ? new view.ResizeObserver(() => {
+            if (!engine || margin === scrollMargin(element)) {
+              return;
+            }
+            ctx.batch(() => {
+              engine?.update(engineOptions(element));
+              bump(version);
+              bump(geometry);
+            });
+          })
+        : null;
+      if (options.list) {
+        for (const child of Array.from(element.children)) {
+          observer?.observe(child);
+        }
+      }
       return () => {
+        observer?.disconnect();
         engine?.destroy();
         engine = null;
         scroller = null;
@@ -344,7 +373,10 @@ export function createVirtualizer(
       if (!isVirtualized) return (lastKeys = current.keys);
       const indexes = new Set<number>();
       if (view) {
-        for (let at = view.start; at <= view.end; at++) indexes.add(at);
+        // The range is the engine's last: after the keys shrink, and before
+        // a sync lays the rows out again, it may run past them.
+        const end = Math.min(view.end, current.keys.length - 1);
+        for (let at = view.start; at <= end; at++) indexes.add(at);
       } else {
         const count = Math.min(initialCount, current.keys.length);
         for (let index = 0; index < count; index++) indexes.add(index);

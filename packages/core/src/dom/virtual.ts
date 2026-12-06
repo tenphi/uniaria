@@ -28,8 +28,9 @@ export interface VirtualRowsOptions {
   readonly overscan: number;
   /**
    * How far the rows' box starts from the start of the scroller's content,
-   * such as below a sticky header inside the scroller. Positions stay
-   * measured from the rows' box. 0 when not given.
+   * such as below a sticky header inside the scroller, which stays over the
+   * rows: `scrollTo` shows a row below it. Positions stay measured from the
+   * rows' box. 0 when not given.
    */
   readonly scrollMargin?: number;
   /** The rows in view changed, the view was resized, or a size changed. */

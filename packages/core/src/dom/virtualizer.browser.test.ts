@@ -140,6 +140,11 @@ function mount(options: MountOptions = {}) {
     list,
     rows,
     rendered: () => api.renderedKeys(),
+    /** New keys the store hasn't heard of yet, as a render before `sync()`. */
+    replaceKeys(next: string[]) {
+      keys = next;
+    },
+    header: () => scroller.firstElementChild as HTMLElement,
     setKeys(next: string[]) {
       keys = next;
       instance.batch(() => {
@@ -320,10 +325,55 @@ describe('createVirtualizer', () => {
     await frame();
     // 160 px of rows below the header: 8 in view, and 2 past the edge.
     expect(log.rendered()).toEqual(keysOf(10));
+    const top = () =>
+      log.rows.get('row-100')!.getBoundingClientRect().top -
+      log.scroller.getBoundingClientRect().top;
     log.api.scrollTo('row-100', { align: 'start' });
     await frame();
-    // The row's start sits at the top of the rows' box, under the header.
-    expect(log.scroller.scrollTop).toBe(40 + 2000);
+    // The row shows right below the header, not under it.
+    expect(log.scroller.scrollTop).toBe(2000);
     expect(along(log.rows.get('row-100')!)).toBe(2000);
+    expect(top()).toBe(40);
+    // Brought into view from below it, and back from above it.
+    log.api.scrollTo('row-300');
+    await frame();
+    expect(log.scroller.scrollTop).toBe(40 + 6020 - 200);
+    log.api.scrollTo('row-100');
+    await frame();
+    expect(top()).toBe(40);
+    // Centred in the 160 px of rows below the header.
+    log.api.scrollTo('row-100', { align: 'center' });
+    await frame();
+    expect(top()).toBe(40 + 80 - 10);
+  });
+
+  it('takes a new scroll margin when the content before the rows resizes', async () => {
+    const log = mount({ itemSize: () => 20, header: 40 });
+    await frame();
+    log.header().style.height = '60px';
+    await expect
+      .poll(async () => {
+        log.api.scrollTo('row-100', { align: 'start' });
+        await frame();
+        return (
+          (log.rows.get('row-100')?.getBoundingClientRect().top ?? 0) -
+          log.scroller.getBoundingClientRect().top
+        );
+      })
+      .toBe(60);
+  });
+
+  it('never lists a key past the end when the keys shrink before a sync', async () => {
+    const log = mount({ itemSize: () => 20 });
+    await frame();
+    await log.scroll(4000);
+    await expect.poll(() => log.rendered()[0]).toBe('row-198');
+    // A render reads the state between new props and `sync()`.
+    log.replaceKeys(keysOf(10));
+    expect(log.rendered()).not.toContain(undefined);
+    log.setKeys(keysOf(10));
+    await frame();
+    expect(log.rendered().length).toBeGreaterThan(0);
+    expect(log.rendered()).not.toContain(undefined);
   });
 });
