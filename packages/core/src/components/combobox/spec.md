@@ -66,10 +66,12 @@ Not part of Combobox:
   questions 16.
 - **A clear button.** The consumer's button: clearing sets `value` to `[]`
   and `inputValue` to `''`, as Select.
-- **Loading and async options.** The consumer passes the items to show and
-  turns the built-in filter off (`filter: false`) to filter on the server
-  from `inputChange`. A loading list is an empty list whose empty part says
-  so.
+- **Loading the items.** The consumer passes the items to show and turns
+  the built-in filter off (`filter: false`) to filter on the server from
+  `inputChange`. Changed on 2026-12-06 (owner, #126): `isLoading` and
+  `loadingDelay` say a load is running, and `createAsyncOptions` loads,
+  as Autocomplete's Loading and Async options sections in the composition
+  spec say. Combobox passes both props on to Autocomplete.
 - **Inline completion** (`aria-autocomplete="both"`: the rest of the first
   match typed ahead and selected). React Aria lists it as a TODO, and UI Kit
   doesn't have it.
@@ -169,6 +171,13 @@ it, so a filter can match keywords or descriptions; a filter written for
 two arguments still works. `popoverTrigger` goes on to Autocomplete's
 `popupTrigger`, and its type, `ComboboxPopoverTrigger`, is an alias of
 `AutocompletePopupTrigger`.
+
+Added on 2026-12-06 (owner, #126): `isLoading` (attribute `loading`) and
+`loadingDelay` (attribute `loading-delay`, 1000 by default), passed on to
+Autocomplete: the list is `aria-busy` while loading, the named parts carry
+`data-loading` once a load outlasts the delay, typing while loading keeps
+the list open, and the option count waits for the load to end
+(composition spec, Autocomplete's Loading).
 
 ## Events
 
@@ -386,12 +395,18 @@ Changed on 2026-10-24 (owner), the composition spec (`../composition.md`,
 Autocomplete's Live announcements): the announcement is Autocomplete's, in
 popup mode, as written here.
 
+Changed on 2026-12-06 (owner, #126): no count while `isLoading`, and the
+count once it ends while the list shows (composition spec, Autocomplete's
+Loading).
+
 ## Styling tokens
 
 | Token                                                                                                  | On             | Meaning                                                             |
 | ------------------------------------------------------------------------------------------------------ | -------------- | ------------------------------------------------------------------- |
 | `data-open`, `data-entering`, `data-exiting`                                                           | named parts    | Popover's phases.                                                   |
 | `data-empty`                                                                                           | named parts    | No option matches the text.                                         |
+| `data-loading`                                                                                         | named parts    | A load outlasted `loadingDelay` (2026-12-06, #126).                 |
+| `aria-busy`                                                                                            | list           | `isLoading` (2026-12-06, #126).                                     |
 | `data-disabled`, `data-readonly`, `data-required`, `data-invalid`                                      | named parts    | Field's.                                                            |
 | `data-focus-within`, `data-focus-visible`                                                              | named parts    | Focus in the combo box, and from the keyboard.                      |
 | `data-pressed`, `data-hovered`                                                                         | button         | Button's.                                                           |
@@ -498,18 +513,19 @@ the same subpath of `@uniaria/elements`. Attributes: `disabled-keys`,
 
 ## Mapping from Cube UI Kit
 
-| UI Kit ComboBox                                                         | UniAria                                                                                       |
-| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `selectedKey` / `defaultSelectedKey` / `onSelectionChange(key \| null)` | `value` / `defaultValue` / `valueChange` with `[]` or `[key]` (Select's type)                 |
-| `inputValue` / `defaultInputValue` / `onInputChange`                    | the same names; `inputChange` fires only when the text changed                                |
-| `popoverTrigger`, `filter` (function or `false`), `allowsCustomValue`   | the same; `filter: false` for no filtering                                                    |
-| `shouldCommitOnBlur`, `clearOnBlur`, `isClearable`, `sortSelectedToTop` | not included (Resolved questions 16)                                                          |
-| `onOpenChange` (internal open state)                                    | `isOpen` / `defaultOpen` / `openChange`, as Select                                            |
-| `onFocus` / `onBlur` over the field and popover                         | `focusChange`                                                                                 |
-| `onKeyDown` first, `preventDefault()` skipping the built-in handling    | the consumer's handler on the input; a prevented keydown is left alone, as every UniAria part |
-| `isLoading`, `icon`, `prefix`, `suffix`, sizes, styles                  | the consumer's markup and CSS                                                                 |
-| Virtualized flat lists                                                  | `virtualizer`, forwarded to the list (Listbox virtualization spec)                            |
-| Placement `bottom start`, width ≥ the field, ≤ 50vw                     | `positionArea`, `--anchor-width` for the consumer's CSS                                       |
+| UI Kit ComboBox                                                         | UniAria                                                                                               |
+| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `selectedKey` / `defaultSelectedKey` / `onSelectionChange(key \| null)` | `value` / `defaultValue` / `valueChange` with `[]` or `[key]` (Select's type)                         |
+| `inputValue` / `defaultInputValue` / `onInputChange`                    | the same names; `inputChange` fires only when the text changed                                        |
+| `popoverTrigger`, `filter` (function or `false`), `allowsCustomValue`   | the same; `filter: false` for no filtering                                                            |
+| `shouldCommitOnBlur`, `clearOnBlur`, `isClearable`, `sortSelectedToTop` | not included (Resolved questions 16)                                                                  |
+| `onOpenChange` (internal open state)                                    | `isOpen` / `defaultOpen` / `openChange`, as Select                                                    |
+| `onFocus` / `onBlur` over the field and popover                         | `focusChange`                                                                                         |
+| `onKeyDown` first, `preventDefault()` skipping the built-in handling    | the consumer's handler on the input; a prevented keydown is left alone, as every UniAria part         |
+| `isLoading`, `loadingDelay`                                             | the same names (2026-12-06, #126); the loading icon is the consumer's markup, shown on `data-loading` |
+| `icon`, `prefix`, `suffix`, sizes, styles                               | the consumer's markup and CSS                                                                         |
+| Virtualized flat lists                                                  | `virtualizer`, forwarded to the list (Listbox virtualization spec)                                    |
+| Placement `bottom start`, width ≥ the field, ≤ 50vw                     | `positionArea`, `--anchor-width` for the consumer's CSS                                               |
 
 Rough edges in UI Kit's ComboBox (its source, tests and changelog), which
 UniAria doesn't copy; to file on cube-js/cube-ui-kit once reviewed:
