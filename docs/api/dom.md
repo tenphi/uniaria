@@ -1248,6 +1248,102 @@ connect: ({ api }) => ({
 }),
 ```
 
+### createConnect
+
+```ts
+createConnect(ctx, options: ConnectOptions): Connect
+```
+
+Connections the user draws from one port to another: wiring nodes in an
+editor, linking cards on a board, joining steps of a flow. A pointer drags
+a loose line out of a port, and its end snaps onto the nearest port that
+can take it; letting go there connects. The keyboard starts at a port, the
+arrows go through the ports that can take it, and Enter connects. After UI
+SDK's `createConnect`.
+
+| Option                        | Description                                                                                                               |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `port`                        | The port part, an item part keyed by port.                                                                                |
+| `onConnect(from, to, change)` | Make the connection, like adding an edge to a bindable. Return `false` when it didn't go through.                         |
+| `canConnect?(from, to)`       | Whether `from` can connect to `to`: an output to another node's input, once. Any other port by default.                   |
+| `point?(clientX, clientY)`    | A point on screen in your units, like [`createViewport`](#createviewport)'s `toCanvas`; client pixels by default.         |
+| `radius?()`                   | How near, in screen pixels, the pointer comes to a port to snap onto it; 28.                                              |
+| `label?(port)`                | What screen readers call a port, like "Resize, output"; its `aria-label`, text or key by default.                         |
+| `message?(message)`           | What screen readers hear at each step, in your language; `connectMessage`, in English, by default. `''` says nothing.     |
+| `onDraftChange?(draft)`       | Hears the draft on every change, and `null` as it ends: to draw the loose line straight into an SVG path, with no render. |
+
+It returns:
+
+| Member                       | Description                                                                                                                                                              |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `draft()`                    | The connection being drawn: `{ from, to, x, y, isKeyboard }`, where `to` is the port it would land on and `x`, `y` its loose end, or `null`.                             |
+| `isActive()`                 | A connection is being drawn.                                                                                                                                             |
+| `role(port)`                 | A port's part in it: `source`, `target`, `candidate`, or `undefined`.                                                                                                    |
+| `start(from)`                | Starts a connection from a port with the keyboard, and returns whether it started: some port has to take it.                                                             |
+| `target(to)`                 | Points the connection at a port, or at none (`null`).                                                                                                                    |
+| `commit(change?)`            | Makes the connection the draft points at, and ends it. The reason is `action` by default.                                                                                |
+| `cancel()`                   | Lets go of the connection without making it.                                                                                                                             |
+| `keydown(event)`             | While the keyboard draws a connection, takes the arrows, Enter, Space, Escape and Tab. Call it from the focused element's `keydown`; it returns whether it took the key. |
+| `portProps(port, handlers?)` | A port's props: `data-connect` and its handlers.                                                                                                                         |
+
+- **Pointer.** A press on a port that moves drags a loose line out of it.
+  Within `radius()` of a port that can take it, the loose end snaps onto
+  that port; letting go there connects, with the reason `drag`. Letting go
+  elsewhere, or Escape, draws nothing. The press is prevented, so a node's
+  own drag ([`createMove`](#createmove)) leaves it.
+- **Keyboard.** Ports are small dots, often `aria-hidden`, so the keyboard
+  works from the node that has focus: give it a key that calls `start()`,
+  like C for "connect", and pass its keys to `keydown()` first. The arrows
+  go to the nearest port that can take the connection that way, Enter or
+  Space connects, with the reason `option`, and Escape or Tab lets go.
+  Focus stays on the node. A press anywhere lets go too.
+- **Screen readers** hear every keyboard step: "Connecting from A out.
+  Arrows choose a port, Enter connects, Escape cancels.", "To B in.",
+  "Connected A out to B in.", "Canceled.". A pointer's connection is
+  announced once it's made.
+- **Styling ports.** While a connection is drawn, each port carries
+  `data-connect`: `source` where it starts, `target` where it would land,
+  and `candidate` on every other port that can take it, so styles show
+  where it can go.
+- **Drawing the line.** Draw it from the `from` port to the draft's `x`
+  and `y`, in `point()`'s units. Render it from `draft()` with a selector,
+  or write it in `onDraftChange()` to skip the render.
+- **Touch.** Ports get `touch-action: none` inline unless they have an
+  inline value, so a finger draws instead of scrolling.
+
+```ts
+// A flow whose edges are a bindable in the props schema, on a canvas.
+setup(ctx) {
+  const { edges } = ctx.props;
+  const viewport = createViewport(ctx, { /* … */ });
+  const connect = createConnect(ctx, {
+    port: 'port',
+    canConnect: (from, to) =>
+      from.endsWith(':out') &&
+      to.endsWith(':in') &&
+      !edges.get().some((edge) => edge.from === from && edge.to === to),
+    onConnect: (from, to, change) =>
+      edges.set([...edges.get(), { from, to }], change),
+    point: viewport.toCanvas,
+  });
+  return {
+    viewport,
+    connect,
+    // On each node's keydown: C starts from its output.
+    nodeKeydown(event: KeyboardEvent, node: string) {
+      if (connect.keydown(event)) return;
+      if (event.key === 'c' && !event.ctrlKey && !event.metaKey) {
+        event.preventDefault();
+        connect.start(`${node}:out`);
+      }
+    },
+  };
+},
+// In connectItem():
+// if (part === 'port') return api.connect.portProps(key);
+// if (part === 'node') return { attrs: {}, on: { keydown: (event) => api.nodeKeydown(event, key) } };
+```
+
 ### createArea
 
 ```ts
