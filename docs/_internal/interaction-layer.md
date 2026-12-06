@@ -262,8 +262,10 @@ starts, since a press doesn't check `defaultPrevented`. With
 `bindDragPreview` follows the pointer in the top layer while the item marks
 where it drops. Where the copy differs from UI SDK's: UniAria elements
 inside it become plain elements, since an upgraded copy would start an
-instance that joins its group or form through an id; and a copy of an
-element in a shadow root goes into that root, so its styles apply. Not
+instance that joins its group or form through an id, while other custom
+elements stay (`isUniHost`), so another library's icon that renders into
+its shadow root shows in the copy; and a copy of an element in a shadow
+root goes into that root, so its styles apply. Not
 built: a key hint on each item (React Aria's
 `aria-describedby`) and React Aria's native drag and drop, which UI Kit's
 ListBox reordering uses; moving between lists is `createTransfer`, below.

@@ -30,11 +30,13 @@
  * - **UniAria elements inside it** (a `<uni-checkbox>` in a row) become
  *   plain elements with the same attributes and children: a copy upgraded
  *   as a custom element would start an instance that joins its group or its
- *   form.
+ *   form. Other custom elements (another library's icon) stay as they are,
+ *   so they render in the copy as in the page.
  * - **Shadow roots.** A copy of an element in a shadow root goes into that
  *   root, so its styles still apply.
  */
 
+import { isUniHost } from './parts';
 import { supportsPopover } from './support';
 
 /** Longhands, since a shorthand reads empty when its sides differ. */
@@ -79,8 +81,8 @@ export interface DragPreview {
 }
 
 /**
- * Replaces each defined custom element in `copy` with a plain one, its
- * display read from the matching element in `source`.
+ * Replaces each UniAria element in `copy` with a plain one, its display
+ * read from the matching element in `source`. Other custom elements stay.
  */
 function settle(source: Element, copy: Element, view: Window) {
   const sources = [source, ...source.querySelectorAll('*')];
@@ -88,12 +90,7 @@ function settle(source: Element, copy: Element, view: Window) {
   // Innermost first, so a stand-in takes children already settled.
   for (let index = copies.length - 1; index >= 0; index--) {
     const node = copies[index]!;
-    if (
-      !node.localName.includes('-') ||
-      !view.customElements.get(node.localName)
-    ) {
-      continue;
-    }
+    if (!isUniHost(node)) continue;
     const plain = node.ownerDocument.createElement('div');
     for (const { name, value } of node.attributes) {
       plain.setAttribute(name, value);

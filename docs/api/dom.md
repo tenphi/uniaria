@@ -1772,7 +1772,8 @@ far as the pointer went from `from`, and `remove()`.
   testing, has no ids, and leaves radio groups and named `<details>`.
   UniAria elements inside it, like a `<uni-checkbox>` in a row, become
   plain elements with the same attributes and children, so no copy joins
-  a group or a form.
+  a group or a form. Other custom elements, like another library's icon,
+  stay as they are and render in the copy as they do in the page.
 - **Shadow roots.** A copy of an element in a shadow root goes into that
   root, so its styles still apply.
 
