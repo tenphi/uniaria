@@ -9,9 +9,11 @@
  * text settling on Enter and as focus leaves; Escape and Tab; presses on the
  * button, the options, the input and outside, and touch; the states; the
  * hidden input for forms, reset and required validation; focus within;
- * public state, render counts and spoken output. Phase 4. `isFiltered` and
- * `query` joined the public state on 2026-12-06 (owner): the scenarios that
- * read them are phase 10 until the adapters' runs reach it.
+ * public state, render counts and spoken output. `isFiltered` and `query`
+ * joined the public state on 2026-12-06 (owner). The box around the input
+ * and the button became the `wrapper` part on 2026-12-06 (owner, #192), as
+ * in TextField and NumberField: every template renders it, so every
+ * scenario is phase 11 until the adapters' runs reach it.
  *
  * Every scenario passes `items`; reading them from markup is the element's
  * own test.
@@ -36,16 +38,16 @@ import type { ComboboxItem, ComboboxProps, ComboboxState } from './types';
 
 type MountedCombobox = Mounted<ComboboxProps, ComboboxState>;
 
-const PHASE = { phase: 4 } as const;
-const TOUCH = { phase: 4, needs: ['touch'] } as const;
+const PHASE = { phase: 11 } as const;
+const TOUCH = { phase: 11, needs: ['touch'] } as const;
 /** `isFiltered` and `query` in the public state (owner, 2026-12-06). */
-const FILTER_STATE = { phase: 10 } as const;
+const FILTER_STATE = { phase: 11 } as const;
 
 /** The named parts every template renders and the state attributes reach. */
 const PARTS = [
   'root',
   'label',
-  'anchor',
+  'wrapper',
   'input',
   'button',
   'popover',
@@ -89,9 +91,9 @@ const MANY: readonly ComboboxItem[] = Array.from(
 );
 
 /**
- * Fixed places: the combo box at (150, 30) with its label above the anchor
+ * Fixed places: the combo box at (150, 30) with its label above the wrapper
  * (160×30 at y 50: the input, then the 30px button); the popover 160px
- * wide, 4px below the anchor, its options 24px tall; `#before` above-left
+ * wide, 4px below the wrapper, its options 24px tall; `#before` above-left
  * and `#after` and `#other` below, so nothing a scenario presses is covered.
  * A filtered-out option stays out of the layout.
  */
@@ -101,7 +103,7 @@ const LAYOUT = h(
   `.sc-before { position: fixed; left: 0; top: 0; width: 100px }
    .sc-root { position: fixed; left: 150px; top: 30px; margin: 0 }
    .sc-label { display: block; height: 20px }
-   .sc-anchor { display: flex; width: 160px; height: 30px }
+   .sc-wrapper { display: flex; width: 160px; height: 30px }
    .sc-input { width: 130px; height: 30px; margin: 0; padding: 0 4px; box-sizing: border-box }
    .sc-button { width: 30px; height: 30px; margin: 0; padding: 0 }
    .sc-root p { margin: 0 }
@@ -125,10 +127,12 @@ interface FruitOptions {
   readonly inForm?: boolean;
   /** Render the root around the parts; it is optional. */
   readonly hasRoot?: boolean;
+  /** More markup inside the wrapper, before the input: a prefix. */
+  readonly inWrapper?: readonly TemplateNode[];
 }
 
 /**
- * A combo box "Fruit": the label, the anchor with the input and the button
+ * A combo box "Fruit": the label, the wrapper with the input and the button
  * (its chevron hidden from assistive technology), the description, the
  * error, the popover with the list and the empty part, and the hidden input
  * named `fruit`; `#before` before it, `#after` and `#other` after it.
@@ -140,6 +144,7 @@ function fruit({
   listClass = '',
   inForm = false,
   hasRoot = true,
+  inWrapper = [],
 }: FruitOptions = {}): TemplateNode[] {
   const isGrouped = items.some((item) => item.items);
   const tag = isGrouped ? 'div' : 'li';
@@ -164,7 +169,8 @@ function fruit({
     h('label', { part: 'label', class: 'sc-label' }, 'Fruit'),
     h(
       'div',
-      { part: 'anchor', class: 'sc-anchor' },
+      { part: 'wrapper', class: 'sc-wrapper' },
+      ...inWrapper,
       h('input', { part: 'input', class: 'sc-input' }),
       h(
         'button',
@@ -233,7 +239,7 @@ function virtualFruit(): TemplateNode[] {
       h('label', { part: 'label', class: 'sc-label' }, 'Fruit'),
       h(
         'div',
-        { part: 'anchor', class: 'sc-anchor' },
+        { part: 'wrapper', class: 'sc-wrapper' },
         h('input', { part: 'input', class: 'sc-input' }),
         h(
           'button',
@@ -1587,6 +1593,30 @@ export const comboboxConformance = defineConformance<
   });
 
   group('pointer and touch', () => {
+    scenario(
+      'a press on the wrapper outside the input and the button focuses the input and opens nothing; on the rest of the root, not',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: fruit({
+            hasDescription: true,
+            inWrapper: [h('span', { id: 'prefix' }, '#')],
+          }),
+          props: { items: FRUIT },
+          events: EVENTS,
+        });
+        await pointer.click(byId(mounted, 'prefix'));
+        expect(active(mounted)).toBe(input(mounted));
+        await pause(100);
+        expect(isOpen(mounted)).toBe(false);
+        expect(opens(mounted)).toEqual([]);
+
+        byId(mounted, 'before').focus();
+        await pointer.click(mounted.part('description'));
+        expect(active(mounted)).not.toBe(input(mounted));
+      },
+      PHASE,
+    );
+
     scenario(
       'a mouse press on the button opens the list on press start, highlighting the selected option, and focuses the input',
       async ({ mount, pointer }) => {

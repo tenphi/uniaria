@@ -13,7 +13,9 @@
  * text in forms and on reset; focus within; public state, render counts,
  * spoken output and the virtualized list. Phase 6. `isFiltered` and `query`
  * joined the public state on 2026-12-06 (owner): the scenarios that read
- * them are phase 10 until the adapters' runs reach it.
+ * them are phase 10 until the adapters' runs reach it. The optional
+ * `wrapper` around the input joined on 2026-12-06 (owner, #192), as in
+ * TextField: its scenarios are phase 11.
  *
  * Popup mode is for definitions that compose Autocomplete, and Combobox's
  * suite covers it. Every scenario passes `items`; reading them from markup
@@ -47,6 +49,8 @@ const PHASE = { phase: 6 } as const;
 const TOUCH = { phase: 6, needs: ['touch'] } as const;
 /** `isFiltered` and `query` in the public state (owner, 2026-12-06). */
 const FILTER_STATE = { phase: 10 } as const;
+/** The optional wrapper around the input (owner, 2026-12-06, #192). */
+const WRAPPER = { phase: 11 } as const;
 
 /** The named parts every template renders and the state attributes reach. */
 const PARTS = ['root', 'label', 'input', 'list', 'empty', 'error'];
@@ -131,6 +135,10 @@ interface FruitOptions {
   readonly inFocusable?: boolean;
   /** Render the root around the parts; it is optional. */
   readonly hasRoot?: boolean;
+  /** Put the input in the optional wrapper part, after `inWrapper`. */
+  readonly hasWrapper?: boolean;
+  /** More markup inside the wrapper, before the input: a prefix. */
+  readonly inWrapper?: readonly TemplateNode[];
 }
 
 /**
@@ -148,6 +156,8 @@ function fruit({
   inForm = false,
   inFocusable = false,
   hasRoot = true,
+  hasWrapper = false,
+  inWrapper = [],
 }: FruitOptions = {}): TemplateNode[] {
   const isGrouped = items.some((item) => item.items);
   const tag = isGrouped ? 'div' : 'li';
@@ -183,7 +193,14 @@ function fruit({
   );
   const parts = [
     h('label', { part: 'label', class: 'ac-label' }, 'Fruit'),
-    h('input', { part: 'input', class: 'ac-input', name: 'q' }),
+    hasWrapper
+      ? h(
+          'div',
+          { part: 'wrapper', class: 'ac-wrapper' },
+          ...inWrapper,
+          h('input', { part: 'input', class: 'ac-input', name: 'q' }),
+        )
+      : h('input', { part: 'input', class: 'ac-input', name: 'q' }),
     ...(hasDescription ? [h('p', { part: 'description' }, 'Pick some')] : []),
     h('p', { part: 'error' }, 'Pick one'),
     hasScroller
@@ -1520,6 +1537,62 @@ export const autocompleteConformance = defineConformance<
   });
 
   group('focus, pointer and touch', () => {
+    scenario(
+      'the optional wrapper carries the state attributes the other parts carry',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: fruit({ hasWrapper: true }),
+          props: { items: FRUIT },
+          events: EVENTS,
+        });
+        const parts = [...PARTS, 'wrapper'];
+        expect(mounted.part('wrapper').getAttribute('data-element')).toBe(
+          'Wrapper',
+        );
+        expectOnEveryPart(mounted, 'data-open', true, parts);
+        expectOnEveryPart(mounted, 'data-focus-within', false, parts);
+        input(mounted).focus();
+        expectOnEveryPart(mounted, 'data-focus-within', true, parts);
+        await mounted.setProps({ isDisabled: true });
+        expectOnEveryPart(mounted, 'data-disabled', true, parts);
+      },
+      WRAPPER,
+    );
+
+    scenario(
+      'a press on the wrapper outside any control focuses the input; on the rest of the root, not',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: fruit({
+            hasWrapper: true,
+            hasDescription: true,
+            inWrapper: [
+              h('span', { id: 'prefix' }, '#'),
+              // tabindex: WebKit focuses a clicked button only with one.
+              h(
+                'button',
+                { type: 'button', id: 'action', tabindex: '0' },
+                'Paste',
+              ),
+            ],
+          }),
+          props: { items: FRUIT },
+          events: EVENTS,
+        });
+        await pointer.click(byId(mounted, 'prefix'));
+        expect(active(mounted)).toBe(input(mounted));
+
+        // Another control inside the wrapper keeps its own press.
+        await pointer.click(byId(mounted, 'action'));
+        expect(active(mounted)).toBe(byId(mounted, 'action'));
+
+        // The root around the wrapper only holds the parts.
+        await pointer.click(mounted.part('description'));
+        expect(active(mounted)).not.toBe(input(mounted));
+      },
+      WRAPPER,
+    );
+
     scenario(
       'focus within is reported once for the input and the list together',
       async ({ mount, pointer }) => {

@@ -213,7 +213,7 @@ function orchardCombobox(): TemplateNode {
       h('label', { part: 'label' }, 'Fruit'),
       h(
         'div',
-        { part: 'anchor', class: 'sc-anchor' },
+        { part: 'wrapper', class: 'sc-anchor' },
         h('input', { part: 'input', class: 'sc-input' }),
         h(
           'button',

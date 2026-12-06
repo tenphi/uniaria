@@ -2,8 +2,9 @@
  * Combobox's option extras, from the items spec approved by @tenphi on
  * 2026-10-22 (`packages/core/src/components/button/items.md`): the
  * `optionExtras` item part, which describes its option. Combobox has no
- * trigger frame: its extras go in the anchor. Phase 5: the adapters reach it
- * with the implementation. The option tooltip, which follows the visible
+ * trigger frame: its extras go in the wrapper, which was the anchor until
+ * 2026-12-06 (owner, #192). Phase 11: the adapters reach it with the
+ * rename. The option tooltip, which follows the visible
  * highlight, is in the Tooltip items suite.
  */
 
@@ -15,7 +16,7 @@ import type { ComboboxItem, ComboboxProps, ComboboxState } from './types';
 
 type MountedCombobox = Mounted<ComboboxProps, ComboboxState>;
 
-const PHASE = { phase: 5 } as const;
+const PHASE = { phase: 11 } as const;
 
 const FRUIT: readonly ComboboxItem[] = [
   { key: 'apple', textValue: 'Apple' },
@@ -26,7 +27,7 @@ const LAYOUT = h(
   'style',
   null,
   `.sc-root { position: fixed; left: 150px; top: 30px; margin: 0 }
-   .sc-anchor { display: flex; width: 160px; height: 30px }
+   .sc-wrapper { display: flex; width: 160px; height: 30px }
    .sc-input { width: 130px; height: 30px; margin: 0; padding: 0 4px; box-sizing: border-box }
    .sc-button { width: 30px; height: 30px; margin: 0; padding: 0 }
    .sc-root p { margin: 0 }
@@ -51,7 +52,7 @@ function fruit({
       h('label', { part: 'label' }, 'Fruit'),
       h(
         'div',
-        { part: 'anchor', class: 'sc-anchor' },
+        { part: 'wrapper', class: 'sc-wrapper' },
         h('input', { part: 'input', class: 'sc-input' }),
         h(
           'button',
