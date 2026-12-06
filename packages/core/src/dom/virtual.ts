@@ -2,12 +2,14 @@
  * The engine behind a virtualized list (Listbox virtualization spec,
  * Resolved questions 1 and 2): `virtualizer` from `@uniaria/core/virtual`
  * implements it with `@tanstack/virtual-core`, which only lists that
- * virtualize load. Definitions see this interface alone, so the engine can
- * change without an API change.
+ * virtualize load. Definitions see this interface alone, through
+ * `createVirtualizer` (`./virtualizer`), so the engine can change without an
+ * API change.
  *
- * A row is an option or a group's label row, in list order. The engine
- * keeps their positions along the list's axis, the scroller's view and
- * scroll offset, and the rows in view; what to render is the definition's.
+ * A row is one of the list's keys, in list order: an option or a group's
+ * label row in Listbox. The engine keeps their positions along the list's
+ * axis, the scroller's view and scroll offset, and the rows in view; what
+ * to render is the definition's.
  */
 
 export interface VirtualRowsOptions {
@@ -24,9 +26,18 @@ export interface VirtualRowsOptions {
   readonly isRtl: boolean;
   /** Rows kept beyond each edge of the view. */
   readonly overscan: number;
+  /**
+   * How far the rows' box starts from the start of the scroller's content,
+   * such as below a sticky header inside the scroller. Positions stay
+   * measured from the rows' box. 0 when not given.
+   */
+  readonly scrollMargin?: number;
   /** The rows in view changed, the view was resized, or a size changed. */
   readonly onChange: () => void;
 }
+
+/** Where `scrollTo` puts a row: the nearest edge, or one place in the view. */
+export type VirtualAlign = 'auto' | 'start' | 'center' | 'end';
 
 export interface VirtualRowRange {
   readonly start: number;
@@ -54,10 +65,11 @@ export interface VirtualRows {
    */
   resize(index: number, size: number): void;
   /**
-   * Scrolls a row into view, to the nearest edge, inside the scroller's
-   * `scroll-padding`. Before the view has a size, it scrolls once it has.
+   * Scrolls a row into view, inside the scroller's `scroll-padding`: to the
+   * nearest edge (`auto`, the default), or with its start, center or end at
+   * the view's. Before the view has a size, it scrolls once it has.
    */
-  scrollTo(index: number): void;
+  scrollTo(index: number, align?: VirtualAlign): void;
   /** Stops observing the scroller. */
   destroy(): void;
 }

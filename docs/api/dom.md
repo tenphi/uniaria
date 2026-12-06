@@ -2432,6 +2432,103 @@ transcript `role="log"` so screen readers announce what arrives,
 or announce it yourself with the [live announcer](#live-announcer), only
 while focus is in the chat's prompt, as React Spectrum's chat does.
 
+### createVirtualizer
+
+```ts
+createVirtualizer(ctx, options: VirtualizerOptions): VirtualizerHandle
+```
+
+Renders only the rows of a long list that are in or near the scrolled
+view, so thousands of rows cost a few dozen elements: a server log, a
+table's rows, a strip of days. Listbox, Select and Combobox virtualize
+through it with their `virtualizer` prop; a definition of your own calls it
+directly. The engine comes from `@uniaria/core/virtual`, so only lists that
+virtualize load it.
+
+| Option                      | Description                                                                                                                |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `virtualizer()`             | The engine, `virtualizer` from `@uniaria/core/virtual`. Without one every key renders and no style is written.             |
+| `scroller`                  | The part that scrolls. Its CSS gives it a height and `overflow: auto`.                                                     |
+| `list?`                     | The part the rows sit in, when something comes before it inside the scroller, such as a sticky header.                     |
+| `items`                     | The item part, or parts, that are rows.                                                                                    |
+| `keys()`                    | Every row's key, in order: the same array until they change (derive it with `ctx.memo`).                                   |
+| `itemSize?()`               | A row's size in px along the list's axis, or one per key: exact, or an estimate with `shouldMeasureItems`.                 |
+| `shouldMeasureItems?()`     | Measure each rendered row. Without `itemSize` every row is measured, estimated at 32.                                      |
+| `overscan?()`               | Rows rendered past each edge of the view; 10.                                                                              |
+| `isHorizontal?()`           | The list runs across, not down.                                                                                            |
+| `keep?()`                   | Keys that stay rendered wherever the view is: the focused row, the one `aria-activedescendant` names, a row being pressed. |
+| `initialItemCount?()`       | Rows rendered before the scroller has a size: on the server, or in a popover that hasn't opened; 20.                       |
+| `onEnd?()`, `endThreshold?` | Called once per row count when the rows in view come within `endThreshold` rows (10) of the last: load the next page.      |
+| `name?`                     | Your definition's name, for development warnings.                                                                          |
+
+It returns `renderedKeys()`, the keys to render in list order (a new array
+only when they change), the styles to spread into each part (`scrollerStyle()`,
+`listStyle()`, `itemStyle(key)`, and `spanStyle(first, last)` for a box around
+several rows, such as a group), `position(key)` and `setSize()` for
+`aria-posinset` and `aria-setsize`, and `scrollTo(key, { align })`, which
+brings any row into view, rendered or not: to the nearest edge (`auto`), or
+with its `start`, `center` or `end` at the view's. `range()`, `startOf(key)`,
+`endOf(key)`, `total()` and `viewSize()` read the geometry, such as for Page
+Up and Page Down.
+
+- **Positions are UniAria's.** Each row is absolutely positioned at its
+  start with `translate` and logical insets, written through the binder:
+  scrolling within the rendered rows or a row changing size renders
+  nothing, and only a change of `renderedKeys` reaches your framework.
+  Width is yours: `inset-inline-end: 0` or `inline-size: 100%` on rows.
+  Gaps belong in the sizes, since absolutely positioned rows ignore margins.
+- **Measured rows** are observed while rendered, and sizes stay with their
+  keys, so sorting or filtering doesn't measure again. When a row above the
+  view changes size, the view keeps its place.
+- **Right to left**, a horizontal list starts at the right.
+
+```ts
+import { createVirtualizer } from '@uniaria/core/dom';
+import type { Virtualizer } from '@uniaria/core/dom';
+
+const log = defineBehavior({
+  name: 'log',
+  parts: ['scroller', 'list'],
+  itemParts: ['entry'],
+  props: {
+    entries: prop<readonly Entry[]>([], { attribute: false }),
+    virtualizer: prop<Virtualizer | undefined>(undefined, { attribute: false }),
+  },
+  setup(ctx) {
+    // One array until the entries change.
+    const keys = ctx.memo(
+      () => [ctx.props.entries()] as const,
+      (entries) => entries.map((entry) => entry.id),
+    );
+    return createVirtualizer(ctx, {
+      virtualizer: ctx.props.virtualizer,
+      scroller: 'scroller',
+      list: 'list',
+      items: 'entry',
+      keys,
+      itemSize: () => 28,
+    });
+  },
+  expose: ({ api }) => ({ renderedKeys: api.renderedKeys() }),
+  connect: ({ api }) => ({
+    scroller: { attrs: { tabindex: '0' }, style: api.scrollerStyle() },
+    list: { attrs: { role: 'list' }, style: api.listStyle() },
+  }),
+  connectItem: ({ api }, _part, key) => ({
+    attrs: {
+      role: 'listitem',
+      'aria-posinset': api.position(key)?.toString(),
+      'aria-setsize': api.setSize()?.toString(),
+    },
+    style: api.itemStyle(key),
+  }),
+});
+```
+
+Render the `renderedKeys` state, keyed by each key, inside the list part,
+and pass `virtualizer` from `@uniaria/core/virtual` as the prop. Find in
+page reaches only the rendered rows.
+
 ## Positioning
 
 ```ts

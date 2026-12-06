@@ -5,6 +5,11 @@
  * than by its element. Listbox composes it; it reads the collection and the
  * pins Listbox gives it, and the engine is the `virtualizer` prop's.
  *
+ * The rows, their sizes, the engine and the styles are `createVirtualizer`'s
+ * (`dom/virtualizer.ts`), which any definition can use; this layer adds what
+ * is Listbox's: sections, options counted apart from label rows, and Page
+ * Up and Page Down by geometry.
+ *
  * Rows are options and the label rows of sections, in list order. A
  * section's label row starts its group box; the group's options sit inside
  * it, positioned from its start (Groups).
@@ -14,8 +19,8 @@
  */
 
 import type { ListCollection } from '../../collections';
-import { isDevelopment, isRtl, partEffect, partElement, warn } from '../../dom';
-import type { VirtualRows, Virtualizer } from '../../dom';
+import { createVirtualizer } from '../../dom';
+import type { VirtualStyle, Virtualizer } from '../../dom';
 import type { EventsSchema, PropsSchema, SetupContext } from '../../runtime';
 import { event, prop } from '../../runtime';
 
@@ -69,7 +74,7 @@ export interface VirtualListOptions {
   readonly pins: () => readonly (string | null)[];
 }
 
-export type LayoutStyle = Readonly<Record<string, string | undefined>>;
+export type LayoutStyle = VirtualStyle;
 
 interface Row {
   readonly key: string;
@@ -81,14 +86,12 @@ interface Row {
 
 interface Rows {
   readonly list: readonly Row[];
+  readonly keys: readonly string[];
   /** An option's row, or a section's label row. */
   readonly indexOf: ReadonlyMap<string, number>;
-  /** A section's last row. */
-  readonly lastOf: ReadonlyMap<string, number>;
+  /** A section's last row's key. */
+  readonly lastOf: ReadonlyMap<string, string>;
 }
-
-/** An unmeasured row with no `itemSize` (Props). */
-const ESTIMATE = 32;
 
 const NONE: readonly string[] = [];
 
@@ -97,14 +100,13 @@ const isSame = (a: readonly string[], b: readonly string[]): boolean =>
 
 export function createVirtualList(ctx: Context, options: VirtualListOptions) {
   const { collection } = options;
-  const isOn = () => options.virtualizer() !== undefined;
 
   const rows = ctx.memo(
     () => [collection()] as const,
     (list): Rows => {
       const result: Row[] = [];
       const indexOf = new Map<string, number>();
-      const lastOf = new Map<string, number>();
+      const lastOf = new Map<string, string>();
       let section: string | null = null;
       for (const option of list.options) {
         if (option.section !== null && option.section !== section) {
@@ -117,141 +119,53 @@ export function createVirtualList(ctx: Context, options: VirtualListOptions) {
         }
         section = option.section;
         indexOf.set(option.key, result.length);
-        if (section !== null) lastOf.set(section, result.length);
+        if (section !== null) lastOf.set(section, option.key);
         result.push({ key: option.key, section, isLabel: false });
       }
-      return { list: result, indexOf, lastOf };
-    },
-  );
-
-  // Sizes (Sizes): exact from `itemSize`, or measured by key and estimated
-  // until then.
-  const isMeasured = () =>
-    options.shouldMeasureItems() || options.itemSize() === undefined;
-  const measured = new Map<string, number>();
-  const sizeOf = (key: string): number => {
-    if (isMeasured()) {
-      const size = measured.get(key);
-      if (size !== undefined) return size;
-    }
-    const itemSize = options.itemSize();
-    if (typeof itemSize === 'function') return itemSize(key);
-    return itemSize ?? ESTIMATE;
-  };
-
-  /** Bumped whenever the engine reports a change: the rendered set is read again. */
-  const version = ctx.state(0);
-  /** Bumped whenever a row may have moved: rendered rows are written again. */
-  const geometry = ctx.state(0);
-  const bump = (cell: { get(): number; set(value: number): void }) =>
-    cell.set(cell.get() + 1);
-
-  let engine: VirtualRows | null = null;
-  let scroller: HTMLElement | null = null;
-  let isScrollerRtl = false;
-
-  const engineOptions = (element: HTMLElement) => {
-    const current = rows();
-    return {
-      scroller: element,
-      count: current.list.length,
-      keyOf: (index: number) => current.list[index]!.key,
-      sizeOf: (index: number) => sizeOf(current.list[index]!.key),
-      isHorizontal: !options.isVertical(),
-      isRtl: isScrollerRtl,
-      overscan: options.overscan(),
-      onChange: () => bump(version),
-    };
-  };
-
-  partEffect(
-    ctx,
-    'scroller',
-    (element) => {
-      const virtualizer = options.virtualizer();
-      if (!virtualizer) return;
-      scroller = element;
-      isScrollerRtl = isRtl(element);
-      ctx.batch(() => {
-        engine = virtualizer.create(engineOptions(element));
-        bump(version);
-        bump(geometry);
-      });
-      return () => {
-        engine?.destroy();
-        engine = null;
-        scroller = null;
-        ctx.batch(() => {
-          bump(version);
-          bump(geometry);
-        });
+      return {
+        list: result,
+        keys: result.map((row) => row.key),
+        indexOf,
+        lastOf,
       };
     },
-    isOn,
   );
 
-  // New rows, sizes or overscan: the engine lays the rows out again.
-  const layoutInputs = ctx.memo(
-    () =>
-      [
-        rows(),
-        options.itemSize(),
-        options.shouldMeasureItems(),
-        options.overscan(),
-        options.isVertical(),
-      ] as const,
-    (..._inputs) => ({}),
-  );
-  ctx.watch(layoutInputs, () => {
-    if (!engine || !scroller) return;
-    engine.update(engineOptions(scroller));
-    bump(version);
-    bump(geometry);
+  const virtual = createVirtualizer(ctx, {
+    name: 'listbox',
+    virtualizer: options.virtualizer,
+    scroller: 'scroller',
+    items: ['option', 'groupLabel'],
+    keys: () => rows().keys,
+    itemSize: options.itemSize,
+    shouldMeasureItems: options.shouldMeasureItems,
+    overscan: options.overscan,
+    isHorizontal: () => !options.isVertical(),
+    keep: options.pins,
+    initialItemCount: options.initialItemCount,
   });
-
-  // Where each row starts before there is an engine (on the server, before
-  // the scroller attaches): the sizes added up.
-  const offsets = ctx.memo(
-    () => [rows(), options.itemSize(), geometry.get()] as const,
-    (current, _itemSize, _geometry): readonly number[] => {
-      const result = new Array<number>(current.list.length + 1);
-      let at = 0;
-      current.list.forEach((row, index) => {
-        result[index] = at;
-        at += sizeOf(row.key);
-      });
-      result[current.list.length] = at;
-      return result;
-    },
-  );
-  const startOf = (index: number): number =>
-    engine ? engine.start(index) : (offsets()[index] ?? 0);
-  const endOf = (index: number): number =>
-    engine
-      ? engine.start(index) + engine.size(index)
-      : (offsets()[index + 1] ?? 0);
-  const total = (): number =>
-    engine ? engine.total() : (offsets()[rows().list.length] ?? 0);
+  const { isOn } = virtual;
 
   // The pins as one string, so a memo compares them by value.
   const pinned = () =>
     JSON.stringify(options.pins().filter((key) => key !== null));
 
+  // Options only: label rows render with their group (Groups), and before
+  // the scroller has a size the first `initialItemCount` options do.
   let lastKeys: readonly string[] = NONE;
   const renderedKeys = ctx.memo(
     () =>
       [
         collection(),
         isOn(),
-        version.get(),
+        virtual.range(),
         pinned(),
         options.initialItemCount(),
       ] as const,
-    (list, isVirtualized, _version, pins, initialCount): readonly string[] => {
+    (list, isVirtualized, range, pins, initialCount): readonly string[] => {
       if (!isVirtualized) return (lastKeys = list.keys);
       const current = rows();
       const indexes = new Set<number>();
-      const range = engine?.range() ?? null;
       if (range) {
         for (let at = range.start; at <= range.end; at++) {
           const row = current.list[at];
@@ -291,125 +205,11 @@ export function createVirtualList(ctx: Context, options: VirtualListOptions) {
     },
   );
 
-  // A row that moved is written again; rows that stay put keep their props.
-  ctx.watch(geometry.get, () => {
-    ctx.invalidateItems([...renderedKeys(), ...renderedSections()]);
+  // A row that moved is written again, and so is a group whose label row
+  // is out of view.
+  ctx.watch(virtual.layoutVersion, () => {
+    if (isOn()) ctx.invalidateItems([...renderedKeys(), ...renderedSections()]);
   });
-
-  /** Absolutely positioned at `start` along the axis, with a length when given. */
-  const place = (start: number, size?: number): LayoutStyle => {
-    const isVertical = options.isVertical();
-    const along = isScrollerRtl && !isVertical ? -start : start;
-    return {
-      position: 'absolute',
-      'inset-block-start': '0',
-      'inset-inline-start': '0',
-      translate: isVertical ? `0 ${along}px` : `${along}px 0`,
-      ...(size === undefined
-        ? {}
-        : { [isVertical ? 'block-size' : 'inline-size']: `${size}px` }),
-    };
-  };
-
-  // Measured rows (Sizes): observed by key; a 0 from a hidden row is ignored.
-  let observer: ResizeObserver | null = null;
-  const observed = new Map<Element, string>();
-  const onResize = (entries: readonly ResizeObserverEntry[]) => {
-    const current = rows();
-    let hasChanged = false;
-    ctx.batch(() => {
-      for (const entry of entries) {
-        const key = observed.get(entry.target);
-        if (key === undefined) continue;
-        const box = entry.borderBoxSize?.[0];
-        const rect = entry.target.getBoundingClientRect();
-        const size = Math.round(
-          options.isVertical()
-            ? (box?.blockSize ?? rect.height)
-            : (box?.inlineSize ?? rect.width),
-        );
-        if (size === 0 || measured.get(key) === size) continue;
-        measured.set(key, size);
-        hasChanged = true;
-        const index = current.indexOf.get(key);
-        if (engine && index !== undefined) engine.resize(index, size);
-      }
-      if (hasChanged) bump(geometry);
-    });
-  };
-  const observe = (key: string, element: unknown) => {
-    if (!isOn() || !isMeasured()) {
-      checkSize(key, element as HTMLElement);
-      return;
-    }
-    const target = element as HTMLElement;
-    const view = target.ownerDocument.defaultView;
-    if (!view?.ResizeObserver) return;
-    observer ??= new view.ResizeObserver(onResize);
-    observed.set(target, key);
-    observer.observe(target, { box: 'border-box' });
-    return () => {
-      observed.delete(target);
-      observer?.unobserve(target);
-    };
-  };
-  ctx.itemEffect('option', observe);
-  ctx.itemEffect('groupLabel', observe);
-  ctx.effect(() => () => {
-    observer?.disconnect();
-    observer = null;
-    observed.clear();
-  });
-
-  // Development checks (Layout): a missing scroller, a pinned option the
-  // consumer didn't render, a row whose size isn't `itemSize`.
-  let hasWarnedSize = false;
-  const checkSize = (key: string, element: HTMLElement) => {
-    if (!isOn() || hasWarnedSize || !isDevelopment()) return;
-    const rect = element.getBoundingClientRect();
-    const size = Math.round(options.isVertical() ? rect.height : rect.width);
-    if (size === 0 || size === sizeOf(key)) return;
-    hasWarnedSize = true;
-    warn(
-      `listbox: the row for "${key}" is ${size}px, but itemSize says ${sizeOf(key)}px, ` +
-        'so rows overlap or leave gaps. Fix its size, or set shouldMeasureItems.',
-    );
-  };
-  if (isDevelopment()) {
-    ctx.effect(() => {
-      if (!isOn()) return;
-      const timer = setTimeout(() => {
-        if (isOn() && !partElement(ctx, 'scroller')) {
-          warn(
-            'listbox: a virtualized list needs a scroller part around its list, ' +
-              'with a height and overflow: auto.',
-          );
-        }
-      });
-      return () => clearTimeout(timer);
-    });
-    let hasWarnedPin = false;
-    ctx.watch(renderedKeys, (keys) => {
-      if (!isOn() || hasWarnedPin) return;
-      setTimeout(() => {
-        const rendered = new Set(keys);
-        const missing = options
-          .pins()
-          .find(
-            (key) =>
-              key !== null &&
-              rendered.has(key) &&
-              ctx.itemElement('option', key) === null,
-          );
-        if (missing == null || hasWarnedPin) return;
-        hasWarnedPin = true;
-        warn(
-          `listbox: option "${missing}" is in renderedKeys but has no element. ` +
-            'Render every key of renderedKeys, keyed by it.',
-        );
-      });
-    });
-  }
 
   return {
     isOn,
@@ -422,53 +222,32 @@ export function createVirtualList(ctx: Context, options: VirtualListOptions) {
     },
     setSize: (): number | undefined =>
       isOn() ? collection().options.length : undefined,
-    listStyle: (): LayoutStyle | undefined =>
-      isOn()
-        ? {
-            position: 'relative',
-            [options.isVertical() ? 'block-size' : 'inline-size']:
-              `${total()}px`,
-          }
-        : undefined,
-    scrollerStyle: (): LayoutStyle | undefined =>
-      isOn() ? { 'overflow-anchor': 'none' } : undefined,
+    listStyle: virtual.listStyle,
+    scrollerStyle: virtual.scrollerStyle,
     optionStyle(key: string): LayoutStyle | undefined {
-      if (!isOn()) return undefined;
-      const current = rows();
-      const index = current.indexOf.get(key);
+      const index = rows().indexOf.get(key);
       if (index === undefined) return undefined;
-      const row = current.list[index]!;
-      const section =
-        row.section === null ? undefined : current.indexOf.get(row.section);
-      return place(
-        startOf(index) - (section === undefined ? 0 : startOf(section)),
-      );
+      const row = rows().list[index]!;
+      return virtual.itemStyle(key, row.section ?? undefined);
     },
     groupStyle(key: string): LayoutStyle | undefined {
-      if (!isOn()) return undefined;
-      const current = rows();
-      const first = current.indexOf.get(key);
-      const last = current.lastOf.get(key);
-      if (first === undefined || last === undefined) return undefined;
-      return place(startOf(first), endOf(last) - startOf(first));
+      const last = rows().lastOf.get(key);
+      return last === undefined ? undefined : virtual.spanStyle(key, last);
     },
     /**
      * Scrolls an option into view by its position (Focus), to the nearest
      * edge; once the view has a size, when it has none yet.
      */
     scrollTo(key: string): void {
-      const index = rows().indexOf.get(key);
-      if (index !== undefined) engine?.scrollTo(index);
+      virtual.scrollTo(key);
     },
     /**
      * Page Up and Page Down by geometry (Keyboard): the farthest option
      * within one view's length of `key`; `undefined` without a view.
      */
     pageFrom(key: string, step: 1 | -1): string | null | undefined {
-      const page = engine?.viewSize() ?? 0;
-      const current = rows();
-      const from = current.indexOf.get(key);
-      if (page === 0 || from === undefined) return undefined;
+      const page = virtual.viewSize();
+      if (page === 0 || !rows().indexOf.has(key)) return undefined;
       const list = collection();
       let target: string | null = null;
       for (
@@ -476,11 +255,10 @@ export function createVirtualList(ctx: Context, options: VirtualListOptions) {
         at !== null;
         at = step > 0 ? list.next(at) : list.previous(at)
       ) {
-        const index = current.indexOf.get(at)!;
         const distance =
           step > 0
-            ? endOf(index) - endOf(from)
-            : startOf(from) - startOf(index);
+            ? virtual.endOf(at) - virtual.endOf(key)
+            : virtual.startOf(key) - virtual.startOf(at);
         if (target !== null && distance > page) break;
         target = at;
       }
