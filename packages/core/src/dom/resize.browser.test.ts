@@ -653,6 +653,51 @@ describe('createResize drawing a box', () => {
     ]);
   });
 
+  it('leaves a box or handle drag that bubbles to a surface drawing on every press', () => {
+    const { api, root, box, handle, changes } = mount({
+      drawsOnEveryPress: true,
+    });
+    const moved = dragBy(box('a'), [[30, 0]]);
+    expect(api.resize.draft()).toMatchObject({ key: 'a', handle: 'move' });
+    moved.drop();
+    const resized = dragBy(handle('b', 'e'), [[20, 0]]);
+    expect(api.resize.draft()).toMatchObject({ key: 'b', handle: 'e' });
+    resized.drop();
+    expect(changes.map((each) => Object.keys(each.boxes))).toEqual([
+      ['a', 'b'],
+      ['a', 'b'],
+    ]);
+    expect(changes[0]!.boxes.a).toEqual({
+      x: 50,
+      y: 20,
+      width: 100,
+      height: 60,
+    });
+    expect(changes[1]!.boxes.b!.width).toBe(100);
+    // A press on empty space still draws.
+    const area = root.getBoundingClientRect();
+    const at = { x: area.left + 300, y: area.top + 20 };
+    pointer('pointerdown', at, {}, root);
+    pointer('pointermove', { x: at.x + 40, y: at.y + 30 });
+    pointer('pointerup', { x: at.x + 40, y: at.y + 30 }, {}, root);
+    expect(changes[2]!.boxes.drawn).toEqual({
+      x: 300,
+      y: 20,
+      width: 40,
+      height: 30,
+    });
+  });
+
+  it('leaves a press the box took to it even when the event cannot be prevented', () => {
+    const { api, box } = mount({ drawsOnEveryPress: true });
+    const a = box('a');
+    const start = centerOf(a);
+    pointer('pointerdown', start, { cancelable: false }, a);
+    pointer('pointermove', { x: start.x + 30, y: start.y });
+    expect(api.resize.draft()).toMatchObject({ key: 'a', handle: 'move' });
+    pointer('pointerup', { x: start.x + 30, y: start.y }, {}, a);
+  });
+
   it('keeps a drawn box square with Shift, and draws nothing for a press that does not move', () => {
     const { root, changes } = mount();
     const area = root.getBoundingClientRect();

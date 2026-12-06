@@ -244,7 +244,9 @@ export interface Resize {
    * pointer moves 3 px: the drag pulls a corner out from `at`, the press
    * in box units, Shift keeps it square, and the drop asks for it with the
    * reason `drag`. Call it from the surface's `pointerdown`, with the
-   * surface's element. Until the drop, the box is only the draft.
+   * surface's element: a press a box or a handle took, bubbling on, or one
+   * that was prevented, is left alone. Until the drop, the box is only the
+   * draft.
    */
   draw(
     event: PointerEvent,
@@ -433,6 +435,8 @@ export function createResize(
   /** The last events a handle took, so the box around it leaves them. */
   let handlePointer: Event | null = null;
   let handleKey: Event | null = null;
+  /** The last press the drag took, so `draw()` leaves it as it bubbles on. */
+  let taken: Event | null = null;
   /** Each box's other handlers, for the `dragstart` that ends a press. */
   const boxHandlers = new Map<string, DomHandlers>();
 
@@ -617,12 +621,16 @@ export function createResize(
     shouldCancelOnEscape: () => true,
     // A press a control inside the box handled, or one in a text field,
     // where it places the caret, stays theirs.
-    shouldStart: (event) =>
-      pressed !== null &&
-      draft.get() === null &&
-      !isDisabled(pressed.key) &&
-      !event.defaultPrevented &&
-      !isTextEntry(event.composedPath?.()[0] ?? event.target),
+    shouldStart: (event) => {
+      const isTaken =
+        pressed !== null &&
+        draft.get() === null &&
+        !isDisabled(pressed.key) &&
+        !event.defaultPrevented &&
+        !isTextEntry(event.composedPath?.()[0] ?? event.target);
+      if (isTaken) taken = event;
+      return isTaken;
+    },
     onDragStart: (detail) => {
       if (!pressed) return false;
       const { key, handle, at } = pressed;
@@ -1010,6 +1018,9 @@ export function createResize(
       );
     },
     draw(event, key, at, node) {
+      // A press a box or a handle took, bubbling on to the surface, stays
+      // theirs, as does one a control prevented (UI SDK's `accepts`).
+      if (event.defaultPrevented || event === taken) return;
       press({ key, handle: 'se', element: node, at }, event);
     },
     cancel: () => drag.cancel(),

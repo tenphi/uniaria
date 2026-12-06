@@ -996,7 +996,8 @@ window might have all eight, a dashboard widget only `se`.
   suits each handle, for your styles.
 - **Drawing.** `draw()` pulls a corner out of the press once the pointer
   moves 3 pixels, Shift keeps it square, and the drop asks for the new box
-  with the reason `drag`. Until then it's only the draft: render it from
+  with the reason `drag`. It leaves a press a box or a handle took, or one
+  that was prevented, so the surface can call it for every press. Until then it's only the draft: render it from
   `draft()`. Drawing needs a pointer, so offer another way to add a box,
   like a button that calls `resizeTo()` with a new key.
 - **The change** comes once per drop, with the reason `drag`, or per key,

@@ -336,7 +336,8 @@ handle move its edges (Shift a large step), an edge handle along its own
 axis only, and on an edge Home and End reach the smallest and largest
 size and the Page keys take a large step (reason `step`); `snap()`,
 `scale()`, Escape and `draw()`, which pulls a new box out of a press on
-empty space, are UI SDK's. Handles are sliders, as in UI SDK's image
+empty space and leaves one a box or a handle took (UI SDK's `accepts()`),
+are UI SDK's. Handles are sliders, as in UI SDK's image
 cropper, so a screen reader in browse mode passes the arrows on: the value
 is the width (the height for `n` and `s`) with the size as its text,
 following the committed box rather than the draft, so a drag is heard
