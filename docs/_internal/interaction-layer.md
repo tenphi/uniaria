@@ -255,8 +255,8 @@ grabs with Enter alone, as React Aria's keyboard drag starts; a key from a
 control inside the item, or a press in a text field, is left to it; and
 `itemProps(key, handlers)` takes the item's other handlers, keeps the keys
 it takes from them, and ends their press with `dragstart` when a drag
-starts, since a press doesn't check `defaultPrevented`. Not built: auto
-scroll, a floating preview, a key hint on each item (React Aria's
+starts, since a press doesn't check `defaultPrevented`. Not built: a
+floating preview, a key hint on each item (React Aria's
 `aria-describedby`), moving between lists, and React Aria's native drag and
 drop, which UI Kit's ListBox reordering uses.
 A stop mid-move ends the draft and invalidates its items itself, since
@@ -332,8 +332,29 @@ mouse or pen drag paints and Shift with a press stretches. Where it differs
 from UI SDK: touch doesn't paint, so a finger scrolls; a key from a control
 inside a cell is left to it; `cellProps(key, handlers)` wraps the cell's
 other handlers and ends their press when a paint starts; the reasons are
-UniAria's (`navigation`, `press`, `drag`, `action`). Not built: auto scroll
-while painting, and ranges over rows that aren't rendered.
+UniAria's (`navigation`, `press`, `drag`, `action`). Not built: ranges over
+rows that aren't rendered.
+
+Auto scroll (#111, #123) is UI SDK's `createAutoScroll`, which
+`createReorder`, `createMove`, `createLasso` and `createCellRange` run
+while a pointer drags (`autoScroll`, `false` to turn it off): within
+`edge` px (48) of a scroller's edge it scrolls up to `speed` px a frame
+(18), the faster the closer, every frame while the pointer rests; the
+innermost scroller under the pointer first, each axis on its own, then the
+page, vertically only; a scroller that can't go further hands over to the
+next one out; a pointer past the edge it was over, in line with it, keeps
+scrolling it; `inset()` starts an edge past a sticky header. After each
+frame that scrolled, `onScroll` gets how far each scroller went, and
+`scrolledAround()` sums the ones around an element: a reorder finds the
+place under a pointer at rest again and keeps its item under it (placed
+again in a microtask, where React and Vue render, so the frame paints it
+in place), a move grows its draft by the content's scroll, a lasso redraws
+and a cell range repaints to the cell under the pointer. React Aria's
+`useAutoScroll` serves native drag and drop in WebKit on macOS only, from a
+fixed 20 px band, and pointer drags get none, so UI SDK's behavior stands.
+Where it differs from UI SDK: it goes through the pointer's document and
+that document's window rather than the globals, so a drag inside an iframe
+scrolls there.
 
 Context menus (#150) are React Aria's `useContextMenu`: `createContextMenu`
 for a part and `createItemContextMenu` for a collection's items. The

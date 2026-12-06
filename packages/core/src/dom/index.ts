@@ -118,6 +118,14 @@ export type {
   CellRangeSelection,
   CellRangeValue,
 } from './cell-range';
+export { createAutoScroll, scrolledAround } from './auto-scroll';
+export type {
+  AutoScroll,
+  AutoScrolled,
+  AutoScrollInset,
+  AutoScrollOptions,
+  AutoScrollSettings,
+} from './auto-scroll';
 export { createReorder, reorderMessage } from './reorder';
 export { createMove, moveMessage } from './move';
 export type {

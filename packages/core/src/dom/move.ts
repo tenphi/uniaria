@@ -38,13 +38,17 @@
  *   scrolling.
  * - **Announcements.** Each move is announced (`moveMessage`, English, or
  *   `message()`), since nothing else tells a screen reader where it went.
+ * - **Scrolling.** Near a scroller's edge, a drag scrolls it
+ *   (`createAutoScroll`), and the draft grows by how far the content went,
+ *   so the items stay under a pointer at rest.
  *
- * Not built: resizing, scrolling a container near its edge while
- * dragging, and a floating preview.
+ * Not built: resizing and a floating preview.
  */
 
 import type { ChangeOptions } from '../runtime';
 import { announce } from './announcer';
+import { createAutoScroll, scrolledAround } from './auto-scroll';
+import type { AutoScroll, AutoScrollSettings } from './auto-scroll';
 import { changeOf } from './change';
 import { createDrag } from './drag';
 import { isComposing } from './events';
@@ -157,6 +161,11 @@ export interface MoveOptions {
    * `moveMessage` (English) by default. `''` says nothing.
    */
   message?(message: MoveMessage): string;
+  /**
+   * How a drag scrolls near a scroller's edge (`createAutoScroll`);
+   * `false` turns it off.
+   */
+  readonly autoScroll?: AutoScrollSettings | false;
 }
 
 export interface Move {
@@ -295,6 +304,42 @@ export function createMove(ctx: MoveContext, options: MoveOptions): Move {
     return true;
   };
 
+  /** The drag's pointer and scrolling, to place it again as content scrolls. */
+  let follow: {
+    offsetX: number;
+    offsetY: number;
+    event: PointerEvent;
+    scrollX: number;
+    scrollY: number;
+    readonly scroll: AutoScroll | null;
+  } | null = null;
+
+  const stopFollowing = () => {
+    follow?.scroll?.stop();
+    follow = null;
+  };
+
+  /** Sets the draft for the pointer's offset and the content's scroll. */
+  const update = () => {
+    const current = draft.get();
+    if (!current || !follow) return;
+    const scale = options.scale?.() || 1;
+    const offset = {
+      dx: (follow.offsetX + follow.scrollX) / scale,
+      dy: (follow.offsetY + follow.scrollY) / scale,
+    };
+    const snapped: { dx: number; dy: number; guides?: readonly SnapGuide[] } =
+      options.snap?.(offset, { keys: current.keys, event: follow.event }) ??
+      offset;
+    const { dx, dy } = bounded(current.keys, snapped.dx, snapped.dy);
+    setDraft({
+      keys: current.keys,
+      dx,
+      dy,
+      ...(snapped.guides ? { guides: snapped.guides } : {}),
+    });
+  };
+
   const drag = createDrag(ctx, {
     element: () => (pressed === null ? null : element(pressed)),
     threshold: 3,
@@ -319,28 +364,43 @@ export function createMove(ctx: MoveContext, options: MoveOptions): Move {
           ?.dragstart?.(detail.event as unknown as DragEvent);
       }
       setDraft({ keys, dx: 0, dy: 0 });
+      const settings = options.autoScroll;
+      const node = element(keys[0]!);
+      follow = {
+        offsetX: 0,
+        offsetY: 0,
+        event: detail.event as PointerEvent,
+        scrollX: 0,
+        scrollY: 0,
+        scroll:
+          settings === false || !node
+            ? null
+            : createAutoScroll({
+                ...settings,
+                document: node.ownerDocument,
+                ignore: () => element(keys[0]!),
+                onScroll: ({ scrolled }) => {
+                  if (!follow) return;
+                  const moved = scrolledAround(element(keys[0]!), scrolled);
+                  follow.scrollX = moved.x;
+                  follow.scrollY = moved.y;
+                  ctx.batch(update);
+                },
+              }),
+      };
       return true;
     },
     onDrag: (detail) => {
-      const current = draft.get();
-      if (!current) return;
-      const scale = options.scale?.() || 1;
-      const offset = { dx: detail.offsetX / scale, dy: detail.offsetY / scale };
-      const snapped: { dx: number; dy: number; guides?: readonly SnapGuide[] } =
-        options.snap?.(offset, {
-          keys: current.keys,
-          event: detail.event as PointerEvent,
-        }) ?? offset;
-      const { dx, dy } = bounded(current.keys, snapped.dx, snapped.dy);
-      setDraft({
-        keys: current.keys,
-        dx,
-        dy,
-        ...(snapped.guides ? { guides: snapped.guides } : {}),
-      });
+      if (!follow) return;
+      follow.offsetX = detail.offsetX;
+      follow.offsetY = detail.offsetY;
+      follow.event = detail.event as PointerEvent;
+      follow.scroll?.update(detail.x, detail.y);
+      update();
     },
     onDragEnd: (detail) => {
       pressed = null;
+      stopFollowing();
       const current = draft.get();
       if (!current) return;
       setDraft(null);
@@ -362,6 +422,7 @@ export function createMove(ctx: MoveContext, options: MoveOptions): Move {
   // Stopping mid-drag puts the items back.
   ctx.effect(() => () => {
     drag.cancel();
+    stopFollowing();
     pressed = null;
     if (draft.get()) setDraft(null);
   });

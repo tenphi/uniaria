@@ -545,6 +545,7 @@ asks for the new order once, with the change reason `drag`. After UI SDK's
 | `allowsAltArrows?()`      | Alt with an arrow, Home or End moves the focused item at once; `false`.                                                                     |
 | `label?(key)`             | The name screen readers hear for an item; its text by default.                                                                              |
 | `message?(message)`       | What screen readers hear for each step, in your language; `reorderMessage`, in English, by default. `''` says nothing.                      |
+| `autoScroll?`             | How a drag scrolls near a scroller's edge: [`createAutoScroll`](#createautoscroll)'s `edge`, `speed` and `inset`. `false` turns it off.     |
 
 It returns:
 
@@ -577,6 +578,9 @@ It returns:
   `--drag-y`: how far to translate it to stay under the pointer while the
   list reorders around it. Use them in your styles, such as
   `[data-dragging] { translate: var(--drag-x) var(--drag-y); }`.
+- **Scrolling.** Held near a scroller's edge, a drag scrolls it, the
+  faster the closer, and the item moves on to the rows that come into
+  view, staying under the pointer.
 - **Groups.** With `group`, the items moving with the picked-up item gather
   into one block where it is, and move together.
 - **Focus.** A framework that moves a node to reorder it drops its focus to
@@ -613,9 +617,8 @@ setup(ctx) {
 // return { attrs: { ...roving.attrs, ...attrs, role: 'option' }, on };
 ```
 
-Not built yet: scrolling a scroller near its edge while dragging, a
-floating preview, moving items between lists, and virtualized lists: a
-drag measures the items that are rendered. Keep a menu item or a
+Not built yet: a floating preview, moving items between lists, and
+virtualized lists: a drag measures the items that are rendered. Keep a menu item or a
 button that calls `move()` too, for users who can't drag or don't know the
 keys.
 
@@ -647,6 +650,7 @@ once. After UI SDK's `createMove`.
 | `onDraftChange?(draft)`          | Hears the draft as a drag starts, on every step, and `null` as it ends: for something outside to follow it, like another person's screen.                                  |
 | `label?(key)`                    | The name screen readers hear for an item; its text by default.                                                                                                             |
 | `message?(message)`              | What screen readers hear after a move, in your language; `moveMessage`, in English, by default. `''` says nothing.                                                         |
+| `autoScroll?`                    | How a drag scrolls near a scroller's edge: [`createAutoScroll`](#createautoscroll)'s `edge`, `speed` and `inset`. `false` turns it off.                                    |
 
 It returns:
 
@@ -666,6 +670,9 @@ It returns:
 - **Following the pointer.** The dragged items get `--move-x` and
   `--move-y`, the draft offset in your units. Use them in your styles:
   `[data-dragging] { translate: var(--move-x) var(--move-y); }`.
+- **Scrolling.** Held near a scroller's edge, a drag scrolls it, and the
+  draft offset grows by how far the content went, so the items stay under
+  the pointer.
 - **Landing.** A drop or a nudge lands on the `step()` grid, inside
   `bounds()`. The draft stays inside the bounds too, for the whole group, so
   nothing jumps as it drops. `moveBy()` and `moveTo()` land where they ask,
@@ -699,8 +706,7 @@ setup(ctx) {
 // return api.move.itemProps(key, roving.on);
 ```
 
-Not built yet: resizing, scrolling a container near its edge while
-dragging, and a floating preview.
+Not built yet: resizing and a floating preview.
 
 ### createLasso
 
@@ -711,17 +717,18 @@ createLasso(ctx, options: LassoOptions): Lasso
 Drawing a rectangle on empty space selects every item it touches, as on a
 desktop or a design canvas. It is built on [`createDrag`](#createdrag).
 
-| Option                  | Description                                                                               |
-| ----------------------- | ----------------------------------------------------------------------------------------- |
-| `surface`               | The part the rectangle is drawn on. Give it a position, such as `relative`.               |
-| `item`                  | The item part the rectangle selects.                                                      |
-| `keys()`                | The keys of the rendered items.                                                           |
-| `selectedKeys()`        | The selection now, which Shift adds to.                                                   |
-| `onSelect(keys, event)` | The pointer lifted: select these keys.                                                    |
-| `isSelectable?(key)`    | An item the rectangle can select; every item by default.                                  |
-| `isDisabled?()`         | No rectangle starts, and one being drawn lets go.                                         |
-| `shouldStart?(event)`   | Whether a press may start one; by default, a press on the surface itself.                 |
-| `message?(count)`       | What screen readers hear when it selects, such as "3 items selected"; nothing by default. |
+| Option                  | Description                                                                                                                             |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `surface`               | The part the rectangle is drawn on. Give it a position, such as `relative`.                                                             |
+| `item`                  | The item part the rectangle selects.                                                                                                    |
+| `keys()`                | The keys of the rendered items.                                                                                                         |
+| `selectedKeys()`        | The selection now, which Shift adds to.                                                                                                 |
+| `onSelect(keys, event)` | The pointer lifted: select these keys.                                                                                                  |
+| `isSelectable?(key)`    | An item the rectangle can select; every item by default.                                                                                |
+| `isDisabled?()`         | No rectangle starts, and one being drawn lets go.                                                                                       |
+| `shouldStart?(event)`   | Whether a press may start one; by default, a press on the surface itself.                                                               |
+| `message?(count)`       | What screen readers hear when it selects, such as "3 items selected"; nothing by default.                                               |
+| `autoScroll?`           | How a drag scrolls near a scroller's edge: [`createAutoScroll`](#createautoscroll)'s `edge`, `speed` and `inset`. `false` turns it off. |
 
 It returns `isDrawing()`, `rect()` (in the surface's content coordinates),
 `isTouched(key)`, `style()` for the rectangle's part, `handlers` for the
@@ -735,6 +742,8 @@ surface (`mergeHandlers()`), and `cancel()`.
   you mark them (`data-lasso`, say), and `style()` places and sizes the
   rectangle's part, hidden while none is drawn. The surface may scroll
   while drawing: items stay where they are, and the rectangle follows.
+  Held near the edge of the surface, or of the page, the rectangle scrolls
+  it and grows with it.
 - **End.** The selection changes once, when the pointer lifts, and the
   click after is prevented. Escape lets go without selecting.
 
@@ -769,16 +778,17 @@ beside the [roving focus](#createrovingfocus) that keeps the active cell,
 and reads the grid as [`gridMove`](./collections.md#grids) does. The math
 is the [cell range helpers](./collections.md#cell-ranges).
 
-| Option                    | Description                                                                                                |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `item`                    | The cell part.                                                                                             |
-| `layout()`                | The grid's `keys`, row by row, and its `columns`.                                                          |
-| `active()`                | The active cell, which keeps focus: the roving focus's `tabStop()`.                                        |
-| `value()`                 | The range now, `{ anchor, end }`, or `null` for the active cell alone.                                     |
-| `onChange(value, change)` | Asks for a new range. Pass `change` on to the bindable and return what `set()` returns.                    |
-| `isDisabled?()`           | No range changes, and a paint in progress stops.                                                           |
-| `reveal?(key)`            | Shows a cell the keyboard grew the range to; scrolls it into view by default.                              |
-| `message?(range)`         | What screen readers hear after the keyboard changes the range; `cellRangeMessage`, in English, by default. |
+| Option                    | Description                                                                                                                             |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `item`                    | The cell part.                                                                                                                          |
+| `layout()`                | The grid's `keys`, row by row, and its `columns`.                                                                                       |
+| `active()`                | The active cell, which keeps focus: the roving focus's `tabStop()`.                                                                     |
+| `value()`                 | The range now, `{ anchor, end }`, or `null` for the active cell alone.                                                                  |
+| `onChange(value, change)` | Asks for a new range. Pass `change` on to the bindable and return what `set()` returns.                                                 |
+| `isDisabled?()`           | No range changes, and a paint in progress stops.                                                                                        |
+| `reveal?(key)`            | Shows a cell the keyboard grew the range to; scrolls it into view by default.                                                           |
+| `message?(range)`         | What screen readers hear after the keyboard changes the range; `cellRangeMessage`, in English, by default.                              |
+| `autoScroll?`             | How a drag scrolls near a scroller's edge: [`createAutoScroll`](#createautoscroll)'s `edge`, `speed` and `inset`. `false` turns it off. |
 
 It returns `range()` (the [`CellRange`](./collections.md#cell-ranges), or
 `null`), `includes(key)`, `isPainting()`, `rootProps()` for the grid's
@@ -798,7 +808,8 @@ to?)` (counted from 0), and `text(read)`.
 - **Pointer.** A mouse or pen press drops the range, and dragging from it
   paints a range to the cell under the pointer. Shift with a press
   stretches the range from the active cell, which keeps focus. Touch only
-  focuses, so a finger scrolls the grid.
+  focuses, so a finger scrolls the grid. Held near the grid's edge, a
+  paint scrolls it and reaches the cells that come into view.
 - **Cells** get `aria-selected`, `data-selected` and `data-range-edge`
   (`"top left"` and so on), to outline the range with
   `[data-range-edge~="top"]`. Only the cells whose state changed are
@@ -842,10 +853,57 @@ setup(ctx) {
 // return { attrs: { ...roving.attrs, ...attrs, role: 'gridcell' }, on };
 ```
 
-Not built yet: scrolling the grid near its edge while painting, and ranges
-over rows that aren't rendered: the layout is the rendered grid. A short
+Not built yet: ranges over rows that aren't rendered: the layout is the rendered grid. A short
 last row is left out of `selectAll()` and whole columns, since no
 rectangle holds it.
+
+### createAutoScroll
+
+```ts
+createAutoScroll(options?: AutoScrollOptions): AutoScroll
+```
+
+Scrolling while a pointer drags near an edge, so a drag reaches what's out
+of view: a row past the bottom of a long list, a column off the side of a
+board. `createReorder`, `createMove`, `createLasso` and `createCellRange`
+use it (their `autoScroll` option); call it yourself for a drag of your
+own. After UI SDK's `createAutoScroll`.
+
+| Option               | Description                                                                                                                              |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `edge?`              | How far in from an edge scrolling starts, in px; 48.                                                                                     |
+| `speed?`             | The fastest it scrolls, in px a frame, with the pointer at the edge; 18.                                                                 |
+| `inset?(scroller)`   | How much of a scroller other content covers, like a sticky header: a number, or `{ top, right, bottom, left }`. The edge starts past it. |
+| `document?`          | The document the pointer is in; the global one by default.                                                                               |
+| `ignore?()`          | An element under the pointer to look past, like a dragged copy.                                                                          |
+| `onScroll?(details)` | Runs after each frame that scrolled, with `scrolled`: how far each scroller went since the drag began, as `{ scroller, x, y }`.          |
+
+It returns `update(x, y)`, which you call with the pointer's viewport
+position on every move, and `stop()`, as the drag ends.
+
+- **Edges.** Within `edge` of a scroller's edge it scrolls, the faster the
+  closer. A band is never wider than a third of its scroller, so a short
+  list keeps a calm middle.
+- **Which scroller.** The one under the pointer, the innermost first, each
+  axis on its own, then the page, up and down only. One that can't go
+  further hands over to the next one out.
+- **Past the edge.** A pointer that leaves a scroller past its edge, in
+  line with it (above a list, outside the window), keeps scrolling it at
+  full speed.
+- **Holding still.** It scrolls every frame while the pointer rests near
+  an edge. `scrolledAround(element, scrolled)` sums how far the scrollers
+  around an element went, to move a dragged item along with its content.
+
+```ts
+// A drag of your own: scroll near the edges, and find the target again
+// under a pointer that rests while the content moves.
+const scroll = createAutoScroll({
+  document: element.ownerDocument,
+  onScroll: () => ctx.batch(() => retarget(last.x, last.y)),
+});
+// On each pointer move: scroll.update(event.clientX, event.clientY).
+// As the drag ends: scroll.stop().
+```
 
 ### createHover
 

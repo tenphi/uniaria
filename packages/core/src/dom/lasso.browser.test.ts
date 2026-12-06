@@ -243,4 +243,32 @@ describe('createLasso', () => {
     expect(selections).toEqual([['f']]);
     await expect.poll(() => clicks).toEqual([true]);
   });
+
+  it('scrolls the surface near its edge, and the rectangle grows with it', async () => {
+    const { surface, lasso, at, touched } = mount(
+      {},
+      'height: 120px; overflow: auto',
+    );
+    const filler = document.createElement('div');
+    filler.setAttribute(
+      'style',
+      'position: absolute; left: 0; top: 0; width: 1px; height: 600px',
+    );
+    surface.append(filler);
+    pointer('pointerdown', at(5, 5), {}, surface);
+    pointer('pointermove', at(10, 10));
+    pointer('pointermove', at(150, 116));
+    await new Promise<void>((resolve) => {
+      let left = 6;
+      const step = () => (--left ? requestAnimationFrame(step) : resolve());
+      requestAnimationFrame(step);
+    });
+    const scrolled = surface.scrollTop;
+    expect(scrolled).toBeGreaterThan(10);
+    expect(lasso.style.top).toBe('5px');
+    expect(lasso.style.height).toBe(`${111 + scrolled}px`);
+    // It reached the second row below the first one.
+    expect(touched()).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
+    pointer('pointerup', at(150, 116));
+  });
 });

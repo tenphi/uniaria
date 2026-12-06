@@ -30,7 +30,9 @@
  *   the click after is prevented. Touch drags only from a `handle` part,
  *   since a finger on an item scrolls the list. The item under the pointer
  *   gets `--drag-x` and `--drag-y`, how far to translate it to stay under
- *   the pointer while the list reorders around it. Escape lets go.
+ *   the pointer while the list reorders around it. Escape lets go. Near
+ *   a scroller's edge the list scrolls (`createAutoScroll`), and the item
+ *   stays under the pointer while it does.
  * - **Groups.** `group(key)` names the keys that move with an item, like
  *   the selection; they gather into one block where the item is.
  * - **Focus.** A framework that moves a focused element's node to reorder
@@ -39,8 +41,7 @@
  *   or `message()`), since nothing else tells a screen reader where the
  *   item went.
  *
- * Not built: auto-scrolling near a scroller's edge, a floating preview, a
- * description of the keys on each item, moving items between lists, and
+ * Not built: a floating preview, a description of the keys on each item, moving items between lists, and
  * virtualized lists (a drag measures the rendered items).
  */
 
@@ -52,6 +53,8 @@ import {
 } from '../collections';
 import type { ChangeOptions } from '../runtime';
 import { announce } from './announcer';
+import { createAutoScroll, scrolledAround } from './auto-scroll';
+import type { AutoScroll, AutoScrollSettings } from './auto-scroll';
 import { changeOf } from './change';
 import { createDrag } from './drag';
 import { isComposing } from './events';
@@ -129,6 +132,11 @@ export interface ReorderOptions {
    * `reorderMessage` (English) by default. `''` says nothing.
    */
   message?(message: ReorderMessage): string;
+  /**
+   * How a pointer drag scrolls near a scroller's edge
+   * (`createAutoScroll`); `false` turns it off.
+   */
+  readonly autoScroll?: AutoScrollSettings | false;
 }
 
 export interface Reorder {
@@ -425,7 +433,11 @@ export function createReorder(
     readonly top: number;
     pointerX: number;
     pointerY: number;
+    /** How far the scrollers around the item went since the drag began. */
+    scrollX: number;
+    scrollY: number;
     frame: number;
+    readonly scroll: AutoScroll | null;
   } | null = null;
 
   // Layout offsets ignore transforms, so the translation doesn't count
@@ -436,16 +448,40 @@ export function createReorder(
     if (!node) return;
     node.style.setProperty(
       '--drag-x',
-      `${follow.pointerX - follow.x - (node.offsetLeft - follow.left)}px`,
+      `${follow.pointerX - follow.x - (node.offsetLeft - follow.left) + follow.scrollX}px`,
     );
     node.style.setProperty(
       '--drag-y',
-      `${follow.pointerY - follow.y - (node.offsetTop - follow.top)}px`,
+      `${follow.pointerY - follow.y - (node.offsetTop - follow.top) + follow.scrollY}px`,
     );
   };
+  /**
+   * Places the item now, and again once the list rendered a new order: in
+   * a microtask, where React and Vue render a store change, so a scroll
+   * inside an animation frame paints it in place, and in the next frame,
+   * for a list that renders later.
+   */
+  const placeAfterRender = () => {
+    place();
+    if (!follow) return;
+    const at = follow;
+    queueMicrotask(() => {
+      if (follow === at) place();
+    });
+    const view = element(follow.key)?.ownerDocument.defaultView;
+    if (view && !follow.frame) {
+      follow.frame = view.requestAnimationFrame(() => {
+        if (!follow) return;
+        follow.frame = 0;
+        place();
+      });
+    }
+  };
+
   const stopFollowing = () => {
     if (!follow) return;
     const node = element(follow.key);
+    follow.scroll?.stop();
     if (follow.frame) {
       node?.ownerDocument.defaultView?.cancelAnimationFrame(follow.frame);
     }
@@ -475,6 +511,7 @@ export function createReorder(
       // A press on the item ends without pressing, as when the browser's
       // own drag takes over.
       innerHandlers.get(key)?.dragstart?.(detail.event as unknown as DragEvent);
+      const settings = options.autoScroll;
       follow = {
         key,
         x: detail.x - detail.offsetX,
@@ -483,7 +520,29 @@ export function createReorder(
         top: node.offsetTop,
         pointerX: detail.x,
         pointerY: detail.y,
+        scrollX: 0,
+        scrollY: 0,
         frame: 0,
+        scroll:
+          settings === false
+            ? null
+            : createAutoScroll({
+                ...settings,
+                document: node.ownerDocument,
+                ignore: () => (follow ? element(follow.key) : null),
+                // A pointer at rest over content that scrolled points at
+                // another place, and the item scrolled away from it.
+                onScroll: ({ scrolled }) => {
+                  const current = draft.get();
+                  if (!follow || !current) return;
+                  const moved = scrolledAround(element(follow.key), scrolled);
+                  follow.scrollX = moved.x;
+                  follow.scrollY = moved.y;
+                  const { pointerX, pointerY } = follow;
+                  ctx.batch(() => moveTo(indexAt(current, pointerX, pointerY)));
+                  placeAfterRender();
+                },
+              }),
       };
       place();
       return true;
@@ -493,18 +552,10 @@ export function createReorder(
       if (!current || !follow) return;
       follow.pointerX = detail.x;
       follow.pointerY = detail.y;
+      follow.scroll?.update(detail.x, detail.y);
       moveTo(indexAt(current, detail.x, detail.y));
-      place();
-      // The list renders the new order after this, so the item is placed
-      // again once it has.
-      const view = element(follow.key)?.ownerDocument.defaultView;
-      if (view && !follow.frame) {
-        follow.frame = view.requestAnimationFrame(() => {
-          if (!follow) return;
-          follow.frame = 0;
-          place();
-        });
-      }
+      // The list renders the new order after this.
+      placeAfterRender();
     },
     onDragEnd: (detail) => {
       stopFollowing();
