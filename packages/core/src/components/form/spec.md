@@ -386,6 +386,9 @@ the detached control has none.
 
 A disabled or read-only field isn't checked and holds no errors from
 checks, as HTML bars them from constraint validation (Resolved questions 9).
+So is one whose control the browser bars: a native control's own `disabled`
+or `readonly` (on a type `readonly` applies to), or a disabled `<fieldset>`
+around it.
 
 ### Messages
 
@@ -640,7 +643,8 @@ error). With a form, the rules become:
 - **A submit.** Errors it shows aren't announced one by one: focus moves to
   the first invalid field, which reads its error with its description. An
   error shown by the blur the press on the submit button caused counts as
-  the submit's. When focus doesn't move, because the first invalid field
+  the submit's, for a submit button outside the `<form>` that names it
+  (`form="signup"`) too. When focus doesn't move, because the first invalid field
   already has it (Enter in the field just left wrong) or no invalid field
   can take focus, Form announces the first error with its field's label,
   assertively: the user would hear nothing otherwise (Resolved questions 8).

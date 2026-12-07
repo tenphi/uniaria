@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { commands, userEvent } from 'vitest/browser';
 
 import './checkbox';
 import './checkbox-group';
@@ -410,5 +410,87 @@ describe('constraints', () => {
     await userEvent.keyboard('a@x.com,b@x.com');
     const result = await formIn(container).validate();
     expect(result.isValid).toBe(true);
+  });
+});
+
+/** Real mouse input, from the commands `@uniaria/testing` registers. */
+const mouse = commands as unknown as {
+  uniPointerDown(selector: string, button: 'left'): Promise<void>;
+  uniPointerUp(button: 'left'): Promise<void>;
+};
+
+describe('a submit button outside the form', () => {
+  it('holds the blur’s check while pressed, so its click submits', async () => {
+    const container = parse(`
+      <uni-form><form data-uni="form" id="signup" novalidate>
+        <uni-text-field required>
+          <div data-uni="text-field">
+            <label data-element="Label">Email</label>
+            <input data-element="Input" name="email" />
+            <p data-element="Error"><span data-element="ErrorText"></span></p>
+          </div>
+        </uni-text-field>
+      </form></uni-form>
+      <button id="send" type="submit" form="signup">Send</button>`);
+    document.body.append(container);
+    await settle();
+    let submits = 0;
+    container.querySelector('form')!.addEventListener('submit', () => {
+      submits++;
+    });
+    inputNamed(container, 'email').focus();
+    await mouse.uniPointerDown('#send', 'left');
+    await tick();
+    expect(stateOf(container).fields.email?.errors).toEqual([]);
+    await mouse.uniPointerUp('left');
+    await settle();
+    expect(submits).toBe(1);
+  });
+});
+
+describe('a control the browser bars from validation', () => {
+  it('isn’t checked when natively disabled or read-only', async () => {
+    const container = parse(`
+      <uni-form><form data-uni="form" novalidate>
+        <uni-field required>
+          <label data-element="Label">Code</label>
+          <input data-element="Control" name="code" disabled />
+        </uni-field>
+        <uni-field required>
+          <label data-element="Label">Note</label>
+          <input data-element="Control" name="note" readonly />
+        </uni-field>
+        <fieldset disabled>
+          <uni-text-field required>
+            <div data-uni="text-field">
+              <label data-element="Label">Email</label>
+              <input data-element="Input" name="email" />
+            </div>
+          </uni-text-field>
+        </fieldset>
+      </form></uni-form>`);
+    document.body.append(container);
+    await settle();
+    const result = await formIn(container).validate();
+    expect(result.isValid).toBe(true);
+  });
+
+  it('is checked once enabled', async () => {
+    const container = parse(`
+      <uni-form><form data-uni="form" novalidate>
+        <fieldset disabled>
+          <uni-text-field required>
+            <div data-uni="text-field">
+              <label data-element="Label">Email</label>
+              <input data-element="Input" name="email" />
+            </div>
+          </uni-text-field>
+        </fieldset>
+      </form></uni-form>`);
+    document.body.append(container);
+    await settle();
+    container.querySelector('fieldset')!.disabled = false;
+    const result = await formIn(container).validate();
+    expect(result.isValid).toBe(false);
   });
 });
