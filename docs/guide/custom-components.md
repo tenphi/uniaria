@@ -119,7 +119,8 @@ What each piece does:
   and can cancel the change. A `set()` without it reports the reason
   `action` and the source `programmatic`, as your own code's would. See
   [Why a value changed](./state.md#why-a-value-changed).
-- **`expose()`** is the public state. Keep it small: it is API.
+- **`expose()`** is the public state. Keep it small: it is API. Leave it
+  out when the component has none: its state is then an empty object.
 - **`connect()`** returns attributes and handlers for every part, from current
   state. It runs again after every change and UniAria writes only the
   attributes that differ, so keep it cheap and pure. ARIA values are strings
@@ -767,57 +768,55 @@ Tab order, the arrows (right to left too), Home, End and wrapping.
 
 ```ts
 // toolbar.ts
-import { createListCollection } from '@uniaria/core/collections';
-import { createRovingFocus } from '@uniaria/core/dom';
 import { defineBehavior, prop } from '@uniaria/core';
-
-export interface Tool {
-  readonly key: string;
-  readonly label: string;
-  readonly isDisabled?: boolean;
-}
+import type { DefaultItem } from '@uniaria/core/collections';
+import { createRovingFocus, mergePartProps } from '@uniaria/core/dom';
 
 export const toolbar = defineBehavior({
   name: 'toolbar',
   parts: ['root'],
   itemParts: ['item'],
   props: {
-    items: prop<readonly Tool[]>([]),
-    label: prop<string | undefined>(undefined, { type: 'string' }),
+    items: prop<readonly DefaultItem[]>([], {
+      attribute: false,
+      adopt: { items: { item: 'item' } },
+    }),
   },
-  setup(ctx) {
-    const collection = ctx.memo(
-      () => [ctx.props.items()] as const,
-      (items) =>
-        createListCollection(items, {
-          getKey: (tool) => tool.key,
-          getTextValue: (tool) => tool.label,
-          isDisabled: (tool) => tool.isDisabled ?? false,
-          getChildren: () => undefined,
-        }),
-    );
-    const roving = createRovingFocus(ctx, {
-      collection,
-      element: (key) => ctx.itemElement('item', key) as HTMLElement | null,
-      root: () => ctx.element('root') as Element | null,
-    });
-    return { roving };
-  },
-  expose: () => ({}),
-  connect: ({ props }) => ({
-    root: { attrs: { role: 'toolbar', 'aria-label': props.label() } },
+  setup: (ctx) => ({
+    roving: createRovingFocus(ctx, { part: 'item', items: ctx.props.items }),
+  }),
+  connect: ({ api }) => ({
+    root: mergePartProps(api.roving.rootProps(), {
+      attrs: { role: 'toolbar' },
+    }),
   }),
   connectItem: ({ api }, _part, key) => api.roving.itemProps(key),
 });
 ```
 
+- **`items`** are `{ key, textValue?, isDisabled? }`, the shape every
+  collection reads by default (`DefaultItem`): `createRovingFocus` builds
+  the collection from them, again only when the array changes. Items of
+  another shape go through
+  [`createListCollection`](../api/collections.md#list-collections) with
+  accessors, passed as `collection`.
+- **`part: 'item'`** names the item part, so roving focus finds each item's
+  element, and the root's for the reading direction.
+- **`mergePartProps`** puts the root's role together with roving focus's
+  own `tabindex` and `focusin`, which keep an empty list reachable and send
+  focus on the root to the tab stop.
+- **No `expose()`**: the toolbar has no public state.
+- **`adopt`** lets the element read the items from its markup.
+
+The label is the consumer's, in their markup:
+
 ```tsx
-const ui = useBehavior(toolbar, { items: tools, label: 'Formatting' });
+const ui = useBehavior(toolbar, { items: tools });
 return (
-  <div {...ui.parts.root}>
+  <div {...ui.parts.root} aria-label="Formatting">
     {tools.map((tool) => (
       <button key={tool.key} {...ui.getItemProps('item', tool.key)}>
-        {tool.label}
+        {tool.textValue}
       </button>
     ))}
   </div>
@@ -827,8 +826,8 @@ return (
 As an element, the items are in the markup, each marked with its key:
 
 ```html
-<acme-toolbar label="Formatting">
-  <div data-uni="toolbar">
+<acme-toolbar>
+  <div data-uni="toolbar" aria-label="Formatting">
     <button data-element="Item" data-key="bold">Bold</button>
     <button data-element="Item" data-key="italic">Italic</button>
   </div>
@@ -855,9 +854,10 @@ The rest comes from the same building blocks:
   focus and leaves the selection. See
   [Modifiers](../api/dom.md#modifiers).
 - **A list, a tree or a menu**: `allowsTypeahead: () => true`, so typing
-  moves to the item whose text starts with it, and `api.roving.rootProps()`
-  merged into the root's part props, so a list that scrolls isn't a Tab stop
-  of its own and an empty one still is.
+  moves to the item whose `textValue` starts with it.
+- **Roles on the items**, as a menubar's `menuitem`:
+  `mergePartProps(api.roving.itemProps(key), { attrs: { role: 'menuitem' } })`
+  in `connectItem()`.
 - **A grid or any other layout**: `move(key, event)` returns the item a key
   moves focus to, in place of the arrows, Home and End. `gridMove()` moves
   by row and column, and `spatialMove()` to the nearest item on screen. See
