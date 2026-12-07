@@ -331,6 +331,20 @@ describe.each([
         expect(style(part(number, 'Increment')).color).not.toBe(page);
       },
     );
+
+    test.runIf(isChromium)(
+      'in forced colors, a disabled box takes the disabled label’s color',
+      async () => {
+        await emulateMedia({ forcedColors: 'active' });
+        const enabled = await adapter.textField();
+        const text = style(part(enabled, 'Input')).color;
+        const root = await adapter.textField({ isDisabled: true });
+        const disabled = style(part(root, 'Label')).color;
+        expect(disabled).not.toBe(text);
+        expect(style(part(root, 'Wrapper')).borderTopColor).toBe(disabled);
+        expect(style(part(root, 'Input')).color).toBe(disabled);
+      },
+    );
   });
 });
 

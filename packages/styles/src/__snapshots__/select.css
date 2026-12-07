@@ -139,13 +139,17 @@
 
 [data-uni="select"]:where([data-invalid]:not([data-disabled]):not(:has([data-element="Input"]:disabled))) [data-element="Trigger"]:where(:not([data-uni="select"] [data-uni]:not([data-uni="select"]) *)):where(:not(:disabled, [data-disabled])) { border: var(--uni-border-width) solid var(--uni-danger-border-color); }
 
-[data-uni="select"]:where(:is(:not([data-disabled]):has([data-element="Input"]:disabled), [data-disabled])) [data-element="Trigger"]:where(:not([data-uni="select"] [data-uni]:not([data-uni="select"]) *)), [data-uni="select"]:where(:not([data-disabled]):not(:has([data-element="Input"]:disabled))) [data-element="Trigger"]:where(:not([data-uni="select"] [data-uni]:not([data-uni="select"]) *)):where(:is(:disabled, [data-disabled])) { color: var(--uni-disabled-text-color); --current-color: var(--uni-disabled-text-color); cursor: default; border: var(--uni-border-width) solid var(--uni-disabled-border-color); background-color: var(--uni-disabled-surface-color); }
+@media (not (forced-colors: active)) {
+  [data-uni="select"]:where(:is(:not([data-disabled]):has([data-element="Input"]:disabled), [data-disabled])) [data-element="Trigger"]:where(:not([data-uni="select"] [data-uni]:not([data-uni="select"]) *)), [data-uni="select"]:where(:not([data-disabled]):not(:has([data-element="Input"]:disabled))) [data-element="Trigger"]:where(:not([data-uni="select"] [data-uni]:not([data-uni="select"]) *)):where(:is(:disabled, [data-disabled])) { color: var(--uni-disabled-text-color); --current-color: var(--uni-disabled-text-color); border: var(--uni-border-width) solid var(--uni-disabled-border-color); }
+}
 
 @media (not (forced-colors: active)) {
   [data-uni="select"]:where([data-focus-visible]:not([data-invalid])) [data-element="Trigger"]:where(:not([data-uni="select"] [data-uni]:not([data-uni="select"]) *)) { outline: var(--uni-outline-width) solid var(--uni-accent-outline-color); outline-offset: var(--uni-border-width); }
 }
 
 [data-uni="select"] [data-element="Trigger"]:where(:not([data-uni="select"] [data-uni]:not([data-uni="select"]) *)):where(:is([data-element="TriggerFrame"] > *)) { grid-template-columns: subgrid; grid-column: 1 / -1; grid-row: 1; }
+
+[data-uni="select"]:where(:is(:not([data-disabled]):has([data-element="Input"]:disabled), [data-disabled])) [data-element="Trigger"]:where(:not([data-uni="select"] [data-uni]:not([data-uni="select"]) *)), [data-uni="select"]:where(:not([data-disabled]):not(:has([data-element="Input"]:disabled))) [data-element="Trigger"]:where(:not([data-uni="select"] [data-uni]:not([data-uni="select"]) *)):where(:is(:disabled, [data-disabled])) { cursor: default; background-color: var(--uni-disabled-surface-color); }
 
 [data-uni="select"] [data-element="TriggerExtras"]:where(:not([data-uni="select"] [data-uni]:not([data-uni="select"]) *)) *:where(:is(button, a[href], [data-uni], [data-uni-part="tooltip-trigger"])) { pointer-events: auto; }
 
@@ -212,6 +216,10 @@
 }
 
 [data-uni="select"]:where(:not([data-disabled]):not([data-readonly]):not(:has([data-element="Input"]:disabled))) [data-element="Trigger"]:where(:not([data-uni="select"] [data-uni]:not([data-uni="select"]) *)):where(:not(:disabled, [data-disabled])[data-pressed]) { background-color: var(--uni-surface-pressed-color); }
+
+@media (forced-colors: active) {
+  [data-uni="select"]:where([data-disabled]) [data-element="Trigger"]:where(:not([data-uni="select"] [data-uni]:not([data-uni="select"]) *)), [data-uni="select"]:where(:not([data-disabled])) [data-element="Trigger"]:where(:not([data-uni="select"] [data-uni]:not([data-uni="select"]) *)):where(:is(:disabled, [data-disabled])), [data-uni="select"]:where(:not([data-disabled]):has([data-element="Input"]:disabled)) [data-element="Trigger"]:where(:not([data-uni="select"] [data-uni]:not([data-uni="select"]) *)):where(:not(:disabled, [data-disabled])) { color: GrayText; --current-color: GrayText; border: var(--uni-border-width) solid graytext; }
+}
 
 @media (not (forced-colors: active)) {
   [data-uni="select"]:where([data-focus-visible][data-invalid]) [data-element="Trigger"]:where(:not([data-uni="select"] [data-uni]:not([data-uni="select"]) *)) { outline: var(--uni-outline-width) solid var(--uni-danger-outline-color); outline-offset: var(--uni-border-width); }

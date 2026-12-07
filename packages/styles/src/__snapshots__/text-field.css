@@ -51,9 +51,13 @@
   [data-uni="text-field"] [data-element="Error"]:where(:not([data-uni="text-field"] [data-uni]:not([data-uni="text-field"]) *)) { color: CanvasText; --current-color: CanvasText; }
 }
 
-[data-uni="text-field"]:where(:is(:not([data-disabled]):has([data-element="Input"]:disabled), [data-disabled])) [data-element="Wrapper"]:where(:not([data-uni="text-field"] [data-uni]:not([data-uni="text-field"]) *)), [data-uni="text-field"]:where(:not([data-disabled]):not(:has([data-element="Input"]:disabled))) [data-element="Wrapper"]:where(:not([data-uni="text-field"] [data-uni]:not([data-uni="text-field"]) *)):where(:is(:disabled, [data-disabled])) { background-color: var(--uni-disabled-surface-color); color: var(--uni-disabled-text-color); --current-color: var(--uni-disabled-text-color); border: var(--uni-border-width) solid var(--uni-disabled-border-color); }
+[data-uni="text-field"]:where(:is(:not([data-disabled]):has([data-element="Input"]:disabled), [data-disabled])) [data-element="Wrapper"]:where(:not([data-uni="text-field"] [data-uni]:not([data-uni="text-field"]) *)), [data-uni="text-field"]:where(:not([data-disabled]):not(:has([data-element="Input"]:disabled))) [data-element="Wrapper"]:where(:not([data-uni="text-field"] [data-uni]:not([data-uni="text-field"]) *)):where(:is(:disabled, [data-disabled])) { background-color: var(--uni-disabled-surface-color); }
 
 [data-uni="text-field"]:where([data-invalid]:not([data-disabled]):not(:has([data-element="Input"]:disabled))) [data-element="Wrapper"]:where(:not([data-uni="text-field"] [data-uni]:not([data-uni="text-field"]) *)):where(:not(:disabled, [data-disabled])) { border: var(--uni-border-width) solid var(--uni-danger-border-color); }
+
+@media (not (forced-colors: active)) {
+  [data-uni="text-field"]:where(:is(:not([data-disabled]):has([data-element="Input"]:disabled), [data-disabled])) [data-element="Wrapper"]:where(:not([data-uni="text-field"] [data-uni]:not([data-uni="text-field"]) *)), [data-uni="text-field"]:where(:not([data-disabled]):not(:has([data-element="Input"]:disabled))) [data-element="Wrapper"]:where(:not([data-uni="text-field"] [data-uni]:not([data-uni="text-field"]) *)):where(:is(:disabled, [data-disabled])) { color: var(--uni-disabled-text-color); --current-color: var(--uni-disabled-text-color); border: var(--uni-border-width) solid var(--uni-disabled-border-color); }
+}
 
 @media (not (forced-colors: active)) {
   [data-uni="text-field"]:where(:not([data-invalid])) [data-element="Wrapper"]:where(:not([data-uni="text-field"] [data-uni]:not([data-uni="text-field"]) *)):where(:is(:focus-within, [data-focused])) { outline: var(--uni-outline-width) solid var(--uni-accent-outline-color); outline-offset: var(--uni-border-width); }
@@ -71,6 +75,10 @@
 
 @media (forced-colors: active) {
   [data-uni="text-field"]:where(:not([data-disabled])) [data-element="Description"]:where(:not([data-uni="text-field"] [data-uni]:not([data-uni="text-field"]) *)) { color: CanvasText; --current-color: CanvasText; }
+}
+
+@media (forced-colors: active) {
+  [data-uni="text-field"]:where([data-disabled]) [data-element="Wrapper"]:where(:not([data-uni="text-field"] [data-uni]:not([data-uni="text-field"]) *)), [data-uni="text-field"]:where(:not([data-disabled])) [data-element="Wrapper"]:where(:not([data-uni="text-field"] [data-uni]:not([data-uni="text-field"]) *)):where(:is(:disabled, [data-disabled])), [data-uni="text-field"]:where(:not([data-disabled]):has([data-element="Input"]:disabled)) [data-element="Wrapper"]:where(:not([data-uni="text-field"] [data-uni]:not([data-uni="text-field"]) *)):where(:not(:disabled, [data-disabled])) { color: GrayText; --current-color: GrayText; border: var(--uni-border-width) solid graytext; }
 }
 
 @media (not (forced-colors: active)) {

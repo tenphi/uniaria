@@ -22,10 +22,14 @@ export const inputBoxStyles = {
     '': '1bw #uni-border',
     invalid: '1bw #uni-danger-border',
     '(@uni-input-disabled | @own(@uni-disabled))': '1bw #uni-disabled-border',
+    '(@uni-forced-colors & (@uni-input-disabled | @own(@uni-disabled)))':
+      '1bw GrayText',
   },
   color: {
     '': '#uni-text',
     '(@uni-input-disabled | @own(@uni-disabled))': '#uni-disabled-text',
+    '(@uni-forced-colors & (@uni-input-disabled | @own(@uni-disabled)))':
+      'GrayText',
   },
   outline: {
     '': '0 #clear / 1bw',
