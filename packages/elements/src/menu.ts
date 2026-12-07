@@ -5,8 +5,9 @@
  * reads them from the markup, as `<uni-menu-list>`. A press outside the
  * open menu only closes it, unless `block-outside-press="false"` lets it
  * act. `trigger-mode="longPress"` keeps the button's own press and opens
- * the menu on a long press. `shouldCloseOnSelect` is a property only: its
- * attribute can't say "follow the rules", which is the default.
+ * the menu on a long press. `close-on-select` closes it after every item;
+ * keeping it open after every item takes the `shouldCloseOnSelect = false`
+ * property, since without the attribute the menu follows its rules.
  *
  * ```html
  * <uni-menu>
