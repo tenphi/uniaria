@@ -288,7 +288,9 @@ it moved, and `dragend`'s `cause` says which (decided 2026-12-07), so a
 value control tells them apart: Slider and Area put the value back on
 Escape and the window losing focus, and keep what the drag reached on
 `pointercancel` (a touch that scrolls, a system gesture), disabling and a
-stop; a new press of the same kind ends a drag whose release
+stop. Splitter puts the layout back on `pointercancel` too, and commits
+what a drag reached on disabling and on a stop, as Slider and Area do; a
+new press of the same kind ends a drag whose release
 the page missed; and the part gets `touch-action: none` inline, yielding to
 the consumer's, where React Aria leaves it to the consumer. Arrows are
 physical, as in both. `shouldStart` and `pointerTypes` came with the lasso.

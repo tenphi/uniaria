@@ -342,8 +342,10 @@ twice.
 | `layoutcommit` | `onLayoutCommit` | `Layout` | Once a change is done: a drag ends, a key is released (a held key commits once), a collapse, an action. Not for the space changing.                   |
 
 Both callbacks get `(layout, details)`, with the reason `drag` (a handle
-dragged; Escape puts back the layout the drag started from, without a
-commit), `step` (an arrow, Home or End), `collapse` (Enter or a
+dragged; Escape, the window losing focus and the browser canceling the
+pointer put back the layout the drag started from, without a commit, while
+disabling the splitter or unmounting it mid-drag commits the layout the drag
+reached), `step` (an arrow, Home or End), `collapse` (Enter or a
 double-click that collapses or expands a panel), `reset` (a double-click
 that puts back a panel's default size), `resize` (the space changed, or
 panels came or went) or `action`. See [Why a value

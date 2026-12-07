@@ -23,6 +23,8 @@
  *   the drag started with plus the pointer's offset, so the handle follows
  *   the pointer from where it was pressed and waits at a bound for it to
  *   come back; a collapsible panel snaps at half the way below its minimum.
+ *   Escape, the window losing focus and `pointercancel` put back the layout
+ *   the drag started from; disabling and a stop commit what it reached.
  *   Keys are the definition's own: a held key's repeats report each move
  *   and commit once, on release or when focus leaves, and one step past a
  *   collapsible panel's minimum collapses it. Enter and a double-click
@@ -437,10 +439,17 @@ export const splitter = defineBehavior({
         const drag = session;
         session = null;
         if (draggingKey.get() === drag?.key) draggingKey.set(null);
-        if (!drag || !isLive) return;
+        if (!drag) return;
         const isMoved = !isSameLayout(sizes(), drag.start);
-        // Disabling the splitter ends a drag as finished (Props).
-        if (detail.isCanceled && !props.isDisabled()) {
+        // Escape, the window losing focus and the browser's cancel put the
+        // layout back. Disabling the splitter (Props) and a stop end a drag
+        // as finished: its changes already reported the layout it reached,
+        // so a consumer that saves on commit stays in step, as with Slider.
+        if (
+          detail.isCanceled &&
+          detail.cause !== 'stop' &&
+          !props.isDisabled()
+        ) {
           if (isMoved) request(drag.start, changeOf('drag', detail.event));
           return;
         }
@@ -449,15 +458,6 @@ export const splitter = defineBehavior({
           ctx.emit('layoutCommit', layout(), changeOf('drag', detail.event));
         }
       },
-    });
-    // After createDrag's, so its cleanup runs first: a drag that a stop
-    // cancels puts nothing back.
-    let isLive = false;
-    ctx.effect(() => {
-      isLive = true;
-      return () => {
-        isLive = false;
-      };
     });
 
     // Keys (Keyboard): the definition's own, since a held key commits once.
