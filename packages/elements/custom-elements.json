@@ -1603,7 +1603,7 @@
         {
           "kind": "class",
           "name": "UniPopover",
-          "description": "A dialog anchored to its trigger in the top layer, closed by Escape or one click outside that still acts on what it hit.",
+          "description": "A dialog anchored to its trigger in the top layer, closed by Escape or a press outside, which reaches nothing else unless you let it through.",
           "customElement": true,
           "tagName": "uni-popover",
           "superclass": { "name": "HTMLElement" },
@@ -1635,6 +1635,13 @@
               "type": { "text": "boolean" },
               "default": "false",
               "fieldName": "isKeyboardDismissDisabled"
+            },
+            {
+              "name": "block-outside-press",
+              "description": "A press outside that closes a modal popover reaches nothing else. `false`, or a function that returns `false` for `target`, lets it act. `block-outside-press=\"false\"` turns it off.",
+              "type": { "text": "boolean | ((target: Element) => boolean)" },
+              "default": "true",
+              "fieldName": "shouldBlockOutsidePress"
             },
             {
               "name": "disabled",
@@ -1733,6 +1740,14 @@
               "name": "shouldCloseOnInteractOutside",
               "type": { "text": "(target: Element) => boolean" },
               "description": "Return `false` to keep it open for a press on `target`."
+            },
+            {
+              "kind": "field",
+              "name": "shouldBlockOutsidePress",
+              "type": { "text": "boolean | ((target: Element) => boolean)" },
+              "description": "A press outside that closes a modal popover reaches nothing else. `false`, or a function that returns `false` for `target`, lets it act. `block-outside-press=\"false\"` turns it off.",
+              "default": "true",
+              "attribute": "block-outside-press"
             },
             {
               "kind": "field",
@@ -2864,6 +2879,13 @@
               "fieldName": "positionTryFallbacks"
             },
             {
+              "name": "block-outside-press",
+              "description": "A press outside that closes the list reaches nothing else. `false`, or a function that returns `false` for `target`, lets it act too, as on Popover.",
+              "type": { "text": "boolean | ((target: Element) => boolean)" },
+              "default": "true",
+              "fieldName": "shouldBlockOutsidePress"
+            },
+            {
               "name": "labelled-by",
               "description": "Ids of more elements that name the trigger and the list.",
               "type": { "text": "string" },
@@ -3086,6 +3108,14 @@
               "description": "Where it goes when that doesn't fit.",
               "default": "\"flip-block, flip-inline\"",
               "attribute": "position-try-fallbacks"
+            },
+            {
+              "kind": "field",
+              "name": "shouldBlockOutsidePress",
+              "type": { "text": "boolean | ((target: Element) => boolean)" },
+              "description": "A press outside that closes the list reaches nothing else. `false`, or a function that returns `false` for `target`, lets it act too, as on Popover.",
+              "default": "true",
+              "attribute": "block-outside-press"
             },
             {
               "kind": "field",

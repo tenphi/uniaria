@@ -262,3 +262,78 @@ describe('A press on the Combobox wrapper', () => {
     expect(document.activeElement).toBe(input);
   });
 });
+
+describe('A press outside an open popover or Select', () => {
+  /** A button below everything else, which counts its clicks. */
+  function outside() {
+    const button = document.createElement('button');
+    button.textContent = 'Outside';
+    button.style.cssText = 'position: fixed; left: 0; bottom: 0';
+    document.body.append(button);
+    let clicks = 0;
+    button.addEventListener('click', () => clicks++);
+    return { button, clicks: () => clicks };
+  }
+
+  async function popover(attributes = '') {
+    document.body.innerHTML = `<uni-popover id="host" ${attributes}>
+        <button data-uni-part="popover-trigger">Size</button>
+        <div data-uni="popover"><input aria-label="Width" /></div>
+      </uni-popover>`;
+    const host = document.querySelector('#host') as HTMLElement & {
+      open(): void;
+      isOpen: boolean;
+      shouldBlockOutsidePress: boolean | ((target: Element) => boolean);
+    };
+    const page = outside();
+    host.open();
+    await expect.poll(() => host.isOpen).toBe(true);
+    return { host, ...page };
+  }
+
+  it('is blocked by default', async () => {
+    const { host, button, clicks } = await popover();
+    await userEvent.click(button);
+    await expect.poll(() => host.isOpen).toBe(false);
+    expect(clicks()).toBe(0);
+  });
+
+  it('acts with block-outside-press="false"', async () => {
+    const { host, button, clicks } = await popover(
+      'block-outside-press="false"',
+    );
+    await userEvent.click(button);
+    await expect.poll(() => host.isOpen).toBe(false);
+    expect(clicks()).toBe(1);
+  });
+
+  it('acts where a shouldBlockOutsidePress function returns false', async () => {
+    const { host, button, clicks } = await popover();
+    host.shouldBlockOutsidePress = (target) => target !== button;
+    await userEvent.click(button);
+    await expect.poll(() => host.isOpen).toBe(false);
+    expect(clicks()).toBe(1);
+  });
+
+  it('acts on a Select with block-outside-press="false"', async () => {
+    document.body.innerHTML = `<uni-select id="fruit" block-outside-press="false">
+        <span data-element="Label">Fruit</span>
+        <button data-element="Trigger"><span data-element="Value"></span></button>
+        <div data-element="Popover">
+          <div data-element="List">
+            <div data-element="Option" data-key="apple">Apple</div>
+          </div>
+        </div>
+      </uni-select>`;
+    const select = document.querySelector('#fruit') as HTMLElement & {
+      open(): void;
+      isOpen: boolean;
+    };
+    const { button, clicks } = outside();
+    select.open();
+    await expect.poll(() => select.isOpen).toBe(true);
+    await userEvent.click(button);
+    await expect.poll(() => select.isOpen).toBe(false);
+    expect(clicks()).toBe(1);
+  });
+});

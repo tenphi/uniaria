@@ -5,8 +5,11 @@
  * layer, places it, dismisses it and runs the closing phase. Select adds the
  * trigger: a `role="combobox"` button whose text is the value, the keys and
  * presses that open the list or change the value while it is closed, and
- * where focus goes. Popover's dialog role, tabindex and name are dropped: the
- * list inside is the popup (Resolved questions 7).
+ * where focus goes. Popover's dialog role becomes `presentation`, and its
+ * tabindex and name are dropped: the list inside is the popup (Resolved
+ * questions 7). The popup is modal, so a press outside closes it and
+ * reaches nothing else, unless `shouldBlockOutsidePress` says otherwise
+ * (Popover spec, Resolved questions 13).
  *
  * Two parts hold content UniAria writes (root AGENTS.md's element-owned
  * parts): the value part's text and the hidden `<select>`'s options.
@@ -153,6 +156,10 @@ export const select = defineBehavior({
     shouldFocusWrap: prop(false),
     positionArea: prop<PositionArea>('block-end span-inline-end'),
     positionTryFallbacks: prop('flip-block, flip-inline'),
+    // Popover's, passed on (Popover spec, Resolved questions 13).
+    shouldBlockOutsidePress: prop<boolean | ((target: Element) => boolean)>(
+      true,
+    ),
     // Field's `controlId`: the trigger's id where it has none of its own.
     triggerId: prop<string | undefined>(undefined, {
       attribute: false,
@@ -306,6 +313,7 @@ export const select = defineBehavior({
         },
         positionArea: props.positionArea(),
         positionTryFallbacks: props.positionTryFallbacks(),
+        shouldBlockOutsidePress: props.shouldBlockOutsidePress(),
       }),
       {
         parts: {
@@ -965,7 +973,9 @@ export const select = defineBehavior({
         ...popoverRoot,
         attrs: {
           ...popoverRoot.attrs,
-          role: undefined,
+          // The list inside is the popup; without a role, Chromium makes the
+          // box an unnamed group (Resolved questions 7).
+          role: 'presentation',
           tabindex: undefined,
           'aria-labelledby': undefined,
           'aria-describedby': undefined,
