@@ -153,6 +153,46 @@ describe('<uni-splitter>', () => {
     expect(reasons).toEqual(['resize']);
   });
 
+  it('keeps its layout while hidden, and a pixel size across a resize while hidden', async () => {
+    const host = render(
+      MARKUP.replace(
+        '<uni-splitter>',
+        `<uni-splitter default-layout='{"files": 25, "editor": 75}'>`,
+      ),
+    );
+    const root = host.querySelector<HTMLElement>('[data-uni="splitter"]')!;
+    const frames = () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      );
+    const reasons: string[] = [];
+    host.addEventListener('layoutchange', (event) =>
+      reasons.push((event as UniChangeEvent).reason),
+    );
+    host.collapse('files');
+    // Hidden as a closed tab hides it.
+    host.style.display = 'none';
+    await frames();
+    expect(root.getBoundingClientRect().width).toBe(0);
+    // Hidden, the panel is still collapsed, inert, and can be expanded.
+    expect(host.instance.getState().collapsedKeys).toEqual(['files']);
+    expect(panel(host, 'files').hasAttribute('inert')).toBe(true);
+    expect(handle(host, 'files').getAttribute('tabindex')).toBe('0');
+    expect(host.expand('files')).toBe(true);
+    expect(host.layout).toEqual({ files: 25, editor: 75 });
+
+    // The space doubles while hidden: Files keeps its 100 pixels.
+    root.style.width = '802px';
+    host.style.display = '';
+    await frames();
+    expect(host.instance.getState().layout.files).toBeCloseTo(12.5, 6);
+    expect(panel(host, 'files').getBoundingClientRect().width).toBeCloseTo(
+      100,
+      0,
+    );
+    expect(reasons).toEqual(['action', 'action', 'resize']);
+  });
+
   it('leaves the panels of a splitter inside a panel to that one', () => {
     const outer = render(`
       <uni-splitter id="outer">

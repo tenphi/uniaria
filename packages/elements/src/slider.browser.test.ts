@@ -94,6 +94,34 @@ describe('the reasons a change reports', () => {
     expect(commitReasons).toEqual(['drag', 'press', 'step']);
   });
 
+  it('a tap on the track commits with the pointer as its source, as its change', async () => {
+    const { host, at } = render('default-value="50"');
+    const sources: string[] = [];
+    for (const type of ['valuechange', 'valuecommit']) {
+      host.addEventListener(type, (event) =>
+        sources.push(`${type} ${(event as UniChangeEvent).source}`),
+      );
+    }
+    await pointer.click(at(30));
+    expect(sources).toEqual(['valuechange mouse', 'valuecommit mouse']);
+  });
+
+  it('a key still held when a press comes commits its own move, and the press its own', async () => {
+    const { host, at } = render('default-value="50"');
+    const { commits, commitReasons } = record(host);
+    input(host).focus();
+    await keyboard.down('ArrowRight');
+    await keyboard.down('ArrowRight');
+    await pointer.down(at(30));
+    expect(commits).toEqual([52]);
+    await keyboard.up('ArrowRight');
+    // The press is still dragging.
+    expect(host.instance.getState().isDragging).toBe(true);
+    await pointer.up();
+    expect(commits).toEqual([52, 30]);
+    expect(commitReasons).toEqual(['step', 'press']);
+  });
+
   it('drag for Escape, back to where the drag started, with no commit', async () => {
     const { host, at } = render('default-value="50"');
     const { changes, commits } = record(host);

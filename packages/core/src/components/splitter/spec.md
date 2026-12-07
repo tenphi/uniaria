@@ -152,7 +152,9 @@ On a handle:
 | Enter                                                           | Collapses the panel before, or puts it back if collapsed (APG). When only the panel after can collapse, that one.                                                               |
 | Escape                                                          | During a pointer drag: puts the layout back where the drag started.                                                                                                             |
 
-A key is prevented. A held key repeats and commits once. A panel that
+A key is prevented. Keys with Alt, Control or Meta are left to the browser
+and the system, like Alt with Left Arrow going back (UI SDK); only Shift
+changes the step. A held key repeats and commits once. A panel that
 reaches its minimum passes the rest of a move to the next panel on that
 side, so one handle can push several panels (UI SDK). With keys, one step
 past a collapsible panel's minimum collapses it, and one step out of
@@ -225,7 +227,8 @@ each panel (a panel's share of the space left after the handles), and
 Each yields to an inline value the consumer set. Scrolling inside a panel
 is the consumer's (`overflow: auto`). The binder writes the styles straight
 to the elements, so a drag renders nothing in React or Vue. Before the
-layout is known, a panel's `flex` comes from its `defaultSize` (a `px` or
+layout is known, a panel's `flex` comes from its share of the `layout` or
+`defaultLayout` given, and without one from its `defaultSize` (a `px` or
 `rem` size as its basis, without growing), so server HTML and first paint
 already show the panels at their sizes.
 
