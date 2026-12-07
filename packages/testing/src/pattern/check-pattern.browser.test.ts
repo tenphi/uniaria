@@ -191,6 +191,20 @@ describe('widgets that follow their pattern pass', () => {
     expect(document.activeElement).toBe(root.querySelectorAll('button')[1]);
   });
 
+  it('a toolbar with an action shown only on hover, which keys skip', async () => {
+    const root = rove(
+      render(`
+        <div role="toolbar" aria-label="Message">
+          <button type="button" tabindex="0">Reply</button>
+          <button type="button" tabindex="-1">Forward</button>
+          <button type="button" style="visibility: hidden">Delete</button>
+        </div>`),
+      'button:not([style])',
+      { next: 'ArrowRight', previous: 'ArrowLeft' },
+    );
+    await checkPattern(root, 'toolbar');
+  });
+
   it('tabs that activate on focus, with the active tab back after', async () => {
     const root = tabs('aria-label="Settings"');
     await checkPattern(root, 'tabs');

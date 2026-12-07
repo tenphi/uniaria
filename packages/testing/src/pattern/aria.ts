@@ -63,22 +63,38 @@ const renderedParent = (el: Element): Element | null =>
   ((el.parentNode as ShadowRoot | null)?.host || null);
 
 /**
- * Whether `display: none` on `el` or an element around it hides it, like a
- * closed branch its styles hide. `known` caches the answers of one pass.
+ * Whether `display: none` on `el` or an element around it hides it.
+ * `known` caches the answers of one pass.
  */
-export function isUndisplayed(
+function isDisplayNone(
   el: Element | null,
-  known = new Map<Element, boolean>(),
+  known: Map<Element, boolean>,
 ): boolean {
   if (!el) return false;
   let isHidden = known.get(el);
   if (isHidden === undefined) {
     isHidden =
       getComputedStyle(el).display === 'none' ||
-      isUndisplayed(renderedParent(el), known);
+      isDisplayNone(renderedParent(el), known);
     known.set(el, isHidden);
   }
   return isHidden;
+}
+
+/**
+ * Whether styles hide `el`: `display: none` on it or an element around it,
+ * like a closed branch its styles hide, or `visibility: hidden`, like an
+ * action shown only on hover. Either takes it out of the tab order and
+ * away from screen readers. `known` caches the answers of one pass.
+ */
+export function isUndisplayed(
+  el: Element | null,
+  known = new Map<Element, boolean>(),
+): boolean {
+  return (
+    isDisplayNone(el, known) ||
+    (!!el && getComputedStyle(el).visibility !== 'visible')
+  );
 }
 
 interface WithRoleOptions {
