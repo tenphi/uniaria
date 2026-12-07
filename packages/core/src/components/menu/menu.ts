@@ -15,7 +15,8 @@
  *   Alt with an arrow opens the menu, which the trigger's description says
  *   (Button's long press, which Menu gives it).
  * - Press, drag and release from the trigger runs the item released over,
- *   once the pointer moved 10 px, as Select's.
+ *   once the pointer moved 10 px, as Select's. The release's click goes to
+ *   what holds both, so a link opens through its own click (#321).
  * - Closing after an item runs follows React Aria's rules, unless
  *   `shouldCloseOnSelect` says otherwise (Pointer and touch, Closing).
  * - Focus (Focus): opening focuses the first or last enabled item, else the
