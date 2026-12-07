@@ -12,7 +12,12 @@ import {
  * no rule of its own. It is darker hovered and dragged, takes the danger
  * fill while invalid and the disabled one disabled, and shows the focus
  * ring on itself, by its own state: the root's says only that a thumb has
- * focus. The input inside it lies invisibly over it, as UniAria lays it.
+ * focus. The ring is 2 pixels off it, as the spec's focus ring is drawn
+ * with an offset to sit on the page (Tokens: the ring isn't checked
+ * against a fill); a pixel off, it read at 1.07 to 1.73:1 against the
+ * accent fill. Under forced colors the gap lets it be `Highlight`, as
+ * every other ring, beside the `Highlight` thumb. The input inside it lies
+ * invisibly over it, as UniAria lays it.
  */
 const sliderThumbStyles = {
   position: 'absolute',
@@ -41,11 +46,13 @@ const sliderThumbStyles = {
     '@uni-forced-colors': 'Highlight',
     '(@uni-forced-colors & disabled)': 'GrayText',
   },
+  // Two pixels off the thumb, so the page's background lies between the
+  // ring and the fill, against which the ring has no contrast of its own.
   outline: {
-    '': '0 #clear / 1bw',
-    '@own(focus-visible)': '1ow #uni-accent-outline / 1bw',
-    '@own(focus-visible) & invalid': '1ow #uni-danger-outline / 1bw',
-    '@own(focus-visible) & @uni-forced-colors': '1ow CanvasText / 1bw',
+    '': '0 #clear / 2bw',
+    '@own(focus-visible)': '1ow #uni-accent-outline / 2bw',
+    '@own(focus-visible) & invalid': '1ow #uni-danger-outline / 2bw',
+    '@own(focus-visible) & @uni-forced-colors': '1ow Highlight / 2bw',
   },
   forcedColorAdjust: { '': 'auto', '@uni-forced-colors': 'none' },
   cursor: {
