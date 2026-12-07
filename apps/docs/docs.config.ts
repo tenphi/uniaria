@@ -154,16 +154,50 @@ export default defineDocsConfig({
   },
   theme: {
     brand: { from: 'okhsl(200 75% 45%)' },
-    // The home page's title is three short lines, the longest "Zero
-    // re-renders." (16ch): a little smaller than Cookbook's, it fits its
-    // column at every width without breaking a line.
-    presets: { 'hero-title': { fontSize: 'clamp(2.25rem, 6.5vw, 4.5rem)' } },
+    presets: {
+      // The home page's title is three short lines, the longest "Zero
+      // re-renders." (16ch): a little smaller than Cookbook's, it fits its
+      // column at every width without breaking a line (see `Hero` below).
+      'hero-title': { fontSize: 'clamp(2.25rem, 6.5vw, 4.5rem)' },
+      // The hero's drawing (`HomeHeroStyles`), in the drawing's own units:
+      // it scales with its viewBox, about 1:1 beside the text.
+      blueprint: { fontSize: '13px' },
+      'blueprint-small': { fontSize: '12px' },
+      'blueprint-code': { fontSize: '9px' },
+      'blueprint-note': {
+        fontSize: '9px',
+        letterSpacing: '0.06em',
+        textTransform: 'uppercase',
+      },
+    },
     styles: {
       Hero: {
-        Title: { inlineSize: 'max 18ch' },
-        // A card of code (`HomeHeroStyles`): it comes after the text on
-        // narrow screens too, and is a little wider.
-        Visual: { order: '2', inlineSize: 'min(100%, 24rem)', color: '#text' },
+        // The drawing (`HomeHeroStyles`) needs 26rem: beside the text once
+        // the content column is at its widest (928px, from 64rem).
+        // Narrower, it comes after the text, which is centered above it.
+        '@wide': '@media(w >= 64rem)',
+        // Cookbook's markup puts the visual first, and its cards are links:
+        // focus and screen readers follow the grid's order instead, the text
+        // first, where the browser supports `reading-flow`.
+        readingFlow: 'grid-order',
+        gridColumns: { '': 'minmax(0, 1fr)', '@wide': 'minmax(0, 1fr) 26rem' },
+        gap: { '': 'clamp(2rem, 5vw, 5rem)', '@wide': '3rem' },
+        Stack: {
+          alignItems: { '': 'center', '@wide': 'flex-start' },
+          textAlign: { '': 'center', '@wide': 'start' },
+        },
+        Actions: { justifyContent: { '': 'center', '@wide': 'flex-start' } },
+        Title: {
+          inlineSize: 'max 18ch',
+          // Beside the drawing, the title's column is 29rem at most.
+          fontSize: { '': '$hero-title-font-size', '@wide': '3.75rem' },
+        },
+        Visual: {
+          order: '2',
+          inlineSize: 'min(100%, 26rem)',
+          placeItems: 'stretch',
+          color: '#text',
+        },
       },
     },
   },
