@@ -552,7 +552,9 @@ export const numberInput = defineBehavior({
 
     // The input keeps focus, so a phone's keyboard stays open. Otherwise a
     // mouse press focuses the input, and a touch or screen-reader press the
-    // button, so no keyboard opens and the reading position stays.
+    // button, so no keyboard opens and the reading position stays. A touch
+    // focuses only once it presses, as `createPress` focuses on a touch's
+    // release, so one that turns into a scroll leaves focus alone.
     const focusOnPress = (event: PressEvent) => {
       const input = partElement(ctx, 'input');
       if (!input || input.ownerDocument.activeElement === input) return;
@@ -575,7 +577,7 @@ export const numberInput = defineBehavior({
           shouldExcludeFromTabOrder: true,
           shouldPreventFocusOnPress: true,
           onPressStart: (event: PressEvent) => {
-            focusOnPress(event);
+            if (event.pointerType !== 'touch') focusOnPress(event);
             held.set(direction);
             repeatPress.onPressStart(event);
           },
@@ -583,7 +585,10 @@ export const numberInput = defineBehavior({
             held.set(null);
             repeatPress.onPressEnd(event);
           },
-          onPress: repeatPress.onPress,
+          onPress: (event: PressEvent) => {
+            if (event.pointerType === 'touch') focusOnPress(event);
+            repeatPress.onPress(event);
+          },
         }),
         { parts: { root: part, ...NO_ITEM_PARTS } },
       );

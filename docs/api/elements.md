@@ -152,7 +152,8 @@ its property:
 - **Controlled.** Setting `element.isOpen` makes the element only request
   changes: it dispatches `openchange` with the requested value and keeps the
   old one until you set the property again. Setting it to `undefined`
-  returns to uncontrolled.
+  returns to uncontrolled, keeping the value it shows: the element goes on
+  from the last value you set.
 
 ```js
 const dialog = document.querySelector('uni-dialog');

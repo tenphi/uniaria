@@ -123,14 +123,16 @@ public API: adding a field is a feature, changing one is a breaking change.
 
 ## Keyboard
 
-| Key   | Where           | Behavior                                                                                                                                                                      |
-| ----- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Space | root            | Keydown starts the press (`pressstart`). Keyup on the root ends it and activates (`pressend`, `press`). Default is prevented, so the page doesn't scroll.                     |
-| Enter | root            | Same timing as Space: starts on keydown, activates on keyup.                                                                                                                  |
-| —     | —               | Key repeats never start a press. A keyup that lands elsewhere because focus moved during the press ends it without activation. The keyup is tracked on the document for this. |
-| Enter | root, link mode | The browser navigates on keydown, natively; UniAria doesn't prevent it. The press still starts on keydown and fires `press` on keyup.                                         |
-| Space | root, link mode | Nothing, as on any link: the page scrolls.                                                                                                                                    |
-| Tab   | —               | Normal focus order. The root is in the tab order unless it is natively disabled, disabled without `isFocusableWhenDisabled`, or `shouldExcludeFromTabOrder`.                  |
+| Key   | Where                                      | Behavior                                                                                                                                                                                      |
+| ----- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Space | root                                       | Keydown starts the press (`pressstart`). Keyup on the root ends it and activates (`pressend`, `press`). Default is prevented, so the page doesn't scroll.                                     |
+| Enter | root                                       | Same timing as Space: starts on keydown, activates on keyup.                                                                                                                                  |
+| —     | —                                          | Key repeats never start a press. A keyup that lands elsewhere because focus moved during the press ends it without activation. The keyup is tracked on the document for this.                 |
+| Enter | root, link mode                            | The browser navigates on keydown, natively; UniAria doesn't prevent it. The press still starts on keydown and fires `press` on keyup.                                                         |
+| Space | root, link mode                            | Nothing, as on any link: the page scrolls.                                                                                                                                                    |
+| Enter | root, an `a` with `href` outside link mode | As in link mode: the browser follows the `href` on keydown, modifiers included, whatever the root's role (owner, 2026-12-07, #266).                                                           |
+| Space | root, an `a` with `href` outside link mode | Presses, and as it comes up opens the link through the anchor's own click (`openLink` in `dom/`), as React Aria does, since a browser follows a link on Enter alone. The page doesn't scroll. |
+| Tab   | —                                          | Normal focus order. The root is in the tab order unless it is natively disabled, disabled without `isFocusableWhenDisabled`, or `shouldExcludeFromTabOrder`.                                  |
 
 Exactly one `press` fires per activation. On `type="button"` and non-native
 roots UniAria prevents the native activation click. On `type="submit"` and
@@ -173,6 +175,10 @@ button on click only when it has one. React Aria does the same.
   leaves it on the button.
 - A pointer press focuses the root in every browser, without scrolling,
   unless `shouldPreventFocusOnPress` is set. In that case focus stays where it was.
+  A mouse or pen focuses it as it goes down; a touch only as it is released
+  over the root (owner, 2026-12-07, #266), as iOS focuses natively, so a
+  touch that turns into a scroll, or is cancelled, leaves focus where it was
+  (a text field keeps it, and its keyboard stays open).
 - `isFocusVisible` comes from the shared modality tracker: keyboard and
   virtual interaction make focus visible, pointer interaction does not.
 - Disabling a focused button with native `disabled` drops focus to the body.

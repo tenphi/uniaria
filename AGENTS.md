@@ -650,7 +650,9 @@ nested root apart exactly (`runtime/define.ts`: `partMarker()`):
   from its controls), else `getValue()`. Setting it still makes the value
   controlled, and
   setting `undefined` uncontrolled again, so `el.value = el.value` controls
-  an uncontrolled element. `default<Name>` properties read what was set.
+  an uncontrolled element. Going back to uncontrolled keeps the value the
+  element shows, the last controlled one (owner, 2026-12-07, #266; the
+  runtime's `shouldKeepControlledValue`, which React and Vue leave off). `default<Name>` properties read what was set.
   Attributes drop the `is` and `should` prefixes (`disabled`,
   `prevent-focus-on-press`); properties keep the prop names. A boolean
   attribute is true when present, except `"false"` on a prop that defaults

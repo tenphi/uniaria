@@ -59,9 +59,9 @@ const commandInput = commands as unknown as {
   uniKeyUp(key: string): Promise<void>;
   uniTouchSupported(): Promise<boolean>;
   uniTouch(
-    phase: 'touchStart' | 'touchEnd',
+    phase: 'touchStart' | 'touchMove' | 'touchEnd',
     selector?: string,
-    where?: 'center',
+    where?: 'center' | 'outside',
   ): Promise<void>;
 };
 /**
@@ -393,6 +393,154 @@ describe('createPress in a shadow root', () => {
     await input.uniKeyDown('Enter');
     await input.uniKeyUp('Enter');
     expect(log).toEqual(['start keyboard', 'end', 'press keyboard']);
+  });
+});
+
+describe('createPress on a link with a role that presses', () => {
+  let count = 0;
+  /** `<a href role="button">`, to a fragment of its own. */
+  function render(role = 'button') {
+    const host = root();
+    const hash = `#opened-${++count}`;
+    host.innerHTML = `<a id="link" href="${hash}" role="${role}">Open</a>`;
+    const link = host.querySelector<HTMLAnchorElement>('#link')!;
+    const clicks: MouseEvent[] = [];
+    link.addEventListener('click', (event) => clicks.push(event));
+    return { host, link, hash, clicks };
+  }
+
+  /** Whether each keydown's default was prevented, once every listener ran. */
+  function keydownsPrevented() {
+    const seen: boolean[] = [];
+    const record = (event: KeyboardEvent) => seen.push(event.defaultPrevented);
+    window.addEventListener('keydown', record);
+    cleanups.push(() => window.removeEventListener('keydown', record));
+    return () => seen;
+  }
+  const cleanups: (() => void)[] = [];
+
+  afterEach(() => {
+    for (const cleanup of cleanups.splice(0)) cleanup();
+    history.replaceState(null, '', location.pathname + location.search);
+  });
+
+  for (const adapter of ['React', 'the element adapter'] as const) {
+    it(`leaves Enter to the browser, which follows it, in ${adapter}`, async () => {
+      const { host, link, hash, clicks } = render();
+      const { log } = mountLogging(
+        link,
+        adapter === 'React' ? undefined : host,
+      );
+      const prevented = keydownsPrevented();
+      link.focus();
+      await input.uniKeyDown('Enter');
+      await input.uniKeyUp('Enter');
+      expect(prevented()).toEqual([false]);
+      expect(location.hash).toBe(hash);
+      expect(clicks).toHaveLength(1);
+      expect(log).toEqual(['start keyboard', 'end', 'press keyboard']);
+    });
+
+    it(`opens it on Space, through its own click, in ${adapter}`, async () => {
+      const { host, link, hash, clicks } = render();
+      const { log } = mountLogging(
+        link,
+        adapter === 'React' ? undefined : host,
+      );
+      const prevented = keydownsPrevented();
+      link.focus();
+      await input.uniKeyDown(' ');
+      const hashWhileHeld = location.hash;
+      await input.uniKeyUp(' ');
+      // Space doesn't scroll the page, and opens nothing until released.
+      expect(prevented()).toEqual([true]);
+      expect(hashWhileHeld).toBe('');
+      expect(location.hash).toBe(hash);
+      expect(clicks).toHaveLength(1);
+      expect(clicks[0]!.detail).toBe(1);
+      expect(log).toEqual(['start keyboard', 'end', 'press keyboard']);
+    });
+  }
+
+  it('opens a menu item link on Space too', async () => {
+    const { link, hash } = render('menuitem');
+    const { log } = mountLogging(link);
+    link.focus();
+    await input.uniKeyDown(' ');
+    await input.uniKeyUp(' ');
+    expect(location.hash).toBe(hash);
+    expect(log).toEqual(['start keyboard', 'end', 'press keyboard']);
+  });
+
+  it('opens it with the modifiers held, and not when a listener prevents its click', async () => {
+    const { link, clicks } = render();
+    mountLogging(link);
+    // A modifier would open a new tab; the listener keeps it here.
+    link.addEventListener('click', (event) => event.preventDefault());
+    link.focus();
+    await input.uniKeyDown('Shift');
+    await input.uniKeyDown(' ');
+    await input.uniKeyUp(' ');
+    await input.uniKeyUp('Shift');
+    expect(clicks).toHaveLength(1);
+    expect(clicks[0]!.shiftKey).toBe(true);
+    expect(location.hash).toBe('');
+  });
+
+  it('opens nothing on Space for a plain link, which Space doesn’t press', async () => {
+    const host = root();
+    host.innerHTML = '<a id="plain" href="#plain-link">Open</a>';
+    const link = host.querySelector<HTMLElement>('#plain')!;
+    const { log } = mountLogging(link);
+    link.focus();
+    await input.uniKeyDown(' ');
+    await input.uniKeyUp(' ');
+    expect(location.hash).toBe('');
+    expect(log).toEqual([]);
+  });
+});
+
+describe('createPress focus on touch', () => {
+  /** A focused text field, and a pressable part beside it. */
+  function render() {
+    const host = root();
+    host.innerHTML = `
+      <input id="field" type="text" aria-label="Name">
+      <div id="part" role="button" tabindex="0">Go</div>`;
+    const field = host.querySelector<HTMLElement>('#field')!;
+    const part = host.querySelector<HTMLElement>('#part')!;
+    field.focus();
+    return { field, part, ...mountLogging(part) };
+  }
+
+  it('focuses the part as a touch is released over it, not as it goes down', async () => {
+    if (!(await input.uniTouchSupported())) return;
+    const { field, part, log } = render();
+    await input.uniTouch('touchStart', '#part', 'center');
+    expect(log).toEqual(['start touch']);
+    expect(document.activeElement).toBe(field);
+    await input.uniTouch('touchEnd');
+    expect(document.activeElement).toBe(part);
+    await expect.poll(() => log).toEqual(['start touch', 'end', 'press touch']);
+  });
+
+  it('leaves focus alone for a touch that turns into a scroll', async () => {
+    if (!(await input.uniTouchSupported())) return;
+    const { field, log } = render();
+    await input.uniTouch('touchStart', '#part', 'center');
+    await input.uniTouch('touchMove', '#part', 'outside');
+    await input.uniTouch('touchEnd');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(document.activeElement).toBe(field);
+    expect(log).not.toContain('press touch');
+  });
+
+  it('still focuses as a mouse goes down', async () => {
+    const { part, log } = render();
+    await pointer.down(part);
+    expect(document.activeElement).toBe(part);
+    await pointer.up();
+    await expect.poll(() => log).toEqual(['start mouse', 'end', 'press mouse']);
   });
 });
 
@@ -1080,6 +1228,35 @@ describe('createItemPress', () => {
         'press a mouse',
       ]),
     );
+  });
+
+  it('focuses an item as a touch is released over it, and not for a scroll', async () => {
+    if (!(await input.uniTouchSupported())) return;
+    const field = root();
+    field.innerHTML = '<input id="field" type="text" aria-label="Name">';
+    const text = field.querySelector('input')!;
+    const { instance, item } = items();
+    text.focus();
+    await input.uniTouch('touchStart', '#item-b', 'center');
+    expect(document.activeElement).toBe(text);
+    await input.uniTouch('touchEnd');
+    expect(document.activeElement).toBe(item('b'));
+    await vi.waitFor(() =>
+      expect(instance.api.log).toEqual([
+        'start b touch',
+        'end b',
+        'press b touch',
+      ]),
+    );
+
+    text.focus();
+    instance.api.log.length = 0;
+    await input.uniTouch('touchStart', '#item-a', 'center');
+    await input.uniTouch('touchMove', '#item-a', 'outside');
+    await input.uniTouch('touchEnd');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(document.activeElement).toBe(text);
+    expect(instance.api.log).not.toContain('press a touch');
   });
 
   it('presses an item inside a shadow root', async () => {

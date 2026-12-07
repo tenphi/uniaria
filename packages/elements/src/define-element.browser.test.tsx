@@ -259,6 +259,27 @@ describe('defineElement', () => {
       expect(host.isOpen).toBe(true);
     });
 
+    it('keeps the value it shows when the property goes back to undefined', () => {
+      const container = mount(
+        `<uni-test-disclosure>${MARKUP}</uni-test-disclosure>`,
+      );
+      const { host, trigger } = disclosureIn(container);
+      const onChange = vi.fn();
+      host.addEventListener('openchange', onChange);
+      // Opened, then closed by its controller before it lets go.
+      trigger.click();
+      expect(host.isOpen).toBe(true);
+      host.isOpen = false;
+      host.isOpen = undefined;
+      expect(host.isOpen).toBe(false);
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      expect(onChange).toHaveBeenCalledTimes(1);
+      // Uncontrolled again, from there.
+      trigger.click();
+      expect(host.isOpen).toBe(true);
+      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    });
+
     it('reads a bindable as the component’s state has it, not as adopted', () => {
       const container = mount(`
         <uni-number-field lang="de-DE">
