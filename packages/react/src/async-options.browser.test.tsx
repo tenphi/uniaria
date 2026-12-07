@@ -140,6 +140,31 @@ describe('useAsyncOptions', () => {
       .toEqual(['Apricot']);
   });
 
+  it('says no count while what typing opened loads, only the answer’s', async () => {
+    const { load } = server(50);
+    const container = render(<Search load={load} isImmediate />);
+    await expect.poll(() => optionTexts(container)).toHaveLength(3);
+    // Every polite message, as it goes into the live region.
+    const heard: string[] = [];
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        const region = record.target as Element;
+        if (region.getAttribute?.('aria-live') !== 'polite') continue;
+        for (const node of record.addedNodes) heard.push(node.textContent!);
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    try {
+      container.querySelector('input')!.focus();
+      // The list opens on typing, before the render that passes `isLoading`.
+      await typeText('a');
+      await expect.poll(() => optionTexts(container)).toHaveLength(2);
+      await expect.poll(() => heard).toEqual(['2 options available']);
+    } finally {
+      observer.disconnect();
+    }
+  });
+
   it('starts an immediate load once mounted, once under StrictMode, and cancels on unmount', async () => {
     const { calls, load } = server(50);
     const container = render(<Search load={load} isImmediate />);
