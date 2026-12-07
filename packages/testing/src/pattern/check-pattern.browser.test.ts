@@ -178,6 +178,22 @@ function toolbar(hasHomeEnd: boolean): HTMLElement {
 }
 
 /**
+ * A tag group of Apple, Banana and Cherry: rows of a named grid, each
+ * named and holding its cell, Banana's with a remove button that keeps out
+ * of the tab order. Every arrow, Home and End move between them.
+ */
+function tagGroup(row: (key: string, name: string) => string): HTMLElement {
+  const root = render(`
+    <div role="grid" aria-label="Fruit">${['Apple', 'Banana', 'Cherry']
+      .map((name) => row(name.toLowerCase(), name))
+      .join('')}
+    </div>`);
+  root.querySelector<HTMLElement>('[role=row]')!.tabIndex = 0;
+  rove(root, '[role=row]', { next: 'ArrowRight', previous: 'ArrowLeft' });
+  return rove(root, '[role=row]', { hasHomeEnd: false });
+}
+
+/**
  * A radio group of Small, Medium and Large, whose radios `checked` checks,
  * with the checked one, else the one at `stop`, taking Tab. Arrows and
  * Space check the radio they reach.
@@ -348,6 +364,20 @@ describe('widgets that follow their pattern pass', () => {
     const root = toolbar(true);
     await checkPattern(root, 'toolbar');
     expect(document.activeElement).toBe(root.querySelectorAll('button')[1]);
+  });
+
+  it('a tag group, whose arrows, Home and End move between tags', async () => {
+    const root = tagGroup(
+      (key, name) => `
+        <div role="row" id="${key}" aria-labelledby="${key}-label" tabindex="-1">
+          <div role="gridcell">
+            <span id="${key}-label">${name}</span>
+            ${key === 'banana' ? `<button type="button" tabindex="-1" aria-label="Remove" aria-labelledby="${key}-remove ${key}-label" id="${key}-remove">×</button>` : ''}
+          </div>
+        </div>`,
+    );
+    await checkPattern(root, 'tag-group');
+    expect(document.activeElement).toBe(root.querySelector('#apple'));
   });
 
   it('a toolbar with an action shown only on hover, which keys skip', async () => {
@@ -682,6 +712,24 @@ describe('broken widgets fail with every problem in one error', () => {
     );
   });
 
+  it('a tag group without a name, a row without a cell and an unnamed remove button', async () => {
+    const root = tagGroup(
+      (key, name) => `
+        <div role="row" tabindex="-1">${
+          key === 'cherry'
+            ? `<span>${name}</span>`
+            : `<div role="gridcell"><span>${name}</span>${key === 'banana' ? '<button type="button" tabindex="-1"></button>' : ''}</div>`
+        }</div>`,
+    );
+    root.removeAttribute('aria-label');
+    expect(await problemsOf(root, 'tag-group')).toBe(
+      'checkPattern found 3 problems with the tag-group pattern:\n' +
+        '- div[role=grid]: has no accessible name; give it aria-label or aria-labelledby (APG grid).\n' +
+        '- div[role=row] "Cherry": holds no gridcell; a row\'s content is in its cells, which ARIA requires (APG grid).\n' +
+        '- button: has no accessible name; give it aria-label or aria-labelledby (APG grid).',
+    );
+  });
+
   it('a toolbar without Home and End', async () => {
     expect(await problemsOf(toolbar(false), 'toolbar')).toBe(
       'checkPattern found 2 problems with the toolbar pattern:\n' +
@@ -864,7 +912,7 @@ describe('broken widgets fail with every problem in one error', () => {
       // too.
       checkPattern(render('<div role="grid"></div>'), 'grid'),
     ).rejects.toThrow(
-      'checkPattern doesn\'t support "grid" yet. It supports listbox, menu, menubar, tabs, radio-group',
+      'checkPattern doesn\'t support "grid" yet. It supports listbox, menu, menubar, tabs, tag-group, radio-group',
     );
   });
 });

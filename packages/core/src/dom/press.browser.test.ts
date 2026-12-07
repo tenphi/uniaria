@@ -1292,3 +1292,103 @@ describe('createItemPress', () => {
     expect(instance.api.log).toEqual([]);
   });
 });
+
+/**
+ * Rows pressed as items, each holding an action pressed as an item of its
+ * own, as a tag holds its remove button. The action keeps focus where it
+ * is.
+ */
+const nestedItems = defineBehavior({
+  name: 'nested-items',
+  parts: ['root'],
+  itemParts: ['row', 'action'],
+  props: {},
+  setup(ctx) {
+    const log: string[] = [];
+    const pressOf = (part: string) =>
+      createItemPress(ctx, {
+        part,
+        element: (key) => ctx.itemElement(part, key) as HTMLElement | null,
+        isDisabled: () => false,
+        shouldPreventFocusOnPress: () => part === 'action',
+        onPressStart: (key, event) =>
+          log.push(`start ${part} ${key} ${event.pointerType}`),
+        onPress: (key, event) =>
+          log.push(`press ${part} ${key} ${event.pointerType}`),
+      });
+    return { row: pressOf('row'), action: pressOf('action'), log };
+  },
+  expose: () => ({}),
+  connect: () => ({ root: { attrs: {} } }),
+  connectItem: ({ api }, part, key) => ({
+    attrs: { tabindex: part === 'row' ? '-1' : undefined },
+    on: (part === 'row' ? api.row : api.action).handlers(key),
+  }),
+});
+
+function nested() {
+  const host = document.createElement('div');
+  host.innerHTML = ['a', 'b']
+    .map(
+      (key) =>
+        `<div id="row-${key}" data-element="Row" data-key="${key}">` +
+        `<span id="label-${key}">Row ${key}</span> ` +
+        `<button id="action-${key}" data-element="Action" data-key="${key}">Remove</button>` +
+        '</div>',
+    )
+    .join('');
+  document.body.append(host);
+  const instance = createInstance(nestedItems);
+  const binder = createBinder(instance, { host });
+  const element = (id: string) => host.querySelector<HTMLElement>(`#${id}`)!;
+  for (const key of ['a', 'b']) {
+    binder.attachItem('row', key, element(`row-${key}`));
+    binder.attachItem('action', key, element(`action-${key}`));
+  }
+  instance.start();
+  binder.start();
+  return { instance, binder, element };
+}
+
+describe('createItemPress nesting', () => {
+  it('presses only the item part a pointer press lands in', async () => {
+    const { instance, element } = nested();
+    await pointer.click(element('action-b'));
+    await vi.waitFor(() =>
+      expect(instance.api.log).toEqual([
+        'start action b mouse',
+        'press action b mouse',
+      ]),
+    );
+    expect(document.activeElement).toBe(document.body);
+
+    instance.api.log.length = 0;
+    await pointer.click(element('label-a'));
+    await vi.waitFor(() =>
+      expect(instance.api.log).toEqual([
+        'start row a mouse',
+        'press row a mouse',
+      ]),
+    );
+    expect(document.activeElement).toBe(element('row-a'));
+  });
+
+  it('presses only the inner item on a virtual click', () => {
+    const { instance, element } = nested();
+    element('action-a').click();
+    expect(instance.api.log).toEqual([
+      'start action a virtual',
+      'press action a virtual',
+    ]);
+  });
+
+  it('presses the outer item again once the inner one detaches', () => {
+    const { instance, binder, element } = nested();
+    binder.attachItem('action', 'a', null);
+    element('action-a').click();
+    expect(instance.api.log).toEqual([
+      'start row a virtual',
+      'press row a virtual',
+    ]);
+  });
+});

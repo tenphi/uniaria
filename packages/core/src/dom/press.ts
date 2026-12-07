@@ -39,7 +39,10 @@
  * (React's listeners on each element, the element adapter's delegation from
  * the root), so every pressable element joins a per-window registry
  * (`Symbol.for`) and a pressable ignores events whose target sits inside a
- * nearer one. That works in any order.
+ * nearer one. That works in any order. An item press given its `part`
+ * registers each item element as it attaches, so an item part pressed
+ * inside another (a tag's remove button, a menu item's inline action)
+ * presses only itself (TagGroup spec, Changes outside this spec).
  *
  * Native controls nested in the part (a link, a button, an `<input>`, a
  * `<select>`, a `<textarea>`, a `<summary>`, editable content) keep their
@@ -87,7 +90,11 @@ import { isFocusable } from './focusable';
 import { isAnchorLink, openLink } from './link';
 import { isMac } from './platform';
 import { disableTextSelection, restoreTextSelection } from './text-selection';
-import type { DomHandlers, InteractionContext } from './types';
+import type {
+  DomHandlers,
+  InteractionContext,
+  ItemInteractionContext,
+} from './types';
 import { partEffect, partElement } from './types';
 import { isVirtualClick } from './virtual-click';
 
@@ -975,6 +982,12 @@ export function createPress(
 }
 
 export interface ItemPressOptions {
+  /**
+   * The item part pressed. Its elements join the nested pressables as they
+   * attach, so a press on an item inside another item, or inside a part
+   * `createPress` handles, presses only the innermost.
+   */
+  part?: string;
   /** The element of a pressable item, from its key. */
   element(key: string): HTMLElement | null;
   isDisabled(key: string): boolean;
@@ -1011,7 +1024,7 @@ export interface ItemPress {
  * item, as in `createPress`.
  */
 export function createItemPress(
-  ctx: InteractionContext,
+  ctx: ItemInteractionContext,
   options: ItemPressOptions,
 ): ItemPress {
   const pressedKey = ctx.state<string | null>(null);
@@ -1149,6 +1162,16 @@ export function createItemPress(
     reset();
     pressedKey.set(null);
   });
+  // Joins the nested pressables, as `createPress` registers its part.
+  if (options.part) {
+    ctx.itemEffect(options.part, (_key, element) => {
+      const target = element as HTMLElement;
+      const view = target.ownerDocument.defaultView;
+      const pressables = view ? pressablesFor(view) : null;
+      pressables?.add(target);
+      return () => pressables?.delete(target);
+    });
+  }
 
   return {
     pressedKey: () => pressedKey.get(),

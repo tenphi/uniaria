@@ -36,17 +36,22 @@ import {
   menubar,
   radioGroup,
   tabs,
+  tagGroup,
   toolbar,
   tree,
 } from './pattern-lists';
 import { alertdialog, combobox, dialog, menu } from './pattern-popups';
 
-/** A WAI-ARIA Authoring Practices pattern, by its APG name. */
+/**
+ * A WAI-ARIA Authoring Practices pattern, by its APG name, or `tag-group`,
+ * the grid pattern as a tag group's rows of tags.
+ */
 export type Pattern =
   | 'listbox'
   | 'menu'
   | 'menubar'
   | 'tabs'
+  | 'tag-group'
   | 'radio-group'
   | 'toolbar'
   | 'tree'
@@ -66,6 +71,7 @@ const CHECKS: Readonly<
   menu,
   menubar,
   tabs,
+  'tag-group': tagGroup,
   'radio-group': radioGroup,
   toolbar,
   tree,

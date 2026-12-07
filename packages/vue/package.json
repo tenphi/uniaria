@@ -155,6 +155,11 @@
       "types": "./dist/menu.d.ts",
       "default": "./dist/menu.js"
     },
+    "./tag-group": {
+      "uniaria-source": "./src/tag-group.ts",
+      "types": "./dist/tag-group.d.ts",
+      "default": "./dist/tag-group.js"
+    },
     "./tree": {
       "uniaria-source": "./src/tree.ts",
       "types": "./dist/tree.d.ts",
