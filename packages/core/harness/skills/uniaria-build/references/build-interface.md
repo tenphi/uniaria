@@ -19,6 +19,7 @@
 | A text box that filters a list shown under it | Autocomplete  | `autocomplete`   | `<uni-autocomplete>`               |
 | A button that opens actions or options        | Menu          | `menu`           | `<uni-menu>`                       |
 | A menu's list on its own, without a popup     | MenuList      | `menu-list`      | `<uni-menu-list>`                  |
+| Tags or chips to select or remove             | TagGroup      | `tag-group`      | `<uni-tag-group>`                  |
 | A modal window or a confirmation              | Dialog        | `dialog`         | `<uni-dialog>`                     |
 | A panel anchored to a trigger                 | Popover       | `popover`        | `<uni-popover>`                    |
 | A short hint on hover and focus               | Tooltip       | `tooltip`        | `<uni-tooltip>`                    |

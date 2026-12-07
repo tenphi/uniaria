@@ -95,6 +95,7 @@ const fruit = useSelect({
 | `@uniaria/react/toolbar`        | `useToolbar`, `useToolbarState`             | `toolbar`       |
 | `@uniaria/react/menu-list`      | `useMenuList`, `useMenuListState`           | `menuList`      |
 | `@uniaria/react/menu`           | `useMenu`, `useMenuState`                   | `menu`          |
+| `@uniaria/react/tag-group`      | `useTagGroup`, `useTagGroupState`           | `tagGroup`      |
 
 Each entry also exports the handle's type, `<Name>Handle` (`SwitchHandle`).
 For a definition of your own, use `useBehavior` (see

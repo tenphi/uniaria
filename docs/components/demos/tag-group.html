@@ -1,0 +1,48 @@
+<uni-tag-group id="filters" selection-mode="multiple">
+  <div data-uni="tag-group">
+    <span data-element="Label">Status</span>
+    <div data-element="List">
+      <div data-element="Tag" data-key="open">
+        <div data-element="TagCell" data-key="open">Open</div>
+      </div>
+      <div data-element="Tag" data-key="review">
+        <div data-element="TagCell" data-key="review">In review</div>
+      </div>
+      <div data-element="Tag" data-key="closed">
+        <div data-element="TagCell" data-key="closed">Closed</div>
+      </div>
+    </div>
+  </div>
+</uni-tag-group>
+
+<uni-tag-group id="fruit" allows-removing>
+  <div data-uni="tag-group">
+    <span data-element="Label">Fruit</span>
+    <div data-element="List">
+      <div data-element="Tag" data-key="apple">
+        <div data-element="TagCell" data-key="apple">
+          <span data-element="TagLabel" data-key="apple">Apple</span>
+          <button data-element="TagRemove" data-key="apple">×</button>
+        </div>
+      </div>
+      <div data-element="Tag" data-key="banana">
+        <div data-element="TagCell" data-key="banana">
+          <span data-element="TagLabel" data-key="banana">Banana</span>
+          <button data-element="TagRemove" data-key="banana">×</button>
+        </div>
+      </div>
+      <div data-element="Tag" data-key="cherry">
+        <div data-element="TagCell" data-key="cherry">
+          <span data-element="TagLabel" data-key="cherry">Cherry</span>
+          <button data-element="TagRemove" data-key="cherry">×</button>
+        </div>
+      </div>
+    </div>
+    <p data-element="Empty">No fruit left.</p>
+  </div>
+</uni-tag-group>
+
+<output id="log"
+  >Tab to a group, then use the arrow keys, Space, and Delete on a
+  fruit.</output
+>

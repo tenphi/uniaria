@@ -90,7 +90,7 @@ UniAria covers Button (with link mode), ToggleButton, Form, Field,
 TextField (inputs and text areas), NumberField, Checkbox, CheckboxGroup,
 Switch, RadioGroup, Slider, Splitter, Toolbar, Dialog, Popover, Tooltip,
 Listbox, Autocomplete, Select, Combobox, Menu (with MenuList, its list on
-its own) and Tabs. TextInput, the input inside the text fields, and
+its own), TagGroup and Tabs. TextInput, the input inside the text fields, and
 NumberInput, the number input inside NumberField, have no element and are
 for your own definitions and field layouts. See
 [Components](../components/index.mdx) and

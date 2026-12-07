@@ -15,6 +15,8 @@ typeahead. [MenuList](../components/menu-list.mdx) and
 [Menu](../components/menu.mdx) take them the same way too, with groups that
 each have their own selection mode, links and shortcuts; their disabled
 items keep focus, and nothing in them is virtualized.
+[TagGroup](../components/tag-group.mdx) takes its tags the same way, without
+groups, and asks you to remove them: you take the item out of `items`.
 
 ## Items are data
 

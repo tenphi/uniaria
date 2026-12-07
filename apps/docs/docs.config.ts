@@ -106,6 +106,7 @@ export default defineDocsConfig({
               '/components/combobox',
               '/components/menu-list',
               '/components/menu',
+              '/components/tag-group',
               '/components/tabs',
             ],
           },
