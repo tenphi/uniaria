@@ -1,6 +1,6 @@
 ---
 title: Popover
-description: A dialog anchored to its trigger in the top layer, closed by Escape or one click outside that still acts on what it hit.
+description: A dialog anchored to its trigger in the top layer, closed by Escape or a press outside, which reaches nothing else unless you let it through.
 ---
 
 import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
@@ -10,8 +10,8 @@ import html from './demos/popover.html?raw';
 import javascript from './demos/popover.js?raw';
 
 A popover is a dialog anchored to the element that opens it, such as a picker
-panel, a filter or a share box. It sits over the page without blocking it.
-UniAria shows it in the top layer with the Popover API, as a manual popover
+panel, a filter or a share box. It sits over the page, which stays scrollable,
+and a press outside closes it. UniAria shows it in the top layer with the Popover API, as a manual popover
 (`popover="manual"`), places it next to its trigger, and adds what the browser
 leaves out: an open state you can control, Escape and outside dismissal, focus
 on open and close, nesting, and a closing phase for exit animations. Browsers
@@ -116,14 +116,15 @@ Give the root a margin: it is the gap to the trigger (see
 
 ### Non-modal popovers
 
-By default a popover is modal for the keyboard and assistive technology: Tab
-wraps inside it, and the rest of the page gets `aria-hidden` until it closes.
-It is never modal for the pointer: the page still takes clicks, and its scroll
-isn't locked. `isNonModal` gives the native behavior instead. Tab continues
-past the popover as if it sat right after its trigger, the page stays exposed,
-and focus moving elsewhere closes it with reason `'blur'`. Use it for content
-that goes with the page, such as help or a share box, and for lists that keep
-focus in a field.
+By default a popover is modal: Tab wraps inside it, the rest of the page gets
+`aria-hidden` until it closes, and a press outside only closes it (see
+[Presses outside](#presses-outside)). The page is never inert: hovering
+still works and its scroll isn't locked. `isNonModal` gives the native
+behavior instead. Tab continues past the popover as if it sat right after its
+trigger, the page stays exposed, focus moving elsewhere closes it with reason
+`'blur'`, and a press outside closes it and acts on what it hit. Use it for
+content that goes with the page, such as help or a share box, and for lists
+that keep focus in a field.
 
 <Tabs label="Non-modal popovers">
 <Tab label="React">
@@ -150,6 +151,64 @@ const share = usePopover({ isNonModal: true });
 
 </Tab>
 </Tabs>
+
+### Presses outside
+
+A press outside a modal popover closes it and does nothing else, as an
+underlay would, though there is none: what it hit gets none of its events,
+focus stays where it was and goes back to the trigger as the popover closes,
+and no text is selected, no link followed, no box checked and no native
+`<select>` opened. Any mouse button closes it, and a right click doesn't open
+the browser's menu. A touch that scrolls the page closes nothing.
+
+Some pages want the press to act as well, so that one press both closes the
+popover and does what it hit: a row's own "More" button that opens the next
+menu at once, or right clicks on a canvas. Pass `shouldBlockOutsidePress:
+false` to let every press through, or a function that returns `false` for
+the targets that should act. A press let through closes the popover from the
+primary button only, and acts on what it hit. On the element, the attribute
+`block-outside-press="false"` turns blocking off, and the property takes a
+function too.
+
+<Tabs label="Presses outside">
+<Tab label="React">
+
+```tsx
+const rowMenu = usePopover({
+  shouldBlockOutsidePress: (target) => !target.closest('[data-row-menu]'),
+});
+```
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+const rowMenu = usePopover({
+  shouldBlockOutsidePress: (target) => !target.closest('[data-row-menu]'),
+});
+</script>
+```
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<!-- Every press outside acts -->
+<uni-popover block-outside-press="false">…</uni-popover>
+
+<!-- Only presses on a row's menu button act -->
+<uni-popover id="row-menu">…</uni-popover>
+<script type="module">
+  document.querySelector('#row-menu').shouldBlockOutsidePress = (target) =>
+    !target.closest('[data-row-menu]');
+</script>
+```
+
+</Tab>
+</Tabs>
+
+A non-modal popover never blocks a press.
 
 ### Keeping it open for some clicks
 
@@ -321,8 +380,9 @@ Without an anchor part, the popover is placed against the frame, so
 `--anchor-width` includes the extras. Each extra is a control of its own:
 name it in its context ("Clear Fruit", not "Clear"), and it is a Tab stop
 after the trigger. A press on an extra while the popover is open is a press
-outside it: the popover closes with reason `'outside'` and the extra acts, in
-one press, and focus stays on the extra.
+outside it: the popover closes with reason `'outside'`, and the extra acts in
+the same press only when [`shouldBlockOutsidePress`](#presses-outside) lets
+it through. Then focus stays on the extra.
 
 ### Positioning
 
@@ -399,12 +459,14 @@ been scrolled out of view.
 A popover opened from inside another stacks above it:
 
 - Escape closes only the top one.
-- A press inside the outer popover closes only the inner one. A press outside
-  both closes both, top down.
+- A press inside the outer popover closes only the inner one, and does nothing
+  else unless the inner one lets it through. A press outside both closes
+  both, top down.
 - Closing a popover closes the popovers opened from inside it, with reason
   `'parent'`.
-- A press on another popover's trigger closes this popover and opens that one,
-  in one click.
+- With `shouldBlockOutsidePress: false`, a press on another popover's trigger
+  closes this popover and opens that one, in one click. By default it only
+  closes this one.
 
 ### With a Dialog
 
@@ -451,22 +513,23 @@ own and never takes focus.
 
 ## Props
 
-| Prop                           | Attribute                                    | Type                           | Default                     | Description                                                                                                                                                                                                                               |
-| ------------------------------ | -------------------------------------------- | ------------------------------ | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `isOpen`                       | — (property: setting it makes it controlled) | `boolean`                      | —                           | The open state, controlled. Pair it with `onOpenChange`.                                                                                                                                                                                  |
-| `defaultOpen`                  | `default-open`                               | `boolean`                      | `false`                     | The starting state, uncontrolled. With server rendering, it opens after hydration.                                                                                                                                                        |
-| `isNonModal`                   | `non-modal`                                  | `boolean`                      | `false`                     | Tab continues past it, the page stays exposed to assistive technology, and focus leaving closes it.                                                                                                                                       |
-| `isDismissable`                | `dismissable`                                | `boolean`                      | `true`                      | Escape, a press outside and, when non-modal, focus leaving close it. `dismissable="false"` turns all three off; the trigger, the close part and your code still close it.                                                                 |
-| `isKeyboardDismissDisabled`    | `keyboard-dismiss-disabled`                  | `boolean`                      | `false`                     | Escape alone doesn't close it.                                                                                                                                                                                                            |
-| `shouldCloseOnInteractOutside` | — (property only)                            | `(target: Element) => boolean` | —                           | Return `false` to keep it open for a press on `target`.                                                                                                                                                                                   |
-| `isDisabled`                   | `disabled`                                   | `boolean`                      | `false`                     | The trigger can't open it: Button's `isDisabled` on the trigger.                                                                                                                                                                          |
-| `shouldRestoreFocus`           | `restore-focus`                              | `boolean`                      | `true`                      | Focus goes back when it closes (see Accessibility). `restore-focus="false"` turns it off.                                                                                                                                                 |
-| `shouldFocusOnOpen`            | `focus-on-open`                              | `boolean`                      | `true`                      | Focus moves into the popover when it opens. Off, focus stays where it is. `focus-on-open="false"` turns it off.                                                                                                                           |
-| `positionArea`                 | `position-area`                              | `PositionArea`                 | `'bottom'`                  | A CSS `position-area` on one side of the anchor. Script mode only.                                                                                                                                                                        |
-| `positionTryFallbacks`         | `position-try-fallbacks`                     | `string`                       | `'flip-block, flip-inline'` | A CSS `position-try-fallbacks`. Script mode only.                                                                                                                                                                                         |
-| `labelledBy`                   | `labelled-by`                                | `string`                       | —                           | More ids for `aria-labelledby`.                                                                                                                                                                                                           |
-| `describedBy`                  | `described-by`                               | `string`                       | —                           | More ids for `aria-describedby`.                                                                                                                                                                                                          |
-| `tooltip`                      | `tooltip` (the `<uni-tooltip>`'s id)         | a tooltip's `instance`         | —                           | A [Tooltip](./tooltip.mdx) for the trigger. On the element, a `<uni-tooltip>` that `<uni-popover>` sits in directly links too. With `shouldOpenOnlyWhenTruncated`, it measures `triggerLabel` and `triggerDescription`, else the trigger. |
+| Prop                           | Attribute                                         | Type                                        | Default                     | Description                                                                                                                                                                                                                               |
+| ------------------------------ | ------------------------------------------------- | ------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `isOpen`                       | — (property: setting it makes it controlled)      | `boolean`                                   | —                           | The open state, controlled. Pair it with `onOpenChange`.                                                                                                                                                                                  |
+| `defaultOpen`                  | `default-open`                                    | `boolean`                                   | `false`                     | The starting state, uncontrolled. With server rendering, it opens after hydration.                                                                                                                                                        |
+| `isNonModal`                   | `non-modal`                                       | `boolean`                                   | `false`                     | Tab continues past it, the page stays exposed to assistive technology, and focus leaving closes it.                                                                                                                                       |
+| `isDismissable`                | `dismissable`                                     | `boolean`                                   | `true`                      | Escape, a press outside and, when non-modal, focus leaving close it. `dismissable="false"` turns all three off; the trigger, the close part and your code still close it.                                                                 |
+| `isKeyboardDismissDisabled`    | `keyboard-dismiss-disabled`                       | `boolean`                                   | `false`                     | Escape alone doesn't close it.                                                                                                                                                                                                            |
+| `shouldCloseOnInteractOutside` | — (property only)                                 | `(target: Element) => boolean`              | —                           | Return `false` to keep it open for a press on `target`.                                                                                                                                                                                   |
+| `shouldBlockOutsidePress`      | `block-outside-press` (a function: property only) | `boolean \| ((target: Element) => boolean)` | `true`                      | A press outside that closes a modal popover reaches nothing else. `false`, or a function that returns `false` for `target`, lets it act. `block-outside-press="false"` turns it off.                                                      |
+| `isDisabled`                   | `disabled`                                        | `boolean`                                   | `false`                     | The trigger can't open it: Button's `isDisabled` on the trigger.                                                                                                                                                                          |
+| `shouldRestoreFocus`           | `restore-focus`                                   | `boolean`                                   | `true`                      | Focus goes back when it closes (see Accessibility). `restore-focus="false"` turns it off.                                                                                                                                                 |
+| `shouldFocusOnOpen`            | `focus-on-open`                                   | `boolean`                                   | `true`                      | Focus moves into the popover when it opens. Off, focus stays where it is. `focus-on-open="false"` turns it off.                                                                                                                           |
+| `positionArea`                 | `position-area`                                   | `PositionArea`                              | `'bottom'`                  | A CSS `position-area` on one side of the anchor. Script mode only.                                                                                                                                                                        |
+| `positionTryFallbacks`         | `position-try-fallbacks`                          | `string`                                    | `'flip-block, flip-inline'` | A CSS `position-try-fallbacks`. Script mode only.                                                                                                                                                                                         |
+| `labelledBy`                   | `labelled-by`                                     | `string`                                    | —                           | More ids for `aria-labelledby`.                                                                                                                                                                                                           |
+| `describedBy`                  | `described-by`                                    | `string`                                    | —                           | More ids for `aria-describedby`.                                                                                                                                                                                                          |
+| `tooltip`                      | `tooltip` (the `<uni-tooltip>`'s id)              | a tooltip's `instance`                      | —                           | A [Tooltip](./tooltip.mdx) for the trigger. On the element, a `<uni-tooltip>` that `<uni-popover>` sits in directly links too. With `shouldOpenOnlyWhenTruncated`, it measures `triggerLabel` and `triggerDescription`, else the trigger. |
 
 `PositionArea` is exported from `@uniaria/core/popover` as a type.
 
@@ -635,15 +698,17 @@ first extra, which follows the trigger, and the popover closes.
 - **Focus on open.** Focus goes to the first element marked `autofocus` or
   `data-autofocus`, else to the popover itself, so a screen reader reads its
   name first. With `shouldFocusOnOpen` off, focus stays where it is.
-- **While a modal popover is open**, Tab wraps inside it. A press outside that
-  closes the popover lets focus go where the press puts it, and the press acts
-  on what it hit; focus that leaves any other way is brought back.
+- **While a modal popover is open**, Tab wraps inside it. A press outside
+  moves no focus. One that `shouldBlockOutsidePress` lets through and that
+  closes the popover lets focus go where the press puts it; focus that
+  leaves any other way is brought back.
 - **Focus on close**, after the exit animation: the trigger, else the element
-  focused before it opened. Focus stays put when it has already moved to an
-  element outside the popover and its trigger: after a click on a field
-  outside, it stays on the field. Natively it would land on the body.
+  focused before it opened, so a press outside returns it to the trigger, as
+  Escape does. Focus stays put when it has already moved to an element
+  outside the popover and its trigger: after a click let through onto a
+  field outside, it stays on the field. Natively it would land on the body.
 - **The page behind a modal popover** gets `aria-hidden="true"`, never
-  `inert`, so the pointer still works. Live regions stay exposed.
+  `inert`, so hovering and scrolling still work. Live regions stay exposed.
 - **Spoken output.** "button, Size, not expanded" on the closed trigger;
   "dialog, Size" when it opens, named by the trigger, or "dialog, Image size"
   with a title. With a `triggerLabel` "Fruit" and a `triggerDescription`
@@ -663,12 +728,14 @@ first extra, which follows the trigger, and the popover closes.
 
 ## Compared with other libraries
 
-- **One click outside closes it and acts on what it hit**, as the native
-  popover does. React Aria swallows that click, so a second click acts. One
-  click on another popover's trigger switches popovers.
-- **Modal for the keyboard and screen readers only.** React Aria's popover
-  makes the page inert, locks scroll and adds an underlay; Zag's and the
-  native popover are non-modal, which `isNonModal` gives.
+- **A press outside only closes it**, from any button, as React Aria's,
+  Radix's and native menus do. `shouldBlockOutsidePress` lets chosen presses
+  act too, as the native popover's light dismiss does, so one click on
+  another popover's trigger switches popovers.
+- **Modal without an underlay.** React Aria's popover makes the page inert,
+  locks scroll and adds an underlay; UniAria's blocks presses outside but
+  leaves hover and scrolling free. Zag's and the native popover are
+  non-modal, which `isNonModal` gives.
 - **The top layer, no portal**, with `popover="manual"`: UniAria owns every
   close, so a controlled popover can refuse one, and an unrelated popover
   opening doesn't close it, as it would with `popover="auto"`.
@@ -680,5 +747,5 @@ first extra, which follows the trigger, and the popover closes.
 - **A press outside nested popovers** closes every popover it is outside of,
   as the native popover does. React Aria closes only the top one.
 - **Extras beside the trigger** are outside it: a press on one closes the
-  popover and acts. Cube UI Kit keeps its popup open for its trigger's
-  actions.
+  popover, and acts too when `shouldBlockOutsidePress` lets it. Cube UI Kit
+  keeps its popup open for its trigger's actions.

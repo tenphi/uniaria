@@ -7,10 +7,12 @@
  * place (Resolved questions 2). `dom/`'s positioning wrapper places it
  * against the anchor part, else the trigger (Resolved questions 3).
  *
- * Modal by default for the keyboard and assistive technology: Tab wraps and
- * the page is hidden with `aria-hidden`, but the page still takes presses
- * (Resolved questions 4). `isNonModal` keeps the page exposed, lets Tab
- * continue past it, and closes it when focus leaves.
+ * Modal by default: Tab wraps, the page is hidden with `aria-hidden`
+ * (Resolved questions 4), and a press outside closes it and reaches nothing
+ * else, from any button (`shouldBlockOutsidePress`, Resolved questions 13).
+ * The page stays hoverable and scrollable, and is never inert.
+ * `isNonModal` keeps the page exposed, lets Tab continue past it, closes it
+ * when focus leaves, and lets a press outside act as it closes it.
  *
  * The trigger and the close button are Button, composed twice. The trigger
  * takes a tooltip through the popover's `tooltip` link (Tooltip spec,
@@ -133,6 +135,11 @@ export const popover = defineBehavior({
     shouldCloseOnInteractOutside: prop<
       ((target: Element) => boolean) | undefined
     >(undefined, { attribute: false }),
+    // `block-outside-press="false"` on the element; a function as a
+    // property only.
+    shouldBlockOutsidePress: prop<boolean | ((target: Element) => boolean)>(
+      true,
+    ),
     isDisabled: prop(false),
     shouldRestoreFocus: prop(true),
     // Combobox's popup leaves focus in its input.
@@ -236,7 +243,8 @@ export const popover = defineBehavior({
 
     // Before the popover takes focus, so the scope is active when it does.
     // A modal popover wraps Tab while open, except for focus a press
-    // outside that closes it moves (Resolved questions 5). A non-modal one
+    // outside that closes it moves, which only one that lets the press
+    // through does (Resolved questions 5 and 13). A non-modal one
     // restores while open only for its Tab-out rule: UniAria restores focus
     // itself, after the closing phase.
     createFocusScope(ctx, {
@@ -260,6 +268,14 @@ export const popover = defineBehavior({
       shouldCloseOnInteractOutside: (target) =>
         !triggerElement()?.contains(target) &&
         props.shouldCloseOnInteractOutside()?.(target) !== false,
+      // A non-modal popover lets the page act (Resolved questions 13).
+      shouldBlockOutsidePress: (target) => {
+        if (!isModal()) return false;
+        const shouldBlock = props.shouldBlockOutsidePress();
+        return typeof shouldBlock === 'function'
+          ? shouldBlock(target)
+          : shouldBlock;
+      },
       source: anchorElement,
       onDismiss: (reason) => requestClose(reason),
     });
@@ -344,7 +360,8 @@ export const popover = defineBehavior({
     });
 
     // A modal popover hides the page from assistive technology while open
-    // (never with `inert`: the page takes presses); a non-modal one stays
+    // (never with `inert`: the page stays hoverable and scrollable, and
+    // the layer stack blocks presses); a non-modal one stays
     // visible inside a modal around it.
     partEffect(
       ctx,
