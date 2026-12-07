@@ -1,5 +1,12 @@
 # @uniaria/vue
 
+## 0.15.3
+
+### Patch Changes
+
+- Updated dependencies [[`19680ce`](https://github.com/tenphi/uniaria/commit/19680cee353d7db9a01bddc28d05af4233196cb8), [`c63b2ab`](https://github.com/tenphi/uniaria/commit/c63b2abf212b22f676f76fa38e0bfccd9f89f7c2)]:
+  - @uniaria/core@0.15.3
+
 ## 0.15.2
 
 ### Patch Changes

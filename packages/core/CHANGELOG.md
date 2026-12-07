@@ -1,5 +1,26 @@
 # @uniaria/core
 
+## 0.15.3
+
+### Patch Changes
+
+- [#251](https://github.com/tenphi/uniaria/pull/251) [`19680ce`](https://github.com/tenphi/uniaria/commit/19680cee353d7db9a01bddc28d05af4233196cb8) Thanks [@tenphi](https://github.com/tenphi)! - Dialog and NumberField fixes:
+  
+  - A dialog inside another dialog's markup, or a popover's, closes with it, with the new dismiss reason `'parent'` and no closing phase, and focus goes back to the outer dialog's trigger. It used to stay modal and invisible, which left the page inert. A dialog only opened from inside (a menu item's) still stays.
+  - A close the dialog's owner refused, by cancelling the change or by leaving `isOpen` true until the user's next press or key in the dialog, is forgotten. `openForResult()` and the native `returnValue` used to report it as the reason for a later close.
+  - An overlay's closing phase waits only for animations the close started inside it, and for the part's own. A progress bar or other finite animation already running inside no longer keeps a closed dialog, popover or tooltip shown and modal until it ends.
+  - NumberField and NumberInput let word and line deletions through (Ctrl or Option with Backspace or Delete). They used to refuse them.
+  - A NumberField commit rounded to the format's precision stays within `minValue` and `maxValue`: with a 10.5 maximum and whole numbers shown, 20 commits 10, not 11.
+
+- [#252](https://github.com/tenphi/uniaria/pull/252) [`c63b2ab`](https://github.com/tenphi/uniaria/commit/c63b2abf212b22f676f76fa38e0bfccd9f89f7c2) Thanks [@tenphi](https://github.com/tenphi)! - Overlay fixes:
+  
+  - Escape inside a dialog or a modal popover reaches the widget that handles it first: a Combobox closes its list or puts its text back, and the dialog stays open.
+  - A Select closed by scrolling the page no longer scrolls back to its trigger.
+  - Removing the focused option moves focus to the next one, in a Listbox and in an open Select.
+  - `value = null` selects nothing in a Listbox, a Select, a Combobox and an Autocomplete, instead of throwing.
+  - Tab from an open Select inside a dialog or a modal popover wraps there.
+  - A press on a Combobox's wrapper leaves its open list open.
+
 ## 0.15.2
 
 ### Patch Changes
