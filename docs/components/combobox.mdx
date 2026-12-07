@@ -735,7 +735,10 @@ composing, stay with the browser.
 - **The label** is a `<label for>`, so clicking it focuses the input.
 - **The popup is non-modal.** The page stays exposed to assistive technology,
   Tab leaves the combo box as usual, and one press outside closes the list
-  and acts on what it hit.
+  and acts on what it hit, where a modal [Popover](./popover.mdx#presses-outside)
+  or a [Select](./select.mdx) would only close.
+- **The popover** has `role="presentation"`: the list inside is the popup,
+  and a popover without a role is an unnamed group in Chromium.
 - **The root part** is needed: focus leaving it is what settles the text.
 
 ## Compared with other libraries

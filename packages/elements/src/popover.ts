@@ -1,11 +1,13 @@
 /**
  * `@uniaria/elements/popover` — registers `<uni-popover>` on import. It
- * wraps the trigger and the popover. `non-modal` keeps the page exposed;
- * `dismissable="false"` and `restore-focus="false"` turn off what is on by
- * default; `position-area` and `position-try-fallbacks` take CSS values
- * and place it in script mode, the default (`configure` in
- * `@uniaria/core/dom`; in CSS mode the page's CSS places it).
- * `shouldCloseOnInteractOutside` is a property only.
+ * wraps the trigger and the popover. `non-modal` keeps the page exposed and
+ * lets a press outside act; `dismissable="false"`, `restore-focus="false"`
+ * and `block-outside-press="false"` turn off what is on by default;
+ * `position-area` and `position-try-fallbacks` take CSS values and place it
+ * in script mode, the default (`configure` in `@uniaria/core/dom`; in CSS
+ * mode the page's CSS places it). `shouldCloseOnInteractOutside` is a
+ * property only, and the `shouldBlockOutsidePress` property also takes a
+ * function.
  *
  * ```html
  * <uni-popover position-area="bottom span-right">

@@ -53,12 +53,19 @@ closed); for dialogs also `'submit'` (a `<form method="dialog">` inside),
 and for popovers also `'trigger'`, `'blur'` (focus left a non-modal one) and
 `'scroll'` (its trigger scrolled out of view).
 
-### One click outside does two things
+### A press outside only closes
 
-A press outside a popover closes it _and_ acts on what it hit, so a single
-click on another button closes the menu and presses that button. (React Aria
-needs a second click.) A modal dialog is different: the page outside it is
-inert, so a press outside only dismisses the dialog.
+A press outside a modal popover, or a Select's list, closes it and does
+nothing else, as an underlay would: what it hit gets none of its events,
+focus doesn't move, and a right click opens no browser menu. There is no
+underlay, though, so the page can still be hovered and scrolled, and a touch
+that scrolls closes nothing. A modal dialog does the same natively: the page
+outside it is inert, so a press outside only dismisses the dialog.
+
+`shouldBlockOutsidePress: false`, or a function that returns `false` for the
+target, lets a press close the popover _and_ act on what it hit, so one click
+on a row's menu button closes this menu and opens that one. A non-modal
+popover, such as a Combobox's list, always lets the press act.
 
 Use `shouldCloseOnInteractOutside` to keep a popover open for chosen targets,
 such as a toast or a related panel.
@@ -67,7 +74,8 @@ such as a toast or a related panel.
 
 Overlays form one stack per page. A press closes every overlay it is outside
 of, from the top down, stopping at one that contains it or at a modal dialog.
-Closing an overlay closes the overlays opened from inside it. Escape closes
+A press inside an outer popover that closes a modal one above it does nothing
+else, unless that one lets it through. Closing an overlay closes the overlays opened from inside it. Escape closes
 only the top one, and only if nothing inside it handled the key first: in a
 dialog, Escape in an open combobox closes the combobox's list, not the
 dialog.
@@ -85,15 +93,16 @@ when its markup is), since everything outside a modal dialog is inert.
   (`isNonModal`) lets Tab move in and out, and closes when focus leaves it.
 - **On close**, after its exit animations, focus returns to the trigger, else
   to what had focus before, unless the user already moved it elsewhere (a
-  press outside a popover leaves focus where the press put it).
+  press outside that a popover lets through leaves focus where the press put
+  it).
 - **Tooltips** never take focus. They open on hover after a delay, at once on
   keyboard focus, and close on Escape, a press, or the pointer and focus
   leaving.
 
 While a modal dialog is open, the page behind it is inert and can't scroll.
 While a modal popover is open, the page outside it is hidden from assistive
-technology (`aria-hidden`) but stays interactive, so one click can close the
-popover and act.
+technology (`aria-hidden`) and a press there only closes the popover, but it
+isn't inert: it can still be hovered and scrolled.
 
 ## Positioning
 

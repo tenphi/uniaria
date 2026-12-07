@@ -2363,6 +2363,7 @@ component sets its own open state.
 | `shouldCloseOnBlur?(next)`              | Focus moving outside, to `next`, closes it.                                                                   |
 | `shouldCloseOnInteractOutside?(target)` | Whether a press outside on `target` may close it.                                                             |
 | `isModal?()`                            | A press outside closes it only when it is on top, and never reaches the layers below.                         |
+| `shouldBlockOutsidePress?(target)`      | Whether a press outside on `target` that closes it reaches nothing else.                                      |
 | `source?()`                             | The element that opened it, such as a trigger. A layer below that holds it closes this one along with itself. |
 | `onDismiss(reason)`                     | `'escape'`, `'outside'`, `'blur'` or `'parent'`.                                                              |
 
@@ -2373,7 +2374,16 @@ component sets its own open state.
   prevented closes nothing.
 - **A press outside** closes every layer it is outside of, top down, stopping
   at a layer that holds it or a modal one. The press still reaches what it
-  hit: one click outside both closes a popover and acts.
+  hit, so one click outside both closes a popover and acts, unless a layer
+  it closes blocks it.
+- **A blocked press** reaches nothing else, as if an underlay caught it. Its
+  events stop at the window, before any other listener, and their defaults
+  are prevented where they would move focus, select text, open a menu or a
+  native `<select>`, follow a link or toggle a control. Any button closes the
+  layers then. Hover, the wheel and a touch that scrolls are left alone, and
+  a press inside a layer below that closes a blocking one above is blocked
+  too: a layer that lets presses in its parent through returns `false` for
+  them, as a submenu would.
 - **Closing a layer** closes the layers above it that it holds or that were
   opened from inside it, with reason `'parent'`.
 

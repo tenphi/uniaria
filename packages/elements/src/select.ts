@@ -3,7 +3,9 @@
  * options and groups are the consumer's elements inside the popover, keyed
  * by `data-key`; without an `items` property it reads them from the markup,
  * as `<uni-listbox>`. UniAria writes the value part's text and the hidden
- * `<select>`'s options.
+ * `<select>`'s options. A press outside the open list only closes it, unless
+ * `block-outside-press="false"` lets it act (the property also takes a
+ * function).
  *
  * ```html
  * <uni-select placeholder="Pick a fruit" required>
