@@ -862,6 +862,17 @@ describe('createRovingFocus: the root', () => {
     expect(document.activeElement).toBe(buttons.get('underline'));
   });
 
+  it('sends focus on itself to the tab stop setTabStop names', async () => {
+    const { instance, root, buttons, tabIndexes } = render({});
+    instance.api.roving.setTabStop('strike');
+    await vi.waitFor(() =>
+      expect(tabIndexes()).toEqual(['-1', '-1', '-1', '0']),
+    );
+    expect(document.activeElement).toBe(document.body);
+    root.focus();
+    expect(document.activeElement).toBe(buttons.get('strike'));
+  });
+
   it('takes focus when the last item goes', async () => {
     const { root, buttons, remove } = render({}, [{ key: 'bold' }]);
     buttons.get('bold')!.focus();

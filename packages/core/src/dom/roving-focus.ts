@@ -5,7 +5,9 @@
  * WAI-ARIA Authoring Practices' roving tabindex describes.
  *
  * - The tab stop is the item focused last, else `initialKey()` (a tab list's
- *   selected tab), else the first enabled item.
+ *   selected tab), else the first enabled item. `setTabStop()` sets the
+ *   item focused last without focusing it, so focus on the root goes there
+ *   next (a menu opening on its first or last item).
  * - The arrows follow `axis()` (horizontal by default) and the reading
  *   direction of `root()`, else of the focused item: right to left, Left
  *   and Right swap.
@@ -219,6 +221,12 @@ export interface RovingFocus {
    * rendered or can't take focus yet takes it once it can.
    */
   focus(key: string): void;
+  /**
+   * Makes an item the tab stop without focusing it, as the item focused
+   * last is: focus on the root goes there next, as when a menu opens on
+   * its first or last item. `null` forgets the item focused last.
+   */
+  setTabStop(key: string | null): void;
 }
 
 /**
@@ -711,6 +719,10 @@ export function createRovingFocus(
     tabStop,
     focusedKey: () => focused.get(),
     focus,
+    setTabStop: (key) => {
+      stopWaiting();
+      last.set(key);
+    },
     isSearching: (timeStamp) => typeahead.isSearching(timeStamp),
     rootProps: () => ({
       attrs: { tabindex: tabStop() === null ? '0' : '-1' },
