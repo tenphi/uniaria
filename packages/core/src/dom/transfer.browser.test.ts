@@ -484,6 +484,22 @@ describe('createTransfer from code and over changes', () => {
     expect(instance.api.move('missing', 'done', 0)).toBe(false);
   });
 
+  it('keeps focus on a button in the item that moves it with move()', async () => {
+    const { instance, cards, shown, rerender } = mount();
+    const button = document.createElement('button');
+    cards.get('a')!.append(button);
+    button.addEventListener('click', () => {
+      instance.api.move('a', 'done', 0);
+      // The owner renders the new lists.
+      rerender();
+    });
+    button.focus();
+    button.click();
+    await nextTask();
+    expect(shown().done).toEqual(['a']);
+    expect(document.activeElement).toBe(button);
+  });
+
   it('keeps the moving item’s place as other items change, and ends when it goes', () => {
     let lists: TransferLists = {
       todo: ['a', 'b'],
@@ -507,5 +523,67 @@ describe('createTransfer from code and over changes', () => {
     lists = { todo: ['b'], doing: ['d'], done: [] };
     rerender();
     expect(instance.api.isMoving('a')).toBe(false);
+  });
+
+  it('keeps a moved item after the same item when one comes in before it', () => {
+    let lists: TransferLists = { todo: ['a', 'b', 'c'], doing: [], done: [] };
+    const { instance, cards, rerender } = mount({
+      lists: { todo: ['x', 'a', 'b', 'c'], doing: [], done: [] },
+      options: { lists: () => lists },
+    });
+    const a = cards.get('a')!;
+    a.focus();
+    key(a, 'Enter');
+    key(a, 'ArrowDown');
+    expect(instance.getState().lists.todo).toEqual(['b', 'a', 'c']);
+    lists = { todo: ['x', 'a', 'b', 'c'], doing: [], done: [] };
+    rerender();
+    // Still after b, where it was moved to.
+    expect(instance.getState().lists.todo).toEqual(['x', 'b', 'a', 'c']);
+  });
+
+  it('ends the drag and takes its copy away when the item goes', () => {
+    let lists: TransferLists = { todo: ['a', 'b'], doing: ['c'], done: [] };
+    const { instance, cards, columns, changes, messages, rerender } = mount({
+      lists,
+      options: { lists: () => lists },
+    });
+    const a = cards.get('a')!;
+    const start = centerOf(a);
+    const done = columns.get('done')!.getBoundingClientRect();
+    const target = { x: done.left + 20, y: done.top + 10 };
+    pointer('pointerdown', start, {}, a);
+    pointer('pointermove', { x: start.x + 10, y: start.y });
+    pointer('pointermove', target);
+    expect(document.querySelector('[data-drag-preview]')).not.toBeNull();
+    lists = { todo: ['b'], doing: ['c'], done: [] };
+    rerender();
+    expect(instance.api.isDragging('a')).toBe(false);
+    expect(document.querySelector('[data-drag-preview]')).toBeNull();
+    pointer('pointerup', target);
+    expect(changes).toEqual([]);
+    expect(messages.map((message) => message.type)).not.toContain('cancel');
+  });
+
+  it('ends the drag and takes its copy away when the list it moved to goes', () => {
+    let lists: TransferLists = { todo: ['a', 'b'], doing: ['c'], done: [] };
+    const { instance, cards, columns, changes, rerender } = mount({
+      lists,
+      options: { lists: () => lists },
+    });
+    const a = cards.get('a')!;
+    const start = centerOf(a);
+    const done = columns.get('done')!.getBoundingClientRect();
+    const target = { x: done.left + 20, y: done.top + 10 };
+    pointer('pointerdown', start, {}, a);
+    pointer('pointermove', { x: start.x + 10, y: start.y });
+    pointer('pointermove', target);
+    expect(instance.getState().lists.done).toEqual(['a']);
+    lists = { todo: ['a', 'b'], doing: ['c'] };
+    rerender();
+    expect(instance.api.isDragging('a')).toBe(false);
+    expect(document.querySelector('[data-drag-preview]')).toBeNull();
+    pointer('pointerup', target);
+    expect(changes).toEqual([]);
   });
 });

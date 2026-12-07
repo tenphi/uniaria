@@ -412,7 +412,9 @@ means the same place whichever items are dragged.
 - `gridDropIndex(rects, point)` is the same for a grid that wraps in rows:
   after every item on a row above the pointer, and each item on its row
   whose middle it has passed. `rects` are the other items' boxes (a
-  `DOMRect` fits).
+  `DOMRect` fits). A row reaches from its highest item to its lowest, so in
+  a row of items of different heights the pointer below a short one is
+  still on its row.
 
 ```ts
 // In onDrag: where the dragged card goes among the others.

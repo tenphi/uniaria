@@ -44,6 +44,11 @@
  *   element, so the block moves past them with their parent. The keys never
  *   move it into a collapsed item (one whose rows are all off screen), where
  *   it would leave the screen and take focus with it; a pointer can.
+ * - **Focus** goes back after a render moved the row, as `createReorder`'s
+ *   does: to its handle or the control in it that had it, else to the row.
+ * - **Rows that change** while one moves keep it under the same parent,
+ *   after the same sibling; the move ends, with a pointer drag of it, if
+ *   the row goes.
  * - **Announcements.** Each step says the level, the parent and the place
  *   among siblings (`treeReorderMessage`, English, or `message()`).
  */
@@ -70,6 +75,7 @@ import { bindDragPreview } from './drag-preview';
 import type { DragPreview } from './drag-preview';
 import { isComposing } from './events';
 import { isRtl } from './locale';
+import { focusIn, keepItemFocus } from './reorder';
 import type { ReorderContext } from './reorder';
 import { isTextEntry } from './shortcuts';
 import type { DomHandlers, DomPartProps } from './types';
@@ -292,7 +298,7 @@ export function createTreeReorder(
       if (!current) return;
       const index = indexOfKey(now, current.key);
       if (index < 0) {
-        endDraft();
+        abandon();
         return;
       }
       const keys = blockOf(now, index);
@@ -367,23 +373,9 @@ export function createTreeReorder(
     announce(text, node ? { document: node.ownerDocument } : {});
   };
 
-  /**
-   * Puts focus back on `key` when a render that moved its node dropped it
-   * to the body: after the flush, and after the framework's render.
-   */
-  const keepFocus = (key: string) => {
-    const restore = () => {
-      const node = element(key);
-      if (!node?.isConnected) return;
-      const doc = node.ownerDocument;
-      const active = doc.activeElement;
-      if (active !== null && active !== doc.body) return;
-      node.focus({ preventScroll: true });
-      node.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-    };
-    ctx.afterFlush(restore);
-    setTimeout(restore);
-  };
+  /** Puts focus back where it is in `key`'s row, once a render moved it. */
+  const keepFocus = (key: string, focused = focusIn(element(key))) =>
+    keepItemFocus(ctx, key, element, handleOf, focused);
 
   /** Ends the draft without a word: a stop, or the item removed. */
   const endDraft = () => {
@@ -588,6 +580,8 @@ export function createTreeReorder(
     readonly scroll: AutoScroll | null;
     /** The copy that follows the pointer, with `hasPreview()`. */
     readonly preview: DragPreview | null;
+    /** Where focus was in the row as the drag began, to put it back. */
+    readonly focused: HTMLElement | null;
   } | null = null;
 
   /** Moves the block to the place and level under the pointer. */
@@ -738,6 +732,8 @@ export function createTreeReorder(
                 },
               }),
         preview: options.hasPreview?.() ? previewOf(node, from) : null,
+        // The press focused the row, which the renders moving it dropped.
+        focused: focusIn(node),
       };
       placeRow();
       return true;
@@ -751,20 +747,29 @@ export function createTreeReorder(
       placeAfterRender();
     },
     onDragEnd: (detail) => {
+      const key = follow?.key;
+      const focused = follow?.focused ?? null;
       stopFollowing();
       pressed = null;
       if (detail.isCanceled) cancel();
       else drop(detail.event);
+      if (key !== undefined && focused) keepFocus(key, focused);
     },
   });
 
-  // Stopping mid-move puts the rows back, without a word: the draft ends
-  // first, so the canceled drag's end finds nothing to put back and say.
-  ctx.effect(() => () => {
+  /**
+   * Ends the move without a word, and the pointer drag moving it: a stop,
+   * or the row removed. The draft ends first, so the canceled drag's end
+   * finds nothing to put back and say.
+   */
+  const abandon = () => {
     stopFollowing();
     endDraft();
     drag.cancel();
-  });
+  };
+
+  // Stopping mid-move puts the rows back, without a word.
+  ctx.effect(() => abandon);
 
   if (options.handle) {
     ctx.itemEffect(options.handle, (_key, node) => {
@@ -794,14 +799,15 @@ export function createTreeReorder(
     if (at < 0) return false;
     const next = fit(rows, key, block, rest[at - 1], rest[at], level);
     if (!next || next === rows || isSameTreeRows(next, rows)) return false;
-    const node = element(key);
-    const hadFocus = !!node && node.ownerDocument.activeElement === node;
+    // Read first: the change can move the row. Focus on a control inside
+    // it, like an "Indent" button, stays there.
+    const focused = focusIn(element(key));
     const isTaken = requestChange(change, (asked) =>
       options.onTreeReorder(next, asked, moveOf(next, key)),
     );
     if (!isTaken) return false;
     say('drop', key, next);
-    if (hadFocus) keepFocus(key);
+    if (focused) keepFocus(key, focused);
     return true;
   };
 

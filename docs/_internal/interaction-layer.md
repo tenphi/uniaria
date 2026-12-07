@@ -291,8 +291,25 @@ where it drops. Where the copy differs from UI SDK's: UniAria elements
 inside it become plain elements, since an upgraded copy would start an
 instance that joins its group or form through an id, while other custom
 elements stay (`isUniHost`), so another library's icon that renders into
-its shadow root shows in the copy; and a copy of an element in a shadow
-root goes into that root, so its styles apply. Not
+its shadow root shows in the copy; a copy of an element in a shadow
+root goes into that root, so its styles apply; it also keeps the wrapping
+and a list item's marker (the body's `disc` showed one on a copied `<li>`),
+and its fields leave the forms they name with `form`, which they would
+otherwise submit and validate with twice. A grid's rows come from the
+items' boxes (`gridRows`): an item starts a row once it starts below the
+shortest item of the row so far, and a row reaches to its lowest bottom or
+the next row's top, so a short item beside a taller one (images in a grid,
+`align-items: start`) counts by its row, where UI SDK compares the pointer
+with each box and Up and Down counted a row by equal tops; an item that
+spans two rows still starts the second. Focus goes back where it was in
+the item, a handle or a "Move up" button, else the item, after a key, a
+pointer drop or `move()`, as UI SDK's `keepingFocus` does; before, a
+handle-only list (a button handle on an item that takes no focus) lost
+focus to the body on the first move, so the keys stopped. Items that
+change mid-move keep a moved block after the same item (an item added
+before it used to shift it), and a block not moved yet follows the item,
+as `createTransfer` and `createTreeReorder` do, so a drop without a move
+never undoes the owner's change. Not
 built: a key hint on each item (React Aria's
 `aria-describedby`) and React Aria's native drag and drop, which UI Kit's
 ListBox reordering uses; moving between lists is `createTransfer`, below.
@@ -301,7 +318,9 @@ watchers don't run once the instance has stopped, so a restart (Vue's
 `<KeepAlive>`) shows nothing picked up. It ends the draft before it
 cancels the drag, so the drag's end finds nothing to put back and
 announces nothing; `createTransfer` and `createTreeReorder` stop the same
-way.
+way, and the same happens when the dragged item (or, in a transfer, the
+list it moved to) leaves mid-drag, so its copy, its auto scroll and its
+`--drag-x` go with it rather than staying until the release.
 
 Moving between lists (#111) is UI SDK's `createTransfer`: `createReorder`
 across lists, with a draft of every list, one `onTransfer(lists, change,

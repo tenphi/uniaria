@@ -82,6 +82,30 @@ describe('bindDragPreview', () => {
     expect(element.querySelector('details')!.open).toBe(true);
   });
 
+  it('keeps the fields in it out of a form they name', () => {
+    const form = document.createElement('form');
+    form.id = 'signup';
+    document.body.append(form);
+    const element = item(
+      '<input name="email" form="signup" value="milk@example.com">',
+    );
+    bind(element);
+    expect(form.elements).toHaveLength(1);
+    expect([...new FormData(form).keys()]).toEqual(['email']);
+  });
+
+  it('keeps the list marker and the wrapping a list item has', () => {
+    const list = document.createElement('ul');
+    list.setAttribute('style', 'list-style: none; white-space: nowrap');
+    const element = document.createElement('li');
+    element.textContent = 'Milk';
+    list.append(element);
+    document.body.append(list);
+    const copy = bind(element).element;
+    expect(getComputedStyle(copy).listStyleType).toBe('none');
+    expect(getComputedStyle(copy).whiteSpace).toBe('nowrap');
+  });
+
   it('turns UniAria elements inside it into plain ones, which never connect', () => {
     let connected = 0;
     const name = `uni-preview-probe-${Math.random().toString(36).slice(2)}`;
