@@ -1,6 +1,6 @@
 import type { Styles } from '@tenphi/tasty';
 
-import { inputBoxStyles, inputTextStyles } from './input';
+import { controlBoxStyles, inputTextStyles } from './input';
 
 /**
  * A field's label, as Field and the groups show it: UI Kit's 14/20 at
@@ -96,7 +96,7 @@ export const textControlStyles = {
     '&:where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select)':
       {
         // eslint-disable-next-line tasty/no-style-spread -- the shared input box
-        ...inputBoxStyles,
+        ...controlBoxStyles,
         // eslint-disable-next-line tasty/no-style-spread -- the shared input text
         ...inputTextStyles,
         padding:

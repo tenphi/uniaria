@@ -4,44 +4,56 @@ import type { Styles } from '@tenphi/tasty';
  * The input box, as UI Kit draws it: a control-height box with a 1-pixel
  * border, in the danger border while invalid and the disabled theme while
  * disabled. Its focus ring shows on any focus within it, as a text control
- * shows focus, in the danger theme's outline while invalid. Field's
- * control, TextField's and NumberField's wrapper, and an input without a
- * wrapper take it.
+ * shows focus, in the danger theme's outline while invalid. `disabled` is
+ * the state that says the box is disabled.
  */
+function boxStyles(disabled: string): Styles {
+  return {
+    boxSizing: 'border-box',
+    // eslint-disable-next-line tasty/consistent-token-usage -- WCAG 2.5.8 counts CSS pixels, whatever the root font size
+    blockSize: 'min max(24px, $uni-control-height)',
+    radius: '1r',
+    fill: { '': '#uni-surface', [disabled]: '#uni-disabled-surface' },
+    border: {
+      '': '1bw #uni-border',
+      invalid: '1bw #uni-danger-border',
+      [disabled]: '1bw #uni-disabled-border',
+      [`@uni-forced-colors & ${disabled}`]: '1bw GrayText',
+    },
+    color: {
+      '': '#uni-text',
+      [disabled]: '#uni-disabled-text',
+      [`@uni-forced-colors & ${disabled}`]: 'GrayText',
+    },
+    outline: {
+      '': '0 #clear / 1bw',
+      '@own(@uni-focused)': '1ow #uni-accent-outline / 1bw',
+      '@own(@uni-focused) & invalid': '1ow #uni-danger-outline / 1bw',
+      '@own(@uni-focused) & @uni-forced-colors': '1ow Highlight / 1bw',
+    },
+    transition: {
+      '': 'border $uni-transition',
+      '@uni-reduced-motion': false,
+    },
+  };
+}
 
-export const inputBoxStyles = {
-  boxSizing: 'border-box',
-  // eslint-disable-next-line tasty/consistent-token-usage -- WCAG 2.5.8 counts CSS pixels, whatever the root font size
-  blockSize: 'min max(24px, $uni-control-height)',
-  radius: '1r',
-  fill: {
-    '': '#uni-surface',
-    '(@uni-input-disabled | @own(@uni-disabled))': '#uni-disabled-surface',
-  },
-  border: {
-    '': '1bw #uni-border',
-    invalid: '1bw #uni-danger-border',
-    '(@uni-input-disabled | @own(@uni-disabled))': '1bw #uni-disabled-border',
-    '(@uni-forced-colors & (@uni-input-disabled | @own(@uni-disabled)))':
-      '1bw GrayText',
-  },
-  color: {
-    '': '#uni-text',
-    '(@uni-input-disabled | @own(@uni-disabled))': '#uni-disabled-text',
-    '(@uni-forced-colors & (@uni-input-disabled | @own(@uni-disabled)))':
-      'GrayText',
-  },
-  outline: {
-    '': '0 #clear / 1bw',
-    '@own(@uni-focused)': '1ow #uni-accent-outline / 1bw',
-    '@own(@uni-focused) & invalid': '1ow #uni-danger-outline / 1bw',
-    '@own(@uni-focused) & @uni-forced-colors': '1ow Highlight / 1bw',
-  },
-  transition: {
-    '': 'border $uni-transition',
-    '@uni-reduced-motion': false,
-  },
-} satisfies Styles;
+/**
+ * The box of a component with an `Input` part: TextField's and
+ * NumberField's wrapper, an input without a wrapper. Disabled with its
+ * root, its native input before a custom element upgrades, or itself.
+ */
+export const inputBoxStyles = boxStyles(
+  '(@uni-input-disabled | @own(@uni-disabled))',
+);
+
+/**
+ * The box of a component with no `Input` part: Field's control, Select's
+ * trigger. Disabled with its root or itself (a native control before a
+ * custom element upgrades), so no rule looks for an input that isn't its
+ * part, or finds a nested component's.
+ */
+export const controlBoxStyles = boxStyles('(disabled | @own(@uni-disabled))');
 
 /** The text you type: one line of the page's type, a soft placeholder. */
 export const inputTextStyles = {
