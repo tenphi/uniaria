@@ -35,6 +35,18 @@ for internal state". Local rules:
   `event.nativeEvent`.
 - Ids with `useId`. Call `setProps()` during render (silent) and
   `service.sync()` in a layout effect.
+- A render's props last until the end of its task (#255): a microtask gives
+  every instance a render gave props back the props of its last commit, and
+  the commit's layout effect gives the render's back before it syncs. React
+  may never commit a render (a transition it throws away, interrupts, keeps
+  suspended or an urgent update supersedes, a sibling that suspends), so a
+  handler, a flush, a timer or an action reads only props the page shows.
+  `useBehaviorState`'s snapshot gives the latest render's props back when it
+  was given that render's handle, so React's check of a transition's reads
+  after rendering doesn't find them changed and render it again in full.
+  `src/uncommitted-render.browser.test.tsx` covers each case. Owners and
+  links found in React context during render aren't given back: they change
+  only when a provider's instance does.
 - Map neutral part props to React props: `focusin` → `onFocus`, `focusout` →
   `onBlur`, `input` → `onInput` (never `onChange`: a checkbox's fires on
   `click`, before a cancelled click is undone), `change` → a listener on the
