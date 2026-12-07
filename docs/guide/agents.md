@@ -287,16 +287,19 @@ const stop = observe(
 | Slider        | `slider`                       | `value` (a pair for a range), `min`, `max`, `step` | `setValue`                                                  |
 | Splitter      | `resizable`                    | `layout`, `collapsed`                              | `setLayout`, `collapse`, `expand`, with its panels as items |
 | Toolbar       | `toolbar`                      | `buttons`                                          | `press`                                                     |
+| Disclosure    | `collapsible`                  | `open`                                             | `setOpen`                                                   |
 | MenuList      | `menu`                         | `value`, while an item can be checked              | `activate`, with its items                                  |
 | Menu          | `menu`                         | `open`, `value`, while an item can be checked      | `setOpen`, `activate`, with its items                       |
 | Field         | `field`, while it shows errors | `errors`                                           | —                                                           |
 
 A radio is its group's item, and a checkbox in a group is listed on its own
 too. A form isn't listed: its fields are, and its submit button is a
-Button. A menu's `activate` runs an item by its key as a press does: it
-checks a checkable item and follows a link, and a disabled item refuses it.
-A closed menu lists its items too, and `activate` runs one without opening
-it.
+Button. A disclosure group isn't listed either: its disclosures are, and
+`setOpen` on one goes through the group, collapsing the others where only
+one opens at a time. A menu's `activate` runs an item by its key as a press
+does: it checks a checkable item and follows a link, and a disabled item
+refuses it. A closed menu lists its items too, and `activate` runs one
+without opening it.
 
 ## Your own components
 

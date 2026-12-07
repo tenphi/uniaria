@@ -192,6 +192,14 @@ type Callback = ((value: unknown, details?: unknown) => void) | undefined;
 
 let counter = 0;
 
+/**
+ * Each instance's props version, read by the instances linked to it: a
+ * parent's render sets an owner's props before its store flushes, and the
+ * children rendered after it must read them already (root AGENTS.md → No
+ * re-renders for internal state: every render reads current state).
+ */
+const propsVersions = new WeakMap<object, () => number>();
+
 /** Each part a prop names the id of (`idOf`), with that prop. */
 function idProps(definition: AnyDefinition): ReadonlyMap<string, string> {
   const result = new Map<string, string>();
@@ -849,15 +857,35 @@ export function createInstance<D extends AnyDefinition>(
     return result;
   };
 
+  // The props versions of the owner and the linked instances, summed: each
+  // only grows, and a new owner or link changes this instance's own.
+  const linkedVersion = () => {
+    let version = 0;
+    const owner = currentOwner();
+    if (owner) version += propsVersions.get(owner)?.() ?? 0;
+    for (const key of definition.links ?? []) {
+      const target = currentLink(key);
+      if (target) version += propsVersions.get(target)?.() ?? 0;
+    }
+    return version;
+  };
+
   let connected:
     | {
         changes: number;
         propsVersion: number;
+        linkedVersion: number;
         parts: Record<string, PartProps>;
       }
     | undefined;
   let exposed:
-    { changes: number; propsVersion: number; state: unknown } | undefined;
+    | {
+        changes: number;
+        propsVersion: number;
+        linkedVersion: number;
+        state: unknown;
+      }
+    | undefined;
 
   const actions = actionsOf(definition, api);
 
@@ -934,18 +962,27 @@ export function createInstance<D extends AnyDefinition>(
     getState() {
       // A change report reading its state as of before or after: no cache.
       if (reading) return definition.expose(view);
+      const linked = linkedVersion();
       if (
         exposed?.changes !== changes ||
-        exposed.propsVersion !== propsVersion
+        exposed.propsVersion !== propsVersion ||
+        exposed.linkedVersion !== linked
       ) {
-        exposed = { changes, propsVersion, state: definition.expose(view) };
+        exposed = {
+          changes,
+          propsVersion,
+          linkedVersion: linked,
+          state: definition.expose(view),
+        };
       }
       return exposed.state;
     },
     connect() {
+      const linked = linkedVersion();
       if (
         connected?.changes === changes &&
-        connected.propsVersion === propsVersion
+        connected.propsVersion === propsVersion &&
+        connected.linkedVersion === linked
       ) {
         return connected.parts;
       }
@@ -960,7 +997,7 @@ export function createInstance<D extends AnyDefinition>(
           ...(properties ? { properties } : {}),
         };
       }
-      connected = { changes, propsVersion, parts };
+      connected = { changes, propsVersion, linkedVersion: linked, parts };
       return parts;
     },
     attach(part, element) {
@@ -1056,5 +1093,6 @@ export function createInstance<D extends AnyDefinition>(
     owner: currentOwner,
     linked: currentLink,
   };
+  propsVersions.set(instance, () => propsVersion);
   return instance as unknown as Instance<D>;
 }

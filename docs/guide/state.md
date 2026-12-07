@@ -161,6 +161,8 @@ Each component reports these reasons:
 | Tooltip                         | `isOpen`        | `hover`, `focus`, `trigger`, `escape`, `action`                                                                              |
 | Tabs                            | `value`         | `option` (a press, Enter or Space), `navigation` (arrows, Home and End), `action`                                            |
 | Slider                          | `value`         | `drag` (a thumb, and Escape back), `press` (the track), `step` (a key), `input` (a phone's screen reader), `reset`, `action` |
+| Disclosure                      | `isExpanded`    | `trigger`, `browser` (find in page), `action`                                                                                |
+| DisclosureGroup                 | `value`         | `trigger`, `browser` (find in page), `action`                                                                                |
 | Field                           | `value`         | `input`, `action`                                                                                                            |
 
 A change an [agent](./agents.md) makes has the source `agent` and the reason

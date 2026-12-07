@@ -1,12 +1,20 @@
 /**
  * The runner's real input where scenarios can't pin it down: timing that
- * depends on when each browser's command returns, and targets the page
- * shows only through a shadow root.
+ * depends on when each browser's command returns, targets the page shows
+ * only through a shadow root, and what a touch leaves for the next
+ * scenario.
  */
 
+import { modalityTracker } from '@uniaria/core/dom';
 import { afterEach, expect, test } from 'vitest';
 
-import { pointer, releaseInput, wheelArrival } from './input';
+import {
+  isTouchSupported,
+  pointer,
+  releaseInput,
+  touch,
+  wheelArrival,
+} from './input';
 
 afterEach(async () => {
   await releaseInput();
@@ -47,4 +55,17 @@ test('pointer.wheel resolves in a task after its event, once every listener has 
   expect(isResolved).toBe(false);
   await arrival;
   expect(isResolved).toBe(true);
+});
+
+test('after a touch, releaseInput waits until the page takes the mouse for a mouse', async (context) => {
+  if (!(await isTouchSupported())) context.skip('touch is Chromium only');
+  // In a fast run, the next scenario's mouse came while the page still took
+  // it for the one iOS emulates after a touch, and hovered nothing.
+  document.body.innerHTML = '<button type="button">Tap</button>';
+  const tracker = modalityTracker(window);
+  await touch.tap(document.querySelector('button')!);
+  // Not checked here: on a loaded machine the moment can pass before the
+  // tap's command returns, and then there is nothing to wait for.
+  await releaseInput();
+  expect(tracker.isEmulatingMouse()).toBe(false);
 });

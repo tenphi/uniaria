@@ -109,7 +109,10 @@ export default defineDocsConfig({
               '/components/tabs',
             ],
           },
-          { label: 'Layout', items: ['/components/splitter'] },
+          {
+            label: 'Layout',
+            items: ['/components/disclosure', '/components/splitter'],
+          },
         ],
       },
       {
