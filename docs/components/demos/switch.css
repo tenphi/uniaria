@@ -1,7 +1,7 @@
 /* The page's layout. The switches' look is @uniaria/styles' default. */
 :root {
   font:
-    15px/1.5 system-ui,
+    1rem/1.5 system-ui,
     sans-serif;
 }
 body {
