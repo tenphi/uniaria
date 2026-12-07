@@ -2,10 +2,12 @@
  * Builds the scripts the site's live demos run: `demo/<page>.ts` becomes
  * `public/demo/<page>.js`, one classic script per page, which a `Preview`
  * inlines through its `scripts` prop. Each bundles its own copy of the
- * runtime, since a demo runs in a sandboxed frame of its own. Built from the
- * workspace sources (the `uniaria-source` export condition, as the tests
- * resolve them), so the site needs no package build. Pass page names to
- * rebuild only those (`node scripts/build-demo.mjs select combobox`).
+ * runtime, since a demo runs in a sandboxed frame of its own. One isn't a
+ * demo: `hero.js`, which the home page's hero loads itself, for its
+ * drawing's cards and story (`demo/hero.ts`). Built from the workspace
+ * sources (the `uniaria-source` export condition, as the tests resolve
+ * them), so the site needs no package build. Pass page names to rebuild only
+ * those (`node scripts/build-demo.mjs select combobox`).
  *
  * A demo imports `uniaria-styles:<name>,…` for the default styles of those
  * components with their tokens, as a string (`uniaria-styles:` alone for

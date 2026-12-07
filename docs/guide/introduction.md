@@ -88,11 +88,11 @@ Base UI and Zag.js, and when one of them fits better, see
 
 UniAria covers Button (with link mode), ToggleButton, Form, Field,
 TextField (inputs and text areas), NumberField, Checkbox, CheckboxGroup,
-Switch, RadioGroup, Slider, Splitter, Toolbar, Dialog, Popover, Tooltip,
-Listbox, Autocomplete, Select, Combobox, Menu (with MenuList, its list on
-its own), Tabs and Tree. TextInput, the input inside the text fields, and
-NumberInput, the number input inside NumberField, have no element and are
-for your own definitions and field layouts. See
+Switch, RadioGroup, Slider, Splitter, Toolbar, Disclosure, DisclosureGroup,
+Dialog, Popover, Tooltip, Listbox, Autocomplete, Select, Combobox, Menu (with
+MenuList, its list on its own), Tabs and Tree. TextInput, the input inside the
+text fields, and NumberInput, the number input inside NumberField, have no
+element and are for your own definitions and field layouts. See
 [Components](../components/index.mdx) and
 [Custom components](./custom-components.md#build-on-the-controls).
 
@@ -102,7 +102,7 @@ The [agent bridge](./agents.md), `@uniaria/core/agent`, lets an AI agent
 read the components on a page and operate them, a whole task in one call,
 through the same definitions a person's input runs. For coding agents,
 `@uniaria/core` ships its docs and a skill for building with UniAria: see
-[Coding agents](./getting-started.mdx#coding-agents).
+[Set up with your coding agent](./getting-started.mdx#set-up-with-your-coding-agent).
 
 ## Status
 

@@ -4761,6 +4761,284 @@
     },
     {
       "kind": "javascript-module",
+      "path": "dist/disclosure.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "UniDisclosure",
+          "description": "A section whose content shows and hides under a button, and an accordion of sections that open one at a time or together.",
+          "customElement": true,
+          "tagName": "uni-disclosure",
+          "superclass": { "name": "HTMLElement" },
+          "attributes": [
+            {
+              "name": "default-expanded",
+              "description": "Whether the panel shows. Reported by `expandedchange`. Ignored in a group, whose `value` holds it.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "defaultExpanded"
+            },
+            {
+              "name": "value",
+              "description": "Its key in a group. Without one, it is on its own, even inside a group.",
+              "type": { "text": "string" },
+              "fieldName": "value"
+            },
+            {
+              "name": "disabled",
+              "description": "Disables the trigger natively: nothing toggles it. The panel stays as it is.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isDisabled"
+            },
+            {
+              "name": "findable",
+              "description": "A closed panel is `hidden=\"until-found\"` where the browser has it, so find in page opens it. `findable=\"false\"` turns it off.",
+              "type": { "text": "boolean" },
+              "default": "true",
+              "fieldName": "isFindable"
+            },
+            {
+              "name": "panel-role",
+              "description": "The panel's role. `'region'` makes it a landmark, for a few large sections with headings inside them.",
+              "type": { "text": "'group' | 'region'" },
+              "default": "\"group\"",
+              "fieldName": "panelRole"
+            },
+            {
+              "name": "prevent-focus-on-press",
+              "description": "A press leaves focus where it is.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "shouldPreventFocusOnPress"
+            },
+            {
+              "name": "group",
+              "description": "The id of the `<uni-disclosure-group>` it belongs to, when it doesn't sit inside one.",
+              "type": { "text": "string" }
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "isExpanded",
+              "type": { "text": "boolean" },
+              "description": "Whether the panel shows. Reported by `expandedchange`. Ignored in a group, whose `value` holds it. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultExpanded",
+              "type": { "text": "boolean" },
+              "description": "Whether the panel shows. Reported by `expandedchange`. Ignored in a group, whose `value` holds it.",
+              "default": "false",
+              "attribute": "default-expanded"
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": { "text": "string" },
+              "description": "Its key in a group. Without one, it is on its own, even inside a group.",
+              "attribute": "value"
+            },
+            {
+              "kind": "field",
+              "name": "isDisabled",
+              "type": { "text": "boolean" },
+              "description": "Disables the trigger natively: nothing toggles it. The panel stays as it is.",
+              "default": "false",
+              "attribute": "disabled"
+            },
+            {
+              "kind": "field",
+              "name": "isFindable",
+              "type": { "text": "boolean" },
+              "description": "A closed panel is `hidden=\"until-found\"` where the browser has it, so find in page opens it. `findable=\"false\"` turns it off.",
+              "default": "true",
+              "attribute": "findable"
+            },
+            {
+              "kind": "field",
+              "name": "panelRole",
+              "type": { "text": "'group' | 'region'" },
+              "description": "The panel's role. `'region'` makes it a landmark, for a few large sections with headings inside them.",
+              "default": "\"group\"",
+              "attribute": "panel-role"
+            },
+            {
+              "kind": "field",
+              "name": "triggerId",
+              "type": { "text": "string" },
+              "description": "The trigger's `id` while the trigger has none of its own."
+            },
+            {
+              "kind": "field",
+              "name": "panelId",
+              "type": { "text": "string" },
+              "description": "The panel's `id` while the panel has none of its own."
+            },
+            {
+              "kind": "field",
+              "name": "shouldPreventFocusOnPress",
+              "type": { "text": "boolean" },
+              "description": "A press leaves focus where it is.",
+              "default": "false",
+              "attribute": "prevent-focus-on-press"
+            },
+            {
+              "kind": "field",
+              "name": "owner",
+              "type": { "text": "Instance | undefined" },
+              "description": "The instance it belongs to, in place of its attribute or the element around it."
+            },
+            {
+              "kind": "field",
+              "name": "instance",
+              "type": { "text": "Instance" },
+              "readonly": true,
+              "description": "The behavior instance the element drives."
+            },
+            {
+              "kind": "method",
+              "name": "expand",
+              "description": "The `expand` action, as `instance.actions.expand()`."
+            },
+            {
+              "kind": "method",
+              "name": "collapse",
+              "description": "The `collapse` action, as `instance.actions.collapse()`."
+            }
+          ],
+          "events": [
+            {
+              "name": "expandedchange",
+              "type": { "text": "CustomEvent<boolean>" },
+              "description": "A press, find in page or an action expanded or collapsed it. In a group, also when another disclosure's expanding collapsed it. `detail` is the new `isExpanded`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "UniDisclosure",
+          "declaration": {
+            "name": "UniDisclosure",
+            "module": "dist/disclosure.js"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "uni-disclosure",
+          "declaration": {
+            "name": "UniDisclosure",
+            "module": "dist/disclosure.js"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "dist/disclosure-group.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "UniDisclosureGroup",
+          "description": "A group of `<uni-disclosure>` elements, inside it or linked to it by its id through their `group` attribute.",
+          "customElement": true,
+          "tagName": "uni-disclosure-group",
+          "superclass": { "name": "HTMLElement" },
+          "attributes": [
+            {
+              "name": "default-value",
+              "description": "The expanded disclosures' `value`s. Reported by `valuechange`.",
+              "type": { "text": "readonly string[]" },
+              "default": "[]",
+              "fieldName": "defaultValue"
+            },
+            {
+              "name": "multiple",
+              "description": "Several disclosures can be expanded. Without it, expanding one collapses the others.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "allowsMultipleExpanded"
+            },
+            {
+              "name": "disabled",
+              "description": "Disables every disclosure in it.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isDisabled"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": { "text": "readonly string[]" },
+              "description": "The expanded disclosures' `value`s. Reported by `valuechange`. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": { "text": "readonly string[]" },
+              "description": "The expanded disclosures' `value`s. Reported by `valuechange`.",
+              "default": "[]",
+              "attribute": "default-value"
+            },
+            {
+              "kind": "field",
+              "name": "allowsMultipleExpanded",
+              "type": { "text": "boolean" },
+              "description": "Several disclosures can be expanded. Without it, expanding one collapses the others.",
+              "default": "false",
+              "attribute": "multiple"
+            },
+            {
+              "kind": "field",
+              "name": "isDisabled",
+              "type": { "text": "boolean" },
+              "description": "Disables every disclosure in it.",
+              "default": "false",
+              "attribute": "disabled"
+            },
+            {
+              "kind": "field",
+              "name": "instance",
+              "type": { "text": "Instance" },
+              "readonly": true,
+              "description": "The behavior instance the element drives."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": { "text": "CustomEvent<readonly string[]>" },
+              "description": "A press, find in page or an action changed which disclosures are expanded: once per change, with every value. `detail` is the new `value`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "UniDisclosureGroup",
+          "declaration": {
+            "name": "UniDisclosureGroup",
+            "module": "dist/disclosure-group.js"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "uni-disclosure-group",
+          "declaration": {
+            "name": "UniDisclosureGroup",
+            "module": "dist/disclosure-group.js"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "dist/slider.js",
       "declarations": [
         {
@@ -6212,33 +6490,33 @@
           "attributes": [
             {
               "name": "value",
-              "description": "Sets `value`.",
+              "description": "Its key in the group's value, written to the input. Required; development warns when it is missing.",
               "type": { "text": "string" },
               "fieldName": "value"
             },
             {
               "name": "disabled",
-              "description": "Sets `isDisabled`.",
+              "description": "Disables this radio natively: skipped by Tab and the arrow keys, never selected.",
               "type": { "text": "boolean" },
               "default": "false",
               "fieldName": "isDisabled"
             },
             {
               "name": "focusable-when-disabled",
-              "description": "Sets `isFocusableWhenDisabled`.",
+              "description": "While disabled, `aria-disabled` instead of `disabled`: the arrow keys stop on it, so a tooltip can explain it, but it is never selected.",
               "type": { "text": "boolean" },
               "default": "false",
               "fieldName": "isFocusableWhenDisabled"
             },
             {
               "name": "labelled-by",
-              "description": "Sets `labelledBy`.",
+              "description": "More ids for the input's `aria-labelledby`, after the label part's.",
               "type": { "text": "string" },
               "fieldName": "labelledBy"
             },
             {
               "name": "described-by",
-              "description": "Sets `describedBy`.",
+              "description": "More ids for the input's `aria-describedby`, after the description's.",
               "type": { "text": "string" },
               "fieldName": "describedBy"
             },
@@ -6258,14 +6536,14 @@
               "kind": "field",
               "name": "value",
               "type": { "text": "string" },
-              "description": "The `value` prop.",
+              "description": "Its key in the group's value, written to the input. Required; development warns when it is missing.",
               "attribute": "value"
             },
             {
               "kind": "field",
               "name": "isDisabled",
               "type": { "text": "boolean" },
-              "description": "The `isDisabled` prop.",
+              "description": "Disables this radio natively: skipped by Tab and the arrow keys, never selected.",
               "default": "false",
               "attribute": "disabled"
             },
@@ -6273,7 +6551,7 @@
               "kind": "field",
               "name": "isFocusableWhenDisabled",
               "type": { "text": "boolean" },
-              "description": "The `isFocusableWhenDisabled` prop.",
+              "description": "While disabled, `aria-disabled` instead of `disabled`: the arrow keys stop on it, so a tooltip can explain it, but it is never selected.",
               "default": "false",
               "attribute": "focusable-when-disabled"
             },
@@ -6281,27 +6559,27 @@
               "kind": "field",
               "name": "inputId",
               "type": { "text": "string" },
-              "description": "The `inputId` prop."
+              "description": "The input's `id` while the input has none of its own."
             },
             {
               "kind": "field",
               "name": "labelElementType",
               "type": { "text": "string" },
-              "description": "The `labelElementType` prop.",
+              "description": "The label part's tag. `'span'` inside a `label` wrapper or root; only a `label` gets `for`.",
               "default": "\"label\""
             },
             {
               "kind": "field",
               "name": "labelledBy",
               "type": { "text": "string" },
-              "description": "The `labelledBy` prop.",
+              "description": "More ids for the input's `aria-labelledby`, after the label part's.",
               "attribute": "labelled-by"
             },
             {
               "kind": "field",
               "name": "describedBy",
               "type": { "text": "string" },
-              "description": "The `describedBy` prop.",
+              "description": "More ids for the input's `aria-describedby`, after the description's.",
               "attribute": "described-by"
             },
             {
@@ -6322,7 +6600,7 @@
             {
               "name": "focuschange",
               "type": { "text": "CustomEvent" },
-              "description": "`focusChange`, with its details in `detail`."
+              "description": "The radio's input gained or lost focus."
             }
           ]
         }
@@ -6354,7 +6632,7 @@
           "attributes": [
             {
               "name": "disabled",
-              "description": "Disables this radio natively: skipped by Tab and the arrow keys, never selected.",
+              "description": "Disables every radio natively, and writes `aria-disabled=\"true\"` on the root. Hides the error.",
               "type": { "text": "boolean" },
               "default": "false",
               "fieldName": "isDisabled"
@@ -6387,13 +6665,13 @@
             },
             {
               "name": "labelled-by",
-              "description": "More ids for the input's `aria-labelledby`, after the label part's.",
+              "description": "More ids for the root's `aria-labelledby`, after the label part's.",
               "type": { "text": "string" },
               "fieldName": "labelledBy"
             },
             {
               "name": "described-by",
-              "description": "More ids for the input's `aria-describedby`, after the description's.",
+              "description": "More ids for the root's `aria-describedby`, after the description's and the error's.",
               "type": { "text": "string" },
               "fieldName": "describedBy"
             },
@@ -6439,13 +6717,13 @@
             {
               "kind": "field",
               "name": "value",
-              "type": { "text": "string" },
-              "description": "Its key in the group's value, written to the input. Required; development warns when it is missing. Reads the current value; setting it controls the value, and `undefined` lets it go."
+              "type": { "text": "string | null" },
+              "description": "The selected radio's `value`, controlled; `null` is none. Pair it with `onValueChange`. Reads the current value; setting it controls the value, and `undefined` lets it go."
             },
             {
               "kind": "field",
               "name": "defaultValue",
-              "type": { "text": "string" },
+              "type": { "text": "string | null" },
               "description": "The starting value, uncontrolled. The element starts from the radio checked in its markup.",
               "default": "null"
             },
@@ -6453,7 +6731,7 @@
               "kind": "field",
               "name": "isDisabled",
               "type": { "text": "boolean" },
-              "description": "Disables this radio natively: skipped by Tab and the arrow keys, never selected.",
+              "description": "Disables every radio natively, and writes `aria-disabled=\"true\"` on the root. Hides the error.",
               "default": "false",
               "attribute": "disabled"
             },
@@ -6491,21 +6769,21 @@
               "kind": "field",
               "name": "labelElementType",
               "type": { "text": "string" },
-              "description": "The label part's tag. `'span'` inside a `label` wrapper or root; only a `label` gets `for`.",
+              "description": "The label part's tag.",
               "default": "\"span\""
             },
             {
               "kind": "field",
               "name": "labelledBy",
               "type": { "text": "string" },
-              "description": "More ids for the input's `aria-labelledby`, after the label part's.",
+              "description": "More ids for the root's `aria-labelledby`, after the label part's.",
               "attribute": "labelled-by"
             },
             {
               "kind": "field",
               "name": "describedBy",
               "type": { "text": "string" },
-              "description": "More ids for the input's `aria-describedby`, after the description's.",
+              "description": "More ids for the root's `aria-describedby`, after the description's and the error's.",
               "attribute": "described-by"
             },
             {
@@ -6574,13 +6852,13 @@
           "events": [
             {
               "name": "valuechange",
-              "type": { "text": "CustomEvent<string>" },
+              "type": { "text": "CustomEvent<string | null>" },
               "description": "A radio was selected by a click, Space or an arrow key, or a form reset asks for the default. `detail` is the new `value`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "focuschange",
               "type": { "text": "CustomEvent" },
-              "description": "The radio's input gained or lost focus."
+              "description": "Focus entered or left the group, such as for a form that validates on blur."
             }
           ]
         }

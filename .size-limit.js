@@ -27,6 +27,8 @@ const COMPONENTS = {
   combobox: 'combobox',
   form: 'form',
   tabs: 'tabs',
+  disclosure: 'disclosure',
+  'disclosure-group': 'disclosureGroup',
   slider: 'slider',
   splitter: 'splitter',
   toolbar: 'toolbar',

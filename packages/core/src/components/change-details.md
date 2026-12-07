@@ -66,7 +66,7 @@ their `dismiss` events already report.
 | `resize`     | A splitter's space changed: its root resized, or panels came or went.                                                                                                                                                        |
 | `commit`     | Typed text taken as the value: a number field's on blur or Enter.                                                                                                                                                            |
 | `clear`      | Cleared: Escape in a combobox's input, or a clear button; Delete or Backspace on a span (`createSpans`).                                                                                                                     |
-| `trigger`    | The trigger opened or closed an overlay.                                                                                                                                                                                     |
+| `trigger`    | The trigger opened or closed an overlay, or expanded or collapsed a disclosure.                                                                                                                                              |
 | `hover`      | A tooltip opened or closed with the pointer.                                                                                                                                                                                 |
 | `focus`      | A tooltip opened or closed with focus; a canvas panned to show the item keyboard focus reached.                                                                                                                              |
 | `escape`     | Escape closed it.                                                                                                                                                                                                            |
@@ -75,7 +75,7 @@ their `dismiss` events already report.
 | `scroll`     | Its anchor scrolled out of view; a canvas panned or zoomed by the wheel, or panned by a scroll the browser gave it.                                                                                                          |
 | `close`      | A close part, or a dialog's `method="dialog"` form.                                                                                                                                                                          |
 | `parent`     | The overlay it was opened from closed.                                                                                                                                                                                       |
-| `browser`    | The browser closed it (a light-dismiss UniAria didn't start).                                                                                                                                                                |
+| `browser`    | The browser closed it (a light-dismiss UniAria didn't start), or find in page expanded a disclosure.                                                                                                                         |
 | `typing`     | Typing in a combobox or autocomplete opened its list.                                                                                                                                                                        |
 | `reset`      | A form reset; a splitter's panel put back at its default size.                                                                                                                                                               |
 | `drag`       | An item dragged, or picked up and moved with the keyboard, and dropped; a slider's thumb dragged, or the drag canceled with Escape; a splitter's handle dragged; a canvas panned or pinched; a connection dropped on a port. |
@@ -144,6 +144,8 @@ differently for it.
 | Field                           | `value`         | `input`, `action`                                                                                                     |
 | Slider                          | `value`         | `drag` (a thumb, and Escape back), `press` (the track), `step` (a key), `input` (a screen reader), `reset`, `action`  |
 | Splitter                        | `layout`        | `drag`, `step` (arrows, Home and End), `collapse`, `reset` (a double-click), `resize`, `action`                       |
+| Disclosure                      | `isExpanded`    | `trigger`, `browser` (find in page), `action`                                                                         |
+| DisclosureGroup                 | `value`         | `trigger`, `browser` (find in page), `action`                                                                         |
 | Tree                            | `value`         | `option` (a row that selects), `press` (a row that checks), `navigation` (Shift with a key, Ctrl+A), `action`         |
 | Tree                            | `expandedKeys`  | `trigger` (a press, Enter or Space), `navigation` (Right, Left and `*`), `action`                                     |
 
