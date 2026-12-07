@@ -2,13 +2,27 @@ import type { Styles } from '@tenphi/tasty';
 
 import { itemDescriptionStyles, itemLabelStyles } from '../shared/item';
 import { checkMarkStyles } from '../shared/marks';
-import { optionPartStyles, optionStyles } from '../shared/option';
+import {
+  forcedHighlight,
+  optionPartStyles,
+  optionStyles,
+} from '../shared/option';
 
 /**
  * A row the tree marks: selected without a checkbox, or the current page's,
  * as UI Kit's tree marks its selected row.
  */
 const marked = '(@own(selected) & !@own(checkable)) | @own(current)';
+
+/** A row that shows the hover fill, under the focus, the pointer or a press. */
+const HIGHLIGHTED =
+  '(@own(focused) | @own(hovered) | @own(pressed)) & !@own(disabled)';
+
+const HIGHLIGHT = forcedHighlight(HIGHLIGHTED);
+
+/** A part of such a row, its checkbox. */
+const IN_HIGHLIGHTED_ROW =
+  '@own(:is(:is([data-focused], [data-hovered], [data-pressed]):not([data-disabled]) > *))';
 
 /** Room for the toggle before a leaf's text: its target less a half gap. */
 const TOGGLE_ROOM = '2.5x';
@@ -25,7 +39,8 @@ const LEAF_INDENT = `(1x + (var(--tree-level, 1) - 1) * ${TOGGLE_ROOM} + ${TOGGL
  * UniAria writes) 2.5 gaps a level, as UI Kit's. A leaf keeps the
  * toggle's room, so its text lines up with a branch's. A selected row, and
  * the current page's, take the option's accent fill without its check (but
- * under forced colors, which drop the fill); a checked row keeps the row's
+ * under forced colors, which drop the fill, and take the system's highlight
+ * for the row under the focus or the pointer); a checked row keeps the row's
  * colors, since its checkbox shows it. A row's grid exists only while it
  * isn't `hidden`, which closed rows are.
  *
@@ -69,6 +84,7 @@ export const treeStyles = {
         '#uni-accent-surface-hover',
       [`(${marked}) & @own(pressed)`]: '#uni-accent-surface-pressed',
       '@own(disabled)': '#clear',
+      [HIGHLIGHT]: 'Highlight',
     },
     color: {
       '': '#uni-text',
@@ -76,7 +92,9 @@ export const treeStyles = {
       '@own(disabled)': '#uni-disabled-text',
       '@uni-forced-colors': 'CanvasText',
       '(@uni-forced-colors & @own(disabled))': 'GrayText',
+      [HIGHLIGHT]: 'HighlightText',
     },
+    forcedColorAdjust: { '': 'auto', [HIGHLIGHT]: 'none' },
     textDecoration: 'none',
     display: { '': false, '!@own([hidden])': 'grid' },
     gridColumns:
@@ -178,6 +196,9 @@ export const treeStyles = {
       '@uni-forced-colors': '1bw CanvasText',
       '(@own(selected) | @own(indeterminate)) & @uni-forced-colors':
         '1bw Highlight',
+      // Its row's highlight is its own fill: the edge takes the text's.
+      [`(@own(selected) | @own(indeterminate)) & @uni-forced-colors & ${IN_HIGHLIGHTED_ROW}`]:
+        '1bw HighlightText',
       '(@uni-forced-colors & @own(disabled))': '1bw GrayText',
     },
     color: {
