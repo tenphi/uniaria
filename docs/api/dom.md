@@ -866,9 +866,9 @@ once. After UI SDK's `createMove`.
 | `handle?`                        | A part inside each item to drag it by, rather than the whole item.                                                                                                         |
 | `positions()`                    | Every item's position now, by key: `{ x, y }` in your units, usually CSS pixels.                                                                                           |
 | `onMove(positions, change)`      | Items moved: set these positions. Pass `change` on to the bindable's `set()`; cancelling it refuses them.                                                                  |
-| `group?(key)`                    | The keys that move with `key`, like the selection; `key` alone by default. Disabled items stay.                                                                            |
+| `group?(key)`                    | The keys that move with `key`, like the selection; `key` alone by default. Disabled items stay, and so do keys `positions()` lacks.                                        |
 | `isDisabled?(key)`               | An item the user can't move.                                                                                                                                               |
-| `step?()`                        | The grid a drop or a nudge lands on, and how far Alt with an arrow moves; 1.                                                                                               |
+| `step?()`                        | The grid a drop or a nudge lands on, and how far Alt with an arrow moves; 1, and 0 counts as 1.                                                                            |
 | `largeStep?()`                   | How far Alt with Shift and an arrow moves; ten steps.                                                                                                                      |
 | `scale?()`                       | Screen pixels per unit of position, like a canvas's zoom, so a drag keeps up with the pointer; 1.                                                                          |
 | `bounds?(key)`                   | The box an item stays inside: `{ minX, minY, maxX, maxY }`, like the board's size less the card's.                                                                         |
@@ -897,8 +897,8 @@ It returns:
   `--move-y`, the draft offset in your units. Use them in your styles:
   `[data-dragging] { translate: var(--move-x) var(--move-y); }`.
 - **Scrolling.** Held near a scroller's edge, a drag scrolls it, and the
-  draft offset grows by how far the content went, so the items stay under
-  the pointer.
+  draft offset grows by how far the content around the pressed item went,
+  so the items stay under the pointer.
 - **Landing.** A drop or a nudge lands on the `step()` grid, inside
   `bounds()`. The draft and a nudge stay inside the bounds for the whole
   group, so nothing jumps as it drops and a group at a bound keeps its

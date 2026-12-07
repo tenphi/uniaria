@@ -361,7 +361,11 @@ where it asks rather than on whole units; the items, or a `handle`, get
 `touch-action: none`; a press in a text field, or one a control inside the
 item prevented, is left to it, as in `createReorder`; and the offset is
 CSS variables the consumer applies, not an inline `translate`, as
-`createReorder`'s `--drag-x` is. Everything #123 lists is built: `createConnect` is the last.
+`createReorder`'s `--drag-x` is. A nudge leaves out the group's keys
+`positions()` lacks, as a drop does; a `step()` of 0 is whole units, as
+in `createResize`; and a drag scrolls for the item the pointer holds,
+not the group's first, which may have no element. Everything #123 lists
+is built: `createConnect` is the last.
 
 Resizing boxes (issue #123) is UI SDK's `createResize` on `createDrag`: a
 press on a handle (`n` to `sw` by compass point) that moves 3 px drags its
