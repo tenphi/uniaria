@@ -35,8 +35,9 @@
  *   is no range: Shift grows one from the active cell, and Escape is left
  *   alone.
  * - **A short last row.** Shift with Right or End stops at its last cell,
- *   and Shift+Space there takes it alone; below other rows it is left out
- *   of whole rows, whole columns and every cell.
+ *   and Shift+Space there takes it alone. Whole rows, whole columns and
+ *   every cell hold it: their range runs from the top right corner to the
+ *   bottom left one, the rectangle that holds every cell.
  *
  * Not built: ranges in rows that aren't rendered (the layout's keys are the
  * rendered grid's).
@@ -290,30 +291,57 @@ export function createCellRange(
       element(key)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   };
 
+  /**
+   * Corners for every cell from row `top` to `bottom` and column `left` to
+   * `right`. A short last row that reaches `left` but not `right` takes
+   * the top right and bottom left corners, the one rectangle that holds
+   * it and every cell above.
+   */
+  const wholeBetween = (
+    top: number,
+    bottom: number,
+    left: number,
+    right: number,
+  ): CellRangeValue | null => {
+    const { keys, columns, rows, lastColumnOf } = grid();
+    if (rows === 0) return null;
+    const cell = (row: number, column: number) => keys[row * columns + column];
+    let last = Math.min(rows - 1, bottom);
+    // A short last row with no cell in these columns is left out.
+    if (lastColumnOf(last) < left) last--;
+    if (last < top) return null;
+    const end = Math.min(right, lastColumnOf(last));
+    let anchor: string | undefined;
+    let corner: string | undefined;
+    if (end === right || top === last) {
+      anchor = cell(top, left);
+      corner = cell(last, end);
+    } else {
+      anchor = cell(top, right);
+      corner = cell(last, left);
+    }
+    return anchor !== undefined && corner !== undefined
+      ? { anchor, end: corner }
+      : null;
+  };
   const rowsBetween = (from: number, to: number): CellRangeValue | null => {
-    const { keyAt, columns, rows, lastColumnOf } = grid();
+    const { columns, rows } = grid();
     const top = Math.max(0, Math.min(rows - 1, Math.min(from, to)));
     const bottom = Math.max(0, Math.min(rows - 1, Math.max(from, to)));
-    const anchor = keyAt(top, 0);
-    // A short last row on its own ends at its last cell; below other rows
-    // it is left out, as from `selectAll()`.
-    const end = keyAt(
-      bottom,
-      top === bottom ? lastColumnOf(bottom) : columns - 1,
-    );
-    return anchor && end ? { anchor, end } : null;
+    return wholeBetween(top, bottom, 0, columns - 1);
   };
   const columnsBetween = (from: number, to: number): CellRangeValue | null => {
-    const { keyAt, rows } = grid();
-    const anchor = keyAt(0, Math.min(from, to));
-    const end = keyAt(rows - 1, Math.max(from, to));
-    return anchor && end ? { anchor, end } : null;
+    const { columns, rows } = grid();
+    const clamp = (column: number) =>
+      Math.max(0, Math.min(columns - 1, column));
+    return wholeBetween(
+      0,
+      rows - 1,
+      clamp(Math.min(from, to)),
+      clamp(Math.max(from, to)),
+    );
   };
-  // A short last row isn't part of any rectangle, so it is left out.
-  const everyCell = () => {
-    const { rows } = grid();
-    return rows === 0 ? null : rowsBetween(0, rows - 1);
-  };
+  const everyCell = () => rowsBetween(0, grid().rows - 1);
 
   /** A key or press on the cell itself, not a control inside it. */
   const targetOf = (event: Event) =>

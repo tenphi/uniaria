@@ -1774,9 +1774,11 @@ setup(ctx) {
 // return { attrs: { ...roving.attrs, ...attrs, role: 'gridcell' }, on };
 ```
 
-Not built yet: ranges over rows that aren't rendered: the layout is the rendered grid. A short
-last row is left out of `selectAll()` and whole columns, since no
-rectangle holds it.
+A short last row is part of every cell, whole rows and whole columns: their
+range runs from the top right corner to the bottom left one, so Shift with
+an arrow then moves the bottom left corner.
+
+Not built yet: ranges over rows that aren't rendered: the layout is the rendered grid.
 
 ### createAutoScroll
 
