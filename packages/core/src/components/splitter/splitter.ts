@@ -504,6 +504,10 @@ export const splitter = defineBehavior({
 
     const onHandleKeyDown = (key: string, keyEvent: KeyboardEvent) => {
       if (keyEvent.defaultPrevented || isComposing(keyEvent)) return;
+      // Alt, Control and Meta with a key belong to the browser and the
+      // system, like Alt with Left Arrow going back (UI SDK). Only Shift
+      // changes the step.
+      if (keyEvent.altKey || keyEvent.ctrlKey || keyEvent.metaKey) return;
       if (isIdle() || drag.isDragging()) return;
       const index = indexOf(key);
       if (index === -1 || index >= keys().length - 1) return;

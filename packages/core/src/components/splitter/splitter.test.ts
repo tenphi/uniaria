@@ -307,6 +307,55 @@ describe('collapse and expand', () => {
   });
 });
 
+describe('the keys', () => {
+  /** A key event on handle `files`, as the binder passes it. */
+  const keyOn = (
+    instance: ReturnType<typeof install>,
+    type: string,
+    key: string,
+    modifiers: Record<string, boolean> = {},
+  ) => {
+    const event = {
+      key,
+      repeat: false,
+      shiftKey: false,
+      altKey: false,
+      ctrlKey: false,
+      metaKey: false,
+      isComposing: false,
+      defaultPrevented: false,
+      preventDefault() {
+        event.defaultPrevented = true;
+      },
+      ...modifiers,
+    };
+    instance.batch(() =>
+      instance.connectItem('handle', 'files').on?.[type]?.(event as never),
+    );
+    return event;
+  };
+
+  it('leave keys with Alt, Control or Meta to the browser', () => {
+    const { log, props } = recorder();
+    const instance = install({ panels: COLLAPSIBLE, ...props });
+    instance.start();
+    for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) {
+      for (const key of ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter']) {
+        const press = keyOn(instance, 'keydown', key, { [modifier]: true });
+        keyOn(instance, 'keyup', key, { [modifier]: true });
+        expect(press.defaultPrevented, `${modifier} ${key}`).toBe(false);
+      }
+    }
+    expect(instance.getState().layout).toEqual({ files: 50, editor: 50 });
+    expect(log).toEqual([]);
+    // Shift still takes a page step.
+    const page = keyOn(instance, 'keydown', 'ArrowRight', { shiftKey: true });
+    keyOn(instance, 'keyup', 'ArrowRight', { shiftKey: true });
+    expect(page.defaultPrevented).toBe(true);
+    expect(log).toEqual(['change step 60/40', 'commit step 60/40']);
+  });
+});
+
 describe('the agent bridge', () => {
   const run = (
     instance: ReturnType<typeof install>,
