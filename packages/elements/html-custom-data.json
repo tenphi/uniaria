@@ -2299,7 +2299,7 @@
       "name": "uni-menu",
       "description": {
         "kind": "markdown",
-        "value": "A button that opens a menu of actions, checkable items and links, with long press, shortcuts shown on items, groups and typeahead."
+        "value": "A button or a context menu that opens a menu of actions, checkable items and links, with long press, shortcuts shown on items, groups and typeahead."
       },
       "attributes": [
         {
@@ -2368,7 +2368,7 @@
           "name": "restore-focus",
           "description": {
             "kind": "markdown",
-            "value": "Focus goes back to the trigger when the menu closes. `restore-focus=\"false\"` turns it off."
+            "value": "Focus goes back to the trigger, or where a context menu found it, when the menu closes. `restore-focus=\"false\"` turns it off."
           },
           "valueSet": "v"
         },
@@ -3180,6 +3180,13 @@
           "description": {
             "kind": "markdown",
             "value": "- `anchor` of `<uni-menu>`, outside its root: Optional, outside the popup."
+          }
+        },
+        {
+          "name": "menu-target",
+          "description": {
+            "kind": "markdown",
+            "value": "- `target` of `<uni-menu>`, outside its root: Outside the popup: `data-uni-part=\"menu-target\"`."
           }
         },
         {

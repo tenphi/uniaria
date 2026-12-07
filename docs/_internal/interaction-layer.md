@@ -826,6 +826,11 @@ Shift+F10, the Menu key or Control+Enter); an outer target doesn't call
 `stopPropagation` but leaves a prevented event alone; and the release after
 an iOS hold doesn't press. Long press inside `createItemPress` isn't built:
 the context menu covers its main use. The iOS hold needs a device check.
+From a key, the point is the middle of the element focused inside the
+target, as Chromium reports the key's `contextmenu` (probed in Chromium
+158), else the target's middle, so a list's or a tree's focused row is where
+its menu opens; the callback also gets the DOM event that asked (Menu's
+context menus, 2026-12-07).
 
 Mobile viewport helpers (#125) are UI SDK's `bindViewport`,
 `bindAvoidKeyboard`, `matchesSheet` and `inputHints`, as `trackViewport`,
@@ -1052,6 +1057,13 @@ options)` places a floating part against an anchor while active and
     155 doesn't shift an oversized part into the viewport, and misplaces a
     part whose direction differs from the page's (probed). A browser
     without anchor positioning gets a development warning.
+  - An anchor may be a point in viewport pixels, where a context menu was
+    asked (Menu's context menus, 2026-12-07): script mode places the part
+    against a zero-size box there, and a point is placed by script in CSS
+    mode too, since CSS anchors only to an element. For CSS mode, Menu
+    moves its `anchor` part to the point with `pinToPoint()` (inline
+    `position: fixed`, the inset, a zero size, margin, padding and border,
+    all put back when it unpins) and places against that.
   - Both modes write `--anchor-width`, `--available-width` and
     `--available-height` (the most room in any option, so a `max-height`
     never stops a fallback; in CSS mode, from the applied option and the
