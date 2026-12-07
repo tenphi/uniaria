@@ -1,6 +1,6 @@
 ---
 title: Menu
-description: A button or a context menu that opens a menu of actions, checkable items and links, with long press, shortcuts shown on items, groups and typeahead.
+description: A button or a context menu that opens a menu of actions, checkable items, links and submenus, with long press, shortcuts shown on items, groups and typeahead.
 ---
 
 import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
@@ -21,7 +21,8 @@ the list inside has `role="menu"`. UniAria opens it from the keys and
 presses the pattern names, moves focus to the first item, closes it after an
 item runs by React Aria's rules, and gives focus back to the trigger. Without
 a trigger, a `target` makes it a [context menu](#context-menus), opened by a
-right click or Shift+F10 where it was asked.
+right click or Shift+F10 where it was asked. A menu inside an item is that
+item's [submenu](#submenus).
 
 It follows the WAI-ARIA [Menu Button pattern](https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/).
 
@@ -329,6 +330,109 @@ A context menu is hard to find for many people, and keyboard users without
 a Menu key may not know Shift+F10, so give the same actions a visible
 button too, such as a "More" button that opens another menu.
 
+### Submenus
+
+A menu inside an item of another, with no trigger or target of its own, is
+that item's submenu. Name the item with `triggerKey`; on the custom
+element, the item it sits in names it. The outer menu marks the item with
+`aria-haspopup="menu"` and `aria-expanded`, and opens the submenu beside
+it:
+
+- **Keys.** Enter, Space or ArrowRight (ArrowLeft right to left) on the
+  item open it with focus on its first enabled item. ArrowLeft or Escape
+  closes it, focus back on the item.
+- **Pointer.** A press on the item opens it with focus inside. A mouse or
+  pen resting on the item for 200 ms opens it with focus staying on the
+  item, and a move into the submenu focuses the item under the pointer.
+  On touch, a tap opens it.
+- **One per level.** Hover or focus on another item closes it. A pointer
+  heading for the open submenu across other items keeps it open, until it
+  rests on one for 300 ms.
+- **Closing.** An item that runs in a submenu closes every level, and focus
+  goes back to the outer menu's trigger. Tab closes every level and moves
+  on from there. A press outside every level closes them all; a press on an
+  outer menu's item closes the submenu and acts on that item.
+
+<Tabs label="Submenus">
+<Tab label="React">
+
+```tsx
+const menu = useMenu({ items: fileActions, onAction: runOnFile });
+// The outer menu in `menu`, its item in `triggerKey`.
+const share = useMenu({
+  items: shareActions,
+  menu,
+  triggerKey: 'share',
+  onAction: shareFile,
+});
+
+return (
+  <>
+    <button {...menu.parts.trigger}>Actions</button>
+    <div {...menu.parts.root}>
+      <div {...menu.parts.list}>
+        <div {...menu.getItemProps('item', 'rename')}>Rename</div>
+        <div {...menu.getItemProps('item', 'share')}>
+          <span {...menu.getItemProps('itemLabel', 'share')}>Share</span>
+          <div {...share.parts.root}>
+            <div {...share.parts.list}>
+              {shareActions.map((item) => (
+                <div key={item.key} {...share.getItemProps('item', item.key)}>
+                  {item.textValue}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </>
+);
+```
+
+Without the `menu` prop, a submenu finds the menu around it through
+`OwnerProvider`, or in the page once it mounts. Vue's `useMenu` takes the
+same `menu` and `triggerKey`, and a submenu in a child component finds the
+menu around it without them.
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-menu id="actions">
+  <button data-uni-part="menu-trigger">Actions</button>
+  <div data-uni="menu">
+    <div data-element="List">
+      <div data-element="Item" data-key="rename">Rename</div>
+      <div data-element="Item" data-key="share">
+        <span data-element="ItemLabel" data-key="share">Share</span>
+        <uni-menu>
+          <div data-uni="menu">
+            <div data-element="List">
+              <div data-element="Item" data-key="email">Email</div>
+              <div data-element="Item" data-key="copy-link">Copy link</div>
+            </div>
+          </div>
+        </uni-menu>
+      </div>
+    </div>
+  </div>
+</uni-menu>
+```
+
+</Tab>
+</Tabs>
+
+A submenu's `action`, `valuechange` and `openchange` are its own, so listen
+on each menu. On the custom element they bubble through the outer one, so
+one listener on the page hears them all. Keys must be unique across the
+levels for that listener to tell the items apart.
+
+Its popup isn't modal: it leaves the page to the outer menu and lets
+presses reach the outer menu's items. It goes beside the item, from its
+top, and flips to the item's other side where there is no room. A submenu
+can hold submenus of its own.
+
 ### Header and footer
 
 The popup can hold a `header` and a `footer` around the list, such as a
@@ -374,21 +478,24 @@ Menu takes MenuList's props: `items` and its accessors, `disabledKeys`,
 `labelledBy` (see [MenuList](./menu-list.mdx#props)). The trigger names the
 list, unless `labelledBy` names it with other elements. And these:
 
-| Prop                           | Attribute                                         | Type                                        | Default                       | Description                                                                                                                           |
-| ------------------------------ | ------------------------------------------------- | ------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `isOpen` / `defaultOpen`       | — / `default-open`                                | `boolean`                                   | `false`                       | Whether the menu is open. Changes are reported by `openchange`.                                                                       |
-| `triggerMode`                  | `trigger-mode`                                    | `'press' \| 'longPress'`                    | `'press'`                     | `longPress`: a press runs the trigger's `press`, and a long press or Alt with an arrow opens the menu.                                |
-| `shouldCloseOnSelect`          | `close-on-select` (`true` only)                   | `boolean`                                   | —                             | Unset, the menu closes by the rules above; `true` closes it after every item, `false` keeps it open.                                  |
-| `isDisabled`                   | `disabled`                                        | `boolean`                                   | `false`                       | The trigger is disabled and every item too.                                                                                           |
-| `isDismissable`                | `dismissable`                                     | `boolean`                                   | `true`                        | Escape and a press outside close it. `dismissable="false"` turns both off.                                                            |
-| `isKeyboardDismissDisabled`    | `keyboard-dismiss-disabled`                       | `boolean`                                   | `false`                       | Escape alone doesn't close it.                                                                                                        |
-| `shouldCloseOnInteractOutside` | — (property only)                                 | `(target: Element) => boolean`              | —                             | Return `false` to keep it open for a press on `target`.                                                                               |
-| `shouldBlockOutsidePress`      | `block-outside-press` (a function: property only) | `boolean \| ((target: Element) => boolean)` | `true`                        | A press outside that closes the menu reaches nothing else. `false`, or a function that returns `false` for `target`, lets it act too. |
-| `shouldRestoreFocus`           | `restore-focus`                                   | `boolean`                                   | `true`                        | Focus goes back to the trigger, or where a context menu found it, when the menu closes. `restore-focus="false"` turns it off.         |
-| `positionArea`                 | `position-area`                                   | `PositionArea`                              | `'block-end span-inline-end'` | Where the popup goes: below the trigger, from its start edge. See [Popover](./popover.mdx).                                           |
-| `positionTryFallbacks`         | `position-try-fallbacks`                          | `string`                                    | `'flip-block, flip-inline'`   | Where it goes when that doesn't fit.                                                                                                  |
+| Prop                           | Attribute                                         | Type                                        | Default                       | Description                                                                                                                                                            |
+| ------------------------------ | ------------------------------------------------- | ------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `isOpen` / `defaultOpen`       | — / `default-open`                                | `boolean`                                   | `false`                       | Whether the menu is open. Changes are reported by `openchange`.                                                                                                        |
+| `triggerMode`                  | `trigger-mode`                                    | `'press' \| 'longPress'`                    | `'press'`                     | `longPress`: a press runs the trigger's `press`, and a long press or Alt with an arrow opens the menu.                                                                 |
+| `shouldCloseOnSelect`          | `close-on-select` (`true` only)                   | `boolean`                                   | —                             | Unset, the menu closes by the rules above; `true` closes it after every item, `false` keeps it open.                                                                   |
+| `isDisabled`                   | `disabled`                                        | `boolean`                                   | `false`                       | The trigger is disabled and every item too.                                                                                                                            |
+| `isDismissable`                | `dismissable`                                     | `boolean`                                   | `true`                        | Escape and a press outside close it. `dismissable="false"` turns both off.                                                                                             |
+| `isKeyboardDismissDisabled`    | `keyboard-dismiss-disabled`                       | `boolean`                                   | `false`                       | Escape alone doesn't close it.                                                                                                                                         |
+| `shouldCloseOnInteractOutside` | — (property only)                                 | `(target: Element) => boolean`              | —                             | Return `false` to keep it open for a press on `target`.                                                                                                                |
+| `shouldBlockOutsidePress`      | `block-outside-press` (a function: property only) | `boolean \| ((target: Element) => boolean)` | `true`                        | A press outside that closes the menu reaches nothing else. `false`, or a function that returns `false` for `target`, lets it act too.                                  |
+| `shouldRestoreFocus`           | `restore-focus`                                   | `boolean`                                   | `true`                        | Focus goes back to the trigger, or where a context menu found it, when the menu closes. `restore-focus="false"` turns it off.                                          |
+| `positionArea`                 | `position-area`                                   | `PositionArea`                              | `'block-end span-inline-end'` | Where the popup goes: below the trigger, from its start edge. See [Popover](./popover.mdx). A submenu's: `'inline-end span-block-end'`, beside its item, from its top. |
+| `positionTryFallbacks`         | `position-try-fallbacks`                          | `string`                                    | `'flip-block, flip-inline'`   | Where it goes when that doesn't fit. A submenu's: `'flip-inline, flip-block'`.                                                                                         |
+| `triggerKey`                   | `trigger-key`                                     | `string`                                    | —                             | A submenu's item, by key, in the menu around it. Unset, the item it sits in.                                                                                           |
+| `menu`                         | `menu` (an id)                                    | a Menu handle or instance \| `null`         | the menu around it            | The menu a submenu opens from. `null`, or an empty attribute, for none.                                                                                                |
 
-The popup is always modal, and opening it always moves focus into the list.
+The popup is always modal, except a submenu's, and opening it always moves
+focus into the list, except a submenu that hover opens.
 
 ## Events
 
@@ -403,7 +510,10 @@ The popup is always modal, and opening it always moves focus into the list.
 `onOpenChange(isOpen, details)` reports the reason `trigger` when the
 trigger or a context menu opens it, or the trigger closes it, `option` when an item closes it, `blur` for
 Tab, the dismissal's reason (`escape`, `outside`, `scroll`), or `action`
-for `open()` and `close()`. See
+for `open()` and `close()`. A submenu reports `trigger` for a key or a
+press on its item, `hover`, `focus` when focus moves to another item,
+`escape` for Escape and the arrow back, `option` when an item ran, and
+`parent` when the menu it opened from closed. See
 [Why a value changed](../guide/state.md#why-a-value-changed).
 
 The element dispatches each event on itself, bubbling, with the detail in
@@ -453,6 +563,7 @@ only when it changes. On the custom element, read
 | `data-placement`                                                                                                                      | root, arrow                                                           | While shown: the side it was placed on.            |
 | `data-hovered`, `data-pressed`, `data-focus-visible`, `data-disabled`                                                                 | trigger                                                               | As on a [Button](./button.mdx).                    |
 | `data-focused`, `data-focus-visible`, `data-hovered`, `data-pressed`, `data-selected`, `data-checkable`, `data-link`, `data-disabled` | item                                                                  | As on [MenuList](./menu-list.mdx#styling).         |
+| `data-open`, `aria-haspopup="menu"`                                                                                                   | item                                                                  | Its submenu is open; it opens a submenu.           |
 | `data-empty`                                                                                                                          | list                                                                  | There are no items.                                |
 
 The popup's CSS variables (`--anchor-width`, `--available-height`) and exit
@@ -490,8 +601,10 @@ footer under a hairline. The demo above uses them.
 | Enter, Space, ArrowDown    | trigger                  | Opens the menu, focus on the first enabled item. In long press mode, Enter and Space run the trigger's `press`. |
 | ArrowUp                    | trigger                  | Opens the menu, focus on the last enabled item.                                                                 |
 | Alt+ArrowDown, Alt+ArrowUp | trigger, long press mode | Opens the menu, as ArrowDown and ArrowUp.                                                                       |
-| Escape                     | item, trigger            | Closes the menu, focus back on the trigger.                                                                     |
-| Tab, Shift+Tab             | item                     | Closes the menu, and focus moves on from the trigger. No item runs.                                             |
+| Escape                     | item, trigger            | Closes the menu, focus back on the trigger. In a submenu, closes that level, focus back on its item.            |
+| Tab, Shift+Tab             | item                     | Closes every level, and focus moves on from the trigger. No item runs.                                          |
+| Enter, Space, ArrowRight   | item with a submenu      | Opens its submenu, focus on its first enabled item. ArrowLeft right to left.                                    |
+| ArrowLeft                  | item in a submenu        | Closes the submenu, focus back on its item. ArrowRight right to left.                                           |
 | Shift+F10, Menu key        | target                   | Opens a context menu at the focused element's center, focus on the first enabled item.                          |
 
 In the open menu, focus is on an item and
@@ -515,6 +628,10 @@ the menu by the rules above.
   expanded, has popup menu", and "expanded" while open; an item reads
   "menuitem, Rename, position 1, set size 5". See
   [MenuList](./menu-list.mdx#accessibility) for the items.
+- **Submenus.** An item with a submenu reads "menuitem, Share, not
+  expanded, has popup menu", and the submenu "menu, Share". The item is
+  named by its text value too (`aria-label`), so the open submenu's items,
+  which sit inside it, don't join its name.
 - **Context menus.** The target gets no `aria-haspopup` or
   `aria-expanded`: nothing in ARIA says an element has a context menu.
   Screen readers read it as they would without one, so the list's name
@@ -523,7 +640,8 @@ the menu by the rules above.
 - **Agents.** The [agent bridge](../guide/agents.md) lists a menu as `menu`
   with its items, `open`, and its `value` while an item can be checked. Its
   actions are `setOpen` and `activate`, which runs an item by its key as a
-  press does, without opening the menu.
+  press does, without opening the menu. On an item with a submenu, it opens
+  the submenu, which lists itself as a `menu` of its own.
 
 ## Compared with other libraries
 
@@ -542,6 +660,11 @@ the menu by the rules above.
   shows no browser menu, where React Aria lets the browser's show; with
   presses let through, a right click on the target moves the open menu, as
   in Cube UI Kit.
+- **Submenus** open after 200 ms of hover with focus staying on the item,
+  as in React Aria, where Cube UI Kit moves focus in. A pointer heading for
+  an open submenu crosses other items without switching, by UI SDK's safe
+  triangle, which needs no `pointer-events` changes on the outer menu, until
+  it rests there for 300 ms. The arrow keys flip right to left.
 - **Shortcuts** show on the items, and your app runs them, with the menu
   open or closed (see [MenuList](./menu-list.mdx#shortcuts)).
 - **The popup** has `role="presentation"`, as React Spectrum's, so the list

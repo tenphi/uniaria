@@ -5845,7 +5845,7 @@
         {
           "kind": "class",
           "name": "UniMenu",
-          "description": "A button or a context menu that opens a menu of actions, checkable items and links, with long press, shortcuts shown on items, groups and typeahead.",
+          "description": "A button or a context menu that opens a menu of actions, checkable items, links and submenus, with long press, shortcuts shown on items, groups and typeahead.",
           "customElement": true,
           "tagName": "uni-menu",
           "superclass": { "name": "HTMLElement" },
@@ -5921,13 +5921,13 @@
             },
             {
               "name": "position-area",
-              "description": "Where the popup goes: below the trigger, from its start edge. See Popover.",
+              "description": "Where the popup goes: below the trigger, from its start edge. See Popover. A submenu's: `'inline-end span-block-end'`, beside its item, from its top.",
               "type": { "text": "PositionArea" },
               "fieldName": "positionArea"
             },
             {
               "name": "position-try-fallbacks",
-              "description": "Where it goes when that doesn't fit.",
+              "description": "Where it goes when that doesn't fit. A submenu's: `'flip-inline, flip-block'`.",
               "type": { "text": "string" },
               "fieldName": "positionTryFallbacks"
             },
@@ -5940,7 +5940,7 @@
             },
             {
               "name": "trigger-key",
-              "description": "Sets `triggerKey`.",
+              "description": "A submenu's item, by key, in the menu around it. Unset, the item it sits in.",
               "type": { "text": "string" },
               "fieldName": "triggerKey"
             },
@@ -5952,7 +5952,7 @@
             },
             {
               "name": "menu",
-              "description": "The id of the element its `menu` link names; an empty value means none.",
+              "description": "The menu a submenu opens from. `null`, or an empty attribute, for none.",
               "type": { "text": "string" }
             }
           ],
@@ -6114,14 +6114,14 @@
               "kind": "field",
               "name": "positionArea",
               "type": { "text": "PositionArea" },
-              "description": "Where the popup goes: below the trigger, from its start edge. See Popover.",
+              "description": "Where the popup goes: below the trigger, from its start edge. See Popover. A submenu's: `'inline-end span-block-end'`, beside its item, from its top.",
               "attribute": "position-area"
             },
             {
               "kind": "field",
               "name": "positionTryFallbacks",
               "type": { "text": "string" },
-              "description": "Where it goes when that doesn't fit.",
+              "description": "Where it goes when that doesn't fit. A submenu's: `'flip-inline, flip-block'`.",
               "attribute": "position-try-fallbacks"
             },
             {
@@ -6136,7 +6136,7 @@
               "kind": "field",
               "name": "triggerKey",
               "type": { "text": "string" },
-              "description": "The `triggerKey` prop.",
+              "description": "A submenu's item, by key, in the menu around it. Unset, the item it sits in.",
               "attribute": "trigger-key"
             },
             {

@@ -50,6 +50,8 @@ describe('<uni-menu> inside an item', () => {
     await expect.poll(() => root.isOpen).toBe(true);
     await expect.poll(() => document.activeElement).toBe(byKey('rename'));
     expect(byKey('share').getAttribute('aria-haspopup')).toBe('menu');
+    // Named by its text alone, not the submenu's inside it.
+    expect(byKey('share').getAttribute('aria-label')).toBe('Share');
     await userEvent.keyboard('{ArrowDown}{ArrowRight}');
     await expect.poll(() => share.isOpen).toBe(true);
     await expect.poll(() => document.activeElement).toBe(byKey('email'));
@@ -76,5 +78,65 @@ describe('<uni-menu> inside an item', () => {
       { value: 'share', label: 'Share' },
       { value: 'delete', label: 'Delete' },
     ]);
+  });
+
+  it('opens a third level, closes one level at a time, and an item there closes them all', async () => {
+    document.body.innerHTML = `
+      <uni-menu id="actions">
+        <button data-uni-part="menu-trigger">Actions</button>
+        <div data-uni="menu">
+          <div data-element="List">
+            <div data-element="Item" data-key="share">
+              Share
+              <uni-menu id="share">
+                <div data-uni="menu">
+                  <div data-element="List">
+                    <div data-element="Item" data-key="email">Email</div>
+                    <div data-element="Item" data-key="more">
+                      More
+                      <uni-menu id="more">
+                        <div data-uni="menu">
+                          <div data-element="List">
+                            <div data-element="Item" data-key="embed">Embed</div>
+                            <div data-element="Item" data-key="print">Print</div>
+                          </div>
+                        </div>
+                      </uni-menu>
+                    </div>
+                  </div>
+                </div>
+              </uni-menu>
+            </div>
+          </div>
+        </div>
+      </uni-menu>`;
+    const [root, share, more] = ['#actions', '#share', '#more'].map(
+      (selector) => document.querySelector<MenuHost>(selector)!,
+    ) as [MenuHost, MenuHost, MenuHost];
+    const ran: string[] = [];
+    root.addEventListener('action', (event) => {
+      ran.push((event as CustomEvent<string>).detail);
+    });
+    root.querySelector('button')!.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect.poll(() => document.activeElement).toBe(byKey('share'));
+    await userEvent.keyboard('{ArrowRight}');
+    await expect.poll(() => document.activeElement).toBe(byKey('email'));
+    await userEvent.keyboard('{ArrowDown}{ArrowRight}');
+    await expect.poll(() => more.isOpen).toBe(true);
+    await expect.poll(() => document.activeElement).toBe(byKey('embed'));
+    expect(byKey('more').getAttribute('aria-expanded')).toBe('true');
+    await userEvent.keyboard('{Escape}');
+    await expect.poll(() => more.isOpen).toBe(false);
+    expect(document.activeElement).toBe(byKey('more'));
+    expect(share.isOpen).toBe(true);
+    await userEvent.keyboard('{ArrowRight}{ArrowDown}{Enter}');
+    await expect.poll(() => root.isOpen).toBe(false);
+    expect(share.isOpen).toBe(false);
+    expect(more.isOpen).toBe(false);
+    expect(ran).toEqual(['print']);
+    await expect
+      .poll(() => document.activeElement)
+      .toBe(root.querySelector('button'));
   });
 });

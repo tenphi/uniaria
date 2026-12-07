@@ -829,6 +829,21 @@ target, as Chromium reports the key's `contextmenu` (probed in Chromium
 its menu opens; the callback also gets the DOM event that asked (Menu's
 context menus, 2026-12-07).
 
+Submenus (Menu spec, Submenus) take UI SDK's safe area, `createSafeArea`
+(`dom/safe-area.ts`). When the pointer leaves the item of an open submenu,
+the area starts from its last place on the item. While it moves inside the
+triangle to the submenu's near edge, 8 px past its corners, and keeps
+getting closer to that edge, the items it crosses take no hover. Resting
+300 ms gives the hover it held back to the item under it, and ends the area.
+React Aria's `useSafelyMouseToSubmenu` sets `pointer-events: none` on the
+parent menu instead, and UI Kit has only a 300 ms timer. A submenu's popup is a nested Popover place: the layer
+stack closes it with the menu it opened from (its `source` is its item, so
+reason `'parent'`). It is non-modal, so a press on a parent's item isn't
+blocked, and focus going back to its item closes nothing. Only a pointer
+that moves acts: hover over an item that comes to lie under a resting
+pointer, as a submenu opens, opens and closes nothing, since Firefox sends
+`pointerover` there.
+
 Mobile viewport helpers (#125) are UI SDK's `bindViewport`,
 `bindAvoidKeyboard`, `matchesSheet` and `inputHints`, as `trackViewport`,
 `avoidKeyboard`, `isSmallTouchScreen` and `inputHints` in `dom/`. The

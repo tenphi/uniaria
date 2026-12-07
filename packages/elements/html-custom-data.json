@@ -2299,7 +2299,7 @@
       "name": "uni-menu",
       "description": {
         "kind": "markdown",
-        "value": "A button or a context menu that opens a menu of actions, checkable items and links, with long press, shortcuts shown on items, groups and typeahead."
+        "value": "A button or a context menu that opens a menu of actions, checkable items, links and submenus, with long press, shortcuts shown on items, groups and typeahead."
       },
       "attributes": [
         {
@@ -2376,14 +2376,14 @@
           "name": "position-area",
           "description": {
             "kind": "markdown",
-            "value": "Where the popup goes: below the trigger, from its start edge. See Popover."
+            "value": "Where the popup goes: below the trigger, from its start edge. See Popover. A submenu's: `'inline-end span-block-end'`, beside its item, from its top."
           }
         },
         {
           "name": "position-try-fallbacks",
           "description": {
             "kind": "markdown",
-            "value": "Where it goes when that doesn't fit."
+            "value": "Where it goes when that doesn't fit. A submenu's: `'flip-inline, flip-block'`."
           }
         },
         {
@@ -2396,7 +2396,10 @@
         },
         {
           "name": "trigger-key",
-          "description": { "kind": "markdown", "value": "Sets `triggerKey`." }
+          "description": {
+            "kind": "markdown",
+            "value": "A submenu's item, by key, in the menu around it. Unset, the item it sits in."
+          }
         },
         {
           "name": "close-on-select",
@@ -2410,7 +2413,7 @@
           "name": "menu",
           "description": {
             "kind": "markdown",
-            "value": "The id of the element its `menu` link names; an empty value means none."
+            "value": "The menu a submenu opens from. `null`, or an empty attribute, for none."
           }
         }
       ],

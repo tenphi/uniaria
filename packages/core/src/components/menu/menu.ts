@@ -522,7 +522,9 @@ export const menu = defineBehavior({
         // Below the trigger, or beside a submenu's item (Positioning).
         positionArea:
           props.positionArea() ??
-          (submenuAt() ? 'inline-end span-block-end' : 'block-end span-inline-end'),
+          (submenuAt()
+            ? 'inline-end span-block-end'
+            : 'block-end span-inline-end'),
         positionTryFallbacks:
           props.positionTryFallbacks() ??
           (submenuAt() ? 'flip-inline, flip-block' : 'flip-block, flip-inline'),
@@ -941,7 +943,10 @@ export const menu = defineBehavior({
     } | null = null;
     const register = () => {
       const at = submenuAt();
-      if (registration?.parent === at?.parent && registration?.key === at?.key) {
+      if (
+        registration?.parent === at?.parent &&
+        registration?.key === at?.key
+      ) {
         return;
       }
       registration?.unregister();
@@ -1072,7 +1077,9 @@ export const menu = defineBehavior({
             // One per level (Submenus).
             for (const [other, submenu] of submenus.get()) {
               if (other !== key && submenu.isOpen()) {
-                submenu.close(changeOf('trigger', undefined, itemElementOf(other)));
+                submenu.close(
+                  changeOf('trigger', undefined, itemElementOf(other)),
+                );
               }
             }
             openSubmenuKey.set(key);
@@ -1203,7 +1210,10 @@ export const menu = defineBehavior({
     );
     if (!api.submenuOf(key)) return { ...item, on } as PartProps;
     // An item that opens a submenu (ARIA): a plain menuitem, which says so
-    // unless disabled, and leaves the Tab order while it is open.
+    // unless disabled, and leaves the Tab order while it is open. It is
+    // named by its text value too: the open submenu sits inside it, so
+    // its content would join its name, and the submenu's, which browsers
+    // take from the item's content while following `aria-labelledby`.
     const isEnabled = api.isSubmenuEnabled(key);
     const isOpen = api.openSubmenuKey() === key;
     const result: DomPartProps = {
@@ -1211,6 +1221,8 @@ export const menu = defineBehavior({
       attrs: {
         ...item.attrs,
         role: 'menuitem',
+        'aria-label':
+          api.list.api.collection().get(key)?.textValue || undefined,
         'aria-checked': undefined,
         'aria-haspopup': isEnabled ? 'menu' : undefined,
         'aria-expanded': isEnabled ? String(isOpen) : undefined,

@@ -418,6 +418,11 @@ Phase 3.
   `aria-expanded` and `aria-controls` (the submenu registers through the
   owner link); the submenu has no `trigger` part, so nothing is bound
   twice to one element. The trigger item runs no action of its own.
+  It also takes `aria-label`, its text value: the open submenu sits inside
+  it, and Chromium otherwise reads the submenu's items into the item's
+  name and, following `aria-labelledby`, into the submenu's ("menu,
+  ShareEmail Copy link"). Its `itemLabel`, when rendered, still names the
+  item itself.
 - **Opening.** Enter, Space, ArrowRight (ArrowLeft right to left) and a
   press open it with focus inside. A mouse or pen resting on the item for
   200 ms opens it with focus on the item (React Aria, UI Kit).

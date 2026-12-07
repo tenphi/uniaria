@@ -1982,6 +1982,28 @@ becomes disabled or the instance stops, and when the pointer is over
 something outside the part without a `pointerleave` first (a part removed or
 shrunk under it).
 
+### createSafeArea
+
+```ts
+createSafeArea(options?: { restTimeout?: number }): SafeArea
+```
+
+The safe area a pointer crosses on its way from a trigger to the popup it
+opened, as from a submenu's item to the submenu, after UI SDK's. While the
+pointer moves inside the triangle from where it left the trigger to the
+popup's near edge, and keeps getting closer to that edge, the items it
+crosses should take no hover, until it rests for `restTimeout` (300 ms). It
+changes no `pointer-events`.
+
+| Method                       | Description                                                                                                                                                               |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `start(point, popup, axis?)` | Starts it as the pointer leaves the trigger, at `point` (`{ x, y }`, its last place there). `axis` is `'x'` for a popup beside the trigger, `'y'` for one above or below. |
+| `contains(point, onRest)`    | Whether to hold back a hover at `point`. Each one held back restarts the rest; `onRest` runs if the pointer stays put, and ends the area.                                 |
+| `stop()`, `isActive()`       | Ends it; whether it is started and not ended by a rest.                                                                                                                   |
+
+Ask `contains()` before an item takes a hover, and take it in `onRest`. Menu
+starts the area on `pointerleave` from its open submenu's item.
+
 ### createFocus
 
 ```ts
