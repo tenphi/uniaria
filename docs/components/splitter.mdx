@@ -199,6 +199,8 @@ splitter's content box less the handles and any gap.
 The layout is each panel's size in percent, by key, adding up to 100:
 `{ files: 25, code: 75 }`. It is kept inside every panel's bounds. A layout
 you pass that isn't is shown as it would be kept, and not reported.
+When the minimums add up to more than the space, the last open panel takes
+what's short and goes below its minimum: no panel collapses to make room.
 
 Uncontrolled, `defaultLayout` seeds it, else the panels' `defaultSize`s.
 A saved layout carries over panels that came or went: a panel that is new

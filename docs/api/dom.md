@@ -1631,6 +1631,11 @@ surface (`mergeHandlers()`), and `cancel()`.
   it and grows with it.
 - **End.** The selection changes once, when the pointer lifts, and the
   click after is prevented. Escape lets go without selecting.
+- **Items that go away.** A key the rectangle touched stays touched, and
+  reaches `onSelect`, even when its item is removed while drawing: a
+  removed item can't be told apart from a row a virtual list stopped
+  rendering. When items can go away mid-drag, keep only your items' keys in
+  `onSelect`.
 
 ```ts
 setup(ctx) {
@@ -2627,6 +2632,12 @@ page's [positioning mode](#positioning-modes).
 | `anchor()`               | The element to place against.                                                                                                                                               |
 | `positionArea()`         | A CSS `position-area` (`PositionArea`): a side, optionally with `center`, `span-all` or a span (`'top span-right'`). Corners aren't supported, since an arrow needs a side. |
 | `positionTryFallbacks()` | A CSS `position-try-fallbacks`: try tactics (`flip-block`, `flip-inline`, `flip-start`) and areas, or `none`.                                                               |
+
+An explicit `center` (`'top center'`) differs between the modes. Script
+mode lets the part spread past the anchor's sides, as `span-all` does, so a
+part wider than its anchor still fits on that side. CSS anchor positioning
+counts only the anchor's own width for `center`, so the same part goes to
+a fallback there. For a part wider than its anchor, `span-all` fits in both.
 
 It returns `{ side() }`: the side the part landed on after fallbacks
 (`'top'`, `'bottom'`, `'left'` or `'right'`), `undefined` while inactive. In
