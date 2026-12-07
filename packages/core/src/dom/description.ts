@@ -14,6 +14,11 @@
  * - With `isHiddenFromKeyboard()`, the part names it only while the last
  *   input wasn't a keyboard, as React Aria's preview trigger does: "long
  *   press" means nothing to someone on a keyboard.
+ * - With `isKeyboardOnly()`, the opposite: the part names it only while the
+ *   last input was a keyboard, or a screen reader on a device without
+ *   touch, as React Aria's tag does with its removal hint (TagGroup spec,
+ *   Removal): "Press Delete" means nothing to a mouse or a touch screen
+ *   reader, which has no Delete key.
  * - `createTextDescriptions()` holds one for each of several texts at
  *   once, for item parts that each name one: a menu item's shortcut,
  *   spoken ("Command C"), while the shortcut itself is hidden (Menu spec,
@@ -21,6 +26,7 @@
  */
 
 import { modalityTrackerFor } from './modality';
+import type { Modality } from './modality';
 import type { InteractionContext } from './types';
 import { partEffect, partElement } from './types';
 
@@ -31,6 +37,11 @@ export interface DescriptionOptions {
   text(): string | undefined;
   /** Leave it off while the last input was a keyboard. */
   isHiddenFromKeyboard?(): boolean;
+  /**
+   * Leave it off unless the last input was a keyboard, or a screen reader
+   * on a device without touch: a hint about a key.
+   */
+  isKeyboardOnly?(): boolean;
 }
 
 export interface Description {
@@ -96,7 +107,12 @@ export function createDescription(
   options: DescriptionOptions,
 ): Description {
   const id = ctx.state<string | undefined>(undefined);
-  const isKeyboard = ctx.state(false);
+  const modality = ctx.state<Modality | null>(null);
+  // A screen reader on a touch device has no keys to press, as React Aria
+  // reads it (`'ontouchstart' in window`).
+  const hasTouch = ctx.state(false);
+  const isHiddenFromKeyboard = () => options.isHiddenFromKeyboard?.() ?? false;
+  const isKeyboardOnly = () => options.isKeyboardOnly?.() ?? false;
 
   let held: {
     readonly text: string;
@@ -142,20 +158,24 @@ export function createDescription(
     (element) => {
       const tracker = modalityTrackerFor(element);
       if (!tracker) return;
-      ctx.batch(() => isKeyboard.set(tracker.get() === 'keyboard'));
-      return tracker.subscribe((modality) =>
-        ctx.batch(() => isKeyboard.set(modality === 'keyboard')),
-      );
+      const view = element.ownerDocument.defaultView;
+      ctx.batch(() => {
+        hasTouch.set(!!view && 'ontouchstart' in view);
+        modality.set(tracker.get());
+      });
+      return tracker.subscribe((next) => ctx.batch(() => modality.set(next)));
     },
-    () => options.isHiddenFromKeyboard?.() ?? false,
+    () => isHiddenFromKeyboard() || isKeyboardOnly(),
   );
 
-  return {
-    id: () =>
-      (options.isHiddenFromKeyboard?.() ?? false) && isKeyboard.get()
-        ? undefined
-        : id.get(),
+  const isShown = () => {
+    const current = modality.get();
+    if (isHiddenFromKeyboard() && current === 'keyboard') return false;
+    if (!isKeyboardOnly()) return true;
+    return current === 'keyboard' || (current === 'virtual' && !hasTouch.get());
   };
+
+  return { id: () => (isShown() ? id.get() : undefined) };
 }
 
 export interface TextDescriptionsOptions {

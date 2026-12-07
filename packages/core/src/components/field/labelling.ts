@@ -64,6 +64,13 @@ export interface LabelControlOptions<Part extends string> {
   readonly labelledBy?: () => readonly (string | undefined)[];
   /** Ids after the consumer's `describedBy`, such as a group's error. */
   readonly describedBy?: () => readonly (string | undefined)[];
+  /**
+   * The control carries `aria-invalid` and `aria-required`. `false` for a
+   * role that takes neither, such as TagGroup's `grid` (TagGroup spec,
+   * Resolved questions 11): the error still describes the control, and
+   * the state attributes stay. True by default.
+   */
+  readonly hasValidityAttributes?: boolean;
 }
 
 /** Ids joined for an `aria-*` reference; `undefined` when there are none. */
@@ -78,7 +85,7 @@ export function labelControl<Part extends string>(
   options: LabelControlOptions<Part>,
 ): Composed<typeof field> {
   const { props } = ctx;
-  return ctx.use(
+  const labelling = ctx.use(
     field,
     () => ({
       isInvalid: (options.isInvalid ?? props.isInvalid)?.(),
@@ -98,4 +105,20 @@ export function labelControl<Part extends string>(
     }),
     { parts: { control: options.control, ...options.parts } },
   );
+  if (options.hasValidityAttributes ?? true) return labelling;
+  return {
+    api: labelling.api,
+    actions: labelling.actions,
+    state: () => labelling.state(),
+    connectItem: (part, key) => labelling.connectItem(part, key),
+    connect() {
+      const parts = labelling.connect();
+      const {
+        'aria-invalid': _invalid,
+        'aria-required': _required,
+        ...attrs
+      } = parts.control.attrs;
+      return { ...parts, control: { ...parts.control, attrs } };
+    },
+  };
 }

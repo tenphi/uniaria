@@ -48,6 +48,7 @@ import { sliderStyles } from './slider';
 import { splitterStyles } from './splitter';
 import { switchStyles } from './switch';
 import { tabsStyles } from './tabs';
+import { tagGroupStyles } from './tag-group';
 import { textFieldStyles } from './text-field';
 import {
   toggleButtonExtrasStyles,
@@ -125,6 +126,7 @@ export const COMPONENTS = {
       'trigger-extras': menuTriggerExtrasStyles,
     },
   },
+  'tag-group': { styles: tagGroupStyles },
   tree: { styles: treeStyles },
 } as const satisfies Record<string, ComponentStyles>;
 

@@ -569,6 +569,57 @@ export async function toolbar(context: PatternContext): Promise<void> {
   await returnTo(context, composite, start, arrows);
 }
 
+/**
+ * Tag group: a grid whose rows are tags, as React Aria's TagGroup and
+ * UniAria's (TagGroup spec). The APG has no tag group; it is the grid
+ * pattern laid out as a wrapping row. The grid is named, every row is named
+ * and holds a gridcell, and every button shown in it, a tag's remove
+ * button, is named. One tab stop, and every arrow, Home and End move
+ * between tags, as the tags wrap onto lines.
+ */
+export async function tagGroup(context: PatternContext): Promise<void> {
+  const grid = findWidget(context, ['grid']);
+  if (!grid) return missing(context, 'grid', 'tag group');
+  context.watch(grid);
+  requireName(context, grid, 'grid');
+  checkOwned(context, grid, ['gridcell', 'button'], 'grid');
+  const rows = withRole(grid, ['row']);
+  if (!rows.length) {
+    context.problem(
+      grid,
+      "owns no row; a tag group's tags have role row (APG grid).",
+    );
+  }
+  for (const row of rows) {
+    requireName(context, row, 'grid');
+    if (!withRole(row, ['gridcell']).length) {
+      context.problem(
+        row,
+        "holds no gridcell; a row's content is in its cells, which ARIA requires (APG grid).",
+      );
+    }
+  }
+  for (const button of withRole(grid, ['button'])) {
+    requireName(context, button, 'grid');
+  }
+  const composite: Composite = {
+    container: grid,
+    items: () => withRole(grid, ['row']),
+    noun: 'tag',
+    source: 'grid',
+  };
+  checkTabStop(context, composite);
+  if (rows.length < 2) return;
+  const arrows = arrowsFor('horizontal', isRtl(grid));
+  const start = await enter(context, composite);
+  await checkNavigation(context, composite, {
+    next: [arrows.next, 'ArrowDown'],
+    previous: [arrows.previous, 'ArrowUp'],
+    homeEnd: 'always',
+  });
+  await returnTo(context, composite, start, arrows);
+}
+
 export const MENU_ITEM_ROLES: readonly string[] = [
   'menuitem',
   'menuitemcheckbox',

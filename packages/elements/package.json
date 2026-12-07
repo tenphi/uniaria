@@ -56,6 +56,8 @@
     "./dist/menu-list.js",
     "./src/menu.ts",
     "./dist/menu.js",
+    "./src/tag-group.ts",
+    "./dist/tag-group.js",
     "./src/tree.ts",
     "./dist/tree.js"
   ],
@@ -179,6 +181,11 @@
       "uniaria-source": "./src/menu.ts",
       "types": "./dist/menu.d.ts",
       "default": "./dist/menu.js"
+    },
+    "./tag-group": {
+      "uniaria-source": "./src/tag-group.ts",
+      "types": "./dist/tag-group.d.ts",
+      "default": "./dist/tag-group.js"
     },
     "./tree": {
       "uniaria-source": "./src/tree.ts",

@@ -21,6 +21,7 @@ import { slider } from '../components/slider/slider';
 import { splitter } from '../components/splitter/splitter';
 import { toggleSwitch } from '../components/switch/switch';
 import { tabs } from '../components/tabs/tabs';
+import { tagGroup } from '../components/tag-group/tag-group';
 import { textField } from '../components/text-field/text-field';
 import { toggleButton } from '../components/toggle-button/toggle-button';
 import { toolbar } from '../components/toolbar/toolbar';
@@ -110,6 +111,9 @@ describe('each surface declares the protocol the spec lists', () => {
     // `value` only while a group is selectable.
     [menuList, 'menu', [], ['activate']],
     [menu, 'menu', ['open'], ['setOpen', 'activate']],
+    // `value` and `multiple` only while tags are selectable, and each
+    // action only while it applies (`isShown`).
+    [tagGroup, 'tag-group', [], ['setValue', 'clear', 'remove']],
     // `value` and `multiple` while it selects, `checked` while it checks.
     [
       tree,

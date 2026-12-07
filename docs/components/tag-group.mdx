@@ -1,0 +1,449 @@
+---
+title: TagGroup
+description: A list of tags that the keyboard moves through as one tab stop, which may be selected and removed.
+---
+
+import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
+
+import css from './demos/tag-group.css?raw';
+import html from './demos/tag-group.html?raw';
+import javascript from './demos/tag-group.js?raw';
+
+A tag group is a list of tags, or chips: the filters in a filter bar, the
+recipients of a message, the values picked in a multi-select. Tags may be
+selectable, removable, both or neither. The group has an optional label,
+description and error, as a field does, but no form value of its own.
+
+The list gets `role="grid"` and each tag `role="row"` with one
+`gridcell`, which may hold a remove button. UniAria moves focus between the
+tags with the arrow keys, Home, End and typeahead, selects on Enter, Space
+or a press, and asks you to remove a tag on Delete, Backspace or a press on
+its remove button. TagGroup never removes a tag itself: you take the item
+out, and UniAria moves focus and announces the removal.
+
+It follows the WAI-ARIA [layout grid](https://www.w3.org/WAI/ARIA/apg/patterns/grid/)
+pattern, as its pill list example does.
+
+<Preview
+  title="Tag groups"
+  scripts={['/demo/tag-group.js']}
+  html={html}
+  css={css}
+  javascript={javascript}
+/>
+
+## Usage
+
+<Tabs label="Usage">
+<Tab label="React">
+
+```tsx
+import { useState } from 'react';
+import { useTagGroup } from '@uniaria/react/tag-group';
+
+const fruit = [
+  { key: 'apple', textValue: 'Apple' },
+  { key: 'banana', textValue: 'Banana' },
+  { key: 'cherry', textValue: 'Cherry' },
+];
+
+export function FruitTags() {
+  const [items, setItems] = useState(fruit);
+  const tags = useTagGroup({
+    items,
+    allowsRemoving: true,
+    onRemove: (keys) =>
+      setItems((current) => current.filter((item) => !keys.includes(item.key))),
+  });
+  return (
+    <div {...tags.parts.root}>
+      <span {...tags.parts.label}>Fruit</span>
+      <div {...tags.parts.list}>
+        {items.map((item) => (
+          <div key={item.key} {...tags.getItemProps('tag', item.key)}>
+            <div {...tags.getItemProps('tagCell', item.key)}>
+              <span {...tags.getItemProps('tagLabel', item.key)}>
+                {item.textValue}
+              </span>
+              <button {...tags.getItemProps('tagRemove', item.key)}>×</button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <p {...tags.parts.empty}>No fruit</p>
+    </div>
+  );
+}
+```
+
+`getItemProps(part, key)` returns the props of one item part. Moving focus
+or selecting a tag later doesn't render the group again: UniAria writes the
+change to the tag elements.
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import { useTagGroup } from '@uniaria/vue/tag-group';
+
+const items = ref([
+  { key: 'apple', textValue: 'Apple' },
+  { key: 'banana', textValue: 'Banana' },
+  { key: 'cherry', textValue: 'Cherry' },
+]);
+
+const tags = useTagGroup(() => ({
+  items: items.value,
+  allowsRemoving: true,
+  onRemove: (keys: readonly string[]) => {
+    items.value = items.value.filter((item) => !keys.includes(item.key));
+  },
+}));
+</script>
+
+<template>
+  <div v-bind="tags.parts.root">
+    <span v-bind="tags.parts.label">Fruit</span>
+    <div v-bind="tags.parts.list">
+      <div
+        v-for="item in items"
+        :key="item.key"
+        v-bind="tags.getItemProps('tag', item.key)"
+      >
+        <div v-bind="tags.getItemProps('tagCell', item.key)">
+          <span v-bind="tags.getItemProps('tagLabel', item.key)">
+            {{ item.textValue }}
+          </span>
+          <button v-bind="tags.getItemProps('tagRemove', item.key)">×</button>
+        </div>
+      </div>
+    </div>
+    <p v-bind="tags.parts.empty">No fruit</p>
+  </div>
+</template>
+```
+
+Pass the props as a function, so the group reads `items` again when it
+changes.
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-tag-group id="fruit" allows-removing>
+  <div data-uni="tag-group">
+    <span data-element="Label">Fruit</span>
+    <div data-element="List">
+      <div data-element="Tag" data-key="apple">
+        <div data-element="TagCell" data-key="apple">
+          <span data-element="TagLabel" data-key="apple">Apple</span>
+          <button data-element="TagRemove" data-key="apple">×</button>
+        </div>
+      </div>
+      <div data-element="Tag" data-key="banana">
+        <div data-element="TagCell" data-key="banana">
+          <span data-element="TagLabel" data-key="banana">Banana</span>
+          <button data-element="TagRemove" data-key="banana">×</button>
+        </div>
+      </div>
+    </div>
+    <p data-element="Empty">No fruit</p>
+  </div>
+</uni-tag-group>
+
+<script type="module">
+  import '@uniaria/elements/tag-group';
+
+  const fruit = document.querySelector('#fruit');
+  fruit.addEventListener('remove', (event) => {
+    for (const key of event.detail) {
+      fruit
+        .querySelector(`[data-element="Tag"][data-key="${CSS.escape(key)}"]`)
+        ?.remove();
+    }
+  });
+</script>
+```
+
+The element reads its tags from the markup (see below), and reads them
+again when your `remove` listener takes a tag out.
+
+</Tab>
+</Tabs>
+
+### Items and keys
+
+`items` is an array in display order. Every tag needs a key, a string that
+is unique in the group. Without accessors, an item is read as
+`{ key, textValue, isDisabled? }`. For other data, pass `getKey`,
+`getTextValue` and `isItemDisabled` instead of copying it.
+
+`getTextValue` names the tag (unless it renders a `tagLabel`), and it is what
+typeahead matches, what the removal announcement says and what agents read,
+so give every tag one. `disabledKeys` disables tags by key, besides
+`isItemDisabled`, and `isDisabled` disables the whole group.
+
+### Items from markup
+
+Without an `items` property, `<uni-tag-group>` reads its tags from the
+markup:
+
+- Every `tag` part, in document order, is a tag. Its key is its `data-key`.
+- Its text is its `data-text-value`, else the text of its `tagLabel` part,
+  else its own text without its `tagRemove` part's, whitespace collapsed.
+- `disabled-keys` (a JSON array) disables tags.
+
+When the markup changes, as when a `remove` listener takes a tag out, the
+element reads it again. Setting the `items` property stops that.
+
+### Selection
+
+`selectionMode` makes tags selectable:
+
+- **`none`**, the default: tags aren't selectable and carry no
+  `aria-selected`. A press, Enter or Space reports `action` only.
+- **`single`**: a press, Enter or Space selects the tag, replacing the
+  selection. Pressing the selected tag deselects it, unless
+  `allowsEmptySelection` is `false`.
+- **`multiple`**: a press, Enter or Space toggles the tag. With
+  `allowsEmptySelection: false`, the last selected tag stays selected.
+
+`value` holds the selected keys, in the order they were selected. Selection
+doesn't follow focus, and there are no ranges or select-all: Shift and Ctrl
+with an arrow move focus as the plain arrow does. Removing a selected tag
+leaves `value` alone, so drop its key with the item if you want it gone.
+
+### Removing tags
+
+With `allowsRemoving`, three things ask to remove a tag:
+
+- **Delete or Backspace** on the focused tag. A key held down removes one
+  tag, not the whole group, and Ctrl, Alt or ⌘ with them pass to the page.
+- **A press on its `tagRemove` part**, from any pointer or a screen
+  reader's click. It doesn't press the tag and doesn't move focus.
+- **The agent bridge's `remove`**.
+
+Each one removes a single tag, the focused one or the one whose button was
+pressed, even when other tags are selected. A disabled tag, a read-only
+group and a disabled group can't be removed, and their remove parts are
+`hidden`.
+
+TagGroup reports `remove` with the keys and removes nothing. Take the items
+out of `items`, or on elements remove the tags' elements. Once they have
+left, UniAria:
+
+- moves focus, if it was on the removed tag or its button, to the next tag,
+  else the previous one, enabled tags first, else to the list;
+- announces the removal politely, "Removed Apple", after the tag that took
+  focus is read. `removeAnnouncement` words it. A request you refused, by
+  keeping the item, and a removal you made on your own aren't announced.
+
+A removable tag is described by `removeDescription`, "Press Delete to
+remove tag.", while the last input was a keyboard, or a screen reader on a
+device without touch, which has no Delete key.
+
+### Labels and descriptions on tags
+
+A tag is named by its text value. Render a `tagLabel` part inside its cell
+to name it by that part instead, so the name is the text shown, and a
+`tagDescription` part to describe it, such as why a value is invalid. The
+`tagRemove` part is named "Remove" with its tag's name: "Remove Apple".
+
+### The empty group
+
+With no tags, the list becomes a `group` with a tab stop, described by the
+`empty` part, your "No tags" text, which UniAria shows only then. When the
+last tag is removed with the keyboard, focus stays on the list, which reads
+its name and the empty text.
+
+### Disabled tags
+
+A disabled tag still takes focus, so a screen reader reads it as disabled,
+with its description saying why. It is never selected or removed. A
+disabled group has no tab stop at all.
+
+## Anatomy
+
+| Part             | Element                                                   | Notes                                                                                                                                                                             |
+| ---------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `root`           | any, usually `div`                                        | Optional wrapper around the label, list and messages.                                                                                                                             |
+| `label`          | `span` by default; any element through `labelElementType` | Optional. Names the list through `aria-labelledby`. Not a `<label>`: a grid isn't labelable.                                                                                      |
+| `list`           | `div`                                                     | Holds the tags: `role="grid"`, or `group` while empty. Not a `ul`, which can't be a grid.                                                                                         |
+| `description`    | any                                                       | Optional. Describes the list.                                                                                                                                                     |
+| `error`          | any                                                       | Optional. Shown and announced while `isInvalid`; hidden otherwise.                                                                                                                |
+| `empty`          | any, outside the list                                     | Optional. Your "No tags" text, `hidden` while there are tags; while there are none, it describes the list.                                                                        |
+| `tag`            | any, usually `div`                                        | One per item: `role="row"`, the roving `tabindex`, `aria-selected` while tags are selectable, `aria-disabled`, and `aria-label` or its label's id.                                |
+| `tagCell`        | any, the tag's only child                                 | Required: `role="gridcell"`. Everything the tag shows goes inside it.                                                                                                             |
+| `tagLabel`       | any, inside the cell                                      | Optional. Names the tag instead of its text value.                                                                                                                                |
+| `tagDescription` | any, inside the cell                                      | Optional. Describes the tag.                                                                                                                                                      |
+| `tagRemove`      | `button`, inside the cell                                 | Optional. Asks to remove its tag on a press. Out of the Tab order and the arrows' reach, named with its tag; `hidden` while the tag can't be removed. Holds no focusable content. |
+
+Every item part carries the tag's `data-key` in markup.
+
+## Props
+
+| Prop                                       | Attribute                 | Type                                    | Default                         | Description                                                                                 |
+| ------------------------------------------ | ------------------------- | --------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------- |
+| `items`                                    | — (a property, or markup) | `readonly Item[]`                       | `[]`                            | The tags, in order.                                                                         |
+| `getKey`, `getTextValue`, `isItemDisabled` | — (properties)            | `(item: Item) => …`                     | fields                          | How to read an item: `item.key`, `item.textValue`, `item.isDisabled`.                       |
+| `disabledKeys`                             | `disabled-keys` (JSON)    | `readonly string[]`                     | `[]`                            | Disabled tags, by key.                                                                      |
+| `value` / `defaultValue`                   | — (properties)            | `readonly string[]`                     | `[]`                            | The selected keys. `null` selects nothing.                                                  |
+| `selectionMode`                            | `selection-mode`          | `'none' \| 'single' \| 'multiple'`      | `'none'`                        | Whether tags are selectable, one or many.                                                   |
+| `allowsEmptySelection`                     | `allows-empty-selection`  | `boolean`                               | `true`                          | The user may deselect the last selected tag. `allows-empty-selection="false"` turns it off. |
+| `allowsRemoving`                           | `allows-removing`         | `boolean`                               | `false`                         | Delete, Backspace and the remove part ask to remove a tag.                                  |
+| `isDisabled`                               | `disabled`                | `boolean`                               | `false`                         | Every tag is disabled; the group has no tab stop.                                           |
+| `isReadOnly`                               | `readonly`                | `boolean`                               | `false`                         | Focus moves, but nothing is selected or removed.                                            |
+| `isInvalid`                                | `invalid`                 | `boolean`                               | `false`                         | Shows the `error` part, which describes the list.                                           |
+| `shouldFocusWrap`                          | `focus-wrap`              | `boolean`                               | `true`                          | The arrows go from the last tag to the first and back. `focus-wrap="false"` turns it off.   |
+| `removeLabel`                              | `remove-label`            | `string`                                | `'Remove'`                      | The remove part's own name, read with its tag's.                                            |
+| `removeDescription`                        | `remove-description`      | `string`                                | `'Press Delete to remove tag.'` | Describes a removable tag after keyboard input. `''` for none.                              |
+| `removeAnnouncement`                       | — (a property)            | `(labels: readonly string[]) => string` | `Removed …`                     | What screen readers hear once removed tags have left `items`. Return `''` to say nothing.   |
+| `listId`                                   | —                         | `string`                                | generated                       | The list's id while it has none of its own. Tag ids are made from the list's id.            |
+| `labelElementType`                         | — (the label's tag)       | `string`                                | `'span'`                        | The tag you render as the label.                                                            |
+| `labelledBy`                               | `labelled-by`             | `string`                                | —                               | Ids of more elements that name the list.                                                    |
+| `describedBy`                              | `described-by`            | `string`                                | —                               | Ids of more elements that describe the list.                                                |
+
+The texts are English; pass translations whole. In development, UniAria
+warns about a tag without a `tagCell`, a tag without a text value, keys that
+repeat, and a list with no name: no `label` part, no `labelledBy` and no
+`aria-label` on the list.
+
+## Events
+
+| Event         | Callback prop   | Detail              | When                                                                                                     |
+| ------------- | --------------- | ------------------- | -------------------------------------------------------------------------------------------------------- |
+| `valuechange` | `onValueChange` | `readonly string[]` | A press, Enter or Space changed the selection. Never for a value you set.                                |
+| `remove`      | `onRemove`      | `readonly string[]` | Delete, Backspace, a press on a remove part or an agent asked to remove tags. Remove the items to agree. |
+| `action`      | `onAction`      | `string` (the key)  | A press, Enter or Space on an enabled tag, after any `valuechange`. Not while read-only.                 |
+| `focuschange` | `onFocusChange` | `boolean`           | Focus entered or left the list.                                                                          |
+
+`onValueChange` and `onRemove` get the change's details second (see
+[Why a value changed](../guide/state.md#why-a-value-changed)): the reason is
+`option` for a selection, `clear` for Delete, Backspace and the remove part,
+and `action` for an agent's `remove`. `remove` can't be cancelled: keeping
+the item is how you refuse it.
+
+The element dispatches each event on itself, bubbling, with the detail in
+`event.detail`; `valuechange` is cancelable and carries the same `reason`
+and `source` as properties, and `event.preventDefault()` cancels the
+change.
+
+## State
+
+| Field            | Type                               | Meaning                                                    |
+| ---------------- | ---------------------------------- | ---------------------------------------------------------- |
+| `value`          | `readonly string[]`                | The selected keys.                                         |
+| `selectionMode`  | `'none' \| 'single' \| 'multiple'` | The `selectionMode` prop.                                  |
+| `focusedKey`     | `string \| null`                   | The tag with focus, or the one the list will focus on Tab. |
+| `isEmpty`        | `boolean`                          | There are no tags.                                         |
+| `isDisabled`     | `boolean`                          | The `isDisabled` prop.                                     |
+| `isReadOnly`     | `boolean`                          | The `isReadOnly` prop.                                     |
+| `isInvalid`      | `boolean`                          | The `isInvalid` prop.                                      |
+| `isErrorShown`   | `boolean`                          | The `error` part is shown.                                 |
+| `isFocusWithin`  | `boolean`                          | Focus is on the list, a tag or a remove part.              |
+| `isFocusVisible` | `boolean`                          | That focus came from the keyboard.                         |
+
+Select what you need with `useTagGroupState`, and the component renders
+again only when it changes. For one tag, select
+`(state) => state.value.includes(key)`, or style its state attributes. On
+the custom element, read `element.instance.getState()`. See
+[State](../guide/state.md).
+
+## Styling
+
+| Attribute              | On               | When                                              |
+| ---------------------- | ---------------- | ------------------------------------------------- |
+| `data-uni="tag-group"` | root             | Always.                                           |
+| `data-selected`        | tag              | It is selected.                                   |
+| `data-removable`       | tag              | It can be removed now.                            |
+| `data-focused`         | tag              | It has focus.                                     |
+| `data-focus-visible`   | tag, named parts | Focus came from the keyboard.                     |
+| `data-focus-within`    | named parts      | Focus is in the list.                             |
+| `data-hovered`         | tag, tagRemove   | A mouse or pen is over it, and it isn't disabled. |
+| `data-pressed`         | tag, tagRemove   | It is being pressed.                              |
+| `data-disabled`        | tag, every part  | The tag is disabled, or the whole group.          |
+| `data-readonly`        | every part       | The group is read-only.                           |
+| `data-invalid`         | named parts      | `isInvalid`.                                      |
+| `data-multiple`        | named parts      | Multiple selection.                               |
+| `data-empty`           | named parts      | There are no tags.                                |
+| `hidden`               | empty, tagRemove | While there are tags; on a button that can't act. |
+
+```css
+[data-uni='tag-group'] [data-element='Tag'] {
+  border-radius: 999px;
+  padding-inline: 0.5rem;
+}
+[data-uni='tag-group'] [data-element='Tag'][data-selected] {
+  background: #224;
+  color: white;
+}
+[data-uni='tag-group'] [data-element='Tag'][data-focus-visible] {
+  outline: 2px solid #44f;
+}
+```
+
+### Default styles
+
+The optional [`@uniaria/styles`](../guide/default-styles.md) package draws
+the tags as rounded chips in a row that wraps, as in the demo above: a
+selected tag fills with the accent, a disabled one fades, and the remove
+button is a small round button at the chip's end, inside its focus ring.
+The label, description, error and empty text are Field's.
+
+## Keyboard
+
+On a tag:
+
+| Key                   | Behavior                                                                                   |
+| --------------------- | ------------------------------------------------------------------------------------------ |
+| ArrowRight, ArrowDown | The next tag, disabled ones included; past the end, the first with `shouldFocusWrap`.      |
+| ArrowLeft, ArrowUp    | The previous tag. Right to left, ArrowLeft and ArrowRight swap.                            |
+| Home, End             | The first or last tag.                                                                     |
+| A printable character | Typeahead: the next tag whose text starts with what was typed. It selects nothing.         |
+| Enter, Space          | Selects or toggles a selectable tag, then reports `action`. During typeahead, Space types. |
+| Delete, Backspace     | Asks to remove the focused tag, with `allowsRemoving`. A held key removes one.             |
+
+The arrows run through the tags in reading order, all four of them, since
+tags wrap onto lines of any length. Escape, the page keys and Ctrl+A are
+left to the page, so a popover around the group still closes on Escape. Tab
+moves on from the group, as from any one control: the list is one tab
+stop, on the tag focused last, else the first selected tag, else the first
+enabled tag.
+
+## Accessibility
+
+- **A name.** Render a `label` part, pass `labelledBy`, or put an
+  `aria-label` on the list.
+- **One cell per tag.** A row holds cells, so put everything a tag shows,
+  its remove button included, in its `tagCell`.
+- **The remove button** stays out of the Tab order and the arrows' reach:
+  Delete covers the keyboard, and pointers and a screen reader's virtual
+  cursor still reach the button.
+- **Invalid.** The error describes the list; a grid takes no
+  `aria-invalid` or `aria-required`.
+- **Spoken output.** The list reads "grid, Fruit", or "grid, Status,
+  multi-selectable"; a tag "row, Apple", "row, Open, selected" or
+  "row, Cherry, disabled", and after a key "row, Apple, Press Delete to
+  remove tag."; its remove part "button, Remove Apple"; the empty list
+  "group, Fruit, No fruit".
+- **Agents.** The [agent bridge](../guide/agents.md) lists a tag group as
+  `tag-group` with its tags. While tags are selectable it reports `value`
+  and `multiple` and takes `setValue` and `clear`; with `allowsRemoving` it
+  takes `remove`, which asks you to remove the tags as Delete does.
+
+## Compared with other libraries
+
+- **React Aria's `useTagGroup`** is the model for the roles and most keys.
+  Here Delete removes only the focused tag and a held key removes one, as
+  in Cube UI Kit, where React Aria removes every selected tag and repeats.
+  Disabled tags keep focus, as UI Kit's locked chips do, where React Aria
+  skips them. `allowsRemoving` turns removal on, since an element can't
+  tell whether it has a listener.
+- **Cube UI Kit's TagInput** has a text input, chips and suggestions. Its
+  chips map to a TagGroup; a field that adds tags from an input is a later
+  component.
+- **The WAI-ARIA pill list** makes the remove button a second cell the
+  arrows reach; here Delete removes the tag, and one stop per tag keeps the
+  arrows simple. Removals are announced politely, as there.

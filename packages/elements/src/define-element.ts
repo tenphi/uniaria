@@ -172,9 +172,27 @@ interface AdoptedItem {
   readonly [field: string]: unknown;
 }
 
-/** An element's text as typeahead reads it: whitespace collapsed. */
-function textOf(element: HTMLElement): string {
-  return (element.textContent ?? '').replace(/\s+/g, ' ').trim();
+/**
+ * An element's text as typeahead reads it, whitespace collapsed, without
+ * the text of the elements in `excluded`.
+ */
+function textOf(
+  element: HTMLElement,
+  excluded: readonly HTMLElement[] = [],
+): string {
+  let text = element.textContent ?? '';
+  if (excluded.length > 0) {
+    text = '';
+    const walker = element.ownerDocument.createTreeWalker(
+      element,
+      NodeFilter.SHOW_TEXT,
+    );
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const isExcluded = excluded.some((each) => each.contains(node));
+      if (!isExcluded) text += node.nodeValue ?? '';
+    }
+  }
+  return text.replace(/\s+/g, ' ').trim();
 }
 
 /** An item's level from its attribute: a whole number from 1, else 1. */
@@ -220,8 +238,16 @@ function readItems(
     }
     const item: Record<string, unknown> = { key };
     if (adoption.hasText !== false) {
+      const label = adoption.textPart
+        ? found.get(adoption.textPart)?.get(key)
+        : undefined;
+      const excluded = (adoption.textExcludes ?? []).flatMap((part) => {
+        const each = found.get(part)?.get(key);
+        return each ? [each] : [];
+      });
       item.textValue =
-        element.getAttribute('data-text-value') ?? textOf(element);
+        element.getAttribute('data-text-value') ??
+        (label ? textOf(label) : textOf(element, excluded));
     }
     for (const [attribute, { field, type }] of Object.entries(
       adoption.fields ?? {},

@@ -61,6 +61,7 @@ a `<uni-number-field>` without a label part is the number input.
 | `@uniaria/elements/toolbar`        | `<uni-toolbar>`        | `UniToolbar`       |
 | `@uniaria/elements/menu-list`      | `<uni-menu-list>`      | `UniMenuList`      |
 | `@uniaria/elements/menu`           | `<uni-menu>`           | `UniMenu`          |
+| `@uniaria/elements/tag-group`      | `<uni-tag-group>`      | `UniTagGroup`      |
 | `@uniaria/elements/tree`           | `<uni-tree>`           | `UniTree`          |
 
 Import an entry once, anywhere on the page; importing it again does nothing.
@@ -235,8 +236,9 @@ order.
   an `items` property reads its items from its option parts: the key from
   `data-key`, the text from `data-text-value` or the element's own text, and
   groups from its group parts. Tabs reads its tabs the same way from its tab
-  parts. It reads them again when the markup changes. Setting `items` stops
-  that.
+  parts. A TagGroup reads a tag's text from `data-text-value`, else its
+  label part's text, else the tag's text without its remove button's. It
+  reads them again when the markup changes. Setting `items` stops that.
 - **Values from markup.** Some props the element reads from a part when you
   haven't set them: Button's `elementType` from the root's tag and `href`
   from the link, an input's `value` or `checked` (including what the user

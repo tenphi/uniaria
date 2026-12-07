@@ -167,7 +167,10 @@ So `longPressDescription` is React Aria's `accessibilityDescription`
 `dom/description.ts`, React Aria's `useDescription`, but in the part's
 shadow root when it has one) that `descriptionId()` names while long press
 is enabled, left off in keyboard modality as React Aria's preview trigger
-does, unless keys hold too. `createTextDescriptions` holds one per text
+does, unless keys hold too. `isKeyboardOnly` is the opposite, React Aria's
+tag removal hint: named only while the last input was a keyboard, or a
+screen reader on a device without touch (`'ontouchstart' in window`, as
+React Aria reads it). `createTextDescriptions` holds one per text
 for item parts, as a menu item's spoken shortcut (Menu spec, Resolved
 questions 11). `createRepeatPress`
 (`dom/repeat-press.ts`) is React Aria's `useSpinButton` timing that
@@ -882,7 +885,10 @@ These are decided; follow them rather than the catalogue.
   events whose target sits inside a nearer one, which works whichever
   instance sees the event first (the element adapter's delegation, as
   React's, shows the inner one first); nested overlays coordinate through
-  the global layer stack.
+  the global layer stack. `createItemPress` given its `part` registers each
+  item element as it attaches, so an item part inside another (a tag's
+  remove button, a menu item's inline action) presses only itself
+  (TagGroup spec, Changes outside this spec).
 - **Press events.** `pressstart`, `pressend`, `press`; there is no `pressup`
   or `presschange` (§1.1, 1.13, 1.45), no `shouldCancelOnPointerExit` (§1.8)
   and no `continuePropagation` (§1.19).

@@ -3,9 +3,12 @@
  * #92): what a press, Enter or Space on an item does, ranges from an anchor
  * with Shift, and select-all. Extracted from Listbox, which runs on it.
  *
- * - Single mode: an item replaces the value.
+ * - Single mode: an item replaces the value. With `allowsEmptySelection`
+ *   given and true, the selected item deselects instead, as React Aria's
+ *   single selection does; without it, it stays, as in Listbox.
  * - Multiple mode: an item toggles; a newly selected one goes last, as in
- *   React Aria. Toggling off leaves the anchor.
+ *   React Aria. Toggling off leaves the anchor. With `allowsEmptySelection`
+ *   false, the last selected item stays selected.
  * - A range selects from the anchor to the target and replaces the range
  *   last made from the same anchor; with no anchor yet, the item focused
  *   before is the anchor.
@@ -28,6 +31,13 @@ export interface SelectionOptions<Change = unknown> {
   readonly isReadOnly?: () => boolean;
   /** Nothing changes while disabled. */
   readonly isDisabled?: () => boolean;
+  /**
+   * Whether the user may deselect the last selected item (TagGroup spec,
+   * Selection). Given and true, single mode deselects the selected item;
+   * false keeps the last one selected in either mode. Left out, single
+   * mode only replaces and multiple mode toggles freely.
+   */
+  readonly allowsEmptySelection?: () => boolean;
 }
 
 export interface Selection<Change = unknown> {
@@ -71,10 +81,21 @@ export function createSelection<Change = unknown>(
       if (isDisabled() || isReadOnly()) return false;
       if (!options.collection().isEnabled(key)) return false;
       const current = options.value();
+      const allowsEmpty = options.allowsEmptySelection?.();
+      const isSelected = current.includes(key);
+      const isLast = isSelected && current.length === 1;
       if (!options.isMultiple()) {
+        if (isSelected && allowsEmpty === true) {
+          setValue(
+            current.filter((each) => each !== key),
+            change,
+          );
+          return true;
+        }
         setValue([key], change);
         anchor = rangeEnd = key;
-      } else if (current.includes(key)) {
+      } else if (isSelected) {
+        if (isLast && allowsEmpty === false) return true;
         // Toggling off leaves the anchor, as in React Aria.
         setValue(
           current.filter((each) => each !== key),
