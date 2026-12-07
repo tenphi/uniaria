@@ -206,6 +206,10 @@ and these are the only members of it consumers may call. They are
 - **The value text** is each selected key's `getTextValue`, in the order of
   `value`, joined with `, `. A key with no item adds nothing; with none left
   the value part shows the placeholder and `data-placeholder` is set.
+- **A key with no item** (a value set before its items arrive) still counts
+  as the value: the hidden `<select>` holds an `<option>` with no text for
+  it, so the form submits the key and `required` sees a value, as Form's
+  validation does.
 
 ## Keyboard
 

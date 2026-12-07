@@ -35,4 +35,8 @@ describe('neutral part props → React props', () => {
   ])('maps the %s event to %s', (type, prop) => {
     expect(reactEventName(type)).toBe(prop);
   });
+
+  it("leaves change to a listener on the element, never React's onChange", () => {
+    expect(reactEventName('change')).toBeUndefined();
+  });
 });
