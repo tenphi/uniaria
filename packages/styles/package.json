@@ -1,6 +1,6 @@
 {
   "name": "@uniaria/styles",
-  "version": "0.15.8",
+  "version": "0.15.9",
   "description": "Default styles for UniAria components: prebuilt CSS, a CSS builder and Tasty style objects",
   "type": "module",
   "sideEffects": [
