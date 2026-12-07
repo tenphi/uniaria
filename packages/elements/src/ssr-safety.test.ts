@@ -33,6 +33,7 @@ const entries = {
   '@uniaria/elements/toolbar': () => import('./toolbar'),
   '@uniaria/elements/menu-list': () => import('./menu-list'),
   '@uniaria/elements/menu': () => import('./menu'),
+  '@uniaria/elements/tree': () => import('./tree'),
 };
 
 describe('SSR safety', () => {
@@ -97,5 +98,7 @@ describe('SSR safety', () => {
     expect(UniMenuList).toBeUndefined();
     const { UniMenu } = await import('./menu');
     expect(UniMenu).toBeUndefined();
+    const { UniTree } = await import('./tree');
+    expect(UniTree).toBeUndefined();
   });
 });

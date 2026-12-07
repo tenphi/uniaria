@@ -15,6 +15,8 @@ typeahead. [MenuList](../components/menu-list.mdx) and
 [Menu](../components/menu.mdx) take them the same way too, with groups that
 each have their own selection mode, links and shortcuts; their disabled
 items keep focus, and nothing in them is virtualized.
+[Tree](../components/tree.mdx) takes items that nest, with branches that
+open and close, selection or checkboxes, and links.
 
 ## Items are data
 

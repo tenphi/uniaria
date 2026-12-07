@@ -290,6 +290,7 @@ const stop = observe(
 | Disclosure    | `collapsible`                  | `open`                                             | `setOpen`                                                   |
 | MenuList      | `menu`                         | `value`, while an item can be checked              | `activate`, with its items                                  |
 | Menu          | `menu`                         | `open`, `value`, while an item can be checked      | `setOpen`, `activate`, with its items                       |
+| Tree          | `tree`                         | `expanded`, and `value` or `checked`               | `setExpanded`, `expand`, `collapse`, with its rows as items |
 | Field         | `field`, while it shows errors | `errors`                                           | —                                                           |
 
 A radio is its group's item, and a checkbox in a group is listed on its own
@@ -299,7 +300,11 @@ Button. A disclosure group isn't listed either: its disclosures are, and
 one opens at a time. A menu's `activate` runs an item by its key as a press
 does: it checks a checkable item and follows a link, and a disabled item
 refuses it. A closed menu lists its items too, and `activate` runs one
-without opening it.
+without opening it. A tree reports `value` while it selects and `checked`
+while it checks, and takes `expandAll` and `collapseAll` too, and
+`setValue` or `setChecked`, which refuse disabled rows and links. It lists
+every row, closed ones included, and `expand` opens a row's ancestors, so
+it shows.
 
 ## Your own components
 
