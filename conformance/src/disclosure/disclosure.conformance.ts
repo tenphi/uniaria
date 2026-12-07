@@ -375,6 +375,9 @@ export const disclosureConformance = defineConformance<
         expect(mounted.part('triggerFrame').hasAttribute('role')).toBe(false);
         expect(mounted.part('triggerExtras').hasAttribute('role')).toBe(false);
 
+        // From outside the disclosure, so the pointer enters the frame here
+        // rather than resting where an earlier scenario left it.
+        await pointer.moveOutside(mounted.part('root'));
         await pointer.move(trigger);
         expectOnEveryPart(mounted, 'data-hovered', true, [
           'triggerFrame',
@@ -912,6 +915,7 @@ export const disclosureConformance = defineConformance<
       async ({ mount, pointer }) => {
         const mounted = await mount({ template: section() });
         const trigger = mounted.part('trigger');
+        await pointer.moveOutside(mounted.part('root'));
         await pointer.move(trigger);
         expect(trigger.hasAttribute('data-hovered')).toBe(true);
         await pointer.moveOutside(trigger);
