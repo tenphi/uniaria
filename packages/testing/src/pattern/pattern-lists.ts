@@ -501,6 +501,20 @@ export async function menubar(context: PatternContext): Promise<void> {
 }
 
 /**
+ * The menu a menubar item opens: the one its `aria-controls` names, else
+ * the one right after it or inside it, as in the APG's menubar, whose
+ * items name none.
+ */
+function submenuOf(item: Element): Element | undefined {
+  const next = item.nextElementSibling;
+  return (
+    popupOf(item, ['menu']) ??
+    (next && roleOf(next) === 'menu' ? next : undefined) ??
+    withRole(item, ['menu'])[0]
+  );
+}
+
+/**
  * The arrow across a menubar opens an item's menu with focus inside;
  * Escape closes it with focus back on the item.
  */
@@ -511,7 +525,7 @@ async function checkSubmenu(
 ): Promise<void> {
   if (context.active() !== item) return;
   await context.press(key);
-  const menu = popupOf(item, ['menu']);
+  const menu = submenuOf(item);
   if (
     !menu ||
     !isShown(menu) ||

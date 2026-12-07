@@ -341,6 +341,40 @@ describe('widgets that follow their pattern pass', () => {
     expect(menu.hidden).toBe(false);
   });
 
+  it("a menubar in the APG's markup, whose items name no menu", async () => {
+    const root = render(`
+      <ul role="menubar" aria-label="Site">
+        <li role="none">
+          <a role="menuitem" href="#about" aria-haspopup="true" aria-expanded="false" tabindex="0">About</a>
+          <ul role="menu" aria-label="About" hidden>
+            <li role="none"><a role="menuitem" href="#overview" tabindex="-1">Overview</a></li>
+            <li role="none"><a role="menuitem" href="#history" tabindex="-1">History</a></li>
+          </ul>
+        </li>
+        <li role="none"><a role="menuitem" href="#blog" tabindex="-1">Blog</a></li>
+        <li role="none"><a role="menuitem" href="#contact" tabindex="-1">Contact</a></li>
+      </ul>`);
+    const about = root.querySelector<HTMLElement>('[aria-haspopup]')!;
+    const menu = root.querySelector<HTMLElement>('[role=menu]')!;
+    const setOpen = (isOpen: boolean) => {
+      menu.hidden = !isOpen;
+      about.setAttribute('aria-expanded', String(isOpen));
+      (isOpen ? menu.querySelector<HTMLElement>('a')! : about).focus();
+    };
+    rove(root, ':scope > li > a', {
+      next: 'ArrowRight',
+      previous: 'ArrowLeft',
+    });
+    root.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowDown' && event.target === about) setOpen(true);
+      if (event.key === 'Escape' && menu.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    });
+    await checkPattern(root, 'menubar');
+    expect(menu.hidden).toBe(true);
+  });
+
   it('a native checkbox and switch, which Space toggles', async () => {
     const root = render(`
       <div>
