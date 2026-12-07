@@ -13,6 +13,7 @@
  * - `actions` — the members of `api` consumers may call, such as an
  *   overlay's `open` and `close` (owner, 2026-10-19). They are public API.
  * - `expose()` — the public state selectors read. It is public API.
+ *   Optional: without it there is no public state, an empty object.
  * - `connect()` — a pure function from current state to part props, re-run
  *   after every flush, so keep it cheap.
  * - `owner` — for a component that works inside another instance, such as a
@@ -457,9 +458,19 @@ export interface BehaviorConfig<
    */
   readonly agent?: AgentSurface<State, Api>;
   setup(ctx: SetupContext<Part, P, E>): Api;
-  expose(ctx: ViewContext<Part, P, Api>): State;
+  /**
+   * The public state selectors read. Optional: without it the definition
+   * has none, and `getState()` returns an empty object.
+   */
+  expose?(ctx: ViewContext<Part, P, Api>): State;
   connect(ctx: ViewContext<Part, P, Api>): ConnectedParts<Part>;
 }
+
+/** The public state of a definition without `expose()`. */
+export type NoState = Readonly<Record<never, never>>;
+
+const NO_STATE: NoState = Object.freeze({});
+const noState = (): NoState => NO_STATE;
 
 export interface Definition<
   Part extends string = string,
@@ -468,6 +479,8 @@ export interface Definition<
   Api = unknown,
   State = unknown,
 > extends BehaviorConfig<Part, P, E, Api, State> {
+  /** `defineBehavior()` gives a definition without one an empty state. */
+  expose(ctx: ViewContext<Part, P, Api>): State;
   readonly events: E;
   /** The schema resolved for adapters: attributes, types, events. */
   readonly schema: ResolvedSchema;
@@ -652,7 +665,7 @@ export function defineBehavior<
   const Part extends string,
   P extends PropsSchema,
   Api,
-  State,
+  State = NoState,
   E extends EventsSchema = Record<never, EventSpec<unknown>>,
   O extends OwnerLink | undefined = undefined,
   const L extends readonly LinkKey[] | undefined = undefined,
@@ -735,13 +748,12 @@ export function defineBehavior<
       );
     }
   }
-  return { ...config, events, schema } as unknown as Definition<
-    Part,
-    P,
-    E,
-    Api,
-    State
-  > & {
+  return {
+    ...config,
+    expose: config.expose ?? noState,
+    events,
+    schema,
+  } as unknown as Definition<Part, P, E, Api, State> & {
     readonly owner: O;
     readonly links: L;
     readonly itemParts: readonly ItemPart[];

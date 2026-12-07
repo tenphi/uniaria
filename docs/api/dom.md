@@ -148,7 +148,15 @@ connect({ api }) {
 ```
 
 Several interactions on one part combine with `mergeHandlers`: spreading two
-handler objects would drop one of two `keydown` handlers.
+handler objects would drop one of two `keydown` handlers. When they return
+whole part props, as roving focus's `rootProps()` does, `mergePartProps`
+puts them together with the part's own:
+
+```ts
+connect: ({ api }) => ({
+  root: mergePartProps(api.roving.rootProps(), { attrs: { role: 'listbox' } }),
+}),
+```
 
 ### Parts and effects
 
@@ -160,6 +168,7 @@ handler objects would drop one of two `keydown` handlers.
 | `partEffect(ctx, part, effect, isActive?)` | Runs `effect(element)` while the instance is started, the part has an element and `isActive()` holds, and again (after the previous cleanup) whenever the element changes. Use it for anything that needs a part's element. It runs once the store has flushed (`ctx.afterFlush`), after the binder has written the change.                                                                                                                                            |
 | `elementEffect(ctx, read, effect)`         | The same for any element `read()` returns, such as another component's part.                                                                                                                                                                                                                                                                                                                                                                                           |
 | `mergeHandlers(...maps)`                   | Combines handler maps: for each event, every handler runs, in argument order.                                                                                                                                                                                                                                                                                                                                                                                          |
+| `mergePartProps(...parts)`                 | Combines part props for one part: `attrs`, `style` and `properties` as spreading them in argument order would, later values winning, and `on` through `mergeHandlers`, so every handler runs, in argument order. Unlike React's `mergeProps`, it merges part props, not React props, and runs handlers first to last. Any argument may leave out `attrs`.                                                                                                              |
 | `onFormReset(target, handler, options?)`   | Calls `handler(event)` for each form `reset` heard on `target` that no listener cancels, once the event has been through every listener: as it reaches the end of its path, before the browser resets the form's controls, or in the next task when a listener stopped it on the way. `target` is the form, or a node above it with `capture: true`; `accepts(event)` picks the resets to handle as they're heard. Returns the cleanup: return it from a `partEffect`. |
 | `InteractionContext`                       | The part of the setup context interactions use: `state`, `effect`, `watch`, `element`, `batch`, `afterFlush`.                                                                                                                                                                                                                                                                                                                                                          |
 
@@ -2020,15 +2029,53 @@ createRovingFocus(ctx, options: RovingFocusOptions): RovingFocus
 Roving focus for a composite of items, such as a toolbar or a tab list: one
 item is in the Tab order, and the arrow keys, Home and End move focus
 between the items, as the WAI-ARIA Authoring Practices' roving tabindex
-describes. The items are data (a
-[list collection](./collections.md#list-collections)), rendered as item
-parts: spread `itemProps(key)` into `connectItem()`.
+describes. The items are data, rendered as item parts: spread
+`itemProps(key)` into `connectItem()`, and `rootProps()` into the root's
+part props.
+
+Name the item part and read the items:
+
+```ts
+import { createRovingFocus, mergePartProps } from '@uniaria/core/dom';
+
+setup: (ctx) => ({
+  roving: createRovingFocus(ctx, { part: 'item', items: ctx.props.items }),
+}),
+connect: ({ api }) => ({
+  root: mergePartProps(api.roving.rootProps(), { attrs: { role: 'menubar' } }),
+}),
+connectItem: ({ api }, _part, key) =>
+  mergePartProps(api.roving.itemProps(key), { attrs: { role: 'menuitem' } }),
+```
+
+`items` are read with the default accessors, so each is a
+[`DefaultItem`](./collections.md#accessors), `{ key, textValue?,
+isDisabled? }`; the collection is built again only when the array changes.
+`part` finds each item's element in that item part, and the root in the
+`root` part. For items of another shape, or elements found another way, pass
+a `collection` and an `element` of your own, the long form:
+
+```ts
+const collection = ctx.memo(
+  () => [ctx.props.files()] as const,
+  (files) => createListCollection(files, { getKey: (file) => file.path }),
+);
+const roving = createRovingFocus(ctx, {
+  collection,
+  element: (key) => ctx.itemElement('row', key) as HTMLElement | null,
+  root: () => partElement(ctx, 'root'),
+});
+```
+
+Each pair takes exactly one: `items` or `collection`, `part` or `element`.
 
 | Option                       | Description                                                                                                                                                                                                                                            |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `collection()`               | The items. Disabled ones are skipped, unless `isFocusableWhenDisabled()`.                                                                                                                                                                              |
-| `element(key)`               | An item's element: `ctx.itemElement('item', key)`.                                                                                                                                                                                                     |
-| `root()`                     | The composite's element: the arrows follow its reading direction (right to left, Left and Right swap; without it, the focused item's), typeahead its language, and recovery focuses it when no item is left.                                           |
+| `items()`                    | The items, each a `DefaultItem`, such as `ctx.props.items`. Disabled ones are skipped, unless `isFocusableWhenDisabled()`.                                                                                                                             |
+| `collection()`               | The items as a [list collection](./collections.md#list-collections), in place of `items`, for accessors of your own.                                                                                                                                   |
+| `part`                       | The item part: each item's element is that part's for its key, and `root()` defaults to the `root` part's element.                                                                                                                                     |
+| `element(key)`               | An item's element, in place of `part`: `ctx.itemElement('item', key)`.                                                                                                                                                                                 |
+| `root()`                     | The composite's element: the arrows follow its reading direction (right to left, Left and Right swap; without it, the focused item's), typeahead its language, and recovery focuses it when no item is left. With `part`, the `root` part's.           |
 | `axis()`                     | `horizontal` (default), `vertical` or `both`.                                                                                                                                                                                                          |
 | `isWrapping()`               | Moving past an end wraps to the other.                                                                                                                                                                                                                 |
 | `initialKey()`               | Where Tab enters before any item had focus, such as a tab list's selected tab; else the first enabled item.                                                                                                                                            |
@@ -2043,8 +2090,8 @@ parts: spread `itemProps(key)` into `connectItem()`.
 It returns `tabStop()`, `focusedKey()`, `focus(key)`, `setTabStop(key)`,
 `itemProps(key)`
 (the item's `tabindex` and its `focusin`, `focusout` and `keydown`
-handlers), `rootProps()` and `isSearching(timeStamp)`. Spread `rootProps()`
-into the root's part props: it gives the root `tabindex="-1"`, so Firefox
+handlers), `rootProps()` and `isSearching(timeStamp)`. Merge `rootProps()`
+into the root's part props with `mergePartProps`: it gives the root `tabindex="-1"`, so Firefox
 doesn't make a list that scrolls a Tab stop of its own, and `"0"` while no
 item can take focus, so an empty list can still be reached; focus landing
 on the root itself moves on to the tab stop. `isSearching(timeStamp)` says
@@ -2114,9 +2161,8 @@ With `hasItemControls()`, they follow React Aria's grid list:
 
 ```ts
 const roving = createRovingFocus(ctx, {
-  collection: files,
-  element: (key) => ctx.itemElement('row', key) as HTMLElement | null,
-  root: () => ctx.element('root') as Element | null,
+  items: ctx.props.rows,
+  part: 'row',
   axis: () => 'vertical',
   hasItemControls: () => true,
 });
@@ -2160,6 +2206,7 @@ import {
   createRovingFocus,
   isApple,
   isRtl,
+  partElement,
   spatialMove,
 } from '@uniaria/core/dom';
 
@@ -2178,7 +2225,7 @@ const roving = createRovingFocus(ctx, {
       event,
       // Right on the last day of a week goes on to the next week.
       {
-        isRtl: isRtl(ctx.element('root') as Element | null),
+        isRtl: isRtl(partElement(ctx, 'root')),
         shouldWrapRows: true,
         isApple: isApple(event.view ?? window),
       },

@@ -16,6 +16,7 @@ import {
   canonicalLocale,
   contains,
   createListCollection,
+  defaultAccessors,
   searchCollator,
   startsWith,
 } from '../../collections';
@@ -114,23 +115,6 @@ const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 
 /** Unknown filter names warned about once per page, not per option. */
 const warnedFilters = new Set<string>();
-
-/** Listbox's default accessors, for the whole collection. */
-interface DefaultItem {
-  readonly key?: string;
-  readonly textValue?: string;
-  readonly isDisabled?: boolean;
-  readonly items?: readonly unknown[];
-}
-
-const defaultGetKey = (item: unknown): string =>
-  String((item as DefaultItem).key);
-const defaultGetTextValue = (item: unknown): string =>
-  (item as DefaultItem).textValue ?? '';
-const defaultIsItemDisabled = (item: unknown): boolean =>
-  (item as DefaultItem).isDisabled === true;
-const defaultGetChildren = (item: unknown): readonly unknown[] | undefined =>
-  (item as DefaultItem).items;
 
 const defaultOptionCount = (count: number): string =>
   count === 1 ? '1 option available' : `${count} options available`;
@@ -286,10 +270,11 @@ export const autocomplete = defineBehavior({
       (language) => searchCollator(language),
     );
 
+    // Listbox's default accessors, for the whole collection.
     const getKey = () =>
-      (props.getKey() ?? defaultGetKey) as (item: unknown) => string;
+      (props.getKey() ?? defaultAccessors.getKey) as (item: unknown) => string;
     const getChildren = () =>
-      (props.getChildren() ?? defaultGetChildren) as (
+      (props.getChildren() ?? defaultAccessors.getChildren) as (
         item: unknown,
       ) => readonly unknown[] | undefined;
 
@@ -301,12 +286,10 @@ export const autocomplete = defineBehavior({
           items,
           {
             getKey: getKey(),
-            getTextValue: (props.getTextValue() ?? defaultGetTextValue) as (
-              item: unknown,
-            ) => string,
-            isDisabled: (props.isItemDisabled() ?? defaultIsItemDisabled) as (
-              item: unknown,
-            ) => boolean,
+            getTextValue: (props.getTextValue() ??
+              defaultAccessors.getTextValue) as (item: unknown) => string,
+            isDisabled: (props.isItemDisabled() ??
+              defaultAccessors.isDisabled) as (item: unknown) => boolean,
             getChildren: getChildren(),
           },
           disabledKeys,

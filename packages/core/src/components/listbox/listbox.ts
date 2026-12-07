@@ -32,6 +32,7 @@ import {
   createListCollection,
   createSelection,
   createTypeahead,
+  defaultAccessors,
   findByText,
   searchCollator,
 } from '../../collections';
@@ -121,23 +122,6 @@ export function optionTooltipSource(
 type Orientation = 'vertical' | 'horizontal';
 type SelectionMode = 'single' | 'multiple';
 
-/** The item shape the accessors read by default. */
-interface DefaultItem {
-  readonly key?: string;
-  readonly textValue?: string;
-  readonly isDisabled?: boolean;
-  readonly items?: readonly unknown[];
-}
-
-const defaultGetKey = (item: never): string =>
-  String((item as DefaultItem).key);
-const defaultGetTextValue = (item: never): string =>
-  (item as DefaultItem).textValue ?? '';
-const defaultIsItemDisabled = (item: never): boolean =>
-  (item as DefaultItem).isDisabled === true;
-const defaultGetChildren = (item: never): readonly unknown[] | undefined =>
-  (item as DefaultItem).items;
-
 /** Keys present in one list and not the other. */
 function difference(
   a: readonly string[],
@@ -196,17 +180,18 @@ export const listbox = defineBehavior({
       attribute: false,
       adopt: { items: { item: 'option', section: 'group' } },
     }),
-    getKey: prop<(item: never) => string>(defaultGetKey, {
+    getKey: prop<(item: never) => string>(defaultAccessors.getKey, {
       attribute: false,
     }),
-    getTextValue: prop<(item: never) => string>(defaultGetTextValue, {
+    getTextValue: prop<(item: never) => string>(defaultAccessors.getTextValue, {
       attribute: false,
     }),
-    isItemDisabled: prop<(item: never) => boolean>(defaultIsItemDisabled, {
-      attribute: false,
-    }),
+    isItemDisabled: prop<(item: never) => boolean>(
+      defaultAccessors.isDisabled,
+      { attribute: false },
+    ),
     getChildren: prop<(item: never) => readonly unknown[] | undefined>(
-      defaultGetChildren,
+      defaultAccessors.getChildren,
       { attribute: false },
     ),
     disabledKeys: prop<readonly string[]>([], { type: 'json' }),

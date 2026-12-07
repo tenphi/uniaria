@@ -23,7 +23,7 @@ see [Collections](../guide/collections.md) and
 ```ts
 createListCollection<Item>(
   items: readonly Item[],
-  accessors: ListAccessors<Item>,
+  accessors?: Partial<ListAccessors<Item>>,
   disabledKeys?: Iterable<string>,
 ): ListCollection<Item>
 ```
@@ -33,9 +33,33 @@ section: its children are options, and a section is never an option itself.
 Sections don't nest. Keys map to indexes, so moving from a key costs only the
 disabled options it skips, never a search.
 
+Items in the default shape, `DefaultItem`, need no accessors:
+
 ```ts
 import { createListCollection } from '@uniaria/core/collections';
 
+const fruit = createListCollection([
+  { key: 'apple', textValue: 'Apple' },
+  {
+    key: 'citrus',
+    textValue: 'Citrus',
+    items: [
+      { key: 'lemon', textValue: 'Lemon', isDisabled: true },
+      { key: 'lime', textValue: 'Lime' },
+    ],
+  },
+]);
+
+fruit.keys; // ['apple', 'lemon', 'lime']
+fruit.next('apple'); // 'lime': lemon is disabled
+fruit.get('lime')?.section; // 'citrus'
+```
+
+Items of another shape name the accessors that differ, and the rest read
+the default shape; without `getKey`, TypeScript asks for a `key` on each
+item. The same collection from items of their own shape:
+
+```ts
 interface Fruit {
   id: string;
   name: string;
@@ -62,20 +86,22 @@ const fruit = createListCollection<Fruit>(
     getChildren: (item) => item.children,
   },
 );
-
-fruit.keys; // ['apple', 'lemon', 'lime']
-fruit.next('apple'); // 'lime': lemon is disabled
-fruit.get('lime')?.section; // 'citrus'
 ```
 
 ### Accessors
 
-| Accessor             | Description                                                                         |
-| -------------------- | ----------------------------------------------------------------------------------- |
-| `getKey(item)`       | The item's key, a string unique in the collection.                                  |
-| `getTextValue(item)` | Its plain text: typeahead matches it, and Select and Combobox show it as the value. |
-| `isDisabled(item)`   | Whether the option can't be focused or selected.                                    |
-| `getChildren(item)`  | A section's items, or `undefined` for an option.                                    |
+| Accessor             | Description                                                                         | Default                     |
+| -------------------- | ----------------------------------------------------------------------------------- | --------------------------- |
+| `getKey(item)`       | The item's key, a string unique in the collection.                                  | `item.key`                  |
+| `getTextValue(item)` | Its plain text: typeahead matches it, and Select and Combobox show it as the value. | `item.textValue`, else `''` |
+| `isDisabled(item)`   | Whether the option can't be focused or selected.                                    | `item.isDisabled === true`  |
+| `getChildren(item)`  | A section's items, or `undefined` for an option.                                    | `item.items`                |
+
+The defaults read `DefaultItem`, `{ key, textValue?, isDisabled?, items? }`:
+the shape the collection components (Listbox, Select, Combobox, Menu, Tabs)
+read when you pass them no accessors, and the one a custom element's `items`
+adopts from its markup, `{ key, textValue }` per item part.
+`defaultAccessors` holds them.
 
 `disabledKeys` disables options by key on top of `isDisabled`. A key that
 appears twice keeps its first item; the rest are dropped and listed in
@@ -109,10 +135,10 @@ toggleTreeChecked(tree, value, key, strategy? | { strategy?, checkable? }): stri
 A tree collection holds items with children, for a tree, a tree select or
 nested navigation, as the WAI-ARIA Authoring Practices'
 [tree view](https://www.w3.org/WAI/ARIA/apg/patterns/treeview/) describes.
-Its accessors are a list's, but `getChildren(item)` returns a branch's
-children at any depth, and `isDisabled` is optional. An empty array is a
-branch whose children aren't loaded yet: it opens like any other, and you
-load its children then.
+Its accessors are a list's, all optional with the same defaults, but
+`getChildren(item)` returns a branch's children at any depth: by default
+`item.items`. An empty array is a branch whose children aren't loaded yet: it
+opens like any other, and you load its children then.
 
 `TreeCollection` has:
 
@@ -160,11 +186,11 @@ Right to left, Left and Right swap.
 
 ```ts
 import { createTreeCollection, treeKeyAction } from '@uniaria/core/collections';
-import { createRovingFocus, isRtl } from '@uniaria/core/dom';
+import { createRovingFocus, isRtl, partElement } from '@uniaria/core/dom';
 
 const tree = ctx.memo(
   () => [ctx.props.items()] as const,
-  (items) => createTreeCollection(items, accessors),
+  (items) => createTreeCollection(items),
 );
 const expanded = ctx.state<ReadonlySet<string>>(new Set());
 const rows = ctx.memo(
@@ -180,13 +206,13 @@ const setExpanded = (key: string, isOpen: boolean) => {
 
 const roving = createRovingFocus(ctx, {
   collection: rows,
-  element: (key) => ctx.itemElement('item', key) as HTMLElement | null,
+  part: 'item',
   axis: () => 'vertical',
   move(key, event) {
     const action = treeKeyAction(tree(), key, event, {
       rows: rows(),
       isExpanded: (each) => expanded.get().has(each),
-      isRtl: isRtl(ctx.element('root') as Element | null),
+      isRtl: isRtl(partElement(ctx, 'root')),
     });
     if (action?.type === 'focus') return action.key;
     if (action?.type === 'expand') {

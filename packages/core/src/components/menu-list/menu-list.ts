@@ -34,8 +34,8 @@
  * with `ctx.invalidateItems()`.
  */
 
-import { createListCollection } from '../../collections';
-import type { ListCollection } from '../../collections';
+import { createListCollection, defaultAccessors } from '../../collections';
+import type { DefaultItem, ListCollection } from '../../collections';
 import {
   ariaKeyshortcuts,
   changeOf,
@@ -75,31 +75,19 @@ export interface MenuRun {
   readonly event?: unknown;
 }
 
-/** The item shape the accessors read by default. */
-interface DefaultItem {
-  readonly key?: string;
-  readonly textValue?: string;
-  readonly isDisabled?: boolean;
+/** The item shape the accessors read by default: a collection's, and more. */
+interface DefaultMenuItem extends DefaultItem {
   readonly href?: string;
   readonly shortcut?: string;
   readonly selectionMode?: MenuSelectionMode;
-  readonly items?: readonly unknown[];
 }
 
-const defaultGetKey = (item: never): string =>
-  String((item as DefaultItem).key);
-const defaultGetTextValue = (item: never): string =>
-  (item as DefaultItem).textValue ?? '';
-const defaultIsItemDisabled = (item: never): boolean =>
-  (item as DefaultItem).isDisabled === true;
-const defaultGetChildren = (item: never): readonly unknown[] | undefined =>
-  (item as DefaultItem).items;
 const defaultGetHref = (item: never): string | undefined =>
-  (item as DefaultItem).href;
+  (item as DefaultMenuItem).href;
 const defaultGetShortcut = (item: never): string | undefined =>
-  (item as DefaultItem).shortcut;
+  (item as DefaultMenuItem).shortcut;
 const defaultGetSelectionMode = (group: never): MenuSelectionMode | undefined =>
-  (group as DefaultItem).selectionMode;
+  (group as DefaultMenuItem).selectionMode;
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 
@@ -159,17 +147,18 @@ export const menuList = defineBehavior({
         },
       },
     }),
-    getKey: prop<(item: never) => string>(defaultGetKey, {
+    getKey: prop<(item: never) => string>(defaultAccessors.getKey, {
       attribute: false,
     }),
-    getTextValue: prop<(item: never) => string>(defaultGetTextValue, {
+    getTextValue: prop<(item: never) => string>(defaultAccessors.getTextValue, {
       attribute: false,
     }),
-    isItemDisabled: prop<(item: never) => boolean>(defaultIsItemDisabled, {
-      attribute: false,
-    }),
+    isItemDisabled: prop<(item: never) => boolean>(
+      defaultAccessors.isDisabled,
+      { attribute: false },
+    ),
     getChildren: prop<(item: never) => readonly unknown[] | undefined>(
-      defaultGetChildren,
+      defaultAccessors.getChildren,
       { attribute: false },
     ),
     getHref: prop<(item: never) => string | undefined>(defaultGetHref, {

@@ -33,13 +33,15 @@
  *
  * A node whose `getChildren()` returns an empty array is a branch whose
  * children aren't loaded yet: it opens like any branch, and the consumer
- * loads its children then. DOM-free, like the rest of `collections/`.
+ * loads its children then. Accessors left out read the list's default item
+ * shape, `items` holding a branch's children. DOM-free, like the rest of
+ * `collections/`.
  */
 
 import type { GridKeyInput } from './grid';
 import { navigationIntent } from './navigation';
-import { createListCollection } from './list';
-import type { ListCollection } from './list';
+import { createListCollection, withDefaults } from './list';
+import type { DefaultItem, ListCollection } from './list';
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
@@ -96,11 +98,26 @@ export interface TreeCollection<Item> {
   visible(expandedKeys: Iterable<string>): ListCollection<TreeNode<Item>>;
 }
 
+/**
+ * Items shaped as `DefaultItem`, children in `items`, need no accessors;
+ * others need `getKey` at least.
+ */
+export function createTreeCollection<Item extends DefaultItem>(
+  items: readonly Item[],
+  accessors?: Partial<TreeAccessors<Item>>,
+  disabledKeys?: Iterable<string>,
+): TreeCollection<Item>;
 export function createTreeCollection<Item>(
   items: readonly Item[],
-  accessors: TreeAccessors<Item>,
+  accessors: Partial<TreeAccessors<Item>> & Pick<TreeAccessors<Item>, 'getKey'>,
+  disabledKeys?: Iterable<string>,
+): TreeCollection<Item>;
+export function createTreeCollection<Item>(
+  items: readonly Item[],
+  given: Partial<TreeAccessors<Item>> = {},
   disabledKeys: Iterable<string> = [],
 ): TreeCollection<Item> {
+  const accessors = withDefaults(given);
   const disabled = new Set(disabledKeys);
   const nodes: TreeNode<Item>[] = [];
   const byKey = new Map<string, TreeNode<Item>>();
@@ -124,8 +141,7 @@ export function createTreeCollection<Item>(
         key,
         item,
         textValue: accessors.getTextValue(item) ?? '',
-        isDisabled:
-          disabled.has(key) || (accessors.isDisabled?.(item) ?? false),
+        isDisabled: disabled.has(key) || accessors.isDisabled(item),
         parent,
         children: [],
         isBranch: childItems !== undefined,
@@ -186,12 +202,8 @@ export function createTreeCollection<Item>(
         }
       };
       walk(roots);
-      return createListCollection(rows, {
-        getKey: (node) => node.key,
-        getTextValue: (node) => node.textValue,
-        isDisabled: (node) => node.isDisabled,
-        getChildren: () => undefined,
-      });
+      // A node has the default shape, with no `items`.
+      return createListCollection(rows);
     },
   };
 }

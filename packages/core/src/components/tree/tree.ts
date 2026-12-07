@@ -31,17 +31,18 @@ import {
   createListCollection,
   createSelection,
   createTreeCollection,
+  defaultAccessors,
   toggleTreeChecked,
   treeCheckStates,
   treeKeyAction,
 } from '../../collections';
 import type {
+  DefaultItem,
   ListCollection,
   TreeCheckOptions,
   TreeCheckState,
   TreeCheckStrategy,
   TreeCollection,
-  TreeNode,
 } from '../../collections';
 import {
   changeOf,
@@ -71,28 +72,16 @@ export type TreeSelectionMode = 'none' | 'single' | 'multiple';
 
 export type { TreeCheckStrategy };
 
-/** The item shape the accessors read by default. */
-interface DefaultItem {
-  readonly key?: string;
-  readonly textValue?: string;
-  readonly isDisabled?: boolean;
+/** The item shape the accessors read by default: a list's, and these. */
+interface DefaultTreeItem extends DefaultItem {
   readonly href?: string;
   readonly isCheckable?: boolean;
-  readonly items?: readonly unknown[];
 }
 
-const defaultGetKey = (item: never): string =>
-  String((item as DefaultItem).key);
-const defaultGetTextValue = (item: never): string =>
-  (item as DefaultItem).textValue ?? '';
-const defaultIsItemDisabled = (item: never): boolean =>
-  (item as DefaultItem).isDisabled === true;
-const defaultGetChildren = (item: never): readonly unknown[] | undefined =>
-  (item as DefaultItem).items;
 const defaultGetHref = (item: never): string | undefined =>
-  (item as DefaultItem).href;
+  (item as DefaultTreeItem).href;
 const defaultIsItemCheckable = (item: never): boolean =>
-  (item as DefaultItem).isCheckable !== false;
+  (item as DefaultTreeItem).isCheckable !== false;
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 
@@ -141,19 +130,20 @@ export const tree = defineBehavior({
         },
       },
     }),
-    getKey: prop<(item: never) => string>(defaultGetKey, {
+    getKey: prop<(item: never) => string>(defaultAccessors.getKey, {
       attribute: false,
     }),
-    getTextValue: prop<(item: never) => string>(defaultGetTextValue, {
+    getTextValue: prop<(item: never) => string>(defaultAccessors.getTextValue, {
       attribute: false,
     }),
     getChildren: prop<(item: never) => readonly unknown[] | undefined>(
-      defaultGetChildren,
+      defaultAccessors.getChildren,
       { attribute: false },
     ),
-    isItemDisabled: prop<(item: never) => boolean>(defaultIsItemDisabled, {
-      attribute: false,
-    }),
+    isItemDisabled: prop<(item: never) => boolean>(
+      defaultAccessors.isDisabled,
+      { attribute: false },
+    ),
     disabledKeys: prop<readonly string[]>([], { type: 'json' }),
     getHref: prop<(item: never) => string | undefined>(defaultGetHref, {
       attribute: false,
@@ -326,13 +316,10 @@ export const tree = defineBehavior({
     const selectable = ctx.memo(
       () => [rows(), hrefs()] as const,
       (visible, links): ListCollection<unknown> =>
-        createListCollection<TreeNode<unknown>>(
+        createListCollection(
           visible.options.map((option) => option.item),
           {
-            getKey: (node) => node.key,
-            getTextValue: (node) => node.textValue,
             isDisabled: (node) => node.isDisabled || links.has(node.key),
-            getChildren: () => undefined,
           },
         ),
     );
@@ -399,8 +386,7 @@ export const tree = defineBehavior({
     const focusWithin = createFocusWithin(ctx, { part: 'root' });
     const roving = createRovingFocus(ctx, {
       collection: rows,
-      element: itemElement,
-      root: rootElement,
+      part: 'item',
       axis: () => 'vertical',
       isWrapping: () => false,
       initialKey,
