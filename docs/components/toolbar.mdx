@@ -118,6 +118,42 @@ Separators and groups are your markup inside the root, as many as you need:
 - **A group** is `<div role="group" aria-label="Alignment">` around related
   controls. The arrows move through its controls as through the rest.
 
+### Toggle groups
+
+A row of toggle buttons that share one choice needs no component of its own.
+Pick by what the choice holds:
+
+- **Any number on**, like Bold, Italic and Underline: ToggleButtons, each
+  with its own `isSelected`.
+- **One or none**, like an alignment that can be turned off: ToggleButtons
+  whose `isSelected` your state holds. Pressing one turns the others off,
+  and pressing the one that is on turns it off.
+- **Always exactly one**, like a segmented control or a view switcher: a
+  [RadioGroup](./radio-group.mdx) styled as buttons. Its arrows stay inside
+  it, so in a toolbar put it last, as the WAI-ARIA pattern suggests.
+- **A value in a form**: a RadioGroup for one, or a
+  [CheckboxGroup](./checkbox-group.mdx) for several, styled as buttons.
+
+```tsx
+const [align, setAlign] = useState<string | null>('left');
+
+return (
+  <div {...toolbar.parts.root} aria-label="Text formatting">
+    <div role="group" aria-label="Alignment">
+      {['Left', 'Center', 'Right'].map((side) => (
+        <ToggleButton
+          key={side}
+          isSelected={align === side}
+          onSelectedChange={(isOn) => setAlign(isOn ? side : null)}
+        >
+          {side}
+        </ToggleButton>
+      ))}
+    </div>
+  </div>
+);
+```
+
 ### A toolbar inside another
 
 A Toolbar rendered inside another becomes a group of it: its root gets
@@ -293,3 +329,6 @@ such as a Select's list, and keys while an input method composes text.
 - **UI SDK's toolbar** renders its separators and groups from slots. Here
   they are your markup.
 - **A toolbar inside another** becomes a group of it, as in React Aria.
+- **React Aria's `ToggleButtonGroup`** is ToggleButtons in a Toolbar here,
+  or a RadioGroup or CheckboxGroup styled as buttons
+  ([Toggle groups](#toggle-groups)).
