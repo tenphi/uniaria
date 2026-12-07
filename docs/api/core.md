@@ -400,6 +400,10 @@ connect: ({ props, api }) => {
   development; map it to `null` to leave it out on purpose. An unmapped
   part whose name this component also has binds to it, wanted or not. A
   mapping to a part this component doesn't have throws.
+- Its `ids` are those of the parts it renders on: the id the element
+  carries, else its own `idOf` prop, else this component's id for the
+  part, its `idOf` props included. Every level of a composition agrees on
+  an element's id.
 - `options.links` hands links this component takes to the composed
   definition, which must take them too: `{ links: [optionTooltipLink] }`.
   Its `ctx.link()` then reads them, and this component's returns
