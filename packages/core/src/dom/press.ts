@@ -36,6 +36,14 @@
  * (`Symbol.for`) and a pressable ignores events whose target sits inside a
  * nearer one. That works in any order.
  *
+ * Native controls nested in the part (a link, a button, an `<input>`, a
+ * `<select>`, a `<textarea>`, a `<summary>`, editable content) keep their
+ * own Enter and Space (decided 2026-12-07): the part neither prevents the
+ * key's default nor presses, and the click the control's activation causes,
+ * which has no pointer behind it, doesn't press the part either. React Aria
+ * leaves the default alone too but still presses the part. A pointer press
+ * on such a control still presses the part.
+ *
  * Order on activation: `pressstart`, `pressend`, `press`. A cancelled press
  * fires `pressstart` and `pressend` only.
  *
@@ -303,6 +311,40 @@ function isPressKey(event: KeyboardEvent, element: HTMLElement): boolean {
 }
 
 /**
+ * Where a key or a click inside the part came from: `composedPath()[0]`,
+ * which reaches into shadow roots, as `event.target` at the part doesn't.
+ */
+function originOf(event: Event): EventTarget | null {
+  return event.composedPath?.()[0] ?? event.target;
+}
+
+/**
+ * A native control inside `part`, not the part itself, that acts on Enter
+ * or Space on its own: a link, a button, an `<input>` (a checkbox, a text
+ * field), a `<select>`, a `<textarea>`, a `<summary>` or editable content.
+ */
+function isNestedControl(origin: EventTarget | null, part: Element): boolean {
+  const element = origin as HTMLElement | null;
+  if (!element || element === part || typeof element.localName !== 'string') {
+    return false;
+  }
+  if (element.isContentEditable) return true;
+  switch (element.localName) {
+    case 'button':
+    case 'input':
+    case 'select':
+    case 'textarea':
+    case 'summary':
+      return true;
+    case 'a':
+    case 'area':
+      return element.hasAttribute('href');
+    default:
+      return false;
+  }
+}
+
+/**
  * Where the browser's own activation does something UniAria can't do itself
  * (submit, reset, follow a link), keyboard events are left alone and the
  * native click that follows is ignored. Everywhere else the native activation
@@ -343,8 +385,37 @@ export function createPress(
   // prevents the context menu and the click.
   const lingering: (() => void)[] = [];
   let shouldPreventClick = false;
+  /**
+   * A control inside the part whose Enter or Space was left to it, until
+   * just after that key comes up: the click its activation causes is the
+   * control's. Firefox gives the click Enter causes on a link a `detail`
+   * of 1, so `isVirtualClick` misses it.
+   */
+  let controlKey: EventTarget | null = null;
+  let forgetControlKey: (() => void) | undefined;
 
   const element = () => partElement(ctx, options.part);
+
+  const leaveToControl = (control: EventTarget, key: string, doc: Document) => {
+    forgetControlKey?.();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.key !== key) return;
+      doc.removeEventListener('keyup', onKeyUp, true);
+      // Space clicks in the keyup's default action, after its listeners.
+      timer = setTimeout(forget);
+    };
+    const forget = () => {
+      clearTimeout(timer);
+      doc.removeEventListener('keyup', onKeyUp, true);
+      if (forgetControlKey !== forget) return;
+      controlKey = null;
+      forgetControlKey = undefined;
+    };
+    doc.addEventListener('keyup', onKeyUp, true);
+    controlKey = control;
+    forgetControlKey = forget;
+  };
 
   const removeListeners = () => {
     for (const remove of listeners.splice(0)) remove();
@@ -645,6 +716,7 @@ export function createPress(
     waiting = null;
     reset();
     stopLingering();
+    forgetControlKey?.();
     isPressed.set(false);
   });
   // Registers the part as a pressable for nesting, and sets the one
@@ -681,6 +753,14 @@ export function createPress(
     keydown(event) {
       const target = element();
       if (!target || !isOwnEvent(event, target)) return;
+      // A link, checkbox or field inside the part takes its own keys.
+      const origin = originOf(event);
+      if (isNestedControl(origin, target)) {
+        if (origin && (event.key === 'Enter' || event.key === ' ')) {
+          leaveToControl(origin, event.key, target.ownerDocument);
+        }
+        return;
+      }
       if (!isPressKey(event, target)) return;
       if (event.key === heldKey) {
         // The key a long press fired from, still down.
@@ -712,12 +792,14 @@ export function createPress(
       if (!target || !options.isDisabled() || !isOwnEvent(event, target)) {
         return;
       }
+      if (isNestedControl(originOf(event), target)) return;
       if (isPressKey(event, target)) event.preventDefault();
     },
     pointerdown(event) {
       const target = element();
       if (!target || event.button !== 0) return;
       if (!isOwnEvent(event, target)) return;
+      forgetControlKey?.();
       if (options.isDisabled() || active) return;
       if (
         !options.shouldPreventFocusOnPress?.() &&
@@ -786,6 +868,17 @@ export function createPress(
         // The release of a long press: no press, and no link followed.
         shouldPreventClick = false;
         event.preventDefault();
+        return;
+      }
+      // A control inside the part activated by its own Enter or Space, or
+      // a screen reader: the click is the control's, so the part doesn't
+      // press and the link still follows, even in a disabled part.
+      const origin = originOf(event);
+      if (
+        !active &&
+        isNestedControl(origin, target) &&
+        (origin === controlKey || isVirtualClick(event))
+      ) {
         return;
       }
       if (options.isDisabled()) {

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { commands } from 'vitest/browser';
 
 import { createInstance, defineBehavior } from '../runtime';
@@ -30,8 +30,22 @@ const log = defineBehavior({
 const stops: (() => void)[] = [];
 afterEach(() => {
   for (const stop of stops.splice(0)) stop();
+  vi.restoreAllMocks();
   document.body.replaceChildren();
 });
+
+/**
+ * Sets whether the window matches `(prefers-reduced-motion: reduce)`, which
+ * some engines in CI report on their own.
+ */
+function prefersReducedMotion(isReduced: boolean) {
+  const matchMedia = window.matchMedia.bind(window);
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+    query === '(prefers-reduced-motion: reduce)'
+      ? ({ matches: isReduced, media: query } as MediaQueryList)
+      : matchMedia(query),
+  );
+}
 
 /** A 100px log of `count` 30px rows. */
 function render(count = 10, style = '') {
@@ -236,6 +250,29 @@ describe('createStickToBottom', () => {
     await expect.poll(() => scroller.scrollTop).toBe(end());
     scroller.append(row(10));
     await expect.poll(() => scroller.scrollTop).toBe(end());
+  });
+
+  it('scrolls smoothly when asked, but at once under reduced motion', async () => {
+    const { instance, scroller, state, end } = render();
+    instance.api.release();
+    scroller.scrollTop = 0;
+    await expect.poll(() => state().isFollowing).toBe(false);
+    prefersReducedMotion(false);
+    // Recorded, not run: the animation would race the rest of the test.
+    const scrollTo = vi
+      .spyOn(scroller, 'scrollTo')
+      .mockImplementation(() => undefined);
+    instance.api.scrollToBottom({ behavior: 'smooth' });
+    expect(scrollTo).toHaveBeenCalledWith({ top: end(), behavior: 'smooth' });
+
+    scrollTo.mockClear();
+    instance.api.release();
+    vi.mocked(window.matchMedia).mockRestore();
+    prefersReducedMotion(true);
+    instance.api.scrollToBottom({ behavior: 'smooth' });
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(scroller.scrollTop).toBe(end());
+    expect(state().isFollowing).toBe(true);
   });
 
   it('lets go on an up key, but not one a field inside takes', async () => {

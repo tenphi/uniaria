@@ -113,7 +113,7 @@ export type { RepeatPress, RepeatPressOptions } from './repeat-press';
 export { createStickToBottom } from './stick-to-bottom';
 export type { StickToBottom, StickToBottomOptions } from './stick-to-bottom';
 export { createDrag } from './drag';
-export type { Drag, DragDetail, DragOptions } from './drag';
+export type { Drag, DragDetail, DragEndCause, DragOptions } from './drag';
 export { cellRangeMessage, createCellRange } from './cell-range';
 export type {
   CellRangeContext,

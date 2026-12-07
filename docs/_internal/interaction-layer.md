@@ -75,6 +75,24 @@ field in a shadow root, since the document sees all of them as the host.
 A pressable in a closed shadow root still can't tell a release on it from
 one elsewhere in that root.
 
+Decided on 2026-12-07: a native control nested in a pressable part (a link,
+a button, any `<input>`, a `<select>`, a `<textarea>`, a `<summary>`,
+editable content) keeps its own Enter and Space. When the key's target
+(`composedPath()[0]`) is such a control and not the part, the part neither
+prevents the key's default nor presses, and the click the control's
+activation causes presses nothing either, a disabled part's included: the
+part remembers the control until just after the key comes up, since
+Firefox gives the click Enter causes on a link a `detail` of 1, which
+`isVirtualClick` doesn't take for a click with no pointer behind it. A
+screen reader activating the control clicks it with no pointer behind it
+(`isVirtualClick`), which can't be told from the click a key causes in
+Chromium and WebKit, so it doesn't press the part either. React Aria's
+`shouldPreventDefaultKeyboard`
+reads the key's target too (§1.32-33), so it leaves the default alone, but
+`isValidKeyboardEvent` reads the part, so it still presses it. A pointer
+press on the control still presses the part, as in React Aria, and the part
+being the native element itself is unchanged. `createItemPress` has no keys.
+
 Press focus (`createPressFocus` in `dom/focus.ts`), which focuses a native
 checkbox or radio a pointer presses, on it or on its `label`, focuses as a
 mouse or pen press ends. A touch focuses as its compatibility `mouseup`
@@ -258,7 +276,11 @@ that a scroller inside takes (a code block that can still go up, or one
 with `overscroll-behavior`) doesn't let go; and a scroll up by the reader
 forgets the position set here last, which a scroll to the end that moved
 nothing left behind, so the scrollbar coming back to the end follows
-again. React Aria
+again. A `smooth` `scrollToBottom()` lands at once while the page's window
+matches `(prefers-reduced-motion: reduce)` (decided 2026-12-07), read at
+the call from the element's window (`dom/motion.ts`); it is the only
+smooth scroll UniAria starts besides scroll lock's iOS scroll into view
+(§8.11), which follows the same rule. React Aria
 anchors through its virtualizer's layout instead and follows the end only
 within `threshold` with no notion of letting go; its chat announces new
 messages only while focus is in the prompt, which is left to the definition.
@@ -280,7 +302,13 @@ in the release's task. Where it differs from React Aria: `offsetX` and
 value plus the offset with no rounding adding up; `pointercancel`, Escape,
 the window losing focus (dnd-kit cancels when the page is hidden), disabling
 and stopping end the drag with `isCanceled`, so the definition puts back what
-it moved; a new press of the same kind ends a drag whose release
+it moved, and `dragend`'s `cause` says which (decided 2026-12-07), so a
+value control tells them apart: Slider, Area and Splitter put the value
+back on Escape and the window losing focus, and keep what the drag reached
+on `pointercancel` (a touch that scrolls, a system gesture), disabling and
+a stop; a stop also commits what a press that never moved or a held key
+reached (settled in #266); a new press of the same kind ends a drag whose
+release
 the page missed; and the part gets `touch-action: none` inline, yielding to
 the consumer's, where React Aria leaves it to the consumer. Arrows are
 physical, as in both. `shouldStart` and `pointerTypes` came with the lasso.
@@ -626,9 +654,12 @@ from UI SDK as well: `onCommit` reports only a change, once held keys are
 let go (Slider's rule); the position is `--area-x` and `--area-y` in
 percentages, from the inline start and the top, rather than an inline
 `inset-inline-start` and `top`; and the reasons are Slider's (`press`,
-`drag`, `step`, `input`). Escape puts back the value exactly, even one
-off the step grid, and stopping the instance ends a press or held keys
-as finished, as a stop ends a drag. Cube UI Kit has no color area.
+`drag`, `step`, `input`). Escape and the window losing focus put back the
+value exactly, even one off the step grid, a press that hasn't moved yet
+included (decided 2026-12-07; the press listens for the blur itself, since
+`createDrag` reports no `dragend` before a drag starts), while
+`pointercancel` and stopping the instance end a press or held keys as
+finished, as a stop ends a drag. Cube UI Kit has no color area.
 
 Inline edit (issue #121) is UI SDK's `createInlineEdit` as an interaction:
 Enter or F2 starts with the text selected, a printable key starts over with
@@ -1027,7 +1058,8 @@ options)` places a floating part against an anchor while active and
   - Scrolling into view centres the element in the part of each scroll
     parent above the keyboard when it starts above the parent or ends
     below that part. React Aria compares the end with the parent's top
-    plus the element's own height, which reads as a slip.
+    plus the element's own height, which reads as a slip. The scroll is
+    smooth, as React Aria's, but lands at once under reduced motion.
 
 ## Open questions for the owner
 

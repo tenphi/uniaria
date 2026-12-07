@@ -342,8 +342,10 @@ twice.
 | `layoutcommit` | `onLayoutCommit` | `Layout` | Once a change is done: a drag ends, a key is released (a held key commits once), a collapse, an action. Not for the space changing.                   |
 
 Both callbacks get `(layout, details)`, with the reason `drag` (a handle
-dragged; Escape puts back the layout the drag started from, without a
-commit), `step` (an arrow, Home or End), `collapse` (Enter or a
+dragged; Escape and the window losing focus put back the layout the drag
+started from, without a commit, while the browser canceling the pointer (a
+touch that turns into a scroll, a system gesture), disabling the splitter or
+unmounting it mid-drag commits the layout the drag reached), `step` (an arrow, Home or End), `collapse` (Enter or a
 double-click that collapses or expands a panel), `reset` (a double-click
 that puts back a panel's default size), `resize` (the space changed, or
 panels came or went) or `action`. See [Why a value
@@ -464,7 +466,8 @@ ArrowRight and ArrowLeft.
 
 Keys with Alt, Control or Meta are left to the browser and the system, so
 Alt with ArrowLeft still goes back. A held key repeats, reports each move and
-commits once, when it is released or focus leaves. A panel that reaches its minimum passes the rest of a move
+commits once, when it is released, when focus leaves or when the splitter
+unmounts. A panel that reaches its minimum passes the rest of a move
 on to the next panel on that side, so one handle can push several panels.
 
 ## Accessibility

@@ -20,9 +20,11 @@
  * get, since no WAI-ARIA pattern covers two axes.
  *
  * - **Pointer.** A press on the area moves the thumb under it, and a drag
- *   follows; Escape puts the value back exactly, even off the step grid.
- *   Stopping the instance ends a press as a release would. The y axis runs
- *   bottom to top, like a chart, and x follows the reading direction.
+ *   follows; Escape and the window losing focus put the value back
+ *   exactly, even off the step grid. `pointercancel` (a touch scroll, a
+ *   system gesture) and stopping the instance end a press as a release
+ *   would. The y axis runs bottom to top, like a chart, and x follows the
+ *   reading direction.
  * - **Keyboard** on the thumb's inputs: the arrows step an axis, Shift ten
  *   steps; Page Up and Page Down step y by a tenth of its range; Home and
  *   End take x to its ends (UI SDK, as a native range does).
@@ -299,20 +301,28 @@ export function createArea(
     if (!pressed) return false;
     const start = options.value();
     change(pressed, changeOf('press', event));
-    // A release before any move never reaches the drag's end.
+    // A release or the window losing focus before any move never reaches
+    // the drag's end.
     const doc = (event.target as Node).ownerDocument ?? document;
+    const view = doc.defaultView;
     const onRelease = (release: PointerEvent) => {
       if (release.pointerId !== event.pointerId || drag.isDragging()) return;
       ctx.batch(() => finish(false, release));
     };
+    const onBlur = (blur: Event) => {
+      if (blur.target !== view || drag.isDragging()) return;
+      ctx.batch(() => finish(true, event));
+    };
     doc.addEventListener('pointerup', onRelease);
     doc.addEventListener('pointercancel', onRelease);
+    view?.addEventListener('blur', onBlur);
     gesture = {
       start,
       reason: 'press',
       stop() {
         doc.removeEventListener('pointerup', onRelease);
         doc.removeEventListener('pointercancel', onRelease);
+        view?.removeEventListener('blur', onBlur);
       },
     };
     isDragging.set(true);
@@ -334,7 +344,9 @@ export function createArea(
         current.reason = 'drag';
       }
     },
-    onDragEnd: (detail) => finish(false, detail.event),
+    // The window losing focus puts the value back, as Escape does; the
+    // browser's `pointercancel` and a stop keep what the drag reached.
+    onDragEnd: (detail) => finish(detail.cause === 'blur', detail.event),
   });
 
   ctx.watch(isDisabled, (disabled) => {

@@ -221,7 +221,12 @@ took: controlled, once you pass back the value it asked for. A change you
 cancel, or answer with another value, commits nothing.
 
 Escape during a drag puts the value back where the drag started, and reports
-it with the reason `drag`.
+it with the reason `drag`, without a commit. So does the window losing focus
+mid-drag (another window, a system dialog). A drag the browser cancels (a
+touch that turns into a scroll, a system gesture) or the slider unmounting
+mid-drag commits the value the drag reached, since its changes already
+reported it. Unmounting also commits a track press not yet released and
+what a held key moved.
 
 ### Vertical
 
@@ -302,7 +307,7 @@ each input.
 | `valuecommit` | `onValueCommit` | `number \| readonly [number, number]` | The change is done: a drag or a track press ends, a key is released, a screen reader adjusts it, an agent sets it. Not for a reset.                   |
 
 Both callbacks get `(value, details)`. The reason is `drag` (a thumb
-dragged, or Escape putting it back), `press` (a track press, and the drag
+dragged, or Escape or the window losing focus putting it back), `press` (a track press, and the drag
 that follows), `step` (a key), `input` (a phone's screen reader), `reset`
 (only on `valueChange`), or `action` when an [agent](../guide/agents.md)
 sets it. `valueCommit`'s is the reason of the change that ended. See [Why a value
@@ -396,7 +401,7 @@ Keys act on the focused thumb.
 
 A key UniAria handles is prevented, so the native range doesn't step as
 well. A held key repeats and commits once, when it is released, when focus
-leaves or when a press of the pointer takes over. Read-only, the keys are
+leaves, when a press of the pointer takes over or when the slider unmounts. Read-only, the keys are
 prevented and nothing moves.
 
 ## Accessibility

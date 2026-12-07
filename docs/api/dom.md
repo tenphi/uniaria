@@ -227,7 +227,13 @@ handlers for the part, and the id of the long press description for its
 - **Keys.** Enter and Space press a button-like part, links take only Enter,
   and text fields neither. Where the browser's own activation does something
   UniAria can't (submitting a form, following a link), the keyboard events
-  are left alone.
+  are left alone. A native control inside the part (a link, a button, an
+  `<input>`, a `<select>`, a `<textarea>`, a `<summary>`, editable content)
+  keeps its own Enter and Space: the part neither prevents them nor presses,
+  and the click the control's activation causes presses nothing either. A
+  click with no pointer behind it whose target is such a control (a screen
+  reader, `element.click()`, a `<label>`'s) belongs to the control too. A
+  pointer press on it still presses the part.
 - **Pointers.** A pointer press focuses the part unless
   `shouldPreventFocusOnPress()`, activates on the click that follows the
   release, and turns off text selection during a touch press. A click that a
@@ -470,14 +476,14 @@ dragged to a new place. After React Aria's `useMove`.
 | `shouldStart?(event)`     | Whether a press may start a drag. A press it refuses is left alone: its default, and focus.                                        |
 | `onDragStart?(detail)`    | The drag starts. Returning `false` lets the press go, for a drag that can't start.                                                 |
 | `onDrag?(detail)`         | The part moved.                                                                                                                    |
-| `onDragEnd?(detail)`      | The drag ended; `detail.isCanceled` when it didn't finish, so you put back the value.                                              |
+| `onDragEnd?(detail)`      | The drag ended; `detail.isCanceled` when it didn't finish, and `detail.cause` says what ended it.                                  |
 
 Each `detail` has the `type` (`dragstart`, `drag` or `dragend`), the
 `pointerType` (`mouse`, `touch`, `pen` or `keyboard`), the `target` part,
 `deltaX` and `deltaY` since the last report, `offsetX` and `offsetY` since
 the press, the pointer's `x` and `y` in client coordinates (the part's
-center for a key), `isCanceled`, the modifier keys, and the `event`
-behind it, to pass to `changeOf()`. It returns
+center for a key), `isCanceled`, on `dragend` the `cause`, the modifier
+keys, and the `event` behind it, to pass to `changeOf()`. It returns
 `isDragging()`, `handlers` to merge into the part's props
 (`mergeHandlers()`), and `cancel()`.
 
@@ -502,6 +508,23 @@ behind it, to pass to `changeOf()`. It returns
   the window losing focus, `cancel()`, disabling the part and stopping the
   instance end a drag with `isCanceled`. A mouse moving with no button down
   ends it as finished.
+- **Why it ended.** `cause` on `dragend` names it, so you can treat cancels
+  apart, as Slider and Splitter do: Escape and the window losing focus put
+  the value back, while the browser's `pointercancel` (a touch that turns
+  into a scroll, a system gesture), a new press and a stop keep what the
+  drag reached.
+
+  | `cause`         | What ended the drag                                                                                       |
+  | --------------- | --------------------------------------------------------------------------------------------------------- |
+  | `release`       | It finished: the pointer lifted, a mouse moved with no button down, or an arrow key's step. Not canceled. |
+  | `pointercancel` | The browser canceled the pointer.                                                                         |
+  | `press`         | A new press of the same kind: the page missed the release.                                                |
+  | `escape`        | Escape, with `shouldCancelOnEscape`.                                                                      |
+  | `blur`          | The window lost focus.                                                                                    |
+  | `cancel`        | `cancel()`.                                                                                               |
+  | `disabled`      | `isDisabled()` turned true.                                                                               |
+  | `stop`          | The instance stopped.                                                                                     |
+
 - **Touch.** The part gets `touch-action: none` inline, unless it has an
   inline value of its own, so a touch drags instead of scrolling the page.
 
@@ -1468,9 +1491,12 @@ It returns:
   `--area-y` from the top, as percentages: position the thumb with
   `inset-inline-start: var(--area-x); top: var(--area-y)`.
 - **Pointer.** A press on the area moves the thumb under it (the reason is
-  `press`) and focuses an input; a drag follows (`drag`); Escape puts the
-  value back exactly as it was, even one off the step grid. Stopping the
-  instance mid-press ends it as a release would. The area gets
+  `press`) and focuses an input; a drag follows (`drag`); Escape and the
+  window losing focus put the value back exactly as it was, even one off
+  the step grid, without a commit. The browser canceling the pointer (a
+  touch that turns into a scroll, a system gesture) and stopping the
+  instance mid-press end it as a release would, committing what it
+  reached. The area gets
   `touch-action: none`, so a finger drags rather than scrolls.
 - **Keyboard.** The arrows step an axis, Shift ten steps; Page Up and Page
   Down step y by a tenth of its range; Home and End take x to its ends.
@@ -2382,7 +2408,9 @@ popover opened from inside a modal needs. Shadow roots aren't supported yet.
 It sets `overflow: hidden` on `<html>`, and keeps the page from shifting when
 a classic scrollbar disappears. On iOS, which scrolls the page anyway, it also
 prevents touches that would scroll the page, contains overscroll, and stops
-`focus()` from scrolling the page. Locks are counted per window: the page
+`focus()` from scrolling the page: the element is scrolled smoothly into view
+within its own scrollers instead, at once when the reader prefers reduced
+motion. Locks are counted per window: the page
 unlocks when the last one is released, in any order, and the inline styles
 that were there come back exactly.
 
@@ -2500,7 +2528,9 @@ It returns three readers, `isFollowing()`, `isAtBottom()` and
 `hasUnseen()` (content arrived below while not following; it clears at the
 bottom), and three actions: `scrollToBottom({ behavior? })` follows again,
 `release()` lets go as if the reader scrolled up, and
-`keepDistanceFromEnd()` is described below.
+`keepDistanceFromEnd()` is described below. A `smooth` scroll to the bottom
+lands at once when the reader prefers reduced motion (the page's window
+matches `(prefers-reduced-motion: reduce)` at the call).
 
 - **Following.** While it follows, any growth scrolls to the end: new rows,
   a row that grows as a reply streams in, the scroller getting smaller.

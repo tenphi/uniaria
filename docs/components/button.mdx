@@ -416,6 +416,13 @@ is in the button already.
 Holding a key down never presses again, and a keyup that lands elsewhere
 because focus moved ends the press without activating.
 
+A native control inside a root of another element (`elementType="div"`): a
+link, a button, a checkbox, a text field, a `<select>`, a `<summary>` or
+editable content, keeps its own Enter and Space. The button doesn't press
+and doesn't prevent them, so the link follows, the checkbox toggles and the
+field types a space; a screen reader activating the control doesn't press
+the button either. A pointer press on the control still presses it.
+
 In a frame, Tab moves from the button to each control in its extras, in DOM
 order: each is a tab stop of its own. To take one out of the Tab order, set
 `shouldExcludeFromTabOrder` on it, and give keyboard users another way to do

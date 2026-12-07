@@ -239,6 +239,42 @@ describe('createArea with a pointer', () => {
     expect(value()).toEqual({ x: 0.4273, y: 0.6181 });
   });
 
+  it('puts the value back when the window loses focus, without a commit', () => {
+    const { root, at, value, changes, commits } = mount();
+    pointer('pointerdown', at(0.1, 0.1), root);
+    pointer('pointermove', at(0.2, 0.2));
+    expect(value()).toEqual({ x: 0.2, y: 0.8 });
+    window.dispatchEvent(new FocusEvent('blur'));
+    expect(value()).toEqual({ x: 0.5, y: 0.5 });
+    expect(changes.at(-1)!.change).toMatchObject({
+      reason: 'drag',
+      source: 'mouse',
+    });
+    pointer('pointerup', at(0.2, 0.2));
+    expect(commits).toEqual([]);
+  });
+
+  it('puts back a press that never moved when the window loses focus', () => {
+    const { root, at, value, commits } = mount();
+    pointer('pointerdown', at(0.1, 0.1), root);
+    expect(value()).toEqual({ x: 0.1, y: 0.9 });
+    window.dispatchEvent(new FocusEvent('blur'));
+    expect(value()).toEqual({ x: 0.5, y: 0.5 });
+    pointer('pointerup', at(0.1, 0.1));
+    expect(commits).toEqual([]);
+  });
+
+  it('commits what a drag reached when the browser cancels the pointer', () => {
+    const { root, at, value, commits } = mount();
+    pointer('pointerdown', at(0.1, 0.1), root);
+    pointer('pointermove', at(0.2, 0.2));
+    pointer('pointercancel', at(0.2, 0.2));
+    expect(value()).toEqual({ x: 0.2, y: 0.8 });
+    expect(commits).toEqual([
+      { value: { x: 0.2, y: 0.8 }, change: expect.anything() },
+    ]);
+  });
+
   it('ends a press as the instance stops, so no release after commits', () => {
     const { root, at, instance, commits } = mount();
     pointer('pointerdown', at(0.1, 0.1), root);

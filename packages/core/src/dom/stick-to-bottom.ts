@@ -39,11 +39,15 @@
  *   `keepDistanceFromEnd()` covers content whose rows it can't track.
  * - **Unseen.** `hasUnseen()` says content arrived below while not
  *   following; it clears at the bottom, for a "Jump to latest" button.
+ * - **Reduced motion.** `scrollToBottom({ behavior: 'smooth' })` lands at
+ *   once while the page's window matches `(prefers-reduced-motion:
+ *   reduce)`, read at the call (`./motion.ts`).
  *
  * Rows are the scroller's children, or a single wrapper's (a scroll area's
  * content), found again whenever children come and go.
  */
 
+import { scrollBehavior } from './motion';
 import type { InteractionContext } from './types';
 import { partEffect } from './types';
 
@@ -63,7 +67,10 @@ export interface StickToBottom {
   isAtBottom(): boolean;
   /** Content arrived below while not following. Clears at the bottom. */
   hasUnseen(): boolean;
-  /** Scrolls to the end and follows again. */
+  /**
+   * Scrolls to the end and follows again. A `smooth` behavior scrolls at
+   * once while the reader prefers reduced motion.
+   */
   scrollToBottom(options?: { readonly behavior?: ScrollBehavior }): void;
   /** Stops following, as if the reader scrolled up. */
   release(): void;
@@ -193,8 +200,10 @@ export function createStickToBottom(
   const toEnd = (el: HTMLElement, behavior?: ScrollBehavior) => {
     const top = el.scrollHeight - el.clientHeight;
     ours = Math.max(0, Math.round(top));
-    if (behavior === 'smooth') el.scrollTo({ top, behavior });
-    else el.scrollTop = top;
+    // Under reduced motion a smooth scroll lands at once, even one asked for.
+    if (scrollBehavior(el, behavior) === 'smooth') {
+      el.scrollTo({ top, behavior: 'smooth' });
+    } else el.scrollTop = top;
   };
 
   const resized = () => {

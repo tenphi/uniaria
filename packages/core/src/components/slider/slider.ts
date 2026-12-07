@@ -26,7 +26,10 @@
  * React Aria's `useSlider` and `useSliderThumb` are the reference, with UI
  * SDK's additions: `valueCommit`, read-only, the gap between thumbs, Escape
  * during a drag and a press on stacked thumbs. `createDrag` captures the
- * pointer on the track, so a drag goes on outside it.
+ * pointer on the track, so a drag goes on outside it. Escape and the window
+ * losing focus put the values back where the press found them; the
+ * browser's `pointercancel` and a stop commit what a press, a drag or a
+ * held key reached.
  */
 
 import { NumberFormatter } from '@internationalized/number';
@@ -461,15 +464,23 @@ export const slider = defineBehavior({
         }
       }
       // A release before any move never reaches the drag's end: it is
-      // heard here, after the drag's own listeners when it did start.
+      // heard here, after the drag's own listeners when it did start. So is
+      // the window losing focus, which puts the values back, as Escape does.
       const doc = (event.target as Node).ownerDocument ?? document;
+      const view = doc.defaultView;
       const onRelease = (release: PointerEvent) => {
         if (release.pointerId !== event.pointerId || drag.isDragging()) return;
         const current = gesture;
         if (current) ctx.batch(() => finish(current, false, release));
       };
+      const onBlur = (blur: Event) => {
+        if (blur.target !== view || drag.isDragging()) return;
+        const current = gesture;
+        if (current) ctx.batch(() => finish(current, true, event));
+      };
       doc.addEventListener('pointerup', onRelease);
       doc.addEventListener('pointercancel', onRelease);
+      view?.addEventListener('blur', onBlur);
       gesture = {
         index,
         stack,
@@ -480,6 +491,7 @@ export const slider = defineBehavior({
         stop() {
           doc.removeEventListener('pointerup', onRelease);
           doc.removeEventListener('pointercancel', onRelease);
+          view?.removeEventListener('blur', onBlur);
         },
       };
       isDragging.set(true);
@@ -520,9 +532,10 @@ export const slider = defineBehavior({
       onDragEnd: (detail) => {
         const current = gesture;
         if (!current) return;
-        // Only a browser's cancel or a stop gets here canceled: Escape is
-        // the slider's own, and puts the values back before.
-        finish(current, false, detail.event);
+        // The window losing focus puts the values back, as Escape does
+        // (Escape is the slider's own, and puts them back before). The
+        // browser's `pointercancel` and a stop keep what the drag reached.
+        finish(current, detail.cause === 'blur', detail.event);
       },
     });
 
@@ -531,6 +544,14 @@ export const slider = defineBehavior({
     ctx.watch(isLocked, (locked) => {
       if (!locked) return;
       if (gesture) finish(gesture, false);
+      endKeys();
+    });
+    // Stopping ends a press or held keys as finished, as `createArea` does:
+    // a press that never moved would otherwise keep its document listeners
+    // and commit on a release after the stop. A drag that started ends
+    // through `createDrag`'s own stop, with its last event.
+    ctx.effect(() => () => {
+      if (gesture && !drag.isDragging()) finish(gesture, false);
       endKeys();
     });
 
