@@ -27,6 +27,8 @@ export interface SelectProps extends VirtualizationProps {
   shouldFocusWrap: boolean;
   positionArea: string;
   positionTryFallbacks: string;
+  /** Popover's, passed on (Popover spec, Resolved questions 13). */
+  shouldBlockOutsidePress: boolean | ((target: Element) => boolean);
   triggerId: string | undefined;
   listId: string | undefined;
   labelElementType: string;
