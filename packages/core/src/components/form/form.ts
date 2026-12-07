@@ -810,8 +810,14 @@ export const form = defineBehavior({
     };
 
     // A `defaultValues` set after setup: names no one changed follow it.
+    // Compared with the prop last followed, not with `source`, which
+    // `setDefaultValues()` and `reset({ values })` replace: a restart (a
+    // moved element, Vue's `<KeepAlive>`) keeps the defaults they set.
+    let followed = source;
     const followDefaults = () => {
       const next = props.defaultValues() ?? EMPTY;
+      if (next === followed) return;
+      followed = next;
       if (next !== source) replaceDefaults(next, 'untouched', false);
     };
     ctx.effect(followDefaults);
@@ -837,8 +843,10 @@ export const form = defineBehavior({
         }
         record.registrations.push(registration);
         if (options.hasDefault) {
-          if (!fieldDefaults.has(key)) {
+          // An explicit default replaces one read from markup.
+          if (!fieldDefaults.has(key) || markupDefaults.has(key)) {
             if (!hasPath(source, path)) {
+              markupDefaults.delete(key);
               fieldDefaults.set(key, options.defaultValue);
               defaults.set(
                 writePath(defaults.get(), path, options.defaultValue),
@@ -888,6 +896,24 @@ export const form = defineBehavior({
           bump();
         });
       };
+    };
+
+    // A default a registered field read from its controls' markup later
+    // (a group's checked radios, which link after it registers): the
+    // name's default where the consumer's and every explicit field
+    // default have none, as an explicit one is (spec, Defaults).
+    const markupDefaults = new Set<string>();
+    const adoptDefault = (path: Path, value: unknown) => {
+      const key = keyOf(path);
+      if (hasPath(source, path)) return;
+      if (fieldDefaults.has(key) && !markupDefaults.has(key)) return;
+      ctx.batch(() => {
+        markupDefaults.add(key);
+        fieldDefaults.set(key, value);
+        defaults.set(writePath(defaults.get(), path, value));
+        if (!changed.has(key)) values.set(writePath(values.get(), path, value));
+        bump();
+      });
     };
 
     // A press on a submit button (spec, Live announcements): the blur it
@@ -1473,6 +1499,7 @@ export const form = defineBehavior({
           report: 'user',
         }),
       register,
+      adoptDefault,
       blurred,
       view,
       isSubmitPressed: () => isSubmitPressed,

@@ -12,7 +12,7 @@ import { changeOf, partEffect, partElement } from '../../dom';
 import type { DomPartProps } from '../../dom';
 import type { ChangeDetails, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
-import { formFieldProps, readFormProps } from '../field/binding';
+import { formFieldProps, heldReader, readFormProps } from '../field/binding';
 import {
   labelControl,
   labellingProps,
@@ -107,6 +107,17 @@ export const textField = defineBehavior({
       kind: 'text',
       defaultTrigger: 'blur',
       isFocusWithin: () => text.state().isFocused,
+      // Text typed before the element upgraded, restored by the browser,
+      // or typed before the field found its form.
+      readControl: heldReader(
+        ctx,
+        'input',
+        (element) => {
+          const input = element as HTMLInputElement | HTMLTextAreaElement;
+          return { value: input.value, ownDefault: input.defaultValue };
+        },
+        () => props.value.getDefault() ?? '',
+      ),
     });
 
     // Form reset goes back to the default, as a native field does: an

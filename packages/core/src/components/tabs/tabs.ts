@@ -292,8 +292,17 @@ export const tabs = defineBehavior({
             if (focusEvent.target === tabElement(key)) focusedKey.set(key);
           },
           focusout(focusEvent) {
-            if (focusEvent.target !== tabElement(key)) return;
+            const element = tabElement(key);
+            if (focusEvent.target !== element) return;
             if (focusedKey.get() === key) focusedKey.set(null);
+            // Chromium reports a focused tab's removal as focus leaving for
+            // nowhere while the tab is still connected, so the watchers
+            // below find no focused tab: once the removal is done, focus
+            // moves to the tab now shown (Focus).
+            if (focusEvent.relatedTarget !== null || !element) return;
+            element.ownerDocument.defaultView?.setTimeout(() => {
+              if (!element.isConnected) ctx.afterFlush(() => focusShown(null));
+            });
           },
           keydown: (keyEvent) => onTabKeyDown(key, keyEvent),
           pointerenter(pointerEvent) {

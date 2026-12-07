@@ -164,14 +164,17 @@ export const radioGroup = defineBehavior({
       },
       submitControls: groupRadios,
       isControlSubmitted: false,
+      // The radio checked in markup gives the form its default.
+      markupDefault: () => adopted.get() ?? undefined,
     });
 
     const adopt = (item: string) => {
+      if (!isPristine || adopted.get() !== null) return;
+      // In a form, the form decides whether it makes the default: its own
+      // defaults come first (Field's `markupDefault`).
       if (
-        !isPristine ||
-        props.value.isControlled() ||
-        props.value.get() !== null ||
-        adopted.get() !== null
+        !labelling.api.isBound() &&
+        (props.value.isControlled() || props.value.get() !== null)
       ) {
         return;
       }
@@ -289,6 +292,8 @@ export const radioGroup = defineBehavior({
       setValue,
       adopt,
       register,
+      /** Writes every radio's state again, as the browser may have changed it. */
+      writeAgain,
       isTabStop,
       /** The group's error, while shown, for each radio's description. */
       errorId: (): string | undefined =>

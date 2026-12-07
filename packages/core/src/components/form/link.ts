@@ -132,6 +132,11 @@ export interface FormLinkApi {
   write(path: Path, value: unknown): void;
   /** Registers a field; returns the function that releases it. */
   register(field: FieldRegistration): () => void;
+  /**
+   * A default the field registered under `path` read from its controls'
+   * markup after registering: the name's default unless another gives one.
+   */
+  adoptDefault(path: Path, value: unknown): void;
   /** Focus left the field registered under `key`. */
   blurred(key: string): void;
   /** What the field under `key` follows, stable until it changes. */
