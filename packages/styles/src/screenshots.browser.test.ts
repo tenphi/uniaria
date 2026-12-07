@@ -21,7 +21,10 @@ import '@uniaria/elements/popover';
 import '@uniaria/elements/radio';
 import '@uniaria/elements/radio-group';
 import '@uniaria/elements/select';
+import '@uniaria/elements/slider';
+import '@uniaria/elements/splitter';
 import '@uniaria/elements/switch';
+import '@uniaria/elements/tabs';
 import '@uniaria/elements/text-field';
 import '@uniaria/elements/toggle-button';
 import '@uniaria/elements/tooltip';
@@ -452,6 +455,74 @@ const itemListbox = (props: PickerProps = {}) => `
     </div>
   </uni-listbox>`;
 
+interface SliderProps {
+  readonly value: string;
+  readonly isRange?: boolean;
+  readonly isVertical?: boolean;
+  readonly isDisabled?: boolean;
+  readonly isInvalid?: boolean;
+  readonly isReadOnly?: boolean;
+}
+
+// A horizontal track stretches to its root, so the root takes a width.
+const slider = (label: string, props: SliderProps) => `
+  <uni-slider default-value="${props.value}"${
+    props.isRange ? ' max-value="1000" step="10"' : ''
+  }${props.isVertical ? ' orientation="vertical"' : ''}${flags({
+    disabled: props.isDisabled,
+    invalid: props.isInvalid,
+    readonly: props.isReadOnly,
+  })}>
+    <div data-uni="slider"${props.isVertical ? '' : ' style="inline-size: 240px"'}>
+      <span data-element="Label">${label}</span>
+      <output data-element="Output"></output>
+      <div data-element="Track">
+        <div data-element="Fill"></div>
+        <div data-element="Thumb"><input data-element="Input" type="range" /></div>${
+          props.isRange
+            ? `
+        <div data-element="EndThumb"><input data-element="EndInput" type="range" /></div>`
+            : ''
+        }
+      </div>
+      <p data-element="Description">${props.isRange ? 'Per night.' : 'Of the speakers.'}</p>
+      <p data-element="Error">Turn it down a little.</p>
+    </div>
+  </uni-slider>`;
+
+// Panels from markup, padded as a consumer's content would be: the first
+// at 40 percent, the second taking the rest.
+const splitter = (props: { isVertical?: boolean; isDisabled?: boolean }) => `
+  <uni-splitter${props.isVertical ? ' orientation="vertical"' : ''}${flags({
+    disabled: props.isDisabled,
+  })}>
+    <div data-uni="splitter" style="inline-size: 300px; block-size: 140px">
+      <div data-element="Panel" data-key="files" data-default-size="40" style="padding: 8px">Files</div>
+      <div data-element="Handle" data-key="files" aria-label="Files"></div>
+      <div data-element="Panel" data-key="code" style="padding: 8px">Code</div>
+    </div>
+  </uni-splitter>`;
+
+const tabs = (props: { isVertical?: boolean; isDisabled?: boolean }) => `
+  <uni-tabs default-value="pnpm" disabled-keys='["bun"]'${
+    props.isVertical ? ' orientation="vertical"' : ''
+  }${flags({ disabled: props.isDisabled })}>
+    <div data-uni="tabs">${
+      props.isVertical
+        ? '\n      <span data-element="Label">Install with</span>'
+        : ''
+    }
+      <div data-element="List"${props.isVertical ? '' : ' aria-label="Install with"'}>
+        <button data-element="Tab" data-key="npm">npm</button>
+        <button data-element="Tab" data-key="pnpm">pnpm</button>
+        <button data-element="Tab" data-key="bun">bun</button>
+      </div>
+      <div data-element="Panel" data-key="npm">npm install</div>
+      <div data-element="Panel" data-key="pnpm">pnpm add</div>
+      <div data-element="Panel" data-key="bun">bun add</div>
+    </div>
+  </uni-tabs>`;
+
 const GALLERIES: readonly Gallery[] = [
   {
     name: 'button',
@@ -657,6 +728,39 @@ const GALLERIES: readonly Gallery[] = [
         </div>
       </uni-tooltip>`,
     layout: 'centered',
+  },
+  {
+    name: 'slider',
+    html: [
+      slider('Volume', { value: '40' }),
+      slider('Price', { value: '[200, 800]', isRange: true }),
+      slider('Volume', { value: '90', isInvalid: true }),
+      slider('Volume', { value: '40', isReadOnly: true }),
+      slider('Volume', { value: '40', isDisabled: true }),
+      slider('Volume', { value: '40', isVertical: true }),
+    ].join(''),
+    columns: 2,
+    isFocused: true,
+  },
+  {
+    name: 'splitter',
+    html: [
+      splitter({}),
+      splitter({ isVertical: true }),
+      splitter({ isDisabled: true }),
+    ].join(''),
+    columns: 2,
+    isFocused: true,
+  },
+  {
+    name: 'tabs',
+    html: [
+      tabs({}),
+      tabs({ isVertical: true }),
+      tabs({ isDisabled: true }),
+    ].join(''),
+    columns: 2,
+    isFocused: true,
   },
   {
     name: 'item-button',
