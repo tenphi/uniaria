@@ -30,7 +30,7 @@
  *   instead of falling to the page (`createFocusRecovery`). When the item
  *   focused last leaves while focus is elsewhere, the tab stop moves to its
  *   neighbour the same way, as React Aria's lists do, rather than back to
- *   the first item.
+ *   the first item. `fallback()` replaces the rule for both.
  * - An item `focus()` or a move names that isn't rendered yet (next month's
  *   day, a virtualized row) is remembered: it takes the tab stop once it is
  *   an item, and focus once its element attaches, unless focus went
@@ -194,7 +194,9 @@ export interface RovingFocusOptions {
    * Where focus goes when the focused item leaves, instead of the next item
    * or the previous one; `null` lets it fall to the page, and `undefined`
    * keeps the rule (a tree focuses the branch that closed around the item,
-   * else the rule).
+   * else the rule). When the item focused last leaves while focus is
+   * elsewhere, the item whose element it names takes the tab stop, and
+   * `null` leaves the tab stop to `initialKey()` or the first item.
    */
   fallback?(lost: LostFocus): HTMLElement | null | undefined;
 }
@@ -288,14 +290,6 @@ export function createRovingFocus(
     },
   );
 
-  const recovery = createFocusRecovery(ctx, {
-    collection: options.collection,
-    element: (key) => options.element(key),
-    isItemFocusable: canFocus,
-    container: rootElement,
-    ...(options.fallback ? { fallback: options.fallback } : {}),
-  });
-
   /** The nearest key around `index` in `keys` that `isOk`, after it first. */
   const nearest = (
     keys: readonly string[],
@@ -314,16 +308,49 @@ export function createRovingFocus(
   // The item focused last left, or can't take focus anymore, while focus is
   // elsewhere: the tab stop moves to its neighbour in the old order,
   // preferring an enabled one. Recovery moves focus itself off a focused one.
+  // Watched before recovery's own watch, which forgets the item it holds.
   ctx.watch(options.collection, (list, previous) => {
     const remembered = last.get();
     if (remembered === null || focused.get() === remembered) return;
     if (canFocus(remembered)) return;
     const option = previous.get(remembered);
     if (!option) return;
+    // `fallback` picks it as it picks where focus goes: a tree's branch
+    // that closed around the item. Recovery asks it for an item that held
+    // focus, unless focus has gone elsewhere since.
+    const element = options.element(remembered);
+    const { page, tree } = focusPlaceOf(rootElement() ?? element);
+    const isElsewhere =
+      !!page &&
+      page.isConnected &&
+      page !== page.ownerDocument.body &&
+      !(element && tree && element.contains(tree));
+    const chosen =
+      recovery.heldKey() === remembered && !isElsewhere
+        ? undefined
+        : options.fallback?.({ key: remembered, index: option.index, element });
+    if (chosen === null) {
+      last.set(null);
+      return;
+    }
+    const replacement =
+      chosen && list.keys.find((key) => options.element(key) === chosen);
+    if (replacement && canFocus(replacement)) {
+      last.set(replacement);
+      return;
+    }
     last.set(
       nearest(previous.keys, option.index, (key) => list.isEnabled(key)) ??
         nearest(previous.keys, option.index, canFocus),
     );
+  });
+
+  const recovery = createFocusRecovery(ctx, {
+    collection: options.collection,
+    element: (key) => options.element(key),
+    isItemFocusable: canFocus,
+    container: rootElement,
+    ...(options.fallback ? { fallback: options.fallback } : {}),
   });
 
   /** Focuses an element, and says whether it took focus. */
