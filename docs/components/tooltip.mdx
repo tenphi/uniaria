@@ -417,7 +417,8 @@ What it measures and shows depends on what it describes:
 
 ### Option tooltips
 
-[Listbox](./listbox.mdx#option-tooltips), [Select](./select.mdx) and
+[Listbox](./listbox.mdx#option-tooltips), [Select](./select.mdx),
+[Autocomplete](./autocomplete.mdx#option-tooltips) and
 [Combobox](./combobox.mdx#option-tooltips) take one tooltip for all their
 options, through their `optionTooltip` link: in React and Vue the tooltip's
 `instance`, on the element an `option-tooltip` attribute naming the
@@ -425,8 +426,8 @@ options, through their `optionTooltip` link: in React and Vue the tooltip's
 inside a `<uni-tooltip>` doesn't take that tooltip for its options.
 
 The list drives the tooltip. The option under the pointer counts as a hovered
-trigger, and the option with visible focus, or Combobox's visible highlight,
-as a focused one. The tooltip is placed against that option and shows its
+trigger, and the option with visible focus, or the visible highlight of
+Autocomplete and Combobox, as a focused one. The tooltip is placed against that option and shows its
 text.
 
 - **Moving on.** While it is open, moving to another option moves it there at

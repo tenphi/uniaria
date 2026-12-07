@@ -58,7 +58,8 @@ A field checks `isRequired`, the native constraints you write on its input
 (`type="email"`, `pattern`, `minlength`, …) and its own `validate`. A text
 field checks when focus leaves it, a checkbox or a selection when it
 changes, and every field on submit, except a disabled or read-only one. The
-field shows the first error in its `errorText` part. See [Form](../components/form.mdx#checks).
+field shows the first error in its `errorText` part. See
+[Form](../components/form.mdx#checks).
 
 ### Without a Form
 
