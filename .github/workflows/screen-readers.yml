@@ -63,10 +63,13 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v6.1.0
 
+      # 24, not CI's 22: @guidepup/setup's error handler calls
+      # `Error.isError`, which Node 22 lacks, so on 22 a failed setup
+      # crashes before it logs its cause (#258).
       - name: Setup Node.js
         uses: actions/setup-node@v7.0.0
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
 
       - name: Install dependencies
@@ -76,14 +79,25 @@ jobs:
         run: pnpm exec playwright install chromium
 
       # Lets Guidepup drive the screen reader: permissions and settings on
-      # macOS, NVDA's configuration on Windows.
+      # macOS, NVDA's configuration on Windows. Turning on macOS's "Do not
+      # disturb" fails on some nights and not on others, on the same runner
+      # image (#258), so the setup gets three attempts.
       - name: Prepare the screen reader
-        run: pnpm dlx @guidepup/setup@0.29.1 setup --ci
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            pnpm dlx @guidepup/setup@0.29.3 setup --ci && exit 0
+            if [ "$attempt" -lt 3 ]; then
+              echo "::warning::The screen reader setup failed (attempt $attempt of 3). Trying again in 30 seconds."
+              sleep 30
+            fi
+          done
+          exit 1
 
       # The screen reader assets the installed @guidepup/guidepup needs.
       - name: Install the screen reader
         working-directory: packages/testing
-        run: pnpm dlx @guidepup/setup@0.29.1 install ${{ matrix.screen-reader }}
+        run: pnpm dlx @guidepup/setup@0.29.3 install ${{ matrix.screen-reader }}
 
       - name: Test
         run: pnpm test:screen-readers
