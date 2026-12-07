@@ -37,6 +37,7 @@ const entries = {
   '@uniaria/core/toolbar': () => import('./components/toolbar/index'),
   '@uniaria/core/menu-list': () => import('./components/menu-list/index'),
   '@uniaria/core/menu': () => import('./components/menu/index'),
+  '@uniaria/core/tag-group': () => import('./components/tag-group/index'),
   '@uniaria/core/virtual': () => import('./virtual/index'),
   '@uniaria/core/agent': () => import('./agent/index'),
   '@uniaria/core/history': () => import('./history/index'),
