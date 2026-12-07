@@ -29,6 +29,8 @@ export default {
     '$slider-start',
     '$slider-end',
     '$slider-position',
+    // A disclosure panel's height, which UniAria measures and writes on it.
+    '$panel-height',
   ],
   units: Object.keys(UNITS),
   states: Object.keys(STATES),

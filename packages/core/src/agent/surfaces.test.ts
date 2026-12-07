@@ -4,6 +4,8 @@ import { checkbox } from '../components/checkbox/checkbox';
 import { checkboxGroup } from '../components/checkbox-group/checkbox-group';
 import { combobox } from '../components/combobox/combobox';
 import { dialog } from '../components/dialog/dialog';
+import { disclosure } from '../components/disclosure/disclosure';
+import { disclosureGroup } from '../components/disclosure-group/disclosure-group';
 import { field } from '../components/field/field';
 import { form } from '../components/form/form';
 import { listbox } from '../components/listbox/listbox';
@@ -103,6 +105,7 @@ describe('each surface declares the protocol the spec lists', () => {
     ],
     // `press` and its buttons come from the page, as a dialog's do.
     [toolbar, 'toolbar', [], []],
+    [disclosure, 'collapsible', ['open'], ['setOpen']],
     // `value` only while a group is selectable.
     [menuList, 'menu', [], ['activate']],
     [menu, 'menu', ['open'], ['setOpen', 'activate']],
@@ -117,11 +120,12 @@ describe('each surface declares the protocol the spec lists', () => {
     expect(Object.keys(agent.actions ?? {})).toEqual(actions);
   });
 
-  it('lists a radio as its group item, a field only with errors, never a form', () => {
+  it('lists a radio as its group item, a field only with errors, never a form or a disclosure group', () => {
     const isShown = (definition: AnyDefinition, state: object) =>
       surface(definition).agent.isShown?.(state);
     expect(isShown(radio, {})).toBe(false);
     expect(isShown(form, {})).toBe(false);
+    expect(isShown(disclosureGroup, {})).toBe(false);
     expect(isShown(field, { isErrorShown: true })).toBe(true);
     expect(isShown(field, { isErrorShown: false })).toBe(false);
   });

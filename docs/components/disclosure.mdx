@@ -1,0 +1,502 @@
+---
+title: Disclosure
+description: A section whose content shows and hides under a button, and an accordion of sections that open one at a time or together.
+---
+
+import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
+
+import css from './demos/disclosure.css?raw';
+import html from './demos/disclosure.html?raw';
+import javascript from './demos/disclosure.js?raw';
+
+A disclosure is a section whose content shows and hides under a button: a
+FAQ answer, an "Advanced settings" section, a card's details. A disclosure
+group is an accordion: disclosures that open one at a time, or several
+together. It comes as two definitions:
+
+- **Disclosure** (`disclosure`) is one section: a trigger button and the
+  panel it shows and hides. It writes the trigger's `aria-expanded` and
+  `aria-controls`, hides the closed panel so that find in page still reaches
+  its text, and measures the panel's size so that CSS can animate its
+  height.
+- **DisclosureGroup** (`disclosureGroup`) holds which of its disclosures are
+  expanded, as a list of their `value`s. Without `allowsMultipleExpanded`,
+  expanding one collapses the others.
+
+It follows the WAI-ARIA [Disclosure pattern](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/),
+and the [Accordion pattern](https://www.w3.org/WAI/ARIA/apg/patterns/accordion/)
+in a group.
+
+<Preview
+  title="Disclosure"
+  scripts={['/demo/disclosure.js']}
+  html={html}
+  css={css}
+  javascript={javascript}
+/>
+
+## Usage
+
+<Tabs label="Usage">
+<Tab label="React">
+
+```tsx
+import type { ReactNode } from 'react';
+import { OwnerProvider } from '@uniaria/react';
+import { useDisclosure } from '@uniaria/react/disclosure';
+import { useDisclosureGroup } from '@uniaria/react/disclosure-group';
+
+export function Faq() {
+  const faq = useDisclosureGroup({ defaultValue: ['shipping'] });
+  return (
+    <div {...faq.parts.root}>
+      <OwnerProvider owner={faq}>
+        <Question value="shipping" title="How long does shipping take?">
+          Orders ship in two working days and arrive in three to five.
+        </Question>
+        <Question value="returns" title="Can I return an order?">
+          Within 30 days, unused and in its box.
+        </Question>
+      </OwnerProvider>
+    </div>
+  );
+}
+
+function Question(props: {
+  value: string;
+  title: string;
+  children: ReactNode;
+}) {
+  const question = useDisclosure({ value: props.value });
+  return (
+    <div {...question.parts.root}>
+      <h3>
+        <button {...question.parts.trigger}>{props.title}</button>
+      </h3>
+      <div {...question.parts.panel}>{props.children}</div>
+    </div>
+  );
+}
+```
+
+Expanding and collapsing render nothing: UniAria writes the change to the
+elements. A disclosure on its own is the same `useDisclosure()`, without a
+`value` or a provider.
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<!-- Faq.vue -->
+<script setup lang="ts">
+import { useDisclosureGroup } from '@uniaria/vue/disclosure-group';
+import FaqQuestion from './FaqQuestion.vue';
+
+const faq = useDisclosureGroup({ defaultValue: ['shipping'] });
+</script>
+
+<template>
+  <div v-bind="faq.parts.root">
+    <FaqQuestion value="shipping" title="How long does shipping take?">
+      Orders ship in two working days and arrive in three to five.
+    </FaqQuestion>
+    <FaqQuestion value="returns" title="Can I return an order?">
+      Within 30 days, unused and in its box.
+    </FaqQuestion>
+  </div>
+</template>
+```
+
+```vue
+<!-- FaqQuestion.vue -->
+<script setup lang="ts">
+import { useDisclosure } from '@uniaria/vue/disclosure';
+
+const props = defineProps<{ value: string; title: string }>();
+
+const question = useDisclosure(() => ({ value: props.value }));
+</script>
+
+<template>
+  <div v-bind="question.parts.root">
+    <h3>
+      <button v-bind="question.parts.trigger">{{ title }}</button>
+    </h3>
+    <div v-bind="question.parts.panel"><slot /></div>
+  </div>
+</template>
+```
+
+The questions render inside the group's component, so they find the group
+while they set up: there is no provider to add.
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-disclosure-group id="faq" default-value='["shipping"]'>
+  <div data-uni="disclosure-group">
+    <uni-disclosure value="shipping">
+      <div data-uni="disclosure">
+        <h3>
+          <button data-element="Trigger">How long does shipping take?</button>
+        </h3>
+        <div data-element="Panel">
+          Orders ship in two working days and arrive in three to five.
+        </div>
+      </div>
+    </uni-disclosure>
+    <uni-disclosure value="returns">
+      <div data-uni="disclosure">
+        <h3><button data-element="Trigger">Can I return an order?</button></h3>
+        <div data-element="Panel">Within 30 days, unused and in its box.</div>
+      </div>
+    </uni-disclosure>
+  </div>
+</uni-disclosure-group>
+
+<script type="module">
+  import '@uniaria/elements/disclosure-group';
+  import '@uniaria/elements/disclosure';
+
+  document.querySelector('#faq').addEventListener('valuechange', (event) => {
+    console.log('Expanded:', event.detail);
+  });
+</script>
+```
+
+`default-value` holds the expanded values as a JSON array. Until the elements
+start, every panel shows, so a page read without JavaScript keeps all its
+content.
+
+</Tab>
+</Tabs>
+
+### The heading
+
+The Accordion pattern puts each trigger in a heading of the page's level,
+with the button the only thing in it, so a screen reader's list of headings
+lists the sections. The heading is your markup, around the trigger part, and
+UniAria writes nothing on it. Reset its margins and font in your CSS if it
+should look like the rest of the trigger.
+
+### In a group
+
+A disclosure with a `value` takes its state from its group: it is expanded
+while the group's `value` holds its key. The group's `value` is the list of
+expanded keys, `[]` by default, and `defaultValue` seeds it. Without
+`allowsMultipleExpanded`, expanding a disclosure replaces the list with its
+key, so the others collapse. With it, the key joins the list. Collapsing one
+removes only its key.
+
+Single mode only limits what a press does: a `value` you set with two keys
+expands both, and development builds warn. Keys with no disclosure stay in
+the value and show nothing. A disclosure's own `isExpanded` and
+`defaultExpanded` are ignored in a group, and development builds warn: set
+the group's `value` instead.
+
+A disclosure without a `value` is on its own, even inside a group. That keeps
+a disclosure in a grouped one's panel out of the outer group:
+
+```html
+<uni-disclosure value="account">
+  <div data-uni="disclosure">
+    <h3><button data-element="Trigger">Account</button></h3>
+    <div data-element="Panel">
+      <uni-disclosure>…a section of its own…</uni-disclosure>
+    </div>
+  </div>
+</uni-disclosure>
+```
+
+The group has no actions of its own: an "Expand all" button sets its `value`
+(with `allowsMultipleExpanded`), and each disclosure's
+[actions](#actions) work in a group too.
+
+### Finding the group
+
+A disclosure with a `value` finds its group in one of three ways:
+
+- **Inside it.** A `<uni-disclosure>` inside a `<uni-disclosure-group>` finds
+  it on its own. In React, render the disclosures inside
+  `<OwnerProvider owner={faq}>`: they are linked from their first render, so
+  server HTML already shows the right panels. In Vue, a disclosure component
+  inside the group's component, directly or through a slot, finds the group
+  as it sets up.
+- **Elsewhere, by id.** The `group` attribute names the id of the
+  `<uni-disclosure-group>` element, in the same document or shadow root.
+- **Elsewhere, in React or Vue.** Pass the group's instance as the
+  disclosure's `owner` prop:
+  `useDisclosure({ value: 'billing', owner: faq.instance })`.
+
+See [Composition](../guide/composition.md).
+
+### Find in page
+
+A closed panel is `hidden="until-found"` where the browser supports it
+(Chromium, and Firefox from version 148), so find in page reaches its text,
+and a match opens it, reporting the reason `browser`. In a group, a match is
+a change of the group's value, so in single mode the open disclosure
+collapses. A controlled disclosure or group that refuses the change stays
+closed and findable. A match in a nested panel opens every closed panel
+around it. Elsewhere, and with `isFindable: false`, a closed panel is plain
+`hidden`, and so is a disabled disclosure's: nothing could open it.
+
+`hidden="until-found"` hides the panel's content but not its box: the
+browser applies `content-visibility: hidden`, not `display: none`, so the
+panel keeps its own padding and border on screen. Size the panel by
+`--panel-height` and clip it, as below, and keep its padding on an element
+inside it.
+
+### Animating the panel
+
+UniAria measures the panel and writes its size in `--panel-height` and
+`--panel-width`: `0px` while closed, its measured size while it opens or
+closes, and `auto` once open. `height: var(--panel-height)` with a transition
+animates it:
+
+```css
+[data-uni='disclosure'] [data-element='Panel'] {
+  height: var(--panel-height);
+  overflow: clip;
+  transition: height 200ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-uni='disclosure'] [data-element='Panel'] {
+    transition: none;
+  }
+}
+```
+
+The panel stays shown while it closes, with `data-exiting`, until its
+animations and transitions end, and only then is hidden. It has
+`data-entering` for the first two frames after it opens, to start an
+animation from (see [`createPanel`](../api/dom.md#createpanel)). Without CSS
+that reads them, the panel opens and closes at once.
+
+### Disabled
+
+`isDisabled` disables the trigger natively, so nothing toggles it, and the
+disclosure keeps its state: an expanded one stays expanded, for settings
+shown read-only. To show it collapsed while disabled, pass
+`isExpanded: false` too. A disabled group disables every disclosure in it.
+
+### Actions beside the trigger
+
+The Accordion pattern keeps a section's own buttons out of its heading.
+Wrap the heading in a `triggerFrame` part and put them in a
+`triggerExtras` part beside it. Both get the trigger's state attributes, so a
+row can be styled hovered or expanded as one:
+
+```html
+<div data-element="TriggerFrame">
+  <h3><button data-element="Trigger">Notifications</button></h3>
+  <div data-element="TriggerExtras">
+    <button>Reset</button>
+  </div>
+</div>
+```
+
+## Anatomy
+
+Disclosure:
+
+| Part            | Element            | Notes                                                                                                                                                                                                                                                                                                           |
+| --------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `root`          | any, usually `div` | The outermost element, around the trigger and the panel. No role.                                                                                                                                                                                                                                               |
+| `triggerFrame`  | any                | Optional. Around the trigger's heading and its extras.                                                                                                                                                                                                                                                          |
+| `trigger`       | `button`           | Named by its text, usually inside your heading. Gets `type="button"`, an `id` (unless it has one), `aria-expanded`, `aria-controls` (the panel's id), and `disabled` while disabled.                                                                                                                            |
+| `triggerExtras` | any                | Optional. Beside the trigger, outside its heading: the section's own buttons.                                                                                                                                                                                                                                   |
+| `panel`         | any, usually `div` | Render it always: closed, it is hidden, not removed. Gets an `id` (unless it has one), `role="group"` (or `panelRole`), `aria-labelledby` (the trigger's id), `hidden` or `hidden="until-found"` while closed, `aria-hidden="true"` while it closes and while closed, and `--panel-height` and `--panel-width`. |
+
+DisclosureGroup:
+
+| Part   | Element            | Notes                                                                                  |
+| ------ | ------------------ | -------------------------------------------------------------------------------------- |
+| `root` | any, usually `div` | Optional, around its disclosures. No role: the Accordion pattern gives the group none. |
+
+A part keeps an `id` you give it, and everything that refers to the part
+follows it; UniAria writes an `id` only on a part that has none (see
+[Ids](../guide/accessibility.md#ids)). You own every part's content.
+
+## Props
+
+Disclosure:
+
+| Prop                             | Attribute                | Type                  | Default   | Description                                                                                                                   |
+| -------------------------------- | ------------------------ | --------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `isExpanded` / `defaultExpanded` | `default-expanded`       | `boolean`             | `false`   | Whether the panel shows. Reported by `expandedchange`. Ignored in a group, whose `value` holds it.                            |
+| `value`                          | `value`                  | `string`              | —         | Its key in a group. Without one, it is on its own, even inside a group.                                                       |
+| `isDisabled`                     | `disabled`               | `boolean`             | `false`   | Disables the trigger natively: nothing toggles it. The panel stays as it is.                                                  |
+| `isFindable`                     | `findable`               | `boolean`             | `true`    | A closed panel is `hidden="until-found"` where the browser has it, so find in page opens it. `findable="false"` turns it off. |
+| `panelRole`                      | `panel-role`             | `'group' \| 'region'` | `'group'` | The panel's role. `'region'` makes it a landmark, for a few large sections with headings inside them.                         |
+| `shouldPreventFocusOnPress`      | `prevent-focus-on-press` | `boolean`             | `false`   | A press leaves focus where it is.                                                                                             |
+| `owner`                          | `group` (an id)          | `Instance`            | —         | The group of a disclosure that isn't inside it.                                                                               |
+| `triggerId`                      | —                        | `string`              | generated | The trigger's `id` while the trigger has none of its own.                                                                     |
+| `panelId`                        | —                        | `string`              | generated | The panel's `id` while the panel has none of its own.                                                                         |
+
+DisclosureGroup:
+
+| Prop                     | Attribute              | Type                | Default | Description                                                                          |
+| ------------------------ | ---------------------- | ------------------- | ------- | ------------------------------------------------------------------------------------ |
+| `value` / `defaultValue` | `default-value` (JSON) | `readonly string[]` | `[]`    | The expanded disclosures' `value`s. Reported by `valuechange`.                       |
+| `allowsMultipleExpanded` | `multiple`             | `boolean`           | `false` | Several disclosures can be expanded. Without it, expanding one collapses the others. |
+| `isDisabled`             | `disabled`             | `boolean`           | `false` | Disables every disclosure in it.                                                     |
+
+## Events
+
+| Component       | Event            | Callback prop      | Detail              | When                                                                                                                            |
+| --------------- | ---------------- | ------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Disclosure      | `expandedchange` | `onExpandedChange` | `boolean`           | A press, find in page or an action expanded or collapsed it. In a group, also when another disclosure's expanding collapsed it. |
+| DisclosureGroup | `valuechange`    | `onValueChange`    | `readonly string[]` | A press, find in page or an action changed which disclosures are expanded: once per change, with every value.                   |
+
+Both report the reason `trigger` for a press on the trigger, `browser` for
+find in page, and `action` for an action or an
+[agent](../guide/agents.md). See [Why a value
+changed](../guide/state.md#why-a-value-changed). Neither fires for a value you
+set.
+
+In a group, a change is one `valuechange` on the group, then an
+`expandedchange` on each disclosure it expanded or collapsed: a press that
+opens a section in single mode reports the group's new value, the section
+that collapsed, then the one that expanded. A controlled group asks with
+`valuechange`, and its disclosures report what it asks for too. To refuse a
+change in a group, cancel the group's `valuechange`: a disclosure's
+`expandedchange` there reports what the group did.
+
+The custom elements dispatch each event on themselves, bubbling, with the
+value in `event.detail`. It is cancelable and carries the same `reason` and
+`source` as properties, and `event.preventDefault()` cancels the change. In
+React, UniAria's part props include the trigger's event handlers, a
+[Button](./button.mdx)'s: don't replace them, and add your own handlers and
+refs with [`mergeProps`](../api/react.md#mergeprops) from `@uniaria/react`,
+which runs yours first. In Vue, listeners you add next to `v-bind` run as
+well as UniAria's.
+
+## Actions
+
+| Action       | What it does                                                                                      |
+| ------------ | ------------------------------------------------------------------------------------------------- |
+| `expand()`   | Asks to expand the disclosure, as a press on its collapsed trigger does. Nothing while disabled.  |
+| `collapse()` | Asks to collapse the disclosure, as a press on its expanded trigger does. Nothing while disabled. |
+
+Both report `action`, and in a group go through it. Controlled, an action
+only reports the change. Call them as `section.actions.expand()` in React and
+Vue, and as `element.expand()` on the element.
+
+## State
+
+Disclosure:
+
+| Field        | Type      | Meaning                                               |
+| ------------ | --------- | ----------------------------------------------------- |
+| `isExpanded` | `boolean` | The panel shows: its own state, or its group's value. |
+| `isEntering` | `boolean` | The first two frames after it expands.                |
+| `isExiting`  | `boolean` | It is collapsing, until the panel's animations end.   |
+| `isDisabled` | `boolean` | Disabled, by its own prop or its group's.             |
+| `value`      | `string`  | The `value` prop.                                     |
+
+DisclosureGroup:
+
+| Field                    | Type                | Meaning                             |
+| ------------------------ | ------------------- | ----------------------------------- |
+| `value`                  | `readonly string[]` | The expanded disclosures' `value`s. |
+| `allowsMultipleExpanded` | `boolean`           | The `allowsMultipleExpanded` prop.  |
+| `isDisabled`             | `boolean`           | The `isDisabled` prop.              |
+
+The panel stays in the page while closed. To render its content only while
+it is expanded, select it in React or Vue, and the component renders again
+only when that value changes (in Vue, it is a ref):
+
+```tsx
+const isExpanded = useDisclosureState(question, (state) => state.isExpanded);
+```
+
+On the custom elements, read `element.instance.getState()`. See
+[State](../guide/state.md).
+
+## Styling
+
+| Attribute                                                                | On                                   | When                                                                   |
+| ------------------------------------------------------------------------ | ------------------------------------ | ---------------------------------------------------------------------- |
+| `data-uni="disclosure"`                                                  | A disclosure's root                  | Always.                                                                |
+| `data-element="TriggerFrame"`, `"Trigger"`, `"TriggerExtras"`, `"Panel"` | Its other parts                      | Always.                                                                |
+| `data-uni="disclosure-group"`                                            | The group's root                     | Always.                                                                |
+| `data-expanded`                                                          | Every part of a disclosure           | It is expanded.                                                        |
+| `data-entering`                                                          | Every part of a disclosure           | The first two frames after it expands.                                 |
+| `data-exiting`                                                           | Every part of a disclosure           | It is collapsing, until the panel's animations end.                    |
+| `data-disabled`                                                          | Every part, and the group's root     | Disabled, by itself or its group; on the group's root, the group is.   |
+| `data-multiple`                                                          | The group's root                     | `allowsMultipleExpanded`.                                              |
+| `data-hovered`, `data-pressed`, `data-focused`, `data-focus-visible`     | trigger, triggerFrame, triggerExtras | As on a [Button](./button.mdx).                                        |
+| `--panel-height`, `--panel-width`                                        | panel                                | `0px` closed, its measured size while it opens or closes, `auto` open. |
+
+State attributes are present or absent, never `"false"`. Every part of a
+disclosure carries them, so a chevron in the trigger turns on
+`[data-expanded]` without reading state, and a disclosure nested in a panel
+reads its own. `aria-expanded="true"` on the trigger works as well.
+
+### Default styles
+
+The optional [`@uniaria/styles`](../guide/default-styles.md) package styles
+both (`disclosure` and `disclosure-group`), as in the demo above, whose CSS
+tab holds only the page's layout. The styles key on the roots, so wrap the
+parts in one (`data-uni="disclosure"` inside `<uni-disclosure>`). The
+trigger is a quiet button the width of the row, lighter under the pointer
+and darker pressed, with a ring inside it on keyboard focus and a chevron at
+its end that points up while expanded. The frame sets the heading and the
+extras side by side. The panel's height eases with `--panel-height`, it
+clips its content, and its content lines up with the trigger's text. A group
+stacks its disclosures with no gap. Your heading's margins and font stay
+yours.
+
+## Keyboard
+
+| Key          | Behavior                                                                                 |
+| ------------ | ---------------------------------------------------------------------------------------- |
+| Enter, Space | On the trigger: toggles the disclosure, on release, as a button. Nothing while disabled. |
+| Tab          | The browser's: into an expanded panel's content after the trigger, else past the panel.  |
+
+Nothing else is handled: the Accordion pattern no longer moves between
+triggers with the arrow keys, so Tab does, as between any buttons.
+
+## Accessibility
+
+- **Focus.** A press leaves focus on the trigger. A panel that collapses with
+  focus inside it, from an action, a controlled change or another
+  disclosure of the group expanding, gives focus to its trigger, so it isn't
+  lost to the page. Find in page opening a panel moves no focus: the browser
+  scrolls to the match.
+- **Headings.** Put each trigger in a heading of the page's level, with the
+  button the only thing in it (see [The heading](#the-heading)).
+- **Spoken output.** With the trigger in an `<h3>`: "heading, Shipping,
+  level 3", then "button, Shipping, 1 control, not expanded". Expanded, the
+  trigger reads "expanded", then the panel "group, Shipping" and its content.
+  "1 control" is the panel the trigger controls. A disabled trigger reads
+  "disabled".
+- **Regions.** `panelRole: 'region'` makes each panel a landmark, named by
+  its trigger. Use it for a few large sections with headings in them; past
+  about six, landmarks crowd the page.
+- **Closed panels** are hidden from assistive technology, `hidden="until-found"`
+  included.
+- **Agents.** The [agent bridge](../guide/agents.md#closed-sections-and-tabs)
+  lists each disclosure as a `collapsible`, named by its trigger, with the
+  state `open` and the action `setOpen`; a group isn't listed, and `setOpen`
+  goes through it. A closed disclosure is a closed place: a step that names
+  a component in it opens it first.
+
+## Compared with other libraries
+
+- **A disabled disclosure keeps its state**, as in React Aria. Cube UI Kit
+  shows it collapsed while disabled.
+- **Find in page is on**, as in React Aria, with `isFindable` to turn it
+  off. Cube UI Kit unmounts a closed panel, so find in page doesn't reach it.
+- **A grouped disclosure's key is `value`**, and one without a value stays on
+  its own. React Aria and Cube UI Kit name it `id`, and React Aria generates
+  one, so every disclosure inside a group joins it.
+- **The keyboard toggles on release**, as every UniAria button does. React
+  Aria and Cube UI Kit toggle on key down.
+- **Focus in a collapsing panel moves to its trigger.** React Aria, Cube UI
+  Kit and a native `<details>` lose it.
+- **The size variables** are `--panel-height` and `--panel-width`. React Aria
+  names them `--disclosure-panel-height` and `--disclosure-panel-width`.
