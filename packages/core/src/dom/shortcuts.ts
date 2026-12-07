@@ -25,6 +25,9 @@
  * - A press matches by `event.key`, except a letter or digit whose layout
  *   types another character (Option+N on a Mac types "˜", a Cyrillic
  *   layout its own letters): then by the physical key, `event.code`. A
+ *   character typed with AltGr isn't matched by its key off Apple
+ *   platforms, since Windows reports AltGr as Control and Alt, so a
+ *   German "€" (AltGr+E) never fires `"ctrl+alt+e"`, where UI SDK's does. A
  *   symbol matches whether or not the layout needs Shift to type it
  *   (`"?"` is Shift+/ in US English).
  * - A key an IME composition owns never matches, and neither does a key
@@ -383,7 +386,7 @@ export function isTextEntry(target: EventTarget | null | undefined): boolean {
 }
 
 /** Whether the pressed key is `key`, an `aria-keyshortcuts` name. */
-function isKey(event: KeyboardEvent, key: string): boolean {
+function isKey(event: KeyboardEvent, key: string, isOnApple: boolean): boolean {
   const typed = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   if (key === 'Space') return typed === ' ';
   if (key === 'Plus') return typed === '+';
@@ -391,6 +394,10 @@ function isKey(event: KeyboardEvent, key: string): boolean {
   if (typed === key.toLowerCase()) return true;
   // A Latin letter or digit that isn't this key is another key here.
   if (/^[a-z0-9]$/.test(typed)) return false;
+  // AltGr types a character, and on Windows reports Control and Alt too:
+  // German AltGr+E is "€", not Ctrl+Alt+E. Option on a Mac is Alt, whose
+  // characters do match by the physical key.
+  if (!isOnApple && event.getModifierState?.('AltGraph')) return false;
   return event.code === (/\d/.test(key) ? `Digit${key}` : `Key${key}`);
 }
 
@@ -412,7 +419,7 @@ function isPressed(
         !/\d/.test(key) &&
         key.toLowerCase() === key.toUpperCase()));
   return (
-    isKey(event, key) &&
+    isKey(event, key, isOnApple) &&
     event.metaKey === keys.includes('Meta') &&
     event.ctrlKey === keys.includes('Control') &&
     event.altKey === keys.includes('Alt') &&

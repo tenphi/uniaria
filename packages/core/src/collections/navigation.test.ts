@@ -61,8 +61,24 @@ describe('navigationIntent', () => {
       isFocusOnly: true,
     });
     expect(
-      navigationIntent(press('PageUp', { ctrlKey: true, shiftKey: true })),
+      navigationIntent(press('ArrowUp', { ctrlKey: true, shiftKey: true })),
     ).toEqual({ isExtending: true, isFocusOnly: true });
+  });
+
+  it('leaves Ctrl with a Page key to the browser, which switches tabs', () => {
+    expect(navigationIntent(press('PageDown', { ctrlKey: true }))).toBe(
+      undefined,
+    );
+    expect(
+      navigationIntent(press('PageUp', { ctrlKey: true, shiftKey: true })),
+    ).toBe(undefined);
+    expect(
+      navigationIntent(press('PageUp', { ctrlKey: true }), { isApple: true }),
+    ).toBe(undefined);
+    expect(navigationIntent(press('PageUp', { shiftKey: true }))).toEqual({
+      isExtending: true,
+      isFocusOnly: false,
+    });
   });
 
   it('moves focus alone with Alt on Apple devices', () => {
