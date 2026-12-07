@@ -237,6 +237,24 @@ describe('the parts', () => {
     });
   });
 
+  it('keep compact notation’s rounding, unless the step needs more decimals', () => {
+    const compact = { notation: 'compact' } as const;
+    const { part } = start({
+      defaultValue: 1_500_000,
+      maxValue: 10_000_000,
+      step: 100_000,
+      formatOptions: compact,
+    });
+    expect(part('input').attrs['aria-valuetext']).toBe('1.5M');
+    expect(part('output').properties).toEqual({ textContent: '1.5M' });
+    const halves = start({
+      defaultValue: 12.5,
+      step: 0.5,
+      formatOptions: compact,
+    });
+    expect(halves.part('input').attrs['aria-valuetext']).toBe('12.5');
+  });
+
   it('read equal range ends as a range, not as an approximation', () => {
     const { part } = start({ defaultValue: [40, 40] });
     expect(part('output').properties).toEqual({ textContent: '40 – 40' });
