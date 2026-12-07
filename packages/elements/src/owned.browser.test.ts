@@ -123,14 +123,15 @@ describe('attributes UniAria owns in the markup', () => {
     expect(warnings()).toEqual([]);
   });
 
-  it('compares an item part’s id, and not a named part’s', () => {
+  it('compares an item part’s id, and not a named part’s, once a list', () => {
     mount(`
       <uni-listbox>
         <div data-uni="listbox" id="my-listbox">
           <span data-element="Label" id="my-label">Fruit</span>
           <div data-element="List" id="fruit">
             <div data-element="Option" data-key="apple" id="apple">Apple</div>
-            <div data-element="Option" data-key="banana">Banana</div>
+            <div data-element="Option" data-key="banana" id="banana">Banana</div>
+            <div data-element="Option" data-key="cherry">Cherry</div>
           </div>
         </div>
       </uni-listbox>`);

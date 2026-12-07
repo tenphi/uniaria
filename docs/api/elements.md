@@ -283,7 +283,8 @@ out. So `aria-pressed="true"` on an unpressed toggle button becomes
 development, the first time one of your elements becomes a part, the
 element compares its attributes with what it is about to write there. When
 your markup sets one of them to another value (a `type`, a `data-pressed`,
-an `aria-expanded`), it warns, once per page:
+an `aria-expanded`), it warns, once per page for each component, part and
+attribute:
 
 ```
 [uniaria] button: "type" on the root part is written by UniAria as "button", but the markup has "submit". Set the matching attribute or property on <uni-button> instead, or drop it from the markup.

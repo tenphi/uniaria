@@ -5,8 +5,9 @@
  * gives one, and removes one the props hold as `undefined`. React and Vue
  * warn when the consumer renders one; a host compares a part element's
  * attributes with the part's props the first time the element becomes one
- * of its parts, before the binder writes there, and warns once per page
- * about each that the binder would change.
+ * of its parts, before the binder writes there, and warns about each that
+ * the binder would change, once per page for each component, part and
+ * attribute, so a list whose every option carries an `id` warns once.
  *
  * Left out: what the consumer authors (the part markers, `data-key` and
  * `class`), a named part's `id`, which the part keeps (an item part's is
@@ -40,7 +41,10 @@ export interface OwnedCheck {
   readonly props: PartProps | undefined;
 }
 
-/** Warns, once per page, about each attribute the binder would change. */
+/**
+ * Warns about each attribute the binder would change, once per page for
+ * each component, part and attribute.
+ */
 export function checkOwned({
   name,
   tag,
@@ -58,6 +62,7 @@ export function checkOwned({
         (value === undefined ? ', which removes it' : ` as "${value}"`) +
         `, but the markup has "${actual}". ` +
         `Set the matching attribute or property on <${tag}> instead, or drop it from the markup.`,
+      `owned:${name}:${part}:${attribute}`,
     );
   }
 }
