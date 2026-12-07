@@ -15,6 +15,12 @@
  * registry once the previous scenario's tooltips are gone, and each mount
  * rests the pointer on `#page`, away from every trigger.
  *
+ * Each mount sets `delay` to 250ms unless its scenario sets its own, so no
+ * scenario depends on the default; one checks the default of 500ms
+ * (phase 14). A scenario that pauses while a tooltip waits sets a delay
+ * long enough that the pause, and the input's round trip under load, fit
+ * well inside it.
+ *
  * Not here: removing the trigger of an open tooltip (a template can't remove
  * a part), focus coming back with the window, Escape while composing text,
  * the `tooltip` attribute that links an element by id, and the development
@@ -56,9 +62,18 @@ const STATE_ATTRIBUTES = [
   'data-instant',
 ];
 
-/** The spec's defaults (spec, Props). */
+/** The delay each mount sets unless its scenario sets its own. */
 const DELAY = 250;
+
+/** A delay a scenario's pauses fit well inside, even under load. */
+const LONG_DELAY = 1000;
+
+/** The spec's defaults (spec, Props). */
+const DEFAULT_DELAY = 500;
 const CLOSE_DELAY = 500;
+
+/** The phase of the scenario that checks the default delay (#259). */
+const DEFAULT_DELAY_PHASE = { phase: 14 } as const;
 
 /** An exit animation long enough to see the closing phase. */
 const EXIT = 400;
@@ -341,13 +356,18 @@ export const tooltipConformance = defineConformance<TooltipProps, TooltipState>(
   'tooltip',
   ({ scenario: define, group }) => {
     /**
-     * Every scenario starts on a cold page, and every mount rests the
-     * pointer on `#page` (see the file comment).
+     * Every scenario starts on a cold page, and every mount sets `delay`,
+     * unless `shouldSetDelay` is false or the scenario sets its own, and
+     * rests the pointer on `#page` (see the file comment).
      */
     const scenario = (
       name: string,
       run: (context: Context) => Promise<void>,
       needs: readonly InputNeed[] = [],
+      {
+        phase = PHASE.phase,
+        shouldSetDelay = true,
+      }: { readonly phase?: number; readonly shouldSetDelay?: boolean } = {},
     ) =>
       define(
         name,
@@ -356,13 +376,17 @@ export const tooltipConformance = defineConformance<TooltipProps, TooltipState>(
           return run({
             ...context,
             async mount(options: MountOptions<TooltipProps>) {
-              const mounted = await context.mount(options);
+              const mounted = await context.mount(
+                shouldSetDelay
+                  ? { ...options, props: { delay: DELAY, ...options.props } }
+                  : options,
+              );
               await rest(context, mounted);
               return mounted;
             },
           });
         },
-        { ...PHASE, needs },
+        { phase, needs },
       );
 
     group('anatomy', () => {
@@ -476,16 +500,35 @@ export const tooltipConformance = defineConformance<TooltipProps, TooltipState>(
       );
 
       scenario(
+        'by default, the pointer rests 500ms before it opens',
+        async (context) => {
+          const mounted = await context.mount({ template: tip() });
+          const started = performance.now();
+          await context.pointer.move(mounted.part('trigger'));
+          expect(isShown(root(mounted))).toBe(false);
+          await expect
+            .poll(() => isInTopLayer(root(mounted)), { timeout: 2000 })
+            .toBe(true);
+          expect(performance.now() - started).toBeGreaterThanOrEqual(
+            DEFAULT_DELAY,
+          );
+        },
+        [],
+        { ...DEFAULT_DELAY_PHASE, shouldSetDelay: false },
+      );
+
+      scenario(
         'leaving the trigger before the delay ends cancels it',
         async (context) => {
           const mounted = await context.mount({
             template: tip(),
+            props: { delay: LONG_DELAY },
             events: EVENTS,
           });
           await context.pointer.move(mounted.part('trigger'));
           await pause(100);
           await rest(context, mounted);
-          await pause(DELAY + 150);
+          await pause(LONG_DELAY + 150);
           expect(isShown(root(mounted))).toBe(false);
           expect(mounted.events).toEqual([]);
         },
@@ -1061,9 +1104,11 @@ export const tooltipConformance = defineConformance<TooltipProps, TooltipState>(
             template: tip(),
             props: { closeDelay: 100 },
           });
+          // A long delay for the second: warm, it opens at once all the
+          // same, and cold, it is still waiting when checked.
           const next = await context.mount({
             template: second(),
-            props: { closeDelay: 900 },
+            props: { closeDelay: 900, delay: LONG_DELAY },
           });
 
           // Cold: it waits.
@@ -1094,7 +1139,9 @@ export const tooltipConformance = defineConformance<TooltipProps, TooltipState>(
           await pointer.move(next.part('trigger'));
           await pause(100);
           expect(isShown(root(next))).toBe(false);
-          await expect.poll(() => isInTopLayer(root(next))).toBe(true);
+          await expect
+            .poll(() => isInTopLayer(root(next)), { timeout: 2000 })
+            .toBe(true);
           expectState(next, 'data-instant', false);
         },
       );
@@ -1105,20 +1152,28 @@ export const tooltipConformance = defineConformance<TooltipProps, TooltipState>(
           const { pointer } = context;
           const first = await context.mount({
             template: tip(),
+            props: { delay: LONG_DELAY },
             events: EVENTS,
           });
           const next = await context.mount({
             template: second(),
+            props: { delay: LONG_DELAY },
             events: EVENTS,
           });
+          // Each pause is well inside the delay, and both together past it:
+          // a wait the first trigger started would have ended by the check,
+          // and the one Open started has not.
+          const wait = LONG_DELAY * 0.6;
           await pointer.move(first.part('trigger'));
-          await pause(150);
+          await pause(wait);
           await pointer.move(next.part('trigger'));
-          await pause(150);
+          await pause(wait);
           expect(isShown(root(first))).toBe(false);
           expect(isShown(root(next))).toBe(false);
 
-          await expect.poll(() => isInTopLayer(root(next))).toBe(true);
+          await expect
+            .poll(() => isInTopLayer(root(next)), { timeout: 2000 })
+            .toBe(true);
           expect(first.events).toEqual([]);
           expectState(next, 'data-instant', false);
         },
