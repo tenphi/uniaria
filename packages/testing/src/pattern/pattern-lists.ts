@@ -339,7 +339,7 @@ function checkPanels(context: PatternContext, all: readonly Element[]) {
 
 /**
  * Radio group: radios with `aria-checked`, one tab stop on the checked radio,
- * arrows that move and check.
+ * or the first when none is, and arrows that move and check.
  */
 export async function radioGroup(context: PatternContext): Promise<void> {
   const group = findWidget(context, ['radiogroup']);
@@ -389,6 +389,20 @@ export async function radioGroup(context: PatternContext): Promise<void> {
     context.problem(
       stop,
       `takes Tab, but the checked radio, ${describeElement(firstChecked)}, should (APG radio group).`,
+    );
+  }
+  // With none checked, the first radio takes Tab, or after disabled ones,
+  // the first that can.
+  const firstEnabled = radios.findIndex((radio) => !isDisabledElement(radio));
+  if (
+    stop &&
+    !firstChecked &&
+    firstEnabled >= 0 &&
+    !radios.slice(0, firstEnabled + 1).includes(stop)
+  ) {
+    context.problem(
+      stop,
+      `takes Tab, but with no radio checked, the first, ${describeElement(radios[firstEnabled])}, should (APG radio group).`,
     );
   }
   if (radios.length < 2) return;

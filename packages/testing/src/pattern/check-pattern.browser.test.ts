@@ -177,6 +177,41 @@ function toolbar(hasHomeEnd: boolean): HTMLElement {
   );
 }
 
+/**
+ * A radio group of Small, Medium and Large, whose radios `checked` checks,
+ * with the checked one, else the one at `stop`, taking Tab. Arrows and
+ * Space check the radio they reach.
+ */
+function radioGroup(checked: readonly boolean[], stop = 0): HTMLElement {
+  const tabStop = checked.includes(true) ? checked.indexOf(true) : stop;
+  const radios = ['Small', 'Medium', 'Large'].map(
+    (name, index) =>
+      `<div role="radio" aria-checked="${checked[index] ?? false}" tabindex="${index === tabStop ? 0 : -1}">${name}</div>`,
+  );
+  const root = render(
+    `<div role="radiogroup" aria-label="Size">${radios.join('')}</div>`,
+  );
+  const check = (radio: HTMLElement) => {
+    for (const other of root.querySelectorAll('[role=radio]')) {
+      other.setAttribute('aria-checked', String(other === radio));
+    }
+  };
+  // Right and Left move too, as the pattern's arrows do.
+  rove(root, '[role=radio]', { hasHomeEnd: false, onMove: check });
+  rove(root, '[role=radio]', {
+    next: 'ArrowRight',
+    previous: 'ArrowLeft',
+    hasHomeEnd: false,
+    onMove: check,
+  });
+  root.addEventListener('keydown', (event) => {
+    if (event.key !== ' ') return;
+    event.preventDefault();
+    check(event.target as HTMLElement);
+  });
+  return root;
+}
+
 /** A menubar of three items, which `options` move among. */
 function menubar(options: RoveOptions): HTMLElement {
   return rove(
@@ -486,34 +521,15 @@ describe('widgets that follow their pattern pass', () => {
   });
 
   it('a radio group, whose arrows move and check', async () => {
-    const root = render(`
-      <div role="radiogroup" aria-label="Size">
-        <div role="radio" aria-checked="false" tabindex="-1">Small</div>
-        <div role="radio" aria-checked="true" tabindex="0">Medium</div>
-        <div role="radio" aria-checked="false" tabindex="-1">Large</div>
-      </div>`);
-    const check = (radio: HTMLElement) => {
-      for (const other of root.querySelectorAll('[role=radio]')) {
-        other.setAttribute('aria-checked', String(other === radio));
-      }
-    };
-    // Right and Left move too, as the pattern's arrows do.
-    rove(root, '[role=radio]', { hasHomeEnd: false, onMove: check });
-    rove(root, '[role=radio]', {
-      next: 'ArrowRight',
-      previous: 'ArrowLeft',
-      hasHomeEnd: false,
-      onMove: check,
-    });
-    root.addEventListener('keydown', (event) => {
-      if (event.key !== ' ') return;
-      event.preventDefault();
-      check(event.target as HTMLElement);
-    });
+    const root = radioGroup([false, true, false]);
     await checkPattern(root, 'radio-group');
     expect(root.querySelector('[aria-checked=true]')!.textContent).toBe(
       'Medium',
     );
+  });
+
+  it('a radio group with none checked, whose first radio takes Tab', async () => {
+    await checkPattern(radioGroup([false, false, false]), 'radio-group');
   });
 
   it('a menu button and its open menu, with Escape and Enter', async () => {
@@ -688,6 +704,14 @@ describe('broken widgets fail with every problem in one error', () => {
     expect(await problemsOf(root, 'listbox')).toBe(
       'checkPattern found 1 problem with the listbox pattern:\n' +
         '- div[role=option] "Cherry": takes focus when the listbox does, but with no option selected, the first, div[role=option] "Apple", should (APG listbox).',
+    );
+  });
+
+  it('a radio group with none checked, whose Tab goes to its second radio', async () => {
+    const root = radioGroup([false, false, false], 1);
+    expect(await problemsOf(root, 'radio-group')).toBe(
+      'checkPattern found 1 problem with the radio-group pattern:\n' +
+        '- div[role=radio] "Medium": takes Tab, but with no radio checked, the first, div[role=radio] "Small", should (APG radio group).',
     );
   });
 

@@ -393,7 +393,7 @@ It checks, in order:
 | `menu`                  | An open menu and its button (`aria-haspopup`, `aria-expanded`); arrows, typeahead, Home and End unless arrows wrap; Escape closes it; Enter opens it and activates an item. |
 | `menubar`               | Arrows, and Home and End unless they wrap; the arrow across the bar opens an item's menu with focus inside, and Escape closes it.                                           |
 | `tabs`                  | A named tab list, one selected tab on the tab stop, panels labelled by their tabs; wrapping arrows, Home and End; Enter and Space activate.                                 |
-| `radio-group`           | One checked radio on the tab stop; Space checks; every arrow moves, checks and wraps.                                                                                       |
+| `radio-group`           | One checked radio on the tab stop, else the first radio; Space checks; every arrow moves, checks and wraps.                                                                 |
 | `toolbar`               | Arrows along its orientation, Home and End; a name when the page has more than one toolbar.                                                                                 |
 | `tree`                  | Branches with `aria-expanded`; Up, Down, Home and End; Right and Left expand, enter, leave and collapse a branch; typeahead.                                                |
 | `dialog`, `alertdialog` | An open, named dialog with focus inside; Tab and Shift+Tab wrap inside a modal one; Escape closes it and gives focus back. An alert dialog has `aria-describedby`.          |

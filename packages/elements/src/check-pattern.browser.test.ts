@@ -157,6 +157,35 @@ describe('checkPattern on UniAria elements', () => {
     await checkPattern(root, 'radio-group');
   });
 
+  it('radio group with none checked, after a disabled radio', async () => {
+    const root = render(`
+      <uni-radio-group name="plan">
+        <div data-uni="radio-group">
+          <span data-element="Label">Plan</span>
+          <uni-radio value="free" disabled>
+            <label data-uni="radio">
+              <input data-element="Input" type="radio" />
+              <span data-element="Label">Free</span>
+            </label>
+          </uni-radio>
+          <uni-radio value="pro">
+            <label data-uni="radio">
+              <input data-element="Input" type="radio" />
+              <span data-element="Label">Pro</span>
+            </label>
+          </uni-radio>
+          <uni-radio value="team">
+            <label data-uni="radio">
+              <input data-element="Input" type="radio" />
+              <span data-element="Label">Team</span>
+            </label>
+          </uni-radio>
+        </div>
+      </uni-radio-group>`);
+    await settle();
+    await checkPattern(root, 'radio-group');
+  });
+
   it('switch', async () => {
     const root = render(`
       <uni-switch>
