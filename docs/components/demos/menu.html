@@ -12,6 +12,18 @@
           <span data-element="ItemDescription">Makes a copy</span>
           <kbd data-element="ItemShortcut"></kbd>
         </div>
+        <div data-element="Item" data-key="share">
+          <span data-element="ItemLabel" data-key="share">Share</span>
+          <uni-menu id="share">
+            <div data-uni="menu">
+              <div data-element="List">
+                <div data-element="Item" data-key="email">Email</div>
+                <div data-element="Item" data-key="copy-link">Copy link</div>
+                <div data-element="Item" data-key="embed">Embed</div>
+              </div>
+            </div>
+          </uni-menu>
+        </div>
         <a data-element="Item" data-key="help" data-href="#menu-help">Help</a>
         <hr />
         <div data-element="Item" data-key="delete">
@@ -68,6 +80,7 @@
 </uni-menu>
 
 <output id="log"
-  >Open a menu with a click or the arrow keys. Hold Save, or press Alt+Down on
-  it, for its menu.</output
+  >Open a menu with a click or the arrow keys, and Share's submenu with
+  ArrowRight or by resting on it. Hold Save, or press Alt+Down on it, for its
+  menu.</output
 >

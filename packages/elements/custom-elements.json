@@ -5845,7 +5845,7 @@
         {
           "kind": "class",
           "name": "UniMenu",
-          "description": "A button or a context menu that opens a menu of actions, checkable items and links, with long press, shortcuts shown on items, groups and typeahead.",
+          "description": "A button or a context menu that opens a menu of actions, checkable items, links and submenus, with long press, shortcuts shown on items, groups and typeahead.",
           "customElement": true,
           "tagName": "uni-menu",
           "superclass": { "name": "HTMLElement" },
@@ -5921,16 +5921,14 @@
             },
             {
               "name": "position-area",
-              "description": "Where the popup goes: below the trigger, from its start edge. See Popover.",
+              "description": "Where the popup goes: below the trigger, from its start edge. See Popover. A submenu's: `'inline-end span-block-end'`, beside its item, from its top.",
               "type": { "text": "PositionArea" },
-              "default": "\"block-end span-inline-end\"",
               "fieldName": "positionArea"
             },
             {
               "name": "position-try-fallbacks",
-              "description": "Where it goes when that doesn't fit.",
+              "description": "Where it goes when that doesn't fit. A submenu's: `'flip-inline, flip-block'`.",
               "type": { "text": "string" },
-              "default": "\"flip-block, flip-inline\"",
               "fieldName": "positionTryFallbacks"
             },
             {
@@ -5941,10 +5939,21 @@
               "fieldName": "triggerMode"
             },
             {
+              "name": "trigger-key",
+              "description": "A submenu's item, by key, in the menu around it. Unset, the item it sits in.",
+              "type": { "text": "string" },
+              "fieldName": "triggerKey"
+            },
+            {
               "name": "close-on-select",
               "description": "Unset, the menu closes by the rules above; `true` closes it after every item, `false` keeps it open.",
               "type": { "text": "boolean" },
               "fieldName": "shouldCloseOnSelect"
+            },
+            {
+              "name": "menu",
+              "description": "The menu a submenu opens from. `null`, or an empty attribute, for none.",
+              "type": { "text": "string" }
             }
           ],
           "members": [
@@ -6105,16 +6114,14 @@
               "kind": "field",
               "name": "positionArea",
               "type": { "text": "PositionArea" },
-              "description": "Where the popup goes: below the trigger, from its start edge. See Popover.",
-              "default": "\"block-end span-inline-end\"",
+              "description": "Where the popup goes: below the trigger, from its start edge. See Popover. A submenu's: `'inline-end span-block-end'`, beside its item, from its top.",
               "attribute": "position-area"
             },
             {
               "kind": "field",
               "name": "positionTryFallbacks",
               "type": { "text": "string" },
-              "description": "Where it goes when that doesn't fit.",
-              "default": "\"flip-block, flip-inline\"",
+              "description": "Where it goes when that doesn't fit. A submenu's: `'flip-inline, flip-block'`.",
               "attribute": "position-try-fallbacks"
             },
             {
@@ -6124,6 +6131,13 @@
               "description": "`longPress`: a press runs the trigger's `press`, and a long press or Alt with an arrow opens the menu.",
               "default": "\"press\"",
               "attribute": "trigger-mode"
+            },
+            {
+              "kind": "field",
+              "name": "triggerKey",
+              "type": { "text": "string" },
+              "description": "A submenu's item, by key, in the menu around it. Unset, the item it sits in.",
+              "attribute": "trigger-key"
             },
             {
               "kind": "field",

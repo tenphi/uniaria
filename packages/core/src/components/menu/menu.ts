@@ -36,16 +36,27 @@
  *   asked on the target while the menu is open moves it. The target gets
  *   no attributes.
  *
- * Submenus are step 3 of the spec's Phases.
+ * - Submenus (Submenus): a menu with no trigger or target inside an item
+ *   of another opens as its submenu, found through the inherited `menu`
+ *   link (`./link.ts`) and named by `triggerKey`, else by the item it sits
+ *   in. It registers with that menu, which writes the item's ARIA, opens it
+ *   from Enter, Space, the arrow toward it and a press with focus inside,
+ *   and from a 200 ms hover with focus staying on the item, and closes it
+ *   when hover or focus moves to another item, past the safe area
+ *   (`createSafeArea`). Its popup is nested: non-modal, placed beside the
+ *   item. Escape and the arrow back close one level; an item that runs
+ *   closes every level, and Tab closes them all from the root.
  */
 
 import {
   changeOf,
   createContextMenu,
+  createSafeArea,
   firstFocusable,
   focusableWalker,
   getSettings,
   isComposing,
+  isRtl,
   lastFocusable,
   mergeHandlers,
   partEffect,
@@ -63,7 +74,12 @@ import type {
 } from '../../dom';
 import { containingScopeOf } from '../../dom/focus-scope';
 import { pinToPoint } from '../../dom/position';
-import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
+import type {
+  ChangeDetails,
+  ChangeOptions,
+  ChangeReason,
+  PartProps,
+} from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { collectionItems, toKeys } from '../agent';
 import { TRIGGER_PARTS, button } from '../button/button';
@@ -72,6 +88,8 @@ import { menuList } from '../menu-list/menu-list';
 import type { MenuRun, MenuSelectionMode } from '../menu-list/menu-list';
 import { popover } from '../popover/popover';
 import type { PopoverDismissEvent } from '../popover/popover';
+import { menuLink } from './link';
+import type { MenuLinkApi, MenuSubmenu } from './link';
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 
@@ -80,6 +98,9 @@ const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
  * an item (Pointer and touch, as Select's Resolved questions 6).
  */
 const DRAG_DISTANCE = 10;
+
+/** How long a mouse or pen rests on an item before its submenu opens. */
+const SUBMENU_HOVER_DELAY = 200;
 
 /** The trigger's description in long press mode (React Aria's text). */
 const LONG_PRESS_DESCRIPTION =
@@ -129,6 +150,9 @@ export const menu = defineBehavior({
     'footer',
     'arrow',
   ],
+  // A menu inside an item of another is its submenu (Submenus).
+  links: [menuLink],
+  provides: [menuLink],
   // They sit outside the popup (root AGENTS.md → Part markers).
   outsideParts: [
     'trigger',
@@ -204,10 +228,18 @@ export const menu = defineBehavior({
       true,
     ),
     shouldRestoreFocus: prop(true),
-    positionArea: prop<PositionArea>('block-end span-inline-end'),
-    positionTryFallbacks: prop('flip-block, flip-inline'),
+    // Unset, below the trigger, or beside the item for a submenu
+    // (Positioning).
+    positionArea: prop<PositionArea | undefined>(undefined, {
+      type: 'string',
+    }),
+    positionTryFallbacks: prop<string | undefined>(undefined, {
+      type: 'string',
+    }),
     // Menu's own.
     triggerMode: prop<MenuTriggerMode>('press'),
+    // A submenu's item in its parent; on elements, the item it sits in.
+    triggerKey: prop<string | undefined>(undefined, { type: 'string' }),
     shouldCloseOnSelect: prop<boolean | undefined>(undefined, {
       type: 'boolean',
     }),
@@ -231,7 +263,29 @@ export const menu = defineBehavior({
     const popupElement = () => partElement(ctx, 'root');
     const targetElement = () => partElement(ctx, 'target');
 
-    // The list, named by the trigger (ARIA).
+    // As a submenu (Submenus): the menu it opens from, and its item there.
+    /** Its item's key in `parent`: `triggerKey`, else the item it sits in. */
+    const keyIn = (parent: MenuLinkApi): string | null =>
+      props.triggerKey() ??
+      parent.itemKeyAround(popupElement() ?? partElement(ctx, 'list'));
+    /**
+     * The menu around it, unless it has a trigger or a target of its own:
+     * then it is a separate menu (A menu inside an item).
+     */
+    const parentMenu = (): MenuLinkApi | undefined => {
+      if (ctx.element('trigger') || ctx.element('target')) return undefined;
+      return ctx.link(menuLink, (api) => {
+        const key = keyIn(api);
+        return key === null ? null : api.itemIdOf(key);
+      })?.api;
+    };
+    const submenuAt = (): { parent: MenuLinkApi; key: string } | null => {
+      const parent = parentMenu();
+      const key = parent ? keyIn(parent) : null;
+      return parent && key !== null ? { parent, key } : null;
+    };
+
+    // The list, named by the trigger (ARIA), or a submenu's item.
     const list = ctx.use(
       menuList,
       () => ({
@@ -252,12 +306,18 @@ export const menu = defineBehavior({
         isDisabled: isDisabled(),
         labelledBy:
           props.labelledBy() ??
-          (ctx.element('trigger') ? ctx.ids.trigger : undefined),
+          (ctx.element('trigger') ? ctx.ids.trigger : submenuLabel()),
         onAction: (key: string) => ctx.emit('action', key),
       }),
       { parts: { root: 'list' } },
     );
     const collection = () => list.api.collection();
+    function submenuLabel(): string | undefined {
+      const at = submenuAt();
+      return at ? at.parent.itemIdOf(at.key) : undefined;
+    }
+    const itemElementOf = (key: string) =>
+      ctx.itemElement('item', key) as HTMLElement | null;
 
     /** Where focus goes when the menu opens: from the opening key. */
     let openEdge: 'first' | 'last' = 'first';
@@ -310,6 +370,13 @@ export const menu = defineBehavior({
      */
     const placeFor = (at: ContextOpening | null) => {
       contextOpening.set(at);
+      // A submenu, beside its item, nested in the popup it sits in.
+      const nested = submenuAt();
+      const item = nested ? nested.parent.itemElementOf(nested.key) : null;
+      if (item) {
+        layer.api.placeAt({ source: item, anchor: item, isNested: true });
+        return;
+      }
       const target = targetElement();
       if (!at || !target) {
         layer.api.placeAt(null);
@@ -331,14 +398,18 @@ export const menu = defineBehavior({
       layer.api.placeAt({ source: target, anchor: anchor ?? target });
     };
 
+    /** Popover focuses the list as it opens, except for a hover's submenu. */
+    let shouldFocusOnOpen = true;
     const open = (
       edge: 'first' | 'last',
       change?: ChangeOptions,
       at: ContextOpening | null = defaultOpening(),
+      shouldFocus = true,
     ) => {
       if (isDisabled()) return;
       openEdge = edge;
       closeReason = null;
+      shouldFocusOnOpen = shouldFocus;
       // Before it opens, so it is placed there from its first frame.
       placeFor(at);
       isPlaced = true;
@@ -356,6 +427,8 @@ export const menu = defineBehavior({
      * context menu opened.
      */
     const returnElement = (): HTMLElement | null => {
+      const nested = submenuAt();
+      if (nested) return nested.parent.itemElementOf(nested.key);
       const at = contextOpening.get();
       return at ? at.returnTo : triggerElement();
     };
@@ -370,6 +443,9 @@ export const menu = defineBehavior({
       const popup = popupElement();
       if (!returnTo || !popup) return;
       if (!props.shouldRestoreFocus() || closeReason === 'scroll') return;
+      // The menu it sits in closed: focus goes where that one's goes.
+      if (closeReason === 'parent') return;
+      const parent = parentMenu();
       const doc = returnTo.ownerDocument;
       const isLost = () => {
         const active = doc.activeElement;
@@ -378,6 +454,7 @@ export const menu = defineBehavior({
       if (!isLost()) return;
       doc.defaultView?.setTimeout(() => {
         if (isOpen.get() || !returnTo.isConnected || !isLost()) return;
+        if (parent && !parent.isOpen()) return;
         restoreFocus(returnTo);
       });
     };
@@ -393,10 +470,29 @@ export const menu = defineBehavior({
           isPlaced = false;
           list.api.setTabStop(edgeKey(openEdge));
           openEdge = 'first';
-          return;
+          // Popover moves focus in as its popup shows. One reopened while
+          // still exiting, as a submenu right after the arrow back closed
+          // it and focus went back to its item, stays shown, so focus moves
+          // in here (Focus).
+          if (shouldFocusOnOpen) {
+            ctx.afterFlush(() => {
+              const popup = popupElement();
+              const active = popup?.ownerDocument.activeElement;
+              if (!isOpen.get() || !popup || popup.contains(active ?? null)) {
+                return;
+              }
+              partElement(ctx, 'list')?.focus();
+            });
+          }
+        } else {
+          isPlaced = false;
+          // Its submenus close with it, through the layer stack.
+          cancelHoverOpen();
+          safeArea.stop();
+          restoreLater();
         }
-        isPlaced = false;
-        restoreLater();
+        // A submenu tells the menu it opens from (Submenus).
+        registration?.parent.submenuOpenChange(registration.key, isNowOpen);
       },
     );
 
@@ -406,7 +502,8 @@ export const menu = defineBehavior({
       if (!isOpen.get()) return;
       const shouldClose = props.shouldCloseOnSelect() ?? closesAfter(ran);
       if (!shouldClose) return;
-      close(
+      // Every level, from a submenu's item (Submenus).
+      closeTree(
         changeOf(
           'option',
           ran.event,
@@ -435,8 +532,16 @@ export const menu = defineBehavior({
         shouldBlockOutsidePress: props.shouldBlockOutsidePress(),
         // Menu restores focus itself, a task later (Focus).
         shouldRestoreFocus: false,
-        positionArea: props.positionArea(),
-        positionTryFallbacks: props.positionTryFallbacks(),
+        shouldFocusOnOpen,
+        // Below the trigger, or beside a submenu's item (Positioning).
+        positionArea:
+          props.positionArea() ??
+          (submenuAt()
+            ? 'inline-end span-block-end'
+            : 'block-end span-inline-end'),
+        positionTryFallbacks:
+          props.positionTryFallbacks() ??
+          (submenuAt() ? 'flip-inline, flip-block' : 'flip-block, flip-inline'),
       }),
       {
         parts: {
@@ -506,7 +611,11 @@ export const menu = defineBehavior({
             if (own?.contains(origin)) return;
           }
           if (!props.isDismissable()) return;
-          const shouldBlock = props.shouldBlockOutsidePress();
+          // A submenu blocks nothing: the menu it opens from blocks what
+          // lies outside them both (Pointer and touch, Inside the tree).
+          const shouldBlock = submenuAt()
+            ? false
+            : props.shouldBlockOutsidePress();
           const isBlocked =
             typeof shouldBlock === 'function'
               ? shouldBlock(origin)
@@ -674,12 +783,230 @@ export const menu = defineBehavior({
       if (distance >= DRAG_DISTANCE) list.api.run(key, pointerEvent);
     };
 
+    // Its submenus (Submenus): one registered per item that opens one.
+    const submenus = ctx.state<ReadonlyMap<string, MenuSubmenu>>(new Map());
+    /** The item whose submenu is open: one per level. */
+    const openSubmenuKey = ctx.state<string | null>(null);
+    const submenuOf = (key: string) => submenus.get().get(key);
+    const hasSubmenu = (key: string) =>
+      submenuOf(key) !== undefined && list.api.isEnabled(key);
+    const safeArea = createSafeArea();
+    let hoverTimer: ReturnType<typeof setTimeout> | undefined;
+    /** The item whose submenu the timer opens. */
+    let hoverKey: string | null = null;
+    const cancelHoverOpen = () => {
+      clearTimeout(hoverTimer);
+      hoverTimer = undefined;
+      hoverKey = null;
+    };
+    /** The last mouse or pen move over an item's own content. */
+    let lastMove: { key: string; event: PointerEvent } | null = null;
+    ctx.effect(() => () => {
+      cancelHoverOpen();
+      safeArea.stop();
+    });
+
+    /** Closes the open submenu, as hover or focus left its item. */
+    const closeSubmenu = (reason: ChangeReason, event?: unknown) => {
+      const key = openSubmenuKey.get();
+      if (key === null) return;
+      submenuOf(key)?.close(changeOf(reason, event, itemElementOf(key)));
+    };
+
+    list.api.setSubmenus({
+      has: hasSubmenu,
+      // Enter, Space, a press or an agent: focus inside (Focus).
+      open(key, event) {
+        const submenu = submenuOf(key);
+        if (!submenu) return;
+        const change = changeOf('trigger', event, itemElementOf(key));
+        if (!isOpen.get()) open('first', change);
+        submenu.open(change, true);
+      },
+    });
+
+    // A mouse or pen that moves onto an item and rests there opens its
+    // submenu, with focus staying on the item; one that moves onto another
+    // item closes the open one (Submenus). An item that comes to lie under
+    // a resting pointer, as a list opens, does neither.
+    list.api.setHoverListener((key, pointerEvent, isMove) => {
+      if (!isMove) return;
+      cancelHoverOpen();
+      if (openSubmenuKey.get() !== key) closeSubmenu('hover', pointerEvent);
+      const submenu = submenuOf(key);
+      if (!submenu || !hasSubmenu(key) || submenu.isOpen()) return;
+      hoverKey = key;
+      hoverTimer = setTimeout(() => {
+        hoverTimer = undefined;
+        hoverKey = null;
+        if (!isOpen.get() || list.api.hoveredKey() !== key) return;
+        ctx.batch(() =>
+          submenu.open(
+            changeOf('hover', pointerEvent, itemElementOf(key)),
+            false,
+          ),
+        );
+      }, SUBMENU_HOVER_DELAY);
+    });
+    ctx.watch(list.api.hoveredKey, (key) => {
+      if (key !== hoverKey) cancelHoverOpen();
+    });
+    // Focus on another item closes it too.
+    ctx.watch(list.api.roving.focusedKey, (key) => {
+      if (key !== null && openSubmenuKey.get() !== key) closeSubmenu('focus');
+    });
+
+    // The safe area (Submenus): a pointer that leaves the open submenu's
+    // item toward it crosses other items without taking them, until it
+    // rests.
+    list.api.setHoverGuard((key, pointerEvent, replay) => {
+      const open = openSubmenuKey.get();
+      if (open === null || open === key) {
+        safeArea.stop();
+        return false;
+      }
+      const point = { x: pointerEvent.clientX, y: pointerEvent.clientY };
+      if (safeArea.contains(point, replay)) return true;
+      safeArea.stop();
+      return false;
+    });
+    /** Pointer moves and leaves on an item, for the safe area. */
+    const onItemPointer = (key: string, pointerEvent: PointerEvent) => {
+      if (pointerEvent.pointerType === 'touch') return;
+      if (list.api.isFromNested(key, pointerEvent)) {
+        // In the submenu itself.
+        lastMove = null;
+        safeArea.stop();
+        return;
+      }
+      if (pointerEvent.type === 'pointermove') {
+        lastMove = { key, event: pointerEvent };
+        return;
+      }
+      // Leaving the item of the open submenu, from its own content.
+      const from = lastMove?.key === key ? lastMove.event : null;
+      lastMove = null;
+      const popup = submenuOf(key)?.popup();
+      if (!from || openSubmenuKey.get() !== key || !popup) return;
+      safeArea.start({ x: from.clientX, y: from.clientY }, popup, 'x');
+    };
+
+    /**
+     * Keys on an item for submenus (Keyboard): the arrow toward a submenu
+     * opens it, the one back closes this submenu, and Escape on the item of
+     * a submenu that hover opened closes that one.
+     */
+    const onItemSubmenuKey = (key: string, keyEvent: KeyboardEvent) => {
+      if (keyEvent.defaultPrevented || isComposing(keyEvent)) return;
+      if (list.api.isFromNested(key, keyEvent)) return;
+      if (
+        keyEvent.altKey ||
+        keyEvent.ctrlKey ||
+        keyEvent.metaKey ||
+        keyEvent.shiftKey
+      ) {
+        return;
+      }
+      const element = itemElementOf(key);
+      const isBackward = isRtl(element);
+      const inward = isBackward ? 'ArrowLeft' : 'ArrowRight';
+      const outward = isBackward ? 'ArrowRight' : 'ArrowLeft';
+      if (keyEvent.key === inward && hasSubmenu(key)) {
+        keyEvent.preventDefault();
+        submenuOf(key)?.open(changeOf('trigger', keyEvent, element), true);
+        return;
+      }
+      if (keyEvent.key === 'Escape' && openSubmenuKey.get() === key) {
+        keyEvent.preventDefault();
+        submenuOf(key)?.dismiss(keyEvent);
+        return;
+      }
+      if (keyEvent.key === outward && submenuAt()) {
+        keyEvent.preventDefault();
+        // As Escape: back to its item (Focus).
+        layer.api.dismiss('escape', keyEvent);
+      }
+    };
+
+    // As a submenu, it registers with the menu it opens from, which may
+    // resolve after it starts (Submenus).
+    const asSubmenu: MenuSubmenu = {
+      isOpen: () => isOpen.get(),
+      listId: () => ctx.ids.list,
+      popup: popupElement,
+      open(change, shouldFocus) {
+        if (isOpen.get()) {
+          if (shouldFocus) asSubmenu.focusFirst();
+          return;
+        }
+        open('first', change, null, shouldFocus);
+      },
+      focusFirst() {
+        const key = edgeKey('first');
+        list.api.setTabStop(key);
+        if (key !== null) list.api.roving.focus(key);
+        else partElement(ctx, 'list')?.focus();
+      },
+      close: (change) => close(change),
+      dismiss: (event) => layer.api.dismiss('escape', event),
+    };
+    let registration: {
+      readonly parent: MenuLinkApi;
+      readonly key: string;
+      readonly unregister: () => void;
+    } | null = null;
+    const register = () => {
+      const at = submenuAt();
+      if (
+        registration?.parent === at?.parent &&
+        registration?.key === at?.key
+      ) {
+        return;
+      }
+      registration?.unregister();
+      registration = at
+        ? { ...at, unregister: at.parent.registerSubmenu(at.key, asSubmenu) }
+        : null;
+    };
+    ctx.effect(() => {
+      register();
+      return () => {
+        registration?.unregister();
+        registration = null;
+      };
+    });
+    ctx.watch(() => submenuAt()?.parent, register);
+    ctx.watch(() => submenuAt()?.key, register);
+    partEffect(ctx, 'root', () => register());
+    // Hover in it takes focus while its parent has focus (Focus).
+    list.api.setHoverFocus(() => {
+      const parent = registration?.parent;
+      return (
+        !!parent &&
+        isOpen.get() &&
+        parent.hasFocus() &&
+        !parent.isFocusVisible()
+      );
+    });
+
+    /** Closes this menu and every menu it opened from. */
+    const closeTree = (change?: ChangeOptions) => {
+      submenuAt()?.parent.closeTree(change);
+      close(change);
+    };
+
     /**
      * Tab closes the menu and moves on, past the popup, from the trigger or
      * where a context menu found focus (Keyboard; Select's Resolved
      * questions 5).
      */
-    const onPopupKeyDown = (keyEvent: KeyboardEvent) => {
+    const onPopupKeyDown = (keyEvent: KeyboardEvent): void => {
+      // From a submenu, from the root of the tree (Keyboard).
+      const nested = submenuAt();
+      if (nested) {
+        nested.parent.onPopupKeyDown(keyEvent);
+        return;
+      }
       if (keyEvent.key !== 'Tab' || keyEvent.defaultPrevented) return;
       if (keyEvent.altKey || keyEvent.ctrlKey || keyEvent.metaKey) return;
       // From where focus goes back to (Focus), else the target.
@@ -721,9 +1048,65 @@ export const menu = defineBehavior({
       onTriggerPointerDown,
       onItemPointerUp,
       onPopupKeyDown,
+      onItemSubmenuKey,
+      onItemPointer,
+      submenuOf,
+      isSubmenuEnabled: hasSubmenu,
+      openSubmenuKey: () => openSubmenuKey.get(),
       // As Enter on the trigger opens it (spec, Actions).
       open: () => open('first'),
       close: () => close(),
+      // The `menu` link (`MenuLinkApi`), for its submenus.
+      isOpen: () => isOpen.get(),
+      itemIdOf: (key: string) => list.api.itemId(key),
+      itemElementOf,
+      itemKeyAround(node: Node | null): string | null {
+        if (!node) return null;
+        for (const key of collection().keys) {
+          if (itemElementOf(key)?.contains(node)) return key;
+        }
+        return null;
+      },
+      registerSubmenu(key: string, submenu: MenuSubmenu) {
+        ctx.batch(() => {
+          submenus.set(new Map(submenus.get()).set(key, submenu));
+          if (submenu.isOpen()) openSubmenuKey.set(key);
+          ctx.invalidateItems([key]);
+        });
+        return () => {
+          if (submenus.get().get(key) !== submenu) return;
+          ctx.batch(() => {
+            const next = new Map(submenus.get());
+            next.delete(key);
+            submenus.set(next);
+            if (openSubmenuKey.get() === key) openSubmenuKey.set(null);
+            ctx.invalidateItems([key]);
+          });
+        };
+      },
+      submenuOpenChange(key: string, isNowOpen: boolean) {
+        ctx.batch(() => {
+          if (isNowOpen) {
+            cancelHoverOpen();
+            // One per level (Submenus).
+            for (const [other, submenu] of submenus.get()) {
+              if (other !== key && submenu.isOpen()) {
+                submenu.close(
+                  changeOf('trigger', undefined, itemElementOf(other)),
+                );
+              }
+            }
+            openSubmenuKey.set(key);
+          } else if (openSubmenuKey.get() === key) {
+            openSubmenuKey.set(null);
+            safeArea.stop();
+          }
+          ctx.invalidateItems([key]);
+        });
+      },
+      closeTree,
+      hasFocus: () => list.api.isFocusWithin(),
+      isFocusVisible: () => list.api.isFocusVisible(),
     };
   },
   expose({ props, api }) {
@@ -826,12 +1209,44 @@ export const menu = defineBehavior({
   connectItem({ api }, part, key) {
     const item = api.list.connectItem(part, key) as DomPartProps;
     if (part !== 'item') return item as PartProps;
+    const on = mergeHandlers(
+      // Before MenuList's, which would take the keys.
+      { keydown: (keyEvent) => api.onItemSubmenuKey(key, keyEvent) },
+      item.on ?? {},
+      {
+        pointerup(pointerEvent) {
+          if (api.list.api.isFromNested(key, pointerEvent)) return;
+          api.onItemPointerUp(key, pointerEvent);
+        },
+        pointermove: (pointerEvent) => api.onItemPointer(key, pointerEvent),
+        pointerleave: (pointerEvent) => api.onItemPointer(key, pointerEvent),
+      },
+    );
+    if (!api.submenuOf(key)) return { ...item, on } as PartProps;
+    // An item that opens a submenu (ARIA): a plain menuitem, which says so
+    // unless disabled, and leaves the Tab order while it is open. It is
+    // named by its text value too: the open submenu sits inside it, so
+    // its content would join its name, and the submenu's, which browsers
+    // take from the item's content while following `aria-labelledby`.
+    const isEnabled = api.isSubmenuEnabled(key);
+    const isOpen = api.openSubmenuKey() === key;
     const result: DomPartProps = {
       ...item,
-      on: mergeHandlers(item.on ?? {}, {
-        pointerup: (pointerEvent) =>
-          api.onItemPointerUp(key, pointerEvent as PointerEvent),
-      }),
+      attrs: {
+        ...item.attrs,
+        role: 'menuitem',
+        'aria-label':
+          api.list.api.collection().get(key)?.textValue || undefined,
+        'aria-checked': undefined,
+        'aria-haspopup': isEnabled ? 'menu' : undefined,
+        'aria-expanded': isEnabled ? String(isOpen) : undefined,
+        'aria-controls': isOpen ? api.submenuOf(key)?.listId() : undefined,
+        'data-open': flag(isOpen),
+        'data-selected': undefined,
+        'data-checkable': undefined,
+        ...(isOpen ? { tabindex: '-1' } : {}),
+      },
+      on,
     };
     return result as PartProps;
   },

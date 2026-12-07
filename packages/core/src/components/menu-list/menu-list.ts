@@ -29,6 +29,13 @@
  *   focus to it while focus is in the list and not visible, as React
  *   Aria's menus do. While a press that started on one item lasts, the
  *   others take no hover.
+ * - Menu's submenus hook in through the api (Menu spec, Submenus): an item
+ *   with a submenu opens it instead of running (`setSubmenus`), a guard
+ *   sees each hover first (`setHoverGuard`, the safe area), a listener
+ *   hears each one taken (`setHoverListener`), and a submenu's hover may
+ *   move focus in from the menu it opened from (`setHoverFocus`). Events
+ *   from a nested component inside an item (a submenu in its trigger item)
+ *   are that component's, so the item ignores them.
  *
  * Item props are cached per key, so every change an item shows is reported
  * with `ctx.invalidateItems()`.
@@ -74,6 +81,37 @@ export interface MenuRun {
   readonly via: 'enter' | 'space' | 'press';
   readonly event?: unknown;
 }
+
+/**
+ * The submenus Menu opens from items (Menu spec, Submenus): an item that
+ * has one opens it instead of running.
+ */
+export interface MenuListSubmenus {
+  /** Whether the item opens a submenu. */
+  has(key: string): boolean;
+  /** Opens the item's submenu with focus inside: Enter, Space, a press. */
+  open(key: string, event?: unknown): void;
+}
+
+/**
+ * Sees each hover an item is about to take: `true` ignores it, and
+ * `replay` takes it later (Menu's safe area).
+ */
+export type MenuHoverGuard = (
+  key: string,
+  event: PointerEvent,
+  replay: () => void,
+) => boolean;
+
+/**
+ * Hears each hover an item takes: `isMove` for a pointer that moved over
+ * it, not one the item came to lie under (Menu's submenus).
+ */
+export type MenuHoverListener = (
+  key: string,
+  event: PointerEvent,
+  isMove: boolean,
+) => void;
 
 /** The item shape the accessors read by default: a collection's, and more. */
 interface DefaultMenuItem extends DefaultItem {
@@ -341,6 +379,12 @@ export const menuList = defineBehavior({
 
     /** Listeners Menu adds, to close after an item runs. */
     const runListeners: ((run: MenuRun) => void)[] = [];
+    /** What Menu sets for its submenus (Submenus). */
+    let submenus: MenuListSubmenus | null = null;
+    let hoverGuard: MenuHoverGuard | null = null;
+    let hoverListener: MenuHoverListener | null = null;
+    /** Hover may take focus from outside the list: a submenu's, from its parent. */
+    let canHoverFocus: (() => boolean) | null = null;
 
     /**
      * Runs an item (Selection, Events): its check first, then the
@@ -352,6 +396,11 @@ export const menuList = defineBehavior({
       runEvent?: unknown,
     ): boolean => {
       if (!isEnabled(key)) return false;
+      // An item with a submenu opens it and runs nothing (Submenus).
+      if (submenus?.has(key)) {
+        submenus.open(key, runEvent);
+        return true;
+      }
       const kind = kindOf(key);
       const current = value();
       if (kind === 'checkbox') {
@@ -445,15 +494,36 @@ export const menuList = defineBehavior({
       ) {
         return;
       }
+      const replay = () =>
+        ctx.batch(() => onHover(key, pointerEvent, shouldFocus));
+      if (hoverGuard?.(key, pointerEvent, replay)) return;
       hoveredKey.set(key);
+      hoverListener?.(key, pointerEvent, shouldFocus);
       if (
         shouldFocus &&
-        focusWithin.isFocusWithin() &&
+        (focusWithin.isFocusWithin() || canHoverFocus?.() === true) &&
         !focusWithin.isFocusVisible() &&
         element.ownerDocument.activeElement !== element
       ) {
         roving.focus(key);
       }
+    };
+
+    /**
+     * Whether an event on an item came from another component inside it,
+     * such as the submenu nested in its item (Submenus): that one's own.
+     */
+    const isFromNested = (key: string, domEvent: Event): boolean => {
+      const element = itemElement(key);
+      if (!element) return false;
+      for (const node of domEvent.composedPath?.() ?? []) {
+        if (node === element) return false;
+        const candidate = node as Element;
+        if (candidate.nodeType === 1 && candidate.hasAttribute('data-uni')) {
+          return true;
+        }
+      }
+      return false;
     };
 
     /** The item's press, but the click Enter causes on a link runs it. */
@@ -467,8 +537,8 @@ export const menuList = defineBehavior({
       };
     };
 
-    const itemHandlers = (key: string) =>
-      mergeHandlers(
+    const itemHandlers = (key: string): DomHandlers => {
+      const handlers = mergeHandlers(
         // Before the roving focus, which would take Space for typeahead.
         { keydown: (keyEvent) => onItemKeyDown(key, keyEvent) },
         roving.itemProps(key).on ?? {},
@@ -482,7 +552,21 @@ export const menuList = defineBehavior({
             if (hoveredKey.get() === key) hoveredKey.set(null);
           },
         },
-      );
+      ) as Record<string, (domEvent: Event) => void>;
+      // A submenu's events bubble through the item it sits in. Entering
+      // and leaving are the item's own: React backs them with `pointerover`
+      // and `pointerout`, whose targets are other elements.
+      const own: Record<string, (domEvent: Event) => void> = {};
+      for (const [type, handler] of Object.entries(handlers)) {
+        own[type] =
+          type === 'pointerenter' || type === 'pointerleave'
+            ? handler
+            : (domEvent) => {
+                if (!isFromNested(key, domEvent)) handler(domEvent);
+              };
+      }
+      return own as DomHandlers;
+    };
 
     ctx.itemEffect('item', (key) => () => {
       // A row that unmounts under a resting pointer gets no pointerleave.
@@ -604,7 +688,11 @@ export const menuList = defineBehavior({
       roving,
       hoveredKey: () => hoveredKey.get(),
       pressedKey: press.pressedKey,
+      isFocusWithin: focusWithin.isFocusWithin,
       isFocusVisible: focusWithin.isFocusVisible,
+      isFromNested,
+      /** An item's id, made from the list's (Menu names a submenu by it). */
+      itemId: (key: string) => itemId(ctx.ids.root, 'item', key),
       hasEmpty: () => hasEmpty.get(),
       base: () => ctx.ids.root,
       itemHandlers,
@@ -623,6 +711,25 @@ export const menuList = defineBehavior({
       /** Hears every item that runs (Menu's closing). */
       onRun(listener: (ran: MenuRun) => void) {
         runListeners.push(listener);
+      },
+      /** The items that open submenus (Menu's Submenus). */
+      setSubmenus(next: MenuListSubmenus | null) {
+        submenus = next;
+      },
+      /** Sees each hover first (Menu's safe area). */
+      setHoverGuard(guard: MenuHoverGuard | null) {
+        hoverGuard = guard;
+      },
+      /** Hears each hover taken (Menu's submenus). */
+      setHoverListener(listener: MenuHoverListener | null) {
+        hoverListener = listener;
+      },
+      /**
+       * Lets hover take focus while focus is outside the list, as a
+       * submenu's does while its parent has it (Focus).
+       */
+      setHoverFocus(read: (() => boolean) | null) {
+        canHoverFocus = read;
       },
       /**
        * Runs an item as a press does: the agent bridge's path (Agent

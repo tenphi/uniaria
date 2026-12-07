@@ -82,7 +82,7 @@ import {
   requestOwner,
 } from '@uniaria/core/dom';
 
-import { checkMarkers, registerMarkers, warnOnce } from './markers';
+import { checkMarkers, isHost, registerMarkers, warnOnce } from './markers';
 import { checkOwned } from './owned';
 
 export interface DefineElementOptions {
@@ -173,26 +173,31 @@ interface AdoptedItem {
 }
 
 /**
- * An element's text as typeahead reads it, whitespace collapsed, without
- * the text of the elements in `excluded`.
+ * An element's text as typeahead reads it: whitespace collapsed, without
+ * the text of the elements in `excluded`, or of a UniAria host inside it,
+ * such as a submenu inside its trigger item (Menu spec, Submenus).
  */
 function textOf(
   element: HTMLElement,
   excluded: readonly HTMLElement[] = [],
 ): string {
-  let text = element.textContent ?? '';
-  if (excluded.length > 0) {
-    text = '';
-    const walker = element.ownerDocument.createTreeWalker(
-      element,
-      NodeFilter.SHOW_TEXT,
-    );
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const isExcluded = excluded.some((each) => each.contains(node));
-      if (!isExcluded) text += node.nodeValue ?? '';
+  return ownText(element, excluded).replace(/\s+/g, ' ').trim();
+}
+
+function ownText(node: Node, excluded: readonly HTMLElement[]): string {
+  let text = '';
+  for (const child of node.childNodes) {
+    if (child.nodeType === Node.TEXT_NODE) {
+      text += child.nodeValue ?? '';
+    } else if (
+      child.nodeType === Node.ELEMENT_NODE &&
+      !isHost(child as Element) &&
+      !excluded.includes(child as HTMLElement)
+    ) {
+      text += ownText(child, excluded);
     }
   }
-  return text.replace(/\s+/g, ' ').trim();
+  return text;
 }
 
 /** An item's level from its attribute: a whole number from 1, else 1. */
