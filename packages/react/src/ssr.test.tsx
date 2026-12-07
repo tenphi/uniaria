@@ -420,7 +420,7 @@ describe('Select on the server', () => {
     expect(trigger).toContain('aria-controls="fruit"');
     const popover = html.match(/<div[^>]*popover[^>]*>/)![0];
     expect(popover).toContain('popover="manual"');
-    expect(popover).not.toContain('role=');
+    expect(popover).toContain('role="presentation"');
     expect(popover).not.toContain('tabindex=');
     const [, banana] = html.match(/<li[^>]*>/g)!;
     expect(banana).toContain('aria-selected="true"');
@@ -477,7 +477,7 @@ describe('Combobox on the server', () => {
     expect(button).toContain('aria-label="Show suggestions"');
     const popover = html.match(/<div[^>]*popover[^>]*>/)![0];
     expect(popover).toContain('popover="manual"');
-    expect(popover).not.toContain('role=');
+    expect(popover).toContain('role="presentation"');
     const [, banana] = html.match(/<li[^>]*>/g)!;
     expect(banana).toContain('aria-selected="true"');
     expect(banana).not.toContain('tabindex');
