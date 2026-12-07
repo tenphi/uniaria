@@ -284,7 +284,11 @@ in the release's task. Where it differs from React Aria: `offsetX` and
 value plus the offset with no rounding adding up; `pointercancel`, Escape,
 the window losing focus (dnd-kit cancels when the page is hidden), disabling
 and stopping end the drag with `isCanceled`, so the definition puts back what
-it moved; a new press of the same kind ends a drag whose release
+it moved, and `dragend`'s `cause` says which (decided 2026-12-07), so a
+value control tells them apart: Slider and Area put the value back on
+Escape and the window losing focus, and keep what the drag reached on
+`pointercancel` (a touch that scrolls, a system gesture), disabling and a
+stop; a new press of the same kind ends a drag whose release
 the page missed; and the part gets `touch-action: none` inline, yielding to
 the consumer's, where React Aria leaves it to the consumer. Arrows are
 physical, as in both. `shouldStart` and `pointerTypes` came with the lasso.
@@ -630,9 +634,12 @@ from UI SDK as well: `onCommit` reports only a change, once held keys are
 let go (Slider's rule); the position is `--area-x` and `--area-y` in
 percentages, from the inline start and the top, rather than an inline
 `inset-inline-start` and `top`; and the reasons are Slider's (`press`,
-`drag`, `step`, `input`). Escape puts back the value exactly, even one
-off the step grid, and stopping the instance ends a press or held keys
-as finished, as a stop ends a drag. Cube UI Kit has no color area.
+`drag`, `step`, `input`). Escape and the window losing focus put back the
+value exactly, even one off the step grid, a press that hasn't moved yet
+included (decided 2026-12-07; the press listens for the blur itself, since
+`createDrag` reports no `dragend` before a drag starts), while
+`pointercancel` and stopping the instance end a press or held keys as
+finished, as a stop ends a drag. Cube UI Kit has no color area.
 
 Inline edit (issue #121) is UI SDK's `createInlineEdit` as an interaction:
 Enter or F2 starts with the text selected, a printable key starts over with

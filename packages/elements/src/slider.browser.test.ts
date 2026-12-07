@@ -137,6 +137,61 @@ describe('the reasons a change reports', () => {
     expect(commits).toEqual([]);
   });
 
+  it('drag for the window losing focus, back to where the drag started, with no commit', async () => {
+    const { host, at } = render('default-value="50"');
+    const { changes, commits } = record(host);
+    await pointer.down(host.querySelector('.thumb')!);
+    await pointer.move(at(70));
+    window.dispatchEvent(new FocusEvent('blur'));
+    await pointer.up();
+    expect(changes).toEqual([
+      { value: 60, reason: 'drag' },
+      { value: 70, reason: 'drag' },
+      { value: 50, reason: 'drag' },
+    ]);
+    expect(commits).toEqual([]);
+  });
+
+  it('puts back a track press that never moved when the window loses focus', async () => {
+    const { host, at } = render('default-value="50"');
+    const { changes, commits } = record(host);
+    await pointer.down(at(30));
+    window.dispatchEvent(new FocusEvent('blur'));
+    await pointer.up();
+    expect(changes).toEqual([
+      { value: 30, reason: 'press' },
+      { value: 50, reason: 'drag' },
+    ]);
+    expect(commits).toEqual([]);
+  });
+
+  it('commits what a drag reached when the browser cancels the pointer', () => {
+    const { host, at } = render('default-value="50"');
+    const { changes, commits } = record(host);
+    const send = (type: string, target: Element, on: EventTarget = target) => {
+      const box = target.getBoundingClientRect();
+      on.dispatchEvent(
+        new PointerEvent(type, {
+          pointerId: 9,
+          pointerType: 'touch',
+          isPrimary: true,
+          button: 0,
+          buttons: 1,
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          clientX: box.left + box.width / 2,
+          clientY: box.top + box.height / 2,
+        }),
+      );
+    };
+    send('pointerdown', host.querySelector('.thumb')!);
+    send('pointermove', at(70), document);
+    send('pointercancel', at(70), document);
+    expect(changes).toEqual([{ value: 70, reason: 'drag' }]);
+    expect(commits).toEqual([70]);
+  });
+
   it("input for a screen reader's adjustment, which commits at once", () => {
     const { host } = render('default-value="50"');
     const { changes, commits } = record(host);
