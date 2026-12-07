@@ -77,7 +77,11 @@ export async function listbox(context: PatternContext): Promise<void> {
   const box = findWidget(context, ['listbox']);
   if (!box) return missing(context, 'listbox', 'listbox');
   context.watch(box);
-  requireName(context, box, 'listbox');
+  // A combobox's popup is reached from the combobox, which is the tab stop
+  // and names it, and choosing an option there closes it.
+  const owner = triggerOf(box);
+  const isPopup = !!owner && roleOf(owner) === 'combobox';
+  if (!isPopup) requireName(context, box, 'listbox');
   checkOwned(context, box, ['option'], 'listbox');
   const isMultiple = box.getAttribute('aria-multiselectable') === 'true';
   const options = withRole(box, ['option']);
@@ -112,10 +116,6 @@ export async function listbox(context: PatternContext): Promise<void> {
     source: 'listbox',
   };
   const arrows = arrowsFor(orientationOf(context, box), isRtl(box));
-  // A combobox's popup is reached from the combobox, which is the tab stop,
-  // and choosing an option there closes it.
-  const owner = triggerOf(box);
-  const isPopup = !!owner && roleOf(owner) === 'combobox';
   checkTabStop(context, composite, !isPopup);
   if (options.length < 2) return;
   // Keys reach a combobox's list from the combobox, unless the list takes

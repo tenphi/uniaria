@@ -324,12 +324,12 @@ describe('widgets that follow their pattern pass', () => {
     await checkPattern(root, 'listbox');
   });
 
-  it("an open combobox's listbox, whose keys go to the combobox", async () => {
+  it("an open combobox's unnamed listbox, whose keys go to the combobox", async () => {
     const root = render(`
       <div>
         <div role="combobox" tabindex="0" aria-label="Fruit" aria-haspopup="listbox"
           aria-expanded="true" aria-controls="fruit" aria-activedescendant="apple">Apple</div>
-        <div role="listbox" id="fruit" aria-label="Fruit">
+        <div role="listbox" id="fruit">
           <div role="option" id="apple" aria-selected="true">Apple</div>
           <div role="option" id="banana" aria-selected="false">Banana</div>
           <div role="option" id="cherry" aria-selected="false">Cherry</div>
