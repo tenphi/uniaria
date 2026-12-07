@@ -111,8 +111,13 @@ export { changeOf, sourceOf } from './change';
 export { onFormReset } from './form-reset';
 export type { FormResetOptions } from './form-reset';
 export { createItemPress, createPress, isVirtualClick } from './press';
-export { createDescription } from './description';
-export type { Description, DescriptionOptions } from './description';
+export { createDescription, createTextDescriptions } from './description';
+export type {
+  Description,
+  DescriptionOptions,
+  TextDescriptions,
+  TextDescriptionsOptions,
+} from './description';
 export { createRepeatPress } from './repeat-press';
 export type { RepeatPress, RepeatPressOptions } from './repeat-press';
 export { createStickToBottom } from './stick-to-bottom';

@@ -1,0 +1,520 @@
+---
+title: MenuList
+description: A menu's list without a popup, with action, checkbox, radio and link items, shortcuts, groups and typeahead.
+---
+
+import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
+
+import css from './demos/menu-list.css?raw';
+import html from './demos/menu-list.html?raw';
+import javascript from './demos/menu-list.js?raw';
+
+A menu list is the list inside a menu: items that run actions, items that
+check and uncheck, and links. It has no popup and no button; for a button
+that opens one, use [Menu](./menu.mdx), which is this list inside a
+[Popover](./popover.mdx), as Select is a Listbox inside one. Render a
+MenuList on its own for a menu that is always shown, such as a panel of
+actions beside a selection.
+
+The list gets `role="menu"` and each item `role="menuitem"`,
+`"menuitemcheckbox"` or `"menuitemradio"`. UniAria moves focus between the
+items and handles the arrows, Home and End, the page keys and typeahead,
+and runs an item on Enter, Space or a press. Everything on this page about
+items, groups, links and shortcuts applies to Menu too.
+
+It follows the WAI-ARIA [Menu pattern](https://www.w3.org/WAI/ARIA/apg/patterns/menubar/).
+
+<Preview
+  title="A menu list"
+  scripts={['/demo/menu-list.js']}
+  html={html}
+  css={css}
+  javascript={javascript}
+/>
+
+## Usage
+
+<Tabs label="Usage">
+<Tab label="React">
+
+```tsx
+import { formatShortcut } from '@uniaria/core/dom';
+import { useMenuList } from '@uniaria/react/menu-list';
+
+const actions = [
+  { key: 'cut', textValue: 'Cut', shortcut: 'mod+x' },
+  { key: 'copy', textValue: 'Copy', shortcut: 'mod+c' },
+  { key: 'paste', textValue: 'Paste', shortcut: 'mod+v', isDisabled: true },
+];
+
+export function EditActions(props: { onAction(key: string): void }) {
+  const edit = useMenuList({ items: actions, onAction: props.onAction });
+  return (
+    <div {...edit.parts.root} aria-label="Edit">
+      {actions.map((item) => (
+        <div key={item.key} {...edit.getItemProps('item', item.key)}>
+          <span {...edit.getItemProps('itemLabel', item.key)}>
+            {item.textValue}
+          </span>
+          <kbd {...edit.getItemProps('itemShortcut', item.key)}>
+            {formatShortcut(item.shortcut)}
+          </kbd>
+        </div>
+      ))}
+    </div>
+  );
+}
+```
+
+`getItemProps(part, key)` returns the props of one item part. Moving focus
+or checking an item later doesn't render the list again: UniAria writes the
+change to the item elements.
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+import { formatShortcut } from '@uniaria/core/dom';
+import { useMenuList } from '@uniaria/vue/menu-list';
+
+const actions = [
+  { key: 'cut', textValue: 'Cut', shortcut: 'mod+x' },
+  { key: 'copy', textValue: 'Copy', shortcut: 'mod+c' },
+  { key: 'paste', textValue: 'Paste', shortcut: 'mod+v', isDisabled: true },
+];
+
+const emit = defineEmits<{ action: [key: string] }>();
+
+const edit = useMenuList({
+  items: actions,
+  onAction: (key) => emit('action', key),
+});
+</script>
+
+<template>
+  <div v-bind="edit.parts.root" aria-label="Edit">
+    <div
+      v-for="item in actions"
+      :key="item.key"
+      v-bind="edit.getItemProps('item', item.key)"
+    >
+      <span v-bind="edit.getItemProps('itemLabel', item.key)">
+        {{ item.textValue }}
+      </span>
+      <kbd v-bind="edit.getItemProps('itemShortcut', item.key)">
+        {{ formatShortcut(item.shortcut) }}
+      </kbd>
+    </div>
+  </div>
+</template>
+```
+
+`getItemProps(part, key)` returns the props of one item part. Moving focus
+or checking an item later doesn't render the list again: UniAria writes the
+change to the item elements.
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-menu-list id="edit" disabled-keys='["paste"]'>
+  <div data-uni="menu-list" aria-label="Edit">
+    <div data-element="Item" data-key="cut" data-shortcut="mod+x">
+      <span data-element="ItemLabel">Cut</span>
+      <kbd data-element="ItemShortcut">Ctrl+X</kbd>
+    </div>
+    <div data-element="Item" data-key="copy" data-shortcut="mod+c">
+      <span data-element="ItemLabel">Copy</span>
+      <kbd data-element="ItemShortcut">Ctrl+C</kbd>
+    </div>
+    <div data-element="Item" data-key="paste" data-shortcut="mod+v">
+      <span data-element="ItemLabel">Paste</span>
+      <kbd data-element="ItemShortcut">Ctrl+V</kbd>
+    </div>
+  </div>
+</uni-menu-list>
+
+<script type="module">
+  import '@uniaria/elements/menu-list';
+
+  document.querySelector('#edit').addEventListener('action', (event) => {
+    console.log('Ran', event.detail);
+  });
+</script>
+```
+
+The element reads its items from the markup (see below). The shortcut's
+text is yours: `formatShortcut()` from `@uniaria/core/dom` gives it in the
+platform's form.
+
+</Tab>
+</Tabs>
+
+### Items and keys
+
+`items` is an array in display order. Every item needs a key, a string that
+is unique in the list, groups included. Without accessors, an item is read as
+`{ key, textValue, isDisabled?, href?, shortcut?, selectionMode?, items? }`.
+For other data, pass accessors instead of copying it: `getKey`,
+`getTextValue`, `isItemDisabled`, `getChildren`, `getHref`, `getShortcut`
+and `getSelectionMode`.
+
+`getTextValue` is what typeahead matches, so give every item one.
+`disabledKeys` disables items by key, besides `isItemDisabled`, and
+`isDisabled` disables them all.
+
+### Items from markup
+
+Without an `items` property, `<uni-menu-list>` reads its items from the
+markup, as `<uni-listbox>` does:
+
+- Every `item` part, in document order, is an item. Its key is its
+  `data-key`, and its text is its `data-text-value`, else its own text with
+  whitespace collapsed.
+- Its `data-href` makes it a link, and its `data-shortcut` gives its
+  shortcut. UniAria writes the link's `href` itself, so leave it out of the
+  markup.
+- Every `group` part is a group holding the items inside it.
+- `disabled-keys` (a JSON array) disables items.
+
+Every group takes the list's `selection-mode`. A group with its own mode
+needs the `items` property, which takes over from the markup; each item
+still needs its element with its `data-key`.
+
+### Groups and checkable items
+
+An item with children is a group, rendered as a `group` whose first child
+is its `groupLabel`. Groups don't nest.
+
+Each group has a selection mode, its own (`getSelectionMode`, by default
+the group's `selectionMode`) or the list's (`selectionMode`), so one menu
+can hold a radio group and a checkbox group. Items outside groups take the
+list's mode.
+
+- **`none`**, the default: items run actions (`menuitem`).
+- **`single`**: items are radios (`menuitemradio`). Pressing one checks it
+  and unchecks the rest of its group; pressing the checked one keeps it
+  checked.
+- **`multiple`**: items are checkboxes (`menuitemcheckbox`). Pressing one
+  toggles it.
+
+`value` is one list of the checked keys across every group, so one value
+holds the whole menu. A key with no item stays in it untouched.
+
+<Tabs label="Groups">
+<Tab label="React">
+
+```tsx
+const view = [
+  {
+    key: 'sort',
+    textValue: 'Sort by',
+    selectionMode: 'single',
+    items: [
+      { key: 'name', textValue: 'Name' },
+      { key: 'date', textValue: 'Date modified' },
+    ],
+  },
+  {
+    key: 'show',
+    textValue: 'Show',
+    selectionMode: 'multiple',
+    items: [{ key: 'hidden', textValue: 'Hidden files' }],
+  },
+];
+
+const options = useMenuList({ items: view, defaultValue: ['name'] });
+return (
+  <div {...options.parts.root} aria-label="View">
+    {view.map((group) => (
+      <div key={group.key} {...options.getItemProps('group', group.key)}>
+        <span {...options.getItemProps('groupLabel', group.key)}>
+          {group.textValue}
+        </span>
+        {group.items.map((item) => (
+          <div key={item.key} {...options.getItemProps('item', item.key)}>
+            {item.textValue}
+          </div>
+        ))}
+      </div>
+    ))}
+  </div>
+);
+```
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-menu-list id="view">
+  <div data-uni="menu-list" aria-label="View">
+    <div data-element="Group" data-key="sort">
+      <span data-element="GroupLabel" data-key="sort">Sort by</span>
+      <div data-element="Item" data-key="name">Name</div>
+      <div data-element="Item" data-key="date">Date modified</div>
+    </div>
+    <div data-element="Group" data-key="show">
+      <span data-element="GroupLabel" data-key="show">Show</span>
+      <div data-element="Item" data-key="hidden">Hidden files</div>
+    </div>
+  </div>
+</uni-menu-list>
+
+<script type="module">
+  import '@uniaria/elements/menu-list';
+
+  const view = document.querySelector('#view');
+  // Each group's own mode comes with the items property.
+  view.items = [
+    {
+      key: 'sort',
+      selectionMode: 'single',
+      items: [
+        { key: 'name', textValue: 'Name' },
+        { key: 'date', textValue: 'Date modified' },
+      ],
+    },
+    {
+      key: 'show',
+      selectionMode: 'multiple',
+      items: [{ key: 'hidden', textValue: 'Hidden files' }],
+    },
+  ];
+  view.defaultValue = ['name'];
+</script>
+```
+
+</Tab>
+</Tabs>
+
+Use `div`s for groups. A checked item gets `aria-checked="true"` and
+`data-selected`; its check mark is yours to draw.
+
+### Links
+
+An item with an `href` is a link: render it as an `<a>`, and UniAria writes
+its `href` and `role="menuitem"`. A link is never checkable, even in a
+selectable group: a destination can't be checked.
+
+- **Enter** is the browser's: it follows the link, so Ctrl or ⌘ opens a new
+  tab and Shift a new window, as on any link.
+- **A press** clicks the link natively, modifiers included.
+- **Space** opens it too, since menu items take Space, through a click on
+  the link with Shift held as you held it. Browsers don't follow a link on
+  Space by themselves.
+- A link runs no `action`. A disabled link has no `href`, so nothing opens
+  it.
+
+A client router that handles clicks on links, and prevents their default,
+handles all three.
+
+### Shortcuts
+
+An item can show its keyboard shortcut. Give it in
+[`matchesShortcut()`'s form](../api/dom.md#keyboard-shortcuts) (`'mod+c'`)
+through `shortcut` or `getShortcut`, and render the `itemShortcut` part
+with the text you want shown, such as `formatShortcut('mod+c')` ("⌘C" on a
+Mac, "Ctrl+C" elsewhere).
+
+UniAria hides the shown text from screen readers, gives the item
+`aria-keyshortcuts` and describes it with the shortcut's spoken form
+("Command C"), so a screen reader says the keys once and clearly.
+
+The list never runs a shortcut: your app does, with `matchesShortcut()`,
+so it works with the menu closed too.
+
+```ts
+import { matchesShortcut } from '@uniaria/core/dom';
+
+document.addEventListener('keydown', (event) => {
+  if (matchesShortcut(event, 'mod+d')) {
+    event.preventDefault();
+    duplicate();
+  }
+});
+```
+
+### Labels, descriptions and extras
+
+An item is named by its text. Render an `itemLabel` part inside it to name
+it by that part alone, and an `itemDescription` part to describe it, so the
+description and the shortcut stay out of its name:
+
+```html
+<div data-element="Item" data-key="delete" data-text-value="Delete">
+  <span data-element="ItemLabel">Delete</span>
+  <span data-element="ItemDescription">The file is locked</span>
+</div>
+```
+
+In markup, give such an item a `data-text-value`, since its own text would
+include the description. An `itemExtras` part holds what sits at its end,
+badges, counts or icons, and describes it after its description, as an
+option's extras do on [Listbox](./listbox.mdx#extras-in-options). Nothing
+inside an item may take focus or a press of its own.
+
+### Separators
+
+A separator is your markup between items or groups: an `<hr>`, or an
+element with `role="separator"`. UniAria writes nothing on it, and the
+arrows and typeahead skip it.
+
+### Disabled items
+
+A disabled item still takes focus, so a screen reader reads it as
+disabled, with its description saying why. Pressing it, or Enter and Space
+on it, does nothing.
+
+## Anatomy
+
+| Part              | Element                    | Notes                                                                                                                                            |
+| ----------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `root`            | any, usually `div` or `ul` | The list: `role="menu"`, `aria-orientation="vertical"` and `tabindex="-1"`. Focus sits on an item, never here: focus landing on it moves on.     |
+| `empty`           | any, outside the root      | Optional. What shows while there are no items; `hidden` while there are, and the list's description while there aren't.                          |
+| `item`            | any; `a` for a link        | One per item that isn't a group. Gets its role, the roving `tabindex`, `aria-checked` on checkable items, `aria-disabled`, and `href` on a link. |
+| `itemLabel`       | any, inside the item       | Optional. Names the item (`aria-labelledby`), so the rest of its content stays out of the name.                                                  |
+| `itemDescription` | any, inside the item       | Optional. Describes the item (`aria-describedby`).                                                                                               |
+| `itemShortcut`    | any, inside the item       | Optional. The shortcut as shown, with `aria-hidden="true"`: the item gets `aria-keyshortcuts` and the spoken form instead.                       |
+| `itemExtras`      | any, inside the item       | Optional. Badges, icons, a count; describes the item unless it is `aria-hidden`.                                                                 |
+| `group`           | any, usually `div`         | One per item with children: `role="group"`, named by its label.                                                                                  |
+| `groupLabel`      | any, first in the group    | Names the group, with `role="presentation"`, so a screen reader doesn't read it again as text after the group's name.                            |
+
+Every item part carries a `data-key` in markup: the item's key on `item`
+and the parts inside it, the group's on `group` and `groupLabel`.
+
+## Props
+
+| Prop                                                                                | Attribute                 | Type                               | Default  | Description                                                                                                       |
+| ----------------------------------------------------------------------------------- | ------------------------- | ---------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
+| `items`                                                                             | — (a property, or markup) | `readonly Item[]`                  | `[]`     | The items and groups, in order.                                                                                   |
+| `getKey`, `getTextValue`, `isItemDisabled`, `getChildren`, `getHref`, `getShortcut` | — (properties)            | `(item: Item) => …`                | fields   | How to read an item: `item.key`, `item.textValue`, `item.isDisabled`, `item.items`, `item.href`, `item.shortcut`. |
+| `getSelectionMode`                                                                  | — (a property)            | `(group: Item) => SelectionMode`   | field    | A group's own mode, `group.selectionMode` by default; `undefined` takes `selectionMode`.                          |
+| `disabledKeys`                                                                      | `disabled-keys` (JSON)    | `readonly string[]`                | `[]`     | Disabled items, by key.                                                                                           |
+| `selectionMode`                                                                     | `selection-mode`          | `'none' \| 'single' \| 'multiple'` | `'none'` | The mode of items outside groups, and of groups without their own.                                                |
+| `value` / `defaultValue`                                                            | — (properties)            | `readonly string[]`                | `[]`     | The checked keys, across every group. `null` checks nothing.                                                      |
+| `shouldFocusWrap`                                                                   | `focus-wrap`              | `boolean`                          | `true`   | The arrows go from the last item to the first and back. `focus-wrap="false"` turns it off.                        |
+| `isDisabled`                                                                        | `disabled`                | `boolean`                          | `false`  | Every item is disabled, and the list has `aria-disabled`.                                                         |
+| `labelledBy`                                                                        | `labelled-by`             | `string`                           | —        | Ids of the elements that name the list. Without it, give the root an `aria-label`.                                |
+
+## Events
+
+| Event         | Callback prop   | Detail              | When                                                                                                             |
+| ------------- | --------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `valuechange` | `onValueChange` | `readonly string[]` | A checkable item was pressed, or Enter or Space ran it. Never for a value you set.                               |
+| `action`      | `onAction`      | `string` (the key)  | An item ran: a press, Enter or Space. Not for a link, which navigates, nor a disabled item. After `valuechange`. |
+
+A checkable item reports `action` too, after `valuechange`, so one handler
+hears every item. `onValueChange` gets the change's details second, with the
+reason `option` (see
+[Why a value changed](../guide/state.md#why-a-value-changed)).
+
+The element dispatches each event on itself, bubbling, with the detail in
+`event.detail`; `valuechange` is cancelable and carries the same `reason`
+and `source` as properties, and `event.preventDefault()` cancels the
+change.
+
+## State
+
+| Field        | Type                | Meaning                              |
+| ------------ | ------------------- | ------------------------------------ |
+| `value`      | `readonly string[]` | The checked keys.                    |
+| `focusedKey` | `string \| null`    | The item with focus; `null` outside. |
+| `isDisabled` | `boolean`           | The whole list is disabled.          |
+
+Select what you need with `useMenuListState`, and the component renders
+again only when it changes. On the custom element, read
+`element.instance.getState()`. See [State](../guide/state.md).
+
+## Styling
+
+| Attribute              | On         | When                                                      |
+| ---------------------- | ---------- | --------------------------------------------------------- |
+| `data-uni="menu-list"` | root       | Always.                                                   |
+| `data-empty`           | root       | There are no items.                                       |
+| `data-focused`         | item       | It has focus.                                             |
+| `data-focus-visible`   | item       | It has focus from the keyboard.                           |
+| `data-hovered`         | item       | A mouse or pen is over it, and it isn't disabled.         |
+| `data-pressed`         | item       | It is being pressed.                                      |
+| `data-selected`        | item       | It is checked.                                            |
+| `data-checkable`       | item       | `checkbox` or `radio`: room and shape for the check mark. |
+| `data-link`            | item       | It is a link.                                             |
+| `data-disabled`        | every part | The item is disabled, or the whole list.                  |
+| `hidden`               | empty      | While there are items.                                    |
+
+```css
+[data-uni='menu-list'] [data-element='Item'][data-focused] {
+  background: #eef;
+}
+[data-uni='menu-list'] [data-element='Item'][data-selected]::after {
+  content: '✓';
+}
+[data-uni='menu-list'] [data-element='Item'][data-disabled] {
+  color: gray;
+}
+```
+
+### Default styles
+
+The optional [`@uniaria/styles`](../guide/default-styles.md) package draws
+the list as Listbox's box, and each item as an option's row, as in the demo
+above. A label sits over its description, the extras and the shortcut after
+them in small soft text, and a checked item shows the option's check mark,
+a radio's too; only checkable items keep room for it. A link item looks like
+the others, without an underline, and an `<hr>` between items is a hairline.
+The height is yours: give the list a block size or a maximum, and it
+scrolls.
+
+## Keyboard
+
+On an item:
+
+| Key                   | Behavior                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------- |
+| ArrowDown, ArrowUp    | The next or previous item, disabled ones included; past the ends, around with `shouldFocusWrap`.  |
+| Home, End             | The first or last item.                                                                           |
+| PageDown, PageUp      | By a page of the list.                                                                            |
+| A printable character | Typeahead: the next item whose text starts with what was typed.                                   |
+| Enter                 | Runs the item. On a link, the browser follows it.                                                 |
+| Space                 | Runs the item, as Enter. On a link, opens it through a click. During typeahead, it types a space. |
+
+Keys with Ctrl, Alt or ⌘ are left to the page, so your shortcuts reach it.
+Tab moves on from the list, as from any one control: the list is one tab
+stop, on the item focused last.
+
+## Accessibility
+
+- **A name.** Give the list an `aria-label`, or name it with `labelledBy`.
+  In Menu, the trigger names it.
+- **Disabled items keep focus**, as the WAI-ARIA pattern suggests, so a
+  screen reader hears the item and its description of why. React Aria skips
+  them.
+- **Hover** marks the item under a mouse or pen, and moving the pointer over
+  an item moves focus to it while focus is in the list and wasn't put there
+  by the keyboard, so the pointer and the keys share one focused item. While
+  a press that started on one item lasts, the others take no hover.
+- **Positions.** Every item is rendered, so browsers count the positions
+  ("position 1, set size 5") without `aria-posinset`.
+- **Spoken output.** An item reads "menuitem, Rename, position 1, set size
+  5"; a disabled one "menuitem, Delete, disabled"; radios
+  "menuitemradio, Name, checked, position 1, set size 2"; a checkbox
+  "menuitemcheckbox, Hidden files, not checked"; a group "group, Sort by".
+  Without an `itemLabel`, a description inside the item joins its name
+  ("DuplicateMakes a copy"), which is what the label part is for.
+- **Agents.** The [agent bridge](../guide/agents.md) lists a menu list as
+  `menu` with its items, its `value` while an item can be checked, and the
+  action `activate`, which runs an item by its key as a press does.
+
+## Compared with other libraries
+
+- **React Aria's `useMenu`** is the model for the keys, closing and links.
+  UniAria keeps disabled items focusable, as the WAI-ARIA pattern suggests,
+  where React Aria skips them, and wraps the arrows by default, as React
+  Aria does and Listbox doesn't.
+- **Cube UI Kit's `Menu`** shares one selection mode across the whole menu;
+  here each group has its own, with one `value`, as in React Aria's
+  sections. A link in a selectable group stays a `menuitem`, as in UI Kit.
+- **Shortcuts** are shown only, as in React Aria and UI SDK. UI Kit runs
+  them while the menu is open, which leaves them dead while it is closed.
+- **Inline actions** beside an item's label, as in UI Kit, aren't here yet:
+  extras hold nothing that takes focus.

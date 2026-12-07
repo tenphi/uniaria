@@ -52,7 +52,8 @@ export interface AgentSurface<State = unknown, Api = unknown> {
   readonly kind?: string | ((state: State, api: Api) => string);
   /**
    * What the snapshot reports, by the protocol's key: `checked`, `open`,
-   * `min`. `api` reads what the public state doesn't hold.
+   * `min`. `api` reads what the public state doesn't hold. A reader that
+   * returns `undefined` leaves its key out.
    */
   readonly state?: Readonly<
     Record<string, (state: State, api: Api) => unknown>

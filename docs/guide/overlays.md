@@ -5,8 +5,8 @@ description: The top layer, dismissal, nesting, focus and positioning for dialog
 
 [Dialog](../components/dialog.mdx), [Popover](../components/popover.mdx) and
 [Tooltip](../components/tooltip.mdx), and the popups of
-[Select](../components/select.mdx) and [Combobox](../components/combobox.mdx),
-share one model for opening, closing, stacking and placing.
+[Select](../components/select.mdx), [Combobox](../components/combobox.mdx)
+and [Menu](../components/menu.mdx), share one model for opening, closing, stacking and placing.
 
 ## The top layer, without portals
 
@@ -55,8 +55,8 @@ and for popovers also `'trigger'`, `'blur'` (focus left a non-modal one) and
 
 ### A press outside only closes
 
-A press outside a modal popover, or a Select's list, closes it and does
-nothing else, as an underlay would: what it hit gets none of its events,
+A press outside a modal popover, a Select's list or a Menu, closes it and
+does nothing else, as an underlay would: what it hit gets none of its events,
 focus doesn't move, and a right click opens no browser menu. There is no
 underlay, though, so the page can still be hovered and scrolled, and a touch
 that scrolls closes nothing. A modal dialog does the same natively: the page

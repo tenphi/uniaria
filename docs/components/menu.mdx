@@ -1,0 +1,454 @@
+---
+title: Menu
+description: A button that opens a menu of actions, checkable items and links, with long press, shortcuts shown on items, groups and typeahead.
+---
+
+import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
+
+import css from './demos/menu.css?raw';
+import html from './demos/menu.html?raw';
+import javascript from './demos/menu.js?raw';
+
+A menu is a list of actions or options in a popup: a row's "More actions"
+button, a "Sort by" picker with radio items. Unlike a
+[Select](./select.mdx), which picks a value, a menu's items run actions;
+some check and uncheck, and some are links.
+
+Menu is a trigger, a [MenuList](./menu-list.mdx) and a
+[Popover](./popover.mdx). The trigger is a button with
+`aria-haspopup="menu"`; the popup sits in the top layer, placed below it;
+the list inside has `role="menu"`. UniAria opens it from the keys and
+presses the pattern names, moves focus to the first item, closes it after an
+item runs by React Aria's rules, and gives focus back to the trigger.
+
+It follows the WAI-ARIA [Menu Button pattern](https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/).
+
+<Preview
+  title="Menus"
+  buffer="24rem"
+  scripts={['/demo/menu.js']}
+  html={html}
+  css={css}
+  javascript={javascript}
+/>
+
+## Usage
+
+<Tabs label="Usage">
+<Tab label="React">
+
+```tsx
+import { useMenu } from '@uniaria/react/menu';
+
+const actions = [
+  { key: 'rename', textValue: 'Rename' },
+  { key: 'duplicate', textValue: 'Duplicate' },
+  { key: 'delete', textValue: 'Delete' },
+];
+
+export function FileActions(props: { onAction(key: string): void }) {
+  const menu = useMenu({ items: actions, onAction: props.onAction });
+  return (
+    <>
+      <button {...menu.parts.trigger}>Actions</button>
+      <div {...menu.parts.root}>
+        <div {...menu.parts.list}>
+          {actions.map((item) => (
+            <div key={item.key} {...menu.getItemProps('item', item.key)}>
+              {item.textValue}
+            </div>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+```
+
+The items stay rendered while the menu is closed, in the top layer's hidden
+popup, so opening it renders nothing.
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+import { useMenu } from '@uniaria/vue/menu';
+
+const actions = [
+  { key: 'rename', textValue: 'Rename' },
+  { key: 'duplicate', textValue: 'Duplicate' },
+  { key: 'delete', textValue: 'Delete' },
+];
+
+const emit = defineEmits<{ action: [key: string] }>();
+
+const menu = useMenu({
+  items: actions,
+  onAction: (key) => emit('action', key),
+});
+</script>
+
+<template>
+  <button v-bind="menu.parts.trigger">Actions</button>
+  <div v-bind="menu.parts.root">
+    <div v-bind="menu.parts.list">
+      <div
+        v-for="item in actions"
+        :key="item.key"
+        v-bind="menu.getItemProps('item', item.key)"
+      >
+        {{ item.textValue }}
+      </div>
+    </div>
+  </div>
+</template>
+```
+
+The items stay rendered while the menu is closed, in the top layer's hidden
+popup, so opening it renders nothing.
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-menu id="actions">
+  <button data-uni-part="menu-trigger">Actions</button>
+  <div data-uni="menu">
+    <div data-element="List">
+      <div data-element="Item" data-key="rename">Rename</div>
+      <div data-element="Item" data-key="duplicate">Duplicate</div>
+      <hr />
+      <div data-element="Item" data-key="delete">Delete</div>
+    </div>
+  </div>
+</uni-menu>
+
+<script type="module">
+  import '@uniaria/elements/menu';
+
+  document.querySelector('#actions').addEventListener('action', (event) => {
+    console.log('Ran', event.detail);
+  });
+</script>
+```
+
+The trigger sits outside the popup, marked `data-uni-part="menu-trigger"`.
+The element reads its items from the markup, as
+[`<uni-menu-list>`](./menu-list.mdx#items-from-markup) does.
+
+</Tab>
+</Tabs>
+
+### Items
+
+The items are MenuList's: keys and accessors, items from markup, groups of
+radio and checkbox items with one `value`, links, shortcuts, labels,
+descriptions, extras and separators all work as
+[MenuList](./menu-list.mdx#items-and-keys) describes, with the same props,
+item parts and events.
+
+### Opening and focus
+
+- **Enter, Space and ArrowDown** on the trigger open the menu with focus on
+  the first enabled item; **ArrowUp** opens it on the last.
+- **A mouse or pen** opens it as the press starts, and a touch or a screen
+  reader as it ends. A press on the trigger of an open menu closes it.
+- **Press, drag and release.** With a mouse or pen, press the trigger, move
+  onto an item and release there: once the pointer has moved 10 pixels, the
+  item runs, as in a native menu.
+- **Focus** goes to the first enabled item for every way of opening,
+  `open()` included; `data-focus-visible` shows only after a key. With no
+  enabled item, the first item takes it; with none at all, the list does,
+  and the `empty` part describes it.
+
+### Closing after an item runs
+
+Without `shouldCloseOnSelect`, the menu closes by React Aria's rules:
+
+| Item                    | Enter  | Space      | A press    |
+| ----------------------- | ------ | ---------- | ---------- |
+| An action or a link     | Closes | Closes     | Closes     |
+| A radio (`single`)      | Closes | Stays open | Closes     |
+| A checkbox (`multiple`) | Closes | Stays open | Stays open |
+
+A disabled item does nothing, and the menu stays open. `shouldCloseOnSelect:
+true` closes the menu after every item, and `false` keeps it open after
+every item; on the element, `close-on-select` sets `true`, and `false` is the
+`shouldCloseOnSelect` property.
+
+The menu closes before it reports `action`, and focus goes back to the
+trigger a task later, unless something took it first. An action that moves
+focus elsewhere, such as a "Rename" that focuses a field, keeps it there.
+
+### Long press
+
+`triggerMode: 'longPress'` gives the trigger an action of its own, as a
+"Save" button with "Save as…" under it: a press runs the trigger's `press`
+event, and holding it for half a second opens the menu, as do Alt+ArrowDown
+and Alt+ArrowUp. A hidden description tells screen readers: "Long press or
+press Alt + ArrowDown to open menu".
+
+<Tabs label="Long press">
+<Tab label="React">
+
+```tsx
+const save = useMenu({
+  items: saveOptions,
+  triggerMode: 'longPress',
+  onPress: () => saveDocument(),
+  onAction: (key) => saveWith(key),
+});
+```
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-menu id="save" trigger-mode="longPress">
+  <button data-uni-part="menu-trigger">Save</button>
+  <div data-uni="menu">
+    <div data-element="List">
+      <div data-element="Item" data-key="save-as">Save as…</div>
+      <div data-element="Item" data-key="save-copy">Save a copy</div>
+    </div>
+  </div>
+</uni-menu>
+
+<script type="module">
+  const save = document.querySelector('#save');
+  save.addEventListener('press', () => saveDocument());
+  save.addEventListener('action', (event) => saveWith(event.detail));
+</script>
+```
+
+</Tab>
+</Tabs>
+
+### Presses outside
+
+A menu is modal: the page outside is hidden from assistive technology,
+though it stays interactive. A press outside, with any button, closes the
+menu and reaches nothing else, so a right click outside opens no browser
+menu and a click on a link doesn't follow it.
+
+`shouldBlockOutsidePress: false` lets every such press act too, and a
+function lets through the presses on the targets it returns `false` for,
+so a press on another row's "More actions" button closes this menu and
+opens that one at once:
+
+```tsx
+const more = useMenu({
+  items: rowActions,
+  shouldBlockOutsidePress: (target) => !target.closest('.row-actions'),
+});
+```
+
+`shouldCloseOnInteractOutside` keeps the menu open for the presses it
+returns `false` for, which then act as usual. `isDismissable: false` keeps
+Escape and presses outside from closing it, and
+`isKeyboardDismissDisabled` only Escape.
+
+### Header and footer
+
+The popup can hold a `header` and a `footer` around the list, such as a
+title or a "Manage…" button. They sit outside `role="menu"`, so the arrows
+never reach them, and Tab closes the menu: a control there is for the
+pointer.
+
+```html
+<div data-uni="menu">
+  <p data-element="Header">Signed in as Ada</p>
+  <div data-element="List">…</div>
+  <div data-element="Footer"><a href="/account">Account settings</a></div>
+</div>
+```
+
+### Controlled open state
+
+Pass `isOpen` and `onOpenChange` to own the open state, as on
+[Popover](./popover.mdx#controlled); `defaultOpen` opens it
+uncontrolled. The `open()` and `close()` actions open and close it from your
+code.
+
+## Anatomy
+
+| Part                                                                                        | Element               | Notes                                                                                                                                                                                              |
+| ------------------------------------------------------------------------------------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trigger`                                                                                   | `button`              | Outside the popup: `data-uni-part="menu-trigger"`. A [Button](./button.mdx) with `aria-haspopup="menu"`, `aria-expanded` and, while open, `aria-controls`. An `aria-haspopup` you set on it stays. |
+| `triggerLabel`, `triggerDescription`                                                        | inside the trigger    | Optional, as on Popover.                                                                                                                                                                           |
+| `triggerFrame`, `triggerExtras`                                                             | around and beside it  | Optional, as on Popover.                                                                                                                                                                           |
+| `anchor`                                                                                    | any                   | Optional, outside the popup. The menu is placed against it instead of the trigger.                                                                                                                 |
+| `root`                                                                                      | any, usually `div`    | The popup, `data-uni="menu"`: Popover's root with `role="presentation"`, since the list inside is the menu.                                                                                        |
+| `header`, `footer`                                                                          | any                   | Optional, in the popup around the list.                                                                                                                                                            |
+| `list`                                                                                      | any, usually `div`    | MenuList's root: `role="menu"`, named by the trigger.                                                                                                                                              |
+| `empty`                                                                                     | any, outside the list | Optional, as on MenuList.                                                                                                                                                                          |
+| `arrow`                                                                                     | any                   | Optional, as on Popover.                                                                                                                                                                           |
+| `item`, `itemLabel`, `itemDescription`, `itemShortcut`, `itemExtras`, `group`, `groupLabel` | as on MenuList        | MenuList's [item parts](./menu-list.mdx#anatomy), inside the list.                                                                                                                                 |
+
+## Props
+
+Menu takes MenuList's props: `items` and its accessors, `disabledKeys`,
+`selectionMode`, `value` and `defaultValue`, `shouldFocusWrap` and
+`labelledBy` (see [MenuList](./menu-list.mdx#props)). The trigger names the
+list, unless `labelledBy` names it with other elements. And these:
+
+| Prop                           | Attribute                                         | Type                                        | Default                       | Description                                                                                                                           |
+| ------------------------------ | ------------------------------------------------- | ------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `isOpen` / `defaultOpen`       | — / `default-open`                                | `boolean`                                   | `false`                       | Whether the menu is open. Changes are reported by `openchange`.                                                                       |
+| `triggerMode`                  | `trigger-mode`                                    | `'press' \| 'longPress'`                    | `'press'`                     | `longPress`: a press runs the trigger's `press`, and a long press or Alt with an arrow opens the menu.                                |
+| `shouldCloseOnSelect`          | `close-on-select` (`true` only)                   | `boolean`                                   | —                             | Unset, the menu closes by the rules above; `true` closes it after every item, `false` keeps it open.                                  |
+| `isDisabled`                   | `disabled`                                        | `boolean`                                   | `false`                       | The trigger is disabled and every item too.                                                                                           |
+| `isDismissable`                | `dismissable`                                     | `boolean`                                   | `true`                        | Escape and a press outside close it. `dismissable="false"` turns both off.                                                            |
+| `isKeyboardDismissDisabled`    | `keyboard-dismiss-disabled`                       | `boolean`                                   | `false`                       | Escape alone doesn't close it.                                                                                                        |
+| `shouldCloseOnInteractOutside` | — (property only)                                 | `(target: Element) => boolean`              | —                             | Return `false` to keep it open for a press on `target`.                                                                               |
+| `shouldBlockOutsidePress`      | `block-outside-press` (a function: property only) | `boolean \| ((target: Element) => boolean)` | `true`                        | A press outside that closes the menu reaches nothing else. `false`, or a function that returns `false` for `target`, lets it act too. |
+| `shouldRestoreFocus`           | `restore-focus`                                   | `boolean`                                   | `true`                        | Focus goes back to the trigger when the menu closes. `restore-focus="false"` turns it off.                                            |
+| `positionArea`                 | `position-area`                                   | `PositionArea`                              | `'block-end span-inline-end'` | Where the popup goes: below the trigger, from its start edge. See [Popover](./popover.mdx).                                           |
+| `positionTryFallbacks`         | `position-try-fallbacks`                          | `string`                                    | `'flip-block, flip-inline'`   | Where it goes when that doesn't fit.                                                                                                  |
+
+The popup is always modal, and opening it always moves focus into the list.
+
+## Events
+
+| Event         | Callback prop   | Detail                | When                                                                                                   |
+| ------------- | --------------- | --------------------- | ------------------------------------------------------------------------------------------------------ |
+| `action`      | `onAction`      | `string` (the key)    | An item ran, as on MenuList: not a link, nor a disabled item. After the menu closed.                   |
+| `valuechange` | `onValueChange` | `readonly string[]`   | A checkable item changed `value`, as on MenuList.                                                      |
+| `openchange`  | `onOpenChange`  | `boolean`             | The trigger, an item, a dismissal or Tab opened or closed the menu. Never for an `isOpen` you set.     |
+| `dismiss`     | `onDismiss`     | `PopoverDismissEvent` | Popover's: Escape, a press outside or a scroll closed the menu, just before `openchange` with `false`. |
+| `press`       | `onPress`       | `PressEvent`          | In long press mode, a press on the trigger that didn't open the menu.                                  |
+
+`onOpenChange(isOpen, details)` reports the reason `trigger` when the
+trigger opens or closes it, `option` when an item closes it, `blur` for
+Tab, the dismissal's reason (`escape`, `outside`, `scroll`), or `action`
+for `open()` and `close()`. See
+[Why a value changed](../guide/state.md#why-a-value-changed).
+
+The element dispatches each event on itself, bubbling, with the detail in
+`event.detail`; `valuechange` and `openchange` are cancelable and carry the
+same `reason` and `source` as properties, and `event.preventDefault()`
+cancels the change.
+
+## Actions
+
+| Action    | What it does                                                                                                    |
+| --------- | --------------------------------------------------------------------------------------------------------------- |
+| `open()`  | Opens the menu with focus on the first enabled item, as Enter on the trigger does. Does nothing while disabled. |
+| `close()` | Closes the menu, and focus goes back to the trigger if it was in the menu.                                      |
+
+In React and Vue they are on the handle (`menu.actions.open()`); on the
+custom element they are methods
+(`document.querySelector('uni-menu').open()`).
+While `isOpen` is controlled, each only reports `openChange` and leaves the
+change to you.
+
+## State
+
+| Field        | Type                                                  | Meaning                                                           |
+| ------------ | ----------------------------------------------------- | ----------------------------------------------------------------- |
+| `isOpen`     | `boolean`                                             | The menu is open.                                                 |
+| `value`      | `readonly string[]`                                   | The checked keys.                                                 |
+| `focusedKey` | `string \| null`                                      | The item with focus; `null` outside.                              |
+| `isDisabled` | `boolean`                                             | The menu is disabled.                                             |
+| `placement`  | `'top' \| 'bottom' \| 'left' \| 'right' \| undefined` | The side the popup was placed on; `undefined` while it is hidden. |
+
+Select what you need with `useMenuState`, and the component renders again
+only when it changes. On the custom element, read
+`element.instance.getState()`. See [State](../guide/state.md).
+
+## Styling
+
+| Attribute                                                                                                                             | On                                                                    | When                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------- |
+| `data-uni="menu"`                                                                                                                     | root                                                                  | Always.                                            |
+| `data-uni-part="menu-trigger"`, `data-uni-part="menu-anchor"`                                                                         | trigger, anchor                                                       | Always.                                            |
+| `data-uni-part="menu-trigger-label"`, `…-trigger-description`, `…-trigger-frame`, `…-trigger-extras`                                  | the trigger's label, description, frame and extras                    | Always.                                            |
+| `data-element`                                                                                                                        | every other part                                                      | Always: `List`, `Item`, `GroupLabel` and the rest. |
+| `data-open`, `data-entering`, `data-exiting`                                                                                          | every part but the item parts and the trigger's label and description | As on [Popover](./popover.mdx#styling).            |
+| `data-placement`                                                                                                                      | root, arrow                                                           | While shown: the side it was placed on.            |
+| `data-hovered`, `data-pressed`, `data-focus-visible`, `data-disabled`                                                                 | trigger                                                               | As on a [Button](./button.mdx).                    |
+| `data-focused`, `data-focus-visible`, `data-hovered`, `data-pressed`, `data-selected`, `data-checkable`, `data-link`, `data-disabled` | item                                                                  | As on [MenuList](./menu-list.mdx#styling).         |
+| `data-empty`                                                                                                                          | list                                                                  | There are no items.                                |
+
+The popup's CSS variables (`--anchor-width`, `--available-height`) and exit
+animations are Popover's.
+
+```css
+[data-uni='menu'] {
+  min-width: var(--anchor-width);
+  max-height: var(--available-height);
+  margin: 4px 0;
+}
+[data-uni='menu'] [data-element='Item'][data-focused] {
+  background: #eef;
+}
+[data-uni='menu'] [data-element='Item'][data-checkable][data-selected]::after {
+  content: '✓';
+}
+```
+
+### Default styles
+
+The optional [`@uniaria/styles`](../guide/default-styles.md) package styles
+the trigger as a [Button](./button.mdx), `data-variant` included, pressed
+while the menu is open, and the popup as
+[Select](./select.mdx#default-styles)'s: 8 pixels from the trigger, at least
+as wide as it and no larger than the room UniAria measures, fading in and
+growing from the trigger's side as it opens. The items are
+[MenuList](./menu-list.mdx#default-styles)'s, the header in soft text and the
+footer under a hairline. The demo above uses them.
+
+## Keyboard
+
+| Key                        | Where                    | Behavior                                                                                                        |
+| -------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| Enter, Space, ArrowDown    | trigger                  | Opens the menu, focus on the first enabled item. In long press mode, Enter and Space run the trigger's `press`. |
+| ArrowUp                    | trigger                  | Opens the menu, focus on the last enabled item.                                                                 |
+| Alt+ArrowDown, Alt+ArrowUp | trigger, long press mode | Opens the menu, as ArrowDown and ArrowUp.                                                                       |
+| Escape                     | item, trigger            | Closes the menu, focus back on the trigger.                                                                     |
+| Tab, Shift+Tab             | item                     | Closes the menu, and focus moves on from the trigger. No item runs.                                             |
+
+In the open menu, focus is on an item and
+[MenuList's keys](./menu-list.mdx#keyboard) apply: the arrows, Home, End,
+the page keys and typeahead move, and Enter and Space run the item and close
+the menu by the rules above.
+
+## Accessibility
+
+- **The name.** The trigger's text names the list, so a screen reader
+  reads "menu, Actions" as focus moves in. Pass `labelledBy` for another
+  name.
+- **Focus** moves into the menu on every opening and back to the trigger
+  when it closes, a task later, so an action that moved focus elsewhere
+  keeps it there. Inside a [Dialog](./dialog.mdx), Tab from the menu moves
+  on within the dialog.
+- **The page outside** is hidden from assistive technology while the menu
+  is open, as a modal popup's is, but stays interactive and scrollable.
+  Scrolling the trigger out of view closes the menu.
+- **Spoken output.** The closed trigger reads "button, Actions, not
+  expanded, has popup menu", and "expanded" while open; an item reads
+  "menuitem, Rename, position 1, set size 5". See
+  [MenuList](./menu-list.mdx#accessibility) for the items.
+- **Agents.** The [agent bridge](../guide/agents.md) lists a menu as `menu`
+  with its items, `open`, and its `value` while an item can be checked. Its
+  actions are `setOpen` and `activate`, which runs an item by its key as a
+  press does, without opening the menu.
+
+## Compared with other libraries
+
+- **React Aria's `useMenuTrigger` and `useMenu`** are the model for the
+  keys, long press, links and the closing rules. UniAria moves focus to the
+  first item when a pointer opens the menu too, as Cube UI Kit and the
+  WAI-ARIA pattern do, where React Aria focuses the menu itself; keeps
+  disabled items focusable; and lets Tab close the menu and move on, where
+  React Aria keeps focus in it.
+- **Cube UI Kit's menus** are non-modal: a press outside acts. Here a menu
+  is modal, as in React Aria, and `shouldBlockOutsidePress` lets presses
+  through where you choose. Focus goes back to the trigger only if an
+  action didn't move it, as in UI Kit.
+- **Shortcuts** show on the items, and your app runs them, with the menu
+  open or closed (see [MenuList](./menu-list.mdx#shortcuts)).
+- **The popup** has `role="presentation"`, as React Spectrum's, so the list
+  is the only menu a screen reader meets, and a header or a footer can sit
+  beside it.
