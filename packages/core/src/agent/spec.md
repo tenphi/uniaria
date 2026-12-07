@@ -248,6 +248,8 @@ interface AgentActionSpec<Api> {
   readonly args?: readonly AgentArg[];
   /** Changes state through the same `api` function a person's input calls. */
   run(api: Api, args: readonly unknown[]): unknown;
+  /** Whether it takes the action now; left out, always (TagGroup spec). */
+  isShown?(api: Api): boolean;
 }
 
 /** An item as the protocol shows it: its key and its text. */
