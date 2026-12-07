@@ -40,12 +40,13 @@ const trigger = defineBehavior({
 const described = defineBehavior({
   name: 'described',
   parts: ['root'],
-  props: { isHiddenFromKeyboard: prop(false) },
+  props: { isHiddenFromKeyboard: prop(false), isKeyboardOnly: prop(false) },
   setup(ctx) {
     return createDescription(ctx, {
       part: 'root',
       text: () => 'Drag to reorder',
       isHiddenFromKeyboard: ctx.props.isHiddenFromKeyboard,
+      isKeyboardOnly: ctx.props.isKeyboardOnly,
     });
   },
   expose: () => ({}),
@@ -196,6 +197,29 @@ describe('createDescription', () => {
     await expect
       .poll(() => button.hasAttribute('aria-describedby'))
       .toBe(false);
+  });
+
+  it('names a keyboard-only description after a key or a screen reader, not a pointer', async () => {
+    const { button } = mount(described, { isKeyboardOnly: true });
+    const tracker = modalityTrackerFor(button)!;
+    tracker.set('pointer');
+    await expect
+      .poll(() => button.hasAttribute('aria-describedby'))
+      .toBe(false);
+    // Removed only from the reference: the element stays for the next key.
+    expect(document.querySelectorAll('[hidden][id]')).toHaveLength(1);
+    await userEvent.keyboard('{ArrowDown}');
+    await expect
+      .poll(() => descriptionOf(button)?.textContent)
+      .toBe('Drag to reorder');
+    tracker.set('pointer');
+    await expect
+      .poll(() => button.hasAttribute('aria-describedby'))
+      .toBe(false);
+    tracker.set('virtual');
+    await expect
+      .poll(() => descriptionOf(button)?.textContent)
+      .toBe('Drag to reorder');
   });
 });
 
