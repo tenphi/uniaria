@@ -8,6 +8,7 @@
  * 200 ms on the trigger item opens it with focus staying there, a move into
  * it focuses its item, hover or focus on another item closes it, and the
  * safe area keeps a pointer heading for it from switching until it rests;
+ * a press, drag and release from the trigger runs a submenu's item too;
  * one submenu per level; choosing an item closes the whole tree, Tab closes
  * every level and moves on, a press outside every level is swallowed, and a
  * press on a parent's item closes the submenu and acts there; a third
@@ -17,7 +18,8 @@
  * spoken output and the agent bridge.
  *
  * Phase 19. Every scenario here is skipped until the implementation raises
- * the adapters to it.
+ * the adapters to it. Press, drag and release into a submenu's item is
+ * phase 22, since phase 19's implementation fails it.
  *
  * Two menus' roots and lists are on the page, so the scenarios find the
  * popups by class and the lists by id, and items by their keys, which are
@@ -52,6 +54,7 @@ type MountedMenu = Mounted<MenuProps, MenuState>;
 
 const PHASE = { phase: 19 } as const;
 const TOUCH = { phase: 19, needs: ['touch'] } as const;
+const DRAG = { phase: 22 } as const;
 
 const COMPONENT = 'menu';
 
@@ -733,6 +736,36 @@ export const menuSubmenuConformance = defineConformance<MenuProps, MenuState>(
           expect(isShown(rootPopup(mounted))).toBe(true);
         },
         PHASE,
+      );
+
+      scenario(
+        "press, drag and release from the trigger onto a submenu's item, the submenu opened by resting on its item, runs it and closes every level",
+        async ({ mount, pointer }) => {
+          const mounted = await mountTree(mount);
+          await pointer.down(trigger(mounted));
+          await expect.poll(() => isShown(rootPopup(mounted))).toBe(true);
+          // Resting on Move with the button held opens its submenu.
+          await pointer.move(item(mounted, 'move'));
+          await expect.poll(() => isShown(submenu(mounted, 'move'))).toBe(true);
+          await pointer.move(item(mounted, 'folder'));
+          await expect.poll(() => focused(mounted)).toBe('folder');
+          await pointer.up();
+          await allClosed(mounted);
+          await expect
+            .poll(() => activeElement(mounted))
+            .toBe(trigger(mounted));
+          // It ran: the radio is checked, in the submenu's own value.
+          expect(item(mounted, 'folder').getAttribute('aria-checked')).toBe(
+            'true',
+          );
+          expect(item(mounted, 'inbox').getAttribute('aria-checked')).toBe(
+            'false',
+          );
+          expect(opens(mounted)).toEqual([true, false]);
+          expect(changes(mounted)).toEqual([]);
+          expect(actions(mounted)).toEqual([]);
+        },
+        DRAG,
       );
 
       scenario(
