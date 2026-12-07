@@ -41,11 +41,30 @@ import {
   warn,
   watchLeavingView,
 } from '../../dom';
-import type { DomPartProps, PositionArea, PressEvent } from '../../dom';
+import type {
+  AnchorPoint,
+  DomPartProps,
+  PositionArea,
+  PressEvent,
+} from '../../dom';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { NO_ITEM_PARTS, TRIGGER_PARTS, button } from '../button/button';
 import { linkTooltip, relationAttributes, tooltipLink } from '../tooltip/link';
+
+/**
+ * What a composing definition places the popover against instead of its
+ * anchor part or trigger: a context menu's point (Menu spec, Context menus).
+ */
+export interface PopoverPlace {
+  /**
+   * What opened it, such as a context menu's target: the layer's source,
+   * and what closes it once scrolled out of view.
+   */
+  readonly source: HTMLElement;
+  /** What it is placed against: an element, or a point in the viewport. */
+  readonly anchor: HTMLElement | AnchorPoint;
+}
 
 /** Why the user closed the popover (spec, Events). */
 export type PopoverDismissReason =
@@ -183,6 +202,9 @@ export const popover = defineBehavior({
       partElement(ctx, 'anchor') ??
       partElement(ctx, 'triggerFrame') ??
       partElement(ctx, 'trigger');
+    // A composer's place, which goes before the parts (`placeAt()`).
+    const place = ctx.state<PopoverPlace | null>(null);
+    const sourceElement = () => place.get()?.source ?? anchorElement();
     const isModal = () => !props.isNonModal();
 
     const trigger = ctx.use(
@@ -276,7 +298,7 @@ export const popover = defineBehavior({
           ? shouldBlock(target)
           : shouldBlock;
       },
-      source: anchorElement,
+      source: sourceElement,
       onDismiss: (reason) => requestClose(reason),
     });
 
@@ -375,7 +397,7 @@ export const popover = defineBehavior({
       part: 'root',
       arrowPart: 'arrow',
       isActive: isShown,
-      anchor: anchorElement,
+      anchor: () => place.get()?.anchor ?? anchorElement(),
       positionArea: props.positionArea,
       positionTryFallbacks: props.positionTryFallbacks,
     });
@@ -384,7 +406,7 @@ export const popover = defineBehavior({
     // questions 10). The browser keeps it attached while scrolling.
     watchLeavingView(
       ctx,
-      () => (isOpen.get() ? anchorElement() : null),
+      () => (isOpen.get() ? sourceElement() : null),
       () => requestClose('scroll'),
     );
 
@@ -439,6 +461,14 @@ export const popover = defineBehavior({
       close: () => {
         isOpen.set(false);
       },
+      /**
+       * Places it against an element or a point instead of its anchor part
+       * or trigger, until called with `null`. For composers only.
+       */
+      placeAt: (next: PopoverPlace | null) => place.set(next),
+      /** Closes it as the user would, reporting `dismiss` (composers only). */
+      dismiss: (reason: PopoverDismissReason, event?: unknown) =>
+        requestClose(reason, event),
     };
   },
   expose({ props, api }) {
