@@ -110,6 +110,16 @@
       "types": "./dist/tabs/index.d.ts",
       "default": "./dist/tabs/index.js"
     },
+    "./disclosure": {
+      "uniaria-source": "./src/components/disclosure/index.ts",
+      "types": "./dist/disclosure/index.d.ts",
+      "default": "./dist/disclosure/index.js"
+    },
+    "./disclosure-group": {
+      "uniaria-source": "./src/components/disclosure-group/index.ts",
+      "types": "./dist/disclosure-group/index.d.ts",
+      "default": "./dist/disclosure-group/index.js"
+    },
     "./slider": {
       "uniaria-source": "./src/components/slider/index.ts",
       "types": "./dist/slider/index.d.ts",

@@ -32,6 +32,9 @@ const entries = {
   '@uniaria/core/combobox': () => import('./components/combobox/index'),
   '@uniaria/core/form': () => import('./components/form/index'),
   '@uniaria/core/tabs': () => import('./components/tabs/index'),
+  '@uniaria/core/disclosure': () => import('./components/disclosure/index'),
+  '@uniaria/core/disclosure-group': () =>
+    import('./components/disclosure-group/index'),
   '@uniaria/core/slider': () => import('./components/slider/index'),
   '@uniaria/core/splitter': () => import('./components/splitter/index'),
   '@uniaria/core/virtual': () => import('./virtual/index'),
