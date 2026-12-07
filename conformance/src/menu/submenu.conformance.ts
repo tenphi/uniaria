@@ -10,9 +10,11 @@
  * safe area keeps a pointer heading for it from switching until it rests;
  * one submenu per level; choosing an item closes the whole tree, Tab closes
  * every level and moves on, a press outside every level is swallowed, and a
- * press on a parent's item closes the submenu and acts there; placing
- * beside the trigger item; touch, render counts, spoken output and the
- * agent bridge.
+ * press on a parent's item closes the submenu and acts there; a third
+ * level, a submenu inside a submenu, opened by keys and by a resting
+ * mouse, closed one level at a time, and an item or Tab there closing
+ * every level; placing beside the trigger item; touch, render counts,
+ * spoken output and the agent bridge.
  *
  * Phase 19. Every scenario here is skipped until the implementation raises
  * the adapters to it.
@@ -251,6 +253,147 @@ async function allClosed(mounted: MountedMenu): Promise<void> {
   await expect.poll(() => isShown(rootPopup(mounted))).toBe(false);
   expect(isShown(submenu(mounted, 'share'))).toBe(false);
   expect(isShown(submenu(mounted, 'move'))).toBe(false);
+}
+
+/**
+ * Three levels: Share's submenu holds Permissions, whose submenu is a
+ * radio set. Narrower popups than `tree()`'s, so each level fits beside
+ * the one it opens from: the root 110px wide from 40, each submenu 110px
+ * wide, 4px from its item, the third ending at 378.
+ */
+const DEEP_SHARE: readonly MenuItem[] = [
+  { key: 'email', textValue: 'Email' },
+  { key: 'permissions', textValue: 'Permissions' },
+  { key: 'copy-link', textValue: 'Copy link' },
+];
+
+const PERMISSIONS: readonly MenuItem[] = [
+  { key: 'view', textValue: 'Can view' },
+  { key: 'edit', textValue: 'Can edit' },
+];
+
+const DEEP_LAYOUT = h(
+  'style',
+  null,
+  `.mc-deep .mc-pop, .mc-deep .mc-sub { width: 110px }`,
+);
+
+/** An item whose submenu holds `children`, the submenu's list content. */
+function levelItem(
+  key: string,
+  label: string,
+  items: readonly MenuItem[],
+  props: Readonly<Record<string, unknown>>,
+  children: readonly TemplateNode[],
+): TemplateNode {
+  return h(
+    'div',
+    { part: 'item', 'data-key': key, class: 'mc-item' },
+    h('span', { part: 'itemLabel', 'data-key': key }, label),
+    nested(
+      COMPONENT,
+      { triggerKey: key, items, ...props },
+      h(
+        'div',
+        { part: 'root', class: 'mc-sub', id: `${key}-pop` },
+        h(
+          'div',
+          { part: 'list', class: 'mc-list', id: `${key}-list` },
+          ...children,
+        ),
+      ),
+    ),
+  );
+}
+
+/**
+ * The menu "Actions" (Rename, Share, Delete), Share's submenu (Email,
+ * Permissions, Copy link) and Permissions' radios (Can view, Can edit),
+ * with `#before` before it and `#after` after it.
+ */
+function deepTree(): TemplateNode[] {
+  const permissions = levelItem(
+    'permissions',
+    'Permissions',
+    PERMISSIONS,
+    { selectionMode: 'single', defaultValue: ['view'] },
+    itemMarkup(PERMISSIONS),
+  );
+  const share = levelItem(
+    'share',
+    'Share',
+    DEEP_SHARE,
+    {},
+    DEEP_SHARE.map((each) =>
+      each.key === 'permissions'
+        ? permissions
+        : h(
+            'div',
+            { part: 'item', 'data-key': each.key, class: 'mc-item' },
+            each.textValue ?? each.key,
+          ),
+    ),
+  );
+  const rootItems = ROOT.filter((each) => each.key !== 'move').map((each) =>
+    each.key === 'share'
+      ? share
+      : h(
+          'div',
+          { part: 'item', 'data-key': each.key, class: 'mc-item' },
+          each.textValue ?? each.key,
+        ),
+  );
+  return [
+    LAYOUT,
+    ITEM_STYLE,
+    DEEP_LAYOUT,
+    h(
+      'div',
+      { class: 'mc-deep' },
+      h('input', { id: 'before', class: 'mc-before', 'aria-label': 'Before' }),
+      h('button', { part: 'trigger', class: 'mc-trigger' }, 'Actions'),
+      h(
+        'div',
+        { part: 'root', class: 'mc-pop' },
+        h('div', { part: 'list', class: 'mc-list' }, ...rootItems),
+      ),
+      h('input', { id: 'after', class: 'mc-after', 'aria-label': 'After' }),
+    ),
+  ];
+}
+
+function mountDeepTree(
+  mount: (options: MountOptions<MenuProps>) => Promise<MountedMenu>,
+): Promise<MountedMenu> {
+  return mount({
+    template: deepTree(),
+    props: { items: ROOT.filter((each) => each.key !== 'move') },
+    events: EVENTS,
+  });
+}
+
+/** Opens the root menu, Share's submenu and Permissions' with the keys. */
+async function openPermissions(
+  mounted: MountedMenu,
+  keyboard: KeyboardInput,
+): Promise<void> {
+  await openRoot(mounted, keyboard);
+  await keyboard.press('ArrowDown');
+  expect(focused(mounted)).toBe('share');
+  await keyboard.press('ArrowRight');
+  await expect.poll(() => focused(mounted)).toBe('email');
+  await keyboard.press('ArrowDown');
+  expect(focused(mounted)).toBe('permissions');
+  await keyboard.press('ArrowRight');
+  await expect.poll(() => isShown(submenu(mounted, 'permissions'))).toBe(true);
+  await expect.poll(() => focused(mounted)).toBe('view');
+}
+
+/** Waits until the three levels of `deepTree()` have closed. */
+async function deepClosed(mounted: MountedMenu): Promise<void> {
+  await expect.poll(() => isShown(rootPopup(mounted))).toBe(false);
+  expect(isShown(submenu(mounted, 'share'))).toBe(false);
+  expect(isShown(submenu(mounted, 'permissions'))).toBe(false);
 }
 
 /** `near` within a pixel and a half, as layout rounds. */
@@ -704,6 +847,171 @@ export const menuSubmenuConformance = defineConformance<MenuProps, MenuState>(
           expect(item(mounted, 'share').getAttribute('aria-expanded')).toBe(
             'false',
           );
+        },
+        PHASE,
+      );
+    });
+
+    group('submenus: a third level', () => {
+      scenario(
+        'the keys open a submenu inside a submenu, on its first item, and ArrowLeft and Escape close one level at a time',
+        async ({ mount, keyboard }) => {
+          const mounted = await mountDeepTree(mount);
+          await openPermissions(mounted, keyboard);
+          const share = item(mounted, 'share');
+          const permissions = item(mounted, 'permissions');
+          expect(permissions.getAttribute('aria-haspopup')).toBe('menu');
+          expect(permissions.getAttribute('aria-expanded')).toBe('true');
+          expect(permissions.getAttribute('aria-controls')).toBe(
+            'permissions-list',
+          );
+          expect(permissions.hasAttribute('data-open')).toBe(true);
+          expect(
+            byId(mounted, 'permissions-list').getAttribute('aria-labelledby'),
+          ).toBe(permissions.id);
+          expect(item(mounted, 'view').hasAttribute('data-focus-visible')).toBe(
+            true,
+          );
+          // The levels above stay open, each item saying so.
+          expect(share.getAttribute('aria-expanded')).toBe('true');
+          expect(isShown(submenu(mounted, 'share'))).toBe(true);
+          expect(isShown(rootPopup(mounted))).toBe(true);
+
+          // The arrow back closes the third level only.
+          await keyboard.press('ArrowLeft');
+          await expect
+            .poll(() => isShown(submenu(mounted, 'permissions')))
+            .toBe(false);
+          await expect.poll(() => focused(mounted)).toBe('permissions');
+          expect(permissions.getAttribute('aria-expanded')).toBe('false');
+          expect(isShown(submenu(mounted, 'share'))).toBe(true);
+          expect(share.getAttribute('aria-expanded')).toBe('true');
+
+          // Escape too, one level each time, then the root.
+          await keyboard.press('ArrowRight');
+          await expect.poll(() => focused(mounted)).toBe('view');
+          await keyboard.press('Escape');
+          await expect
+            .poll(() => isShown(submenu(mounted, 'permissions')))
+            .toBe(false);
+          await expect.poll(() => focused(mounted)).toBe('permissions');
+          expect(isShown(submenu(mounted, 'share'))).toBe(true);
+          await keyboard.press('Escape');
+          await expect
+            .poll(() => isShown(submenu(mounted, 'share')))
+            .toBe(false);
+          await expect.poll(() => focused(mounted)).toBe('share');
+          expect(isShown(rootPopup(mounted))).toBe(true);
+          expect(opens(mounted)).toEqual([true]);
+          await keyboard.press('Escape');
+          await expect.poll(() => isShown(rootPopup(mounted))).toBe(false);
+          await expect
+            .poll(() => activeElement(mounted))
+            .toBe(trigger(mounted));
+          expect(opens(mounted)).toEqual([true, false]);
+          expect(dismissals(mounted)).toMatchObject([{ reason: 'escape' }]);
+          expect(actions(mounted)).toEqual([]);
+        },
+        PHASE,
+      );
+
+      scenario(
+        'a mouse resting on each trigger item opens the next level, down to the third, with focus on the item it rests on',
+        async ({ mount, pointer }) => {
+          const mounted = await mountDeepTree(mount);
+          await pointer.click(trigger(mounted));
+          await expect.poll(() => isShown(rootPopup(mounted))).toBe(true);
+          await pointer.move(item(mounted, 'share'));
+          await expect
+            .poll(() => isShown(submenu(mounted, 'share')))
+            .toBe(true);
+          expect(focused(mounted)).toBe('share');
+          // A move into the submenu focuses the item there, and resting on
+          // it opens the third level, focus staying on the item.
+          await pointer.move(item(mounted, 'permissions'));
+          await expect.poll(() => focused(mounted)).toBe('permissions');
+          await expect
+            .poll(() => isShown(submenu(mounted, 'permissions')))
+            .toBe(true);
+          expect(focused(mounted)).toBe('permissions');
+          expect(
+            item(mounted, 'permissions').getAttribute('aria-expanded'),
+          ).toBe('true');
+          await pointer.move(item(mounted, 'edit'));
+          await expect.poll(() => focused(mounted)).toBe('edit');
+          expect(item(mounted, 'edit').hasAttribute('data-hovered')).toBe(true);
+          expect(isShown(submenu(mounted, 'share'))).toBe(true);
+          expect(isShown(rootPopup(mounted))).toBe(true);
+        },
+        PHASE,
+      );
+
+      scenario(
+        'an item that runs at the third level closes every level, and focus goes back to the trigger',
+        async ({ mount, keyboard }) => {
+          const mounted = await mountDeepTree(mount);
+          await openPermissions(mounted, keyboard);
+          await keyboard.press('ArrowDown');
+          expect(focused(mounted)).toBe('edit');
+          await keyboard.press('Enter');
+          await deepClosed(mounted);
+          await expect
+            .poll(() => activeElement(mounted))
+            .toBe(trigger(mounted));
+          // It ran: the radio is checked, in the third level's own value.
+          expect(item(mounted, 'edit').getAttribute('aria-checked')).toBe(
+            'true',
+          );
+          expect(item(mounted, 'view').getAttribute('aria-checked')).toBe(
+            'false',
+          );
+          expect(opens(mounted)).toEqual([true, false]);
+          expect(changes(mounted)).toEqual([]);
+          expect(actions(mounted)).toEqual([]);
+          expect(dismissals(mounted)).toEqual([]);
+        },
+        PHASE,
+      );
+
+      scenario(
+        'a press on an item at the third level runs it and closes every level',
+        async ({ mount, pointer }) => {
+          const mounted = await mountDeepTree(mount);
+          await pointer.click(trigger(mounted));
+          await expect.poll(() => isShown(rootPopup(mounted))).toBe(true);
+          await pointer.move(item(mounted, 'share'));
+          await expect
+            .poll(() => isShown(submenu(mounted, 'share')))
+            .toBe(true);
+          await pointer.move(item(mounted, 'permissions'));
+          await expect
+            .poll(() => isShown(submenu(mounted, 'permissions')))
+            .toBe(true);
+          await pointer.click(item(mounted, 'edit'));
+          await deepClosed(mounted);
+          expect(item(mounted, 'edit').getAttribute('aria-checked')).toBe(
+            'true',
+          );
+          expect(opens(mounted)).toEqual([true, false]);
+          expect(actions(mounted)).toEqual([]);
+        },
+        PHASE,
+      );
+
+      scenario(
+        'Tab at the third level closes every level and moves on from the trigger',
+        async ({ mount, keyboard }) => {
+          const mounted = await mountDeepTree(mount);
+          await openPermissions(mounted, keyboard);
+          await keyboard.tab();
+          await deepClosed(mounted);
+          await expect
+            .poll(() => activeElement(mounted))
+            .toBe(byId(mounted, 'after'));
+          expect(item(mounted, 'view').getAttribute('aria-checked')).toBe(
+            'true',
+          );
+          expect(actions(mounted)).toEqual([]);
         },
         PHASE,
       );
