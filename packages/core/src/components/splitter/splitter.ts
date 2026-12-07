@@ -14,10 +14,11 @@
  *   so sizes in `px` and `rem` turn into percent. Until the first measure a
  *   layout with them isn't known: handles take no keys and carry no values,
  *   and panels lay out from their `defaultSize`, a pixel one as their flex
- *   basis, so server HTML shows them at their sizes. When the space
- *   changes, a panel with `shouldKeepSizeOnResize` keeps its pixels
- *   (Resolved questions 2) and a pixel bound can move the layout, reported
- *   with `resize` and never committed.
+ *   basis, so server HTML shows them at their sizes. A hidden root, with
+ *   no size, keeps the space it had. When the space changes, a panel with
+ *   `shouldKeepSizeOnResize` keeps its pixels (Resolved questions 2) and a
+ *   pixel bound can move the layout, reported with `resize` and never
+ *   committed.
  * - **Handles.** A pointer drag goes through `createDrag`, from the layout
  *   the drag started with plus the pointer's offset, so the handle follows
  *   the pointer from where it was pressed and waits at a bound for it to
@@ -597,6 +598,11 @@ export const splitter = defineBehavior({
     const resize = () => {
       if (!root) return;
       const next = measure(root);
+      // A root with no size is hidden (`display: none`, a closed tab), not
+      // a space: it keeps the one it had, as UI SDK does, so pixel bounds
+      // and collapsed panels hold while hidden, and a space that changed
+      // meanwhile is a resize from that one once it shows again.
+      if (next <= 0) return;
       const view = root.ownerDocument.defaultView;
       const rem =
         px(
@@ -610,7 +616,7 @@ export const splitter = defineBehavior({
         const before = sizes();
         space.set(next);
         remSize.set(rem);
-        if (!wasKnown || next <= 0 || session) return;
+        if (!wasKnown || session) return;
         const keeps = panels().map(
           (panel) => panel.shouldKeepSizeOnResize === true,
         );

@@ -246,6 +246,8 @@ A sidebar usually keeps its width when the window resizes. With
 `shouldKeepSizeOnResize`, the panel keeps its pixels when the splitter's
 space changes, and the panels without it share the difference. The layout
 still adds up to 100, reported with the reason `resize` and never committed.
+A splitter hidden with `display: none`, in a closed tab, keeps its layout,
+and a space that changed while it was hidden counts once it shows again.
 
 Without it, every panel keeps its share, and a bound in pixels can still
 move the layout when the space changes.
