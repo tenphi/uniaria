@@ -491,7 +491,7 @@ describe('widgets that follow their pattern pass', () => {
       trigger.setAttribute('aria-expanded', String(isOpen));
       (isOpen ? popup.querySelector('button')! : trigger).focus();
     };
-    trigger.addEventListener('click', () => setOpen(popup.hidden));
+    trigger.addEventListener('click', () => setOpen(!!popup.hidden));
     popup.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') setOpen(false);
     });
