@@ -1,9 +1,10 @@
 /**
- * Tree, from the approved Tree spec (`./spec.md`), step 1: a
+ * Tree, from the approved Tree spec (`./spec.md`), steps 1 and 2: a
  * `role="tree"` of flat `treeitem` rows that carry their level, the rows
  * under a closed branch `hidden` (Resolved questions 2), with expansion,
  * selection or checkboxes, actions, links, the current row and loading
- * rows. Virtualization and reordering come in later steps.
+ * rows; and virtualization (Resolved questions 9). Reordering comes in
+ * step 3.
  *
  * - The rows are a tree collection (`createTreeCollection`); the rows on
  *   screen are its `visible()` rows for the open branches, which roving
@@ -22,6 +23,15 @@
  * - A link is an `<a href role="treeitem">`: Enter stays native, a press
  *   clicks it natively, Space clicks it with the modifiers held
  *   (`openLink`), as Menu's links (Links).
+ * - With a `virtualizer` (Listbox's props, `../listbox/virtualization.md`),
+ *   only `renderedKeys` render: the rows on screen in and near the
+ *   scroller's view, and the pinned ones (the focused row, the tab stop and
+ *   the branches around them, a row being pressed), positioned by
+ *   `createVirtualizer` through the binder. Roving focus reads the layout
+ *   (`layout`), so the keys reach rows that aren't rendered: the target
+ *   becomes the tab stop, which pins it, is scrolled to by its position,
+ *   and takes focus once its element attaches; the page keys measure by
+ *   the layout.
  *
  * Item props are cached per key, so every change a row shows that isn't a
  * prop's is reported with `ctx.invalidateItems()`.
@@ -49,6 +59,7 @@ import {
   createFocusWithin,
   createItemPress,
   createRovingFocus,
+  createVirtualizer,
   holdsFocusable,
   isApple,
   isComposing,
@@ -61,16 +72,27 @@ import {
   partElement,
   warn,
 } from '../../dom';
-import type { DomHandlers, DomPartProps, PressEvent } from '../../dom';
+import type {
+  DomHandlers,
+  DomPartProps,
+  PressEvent,
+  RovingLayout,
+} from '../../dom';
 import { isAnchorLink } from '../../dom/link';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
 import { listValue, toKeys } from '../agent';
 import { keysOf } from '../listbox/keys';
+import { virtualProps } from '../listbox/virtual-list';
 
 export type TreeSelectionMode = 'none' | 'single' | 'multiple';
 
 export type { TreeCheckStrategy };
+
+/** `renderedKeysChange`'s detail: the rows to render (Virtualization). */
+export interface TreeRenderedKeys {
+  readonly keys: readonly string[];
+}
 
 /** The item shape the accessors read by default: a list's, and these. */
 interface DefaultTreeItem extends DefaultItem {
@@ -107,7 +129,10 @@ const isSame = (a: readonly string[], b: readonly string[]) =>
 
 export const tree = defineBehavior({
   name: 'tree',
-  parts: ['root', 'empty'],
+  parts: ['root', 'empty', 'scroller'],
+  // The scroller goes around the root, which holds every row and is as
+  // long as all of them while virtualized, as Listbox's list is.
+  outsideParts: ['scroller'],
   itemParts: [
     'item',
     'itemLabel',
@@ -161,9 +186,12 @@ export const tree = defineBehavior({
     loadingKeys: prop<readonly string[]>([], { type: 'json' }),
     isDisabled: prop(false),
     labelledBy: prop<string | undefined>(undefined, { type: 'string' }),
+    // Virtualization (step 2): Listbox's props, on the rows on screen.
+    ...virtualProps,
   },
   events: {
     action: event<string>(),
+    renderedKeysChange: event<TreeRenderedKeys>(),
   },
   actions: ['expand', 'collapse', 'expandAll', 'collapseAll'],
   setup(ctx) {
@@ -393,6 +421,8 @@ export const tree = defineBehavior({
       isFocusableWhenDisabled: () => true,
       allowsTypeahead: () => true,
       allowsPageKeys: () => true,
+      // Virtualized, the keys reach rows that aren't rendered.
+      layout: () => layout(),
       // Right, Left and `*` open and close branches; the arrows, Home and
       // End move over the rows on screen (Keyboard).
       move(key, keyEvent) {
@@ -440,10 +470,11 @@ export const tree = defineBehavior({
       },
     });
 
-    // The row focused last, the anchor of a Shift+click with none yet.
-    let lastFocused: string | null = null;
+    // The row focused last, the anchor of a Shift+click with none yet,
+    // and whose branches stay rendered while virtualized.
+    const lastFocused = ctx.state<string | null>(null);
     ctx.watch(roving.focusedKey, (key) => {
-      if (key !== null) lastFocused = key;
+      if (key !== null) lastFocused.set(key);
     });
 
     /** Keys a row takes before roving focus does (Keyboard, Links). */
@@ -554,6 +585,62 @@ export const tree = defineBehavior({
       },
     });
 
+    // Virtualization (step 2): the rows on screen in and near the view, and
+    // the pins. Pinned: the focused row and the tab stop, which a key's
+    // target becomes before it renders; the branches around them and the
+    // row focused last, where focus goes when a branch closes around it
+    // (Focus) or Left moves it; and a row being pressed, or its toggle or
+    // checkbox, so the press ends on its element.
+    const pins = (): readonly (string | null)[] => {
+      const collection = rowsOf();
+      const focused = [
+        roving.focusedKey(),
+        roving.tabStop(),
+        lastFocused.get(),
+      ];
+      return [
+        ...focused,
+        ...focused.flatMap((key) =>
+          key === null ? [] : collection.ancestors(key),
+        ),
+        press.pressedKey(),
+        togglePress.pressedKey(),
+        checkboxPress.pressedKey(),
+      ];
+    };
+    const virtual = createVirtualizer(ctx, {
+      name: 'tree',
+      virtualizer: props.virtualizer,
+      scroller: 'scroller',
+      list: 'root',
+      items: 'item',
+      keys: () => rows().keys,
+      itemSize: props.itemSize,
+      shouldMeasureItems: props.shouldMeasureItems,
+      overscan: props.overscan,
+      keep: pins,
+      initialItemCount: props.initialItemCount,
+    });
+    ctx.watch(virtual.renderedKeys, (keys) => {
+      ctx.emit('renderedKeysChange', { keys });
+    });
+
+    /** Where the rows sit while virtualized, for roving focus. */
+    const layout = (): RovingLayout | undefined => {
+      if (!virtual.isOn()) return undefined;
+      return {
+        span(key) {
+          if (virtual.position(key) === undefined) return undefined;
+          const start = virtual.startOf(key);
+          return { start, size: virtual.endOf(key) - start };
+        },
+        view: virtual.viewSize(),
+        content: virtual.total(),
+        // Once the store has flushed, after the binder wrote the rows.
+        scrollTo: (key) => ctx.afterFlush(() => virtual.scrollTo(key)),
+      };
+    };
+
     /** Whether an event comes from inside a row's toggle or checkbox. */
     const isFromControl = (key: string, domEvent: Event) => {
       const target = domEvent.target as Node | null;
@@ -603,7 +690,7 @@ export const tree = defineBehavior({
           // Before roving focus, which would take Space for typeahead.
           keydown: (keyEvent) => onItemKeyDown(key, keyEvent),
           pointerdown() {
-            focusBeforePress = lastFocused;
+            focusBeforePress = lastFocused.get();
           },
           mousedown(mouseEvent) {
             // Shift+click selects no text.
@@ -751,6 +838,7 @@ export const tree = defineBehavior({
       checkboxPressedKey: checkboxPress.pressedKey,
       isFocusVisible: focusWithin.isFocusVisible,
       hasEmpty: () => hasEmpty.get(),
+      virtual,
       base: () => ctx.ids.root,
       itemHandlers,
       toggleHandlers,
@@ -871,6 +959,8 @@ export const tree = defineBehavior({
         (props.isDisabled() ? null : api.roving.tabStop()),
       isEmpty: api.tree().nodes.length === 0,
       isDisabled: props.isDisabled(),
+      isVirtualized: api.virtual.isOn(),
+      renderedKeys: api.virtual.renderedKeys(),
     };
   },
   connect({ props, ids, api }) {
@@ -878,6 +968,7 @@ export const tree = defineBehavior({
     const isDisabled = props.isDisabled();
     const isMultiple = api.isMultiple() || props.isCheckable();
     const rootProps = api.roving.rootProps();
+    const isVirtualized = api.virtual.isOn();
     const root: DomPartProps = {
       attrs: {
         id: ids.root,
@@ -893,11 +984,22 @@ export const tree = defineBehavior({
         'data-empty': flag(isEmpty),
         'data-disabled': flag(isDisabled),
         'data-focus-visible': flag(api.isFocusVisible()),
+        'data-virtualized': flag(isVirtualized),
       },
+      style: api.virtual.listStyle(),
       on: rootProps.on ?? {},
     };
     return {
       root: root as PartProps,
+      // Only while virtualized: a box that scrolls and holds nothing
+      // focusable is a tab stop in Chromium and Firefox.
+      scroller: {
+        attrs: {
+          tabindex: isVirtualized ? '-1' : undefined,
+          'data-virtualized': flag(isVirtualized),
+        },
+        style: api.virtual.scrollerStyle(),
+      },
       empty: {
         attrs: {
           id: ids.empty,
@@ -1016,7 +1118,10 @@ export const tree = defineBehavior({
         'data-hovered': flag(!isDisabled && api.hoveredKey() === key),
         'data-pressed': flag(api.pressedKey() === key),
       },
-      style: { '--tree-level': String(node.level) },
+      style: {
+        '--tree-level': String(node.level),
+        ...api.virtual.itemStyle(key),
+      },
       on: api.itemHandlers(key),
     };
     return result as PartProps;

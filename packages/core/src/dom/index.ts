@@ -260,7 +260,12 @@ export type {
 } from './focus-recovery';
 export { isRtl, localeOf, watchLanguage } from './locale';
 export { createRovingFocus, PENDING_MS } from './roving-focus';
-export type { RovingFocus, RovingFocusOptions } from './roving-focus';
+export type {
+  RovingFocus,
+  RovingFocusOptions,
+  RovingLayout,
+  RovingSpan,
+} from './roving-focus';
 export { spatialMove } from './spatial';
 export type { SpatialMoveOptions } from './spatial';
 export { createSafeArea } from './safe-area';

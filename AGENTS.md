@@ -503,7 +503,11 @@ nested root apart exactly (`runtime/define.ts`: `partMarker()`):
   button's `frame` and `extras` are the second (owner, 2026-10-22, the items
   spec): the frame goes around the root and the extras, which sit beside it,
   so Button's and ToggleButton's, and the triggers' of Popover and Dialog,
-  are outside parts, marked `data-uni-part` and styled on their own.
+  are outside parts, marked `data-uni-part` and styled on their own. A
+  virtualized tree's `scroller` is the third (owner, 2026-12-07, #343): the
+  root is the tree and holds every row, so it is as long as all of them,
+  and the box that scrolls goes around it as an outside part,
+  `data-uni-part="tree-scroller"`.
 - **Styles need the root** (owner, 2026-10-19). Most roots are optional, but
   nothing else ties a part to its component in CSS, so a root-less
   component gets no component styles. The testing helpers count a part no
