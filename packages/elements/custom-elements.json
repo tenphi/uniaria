@@ -5567,7 +5567,7 @@
         {
           "kind": "class",
           "name": "UniMenu",
-          "description": "A button that opens a menu of actions, checkable items and links, with long press, shortcuts shown on items, groups and typeahead.",
+          "description": "A button or a context menu that opens a menu of actions, checkable items and links, with long press, shortcuts shown on items, groups and typeahead.",
           "customElement": true,
           "tagName": "uni-menu",
           "superclass": { "name": "HTMLElement" },
@@ -5636,7 +5636,7 @@
             },
             {
               "name": "restore-focus",
-              "description": "Focus goes back to the trigger when the menu closes. `restore-focus=\"false\"` turns it off.",
+              "description": "Focus goes back to the trigger, or where a context menu found it, when the menu closes. `restore-focus=\"false\"` turns it off.",
               "type": { "text": "boolean" },
               "default": "true",
               "fieldName": "shouldRestoreFocus"
@@ -5819,7 +5819,7 @@
               "kind": "field",
               "name": "shouldRestoreFocus",
               "type": { "text": "boolean" },
-              "description": "Focus goes back to the trigger when the menu closes. `restore-focus=\"false\"` turns it off.",
+              "description": "Focus goes back to the trigger, or where a context menu found it, when the menu closes. `restore-focus=\"false\"` turns it off.",
               "default": "true",
               "attribute": "restore-focus"
             },
