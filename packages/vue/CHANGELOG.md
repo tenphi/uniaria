@@ -1,5 +1,18 @@
 # @uniaria/vue
 
+## 0.15.4
+
+### Patch Changes
+
+- [#254](https://github.com/tenphi/uniaria/pull/254) [`9462482`](https://github.com/tenphi/uniaria/commit/94624823a6cbb901bcc5ac0b6052f72024a41b9b) Thanks [@tenphi](https://github.com/tenphi)! - Fix adapter edge cases:
+  
+  - The DOM binder keeps dispatching events to both elements after two parts, or two item rows, swap their elements.
+  - A Vue part that moves to another element and back reaches the binder again, instead of staying on the element it left.
+  - An owner (a radio group, a checkbox group) rendered with React or Vue answers a custom element's request on a root part rendered after mount, or moved to another element.
+  - A Vue `<textarea>` part starts with its value: in server HTML as its content, and on the client as its `defaultValue`, never as an attribute it ignores.
+- Updated dependencies [[`9462482`](https://github.com/tenphi/uniaria/commit/94624823a6cbb901bcc5ac0b6052f72024a41b9b), [`168f31b`](https://github.com/tenphi/uniaria/commit/168f31bfcaee83bb94b62f01968ea5f9d00a1267), [`31225aa`](https://github.com/tenphi/uniaria/commit/31225aa52a71f43791a6d2ac66f58c11dffeb757), [`9ba3230`](https://github.com/tenphi/uniaria/commit/9ba3230de2e4f02698ca623087668b89e7452538)]:
+  - @uniaria/core@0.15.4
+
 ## 0.15.3
 
 ### Patch Changes

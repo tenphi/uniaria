@@ -1,5 +1,31 @@
 # @uniaria/core
 
+## 0.15.4
+
+### Patch Changes
+
+- [#254](https://github.com/tenphi/uniaria/pull/254) [`9462482`](https://github.com/tenphi/uniaria/commit/94624823a6cbb901bcc5ac0b6052f72024a41b9b) Thanks [@tenphi](https://github.com/tenphi)! - Fix adapter edge cases:
+  
+  - The DOM binder keeps dispatching events to both elements after two parts, or two item rows, swap their elements.
+  - A Vue part that moves to another element and back reaches the binder again, instead of staying on the element it left.
+  - An owner (a radio group, a checkbox group) rendered with React or Vue answers a custom element's request on a root part rendered after mount, or moved to another element.
+  - A Vue `<textarea>` part starts with its value: in server HTML as its content, and on the client as its `defaultValue`, never as an attribute it ignores.
+
+- [#260](https://github.com/tenphi/uniaria/pull/260) [`168f31b`](https://github.com/tenphi/uniaria/commit/168f31bfcaee83bb94b62f01968ea5f9d00a1267) Thanks [@tenphi](https://github.com/tenphi)! - A stopped binder no longer claims the attributes it wrote on its part elements. A custom element taken off the page keeps its parts, and its claims used to keep another component's `aria-expanded` and `aria-controls` on an element it handed on, after that component let the element go.
+
+- [#256](https://github.com/tenphi/uniaria/pull/256) [`31225aa`](https://github.com/tenphi/uniaria/commit/31225aa52a71f43791a6d2ac66f58c11dffeb757) Thanks [@tenphi](https://github.com/tenphi)! - Checkbox, radio and toggle fixes:
+  
+  - A radio checked in the markup, or clicked before upgrade, keeps its state when it upgrades before its group: `<uni-radio>` defined before `<uni-radio-group>`, or a radio linked by `group` that comes before its group in the document. The group used to start at `null` with nothing checked.
+  - A cancelled change in a RadioGroup or a CheckboxGroup keeps the selection that came from the markup's `checked`. It used to clear it.
+  - A RadioGroup or a CheckboxGroup whose inputs join a form through their `form` attribute goes back to its default when that form resets, as a standalone Checkbox does.
+  - A touch on the label of a Checkbox, a Switch or a Radio focuses the input once. It used to focus, blur and focus again, so `focusChange` and `data-focused` flickered.
+  - A controlled `null` value selects nothing in a CheckboxGroup instead of throwing, a controlled `null` `isSelected` reads as not pressed in a ToggleButton instead of writing `aria-pressed="null"`, and as not selected in a Checkbox and a Switch, whose state reported `null`.
+
+- [#257](https://github.com/tenphi/uniaria/pull/257) [`9ba3230`](https://github.com/tenphi/uniaria/commit/9ba3230de2e4f02698ca623087668b89e7452538) Thanks [@tenphi](https://github.com/tenphi)! - Fix two form edge cases:
+  
+  - In React, a part's `change` handler listens for the DOM's `change` event on the element instead of React's `onChange`, which fires on a checkbox's click before a cancelled click is undone, and skips a change a script made. Field around a native checkbox no longer reports a value its cancelled click never took.
+  - Select's hidden `<select>` holds a selected key that has no item, such as a value set before its items load, so the form submits it and `required` counts it as a value.
+
 ## 0.15.3
 
 ### Patch Changes
