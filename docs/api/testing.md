@@ -399,6 +399,7 @@ It checks, in order:
 | `tabs`                  | A named tab list, one selected tab on the tab stop, panels labelled by their tabs; wrapping arrows, Home and End; Enter and Space activate.                                 |
 | `radio-group`           | One checked radio on the tab stop, else the first radio; Space checks; every arrow moves, checks and wraps.                                                                 |
 | `toolbar`               | A name; one tab stop, or Tab leaving from either end; arrows along its orientation, Home and End; separators across it.                                                     |
+| `tag-group`             | A named grid of tags (the grid pattern, as TagGroup's): every row named and holding a gridcell, every button in it named; one tab stop; every arrow, Home and End move.     |
 | `tree`                  | Branches with `aria-expanded`; Up, Down, Home and End; Right and Left expand, enter, leave and collapse a branch; typeahead.                                                |
 | `dialog`, `alertdialog` | An open, named dialog with focus inside; Tab and Shift+Tab wrap inside a modal one; Escape closes it and gives focus back. An alert dialog has `aria-describedby`.          |
 | `disclosure`            | Buttons with `aria-expanded`, which Enter and Space toggle.                                                                                                                 |

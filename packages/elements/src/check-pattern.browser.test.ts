@@ -18,6 +18,7 @@ import './radio-group';
 import './select';
 import './switch';
 import './tabs';
+import './tag-group';
 import './toggle-button';
 import './toolbar';
 
@@ -145,6 +146,34 @@ describe('checkPattern on UniAria elements', () => {
       </uni-toolbar>`);
     await settle();
     await checkPattern(root, 'toolbar');
+  });
+
+  it('tag group, selectable and removable', async () => {
+    const root = render(`
+      <uni-tag-group selection-mode="multiple" allows-removing disabled-keys='["cherry"]'>
+        <div data-uni="tag-group">
+          <span data-element="Label">Fruit</span>
+          <div data-element="List">
+            <div data-element="Tag" data-key="apple">
+              <div data-element="TagCell" data-key="apple">
+                <span data-element="TagLabel" data-key="apple">Apple</span>
+                <button data-element="TagRemove" data-key="apple">×</button>
+              </div>
+            </div>
+            <div data-element="Tag" data-key="banana">
+              <div data-element="TagCell" data-key="banana">
+                <span data-element="TagLabel" data-key="banana">Banana</span>
+                <button data-element="TagRemove" data-key="banana">×</button>
+              </div>
+            </div>
+            <div data-element="Tag" data-key="cherry">
+              <div data-element="TagCell" data-key="cherry">Cherry</div>
+            </div>
+          </div>
+        </div>
+      </uni-tag-group>`);
+    await settle();
+    await checkPattern(root, 'tag-group');
   });
 
   it('radio group', async () => {
