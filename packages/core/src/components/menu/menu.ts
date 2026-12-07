@@ -339,6 +339,8 @@ export const menu = defineBehavior({
     const contextOpening = ctx.state<ContextOpening | null>(null);
     /** open() placed this opening, which the watch below doesn't redo. */
     let isPlaced = false;
+    /** placeFor() placed this opening: until the menu closes. */
+    let isOpeningPlaced = false;
 
     /** What has focus, unless that is nothing or inside the popup. */
     const focusedOutside = (): HTMLElement | null => {
@@ -370,6 +372,7 @@ export const menu = defineBehavior({
      */
     const placeFor = (at: ContextOpening | null) => {
       contextOpening.set(at);
+      isOpeningPlaced = true;
       // A submenu, beside its item, nested in the popup it sits in.
       const nested = submenuAt();
       const item = nested ? nested.parent.itemElementOf(nested.key) : null;
@@ -486,6 +489,7 @@ export const menu = defineBehavior({
           }
         } else {
           isPlaced = false;
+          isOpeningPlaced = false;
           // Its submenus close with it, through the layer stack.
           cancelHoverOpen();
           safeArea.stop();
@@ -495,6 +499,14 @@ export const menu = defineBehavior({
         registration?.parent.submenuOpenChange(registration.key, isNowOpen);
       },
     );
+    // Open from the start (`defaultOpen`, a consumer's `isOpen` on mount),
+    // which the watch above never sees change: placed as open() would once
+    // started. Popover falls back to the trigger, but a submenu's anchor is
+    // its item and a context menu's its point, which only Menu knows
+    // (Positioning). Not again on a restart, which keeps where it opened.
+    ctx.effect(() => {
+      if (isOpen.get() && !isOpeningPlaced) placeFor(defaultOpening());
+    });
 
     // An item that ran closes the menu by the rules (Pointer and touch,
     // Closing), before its `action`, so an action that moves focus wins.
