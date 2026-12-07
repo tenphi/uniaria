@@ -665,7 +665,7 @@ reused. The approved runtime dependencies are:
 
 `@tanstack/virtual-core` is a development dependency bundled into
 `@uniaria/core/virtual`, with `process.env.NODE_ENV` compiled out of its
-files only, and pinned to one exact version (3.19.6). Upgrade it by hand
+files only, and pinned to one exact version (3.19.13). Upgrade it by hand
 once a newer release passes the 14-day release-age policy and the
 virtualization scenarios.
 
