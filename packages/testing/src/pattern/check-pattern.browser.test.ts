@@ -109,7 +109,7 @@ async function problemsOf(root: Element, pattern: Pattern): Promise<string> {
  */
 function disclosure(markup: string): HTMLElement {
   const root = render(markup);
-  const button = root.querySelector('button')!;
+  const button = root.querySelector('button, input')!;
   const panel = root.querySelector<HTMLElement>('[data-panel]');
   button.addEventListener('click', () => {
     const isExpanded = button.getAttribute('aria-expanded') === 'true';
@@ -183,6 +183,24 @@ describe('widgets that follow their pattern pass', () => {
     expect(root.querySelector('button')!.getAttribute('aria-expanded')).toBe(
       'false',
     );
+  });
+
+  it('a disclosure that is a button input, named by its value', async () => {
+    const root = disclosure(`
+      <div>
+        <input type="button" value="Details" aria-expanded="false" aria-controls="details" />
+        <div id="details" data-panel hidden>Ships in two days.</div>
+      </div>`);
+    await checkPattern(root, 'disclosure');
+  });
+
+  it('a disclosure named by an element with an empty aria-label', async () => {
+    const root = disclosure(`
+      <div>
+        <h3 id="shipping" aria-label="">Shipping</h3>
+        <button type="button" aria-labelledby="shipping" aria-expanded="false"></button>
+      </div>`);
+    await checkPattern(root, 'disclosure');
   });
 
   it('a toolbar, with arrows, Home and End', async () => {

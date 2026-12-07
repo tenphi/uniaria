@@ -423,7 +423,8 @@ body check, so assert where focus went yourself.
 
 Names and roles are approximations read from the DOM and computed styles
 (`role` and the implicit roles of common elements; `aria-labelledby`,
-`aria-label`, labels, content and `title`), since a page can't read the
+`aria-label`, labels, an image's alt or a button input's value, content and
+`title`), since a page can't read the
 browser's accessibility tree. To check what is actually spoken, use
 [spoken output](#spoken-output).
 
