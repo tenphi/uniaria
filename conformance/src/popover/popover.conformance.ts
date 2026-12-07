@@ -10,6 +10,15 @@
  * popovers, a Dialog opened from a popover, the fallback without the Popover
  * API, public state, render counts and spoken output. Phase 4.
  *
+ * Phase 13, from Resolved questions 13 (owner, 2026-12-07): a press outside
+ * that closes a modal popover reaches nothing else, from any button, and
+ * focus goes back to the trigger; `shouldBlockOutsidePress` (`false`, or a
+ * function of the target) lets it act, as before; a non-modal popover never
+ * blocks; and a press inside the outer of two nested popovers that closes
+ * the inner one is blocked too, unless the inner one lets it through. The
+ * scenarios from before that need a press outside to act pass
+ * `shouldBlockOutsidePress: false`.
+ *
  * The mode is UniAria's page-wide `positioning` setting, under
  * `Symbol.for('@uniaria/settings/v1')` on `globalThis`. The fallback without
  * the Popover API is forced through UniAria's development switch, a window
@@ -42,6 +51,10 @@ import type {
 type MountedPopover = Mounted<PopoverProps, PopoverState>;
 
 const PHASE = { phase: 4 } as const;
+
+/** Blocked presses outside (Resolved questions 13). */
+const BLOCKING = { phase: 13 } as const;
+const BLOCKING_TOUCH = { phase: 13, needs: ['touch'] } as const;
 
 const PARTS = ['trigger', 'root', 'arrow', 'title', 'description', 'close'];
 
@@ -180,6 +193,48 @@ const isHiddenFromAssistiveTechnology = (element: Element) =>
   element.closest('[aria-hidden="true"]') !== null;
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Every event of a press, from the pointer going down to the browser's menu. */
+const PRESS_EVENTS = [
+  'pointerdown',
+  'mousedown',
+  'pointerup',
+  'mouseup',
+  'click',
+  'auxclick',
+  'dblclick',
+  'contextmenu',
+];
+
+/**
+ * The press events that reach `target` from now on, by type: in the capture
+ * phase with `capture`, until `signal` aborts.
+ */
+function heard(
+  target: EventTarget,
+  options: AddEventListenerOptions = {},
+): string[] {
+  const types: string[] = [];
+  for (const type of PRESS_EVENTS) {
+    target.addEventListener(type, (event) => types.push(event.type), options);
+  }
+  return types;
+}
+
+/**
+ * Whether each `contextmenu` from now on was prevented, so the browser's
+ * menu stayed shut: read in the window's capture phase, after a listener
+ * UniAria added there before, until `signal` aborts.
+ */
+function menus(view: Window, signal: AbortSignal): boolean[] {
+  const prevented: boolean[] = [];
+  view.addEventListener(
+    'contextmenu',
+    (event) => prevented.push(event.defaultPrevented),
+    { capture: true, signal },
+  );
+  return prevented;
+}
 
 /** Waits until the popover has finished closing. */
 async function closed(popover: Element): Promise<void> {
@@ -634,9 +689,13 @@ export const popoverConformance = defineConformance<PopoverProps, PopoverState>(
       );
 
       scenario(
-        'a press outside closes it with reason outside, and the press still acts on what it hit',
+        'a press outside let through closes it with reason outside, and still acts on what it hit',
         async ({ mount, pointer }) => {
-          const mounted = await mount({ template: size(), events: EVENTS });
+          const mounted = await mount({
+            template: size(),
+            props: { shouldBlockOutsidePress: false },
+            events: EVENTS,
+          });
           const other = byId(mounted, 'other');
           let clicks = 0;
           other.addEventListener('click', () => clicks++);
@@ -715,9 +774,10 @@ export const popoverConformance = defineConformance<PopoverProps, PopoverState>(
       );
 
       scenario(
-        "one click on another popover's trigger closes this one and opens that one",
+        "one click let through on another popover's trigger closes this one and opens that one",
         async ({ mount, pointer }) => {
           const mounted = await mount({
+            props: { shouldBlockOutsidePress: false },
             template: [
               ...size(),
               h(
@@ -750,6 +810,215 @@ export const popoverConformance = defineConformance<PopoverProps, PopoverState>(
           expect(secondTrigger!.getAttribute('aria-expanded')).toBe('true');
         },
         PHASE,
+      );
+    });
+
+    group('blocked presses outside', () => {
+      scenario(
+        'a press outside closes it with reason outside and reaches nothing else; focus goes back to the trigger',
+        async ({ mount, pointer }) => {
+          const mounted = await mount({ template: size(), events: EVENTS });
+          const document = mounted.container.ownerDocument;
+          const trigger = mounted.part('trigger');
+          const other = byId(mounted, 'other');
+          const after = byId(mounted, 'after');
+          const onOther = heard(other);
+          const onAfter = heard(after);
+          await pointer.click(trigger);
+          await expect.poll(() => isInTopLayer(root(mounted))).toBe(true);
+          mounted.clearEvents();
+          const listening = new AbortController();
+          const onPage = heard(document, {
+            capture: true,
+            signal: listening.signal,
+          });
+
+          await pointer.click(other);
+          expect(reasons(mounted)).toEqual(['outside']);
+          expect(openChanges(mounted)).toEqual([false]);
+          await closed(root(mounted));
+          await expect.poll(() => activeElement(mounted)).toBe(trigger);
+          expect(onPage).toEqual([]);
+          expect(onOther).toEqual([]);
+
+          // A field it hits takes no focus either.
+          await pointer.click(trigger);
+          await expect.poll(() => isInTopLayer(root(mounted))).toBe(true);
+          onPage.length = 0;
+          await pointer.click(after);
+          await closed(root(mounted));
+          await expect.poll(() => activeElement(mounted)).toBe(trigger);
+          expect(onPage).toEqual([]);
+          expect(onAfter).toEqual([]);
+          listening.abort();
+
+          // With nothing open, the next press reaches the page.
+          await pointer.click(other);
+          expect(onOther).toEqual(
+            expect.arrayContaining(['pointerdown', 'mousedown', 'click']),
+          );
+        },
+        BLOCKING,
+      );
+
+      scenario(
+        'a right or middle press outside closes it too, reaches nothing else and opens no menu',
+        async ({ mount, pointer }) => {
+          const mounted = await mount({ template: size(), events: EVENTS });
+          const view = mounted.container.ownerDocument.defaultView!;
+          const trigger = mounted.part('trigger');
+          const other = byId(mounted, 'other');
+          const onOther = heard(other);
+          const listening = new AbortController();
+
+          await pointer.click(trigger);
+          await expect.poll(() => isInTopLayer(root(mounted))).toBe(true);
+          mounted.clearEvents();
+          const prevented = menus(view, listening.signal);
+          await pointer.click(other, { button: 'right' });
+          expect(reasons(mounted)).toEqual(['outside']);
+          await closed(root(mounted));
+          await expect.poll(() => activeElement(mounted)).toBe(trigger);
+          expect(prevented.every(Boolean)).toBe(true);
+          listening.abort();
+
+          await pointer.click(trigger);
+          await expect.poll(() => isInTopLayer(root(mounted))).toBe(true);
+          mounted.clearEvents();
+          await pointer.click(other, { button: 'middle' });
+          expect(reasons(mounted)).toEqual(['outside']);
+          await closed(root(mounted));
+          expect(onOther).toEqual([]);
+        },
+        BLOCKING,
+      );
+
+      scenario(
+        'with shouldBlockOutsidePress false, a right press outside leaves it open and reaches the page; a left press closes it and acts',
+        async ({ mount, pointer }) => {
+          const mounted = await mount({
+            template: size(),
+            props: { shouldBlockOutsidePress: false },
+            events: EVENTS,
+          });
+          const other = byId(mounted, 'other');
+          const onOther = heard(other);
+          // Keeps the browser's menu shut, after the press is heard.
+          other.addEventListener('contextmenu', (event) =>
+            event.preventDefault(),
+          );
+          await pointer.click(mounted.part('trigger'));
+          await expect.poll(() => isInTopLayer(root(mounted))).toBe(true);
+          mounted.clearEvents();
+
+          await pointer.click(other, { button: 'right' });
+          await pause(100);
+          expect(isInTopLayer(root(mounted))).toBe(true);
+          expect(mounted.events).toEqual([]);
+          expect(onOther).toEqual(
+            expect.arrayContaining(['pointerdown', 'mousedown']),
+          );
+
+          onOther.length = 0;
+          await pointer.click(other);
+          expect(reasons(mounted)).toEqual(['outside']);
+          expect(onOther).toEqual(
+            expect.arrayContaining(['pointerdown', 'mousedown', 'click']),
+          );
+          await closed(root(mounted));
+        },
+        BLOCKING,
+      );
+
+      scenario(
+        'a shouldBlockOutsidePress function lets a press through on the targets it returns false for',
+        async ({ mount, pointer }) => {
+          const asked: string[] = [];
+          const mounted = await mount({
+            template: size(),
+            props: {
+              shouldBlockOutsidePress: (target: Element) => {
+                asked.push(target.id);
+                return target.id !== 'other';
+              },
+            },
+            events: EVENTS,
+          });
+          const trigger = mounted.part('trigger');
+          const other = byId(mounted, 'other');
+          const after = byId(mounted, 'after');
+          let clicks = 0;
+          other.addEventListener('click', () => clicks++);
+          const onAfter = heard(after);
+
+          await pointer.click(trigger);
+          await expect.poll(() => isInTopLayer(root(mounted))).toBe(true);
+          await pointer.click(other);
+          expect(clicks).toBe(1);
+          expect(reasons(mounted)).toEqual(['outside']);
+          await closed(root(mounted));
+
+          await pointer.click(trigger);
+          await expect.poll(() => isInTopLayer(root(mounted))).toBe(true);
+          await pointer.click(after);
+          await closed(root(mounted));
+          await expect.poll(() => activeElement(mounted)).toBe(trigger);
+          expect(onAfter).toEqual([]);
+          expect(reasons(mounted)).toEqual(['outside', 'outside']);
+          expect([...new Set(asked)]).toEqual(['other', 'after']);
+        },
+        BLOCKING,
+      );
+
+      scenario(
+        'a non-modal popover never blocks: a press outside acts, and focus stays where it put it',
+        async ({ mount, pointer }) => {
+          const mounted = await mount({
+            template: size(),
+            props: { isNonModal: true },
+            events: EVENTS,
+          });
+          const after = byId(mounted, 'after');
+          const onAfter = heard(after);
+          await pointer.click(mounted.part('trigger'));
+          await expect.poll(() => isInTopLayer(root(mounted))).toBe(true);
+
+          await pointer.click(after);
+          await closed(root(mounted));
+          expect(onAfter).toEqual(
+            expect.arrayContaining(['pointerdown', 'mousedown', 'click']),
+          );
+          await pause(100);
+          expect(activeElement(mounted)).toBe(after);
+        },
+        BLOCKING,
+      );
+
+      scenario(
+        'touch: a finger that scrolls closes nothing; a tap outside closes it and reaches nothing else',
+        async ({ mount, touch }) => {
+          const mounted = await mount({ template: size(), events: EVENTS });
+          const trigger = mounted.part('trigger');
+          const other = byId(mounted, 'other');
+          const onOther = heard(other);
+          await touch.tap(trigger);
+          await expect.poll(() => isInTopLayer(root(mounted))).toBe(true);
+          mounted.clearEvents();
+
+          await touch.down(byId(mounted, 'page'));
+          await touch.moveOutside(byId(mounted, 'page'));
+          await touch.up();
+          await pause(150);
+          expect(isInTopLayer(root(mounted))).toBe(true);
+          expect(mounted.events).toEqual([]);
+
+          await touch.tap(other);
+          expect(reasons(mounted)).toEqual(['outside']);
+          await closed(root(mounted));
+          await expect.poll(() => activeElement(mounted)).toBe(trigger);
+          expect(onOther).toEqual([]);
+        },
+        BLOCKING_TOUCH,
       );
     });
 
@@ -875,9 +1144,12 @@ export const popoverConformance = defineConformance<PopoverProps, PopoverState>(
       );
 
       scenario(
-        'after a press outside, focus stays on the field it focused, or returns to the trigger when it focused nothing',
+        'after a press outside let through, focus stays on the field it focused, or returns to the trigger when it focused nothing',
         async ({ mount, pointer }) => {
-          const mounted = await mount({ template: size() });
+          const mounted = await mount({
+            template: size(),
+            props: { shouldBlockOutsidePress: false },
+          });
           const trigger = mounted.part('trigger');
           const after = byId(mounted, 'after');
 
@@ -1558,6 +1830,89 @@ export const popoverConformance = defineConformance<PopoverProps, PopoverState>(
           expect(reasons(mounted)).toEqual(['outside']);
         },
         PHASE,
+      );
+
+      /** A button in the outer popover, beside the "More" trigger. */
+      const RESET = h('button', { id: 'reset' }, 'Reset');
+
+      scenario(
+        'a press in the outer popover that closes the inner one is blocked too; focus goes back to the inner trigger',
+        async ({ mount, pointer }) => {
+          const mounted = await mount({
+            template: size({ content: [RESET, more] }),
+            events: EVENTS,
+          });
+          const [outer, inner] = mounted.parts('root');
+          const innerTrigger = mounted.parts('trigger')[1]!;
+          const reset = byId(mounted, 'reset');
+          let resets = 0;
+          reset.addEventListener('click', () => resets++);
+          await pointer.click(mounted.parts('trigger')[0]!);
+          await pointer.click(innerTrigger);
+          await expect.poll(() => isInTopLayer(inner!)).toBe(true);
+          mounted.clearEvents();
+
+          await pointer.click(reset);
+          await closed(inner!);
+          expect(resets).toBe(0);
+          expect(isInTopLayer(outer!)).toBe(true);
+          expect(mounted.events).toEqual([]);
+          await expect.poll(() => activeElement(mounted)).toBe(innerTrigger);
+
+          await pointer.click(reset);
+          expect(resets).toBe(1);
+        },
+        BLOCKING,
+      );
+
+      scenario(
+        'an inner popover that lets presses in its parent through closes, and the press acts; a press outside both is blocked and closes both',
+        async ({ mount, pointer }) => {
+          // As a submenu does: the outer popover holds what it lets through.
+          const submenu = nested(
+            'popover',
+            {
+              shouldBlockOutsidePress: (target: Element) =>
+                target.closest('.sc-pop') === null,
+            },
+            h('button', { part: 'trigger' }, 'More'),
+            h(
+              'div',
+              { part: 'root', class: 'sc-pop' },
+              h('input', { id: 'more', 'aria-label': 'More' }),
+            ),
+          );
+          const mounted = await mount({
+            template: size({ content: [RESET, submenu] }),
+            events: EVENTS,
+          });
+          const [outer, inner] = mounted.parts('root');
+          const innerTrigger = mounted.parts('trigger')[1]!;
+          const reset = byId(mounted, 'reset');
+          const other = byId(mounted, 'other');
+          let resets = 0;
+          reset.addEventListener('click', () => resets++);
+          const onOther = heard(other);
+          await pointer.click(mounted.parts('trigger')[0]!);
+          await pointer.click(innerTrigger);
+          await expect.poll(() => isInTopLayer(inner!)).toBe(true);
+          mounted.clearEvents();
+
+          await pointer.click(reset);
+          await closed(inner!);
+          expect(resets).toBe(1);
+          expect(isInTopLayer(outer!)).toBe(true);
+          expect(mounted.events).toEqual([]);
+
+          await pointer.click(innerTrigger);
+          await expect.poll(() => isInTopLayer(inner!)).toBe(true);
+          await pointer.click(other, { button: 'right' });
+          await closed(inner!);
+          await closed(outer!);
+          expect(reasons(mounted)).toEqual(['outside']);
+          expect(onOther).toEqual([]);
+        },
+        BLOCKING,
       );
 
       scenario(

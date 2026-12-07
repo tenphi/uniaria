@@ -8,6 +8,11 @@
  * which is outside; render counts and spoken output. Phase 5: the adapters
  * reach it with the implementation.
  *
+ * Phase 13 (the Popover spec, Resolved questions 13; owner, 2026-12-07): a
+ * press on an extra while open is blocked, as any press outside a modal
+ * popover is: it closes the popover and reaches nothing else. The scenario
+ * from before passes `shouldBlockOutsidePress: false` for the extra to act.
+ *
  * The positioning mode is UniAria's page-wide setting, as in the Popover
  * suite.
  */
@@ -21,6 +26,9 @@ import type { PopoverDismissEvent, PopoverProps, PopoverState } from './types';
 type MountedPopover = Mounted<PopoverProps, PopoverState>;
 
 const PHASE = { phase: 5 } as const;
+
+/** Blocked presses outside (the Popover spec, Resolved questions 13). */
+const BLOCKING = { phase: 13 } as const;
 
 const EVENTS = ['openChange', 'dismiss'];
 
@@ -366,9 +374,13 @@ export const popoverItemsConformance = defineConformance<
 
   group('extras while open', () => {
     scenario(
-      'a press on an extra is outside: the popover closes with reason outside, the extra acts and keeps focus',
+      'a press let through on an extra is outside: the popover closes with reason outside, the extra acts and keeps focus',
       async ({ mount, pointer }) => {
-        const mounted = await mount({ template: picker(), events: EVENTS });
+        const mounted = await mount({
+          template: picker(),
+          props: { shouldBlockOutsidePress: false },
+          events: EVENTS,
+        });
         const clear = byId(mounted, 'clear');
         let clicks = 0;
         clear.addEventListener('click', () => clicks++);
@@ -384,6 +396,31 @@ export const popoverItemsConformance = defineConformance<
         expect(activeElement(mounted)).toBe(clear);
       },
       PHASE,
+    );
+
+    scenario(
+      'a press on an extra closes the popover with reason outside and is blocked: the extra does not act, and focus goes back to the trigger',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({ template: picker(), events: EVENTS });
+        const clear = byId(mounted, 'clear');
+        let clicks = 0;
+        clear.addEventListener('click', () => clicks++);
+        await pointer.click(mounted.part('trigger'));
+        await expect.poll(() => isInTopLayer(root(mounted))).toBe(true);
+        mounted.clearEvents();
+
+        await pointer.click(clear);
+        expect(reasons(mounted)).toEqual(['outside']);
+        await closed(root(mounted));
+        await expect
+          .poll(() => activeElement(mounted))
+          .toBe(mounted.part('trigger'));
+        expect(clicks).toBe(0);
+
+        await pointer.click(clear);
+        expect(clicks).toBe(1);
+      },
+      BLOCKING,
     );
   });
 });

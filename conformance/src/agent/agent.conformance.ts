@@ -354,11 +354,11 @@ export const agentConformance = [
         { part: 'root' },
         h('label', { part: 'label' }, 'Fruit'),
         h('input', { part: 'input' }),
-        h('button', { part: 'button', 'aria-label': 'Show fruit' }, '▾'),
+        h('button', { part: 'button' }, '▾'),
         h('div', { part: 'popover' }, h('ul', { part: 'list' }, ...options())),
       ),
     ],
-    props: { items: FRUIT },
+    props: { items: FRUIT, buttonLabel: 'Show fruit' },
     label: 'Fruit',
     listed: {
       component: 'combobox',

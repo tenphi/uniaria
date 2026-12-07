@@ -28,6 +28,11 @@ export interface PopoverProps {
   isDismissable: boolean;
   isKeyboardDismissDisabled: boolean;
   shouldCloseOnInteractOutside: ((target: Element) => boolean) | undefined;
+  /**
+   * A press outside that closes a modal popover reaches nothing else
+   * (Resolved questions 13); `false`, or `false` for the target, lets it act.
+   */
+  shouldBlockOutsidePress: boolean | ((target: Element) => boolean);
   isDisabled: boolean;
   shouldRestoreFocus: boolean;
   positionArea: PopoverPositionArea;
