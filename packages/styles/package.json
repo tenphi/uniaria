@@ -147,9 +147,18 @@
       "types": "./dist/tasty.config.d.ts",
       "default": "./dist/tasty.config.js"
     },
-    "./css": "./dist/css/index.css",
-    "./css/layered": "./dist/css/layered.css",
-    "./css/*.css": "./dist/css/*.css",
+    "./css": {
+      "types": "./css.d.ts",
+      "default": "./dist/css/index.css"
+    },
+    "./css/layered": {
+      "types": "./css.d.ts",
+      "default": "./dist/css/layered.css"
+    },
+    "./css/*.css": {
+      "types": "./css.d.ts",
+      "default": "./dist/css/*.css"
+    },
     "./package.json": "./package.json"
   },
   "imports": {
@@ -160,6 +169,7 @@
   },
   "files": [
     "dist",
+    "css.d.ts",
     "tasty.config.js"
   ],
   "scripts": {
