@@ -324,6 +324,58 @@ describe('createInlineEdit', () => {
     expect(log.at(-1)).toBe('cancel b action');
   });
 
+  it('fills the input again for the next key when the same input stays', async () => {
+    const { instance, input, state, log, values } = mount();
+    instance.api.start('a');
+    await expect.poll(() => input()?.value).toBe('Alpha');
+    await expect.poll(() => document.activeElement).toBe(input());
+    await userEvent.keyboard('A2');
+    const field = input();
+    // From a handler or an action, which run in a batch: one flush, and the
+    // input stays rendered for the next key.
+    instance.batch(() => instance.api.start('b'));
+    expect(state().editingKey).toBe('b');
+    expect(input()).toBe(field);
+    expect(field!.value).toBe('Beta');
+    expect([field!.selectionStart, field!.selectionEnd]).toEqual([0, 4]);
+    await userEvent.keyboard('B2{Enter}');
+    expect(log).toEqual(['commit a action A2', 'commit b enter B2']);
+    expect(values).toMatchObject({ a: 'A2', b: 'B2' });
+  });
+
+  it('starts the next key when the one being edited ends empty', async () => {
+    const { instance, input, state, log } = mount();
+    instance.api.start('a');
+    await expect.poll(() => input()?.value).toBe('Alpha');
+    await expect.poll(() => document.activeElement).toBe(input());
+    await userEvent.keyboard('{Backspace}');
+    expect(instance.api.start('b')).toBe(true);
+    expect(log).toEqual(['cancel a empty']);
+    expect(state().editingKey).toBe('b');
+    await expect.poll(() => input()?.value).toBe('Beta');
+  });
+
+  it('saves once when onCommit renders without the input', async () => {
+    let field: HTMLInputElement | HTMLTextAreaElement | null = null;
+    const saved: string[] = [];
+    const { display, input, log, state } = mount({
+      // A consumer that renders the list again as soon as a name changes.
+      onCommit: (text, details) => {
+        saved.push(`${details.reason} ${text}`);
+        field?.remove();
+      },
+    });
+    display.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect.poll(() => document.activeElement).toBe(input());
+    field = input();
+    await userEvent.keyboard('Renamed{Enter}');
+    expect(saved).toEqual(['enter Renamed']);
+    expect(log).toEqual([]);
+    expect(state().editingKey).toBeNull();
+    await expect.poll(() => document.activeElement).toBe(display);
+  });
+
   it('puts the text back when the key becomes disabled or the instance stops', async () => {
     const { instance, input, log } = mount();
     instance.api.start();

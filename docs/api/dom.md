@@ -359,7 +359,9 @@ handlers (`mergeHandlers(menu.handlers, press.handlers)`).
   Menu key, a long press on Android and VoiceOver's Control+Option+Shift+M
   all fire `contextmenu`, whose default it prevents, so the browser's menu
   doesn't open too. Control+Enter on a Mac counts even in the Safari and
-  Chrome versions that send no `contextmenu` for it.
+  Chrome versions that send no `contextmenu` for it, unless a handler
+  prevented the key first, such as a message field that sends on
+  Control+Enter.
 - **iOS.** iOS never fires `contextmenu`, so a touch held for 500 ms within
   10 px opens it there. The menu then owns the gesture: a `pointercancel`
   ends the presses in and around the part at once, and the click the
@@ -2125,7 +2127,14 @@ a key's value, and `inputHandlers` for the field. Merge both with
   input method's keys and keys already handled are left alone.
 - **End.** Enter saves; Shift+Enter in a `<textarea>` is a new line. Escape
   puts the text back. Focus leaving saves, and focus stays where it went.
-  Unchanged text ends without calling `onCommit`.
+  Unchanged text ends without calling `onCommit`, and focus lost while
+  `onCommit` runs (your callback rendered without the field) saves nothing
+  more.
+- **Another key.** `start(key)` while another key is being edited saves
+  that one first, or ends it if its text is empty, then starts; it returns
+  `false` only when `onCommit` refused the save. A field that stays
+  rendered from one key to the next, such as one editor that moves between
+  cells, is filled again for the new key.
 - **Focus back.** After Enter, Escape, `commit()` or `cancel()`, focus goes
   back to the element that had it when editing started, else to the nearest
   focusable element around the field (the row or the cell), but only when
@@ -2427,8 +2436,10 @@ bottom), and three actions: `scrollToBottom({ behavior? })` follows again,
   a row that grows as a reply streams in, the scroller getting smaller.
 - **Letting go.** A wheel or touch going up, or ArrowUp, Page Up or Home
   (not in a text field, and not already handled), lets go at once; so does
-  any other scroll up away from the end, such as the scrollbar's. Scrolling
-  back to the end follows again.
+  any other scroll up away from the end, such as the scrollbar's. A wheel
+  or key that scrolls a scroller inside instead, such as a code block in a
+  message, doesn't. Scrolling back to the end, by the scrollbar too,
+  follows again.
 - **Keeping the place.** While it doesn't follow, the row nearest the top
   of the view whose top edge is in view keeps its place as rows go in or
   grow above it, so older messages loaded above don't move what the reader
@@ -2773,9 +2784,12 @@ Keeps an element above the keyboard, like a chat composer or a toolbar at
 the bottom of the screen: while the keyboard is open, it lifts the element
 by as much of it as the keyboard covers, through its `translate`, and sets
 `data-keyboard` on it. The element's own translate stays, percentages too,
-so a toolbar centered with `translate: -50%` stays centered. An element
-below the page stays put, and scrolling the page or a container around it
-measures it again. The cleanup puts the element's own `translate` back.
+so a toolbar centered with `translate: -50%` stays centered. A transition
+on `translate` is fine: the element's own translate is read where a running
+transition ends, so binding it again while the keyboard is open (an effect
+that runs again) lifts it again. An element below the page stays put, and
+scrolling the page or a container around it measures it again. The cleanup
+puts the element's own `translate` back.
 
 ### isSmallTouchScreen
 

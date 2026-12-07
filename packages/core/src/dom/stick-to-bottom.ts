@@ -26,8 +26,10 @@
  *   the scroller itself shrinking.
  * - **Letting go.** A wheel, touch or key going up (ArrowUp, PageUp, Home,
  *   not in a text field or already handled) stops following at once, before
- *   any frame lands; any other scroll up away from the end stops it too.
- *   Scrolling back to within `threshold()` of the end follows again.
+ *   any frame lands, unless a scroller inside takes it (a code block in a
+ *   message); any other scroll up away from the end stops it too.
+ *   Scrolling back to within `threshold()` of the end follows again, by the
+ *   scrollbar too.
  * - **Keeping the place.** While not following, the row nearest the top of
  *   the view whose top edge is in view (else the least clipped one, React
  *   Aria's rule) keeps its place as content is added or resized above it,
@@ -239,6 +241,10 @@ export function createStickToBottom(
       // A scroll set here, or the browser finishing it smoothly.
       if (isAtEnd) ours = null;
     } else if (top < lastTop - 1 && !isAtEnd) {
+      // The reader took over: a position set here earlier that no event
+      // reached, such as the end it already was at, is theirs if they come
+      // back to it.
+      ours = null;
       set({ isFollowing: false });
     } else if (isAtEnd) {
       set({ isFollowing: true });
@@ -280,16 +286,18 @@ export function createStickToBottom(
     watchSizes();
     watchRows();
     // A wheel, touch or key going up lets go at once, before any frame
-    // lands. A key a field or a widget inside takes scrolls nothing, and if
-    // it does after all, the scroll lets go.
+    // lands. A key a field or a widget inside takes scrolls nothing, nor
+    // does a wheel or key a scroller inside takes (a code block in a
+    // message), and if they do after all, the scroll lets go.
     const onIntent = (event: Event) => {
       const isUp =
         event.type === 'wheel'
-          ? (event as WheelEvent).deltaY < 0
+          ? (event as WheelEvent).deltaY < 0 && !scrollsInside(event.target, el)
           : event.type === 'keydown'
             ? UP_KEYS.has((event as KeyboardEvent).key) &&
               !event.defaultPrevented &&
-              !isTextField(event.target)
+              !isTextField(event.target) &&
+              !scrollsInside(event.target, el)
             : true;
       if (!isUp || el.scrollHeight <= el.clientHeight) return;
       ours = null;
@@ -342,6 +350,28 @@ export function createStickToBottom(
       }
     },
   };
+}
+
+/**
+ * Whether a scroll up from `target` goes to a scroller between it and `el`:
+ * one that can still go up, or one that passes no scroll on
+ * (`overscroll-behavior`), as the browser chains it.
+ */
+function scrollsInside(target: EventTarget | null, el: HTMLElement): boolean {
+  const view = el.ownerDocument.defaultView;
+  for (
+    let node = target as Element | null;
+    node && node !== el && view;
+    node = node.parentElement
+  ) {
+    if (node.scrollHeight <= node.clientHeight) continue;
+    const style = view.getComputedStyle(node);
+    if (!/auto|scroll|overlay/.test(style.overflowY)) continue;
+    if (node.scrollTop > 0 || style.overscrollBehaviorY !== 'auto') {
+      return true;
+    }
+  }
+  return false;
 }
 
 /** A field where Up and Home move the caret rather than scroll. */

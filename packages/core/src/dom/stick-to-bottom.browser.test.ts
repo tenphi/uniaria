@@ -1,8 +1,15 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { commands } from 'vitest/browser';
 
 import { createInstance, defineBehavior } from '../runtime';
 import { createBinder } from './binder';
 import { createStickToBottom } from './stick-to-bottom';
+
+/** Real mouse input, from the commands `@uniaria/testing` registers. */
+const mouse = commands as unknown as {
+  uniPointerMove(selector: string, where: 'center'): Promise<void>;
+  uniWheel(deltaX: number, deltaY: number): Promise<void>;
+};
 
 /** A log whose scroller is its root. */
 const log = defineBehavior({
@@ -114,6 +121,49 @@ describe('createStickToBottom', () => {
     await expect.poll(() => scroller.scrollTop).toBe(end());
     await frame();
     scroller.scrollTop = 50;
+    await expect.poll(() => state().isFollowing).toBe(false);
+  });
+
+  it('follows again when the scrollbar comes back to the end', async () => {
+    const { scroller, state, end } = render();
+    await expect.poll(() => scroller.scrollTop).toBe(end());
+    // Following measured the end again once the rows were seen, which
+    // scrolled nothing.
+    await frame();
+    await frame();
+    scroller.scrollTop = 50;
+    await expect.poll(() => state().isFollowing).toBe(false);
+    scroller.scrollTop = end();
+    await expect.poll(() => state().isFollowing).toBe(true);
+    scroller.append(row(10));
+    await expect.poll(() => scroller.scrollTop).toBe(end());
+    expect(state()).toEqual({
+      isFollowing: true,
+      isAtBottom: true,
+      hasUnseen: false,
+    });
+  });
+
+  it('keeps following when a wheel scrolls a scroller inside a row', async () => {
+    const { scroller, state, end } = render();
+    const code = document.createElement('pre');
+    code.id = 'code';
+    code.style.cssText = 'height: 60px; margin: 0; overflow-y: auto';
+    code.textContent = Array.from({ length: 20 }, (_, i) => `${i}`).join('\n');
+    scroller.append(code);
+    await expect.poll(() => scroller.scrollTop).toBe(end());
+    code.scrollTop = code.scrollHeight;
+    const codeTop = code.scrollTop;
+    await mouse.uniPointerMove('#code', 'center');
+    await mouse.uniWheel(0, -40);
+    await expect.poll(() => code.scrollTop).toBeLessThan(codeTop);
+    expect(state().isFollowing).toBe(true);
+    scroller.append(row(10));
+    await expect.poll(() => scroller.scrollTop).toBe(end());
+    // At its top, the wheel goes on to the log, which lets go.
+    code.scrollTop = 0;
+    await mouse.uniPointerMove('#code', 'center');
+    await mouse.uniWheel(0, -40);
     await expect.poll(() => state().isFollowing).toBe(false);
   });
 

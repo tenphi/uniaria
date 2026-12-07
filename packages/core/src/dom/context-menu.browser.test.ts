@@ -205,6 +205,36 @@ describe('createContextMenu', () => {
     expect(menus[0]!.pointerType).toBe('keyboard');
   });
 
+  it('leaves Control+Enter on a Mac to a handler that took it', async () => {
+    platform('MacIntel');
+    const { element, menus } = mount();
+    // A message field that sends on Control+Enter.
+    const field = document.createElement('textarea');
+    field.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && event.ctrlKey) event.preventDefault();
+    });
+    element.append(field);
+    field.focus();
+    await userEvent.keyboard('{Control>}{Enter}{/Control}');
+    await wait(50);
+    expect(menus).toHaveLength(0);
+    // A handler that runs after this one, too.
+    window.addEventListener('keydown', (event) => event.preventDefault(), {
+      once: true,
+    });
+    element.focus();
+    element.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Enter',
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    await wait(50);
+    expect(menus).toHaveLength(0);
+  });
+
   it('ignores Control+Enter off a Mac', async () => {
     platform('Win32');
     const { element, menus } = mount();
