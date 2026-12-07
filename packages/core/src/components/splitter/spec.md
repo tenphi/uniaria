@@ -227,7 +227,8 @@ each panel (a panel's share of the space left after the handles), and
 Each yields to an inline value the consumer set. Scrolling inside a panel
 is the consumer's (`overflow: auto`). The binder writes the styles straight
 to the elements, so a drag renders nothing in React or Vue. Before the
-layout is known, a panel's `flex` comes from its `defaultSize` (a `px` or
+layout is known, a panel's `flex` comes from its share of the `layout` or
+`defaultLayout` given, and without one from its `defaultSize` (a `px` or
 `rem` size as its basis, without growing), so server HTML and first paint
 already show the panels at their sizes.
 

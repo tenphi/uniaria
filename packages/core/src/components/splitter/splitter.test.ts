@@ -175,6 +175,44 @@ describe('part props', () => {
     }
   });
 
+  it('before the space is known, lays out a saved layout rather than the default sizes', () => {
+    const panels = [
+      { key: 'files', defaultSize: '240px', minSize: '160px', maxSize: 50 },
+      { key: 'editor', minSize: 30 },
+      { key: 'preview', defaultSize: '200px' },
+    ];
+    const saved = install({
+      panels,
+      defaultLayout: { files: 30, editor: 70 },
+    });
+    expect(saved.connectItem('panel', 'files').style).toMatchObject({
+      'flex-grow': String(saved.getState().layout.files),
+      'flex-shrink': '1',
+      'flex-basis': '0px',
+    });
+    expect(saved.connectItem('panel', 'editor').style).toMatchObject({
+      'flex-grow': String(saved.getState().layout.editor),
+      'flex-basis': '0px',
+    });
+    expect(
+      saved.getState().layout.files! / saved.getState().layout.editor!,
+    ).toBeCloseTo(30 / 70, 6);
+    // A panel the saved layout doesn't have starts at its default size.
+    expect(saved.connectItem('panel', 'preview').style).toMatchObject({
+      'flex-grow': '0',
+      'flex-basis': '200px',
+    });
+    // A controlled layout too.
+    const controlled = install({
+      panels: panels.slice(0, 2),
+      layout: { files: 35, editor: 65 },
+    });
+    expect(controlled.connectItem('panel', 'files').style).toMatchObject({
+      'flex-grow': '35',
+      'flex-basis': '0px',
+    });
+  });
+
   it('a disabled splitter takes its handles out of the tab order', () => {
     const handle = install({ isDisabled: true }).connectItem('handle', 'files');
     expect(handle.attrs.tabindex).toBeUndefined();

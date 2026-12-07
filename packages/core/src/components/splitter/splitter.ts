@@ -13,12 +13,12 @@
  * - **Space.** The root and the handles are measured (a `ResizeObserver`),
  *   so sizes in `px` and `rem` turn into percent. Until the first measure a
  *   layout with them isn't known: handles take no keys and carry no values,
- *   and panels lay out from their `defaultSize`, a pixel one as their flex
- *   basis, so server HTML shows them at their sizes. A hidden root, with
- *   no size, keeps the space it had. When the space changes, a panel with
- *   `shouldKeepSizeOnResize` keeps its pixels (Resolved questions 2) and a
- *   pixel bound can move the layout, reported with `resize` and never
- *   committed.
+ *   and panels lay out from the layout given, or without one from their
+ *   `defaultSize`, a pixel one as their flex basis, so server HTML shows
+ *   them at their sizes. A hidden root, with no size, keeps the space it
+ *   had. When the space changes, a panel with `shouldKeepSizeOnResize`
+ *   keeps its pixels (Resolved questions 2) and a pixel bound can move the
+ *   layout, reported with `resize` and never committed.
  * - **Handles.** A pointer drag goes through `createDrag`, from the layout
  *   the drag started with plus the pointer's offset, so the handle follows
  *   the pointer from where it was pressed and waits at a bound for it to
@@ -813,10 +813,27 @@ export const splitter = defineBehavior({
       return handlers;
     };
 
-    /** Each panel's flex before the space is known (Styling tokens). */
+    /** Whether the layout given (`layout`, `defaultLayout`) sizes a panel. */
+    const hasGivenSize = (key: string): boolean => {
+      const record = props.layout.get();
+      return (
+        typeof record === 'object' &&
+        record !== null &&
+        Object.prototype.hasOwnProperty.call(record, key) &&
+        typeof record[key] === 'number' &&
+        Number.isFinite(record[key])
+      );
+    };
+
+    /**
+     * Each panel's flex before the space is known (Styling tokens): its
+     * share of the layout given, so the server renders a saved layout, or
+     * without one its `defaultSize`.
+     */
     const unknownFlex = (index: number): readonly [string, string, string] => {
       const list = panels();
       const panel = list[index]!;
+      if (hasGivenSize(panel.key)) return [String(sizes()[index]!), '1', '0px'];
       const basis = basisOf(panel.defaultSize);
       if (basis !== undefined) return ['0', '0', basis];
       const given = list.filter(

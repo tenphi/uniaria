@@ -220,9 +220,10 @@ nothing.
 
 Sizes in `px` and `rem` are measured once the root has an element, so a
 layout with them is known only in the browser. Until then, and on the
-server, a panel's flex comes from its `defaultSize`, a pixel size as its
-basis: server HTML and the first paint already show the panels at their
-sizes. The handles carry no value and take no keys until the first measure.
+server, a panel's flex comes from its share of the `layout` or
+`defaultLayout` you pass, and without one from its `defaultSize`, a pixel
+size as its basis: server HTML and the first paint already show the panels
+at their sizes. The handles carry no value and take no keys until the first measure.
 
 ### Saving the layout
 
