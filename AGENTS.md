@@ -217,7 +217,8 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
   is Listbox + Popover + trigger and Combobox is Autocomplete + Popover, where
   Autocomplete is Field + TextInput + Listbox (composition spec), so there is
   exactly one Listbox implementation and one text input that drives a list.
-  ToggleButton is Button plus selection. The composed definition runs on the
+  Menu is MenuList + Popover + a Button trigger (the Menu spec), as Select
+  is. ToggleButton is Button plus selection. The composed definition runs on the
   same instance (store, lifecycle, elements), reads its props from the
   `props` function on every access (pass callbacks through to receive its
   events), and renders on the composing component's parts of the same name,
@@ -241,7 +242,8 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
   composition spec, `packages/core/src/components/composition.md`).
   Controls are one widget each: Button, ToggleButton, TextInput,
   NumberInput (TextInput and two Buttons; owner, 2026-12-06, #146), Listbox,
-  Autocomplete, Popover, Dialog, Tabs, Splitter, Toolbar. Fields are Field around a
+  Autocomplete, Popover, Dialog, Tabs, Splitter, Toolbar, MenuList, Menu
+  (owner, 2026-12-07, the Menu spec). Fields are Field around a
   control, with a form value: TextField (Field and TextInput), NumberField (Field and
   NumberInput), Select, Combobox, Slider (Field around its track and
   thumbs; owner, 2026-12-06, #123), and the checkbox, switch and radio
@@ -275,7 +277,8 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
   batch: `instance.actions`, the React and Vue handles' `actions`, and one method per
   action on the custom element (`element.open()`). Only the overlays,
   Autocomplete, Form, Field, Splitter and Toolbar have any: `open` and `close` on Dialog,
-  Popover, Tooltip, Select and Combobox (owner, 2026-10-19); `open`, `close`
+  Popover, Tooltip, Select and Combobox (owner, 2026-10-19), and on Menu
+  (owner, 2026-12-07, the Menu spec); `open`, `close`
   and `showAll` on Autocomplete, whose `open` and `close` do nothing inline
   (owner, 2026-10-24, the composition spec); Form's `submit`, `reset`,
   `validate`, `setValue` and the rest, and Field's `setValue` for a custom
@@ -769,7 +772,11 @@ element `<uni-tabs>`. NumberInput joined on 2026-12-06 (owner, #146), with
 NumberField rebuilt on it. From #123 (owner, 2026-12-06): Slider, a field
 with its element `<uni-slider>`, and Splitter, a control with its element
 `<uni-splitter>`. Toolbar joined on 2026-12-07 (owner, the Toolbar spec,
-#240), a control with its element `<uni-toolbar>`.
+#240), a control with its element `<uni-toolbar>`. Menu joined on
+2026-12-07 (owner, the Menu spec, #238): MenuList, a control with its
+element `<uni-menu-list>`, and Menu, MenuList in a popover opened from a
+button, with its element `<uni-menu>`, built in the spec's three steps
+(a button, context menus, submenus).
 
 Button also covers navigation (link mode with `href`); there is no separate
 Link component. Field plus a text control is `<Name>Field` (TextField,
