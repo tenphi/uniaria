@@ -176,8 +176,13 @@ it returns.
 ## Tasty style objects
 
 In a project that uses Tasty, take the source itself. Each component's object
-is an entry of its own, `@uniaria/styles/<name>`, and the parts outside a
-root have theirs (`dialogTriggerStyles`, `popoverTriggerStyles`):
+is an entry of its own, `@uniaria/styles/<name>`, and `@uniaria/styles` has
+them all. The parts outside a root have theirs, from the same places: Button's
+and ToggleButton's `buttonFrameStyles` and `buttonExtrasStyles`
+(`toggleButtonFrameStyles`, …), and Popover's and Dialog's
+`popoverTriggerStyles` with `popoverTriggerLabelStyles`,
+`popoverTriggerDescriptionStyles`, `popoverTriggerFrameStyles` and
+`popoverTriggerExtrasStyles` (`dialogTriggerStyles`, …):
 
 ```tsx
 import { configure, tasty } from '@tenphi/tasty';

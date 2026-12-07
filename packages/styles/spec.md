@@ -743,7 +743,8 @@ packages/styles/
     screenshots.sh     remakes the references in Docker (`pnpm screenshots`)
 ```
 
-Exports: `.` (all style objects), `./<name>` (17), `./tasty`, `./palette`,
+Exports: `.` (all style objects, the outside parts' too (settled in #266)),
+`./<name>` (17), `./tasty`, `./palette`,
 `./build`,
 `./tasty.config`, `./css` (`dist/css/index.css`), `./css/layered`
 (`dist/css/layered.css`) and `./css/*.css`.
