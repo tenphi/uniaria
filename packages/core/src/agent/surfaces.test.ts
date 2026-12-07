@@ -7,6 +7,8 @@ import { dialog } from '../components/dialog/dialog';
 import { field } from '../components/field/field';
 import { form } from '../components/form/form';
 import { listbox } from '../components/listbox/listbox';
+import { menu } from '../components/menu/menu';
+import { menuList } from '../components/menu-list/menu-list';
 import { numberField } from '../components/number-field/number-field';
 import { numberInput } from '../components/number-input/number-input';
 import { popover } from '../components/popover/popover';
@@ -40,12 +42,12 @@ function surface(
     typeof agent.kind === 'function'
       ? agent.kind(instance.getState(), instance.api)
       : agent.kind;
+  // A reader that returns `undefined` leaves its key out, as the bridge does.
   const reported = () =>
     Object.fromEntries(
-      Object.entries(agent.state ?? {}).map(([key, read]) => [
-        key,
-        read(instance.getState(), instance.api),
-      ]),
+      Object.entries(agent.state ?? {})
+        .map(([key, read]) => [key, read(instance.getState(), instance.api)])
+        .filter(([, value]) => value !== undefined),
     );
   const run = (action: string, ...args: unknown[]) =>
     instance.batch(() => agent.actions![action]!.run(instance.api, args));
@@ -98,6 +100,9 @@ describe('each surface declares the protocol the spec lists', () => {
       ['layout', 'collapsed'],
       ['setLayout', 'collapse', 'expand'],
     ],
+    // `value` only while a group is selectable.
+    [menuList, 'menu', [], ['activate']],
+    [menu, 'menu', ['open'], ['setOpen', 'activate']],
   ] as const)('%s', (definition, kind, state, actions) => {
     const {
       reported,
@@ -241,6 +246,46 @@ describe('actions run through the definition, as a person changes it', () => {
     expect(install.reported()).toEqual({ value: 'pnpm' });
     expect(install.run('setValue', 'yarn')).toBe(false);
     expect(install.reported()).toEqual({ value: 'pnpm' });
+  });
+
+  it("activates a menu's items as a press does", () => {
+    const view = [
+      {
+        key: 'sort',
+        selectionMode: 'single',
+        items: [
+          { key: 'name', textValue: 'Name' },
+          { key: 'date', textValue: 'Date' },
+        ],
+      },
+      { key: 'refresh', textValue: 'Refresh' },
+      { key: 'delete', textValue: 'Delete', isDisabled: true },
+    ];
+    const actions: string[] = [];
+    const options = surface(menu, {
+      items: view,
+      defaultOpen: true,
+      onAction: (key: string) => actions.push(key),
+    });
+    expect(options.reported()).toEqual({ open: true, value: [] });
+    expect(options.items()).toEqual([
+      { value: 'name', label: 'Name', isDisabled: false },
+      { value: 'date', label: 'Date', isDisabled: false },
+      { value: 'refresh', label: 'Refresh', isDisabled: false },
+      { value: 'delete', label: 'Delete', isDisabled: true },
+    ]);
+    // A radio checks and closes the menu, as a press on it does.
+    expect(options.run('activate', 'date')).toBe(true);
+    expect(options.reported()).toEqual({ open: false, value: ['date'] });
+    expect(options.run('activate', 'refresh')).toBe(true);
+    expect(actions).toEqual(['date', 'refresh']);
+    expect(options.run('activate', 'delete')).toBe(false);
+    expect(options.run('setOpen', true)).not.toBe(false);
+    expect(options.reported().open).toBe(true);
+    // A list of actions reports no value.
+    const list = surface(menuList, { items: FRUIT });
+    expect(list.reported()).toEqual({});
+    expect(list.run('activate', ['banana'])).toBe(true);
   });
 
   it('sets the value of a radio group and a checkbox group', () => {
