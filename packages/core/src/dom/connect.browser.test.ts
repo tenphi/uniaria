@@ -154,11 +154,13 @@ function pointer(
   type: string,
   [x, y]: readonly [number, number],
   on: EventTarget = document,
+  init: PointerEventInit = {},
 ) {
   const event = new PointerEvent(type, {
     pointerId: 4,
     pointerType: 'mouse',
     isPrimary: true,
+    ...init,
     button: 0,
     buttons: type === 'pointerup' ? 0 : 1,
     bubbles: true,
@@ -229,6 +231,20 @@ describe('createConnect with a pointer', () => {
     expect(Object.values(roles()).every((role) => role === null)).toBe(true);
   });
 
+  it('draws from the port the first finger holds when a second lands on another', () => {
+    const { ports, connections } = mount();
+    const first = { pointerId: 1, pointerType: 'touch', isPrimary: true };
+    const second = { pointerId: 2, pointerType: 'touch', isPrimary: false };
+    pointer('pointerdown', PORTS['a:out']!, ports.get('a:out'), first);
+    pointer('pointerdown', PORTS['b:out']!, ports.get('b:out'), second);
+    pointer('pointermove', [150, 150], document, first);
+    pointer('pointermove', [245, 195], document, first);
+    pointer('pointerup', [245, 195], document, first);
+    expect(connections.map(({ from, to }) => [from, to])).toEqual([
+      ['a:out', 'c:in'],
+    ]);
+  });
+
   it('connects nothing released away from a port, or after Escape', () => {
     const { api, ports, connections, messages } = mount();
     pointer('pointerdown', PORTS['a:out']!, ports.get('a:out'));
@@ -245,6 +261,38 @@ describe('createConnect with a pointer', () => {
     expect(connections).toEqual([]);
     // A pointer that lets go says nothing: the line going away shows it.
     expect(messages).toEqual([]);
+  });
+
+  it('connects nothing to a port that went mid-drag', () => {
+    const { api, nodes, ports, connections } = mount();
+    pointer('pointerdown', PORTS['a:out']!, ports.get('a:out'));
+    pointer('pointermove', [150, 150]);
+    // Another person deletes B: its in no longer takes the line.
+    nodes.get('b')!.remove();
+    pointer('pointermove', [248, 22]);
+    expect(api.draft()).toMatchObject({ to: null });
+    pointer('pointerup', [248, 22]);
+    // C goes after the line snapped onto its in, before the release.
+    pointer('pointerdown', PORTS['a:out']!, ports.get('a:out'));
+    pointer('pointermove', [150, 150]);
+    pointer('pointermove', [248, 198]);
+    expect(api.draft()).toMatchObject({ to: 'c:in' });
+    nodes.get('c')!.remove();
+    pointer('pointerup', [248, 198]);
+    expect(api.draft()).toBeNull();
+    expect(connections).toEqual([]);
+  });
+
+  it('connects nothing from a port that went mid-drag', () => {
+    const { api, nodes, ports, connections } = mount();
+    pointer('pointerdown', PORTS['a:out']!, ports.get('a:out'));
+    pointer('pointermove', [150, 150]);
+    pointer('pointermove', [248, 22]);
+    expect(api.draft()).toMatchObject({ to: 'b:in' });
+    nodes.get('a')!.remove();
+    pointer('pointerup', [248, 22]);
+    expect(api.draft()).toBeNull();
+    expect(connections).toEqual([]);
   });
 
   it('draws nothing for a press that never moves', () => {
@@ -344,7 +392,7 @@ describe('createConnect with the keyboard', () => {
     api.start('a:out');
     api.target('b:in');
     api.commit();
-    expect(connections[0]!.change).toEqual({ reason: 'action' });
+    expect(connections[0]!.change).toMatchObject({ reason: 'action' });
     api.start('a:out');
     api.keydown(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
     api.keydown(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
@@ -377,6 +425,22 @@ describe('createConnect with the keyboard', () => {
     expect(api.target(null)).toBe(true);
     expect(api.commit()).toBe(false);
     expect(api.isActive()).toBe(false);
+  });
+
+  it('connects nothing with Enter to a port that went, and arrows on from the start', () => {
+    const { api, nodes, connections } = mount();
+    api.start('a:out');
+    api.target('b:in');
+    nodes.get('b')!.remove();
+    const enter = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      cancelable: true,
+    });
+    expect(api.keydown(enter)).toBe(true);
+    expect(connections).toEqual([]);
+    expect(api.isActive()).toBe(true);
+    api.keydown(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    expect(api.draft()!.to).toBe('c:in');
   });
 
   it('lets go of a keyboard connection when a press lands anywhere', () => {

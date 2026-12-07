@@ -763,6 +763,15 @@ describe('part ids', () => {
     expect(first!.hasAttribute('data-element')).toBe(false);
     expect(second!.getAttribute('aria-pressed')).toBe('true');
     expect(second!.getAttribute('data-element')).toBe('Trigger');
+
+    // Back to the earlier sibling: Vue sets the new element's ref before it
+    // unsets the old one's.
+    isFirst.value = true;
+    await nextTick();
+    expect(instance!.element('trigger')).toBe(first);
+    instance!.api.toggle();
+    expect(first!.getAttribute('aria-pressed')).toBe('false');
+    expect(second!.hasAttribute('aria-pressed')).toBe(false);
   });
 });
 
@@ -992,6 +1001,46 @@ describe('live DOM properties', () => {
   it('puts the starting value in server HTML', async () => {
     text.value = 'jane';
     expect(await renderToString(createSSRApp(Live))).toContain('value="jane"');
+  });
+
+  const Notes = defineComponent(() => {
+    const ui = useBehavior(live, () => ({ text: text.value }));
+    return () => h('textarea', ui.parts.input);
+  });
+
+  it('starts a textarea with the value as its default, never an attribute', async () => {
+    text.value = 'first';
+    const textarea = render(() => h(Notes)).querySelector('textarea')!;
+    expect(textarea.value).toBe('first');
+    expect(textarea.defaultValue).toBe('first');
+    expect(textarea.hasAttribute('value')).toBe(false);
+
+    text.value = 'second';
+    await nextTick();
+    expect(textarea.value).toBe('second');
+    expect(textarea.defaultValue).toBe('first');
+  });
+
+  it('puts a textarea’s starting value in server HTML and hydrates it', async () => {
+    text.value = 'jane';
+    const element = await hydrate(() => h(Notes));
+    const textarea = element.querySelector('textarea')!;
+    expect(element.innerHTML).toContain('>jane</textarea>');
+    expect(textarea.hasAttribute('value')).toBe(false);
+    expect(textarea.value).toBe('jane');
+
+    const warn = quiet();
+    const errors = vi.spyOn(console, 'error');
+    app = createSSRApp({ render: () => h(Notes) });
+    app.mount(element);
+    await nextTick();
+    expect(warn).not.toHaveBeenCalled();
+    expect(errors).not.toHaveBeenCalled();
+    expect(element.querySelector('textarea')).toBe(textarea);
+    expect(textarea.value).toBe('jane');
+    expect(textarea.defaultValue).toBe('jane');
+    warn.mockRestore();
+    errors.mockRestore();
   });
 
   it('leaves what the user typed when the component renders again', async () => {

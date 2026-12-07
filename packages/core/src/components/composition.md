@@ -785,7 +785,10 @@ layer, and says so with `isLoading`:
   is announced. When `isLoading` ends, the count is announced if the list
   shows (popup mode) or focus is in Autocomplete (inline), even when it
   didn't change, since it answers what was typed. UI SDK says results
-  again once they arrive, too.
+  again once they arrive, too. A count is said a task after it changes,
+  and loading that starts before then drops it: React and Vue pass the
+  `isLoading` typing starts in a render after the `input` event, which has
+  already opened the list on the old items.
 - **The empty part keeps its rules.** It shows while no option is there,
   and it is the consumer's to write "Loading…" in it while `isLoading`
   instead of "No match", as UI Kit never says "no results" while loading.

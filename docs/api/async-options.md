@@ -131,4 +131,5 @@ const fruit = useCombobox(() => ({
 `AsyncOptions<Item>`, `AsyncOptionsState<Item>`, `AsyncOptionsStatus`,
 `AsyncOptionsContext` (`signal`, `page`), `AsyncOptionsLoad<Item>`,
 `AsyncOptionsResult<Item>` and `AsyncOptionsOptions`, exported from all
-three entries.
+three entries. The React and Vue entries also export
+`UseAsyncOptionsResult<Item>`, what `useAsyncOptions` returns.

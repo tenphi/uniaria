@@ -185,7 +185,11 @@ errors, every change checks it again, so an error goes as soon as it is
 fixed; a change that doesn't check clears the field's last result.
 `validationDelay` waits that many milliseconds first. `dependsOn` lists
 names whose changes check a field again once it has been checked. Disabled
-and read-only fields aren't checked.
+and read-only fields aren't checked, nor fields whose control the browser
+bars from validation: a native control's own `disabled` or `readonly`, or a
+disabled `<fieldset>` around it. A value written to a name's parent
+(`setValues({ address })`) checks `address.city` again, as a change to it
+would.
 
 ### Messages
 
@@ -264,8 +268,16 @@ default, clears errors and touched state, and aborts a running submit. A
 ### Defaults
 
 A name's default is `defaultValues[name]`, else its field's own default
-(`defaultValue`, `defaultSelected`). A name nobody changed follows its
-default when `defaultValues` changes later, or through `setDefaultValues()`.
+(`defaultValue`, `defaultSelected`), else what the markup holds, as a native
+form resets to it: the radios and checkboxes checked in a group, or the
+`value`, `checked` or selected option of a native control in a Field. A name
+nobody changed follows its default when `defaultValues` changes later, or
+through `setDefaultValues()`.
+
+A value the control already holds when its field binds, apart from that
+default (text typed before the page's script ran, a value the browser
+restored going back, text typed before the form was found), is the user's
+change: the form takes it, and the name is dirty.
 
 ## Anatomy
 

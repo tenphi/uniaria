@@ -15,6 +15,7 @@ import {
   defineComponent,
   h,
   nextTick,
+  ref,
 } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -215,6 +216,35 @@ describe('owners across Vue and custom elements', () => {
     root.append(option);
     await pointer.click(option.querySelector('input')!);
     expect(seen).toEqual([['sms', 'email']]);
+  });
+
+  it("links a <uni-checkbox> inside a Vue group's root rendered after mount", async () => {
+    const isShown = ref(false);
+    const LateGroup = defineComponent((_, { slots }) => {
+      const ui = useBehavior(checkboxGroup, { defaultValue: ['sms'] });
+      return () =>
+        isShown.value
+          ? h('div', ui.parts.root, [
+              h('span', ui.parts.label, 'Notify'),
+              slots.default?.(),
+            ])
+          : h('p', 'Loading');
+    });
+    const option = (value: string) =>
+      h('uni-checkbox', { value, key: value }, [
+        h('label', { 'data-uni': 'checkbox' }, [
+          h('input', { 'data-element': 'Input', type: 'checkbox' }),
+          h('span', { 'data-element': 'Label' }, value),
+        ]),
+      ]);
+    const container = render(() =>
+      h(LateGroup, null, { default: () => [option('email'), option('sms')] }),
+    );
+    isShown.value = true;
+    await nextTick();
+    await expect
+      .poll(() => inputs(container).map((input) => input.checked))
+      .toEqual([false, true]);
   });
 
   it('links a Vue checkbox to a group that connects later', () => {

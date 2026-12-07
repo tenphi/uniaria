@@ -242,30 +242,51 @@ const stop = agent.subscribe((change) => {
 ```
 
 A private value reads `"[redacted]"` there too, and a component an agent
-can't see reports only opening and closing.
+can't see reports only opening and closing. A Slider's drag or a Splitter's
+resize comes once, when it commits, with the value from before the drag, so
+an agent hears what a person did, not every pixel of it.
+
+`observe()` reports the same changes without creating an agent, for an
+activity log or analytics. `within` limits it to one part of the page,
+`isLive` hears every step of a drag, and `elementOf(ref)` finds a change's
+component on the page:
+
+```ts
+import { elementOf, observe } from '@uniaria/core/agent';
+
+const stop = observe(
+  (change) => {
+    if (change.source === 'agent') {
+      elementOf(change.ref)?.scrollIntoView({ block: 'nearest' });
+    }
+  },
+  { within: () => document.querySelector('#settings') },
+);
+```
 
 ## Components
 
-| Component     | Kind (`component`)             | State                                      | Actions                                    |
-| ------------- | ------------------------------ | ------------------------------------------ | ------------------------------------------ |
-| Button        | `button`                       | —                                          | `press`                                    |
-| ToggleButton  | `toggle`                       | `pressed`                                  | `setPressed`                               |
-| TextField     | `input` or `textarea`          | `value`                                    | `setValue`, `clear`                        |
-| NumberField   | `number-input`                 | `value`, `min`, `max`                      | `setValue`, `increment`, `decrement`       |
-| Checkbox      | `checkbox`                     | `checked`                                  | `setChecked`                               |
-| Switch        | `switch`                       | `checked`                                  | `setChecked`                               |
-| CheckboxGroup | `checkbox`                     | `value`, a list                            | `setValue`, with its checkboxes as items   |
-| RadioGroup    | `radio`                        | `value`                                    | `setValue`, with its radios as items       |
-| Listbox       | `listbox`                      | `value`, `multiple`                        | `setValue`, `clear`                        |
-| Select        | `select`                       | `open`, `value`                            | `setOpen`, `setValue`, `clear`             |
-| Combobox      | `combobox`                     | `open`, `value`, `query`                   | `setOpen`, `setValue`, `clear`, `setQuery` |
-| Autocomplete  | `autocomplete`                 | `open`, `value`                            | `setOpen`, `setValue`, `clear`             |
-| Dialog        | `dialog` or `alert-dialog`     | `open`, `text`, `buttons`                  | `setOpen`, `press`                         |
-| Popover       | `popover`                      | `open`, `text`, `buttons`                  | `setOpen`, `press`                         |
-| Tooltip       | `tooltip`                      | `open`                                     | `setOpen`                                  |
-| Tabs          | `tabs`                         | `value`, the tab shown                     | `setValue`, with its tabs as items         |
-| Slider        | `slider`                       | `value` (a pair for a range), `min`, `max` | `setValue`                                 |
-| Field         | `field`, while it shows errors | `errors`                                   | —                                          |
+| Component     | Kind (`component`)             | State                                              | Actions                                                     |
+| ------------- | ------------------------------ | -------------------------------------------------- | ----------------------------------------------------------- |
+| Button        | `button`                       | —                                                  | `press`                                                     |
+| ToggleButton  | `toggle`                       | `pressed`                                          | `setPressed`                                                |
+| TextField     | `input` or `textarea`          | `value`                                            | `setValue`, `clear`                                         |
+| NumberField   | `number-input`                 | `value`, `min`, `max`, `step`                      | `setValue`, `increment`, `decrement`, `clear`               |
+| Checkbox      | `checkbox`                     | `checked`                                          | `setChecked`                                                |
+| Switch        | `switch`                       | `checked`                                          | `setChecked`                                                |
+| CheckboxGroup | `checkbox`                     | `value`, a list                                    | `setValue`, with its checkboxes as items                    |
+| RadioGroup    | `radio`                        | `value`                                            | `setValue`, with its radios as items                        |
+| Listbox       | `listbox`                      | `value`, `multiple`                                | `setValue`, `clear`                                         |
+| Select        | `select`                       | `open`, `value`, `multiple`                        | `setOpen`, `setValue`, `clear`                              |
+| Combobox      | `combobox`                     | `open`, `value`, `query`                           | `setOpen`, `setValue`, `clear`, `setQuery`                  |
+| Autocomplete  | `autocomplete`                 | `open`, `value`                                    | `setOpen`, `setValue`, `clear`                              |
+| Dialog        | `dialog` or `alert-dialog`     | `open`, `text`, `buttons`                          | `setOpen`, `press`                                          |
+| Popover       | `popover`                      | `open`, `text`, `buttons`                          | `setOpen`, `press`                                          |
+| Tooltip       | `tooltip`                      | `open`                                             | `setOpen`                                                   |
+| Tabs          | `tabs`                         | `value`, the tab shown                             | `setValue`, with its tabs as items                          |
+| Slider        | `slider`                       | `value` (a pair for a range), `min`, `max`, `step` | `setValue`                                                  |
+| Splitter      | `resizable`                    | `layout`, `collapsed`                              | `setLayout`, `collapse`, `expand`, with its panels as items |
+| Field         | `field`, while it shows errors | `errors`                                           | —                                                           |
 
 A radio is its group's item, and a checkbox in a group is listed on its own
 too. A form isn't listed: its fields are, and its submit button is a Button.

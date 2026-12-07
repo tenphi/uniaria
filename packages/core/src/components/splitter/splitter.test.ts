@@ -175,6 +175,44 @@ describe('part props', () => {
     }
   });
 
+  it('before the space is known, lays out a saved layout rather than the default sizes', () => {
+    const panels = [
+      { key: 'files', defaultSize: '240px', minSize: '160px', maxSize: 50 },
+      { key: 'editor', minSize: 30 },
+      { key: 'preview', defaultSize: '200px' },
+    ];
+    const saved = install({
+      panels,
+      defaultLayout: { files: 30, editor: 70 },
+    });
+    expect(saved.connectItem('panel', 'files').style).toMatchObject({
+      'flex-grow': String(saved.getState().layout.files),
+      'flex-shrink': '1',
+      'flex-basis': '0px',
+    });
+    expect(saved.connectItem('panel', 'editor').style).toMatchObject({
+      'flex-grow': String(saved.getState().layout.editor),
+      'flex-basis': '0px',
+    });
+    expect(
+      saved.getState().layout.files! / saved.getState().layout.editor!,
+    ).toBeCloseTo(30 / 70, 6);
+    // A panel the saved layout doesn't have starts at its default size.
+    expect(saved.connectItem('panel', 'preview').style).toMatchObject({
+      'flex-grow': '0',
+      'flex-basis': '200px',
+    });
+    // A controlled layout too.
+    const controlled = install({
+      panels: panels.slice(0, 2),
+      layout: { files: 35, editor: 65 },
+    });
+    expect(controlled.connectItem('panel', 'files').style).toMatchObject({
+      'flex-grow': '35',
+      'flex-basis': '0px',
+    });
+  });
+
   it('a disabled splitter takes its handles out of the tab order', () => {
     const handle = install({ isDisabled: true }).connectItem('handle', 'files');
     expect(handle.attrs.tabindex).toBeUndefined();
@@ -304,6 +342,55 @@ describe('collapse and expand', () => {
     });
     expect(unknown.actions.collapse('files')).toBe(false);
     expect(log).toEqual([]);
+  });
+});
+
+describe('the keys', () => {
+  /** A key event on handle `files`, as the binder passes it. */
+  const keyOn = (
+    instance: ReturnType<typeof install>,
+    type: string,
+    key: string,
+    modifiers: Record<string, boolean> = {},
+  ) => {
+    const event = {
+      key,
+      repeat: false,
+      shiftKey: false,
+      altKey: false,
+      ctrlKey: false,
+      metaKey: false,
+      isComposing: false,
+      defaultPrevented: false,
+      preventDefault() {
+        event.defaultPrevented = true;
+      },
+      ...modifiers,
+    };
+    instance.batch(() =>
+      instance.connectItem('handle', 'files').on?.[type]?.(event as never),
+    );
+    return event;
+  };
+
+  it('leave keys with Alt, Control or Meta to the browser', () => {
+    const { log, props } = recorder();
+    const instance = install({ panels: COLLAPSIBLE, ...props });
+    instance.start();
+    for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) {
+      for (const key of ['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Enter']) {
+        const press = keyOn(instance, 'keydown', key, { [modifier]: true });
+        keyOn(instance, 'keyup', key, { [modifier]: true });
+        expect(press.defaultPrevented, `${modifier} ${key}`).toBe(false);
+      }
+    }
+    expect(instance.getState().layout).toEqual({ files: 50, editor: 50 });
+    expect(log).toEqual([]);
+    // Shift still takes a page step.
+    const page = keyOn(instance, 'keydown', 'ArrowRight', { shiftKey: true });
+    keyOn(instance, 'keyup', 'ArrowRight', { shiftKey: true });
+    expect(page.defaultPrevented).toBe(true);
+    expect(log).toEqual(['change step 60/40', 'commit step 60/40']);
   });
 });
 

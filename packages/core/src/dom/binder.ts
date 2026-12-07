@@ -25,10 +25,10 @@
  * When an element stops being a part (another element takes the part, or
  * none), the binder removes the attributes and styles it wrote there and
  * that still hold what it wrote, unless another part bound to the element,
- * of this instance or another, writes them too. What it never wrote stays:
- * the markers the consumer authored (`data-element`, `data-key`, the root's
- * class), an id the consumer gave, and what a framework rendered from the
- * part props, which React removes itself.
+ * of this instance or another started one, writes them too. What it never
+ * wrote stays: the markers the consumer authored (`data-element`,
+ * `data-key`, the root's class), an id the consumer gave, and what a
+ * framework rendered from the part props, which React removes itself.
  *
  * Except while the browser's own change is on its way to the instance: the
  * browser changes an input's `value`, or a checkbox's or radio's `checked`,
@@ -124,6 +124,18 @@ function register(entry: Bound): void {
   let entries = boundOn.get(entry.element);
   if (!entries) boundOn.set(entry.element, (entries = new Set()));
   entries.add(entry);
+}
+
+/**
+ * Takes back a part's claim on its element while its binder is stopped: a
+ * host taken off the page keeps its parts, and its claims would keep
+ * another part's writes on an element it hands on. Started again, the
+ * binder claims and writes them again.
+ */
+function unregister(entry: Bound): void {
+  const entries = boundOn.get(entry.element);
+  entries?.delete(entry);
+  if (entries?.size === 0) boundOn.delete(entry.element);
 }
 
 /**
@@ -479,7 +491,16 @@ export function createBinder<D extends AnyDefinition>(
 
   const detachItem = (entry: BoundItem): void => {
     items.delete(itemEntryId(entry.part, entry.key));
-    targets.delete(entry.element);
+    // Two rows that swap keys in place (an index-keyed list) map each
+    // element to the other key first: forget only this key's mapping.
+    const target = targets.get(entry.element);
+    if (
+      typeof target === 'object' &&
+      target.part === entry.part &&
+      target.key === entry.key
+    ) {
+      targets.delete(entry.element);
+    }
     const siblings = itemsByKey.get(entry.key);
     siblings?.delete(entry);
     if (siblings?.size === 0) itemsByKey.delete(entry.key);
@@ -494,7 +515,10 @@ export function createBinder<D extends AnyDefinition>(
       // One flush for the element and its id, which references follow.
       instance.batch(() => {
         if (current) {
-          targets.delete(current.element);
+          // Two elements that swap parts map each to the other part first.
+          if (targets.get(current.element) === part) {
+            targets.delete(current.element);
+          }
           bound.delete(part);
           release(current);
         }
@@ -553,7 +577,11 @@ export function createBinder<D extends AnyDefinition>(
         else for (const key of keys) pending.add(key);
       });
       unsubscribe = instance.subscribe(apply);
-      for (const entry of bound.values()) observeId(entry.element);
+      for (const entry of bound.values()) {
+        register(entry);
+        observeId(entry.element);
+      }
+      for (const entry of items.values()) register(entry);
       apply();
       // On the page once it has an element (agent bridge spec, Runtime
       // changes 2); a custom element's parts can attach later.
@@ -561,6 +589,8 @@ export function createBinder<D extends AnyDefinition>(
     },
     stop() {
       pageInstances().delete(onPage);
+      for (const entry of bound.values()) unregister(entry);
+      for (const entry of items.values()) unregister(entry);
       unsubscribe?.();
       unsubscribe = undefined;
       idObserver?.disconnect();

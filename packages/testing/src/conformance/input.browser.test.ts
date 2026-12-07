@@ -1,11 +1,36 @@
 /**
- * Timing in the runner's real input that scenarios can't pin down, since
- * it depends on when each browser's command returns.
+ * The runner's real input where scenarios can't pin it down: timing that
+ * depends on when each browser's command returns, and targets the page
+ * shows only through a shadow root.
  */
 
-import { expect, test } from 'vitest';
+import { afterEach, expect, test } from 'vitest';
 
-import { wheelArrival } from './input';
+import { pointer, releaseInput, wheelArrival } from './input';
+
+afterEach(async () => {
+  await releaseInput();
+  document.body.replaceChildren();
+});
+
+test('pointer presses an element inside shadow roots, not one like it in the page', async () => {
+  document.body.innerHTML = '<p><button type="button">Page</button></p>';
+  const outer = document.createElement('div');
+  document.body.append(outer);
+  const outerRoot = outer.attachShadow({ mode: 'open' });
+  outerRoot.innerHTML = '<button type="button">Outer</button><div></div>';
+  const inner = outerRoot.querySelector('div')!;
+  const innerRoot = inner.attachShadow({ mode: 'open' });
+  innerRoot.innerHTML = '<span></span><button type="button">Inner</button>';
+  const clicked: string[] = [];
+  document.addEventListener('click', (event) => {
+    clicked.push((event.composedPath()[0] as Element).textContent ?? '');
+  });
+
+  await pointer.click(outerRoot.querySelector('button')!);
+  await pointer.click(innerRoot.querySelector('button')!);
+  expect(clicked).toEqual(['Outer', 'Inner']);
+});
 
 test('pointer.wheel resolves in a task after its event, once every listener has it', async () => {
   // Firefox's wheel command can return before the event: then resolving in

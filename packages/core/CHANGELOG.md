@@ -1,5 +1,274 @@
 # @uniaria/core
 
+## 0.16.0
+
+### Minor Changes
+
+- [#296](https://github.com/tenphi/uniaria/pull/296) [`fd34397`](https://github.com/tenphi/uniaria/commit/fd343971e15ec70aa9ab631e4467a44ec26ccd9b) Thanks [@tenphi](https://github.com/tenphi)! - Fields and groups handle a form reset once every listener has seen it: a `preventDefault()` above the form, or in React's `onReset`, keeps their values again ([#293](https://github.com/tenphi/uniaria/issues/293)), and a listener that stops the event at the form still can't keep them from resetting ([#288](https://github.com/tenphi/uniaria/issues/288)). `onFormReset` in `@uniaria/core/dom` does it for your own definitions.
+
+## 0.15.9
+
+No changes in this release.
+
+## 0.15.8
+
+### Patch Changes
+
+- [#288](https://github.com/tenphi/uniaria/pull/288) [`3560bbc`](https://github.com/tenphi/uniaria/commit/3560bbc5a93b550630f128639687fa14085a5ed0) Thanks [@tenphi](https://github.com/tenphi)! - CheckboxGroup and RadioGroup handle a form reset at the form itself, as the other fields do, so a consumer's `stopPropagation()` in a `reset` listener on the form no longer keeps the group from going back to its default. A `preventDefault()` there still keeps the value.
+
+- [#285](https://github.com/tenphi/uniaria/pull/285) [`ad74a4e`](https://github.com/tenphi/uniaria/commit/ad74a4ef74d58d5db839ef6fa5a02629822db7e5) Thanks [@tenphi](https://github.com/tenphi)! - Reduced motion, drag endings and keys on controls inside a pressable:
+  
+  - `createStickToBottom`: `scrollToBottom({ behavior: 'smooth' })` scrolls at once when the reader prefers reduced motion (the page's window matches `(prefers-reduced-motion: reduce)` at the call). So does scroll lock's scroll into view on iOS, the other smooth scroll UniAria starts.
+  - Slider and `createArea`: the window losing focus during a drag puts the value back where the press found it, as Escape does, with no commit, even before the pointer moved. A drag the browser cancels (`pointercancel`, from a touch that turns into a scroll or a system gesture) still commits what it reached.
+  - Splitter now ends drags as Slider and `createArea` do: Escape and the window losing focus put the layout back, while a drag the browser cancels (`pointercancel`) commits the layout it reached (`layoutCommit`) instead of putting it back.
+  - `createDrag`: `dragend` says what ended the drag in a new `cause` field: `release`, `pointercancel`, `press`, `escape`, `blur`, `cancel`, `disabled` or `stop`. `isCanceled` is unchanged.
+  - Slider and Splitter: unmounting or stopping one commits what a drag, a held key or (Slider) a track press not yet released reached, as `createArea` does. Splitter used to commit nothing for a drag or a held key, though `layoutChange` had already reported the layout. A Slider stopped while a track press waited kept listening and committed on the release that came after; it now lets the press go.
+  - `createPress` and Button: a native control inside the pressable part (a link, a button, a checkbox or other input, a `<select>`, a `<textarea>`, a `<summary>`, editable content) keeps its own Enter and Space. The part no longer prevents them or presses, so the link follows, the checkbox toggles and a text field types its space; the click the control's own activation causes presses nothing either, nor does a click with no pointer behind it (a screen reader, `element.click()`) on the control. A pointer press on the control still presses the part.
+
+## 0.15.7
+
+### Patch Changes
+
+- [#281](https://github.com/tenphi/uniaria/pull/281) [`8eb524a`](https://github.com/tenphi/uniaria/commit/8eb524aeb88ec4ae6bf609e6f0badb45de9a4ac5) Thanks [@tenphi](https://github.com/tenphi)! - `createCellRange`: a short last row is now part of every cell (Ctrl+A or Command+A, `selectAll()`), whole rows (Shift+Space, `selectRows()`) and whole columns (Ctrl+Space, `selectColumns()`). Their range runs from the top right corner to the bottom left one, the rectangle that holds every cell.
+
+- [#274](https://github.com/tenphi/uniaria/pull/274) [`a118c82`](https://github.com/tenphi/uniaria/commit/a118c823f854bcdc8150102b2759088a3dd1c1d5) Thanks [@tenphi](https://github.com/tenphi)! - Focus and navigation fixes:
+  
+  - `createRovingFocus`: with `allowsPageKeys()` on a horizontal list that reads right to left, Page Down and Page Up move by the root's visible width, as they do left to right. They used to jump to the last or first item.
+  - `createRovingFocus`: `focus(key)` on an item that can't take focus yet, such as a disabled one, waits until it can, as documented. It used to focus the disabled item at once.
+  - `createRovingFocus` and `createFocusRecovery` in a shadow root: focus moves on when the focused item is disabled, or when the item holding focus in one of its controls goes. It used to stay on the disabled item, or fall to the page. A move that waits for an item to render no longer takes focus back from another element in the same shadow root.
+  - `createPanel`: a panel opened or closed while its instance was stopped, such as a custom element opened before it is on the page, starts with `--panel-height` and `--panel-width` at `auto` or `0px`. An open panel used to keep `0px` until it closed and opened again.
+  - `isInView`: the scrolling boxes around a shadow host, and the slot an element shows in, clip it. An element inside a shadow root used to read as in view while scrolled out of a box around its host.
+
+- [#277](https://github.com/tenphi/uniaria/pull/277) [`0c727ad`](https://github.com/tenphi/uniaria/commit/0c727ad84dae202dfe45c2451a39c9b3a699b0d8) Thanks [@tenphi](https://github.com/tenphi)! - Fixes in the direct-manipulation interactions:
+  
+  - `createMove`: a `step()` of 0 lands on whole units, as `createResize` and `createSpans` do. It used to put every dropped or nudged item at `NaN`.
+  - `createMove`: Alt with an arrow nudges only the group's keys that `positions()` has, as a drop does. A key the group still named after it was deleted, like a selected one, used to come back at 0, 0.
+  - `createMove`: a drag near a scroller's edge scrolls the scroller around the item the pointer holds. When the first key of its `group()` had no element, such as a selected item off the board, the drag used not to scroll at all, and when that item sat in another scroller, it used to scroll and follow that one.
+  - `createResize`: a drop no longer brings back a box that `boxes()` lost during the drag, like one another person deleted.
+  - `createResize`: a box drawn with `draw()` on a surface that scrolls itself grows with that scroll, so its corner stays under the pointer. It used to fall behind by how far the surface scrolled.
+  - `createConnect`: a port that left the page during a connection, with its node, takes nothing. A drop onto it or from it, or Enter onto it, used to connect it anyway; now nothing connects, and the arrows go on from the start.
+  - `createArea`: Escape puts back a value that was off the step grid exactly, such as a color's saturation, rather than snapped to the grid.
+  - `createArea`: stopping the instance during a press ends it as a release would. The press used to keep its document listeners and commit on a release after the stop.
+
+- [#276](https://github.com/tenphi/uniaria/pull/276) [`4caae4f`](https://github.com/tenphi/uniaria/commit/4caae4f2502544c552c1d3ebbd8226e4ff63a276) Thanks [@tenphi](https://github.com/tenphi)! - Text matching, shortcuts and navigation keys:
+  
+  - `startsWith()` and `endsWith()` never match a query longer than the text. A letter the collator expands made the whole text equal the query (`'Straße'` started with `'strasse'`), so a `startsWith` filter kept an item `matchRanges()` couldn't highlight, and `contains()` didn't match it.
+  - `matchesShortcut()` no longer takes a character typed with AltGr for a shortcut with Ctrl and Alt off Apple platforms. Windows reports AltGr as Control and Alt, so a German keyboard typing "€" (AltGr+E) fired `"ctrl+alt+e"`, in a text field too under `allowsInTextField: 'modifier'`.
+  - `navigationIntent()` leaves Ctrl with Page Up or Page Down to the browser, which switches tabs with them (and moves tabs with Shift). Roving focus, `gridMove` and `treeKeyAction` used to take them.
+
+- [#272](https://github.com/tenphi/uniaria/pull/272) [`a56ca91`](https://github.com/tenphi/uniaria/commit/a56ca91eb14dd021c0629c18b2c083bb9b18275c) Thanks [@tenphi](https://github.com/tenphi)! - Press, focus and focus-within fixes, which every pressable component (Button and the components built on it, Listbox's options, Tabs) and focusable component shares:
+  
+  - Components inside a shadow root work. A pointer or key press on a part there ended without `press`, focus within never started, a part already focused when it attached read as unfocused, and typing into a text field there showed its focus ring, since the document sees all of them as the shadow root's host.
+  - A click that a listener stops before it reaches the pressable part ends the press without `press`. It used to click the part again 80 ms later, which pressed anyway and repeated the native activation (a second form submission). When the element adapter never hears the click because an ancestor stops it, the part also stayed pressed, and keys and pointers did nothing on it from then on.
+  - Releasing the left mouse button while the right one is held presses, as on a native button. The part used to stay pressed until the next release, and keys did nothing on it meanwhile.
+  - `createItemPress` cancels a press whose item becomes disabled. The item used to stay pressed, and no other item could be pressed after it.
+
+- [#278](https://github.com/tenphi/uniaria/pull/278) [`02caf35`](https://github.com/tenphi/uniaria/commit/02caf35dfe06b6ba8234f996da8bc7b71485752f) Thanks [@tenphi](https://github.com/tenphi)! - Direction and keys in `createReorder`, `createTransfer` and `createTreeReorder`:
+  
+  - New `isReversed` option on `createReorder` and `createTransfer`, for a list you lay out in reverse with `flex-direction: column-reverse` or `row-reverse`. The drop under the pointer and the arrow keys then follow the screen: Up in a `column-reverse` list moves an item up on screen. Home and End still go to the first and last place. Without it, both followed the order of the elements, so a drag dropped on the wrong side and the arrows moved the other way.
+  - Left and Right follow the list's reading direction, from the list in `createTransfer` and from the items' parent in the others. An item or row with a `dir` of its own used to swap them, and a drag could read another item's direction.
+  - While a pointer drags an item, the arrows, Home, End, Page Up, Page Down, Enter, Space and the keys from `grabKeys` are prevented and no longer reach the item's other handlers, so roving focus and selection don't move or change under the drag.
+  - The docs now say what `grabKeys` does: it sets the keys that pick an item up. Enter and Space drop it, whichever keys picked it up.
+
+- [#275](https://github.com/tenphi/uniaria/pull/275) [`8399479`](https://github.com/tenphi/uniaria/commit/8399479d2a7b229b4a84b822863227f7791e33b8) Thanks [@tenphi](https://github.com/tenphi)! - Reordering fixes in `createReorder`, `createTreeReorder`, `createTransfer` and `bindDragPreview`:
+  
+  - A pointer drag ends when the dragged item leaves the list mid-drag (or, in a transfer, the list it moved to goes). Its copy, its auto scroll and its `--drag-x` and `--drag-y` used to stay until the pointer was released.
+  - Focus goes back to the item after a pointer drop, as it does after a key. A framework that moved the item's node during the drag left focus on the page.
+  - Focus goes back to the handle or button in the item that had it, not the item itself. A list whose handle is a button on an item that takes no focus lost focus on the first keyboard move, so the keys stopped, and `move()` called from a "Move up" button in the item lost focus too.
+  - An item that was moved keeps its place after the same item when items come in before it, and one picked up but not moved yet follows the owner's order, so dropping it without a move no longer undoes a change someone else made meanwhile.
+  - In a grid, items of different heights in one row count as one row, for where a dragged item drops and for how far Up and Down move. A pointer below a short item, still in its row, used to drop the dragged item after it even on its left, and Up and Down moved one place instead of a row when the row's items weren't aligned to its top.
+  - A drag preview keeps a list item's marker hidden when its list hides it, and keeps the wrapping. Fields in the copy no longer join the form they name with a `form` attribute, where they submitted and validated twice.
+
+- [#279](https://github.com/tenphi/uniaria/pull/279) [`54baba6`](https://github.com/tenphi/uniaria/commit/54baba65f1f52926414cd52df6c13736ff081d34) Thanks [@tenphi](https://github.com/tenphi)! - `createRovingFocus` without `root()` follows the focused item's reading direction, so Left and Right swap between right-to-left items, as they already did between controls inside an item.
+
+- [#273](https://github.com/tenphi/uniaria/pull/273) [`ca1d3a8`](https://github.com/tenphi/uniaria/commit/ca1d3a897c209f47a79253c87089b673aecf3b31) Thanks [@tenphi](https://github.com/tenphi)! - Slider and Splitter fixes from a review:
+  
+  - Splitter: a handle leaves keys with Alt, Control or Meta to the browser, so Alt with ArrowLeft goes back instead of resizing the panels. Shift still takes a page step.
+  - Splitter: hidden with `display: none` (a closed tab), it keeps its layout. A panel collapsed below a pixel minimum no longer reads as open while hidden, the handles keep their place in the tab order, `collapse()` and `expand()` still work, and a panel with `shouldKeepSizeOnResize` keeps its pixels when the space changed while it was hidden.
+  - Splitter: with sizes in `px` or `rem`, server HTML and the first paint show the `layout` or `defaultLayout` you pass, such as one saved in a cookie, rather than the panels' default sizes.
+  - Slider: compact notation (`formatOptions: { notation: 'compact' }`) reads "1.5M" rather than "2M".
+  - Slider: a tap on the track commits with the pointer as its source, as its change reports, rather than `programmatic`.
+  - Slider: a press while an arrow key is held commits the key's move first; the key no longer commits the pointer's value as a step, twice, and `isDragging` stays on while the pointer drags.
+  - Slider and NumberField: a step written with an exponent, 1e-7 or smaller, moves the value with the arrow keys and the steppers.
+
+## 0.15.6
+
+### Patch Changes
+
+- [#267](https://github.com/tenphi/uniaria/pull/267) [`6464fac`](https://github.com/tenphi/uniaria/commit/6464fac58998a4a9fe1a01e913283dd4d8a468b4) Thanks [@tenphi](https://github.com/tenphi)! - `createDrag`: a drag that Escape or `cancel()` ended before its release (disabled or stopped mid-drag too) now prevents the click that release causes, as a drag that ends on its release does. It used to click what the drag ended on, such as a row's action after an Escape-cancelled reorder.
+
+- [#269](https://github.com/tenphi/uniaria/pull/269) [`2a25a9e`](https://github.com/tenphi/uniaria/commit/2a25a9e1ece1494f54cca90acf6f5ba1b8baa7ac) Thanks [@tenphi](https://github.com/tenphi)! - Drags follow a scroll they didn't cause, and end when the window loses focus. `createAutoScroll` reports a scroll of the page, or of an element that was under the pointer as the drag began, through `onScroll`, whoever scrolled it: the wheel, the keyboard or a script. So `createReorder`, `createTreeReorder`, `createTransfer`, `createMove`, `createResize`, `createSpans`, `createLasso` and `createCellRange` find the place under a pointer at rest again, and keep a dragged item under it, as they did only for auto-scroll's own scrolling. `createDrag` cancels a pointer drag when the window loses focus, and still prevents the click its release causes.
+
+- [#270](https://github.com/tenphi/uniaria/pull/270) [`40805d1`](https://github.com/tenphi/uniaria/commit/40805d16efce7e8b714adbada2311174d4851bfc) Thanks [@tenphi](https://github.com/tenphi)! - Runtime and selection fixes:
+  
+  - `ctx.link(key, select)` compares what `select` returns afresh after the link moves to another instance and after the instance restarts. A change on the new instance, or one made after a restart, that selected what the last one did used to go unseen, so `connect()`, `expose()` and watchers kept the old state.
+  - In a composition of three levels, the innermost definition gives a part the id the middle one sets with its `idOf` prop. A definition composing NumberField and passing it `inputId` used to get steppers whose `aria-controls` named the generated id instead.
+  - A watcher callback that stops its instance (a consumer that removes a custom element when it reports a change) ends the round of watchers: the rest used to run after `stop()`.
+  - `createSelection()`'s `selectAll()` selects nothing in single mode, as its docs say. It used to select every enabled item.
+  - A store listener that throws no longer keeps the listeners after it, the DOM binder included, from that version, nor `afterFlush` callbacks from running. Every listener runs, and the first error is thrown once the store has settled.
+
+## 0.15.5
+
+### Patch Changes
+
+- [#264](https://github.com/tenphi/uniaria/pull/264) [`4b59449`](https://github.com/tenphi/uniaria/commit/4b5944923b64bae1770e2fe2472da79e68eda6fa) Thanks [@tenphi](https://github.com/tenphi)! - Fix interaction bugs in `@uniaria/core/dom`. `createInlineEdit` fills
+  an input that stays from one key to the next with the new key's text
+  instead of saving the old text under the new key, starts the next key when
+  the one being edited ends empty, and calls `onCommit` once when it renders
+  without the input. `createStickToBottom` follows again when the scrollbar
+  comes back to the end, and keeps following when a wheel or key scrolls a
+  scroller inside a row. `createContextMenu` no longer opens on a Mac's
+  Control+Enter that a handler prevented. `avoidKeyboard` lifts the element
+  again when bound again while a transition takes it back down.
+
+- [#265](https://github.com/tenphi/uniaria/pull/265) [`036967a`](https://github.com/tenphi/uniaria/commit/036967aa677b2794f5665a47a4824dbbd7cda7f9) Thanks [@tenphi](https://github.com/tenphi)! - Autocomplete and Combobox no longer announce the old option count when typing opens the list in React or Vue while the next options load. React and Vue pass the `isLoading` that typing starts in a render after the input event, which had already opened the list and announced the count of the items still in it. A count is now announced a task after it changes, and loading that starts before then drops it.
+
+- [#262](https://github.com/tenphi/uniaria/pull/262) [`1f5c62b`](https://github.com/tenphi/uniaria/commit/1f5c62b31c1827a50ac1012000819c26482f0c3c) Thanks [@tenphi](https://github.com/tenphi)! - Positioning fixes for popovers, tooltips and the lists of Select and Combobox:
+  
+  - Under a CSS `zoom` on the part or around it (`body { zoom: 0.8 }`), script mode places the part next to its anchor. It used to place it at the zoomed distance from the viewport's corner, and both modes wrote `--anchor-width` and `--available-*` in screen pixels, which the zoom scaled again.
+  - A part whose content grows while it is open next to the viewport's edge widens and moves over, as CSS anchor positioning does. It used to wrap its content in the room left of where it was.
+  - Logical areas (`block-end span-inline-end`, Select's and Combobox's default) follow the page's direction when only `<body>` sets `dir`, as CSS does.
+  - `flip-start` swaps sides in the page's direction, as CSS does, not in the part's own.
+  - In CSS mode, the anchor keeps the `anchor-name` values its style sheets give it while the part is open. The inline name UniAria adds used to replace them.
+
+- [#263](https://github.com/tenphi/uniaria/pull/263) [`f003324`](https://github.com/tenphi/uniaria/commit/f003324b5a1e15ce80880a1770c6e280b4640ef2) Thanks [@tenphi](https://github.com/tenphi)! - Fix cell ranges in a grid whose last row is short, and ranges that lost a corner. `createCellRange`: Shift with Right, End or Ctrl+Right on a short last row stops at its last cell instead of jumping the range to the row above; Shift+Space and `selectRows()` on that row take it alone instead of two rows. A range whose corner left the layout counts as none: Shift with an arrow or a press grows one from the active cell again, `text()` copies the active cell, and Escape is left alone. `cellRange().edges()` puts `bottom` and `right` beside a short last row's missing cells, so the outline closes.
+
+## 0.15.4
+
+### Patch Changes
+
+- [#254](https://github.com/tenphi/uniaria/pull/254) [`9462482`](https://github.com/tenphi/uniaria/commit/94624823a6cbb901bcc5ac0b6052f72024a41b9b) Thanks [@tenphi](https://github.com/tenphi)! - Fix adapter edge cases:
+  
+  - The DOM binder keeps dispatching events to both elements after two parts, or two item rows, swap their elements.
+  - A Vue part that moves to another element and back reaches the binder again, instead of staying on the element it left.
+  - An owner (a radio group, a checkbox group) rendered with React or Vue answers a custom element's request on a root part rendered after mount, or moved to another element.
+  - A Vue `<textarea>` part starts with its value: in server HTML as its content, and on the client as its `defaultValue`, never as an attribute it ignores.
+
+- [#260](https://github.com/tenphi/uniaria/pull/260) [`168f31b`](https://github.com/tenphi/uniaria/commit/168f31bfcaee83bb94b62f01968ea5f9d00a1267) Thanks [@tenphi](https://github.com/tenphi)! - A stopped binder no longer claims the attributes it wrote on its part elements. A custom element taken off the page keeps its parts, and its claims used to keep another component's `aria-expanded` and `aria-controls` on an element it handed on, after that component let the element go.
+
+- [#256](https://github.com/tenphi/uniaria/pull/256) [`31225aa`](https://github.com/tenphi/uniaria/commit/31225aa52a71f43791a6d2ac66f58c11dffeb757) Thanks [@tenphi](https://github.com/tenphi)! - Checkbox, radio and toggle fixes:
+  
+  - A radio checked in the markup, or clicked before upgrade, keeps its state when it upgrades before its group: `<uni-radio>` defined before `<uni-radio-group>`, or a radio linked by `group` that comes before its group in the document. The group used to start at `null` with nothing checked.
+  - A cancelled change in a RadioGroup or a CheckboxGroup keeps the selection that came from the markup's `checked`. It used to clear it.
+  - A RadioGroup or a CheckboxGroup whose inputs join a form through their `form` attribute goes back to its default when that form resets, as a standalone Checkbox does.
+  - A touch on the label of a Checkbox, a Switch or a Radio focuses the input once. It used to focus, blur and focus again, so `focusChange` and `data-focused` flickered.
+  - A controlled `null` value selects nothing in a CheckboxGroup instead of throwing, a controlled `null` `isSelected` reads as not pressed in a ToggleButton instead of writing `aria-pressed="null"`, and as not selected in a Checkbox and a Switch, whose state reported `null`.
+
+- [#257](https://github.com/tenphi/uniaria/pull/257) [`9ba3230`](https://github.com/tenphi/uniaria/commit/9ba3230de2e4f02698ca623087668b89e7452538) Thanks [@tenphi](https://github.com/tenphi)! - Fix two form edge cases:
+  
+  - In React, a part's `change` handler listens for the DOM's `change` event on the element instead of React's `onChange`, which fires on a checkbox's click before a cancelled click is undone, and skips a change a script made. Field around a native checkbox no longer reports a value its cancelled click never took.
+  - Select's hidden `<select>` holds a selected key that has no item, such as a value set before its items load, so the form submits it and `required` counts it as a value.
+
+## 0.15.3
+
+### Patch Changes
+
+- [#251](https://github.com/tenphi/uniaria/pull/251) [`19680ce`](https://github.com/tenphi/uniaria/commit/19680cee353d7db9a01bddc28d05af4233196cb8) Thanks [@tenphi](https://github.com/tenphi)! - Dialog and NumberField fixes:
+  
+  - A dialog inside another dialog's markup, or a popover's, closes with it, with the new dismiss reason `'parent'` and no closing phase, and focus goes back to the outer dialog's trigger. It used to stay modal and invisible, which left the page inert. A dialog only opened from inside (a menu item's) still stays.
+  - A close the dialog's owner refused, by cancelling the change or by leaving `isOpen` true until the user's next press or key in the dialog, is forgotten. `openForResult()` and the native `returnValue` used to report it as the reason for a later close.
+  - An overlay's closing phase waits only for animations the close started inside it, and for the part's own. A progress bar or other finite animation already running inside no longer keeps a closed dialog, popover or tooltip shown and modal until it ends.
+  - NumberField and NumberInput let word and line deletions through (Ctrl or Option with Backspace or Delete). They used to refuse them.
+  - A NumberField commit rounded to the format's precision stays within `minValue` and `maxValue`: with a 10.5 maximum and whole numbers shown, 20 commits 10, not 11.
+
+- [#252](https://github.com/tenphi/uniaria/pull/252) [`c63b2ab`](https://github.com/tenphi/uniaria/commit/c63b2abf212b22f676f76fa38e0bfccd9f89f7c2) Thanks [@tenphi](https://github.com/tenphi)! - Overlay fixes:
+  
+  - Escape inside a dialog or a modal popover reaches the widget that handles it first: a Combobox closes its list or puts its text back, and the dialog stays open.
+  - A Select closed by scrolling the page no longer scrolls back to its trigger.
+  - Removing the focused option moves focus to the next one, in a Listbox and in an open Select.
+  - `value = null` selects nothing in a Listbox, a Select, a Combobox and an Autocomplete, instead of throwing.
+  - Tab from an open Select inside a dialog or a modal popover wraps there.
+  - A press on a Combobox's wrapper leaves its open list open.
+
+## 0.15.2
+
+### Patch Changes
+
+- [#249](https://github.com/tenphi/uniaria/pull/249) [`3ce56c6`](https://github.com/tenphi/uniaria/commit/3ce56c6f5d33db8fabe42995d7992a3d68bf56c8) Thanks [@tenphi](https://github.com/tenphi)! - Form checks:
+  
+  - A press on a submit button outside the `<form>` that names it (`form="signup"`) holds the blur's check until the press ends, as one inside does, so its click isn't lost to an error moving the button.
+  - A field whose control the browser bars from validation (a native control's own `disabled` or `readonly`, or a disabled `<fieldset>` around it) isn't checked, so `required` no longer blocks a submit the user can't fix.
+  - A write to a name's parent (`setValues({ address })`) checks `address.city` again, or clears its last result, as a change to it would. Its old errors used to stay.
+
+- [#247](https://github.com/tenphi/uniaria/pull/247) [`dab60b4`](https://github.com/tenphi/uniaria/commit/dab60b43d6df57658f215f7e6775ecc0a54f1b6e) Thanks [@tenphi](https://github.com/tenphi)! - Form, Field and Tabs fixes:
+  
+  - A group's checked radios and checkboxes, and the `value`, `checked` or selected option of a native control in a Field, are the form's default when nothing else gives one, as in a native form. They used to be dropped, leaving every radio unchecked and a select with no option.
+  - A RadioGroup whose value differs from its checked markup checks the right radio: a checked radio joining the group no longer unchecks it.
+  - TextField and Checkbox take text typed or a click made before the page's script ran, or before the form was found, as the user's change, as Field alone did. The default the field wrote itself no longer counts as one.
+  - A native `<select>` in a Field keeps the form's default as it binds, and isn't dirty or touched on mount.
+  - A field that binds again (moved, restarted or renamed) no longer writes its old value over the form's.
+  - A form that restarts keeps the defaults `setDefaultValues()` or `reset({ values })` gave it.
+  - An email input with `multiple` accepts a comma-separated list.
+  - Removing the focused tab moves focus to the tab shown next in Chromium too.
+
+- [#248](https://github.com/tenphi/uniaria/pull/248) [`9ce11a8`](https://github.com/tenphi/uniaria/commit/9ce11a8f98c82676dac044296187d4d192e89533) Thanks [@tenphi](https://github.com/tenphi)! - NumberField in a form: the markup's `value` is the form's default as a number, read for the field's locale. It used to reach the form as text, which left the input empty. Digits typed before the page's script ran, or before the form was found, are the user's change, as in TextField.
+
+## 0.15.1
+
+### Patch Changes
+
+- [#245](https://github.com/tenphi/uniaria/pull/245) [`2b1fdc1`](https://github.com/tenphi/uniaria/commit/2b1fdc1292d6a52b59162199362fbe9e6373c366) Thanks [@tenphi](https://github.com/tenphi)! - Agent bridge and history fixes: `observe()` and `agent.subscribe()` report keys derived from a change (the tab Tabs shows, a Splitter's `collapsed`), an autocomplete's `query`, the real value before a change (a Slider without a default, an empty NumberField's `null`), and a component that mounts and changes before the code waits. History and `stageChanges` put a value back exactly (letter case and spaces) and can empty a NumberField again (`setValue(null)`), and history's `within` finds a component by its ref, not its id. A component moved off the page and back keeps its ref without sharing it, and a `data-agent-secret` list's item labels and secret text inside labels and dialogs stay out of `query`, errors and the snapshot.
+
+## 0.15.0
+
+### Minor Changes
+
+- [#242](https://github.com/tenphi/uniaria/pull/242) [`05e6f97`](https://github.com/tenphi/uniaria/commit/05e6f97d64db4d2d4898125d308290f903f63cf4) Thanks [@tenphi](https://github.com/tenphi)! - The agent bridge reports a drag once, as UI SDK does, and `@uniaria/core/agent` gains `observe` and `elementOf`.
+  
+  - **`agent.subscribe()`:** a person's steps on a key a component commits, like a Slider's drag or a Splitter's resize, now come once, when the drag commits, with the value from before it. A drag put back with Escape reports nothing. Changes from code or an agent still come at once. `createHistory` and `stageChanges` hear changes through it, so one undo now takes back a whole drag.
+  - **`observe(listener, { within, isLive })`:** the same change stream without creating an agent, for activity logs and analytics. `within` limits it to one part of the page, and `isLive` hears every step of a drag instead.
+  - **`elementOf(ref)`:** the element of a component by the ref a change or a snapshot gives it.
+  - A definition's `<key>Commit` event with details (Slider's `valueCommit`, Splitter's `layoutCommit`) now reports the commit of `key` to the bridge.
+
+- [#241](https://github.com/tenphi/uniaria/pull/241) [`8da050a`](https://github.com/tenphi/uniaria/commit/8da050a2beabb84e9a8ec4566534a63a71623d11) Thanks [@tenphi](https://github.com/tenphi)! - Interactions that ask for a change now refuse it only when it is cancelled. `onReorder`, `onTransfer`, `onTreeReorder` (`createReorder`, `createTransfer`, `createTreeReorder`), `onMove` (`createMove`), `onResize` (`createResize`), `onSpansChange` (`createSpans`), `onViewChange` (`createViewport`), `onChange` (`createArea`, `createCellRange`) and `onConnect` (`createConnect`) get full `ChangeDetails` and return nothing.
+  
+  - **Refusing:** call `change.cancel()` in the callback, or pass `change` on to a bindable's `set()`, whose owner can cancel the details it gets.
+  - **Controlled values:** a value that arrives with the next render is no longer taken for a refusal. A controlled reorder used to snap back and announce a cancel; it now drops and announces the drop.
+  - **Breaking:** returning `false` no longer refuses. Call `change.cancel()` instead.
+  - `createArea` commits a drag on a controlled value with the reason `drag`, and commits typed input once the controlled value arrives.
+
+- [#233](https://github.com/tenphi/uniaria/pull/233) [`48283c8`](https://github.com/tenphi/uniaria/commit/48283c84e326421818fbed7307c6563b1d1ab2f0) Thanks [@tenphi](https://github.com/tenphi)! - Add `createVirtualizer` to `@uniaria/core/dom`: render only the rows of any long list in and near the view (a log, a table's rows, a horizontal strip), with exact or measured sizes, kept rows, `scrollTo(key, { align })`, a scroll margin for a sticky header and `onEnd` for loading more. Listbox, Select and Combobox virtualize through it. The `Virtualizer` engine interface gains an optional `scrollMargin` and an `align` argument to `scrollTo`.
+
+### Patch Changes
+
+- [#236](https://github.com/tenphi/uniaria/pull/236) [`3289f99`](https://github.com/tenphi/uniaria/commit/3289f9904f54d2ded294a9d8d6c7e9e03c8dbc7d) Thanks [@tenphi](https://github.com/tenphi)! - Fix four bugs in the direct-manipulation interactions:
+  
+  - `createSpans` and `createConnect` follow only the press a drag started from: a second finger, or another pointer, no longer takes over a drag or draws a span.
+  - `fitSpan` keeps a slid span inside its size limits and the range, and moves the kept edge back when the shortest span from it would leave the range. `createSpans`' `update()` puts a span on the grid too.
+  - `createViewport` lets a smooth `scrollIntoView()` finish before it turns the scroll into a pan, and with `revealsFocus()` false a focus scroll no longer pans.
+  - `createViewport`'s zoom keys announce the zoom asked for, which a controlled view shows a render later.
+
+- [#239](https://github.com/tenphi/uniaria/pull/239) [`fa002c1`](https://github.com/tenphi/uniaria/commit/fa002c1c8a1d66962dde6441ee7c4ad1826cb0b3) Thanks [@tenphi](https://github.com/tenphi)! - Fix direct manipulation in `@uniaria/core/dom` and `@uniaria/core/gesture`:
+  
+  - A swipe in `createSwipeActions`, and moving or resizing a box in `createResize`, now end a press you passed in (such as `createItemPress`), so the row or box isn't also pressed.
+  - `createArea` commits a screen reader's swipe on a controlled value once the value comes back, and keeps tiny steps such as `1e-7` instead of rounding them away.
+  - `createResize`'s `draw()` leaves a press that a box or a handle took, so a surface that calls it for every press no longer draws a new box when you drag an existing one. `resizeTo()` keeps `aspect()`.
+  - `createMove`'s Alt+arrow nudge stops a whole group at a bound, keeping the gaps between its items.
+  - `sectorOf` gives the right wedge for any `start`, including more than a whole turn.
+
+- [#237](https://github.com/tenphi/uniaria/pull/237) [`993aba3`](https://github.com/tenphi/uniaria/commit/993aba38aa71859cacf68ca304d0d6af3aa6646f) Thanks [@tenphi](https://github.com/tenphi)! - Auto scroll in `@uniaria/core/dom` no longer scrolls on past the end of a list when the dragged item follows the pointer without a preview (`translate: var(--drag-x) var(--drag-y)`): a scroller now goes no further than the end it had when the drag began scrolling it. This fixes `createReorder`, `createTreeReorder`, `createMove` and every other drag that scrolls.
+  
+  `createTreeReorder` no longer moves a row into a collapsed item with the keyboard, where the row disappeared, focus fell to the page and Escape or Enter could no longer reach it. Right next to a collapsed item now does nothing, and Up and Down go past it.
+  
+  `bindDragPreview`, and the drag previews of `createReorder`, `createTransfer` and `createTreeReorder`, keep other libraries' custom elements in the copy, such as an icon that draws itself in a shadow root, which used to show blank. Only UniAria's own elements become plain ones.
+  
+  Stopping an instance in the middle of a pointer drag no longer tells screen readers that the item moved back, in `createReorder`, `createTransfer` and `createTreeReorder`.
+
+- [#241](https://github.com/tenphi/uniaria/pull/241) [`8da050a`](https://github.com/tenphi/uniaria/commit/8da050a2beabb84e9a8ec4566534a63a71623d11) Thanks [@tenphi](https://github.com/tenphi)! - A second finger or pen no longer takes over a drag. While one pointer drags in `createReorder`, `createTransfer`, `createTreeReorder`, `createMove`, `createResize` or `createSwipeActions`, a second pointer that presses another item used to move or swipe that item instead. The first pointer's item now keeps the drag, and a second finger never taps an open swipe row closed.
+
+- [#241](https://github.com/tenphi/uniaria/pull/241) [`8da050a`](https://github.com/tenphi/uniaria/commit/8da050a2beabb84e9a8ec4566534a63a71623d11) Thanks [@tenphi](https://github.com/tenphi)! - `createSwipeActions`: a tap that closes an open row no longer presses the row about 80 ms later. The row's press waited for the click the swipe kept, then clicked by itself; it now ends without pressing, as when a swipe starts.
+
+- [#243](https://github.com/tenphi/uniaria/pull/243) [`a397b6e`](https://github.com/tenphi/uniaria/commit/a397b6e920653c003da10b65ee582befdab136d5) Thanks [@tenphi](https://github.com/tenphi)! - `createVirtualizer` and the `@uniaria/core/virtual` engine fixes:
+  
+  - `scrollTo` works in a right-to-left horizontal list; the browser clamped the unsigned offset to the start.
+  - The scroll offset stays when the engine starts again: an instance stopped and started (React's Activity and Suspense), or a virtualizer set while the list is scrolled.
+  - A row growing above the view at the end of the list no longer moves the view: the engine's correction lands once the list's new length is written.
+  - Rows rendered before measuring turned on (a virtualizer set later) are measured; switching to an exact `itemSize` drops the measured sizes.
+  - Rows stay where they are while the engine holds a correction during an overscroll bounce or an iOS fling.
+  - No "ResizeObserver loop" error with a `list` part: only what comes before the list is observed for the scroll margin.
+  - `onEnd` counts from the last row in view, without the overscan, as its docs say.
+  - The `Virtualizer` interface's `VirtualRows` takes two optional methods, `committed()` and `inView()`.
+
 ## 0.14.0
 
 ### Minor Changes

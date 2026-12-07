@@ -20,7 +20,6 @@
 
 import type { AgentItem, Instance } from '../runtime';
 import { withChangeSource } from '../runtime';
-import { observeChanges } from '../runtime/observe';
 import { guardedActs } from './guard';
 import {
   buttonsOf,
@@ -39,6 +38,7 @@ import {
 } from './entries';
 import type { Entry, Page } from './entries';
 import { confirmOf, isMarkedSecret, isOffLimits } from './marks';
+import { listenChanges } from './observe';
 import {
   brief,
   differs,
@@ -87,8 +87,10 @@ export interface Agent {
   query(input: AgentQuery): Promise<AgentComponent[] | { error: string }>;
   /**
    * Calls `listener` with every change to a component, a person's or an
-   * agent's, until the returned function runs. A change to a component an
-   * agent can't see isn't reported, apart from it opening or closing.
+   * agent's, until the returned function runs. The same as `observe`: a
+   * change an interaction commits, like a slider's drag, comes once, when
+   * it commits. A change to a component an agent can't see isn't
+   * reported, apart from it opening or closing.
    */
   subscribe(listener: (change: ObservedChange) => void): () => void;
   /** `agentTools`: what the three take, for an agent that finds the bridge. */
@@ -261,10 +263,10 @@ const keyOfSetter = (action: string) =>
  */
 export function createAgent(options: AgentOptions = {}): Agent {
   // The page for `act` and `query`, read once until the code next waits or
-  // the agent changes something.
+  // the agent changes something; `isFresh` reads it again now.
   let scanned: Page | undefined;
-  const live = (): Page => {
-    if (!scanned) {
+  const live = (isFresh = false): Page => {
+    if (!scanned || isFresh) {
       scanned = scanPage();
       queueMicrotask(() => (scanned = undefined));
     }
@@ -1153,18 +1155,24 @@ export function createAgent(options: AgentOptions = {}): Agent {
       if (!item) {
         if (entry.surface?.isClosed || typeof value !== 'string') {
           throw wrongGuess(
-            `No item ${typeof value === 'string' ? `"${value}"` : JSON.stringify(value)} in ${name}. Its items: ${
-              list
-                .slice(0, 20)
-                .map((each) => each.label)
-                .join(', ') || 'none'
-            }${list.length > 20 ? ', …' : ''}.`,
+            `No item ${typeof value === 'string' ? `"${value}"` : JSON.stringify(value)} in ${name}. ${
+              entry.isSecret
+                ? 'Its items are private.'
+                : `Its items: ${
+                    list
+                      .slice(0, 20)
+                      .map((each) => each.label)
+                      .join(', ') || 'none'
+                  }${list.length > 20 ? ', …' : ''}.`
+            }`,
           );
         }
         return value;
       }
       if (item.isDisabled) {
-        throw new Error(`"${item.label}" in ${name} is disabled now.`);
+        throw new Error(
+          `${entry.isSecret ? 'That item' : `"${item.label}"`} in ${name} is disabled now.`,
+        );
       }
       keys.push(item.value);
       return item.value;
@@ -1184,6 +1192,11 @@ export function createAgent(options: AgentOptions = {}): Agent {
             : 'a number';
           if (count && (!Array.isArray(value) || value.length !== count)) {
             throw refuse(value, expected);
+          }
+          // A number a field can hold empty, like a number field's, takes
+          // `null`, as its `clear` does; history puts one back this way.
+          if (!count && value === null && entry.surface?.actions?.clear) {
+            return;
           }
           const toNumber = (raw: unknown): number => {
             const number =
@@ -1438,8 +1451,13 @@ export function createAgent(options: AgentOptions = {}): Agent {
       entry.isSecret || (!!press && isMarkedSecret([press.button]));
     const before = (current(entry) ?? entry).reported;
     const was = goal ? before[goal.key] : undefined;
+    // A put-back (undo, a staged change) restores the exact value, so
+    // `"Acme"` isn't already `"acme"`; an agent's own set matches loosely.
+    const isExact = callerGuard !== undefined;
+    const isAt = (value: unknown) =>
+      isExact ? !differs(value, goal!.value) : sameValue(value, goal!.value);
     // A set already at its goal, like a clear of an empty field, did as asked.
-    if (goal && goal.key in before && sameValue(was, goal.value) && !isSecret) {
+    if (goal && goal.key in before && isAt(was) && !isSecret) {
       const held =
         goal.key === 'open'
           ? was
@@ -1483,7 +1501,7 @@ export function createAgent(options: AgentOptions = {}): Agent {
         goal.key in reported() &&
         isPlain(goal.value) &&
         !differs(was, now) &&
-        !sameValue(now, goal.value)
+        !isAt(now)
       );
     };
     let tries = 0;
@@ -1688,7 +1706,10 @@ export function createAgent(options: AgentOptions = {}): Agent {
     if (within) {
       try {
         const entry = find(within);
-        const items = itemsOf(page, entry);
+        // A private list's labels stay out, matched or shown.
+        const items = itemsOf(page, entry).map((item) =>
+          entry.isSecret ? { ...item, label: '[redacted]' } : item,
+        );
         return [withItems(describe(page, entry), matching(items, text), from)];
       } catch (missing) {
         return { error: messageOf(missing) };
@@ -1737,7 +1758,7 @@ export function createAgent(options: AgentOptions = {}): Agent {
           ))
       ) {
         found.push(component);
-      } else if (text) {
+      } else if (text && !entry.isSecret) {
         // A list whose items match, from its data, without opening it.
         const items = matching(itemsOf(page, entry), text);
         if (items.length) found.push(withItems(component, items));
@@ -1838,33 +1859,14 @@ export function createAgent(options: AgentOptions = {}): Agent {
       ),
     query: (input) => inTurn(() => query(input ?? {})),
     subscribe: (listener) =>
-      observeChanges(({ instance, key, value, previous, details }) => {
-        const entry = live().all.get(instance);
-        if (!entry || entry.isOffLimits || !entry.surface?.state) return;
-        const isListed = live().listed.includes(entry);
-        // A change becomes the protocol's keys it moves: `isSelected` is a
-        // switch's `checked` and a toggle button's `pressed`.
-        const as = (held: unknown) => ({ ...entry.state, [key]: held });
-        for (const name of stateKeys(entry)) {
-          const read = entry.surface.state[name]!;
-          const now = read(as(value), instance.api);
-          const was = read(as(previous), instance.api);
-          if (!differs(was, now)) continue;
-          if (!isListed && name !== 'open') continue;
-          listener({
-            ref: entry.ref,
-            component: entry.kind,
-            id: instance.id,
-            ...(entry.label === undefined ? {} : { label: entry.label }),
-            ...(entry.row === undefined ? {} : { row: entry.row }),
-            key: name,
-            value: redact(entry, now, name),
-            previous: redact(entry, was, name),
-            reason: details.reason,
-            source: details.source,
-          });
-        }
-      }),
+      listenChanges(
+        (change, entry, page) => {
+          if (change.key === 'open' || page.listed.includes(entry)) {
+            listener(change);
+          }
+        },
+        { read: live },
+      ),
     tools: agentTools,
   };
   guardedActs.set(agent.act, (steps, guard) =>

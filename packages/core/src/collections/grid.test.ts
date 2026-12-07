@@ -149,10 +149,14 @@ describe('gridMove', () => {
     );
     expect(move('e', 'Home', { modifiers: shift })).toBe('d');
     expect(move('e', 'End', { modifiers: { ...shift, ...ctrl } })).toBe('h');
-    expect(move('b', 'PageDown', { pageRows: 2, modifiers: ctrl })).toBe('h');
+    expect(move('b', 'PageDown', { pageRows: 2, modifiers: shift })).toBe('h');
   });
 
   it('leaves the modifiers the page keeps alone', () => {
+    // Ctrl with a Page key switches browser tabs.
+    expect(
+      move('b', 'PageDown', { pageRows: 2, modifiers: { ctrlKey: true } }),
+    ).toBe(undefined);
     // Alt with Left and Right goes back and forward off Apple devices.
     expect(move('e', 'ArrowLeft', { modifiers: { altKey: true } })).toBe(
       undefined,

@@ -321,6 +321,70 @@ describe('createDrag', () => {
     expect(log.at(-1)).toBe('dragend mouse 0,0 canceled');
   });
 
+  it('says what ended it, canceled unless released', () => {
+    const ends: string[] = [];
+    const { element, center, instance } = mount({
+      shouldCancelOnEscape: () => true,
+      onDragStart: (detail) => {
+        expect(detail.cause).toBeUndefined();
+      },
+      onDragEnd: (detail) => {
+        ends.push(`${detail.cause}${detail.isCanceled ? ' canceled' : ''}`);
+      },
+    });
+    const drag = () => {
+      pointer('pointerdown', center, element);
+      pointer('pointermove', { x: center.x + 10, y: center.y });
+    };
+    drag();
+    pointer('pointerup', center);
+    drag();
+    pointer('pointermove', { x: center.x + 20, y: center.y, buttons: 0 });
+    drag();
+    pointer('pointercancel', center);
+    drag();
+    pointer('pointerdown', { ...center, pointerId: 10 }, element);
+    pointer('pointerup', { ...center, pointerId: 10 });
+    drag();
+    element.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    drag();
+    window.dispatchEvent(new FocusEvent('blur'));
+    drag();
+    (instance.api as { cancel(): void }).cancel();
+    drag();
+    instance.setProps({ isDisabled: true });
+    instance.sync();
+    instance.setProps({ isDisabled: false });
+    instance.sync();
+    element.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'ArrowRight',
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    drag();
+    instance.stop();
+    expect(ends).toEqual([
+      'release',
+      'release',
+      'pointercancel canceled',
+      'press canceled',
+      'escape canceled',
+      'blur canceled',
+      'cancel canceled',
+      'disabled canceled',
+      'release',
+      'stop canceled',
+    ]);
+  });
+
   it('leaves a press shouldStart refuses alone', () => {
     const { element, log, center } = mount({
       shouldStart: (event) => !event.altKey,
@@ -389,5 +453,83 @@ describe('createDrag', () => {
     isHeld = false;
     await expect.poll(() => clicks).toEqual([true, false, false]);
     expect(element).toBeTruthy();
+  });
+
+  it('prevents the click of a release that comes after Escape canceled the drag', async () => {
+    const { target, log } = mount({ shouldCancelOnEscape: () => true });
+    const clicks: boolean[] = [];
+    const listener = (event: MouseEvent) => {
+      clicks.push(event.defaultPrevented);
+    };
+    document.addEventListener('click', listener);
+    try {
+      await mouse.uniPointerDown('#handle', 'left');
+      isHeld = true;
+      await mouse.uniPointerMove('#target', 'center');
+      await expect.poll(() => log.at(-1)).toMatch(/^drag mouse/);
+      document.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      expect(log.at(-1)).toBe('dragend mouse 0,0 canceled');
+      await mouse.uniPointerUp('left');
+      isHeld = false;
+      await expect.poll(() => clicks).toEqual([true]);
+      // Only that release's: the next click goes through.
+      target.click();
+      expect(clicks).toEqual([true, false]);
+    } finally {
+      document.removeEventListener('click', listener);
+    }
+  });
+
+  it('prevents the click of a release that comes after cancel()', async () => {
+    const { instance, log } = mount();
+    const clicks: boolean[] = [];
+    const listener = (event: MouseEvent) => {
+      clicks.push(event.defaultPrevented);
+    };
+    document.addEventListener('click', listener);
+    try {
+      await mouse.uniPointerDown('#handle', 'left');
+      isHeld = true;
+      await mouse.uniPointerMove('#target', 'center');
+      await expect.poll(() => log.at(-1)).toMatch(/^drag mouse/);
+      (instance.api as { cancel(): void }).cancel();
+      expect(log.at(-1)).toBe('dragend mouse 0,0 canceled');
+      await mouse.uniPointerUp('left');
+      isHeld = false;
+      await expect.poll(() => clicks).toEqual([true]);
+    } finally {
+      document.removeEventListener('click', listener);
+    }
+  });
+
+  it('cancels a drag when the window loses focus, and prevents the click after', async () => {
+    const { log } = mount();
+    const clicks: boolean[] = [];
+    const listener = (event: MouseEvent) => {
+      clicks.push(event.defaultPrevented);
+    };
+    document.addEventListener('click', listener);
+    try {
+      await mouse.uniPointerDown('#handle', 'left');
+      isHeld = true;
+      await mouse.uniPointerMove('#target', 'center');
+      await expect.poll(() => log.at(-1)).toMatch(/^drag mouse/);
+      // An element losing focus is no window losing it.
+      document.body.dispatchEvent(new FocusEvent('blur'));
+      expect(log.at(-1)).toMatch(/^drag mouse/);
+      window.dispatchEvent(new FocusEvent('blur'));
+      expect(log.at(-1)).toBe('dragend mouse 0,0 canceled');
+      await mouse.uniPointerUp('left');
+      isHeld = false;
+      await expect.poll(() => clicks).toEqual([true]);
+    } finally {
+      document.removeEventListener('click', listener);
+    }
   });
 });

@@ -508,7 +508,8 @@ first `<option>` and one `<option>` per item, keeps its selection, `multiple`,
 `display: none`, since Safari won't autofill that. Then:
 
 - The form submits the selected key under the `<select>`'s name, once per key
-  in multiple mode.
+  in multiple mode. A key with no item, such as a value set before its items
+  load, is submitted too, and counts for `isRequired`.
 - With `isRequired`, the browser blocks submitting nothing. When the select
   is the form's first invalid control, focus moves to its trigger and shows.
   The browser's own message would point at the hidden `<select>`, so it
@@ -632,7 +633,7 @@ the description (see [Extras in options](./listbox.mdx#extras-in-options)).
 | ------------------------------------------------------------------------------- | ------------------------------------------- | ------------------------ | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `items`, `getKey`, `getTextValue`, `isItemDisabled`, `getChildren`              | — (properties, or markup)                   |                          |                               | Listbox's: the options and how to read them. `getTextValue` is also the displayed value and the hidden `<option>`s' text.                                                                                         |
 | `disabledKeys`                                                                  | `disabled-keys` (JSON)                      | `readonly string[]`      | `[]`                          | Disabled options, by key.                                                                                                                                                                                         |
-| `value` / `defaultValue`                                                        | — (properties)                              | `readonly string[]`      | `[]`                          | The selected keys; at most one in single mode. Keys with no item stay in it and show nothing.                                                                                                                     |
+| `value` / `defaultValue`                                                        | — (properties)                              | `readonly string[]`      | `[]`                          | The selected keys; at most one in single mode. Keys with no item stay in it and show nothing. `null` selects nothing.                                                                                             |
 | `selectionMode`                                                                 | `selection-mode`                            | `'single' \| 'multiple'` | `'single'`                    | Multiple mode keeps the list open while options toggle.                                                                                                                                                           |
 | `isOpen` / `defaultOpen`                                                        | — / `default-open`                          | `boolean`                | `false`                       | Whether the list is open. Changes are reported by `openchange`.                                                                                                                                                   |
 | `placeholder`                                                                   | `placeholder`                               | `string`                 | —                             | The `value` part's text while nothing is selected. There is no default text.                                                                                                                                      |
@@ -773,7 +774,8 @@ The optional [`@uniaria/styles`](../guide/default-styles.md) package styles
 every part, as in the demo above, whose CSS tab holds only the page's layout.
 The trigger is a field's box holding the value, on one line that ends in an
 ellipsis, with a soft placeholder and a chevron the styles draw, so leave your
-icon out. In a `triggerFrame`, the extras sit over the trigger's end, the value
+icon out; the chevron flips to point up while the popover is open. In a
+`triggerFrame`, the extras sit over the trigger's end, the value
 ends before them, and the chevron comes after them (see
 [Labels, frames and extras](../guide/default-styles.md#labels-frames-and-extras)).
 The popover is a surface a gap away from the trigger, at least as wide as it
@@ -804,11 +806,11 @@ In the open list, focus is on an option and [Listbox's keys](./listbox.mdx#keybo
 apply: the arrows, Home, End, the page keys, typeahead and, in multiple mode,
 the range keys. Besides them:
 
-| Key            | Behavior                                                                                                                           |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Enter, Space   | Single mode: selects the option and closes the list. Multiple mode: toggles it.                                                    |
-| Escape         | Closes the list without changing the value. Focus returns to the trigger.                                                          |
-| Tab, Shift+Tab | Closes the list without selecting, and moves focus on from the trigger: to what follows it, or with Shift to what comes before it. |
+| Key            | Behavior                                                                                                                                                                                     |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Enter, Space   | Single mode: selects the option and closes the list. Multiple mode: toggles it.                                                                                                              |
+| Escape         | Closes the list without changing the value. Focus returns to the trigger.                                                                                                                    |
+| Tab, Shift+Tab | Closes the list without selecting, and moves focus on from the trigger: to what follows it, or with Shift to what comes before it. Inside an open dialog or a modal popover, it wraps there. |
 
 Each of the trigger's extras is a Tab stop of its own after the trigger, in
 DOM order, so Tab in the open list closes it and moves focus to the first

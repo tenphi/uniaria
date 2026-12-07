@@ -1,8 +1,8 @@
 import type { Styles } from '@tenphi/tasty';
 
 import { fieldStackStyles } from '../shared/field';
-import { focusRingStyles } from '../shared/focus';
-import { inputBoxStyles } from '../shared/input';
+import { fieldFocusRingStyles } from '../shared/focus';
+import { controlBoxStyles } from '../shared/input';
 import { itemExtrasStyles } from '../shared/item';
 import { chevronStyles } from '../shared/marks';
 import { popupStyles } from '../shared/popup';
@@ -31,14 +31,14 @@ export const selectStyles = {
       '[icon] auto [label] minmax(0, 1fr) [suffix] auto [extras] auto [chevron] auto',
     color: {
       '': '#uni-text',
-      '(@uni-input-disabled | @own(@uni-disabled))': '#uni-disabled-text',
+      '(disabled | @own(@uni-disabled))': '#uni-disabled-text',
     },
   },
   Trigger: {
     // eslint-disable-next-line tasty/no-style-spread -- the shared input box
-    ...inputBoxStyles,
+    ...controlBoxStyles,
     // eslint-disable-next-line tasty/no-style-spread -- the shared focus ring, on keyboard focus as a button shows it
-    ...focusRingStyles,
+    ...fieldFocusRingStyles,
     display: 'grid',
     gridColumns: {
       '': '[icon] auto [label] minmax(0, 1fr) [suffix] auto [extras] auto [chevron] auto',
@@ -53,18 +53,17 @@ export const selectStyles = {
       '': '#uni-surface',
       '@own(hovered) & !readonly': '#uni-surface-hover',
       '@own(pressed) & !readonly': '#uni-surface-pressed',
-      '(@uni-input-disabled | @own(@uni-disabled))': '#uni-disabled-surface',
+      '(disabled | @own(@uni-disabled))': '#uni-disabled-surface',
     },
     // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets: the type follows the page
     fontFamily: 'inherit',
     // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
     fontSize: '$uni-font-size',
-    // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
     lineHeight: '$uni-line-height',
     textAlign: 'start',
     cursor: {
       '': 'pointer',
-      '(@uni-input-disabled | @own(@uni-disabled))': 'default',
+      '(disabled | @own(@uni-disabled))': 'default',
     },
     transition: {
       '': 'fill $uni-transition, border $uni-transition',
@@ -121,7 +120,6 @@ export const selectStyles = {
     fontFamily: 'inherit',
     // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
     fontSize: '$uni-font-size',
-    // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
     lineHeight: '$uni-line-height',
     textAlign: 'start',
     cursor: 'pointer',

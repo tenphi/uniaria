@@ -90,20 +90,20 @@ part that has none (root AGENTS.md → DOM, lifecycle and SSR).
 
 ## Props
 
-| Prop                    | Type                  | Default   | Bindable | Change event     | Notes                                                                                                                                  |
-| ----------------------- | --------------------- | --------- | -------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| isSelected              | `boolean`             | `false`   | yes      | `selectedChange` | The input's `checked` property. See Selection. The name follows React Aria, Cube UI Kit and ToggleButton.                              |
-| isIndeterminate         | `boolean`             | `false`   | no       | —                | The input's `indeterminate` property. Presentational, as in React Aria and Cube UI Kit: see Selection.                                 |
-| isDisabled              | `boolean`             | `false`   | no       | —                | Native `disabled` on the input, plus Field's `isDisabled` (marks every part, hides the error).                                         |
-| isFocusableWhenDisabled | `boolean`             | `false`   | no       | —                | As Radio's: `aria-disabled` instead of `disabled`, so a tooltip can explain it; never toggles, never submitted (Resolved questions 3). |
-| isReadOnly              | `boolean`             | `false`   | no       | —                | `aria-readonly="true"`, and every toggle is cancelled. Not the `readonly` attribute (see Selection). Attribute `readonly`.             |
-| isRequired              | `boolean`             | `false`   | no       | —                | Field's: `aria-required`, never native `required`.                                                                                     |
-| isInvalid               | `boolean`             | `false`   | no       | —                | Field's: `aria-invalid`, shows and announces the error.                                                                                |
-| inputId                 | `string \| undefined` | generated | no       | —                | Field's `controlId`: the input's `id` where the input has none of its own.                                                             |
-| labelElementType        | `string`              | `'label'` | no       | —                | Field's. Pass `'span'` for a label part inside a `label` wrapper or root. The element reads the label's tag.                           |
-| labelledBy              | `string \| undefined` | —         | no       | —                | Field's.                                                                                                                               |
-| describedBy             | `string \| undefined` | —         | no       | —                | Field's.                                                                                                                               |
-| value                   | `string \| undefined` | —         | no       | —                | The key in a CheckboxGroup's value; required in a group. Written to the input's `value` when set, so a form submits it.                |
+| Prop                    | Type                  | Default   | Bindable | Change event     | Notes                                                                                                                                           |
+| ----------------------- | --------------------- | --------- | -------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| isSelected              | `boolean`             | `false`   | yes      | `selectedChange` | The input's `checked` property. See Selection. The name follows React Aria, Cube UI Kit and ToggleButton. A controlled `null` reads as `false`. |
+| isIndeterminate         | `boolean`             | `false`   | no       | —                | The input's `indeterminate` property. Presentational, as in React Aria and Cube UI Kit: see Selection.                                          |
+| isDisabled              | `boolean`             | `false`   | no       | —                | Native `disabled` on the input, plus Field's `isDisabled` (marks every part, hides the error).                                                  |
+| isFocusableWhenDisabled | `boolean`             | `false`   | no       | —                | As Radio's: `aria-disabled` instead of `disabled`, so a tooltip can explain it; never toggles, never submitted (Resolved questions 3).          |
+| isReadOnly              | `boolean`             | `false`   | no       | —                | `aria-readonly="true"`, and every toggle is cancelled. Not the `readonly` attribute (see Selection). Attribute `readonly`.                      |
+| isRequired              | `boolean`             | `false`   | no       | —                | Field's: `aria-required`, never native `required`.                                                                                              |
+| isInvalid               | `boolean`             | `false`   | no       | —                | Field's: `aria-invalid`, shows and announces the error.                                                                                         |
+| inputId                 | `string \| undefined` | generated | no       | —                | Field's `controlId`: the input's `id` where the input has none of its own.                                                                      |
+| labelElementType        | `string`              | `'label'` | no       | —                | Field's. Pass `'span'` for a label part inside a `label` wrapper or root. The element reads the label's tag.                                    |
+| labelledBy              | `string \| undefined` | —         | no       | —                | Field's.                                                                                                                                        |
+| describedBy             | `string \| undefined` | —         | no       | —                | Field's.                                                                                                                                        |
+| value                   | `string \| undefined` | —         | no       | —                | The key in a CheckboxGroup's value; required in a group. Written to the input's `value` when set, so a form submits it.                         |
 
 ## Events
 
@@ -214,10 +214,13 @@ natively and React Aria and Zag do on a label press, so `isFocused`,
 `data-focused` and `focusChange` don't depend on the browser. Focus comes as
 the press ends, before the click toggles the input (`dom/` `createPressFocus`):
 WebKit's `mousedown` takes focus from a control it doesn't focus, and a
-flush during the click would write the old state back. Keys, scripts and
-screen readers press nothing and move no focus, a press on interactive
-content inside the `label` activates nothing, and focus that a pointer
-gave isn't visible, so a ring on `data-focus-visible` stays off.
+flush during the click would write the old state back. A touch's
+compatibility `mousedown` comes after it lifts, and on a label would take
+focus off the input again, so a touch focuses as its `mouseup` comes: one
+focus, as a native checkbox gets. Keys, scripts and screen readers press
+nothing and move no focus, a press on interactive content inside the
+`label` activates nothing, and focus that a pointer gave isn't visible, so
+a ring on `data-focus-visible` stays off.
 
 ## Pointer and touch
 

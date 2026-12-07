@@ -58,6 +58,50 @@ for CSS transitions to finish (§1.61). Link opening
 (§1.40-44) waits for a component that needs it: Button's link mode is a native
 `<a href>`.
 
+Fixed on 2026-12-07 (press review): a click stopped before it reaches the
+part (a child's `stopPropagation`, or an ancestor's before the element
+adapter's delegated listener) ends the press without `press` through a
+document capture sentinel, as React Aria does (§1.11); it used to click the
+part a second time 80 ms later, and stay pressed when that click was
+stopped too. A chord, the primary button coming up while another is held,
+releases the press on its `pointermove`, so the click that follows
+activates, as on a native button; React Aria waits for the `pointerup`,
+which comes with the other button and leaves the press on until the next
+release. `createItemPress` cancels a press whose item becomes disabled, as
+`createPress` does. Inside a shadow root, press reads its document
+`pointerup` and `keyup` by composed path, focus within and `createFocus`
+read focus from the part's own root, and the modality tracker finds a text
+field in a shadow root, since the document sees all of them as the host.
+A pressable in a closed shadow root still can't tell a release on it from
+one elsewhere in that root.
+
+Decided on 2026-12-07: a native control nested in a pressable part (a link,
+a button, any `<input>`, a `<select>`, a `<textarea>`, a `<summary>`,
+editable content) keeps its own Enter and Space. When the key's target
+(`composedPath()[0]`) is such a control and not the part, the part neither
+prevents the key's default nor presses, and the click the control's
+activation causes presses nothing either, a disabled part's included: the
+part remembers the control until just after the key comes up, since
+Firefox gives the click Enter causes on a link a `detail` of 1, which
+`isVirtualClick` doesn't take for a click with no pointer behind it. A
+screen reader activating the control clicks it with no pointer behind it
+(`isVirtualClick`), which can't be told from the click a key causes in
+Chromium and WebKit, so it doesn't press the part either. React Aria's
+`shouldPreventDefaultKeyboard`
+reads the key's target too (§1.32-33), so it leaves the default alone, but
+`isValidKeyboardEvent` reads the part, so it still presses it. A pointer
+press on the control still presses the part, as in React Aria, and the part
+being the native element itself is unchanged. `createItemPress` has no keys.
+
+Press focus (`createPressFocus` in `dom/focus.ts`), which focuses a native
+checkbox or radio a pointer presses, on it or on its `label`, focuses as a
+mouse or pen press ends. A touch focuses as its compatibility `mouseup`
+comes instead: its `mousedown` comes after `pointerup` and, on a label,
+takes focus off the control, which gave a tap a focus, a blur and a second
+focus. A touch whose `pointerdown` is prevented sends no mouse events and
+focuses at `pointerup`; another press gives the wait up. Checked in
+Chromium alone (`focus.browser.test.ts`); iOS needs a device.
+
 Long press and repeat press (issue #116) are built on press. `createPress`
 takes `onLongPress` and `longPressDelay` (500 ms), after React Aria's
 `useLongPress`: a mouse, pen or touch press held over the part ends without
@@ -125,7 +169,9 @@ Focus recovery (issue #113) follows the data, as Listbox's own does: when
 the focused item leaves the collection or can't take focus anymore, focus
 moves a microtask later to the next item of the old order that can, else the
 previous one, else a container, without scrolling, and only while focus is
-lost (on the body, or still in the item). `createRovingFocus` runs it for
+lost (on the body, or still in the item, read in the item's own tree, since
+in a shadow root the document's `activeElement` is the host; UI SDK reads
+the document's). `createRovingFocus` runs it for
 every composite built on it. Listbox keeps its own code for it, since it
 also moves its virtual focus and pins virtualized rows. Not built: keeping
 focus on an item that renders again as a new element under the same key (UI
@@ -164,10 +210,12 @@ collection like any list. `shouldWrapRows` lets Left and Right go on to the
 next row, as a calendar's days do (React Aria's calendar moves by date).
 An item that isn't rendered yet is remembered and focused once its element
 attaches (UI SDK's pending move): `focus(key)` on an item with no element,
+or one that can't take focus yet (a disabled item, until it is enabled),
 or a `move` to a key the collection lacks, which still reaches `onMove` so
 a calendar turns the month. The attach flushes the store, so a watch hears
 it, and focus moves after the flush, once the binder wrote the `tabindex`;
-only while focus is where it was, on the body or nowhere, and for one
+only while focus is where it was (compared in the composite's own tree, for
+a shadow root), on the body or nowhere, and for one
 second at most (UI SDK waits one task, which a virtualizer's render a frame
 later misses). The item focused last leaving while focus is elsewhere moves
 the tab stop to its neighbour (React Aria's `useListState`), and recovery
@@ -190,7 +238,10 @@ the field's, as the APG toolbar's text inputs keep their arrows.
 `allowsPageKeys()` is React Aria's `getKeyPageBelow` on the DOM: Page keys
 move by the root's visible height in its scroll box, to the first or last
 item when it doesn't scroll, and also when a `move` leaves them alone, so a
-tree on `treeKeyAction` pages through its visible rows (#150). A grid keeps
+tree on `treeKeyAction` pages through its visible rows (#150). Across and
+right to left, items are measured from the root's right edge; React Aria's
+`getItemRect` measures from the left there, so its Page Down goes to the
+last item. A grid keeps
 `gridMove`'s `pageRows`, since a page move by key order would change
 column. `treeKeyAction`'s `shouldToggleOnEnter` is React Aria's Enter on a
 tree with no row action. Not built: virtualizing a grid or a tree on roving focus, which also needs the
@@ -205,7 +256,8 @@ opening is refused, the attribute left for the browser to remove after its
 own `beforematch`, since the HTML spec's ancestor revealing algorithm stops
 before an outer closed panel once the inner one lost it during its event
 (#185), and `--panel-height` and `--panel-width` measured while
-opening and closing (`interpolate-size` isn't Baseline). Not adopted by
+opening and closing (`interpolate-size` isn't Baseline), caught up on start
+after a change made while stopped, as presence does. Not adopted by
 Tabs: its panels are `hidden` by its approved spec, so that waits for the
 owner.
 
@@ -216,10 +268,19 @@ touch or key going up before any frame lands, `hasUnseen`, and
 while not following is React Aria's (`ScrollAnchor.ts`'s
 `captureScrollAnchor`): the row nearest the top whose top edge is in view,
 else the least clipped, where UI SDK takes the first row partly in view,
-which moves when that row grows above the view. Two fixes over UI SDK: a
+which moves when that row grows above the view. Fixes over UI SDK: a
 resize that lands after the reader scrolled but before the scroll's event
-takes the scroll first instead of snapping back to the end, and rows are
-observed by their border box, so padding that grows counts. React Aria
+takes the scroll first instead of snapping back to the end; rows are
+observed by their border box, so padding that grows counts; a wheel or key
+that a scroller inside takes (a code block that can still go up, or one
+with `overscroll-behavior`) doesn't let go; and a scroll up by the reader
+forgets the position set here last, which a scroll to the end that moved
+nothing left behind, so the scrollbar coming back to the end follows
+again. A `smooth` `scrollToBottom()` lands at once while the page's window
+matches `(prefers-reduced-motion: reduce)` (decided 2026-12-07), read at
+the call from the element's window (`dom/motion.ts`); it is the only
+smooth scroll UniAria starts besides scroll lock's iOS scroll into view
+(§8.11), which follows the same rule. React Aria
 anchors through its virtualizer's layout instead and follows the end only
 within `threshold` with no notion of letting go; its chat announces new
 messages only while focus is in the prompt, which is left to the definition.
@@ -239,11 +300,30 @@ ending the drag, and the click after a drag of 3 px or more prevented, only
 in the release's task. Where it differs from React Aria: `offsetX` and
 `offsetY` since the press come with each report, so a size is its start
 value plus the offset with no rounding adding up; `pointercancel`, Escape,
-disabling and stopping end the drag with `isCanceled`, so the definition puts
-back what it moved; a new press of the same kind ends a drag whose release
+the window losing focus (dnd-kit cancels when the page is hidden), disabling
+and stopping end the drag with `isCanceled`, so the definition puts back what
+it moved, and `dragend`'s `cause` says which (decided 2026-12-07), so a
+value control tells them apart: Slider, Area and Splitter put the value
+back on Escape and the window losing focus, and keep what the drag reached
+on `pointercancel` (a touch that scrolls, a system gesture), disabling and
+a stop; a stop also commits what a press that never moved or a held key
+reached (settled in #266); a new press of the same kind ends a drag whose
+release
 the page missed; and the part gets `touch-action: none` inline, yielding to
 the consumer's, where React Aria leaves it to the consumer. Arrows are
 physical, as in both. `shouldStart` and `pointerTypes` came with the lasso.
+The interactions that ask for a value (`createReorder`, `createTransfer`,
+`createTreeReorder`, `createMove`, `createResize`, `createSpans`,
+`createViewport`, `createConnect`, `createArea`, `createCellRange`) ask
+through a callback that gets the change's details (`requestChange` in
+`dom/change.ts`), and take the change as refused only when those are
+cancelled: by the consumer, or by the owner of the bindable they were
+passed on to. Neither what the callback returns nor what `Bindable.set()`
+returns is read, since a controlled value arrives on the owner's next
+render, after the request. Those that start a drag on a press offer it to
+`createDrag` and take it only in `shouldStart`, so a second finger, which
+the drag leaves, never replaces the first one's press.
+
 Reordering (issue #111) is UI SDK's `createReorder` on `createDrag`, with
 the DOM-free math in `collections/reorder.ts` (`moveKeys`, `dropIndex`,
 `gridDropIndex`, UI SDK's `movedTo`, `dropIndex` and `gridDropIndex`). It
@@ -253,7 +333,8 @@ focus leaving put it back; `allowsAltArrows` adds the APG rearrangeable
 listbox's Alt+Arrow moves, off by default since Alt+Left is Back off Apple
 platforms. Where it differs from UI SDK: Escape is only prevented, never
 stopped; the keys come from `grabKeys()`, so a list where Space selects
-grabs with Enter alone, as React Aria's keyboard drag starts; a key from a
+grabs with Enter alone, as React Aria's keyboard drag starts (Enter and
+Space still drop, whichever keys grab); a key from a
 control inside the item, or a press in a text field, is left to it; and
 `itemProps(key, handlers)` takes the item's other handlers, keeps the keys
 it takes from them, and ends their press with `dragstart` when a drag
@@ -262,14 +343,57 @@ starts, since a press doesn't check `defaultPrevented`. With
 `bindDragPreview` follows the pointer in the top layer while the item marks
 where it drops. Where the copy differs from UI SDK's: UniAria elements
 inside it become plain elements, since an upgraded copy would start an
-instance that joins its group or form through an id; and a copy of an
-element in a shadow root goes into that root, so its styles apply. Not
+instance that joins its group or form through an id, while other custom
+elements stay (`isUniHost`), so another library's icon that renders into
+its shadow root shows in the copy; a copy of an element in a shadow
+root goes into that root, so its styles apply; it also keeps the wrapping
+and a list item's marker (the body's `disc` showed one on a copied `<li>`),
+and its fields leave the forms they name with `form`, which they would
+otherwise submit and validate with twice. A grid's rows come from the
+items' boxes (`gridRows`): an item starts a row once it starts below the
+shortest item of the row so far, and a row reaches to its lowest bottom or
+the next row's top, so a short item beside a taller one (images in a grid,
+`align-items: start`) counts by its row, where UI SDK compares the pointer
+with each box and Up and Down counted a row by equal tops; an item that
+spans two rows still starts the second. Focus goes back where it was in
+the item, a handle or a "Move up" button, else the item, after a key, a
+pointer drop or `move()`, as UI SDK's `keepingFocus` does; before, a
+handle-only list (a button handle on an item that takes no focus) lost
+focus to the body on the first move, so the keys stopped. Items that
+change mid-move keep a moved block after the same item (an item added
+before it used to shift it), and a block not moved yet follows the item,
+as `createTransfer` and `createTreeReorder` do, so a drop without a move
+never undoes the owner's change. Not
 built: a key hint on each item (React Aria's
 `aria-describedby`) and React Aria's native drag and drop, which UI Kit's
 ListBox reordering uses; moving between lists is `createTransfer`, below.
 A stop mid-move ends the draft and invalidates its items itself, since
 watchers don't run once the instance has stopped, so a restart (Vue's
-`<KeepAlive>`) shows nothing picked up.
+`<KeepAlive>`) shows nothing picked up. It ends the draft before it
+cancels the drag, so the drag's end finds nothing to put back and
+announces nothing; `createTransfer` and `createTreeReorder` stop the same
+way, and the same happens when the dragged item (or, in a transfer, the
+list it moved to) leaves mid-drag, so its copy, its auto scroll and its
+`--drag-x` go with it rather than staying until the release.
+
+All three read the reading direction from the list: `createTransfer` from
+its list part, `createReorder` and `createTreeReorder` from the moving
+item's parent element, so an item with a `dir` of its own swaps nothing
+(the pointer used to read another item, and the keys the moving one).
+`isReversed()` on `createReorder` and `createTransfer` is for a list laid
+out in reverse (`column-reverse`, `row-reverse`): the drop math counts the
+other way along the axis (`dropIndex` and `gridDropIndex` with
+`isReversed`, which a right-to-left row flips back) and each arrow's step
+flips, so both follow the screen. Home and End keep the first and last
+place, the positions screen readers hear, and a grid's rows still run top
+to bottom. It is an option, not read from computed style, which every
+pointer move would read; a tree has none, since it runs top to bottom.
+During a pointer drag, the arrows, Home, End, Page Up, Page Down, Enter,
+Space and the grab keys are prevented, never stopped, and `itemProps()`
+keeps them from the item's other handlers, so roving focus, which ignores
+a prevented key, and a press or a selection don't act under the pointer;
+before, only Escape, the drag's own, was taken. A key whose target isn't
+an item (focus on a list with `aria-activedescendant`) isn't seen.
 
 Moving between lists (#111) is UI SDK's `createTransfer`: `createReorder`
 across lists, with a draft of every list, one `onTransfer(lists, change,
@@ -305,9 +429,12 @@ parent)` covers here, at the nearest level a parent takes the row. Where
 it differs from UI SDK as well: the pointer drag scrolls near an edge and
 keeps the row under the pointer (`--drag-x`, `--drag-y`) without a
 preview, as `createReorder` does; Home and End go to the first and last
-place the row fits rather than giving up where it doesn't; and keys,
-presses, handles and text fields are handled as in `createReorder`. Not
-built: expanding a collapsed item a row moves into, and virtualized trees.
+place the row fits rather than giving up where it doesn't; the keys skip
+a place inside a collapsed item (one whose rows are all off screen) as
+they skip a refused one, since the row would leave the screen and focus
+with it, while a pointer may still drop there; and keys, presses, handles
+and text fields are handled as in `createReorder`. Not built: expanding a
+collapsed item a row moves into, and virtualized trees.
 
 Moving in two dimensions (issue #123, reduced scope) is UI SDK's
 `createMove` on `createDrag`: a pointer drags an item, or its `group()`,
@@ -320,12 +447,17 @@ real case is Cube Cloud's dashboard board, outside the package: its
 `BoardDragActiveProvider` publishes a flag that flips only as a board drag
 starts and ends, so `Tabs` doesn't render on every move, which a selector
 on `draft() !== null` gives here. Where it differs from UI SDK: the draft stays inside `bounds()` for
-the whole group, so nothing jumps back on the drop; a call from code lands
+the whole group, so nothing jumps back on the drop, and so does a nudge, so
+a group at a bound keeps its gaps; a call from code lands
 where it asks rather than on whole units; the items, or a `handle`, get
 `touch-action: none`; a press in a text field, or one a control inside the
 item prevented, is left to it, as in `createReorder`; and the offset is
 CSS variables the consumer applies, not an inline `translate`, as
-`createReorder`'s `--drag-x` is. Everything #123 lists is built: `createConnect` is the last.
+`createReorder`'s `--drag-x` is. A nudge leaves out the group's keys
+`positions()` lacks, as a drop does; a `step()` of 0 is whole units, as
+in `createResize`; and a drag scrolls for the item the pointer holds,
+not the group's first, which may have no element. Everything #123 lists
+is built: `createConnect` is the last.
 
 Resizing boxes (issue #123) is UI SDK's `createResize` on `createDrag`: a
 press on a handle (`n` to `sw` by compass point) that moves 3 px drags its
@@ -336,7 +468,8 @@ handle move its edges (Shift a large step), an edge handle along its own
 axis only, and on an edge Home and End reach the smallest and largest
 size and the Page keys take a large step (reason `step`); `snap()`,
 `scale()`, Escape and `draw()`, which pulls a new box out of a press on
-empty space, are UI SDK's. Handles are sliders, as in UI SDK's image
+empty space and leaves one a box or a handle took (UI SDK's `accepts()`),
+are UI SDK's. Handles are sliders, as in UI SDK's image
 cropper, so a screen reader in browse mode passes the arrows on: the value
 is the width (the height for `n` and `s`) with the size as its text,
 following the committed box rather than the draft, so a drag is heard
@@ -350,10 +483,15 @@ rounding the whole box, which could leave them; Alt with an arrow moves
 the box, as on `createMove`'s items, rather than plain arrows; handles
 carry no cursor (`resizeCursors` lists them for the consumer's CSS);
 `isDisabled()` stops the user only, so `resizeTo()` and `resizeBy()` still
-work, as `moveTo()` does; and `resizeTo()` lands inside the limits rather
-than as given. React Aria has no box resizing (its `useMove` is
-`createDrag`); Cube UI Kit resizes one edge at a time (`ResizablePanel`,
-`ColumnResizer`, with a focusable `separator`), which Splitter covers.
+work, as `moveTo()` does; `resizeTo()` lands inside the limits rather
+than as given, `aspect()` included (the size that changed more leads, as
+on a corner); and a drag ends the press `itemProps()` was given with its
+`dragstart`, as in `createReorder`. A drop asks for no box `boxes()` lost
+mid-drag, like one another person deleted, and a box drawn on a surface
+that scrolls itself grows with that scroll. React Aria has no box resizing (its
+`useMove` is `createDrag`); Cube UI Kit resizes one edge at a time
+(`ResizablePanel`, `ColumnResizer`, with a focusable `separator`), which
+Splitter covers.
 
 Spans on tracks (issue #123) are UI SDK's `createSpans` on `createDrag`
 and the span math in `collections/spans.ts` (`spanValueOnGrid`,
@@ -377,8 +515,11 @@ none`, so a timeline full of spans still scrolls by touch; Delete reports
 reports `press`; a track a moving span is over carries
 `data-drop-target`, as `createTransfer`'s lists do; spans that change
 mid-drag keep the dragged one where it is, or end the drag if it went;
-and keys, presses and text fields are handled as in `createMove`. React
-Aria and Cube UI Kit have no spans.
+and keys, presses and text fields are handled as in `createMove`. A press
+becomes the one a drag runs from only once `createDrag` takes it
+(`shouldStart`), so a second finger or another pointer never takes over a
+drag, nor makes a span; `createConnect` does the same with its ports.
+React Aria and Cube UI Kit have no spans.
 
 A canvas's pan and zoom (issue #123) is UI SDK's `createViewport`, in
 `dom/canvas.ts` (`dom/viewport.ts` is the mobile viewport): one
@@ -404,8 +545,10 @@ consumer ask for by hand; Shift with a vertical wheel pans across; the
 arrows pan a focused surface; keyboard focus reveals the item it reaches,
 but focus a press moved doesn't, since createDrag focuses an item as it
 grabs it; and a scroll the browser gives the surface (focus and
-`scrollIntoView()` scroll an `overflow: hidden` box) becomes a pan,
-instead of UI SDK's findable pane with a spacer, which adds a node to the
+`scrollIntoView()` scroll an `overflow: hidden` box) becomes a pan once
+it ends (`scrollend`, else 120 ms after its last `scroll` event, since
+`scrollend` isn't Baseline), so a smooth scroll isn't cut short, and only
+goes back with `revealsFocus()` false, instead of UI SDK's findable pane with a spacer, which adds a node to the
 consumer's tree. Not built: find in page reaching an item off screen,
 which needs that pane, and panning near the edge while an item drags.
 React Aria and Cube UI Kit have no canvas.
@@ -428,8 +571,10 @@ UI SDK only Escape and Tab do; ports get `touch-action: none` from the
 interaction rather than the consumer's markup; a port's default name is
 its `aria-label` or text before its key; messages get both ports' names
 rather than a `label` function; and `onDraftChange()` lets the loose line
-be drawn without a render. React Aria and Cube UI Kit have no
-connections.
+be drawn without a render. A port that left the page since the drag or
+the keyboard began is passed over: nothing snaps to it, and a drop from
+or onto one, or Enter onto one, connects nothing. React Aria and Cube UI
+Kit have no connections.
 
 Virtualization (issue #127) is UI SDK's `createVirtualizer` as
 `dom/virtualizer.ts`, on the `Virtualizer` engine `@uniaria/core/virtual`
@@ -442,11 +587,21 @@ binder, measures rows by key with a `ResizeObserver` (ignoring a hidden
 row's 0), and before the scroller has a size renders the first
 `initialItemCount`. `scrollTo(key, { align })` takes `auto`, `start`,
 `center` and `end`; the scroll margin is measured from the `list` part, and
-again when the scroller's children resize, so a sticky header inside the
-scroller is counted and a row scrolled to shows below it, as UI SDK's
-`scrollToIndex` does (the engine's own `scrollMargin` would put it under the
-header); `onEnd()` runs once per row
-count within `endThreshold` rows of the end. Where it differs from UI SDK:
+again when what comes before it inside the scroller resizes (never the list
+itself, whose length it writes: observing that loops the `ResizeObserver`),
+so a sticky header inside the scroller is counted and a row scrolled to
+shows below it, as UI SDK's `scrollToIndex` does (the engine's own
+`scrollMargin` would put it under the header); `onEnd()` runs once per row
+count when the last row in view, without the overscan, is within
+`endThreshold` rows of the end, as UI SDK's does. The engine lets a scroll
+that keeps a row in place land once the binder has written the list's new
+length (`committed()`, TanStack's `_willUpdate`), so a row growing above
+the view at the end of the list doesn't move it; it starts at the
+scroller's offset (TanStack's `initialOffset`), so a restart doesn't scroll
+back to the start; it writes a right-to-left horizontal offset signed, as
+it reads it; it shows the rows shifted while TanStack holds a correction
+during an overscroll bounce or an iOS fling; and rows already rendered when
+measuring turns on are observed from then on. Where it differs from UI SDK:
 rows are keys, not indexes; `overscan` is 10, Listbox's, not 4; the margin
 is measured rather than given in px; and find in page doesn't reach rows
 that aren't rendered (UI SDK's `findable`), nor does a grid or masonry
@@ -471,10 +626,12 @@ through its actions, the arrow toward the content and Escape close it; a
 closed side is `inert`; rows get `touch-action: pan-y`. Where it differs
 from UI SDK: Escape and a cancelled pointer put the row back as it was
 rather than settle it; `onOpenChange` reports each change with its
-details; the two sides are two item parts; and the open offset is measured
-as the row opens, so `connectItem()` reads no layout. createDrag prevents
-the press's default, so a press on a button in the content doesn't focus
-it (a press on the open actions isn't a swipe, and keeps its default).
+details; the two sides are two item parts; the open offset is measured as
+the row opens, so `connectItem()` reads no layout; and a swipe ends the
+press `rowProps()` was given with its `dragstart`, as in `createReorder`.
+createDrag prevents the press's default, so a press on a button in the
+content doesn't focus it (a press on the open actions isn't a swipe, and
+keeps its default).
 React Aria and Cube UI Kit have no swipe actions.
 
 A two-dimensional value (issue #123) is UI SDK's `createArea` on
@@ -491,12 +648,18 @@ focus to the y input, each input saying its axis first and then the other,
 and both reachable on iOS and Android, where a swipe sets one. Where it
 differs from React Aria: Home and End go to x's ends, as UI SDK's and a
 native range's do, not a page step; Shift steps ten steps rather than a
-page; and a swipe's `input` commits at once, as in Slider. Where it differs
+page; and a swipe's `input` commits at once, as in Slider, a controlled
+value once it arrives as asked (`dom/pending-commit.ts`). Where it differs
 from UI SDK as well: `onCommit` reports only a change, once held keys are
 let go (Slider's rule); the position is `--area-x` and `--area-y` in
 percentages, from the inline start and the top, rather than an inline
 `inset-inline-start` and `top`; and the reasons are Slider's (`press`,
-`drag`, `step`, `input`). Cube UI Kit has no color area.
+`drag`, `step`, `input`). Escape and the window losing focus put back the
+value exactly, even one off the step grid, a press that hasn't moved yet
+included (decided 2026-12-07; the press listens for the blur itself, since
+`createDrag` reports no `dragend` before a drag starts), while
+`pointercancel` and stopping the instance end a press or held keys as
+finished, as a stop ends a drag. Cube UI Kit has no color area.
 
 Inline edit (issue #121) is UI SDK's `createInlineEdit` as an interaction:
 Enter or F2 starts with the text selected, a printable key starts over with
@@ -516,7 +679,10 @@ SDK: Tab is left to the browser and focus leaving saves, where UI SDK
 prevents Tab and returns it for a grid to move on; Escape's propagation
 isn't stopped (its default is); a printable key counts astral characters
 as one; a window losing focus saves nothing; starting another key saves the
-one being edited first; and an action with no event gives focus back to the
+one being edited first (empty text ends it, and only a refused save keeps
+it), and an input that stays for the next key is filled again; focus lost
+while `onCommit` runs (Chromium blurs an input removed then) saves nothing
+more; and an action with no event gives focus back to the
 focusable element around the input, not to what had focus. Roving focus
 leaves keys typed in a text field to it, so the input's arrows stay its own
 inside a composite (#150). Not built: UI Kit's optimistic value while an
@@ -546,8 +712,13 @@ mouse or pen drag paints and Shift with a press stretches. Where it differs
 from UI SDK: touch doesn't paint, so a finger scrolls; a key from a control
 inside a cell is left to it; `cellProps(key, handlers)` wraps the cell's
 other handlers and ends their press when a paint starts; the reasons are
-UniAria's (`navigation`, `press`, `drag`, `action`). Not built: ranges over
-rows that aren't rendered.
+UniAria's (`navigation`, `press`, `drag`, `action`); a range that lost a
+corner when cells went is no range, so Shift grows one from the active cell
+and Escape is left alone (UI SDK's cells are row and column numbers, which
+can't go); and a short last row, which UI SDK's grids never have, stops
+Shift with Right and End at its last cell, is taken alone by Shift+Space,
+and puts an edge beside its missing cells. Not built: ranges over rows that
+aren't rendered.
 
 Auto scroll (#111, #123) is UI SDK's `createAutoScroll`, which
 `createReorder`, `createMove`, `createLasso` and `createCellRange` run
@@ -558,7 +729,9 @@ innermost scroller under the pointer first, each axis on its own, then the
 page, vertically only; a scroller that can't go further hands over to the
 next one out; a pointer past the edge it was over, in line with it, keeps
 scrolling it; `inset()` starts an edge past a sticky header. After each
-frame that scrolled, `onScroll` gets how far each scroller went, and
+frame that scrolled, and after any scroll it didn't do of the page or of an
+element under the pointer as the drag began (the wheel, the keyboard, a
+script), `onScroll` gets how far each scroller went, and
 `scrolledAround()` sums the ones around an element: a reorder finds the
 place under a pointer at rest again and keeps its item under it (placed
 again in a microtask, where React and Vue render, so the frame paints it
@@ -568,7 +741,12 @@ and a cell range repaints to the cell under the pointer. React Aria's
 fixed 20 px band, and pointer drags get none, so UI SDK's behavior stands.
 Where it differs from UI SDK: it goes through the pointer's document and
 that document's window rather than the globals, so a drag inside an iframe
-scrolls there.
+scrolls there; and a scroller goes no further than the end it had when
+the drag began scrolling it (either sign, for an axis that runs right to
+left), since an item translated to follow the pointer (`--drag-y` without
+a preview, `--move-y`) adds the distance scrolled to the scroll area and
+would scroll on past the content. Content added during the drag is
+reached by the next one.
 
 Context menus (#150) are React Aria's `useContextMenu`: `createContextMenu`
 for a part and `createItemContextMenu` for a collection's items. The
@@ -576,7 +754,9 @@ for a part and `createItemContextMenu` for a collection's items. The
 key, Android's long press and VoiceOver; its default is prevented, and a
 nested element that prevented it first keeps it. Control+Enter on a Mac
 falls back to a 10 ms wait for a `contextmenu` that some Safari and Chrome
-versions never send, as React Aria does, without preventing the key. iOS
+versions never send, as React Aria does, without preventing the key, and
+unlike React Aria not for a key a handler prevented (a message field that
+sends on Control+Enter). iOS
 sends none at all, so a touch held for 500 ms within 10 px opens it there.
 Then, as in Cube UI Kit's `bindTouchContextMenu`, the menu owns the gesture:
 a bubbling `pointercancel` ends the presses around the element, and the
@@ -600,9 +780,12 @@ from UI SDK, after React Aria's `useViewportSize`: the inset drops to 0 as
 focus leaves the fields, since iOS reports the visual viewport only after
 the keyboard has closed, and stays 0 until the page shows it gone, a field
 takes focus or a second passes; the width leaves out a classic scrollbar
-(CSS WG issue 8099). React Aria ignores every resize while pinch-zoomed;
-UniAria keeps UI SDK's rule, which counts no inset on a zoomed page only
-while no keyboard is measured. The tests drive a stubbed `visualViewport`
+(CSS WG issue 8099). `avoidKeyboard` reads the element's own translate
+where a transition running on it ends, so binding it again while lifted
+isn't thrown off by the cleanup's transition back down. React Aria ignores
+every resize while pinch-zoomed; UniAria keeps UI SDK's rule, which counts
+no inset on a zoomed page only while no keyboard is measured. The tests
+drive a stubbed `visualViewport`
 in Chromium, so iOS panning, Android resizing and safe areas need a device.
 Not built: Android's `interactive-widget=overlays-content`, where the
 keyboard changes no viewport (React Aria skips it too), and the
@@ -704,6 +887,8 @@ These are decided; follow them rather than the catalogue.
   `watchLeavingView(ctx, read, onLeave)`, an `IntersectionObserver` on the
   element `read()` returns: a popover or tooltip closes once its trigger has
   been scrolled out of view (Popover spec, Resolved questions 10).
+  `isInView` walks the flat tree (assigned slot, parent, shadow host), so
+  the scrolling boxes around a shadow host clip what is inside it.
 - **One click outside a popover closes it and acts on what it hit** (owner
   decision, 2026-10-15, after Cube UI Kit). React Aria stops the outside
   `pointerdown` and `click` of the top layer at the document (§7.12), so the
@@ -722,7 +907,10 @@ These are decided; follow them rather than the catalogue.
     Kit's `data-popover-keep`, such as calendar cells). Its spec settles
     where focus lands after such a click.
   - Nested layers resolve Escape through `defaultPrevented` instead of
-    `stopPropagation` (§7.1). The modal, popover and close-on-scroll
+    `stopPropagation` (§7.1). The stack reads Escape on the window, after
+    the bubble phase, so what handles it inside the top layer first (a
+    combo box closing its list or putting its text back) prevents it, and
+    the layer stays open. The modal, popover and close-on-scroll
     compositions (§7.17-24) belong to the Popover component.
 - **A press closes every layer it is outside of** (Popover spec, Resolved
   questions 9), top down, as the native popover and UI Kit's menus do; React
@@ -758,15 +946,31 @@ options)` places a floating part against an anchor while active and
     area it names; the last option that fit stays while it fits; try tactics
     swap margins; the margin box is shifted into the viewport. It checks
     every frame while active. `@floating-ui/dom` did this until 2026-10-16;
-    CSS's area rules don't map onto its placements.
+    CSS's area rules don't map onto its placements. It measures the part
+    from the viewport's top left when it first places it and whenever its
+    size changes, so content that grows while it is open widens it as the
+    browsers' areas allow, instead of wrapping in the room right of where it
+    was (fixed 2026-12-07).
+  - Plain logical keywords and try tactics follow the page's direction,
+    which CSS takes from the body (the principal writing mode), and `self-`
+    keywords the part's own (probed in Chromium 158; Firefox 155 and WebKit
+    26.6 apply `flip-start` as if left to right, and WebKit takes the
+    direction from `<html>` when both set one). A CSS `zoom` on the part or
+    around it is followed in both modes: boxes are measured on screen, and
+    insets and variables written in the part's own pixels
+    (`currentCSSZoom`, else the computed `zoom` up the flat tree: WebKit
+    26.6 has no `currentCSSZoom`). Writing modes other than horizontal
+    aren't handled: `block-start` is always the top.
   - CSS mode (opt-in) leaves placing the part to the consumer's CSS. UniAria
     writes inline `position-anchor` (a name unique in the window, added to
-    the anchor's own `anchor-name` list) and, every frame while active, reads
-    the side back from the computed `position-area`, else from where the
-    part is. Engine differences are the consumer's: Firefox 155 doesn't shift
-    an oversized part into the viewport, and misplaces a part whose direction
-    differs from the page's (probed). A browser without anchor positioning
-    gets a development warning.
+    the anchor's `anchor-name` list after the names the consumer's style
+    sheets give it, which an inline value would otherwise replace; when it
+    stops, the property is left to their CSS again) and, every frame while
+    active, reads the side back from the computed `position-area`, else
+    from where the part is. Engine differences are the consumer's: Firefox
+    155 doesn't shift an oversized part into the viewport, and misplaces a
+    part whose direction differs from the page's (probed). A browser
+    without anchor positioning gets a development warning.
   - Both modes write `--anchor-width`, `--available-width` and
     `--available-height` (the most room in any option, so a `max-height`
     never stops a fallback; in CSS mode, from the applied option and the
@@ -854,7 +1058,8 @@ options)` places a floating part against an anchor while active and
   - Scrolling into view centres the element in the part of each scroll
     parent above the keyboard when it starts above the parent or ends
     below that part. React Aria compares the end with the parent's top
-    plus the element's own height, which reads as a slip.
+    plus the element's own height, which reads as a slip. The scroll is
+    smooth, as React Aria's, but lands at once under reduced motion.
 
 ## Open questions for the owner
 

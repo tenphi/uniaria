@@ -33,7 +33,6 @@ export const toggleRowStyles = {
   // No presets: sizes come from the uni tokens.
   // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
   fontSize: '$uni-font-size',
-  // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
   lineHeight: '$uni-line-height',
   overflowWrap: 'anywhere',
 

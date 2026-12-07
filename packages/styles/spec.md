@@ -46,13 +46,13 @@ Not part of the package:
 ### 1. Prebuilt CSS
 
 ```css
-/* Everything: tokens and all 17 components. */
+/* Everything: tokens and all 20 components. */
 @import '@uniaria/styles/css';
 
 /* The same inside `@layer uniaria`, where an import can't add a layer. */
 @import '@uniaria/styles/css/layered';
 
-/* All 17 components without the palette, for your own color tokens. */
+/* All 20 components without the palette, for your own color tokens. */
 @import '@uniaria/styles/css/components.css';
 
 /* Or the tokens and only the components you use. */
@@ -94,7 +94,7 @@ writeFileSync(
       '$uni-radius': '4px',
       '#uni-accent-outline': { light: '#0a7', dark: '#3c9' },
     },
-    // Default: all 17.
+    // Default: all 20.
     components: ['checkbox', 'select'],
     // Merged into the source with Tasty's merge rules, by component or by
     // the marker of a part outside its root.
@@ -378,7 +378,7 @@ can only be the default theme's.
 
 | Theme      | Colors                                                         | Used by                                                    |
 | ---------- | -------------------------------------------------------------- | ---------------------------------------------------------- |
-| `default`  | Neutral, the base of every component: surfaces, text, borders. | All 17.                                                    |
+| `default`  | Neutral, the base of every component: surfaces, text, borders. | All 20.                                                    |
 | `accent`   | Selection, primary actions and the focus ring.                 | Checkbox, Switch, Radio, ToggleButton, options, Button.    |
 | `danger`   | Invalid fields, error messages, destructive actions.           | Every field's invalid state and error.                     |
 | `warning`  | Cautions.                                                      | No component yet: future ones (Alert, Toast) and your own. |
@@ -580,13 +580,15 @@ Every component, each in its own file and stylesheet:
 | TextField     | root, wrapper, label, input, description, error                                                                                              | The wrapper is the box: border, a ring on any focus within it, the `invalid` border, 7 pixels inside its border and 4 between what it holds, so your prefix or suffix sits beside the input. The input is bare inside it; without a wrapper there is no box (Field draws one around a native input).                                                                                                                                                                                                                                                                                        |
 | NumberField   | root, wrapper, label, input, increment, decrement, description, error                                                                        | TextField's box, with the number at the input's end. The steppers are quiet 24-pixel buttons beside the input in markup order, where UI Kit's stacked half-height ones would fall below the 24-pixel target; at the box's edge, as far from it as from the top and bottom.                                                                                                                                                                                                                                                                                                                  |
 | Listbox       | root, label, scroller, list, option, optionLabel, optionDescription, optionExtras, group, groupLabel, empty, description, error              | The list is a box like a field's, the scroller instead while virtualized, with a ring only while the list itself has focus. Empty, it holds the empty part in an option's place: both take the same cell of the column. Options, shared with Select, Autocomplete and Combobox: 32-pixel rows of soft text, `#uni-surface-hover` hovered or focused, pressed darker, the accent theme and a check at the end once selected (UI Kit's neutral selected fill is alpha, Web platform baseline), a ring inside on `focus-visible`, no hover or press while read-only, no `display`, no margins. |
-| Select        | root, label, triggerFrame, trigger, value, triggerExtras, popover, arrow, scroller, list, the option parts, empty, close, description, error | The trigger is a field box with a chevron, lighter hovered, its ring on `focus-visible`; `placeholder` dims the value. The popup: UI Kit's surface, `min-inline-size: var(--anchor-width)`, capped by `--available-width` and `--available-height` and at UI Kit's half viewport, a gap's margin, its list scrolling inside, `display` only while open or exiting. `close` stays visually hidden until it has focus. The popup opens with the overlay motion (Overlay motion).                                                                                                              |
-| Autocomplete  | root, label, input, scroller, list, the option parts, empty, description, error                                                              | The input is the input box, as Field draws a native input, and keeps its ring while the keys move the highlight. The list under it is Listbox's box, the scroller instead while virtualized (read from their own `data-virtualized`, which the root doesn't carry), with no ring, since it is never a tab stop. Nothing matching, the empty part takes the list's cell, as in Listbox. Popup mode's button and popup get nothing: Combobox styles its own.                                                                                                                                  |
-| Combobox      | root, label, anchor, input, button, popover, arrow, scroller, list, the option parts, empty, description, error                              | The anchor is TextField's box around the input and the button, which is NumberField's quiet button drawing a chevron; the popup as Select's.                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Select        | root, label, triggerFrame, trigger, value, triggerExtras, popover, arrow, scroller, list, the option parts, empty, close, description, error | The trigger is a field box with a chevron, lighter hovered, its ring on `focus-visible`; `placeholder` dims the value. The popup: UI Kit's surface, `min-inline-size: var(--anchor-width)`, capped by `--available-width` and `--available-height` and at UI Kit's half viewport, a gap's margin, its list scrolling inside, `display` only while open or exiting. `close` stays visually hidden until it has focus. The popup opens with the overlay motion (Overlay motion), and the chevron flips up while open (settled in #266).                                                       |
+| Autocomplete  | root, label, input, scroller, list, the option parts, empty, description, error                                                              | The input is the input box, as Field draws a native input, and keeps its ring while the keys move the highlight. The list under it is Listbox's box, the scroller instead while virtualized (read from their own `data-virtualized`, which the root doesn't carry), with no ring, since it is never a tab stop. Nothing matching, the empty part takes the list's cell, as in Listbox. Popup mode's button and popup get nothing: Combobox styles its own. Marks in an `optionText` are bold while it is `data-matched`, plain otherwise, in the option's colors (settled in #266).         |
+| Combobox      | root, label, anchor, input, button, popover, arrow, scroller, list, the option parts, empty, description, error                              | The anchor is TextField's box around the input and the button, which is NumberField's quiet button drawing a chevron; the popup as Select's, its `optionText` marks as Autocomplete's; while open, the button is pressed and the chevron flips up (settled in #266).                                                                                                                                                                                                                                                                                                                        |
 | Dialog        | trigger and its label, description, frame and extras, root, `::backdrop`, title, description, close                                          | UI Kit's modal: a surface panel 22.5rem wide, from 18rem, within the viewport less 32 pixels a side, `fit-content` high and scrolling inside, its parts a column 12 pixels apart and in from its edge, an 18/24 title, a transparent border for forced colors; `display` only while open or exiting. The trigger and close take Button's look, close on its own state. It fades in and drops 24 pixels into place from `entering`, back on `exiting`, with the backdrop fading, in `$uni-dialog-transition`.                                                                                |
-| Popover       | trigger and its label, description, frame and extras, root, arrow, title, description, close                                                 | The popup surface, its parts a column 8 pixels apart and 12 in from its edge, a 1x margin all round (the gap, and room from the viewport, Overlays guide), capped by `--available-width` and `--available-height`; it scrolls unless it has an arrow (`@uni-arrowed`). The arrow part turns in quarter turns by its `placement`, keeping the box UniAria measures, and `::before` draws the turned square. It fades in and grows from .9 along the placement axis, from its trigger's side, in `$uni-overlay-transition`.                                                                   |
+| Popover       | trigger and its label, description, frame and extras, root, arrow, title, description, close                                                 | The popup surface, its parts a column 8 pixels apart and 12 in from its edge, a 1x margin all round (the gap, and room from the viewport, Overlays guide), capped by `--available-width` and `--available-height`; it scrolls unless it has an arrow (`@uni-arrowed`). The arrow part turns in quarter turns by its `placement`, keeping the box UniAria measures, and `::before` draws the turned square. It fades in and grows from .9 along the placement axis, from its trigger's side, in `$uni-overlay-transition`. Its trigger is pressed while it is open (settled in #266).        |
 | Tooltip       | root, arrow, text                                                                                                                            | The default fill, UI Kit's 12/18 text, at most `min(20rem, var(--available-width))`, a 1x margin all round, a transparent border for forced colors; the arrow in the fill. The overlay motion, at .8 instead of .9. `data-instant` (warm-up) skips it.                                                                                                                                                                                                                                                                                                                                      |
-| Splitter      | root, panel, handle                                                                                                                          | UI Kit's layout panel handle: a hairline in `#uni-border`, drawn as the handle's border on a box of no size so forced colors keep it, `#uni-accent-border` hovered or dragged (`Highlight` under forced colors), the focus ring around it on `focus-visible`. A `::before` widens the pointer area to 8 pixels across the line, 24 under a coarse pointer (`@uni-coarse-pointer`). The resize cursor on the handle, and on the root while `dragging`. Panels scroll their content and ease `flex-grow` unless `dragging`; UniAria writes the layout inline.                                 |
+| Tabs          | root, label, list, tab, panel                                                                                                                | UI Kit's default tabs: a row of tabs 8 pixels apart over a border that sets the list off from the panels. A tab is a control-height row of soft text at weight 500, lighter hovered and darker pressed; the tab shown takes the accent's text and a 2-pixel line in it along the border, the tab's `::after` (the system's text color in forced colors). The ring is inside the tab, since the list scrolls along its axis. Vertical, the list is a column at the start, its border and the line at its inline end. Panels set no `display`: UniAria hides them with `hidden`.              |
+| Slider        | root, label, output, track, fill, thumb, endThumb, description, error                                                                        | UI Kit's: the label and the value text in a row over the track, the description and error under it. The track is a 24-pixel row, the pointer's target, with a 4-pixel rail in `#uni-border` and the fill in the accent between `--slider-start` and `--slider-end`; vertical, a 160-pixel column that runs from the bottom. A thumb is a 16-pixel accent circle on `--slider-position`, darker hovered and dragged, the danger fill while invalid, the disabled one disabled (`Highlight` and `GrayText` under forced colors), with the focus ring 2 pixels off itself (settled in #266).   |
+| Splitter      | root, panel, handle                                                                                                                          | UI Kit's layout panel handle: a hairline in `#uni-border`, a sizeless box's border so forced colors keep it, `#uni-accent-border` hovered or dragged (`Highlight` under forced colors), `#uni-disabled-border` disabled (`GrayText`; settled in #266), the focus ring around it on `focus-visible`. A `::before` widens it to 8 pixels across the line, 24 under a coarse pointer. The resize cursor on the handle, the default one disabled, and on the root while `dragging`. Panels scroll their content and ease `flex-grow` unless `dragging`; UniAria writes the layout inline.       |
 
 - Every interactive part keeps a target of at least 24 by 24 CSS pixels
   (WCAG 2.5.8): a checkbox's target is its overlaid input, which covers
@@ -658,7 +660,17 @@ What the styles cover beyond each component's resting look:
   `:active` or `:focus-visible`: `data-hovered` ignores touch, so no hover
   sticks on a phone, and `data-focus-visible` is the same in every browser.
 - **Read-only** (`readonly`) looks enabled, with no hover or press
-  feedback, and stays distinct from disabled.
+  feedback, and stays distinct from disabled. As UI Kit's (settled in
+  #266): a read-only text box (TextField, NumberField, Autocomplete,
+  Combobox) takes `#uni-surface-hover`, its read-only fill, unless its
+  placeholder shows, since the soft text keeps 4.5:1 on the surface only;
+  its border stays at its floor, where UI Kit halves it. Combobox's
+  button, which still opens the list, steps on to `#uni-surface-pressed`
+  hovered. Checkbox, Switch and Radio, alone or in a group, take no hover.
+- **Left to the consumer** (settled in #266): loading (Autocomplete's and
+  Combobox's `data-loading`), validating (`data-validating`) and a
+  collapsed panel (Splitter's `data-collapsed`) get no look of their own;
+  a spinner or a pending field is the consumer's to draw.
 - **Disabled but focusable** (`isFocusableWhenDisabled`) takes the disabled
   theme and still shows the focus ring; nothing hides the ring.
 - **Invalid and focused:** the ring turns `#uni-danger-outline`, so the
@@ -743,7 +755,8 @@ packages/styles/
     screenshots.sh     remakes the references in Docker (`pnpm screenshots`)
 ```
 
-Exports: `.` (all style objects), `./<name>` (17), `./tasty`, `./palette`,
+Exports: `.` (all style objects, the outside parts' too (settled in #266)),
+`./<name>` (20), `./tasty`, `./palette`,
 `./build`,
 `./tasty.config`, `./css` (`dist/css/index.css`), `./css/layered`
 (`dist/css/layered.css`) and `./css/*.css`.

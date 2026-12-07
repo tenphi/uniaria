@@ -386,6 +386,9 @@ the detached control has none.
 
 A disabled or read-only field isn't checked and holds no errors from
 checks, as HTML bars them from constraint validation (Resolved questions 9).
+So is one whose control the browser bars: a native control's own `disabled`
+or `readonly` (on a type `readonly` applies to), or a disabled `<fieldset>`
+around it.
 
 ### Messages
 
@@ -548,10 +551,16 @@ because React Aria's reset listeners ignore `preventDefault`
 
 The default of a name is `defaultValues[name]` when the form has the key,
 even `null` or `undefined`; else the first explicit default a field
-registered with (its `default<Name>`, not its schema's default). Two fields
-with different explicit defaults keep the first, with a development warning
-(UI Kit, `store.ts:562`). `defaultValues` is read in `setup()`, so the order
-in which fields and the form mount doesn't matter.
+registered with (its `default<Name>`, not its schema's default); else the
+default the markup gives, as a native form resets to it: the radios and
+checkboxes checked in a group when they link, or the own default of Field
+alone's native control (its `defaultValue`, `defaultChecked`, or a select's
+option HTML selects). A group's radios and checkboxes often link after the
+group binds, so the form takes that default whenever it arrives
+(`adoptDefault()`), and an explicit default replaces it. Two fields with
+different explicit defaults keep the first, with a development warning (UI
+Kit, `store.ts:562`). `defaultValues` is read in `setup()`, so the order in
+which fields and the form mount doesn't matter.
 
 A name nobody changed follows its default, as an uncontrolled bindable
 follows `default<Name>` (root AGENTS.md, Controlled and uncontrolled
@@ -562,7 +571,12 @@ with the current default.
 A value the field's control already holds when it binds, different from the
 control's own default (text typed before the element upgraded, a value the
 browser restored going back in history), counts as the user's change: the
-form takes it, and the name is dirty.
+form takes it, and the name is dirty. So does a value the user gave the
+field before it found its form, different from the field's default; the
+default the field itself wrote into its control doesn't count. Only the
+field's first bind takes what the control holds: after that the value lives
+in the form, which a field that moves, restarts or changes its name doesn't
+overwrite.
 
 ## Keyboard
 
@@ -629,7 +643,8 @@ error). With a form, the rules become:
 - **A submit.** Errors it shows aren't announced one by one: focus moves to
   the first invalid field, which reads its error with its description. An
   error shown by the blur the press on the submit button caused counts as
-  the submit's. When focus doesn't move, because the first invalid field
+  the submit's, for a submit button outside the `<form>` that names it
+  (`form="signup"`) too. When focus doesn't move, because the first invalid field
   already has it (Enter in the field just left wrong) or no invalid field
   can take focus, Form announces the first error with its field's label,
   assertively: the user would hear nothing otherwise (Resolved questions 8).

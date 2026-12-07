@@ -274,6 +274,39 @@ function controlsOf(element: HTMLFormElement): Element[] {
 }
 
 /** Whether `element` submits `form`, as `requestSubmit()` takes it. */
+/** Input types `readonly` applies to (HTML). */
+const READ_ONLY_TYPES = new Set([
+  'text',
+  'search',
+  'url',
+  'tel',
+  'email',
+  'password',
+  'date',
+  'month',
+  'week',
+  'time',
+  'datetime-local',
+  'number',
+]);
+
+/**
+ * Whether the browser bars a control from validation as disabled (its own
+ * `disabled`, or a disabled `<fieldset>` around it) or read-only. Not
+ * `willValidate`, which a field's `<button>` (Select's trigger) is barred by.
+ */
+function isBarred(control: unknown): boolean {
+  if (!control || typeof control !== 'object') return false;
+  const element = control as HTMLInputElement;
+  if (typeof element.matches !== 'function') return false;
+  if (element.matches(':disabled')) return true;
+  if (!element.readOnly) return false;
+  return (
+    element.localName === 'textarea' ||
+    (element.localName === 'input' && READ_ONLY_TYPES.has(element.type))
+  );
+}
+
 function isSubmitterOf(element: HTMLElement, form: HTMLFormElement): boolean {
   const control = element as HTMLButtonElement | HTMLInputElement;
   if (control.form !== form) return false;
@@ -410,14 +443,19 @@ export const form = defineBehavior({
         options.trigger ?? props.validationTrigger() ?? options.defaultTrigger
       );
     };
-    /** Whether a field is checked: enabled and not read-only, nor its form. */
+    /**
+     * Whether a field is checked: enabled and not read-only, nor its form,
+     * nor its control as the browser sees it (a native control's own
+     * `disabled` or `readonly`, a disabled `<fieldset>` around it).
+     */
     const isCheckable = (registration: Registration) => {
       const options = registration.field.options();
       return (
         !options.isDisabled &&
         !options.isReadOnly &&
         !props.isDisabled() &&
-        !props.isReadOnly()
+        !props.isReadOnly() &&
+        !isBarred(registration.field.control())
       );
     };
 
@@ -702,6 +740,27 @@ export const form = defineBehavior({
       readonly report?: ValuesChange['source'] | undefined;
     }
 
+    /** Checks what a change to the record's value asks, or forgets the last check. */
+    const settleChange = (record: FieldRecord, options: WriteOptions) => {
+      const registration = ownerOf(record);
+      if (options.validation === 'never') abortCheck(record);
+      else if (
+        options.validation === 'always' ||
+        (registration &&
+          (triggerOf(registration) === 'change' || record.errors.length > 0))
+      ) {
+        void check(record, options.cause);
+      } else {
+        // A change that doesn't check clears what the last check found.
+        abortCheck(record);
+        if (record.status !== 'unvalidated') {
+          record.errors = NO_ERRORS;
+          record.status = 'unvalidated';
+          record.cause = options.cause;
+        }
+      }
+    };
+
     /** Writes a value and checks what the change asks (spec, When checks run). */
     const write = (path: Path, value: unknown, options: WriteOptions) => {
       ctx.batch(() => {
@@ -711,33 +770,27 @@ export const form = defineBehavior({
         const key = keyOf(path);
         values.set(next);
         changed.add(key);
-        // A related name's check read the old value.
         for (const other of records.values()) {
-          if (other.key !== key && isRelated(other.path, path)) {
+          if (other.key === key || !isRelated(other.path, path)) continue;
+          // A name inside the one written (or around it) changed too, as
+          // `setValues({ address })` changes `address.city`; one whose value
+          // didn't change only drops a check that read the old values.
+          if (
+            Object.is(
+              readPath(previous, other.path),
+              readPath(next, other.path),
+            )
+          ) {
             abortCheck(other);
+          } else {
+            settleChange(other, options);
+            bump();
           }
         }
         const record = records.get(key);
         if (record) {
           if (options.shouldTouch) record.isTouched = true;
-          const registration = ownerOf(record);
-          if (options.validation === 'never') abortCheck(record);
-          else if (
-            options.validation === 'always' ||
-            (registration &&
-              (triggerOf(registration) === 'change' ||
-                record.errors.length > 0))
-          ) {
-            void check(record, options.cause);
-          } else {
-            // A change that doesn't check clears what the last check found.
-            abortCheck(record);
-            if (record.status !== 'unvalidated') {
-              record.errors = NO_ERRORS;
-              record.status = 'unvalidated';
-              record.cause = options.cause;
-            }
-          }
+          settleChange(record, options);
           bump();
         }
         if (options.validation !== 'never') checkDependents(path);
@@ -810,8 +863,14 @@ export const form = defineBehavior({
     };
 
     // A `defaultValues` set after setup: names no one changed follow it.
+    // Compared with the prop last followed, not with `source`, which
+    // `setDefaultValues()` and `reset({ values })` replace: a restart (a
+    // moved element, Vue's `<KeepAlive>`) keeps the defaults they set.
+    let followed = source;
     const followDefaults = () => {
       const next = props.defaultValues() ?? EMPTY;
+      if (next === followed) return;
+      followed = next;
       if (next !== source) replaceDefaults(next, 'untouched', false);
     };
     ctx.effect(followDefaults);
@@ -837,8 +896,10 @@ export const form = defineBehavior({
         }
         record.registrations.push(registration);
         if (options.hasDefault) {
-          if (!fieldDefaults.has(key)) {
+          // An explicit default replaces one read from markup.
+          if (!fieldDefaults.has(key) || markupDefaults.has(key)) {
             if (!hasPath(source, path)) {
+              markupDefaults.delete(key);
               fieldDefaults.set(key, options.defaultValue);
               defaults.set(
                 writePath(defaults.get(), path, options.defaultValue),
@@ -888,6 +949,24 @@ export const form = defineBehavior({
           bump();
         });
       };
+    };
+
+    // A default a registered field read from its controls' markup later
+    // (a group's checked radios, which link after it registers): the
+    // name's default where the consumer's and every explicit field
+    // default have none, as an explicit one is (spec, Defaults).
+    const markupDefaults = new Set<string>();
+    const adoptDefault = (path: Path, value: unknown) => {
+      const key = keyOf(path);
+      if (hasPath(source, path)) return;
+      if (fieldDefaults.has(key) && !markupDefaults.has(key)) return;
+      ctx.batch(() => {
+        markupDefaults.add(key);
+        fieldDefaults.set(key, value);
+        defaults.set(writePath(defaults.get(), path, value));
+        if (!changed.has(key)) values.set(writePath(values.get(), path, value));
+        bump();
+      });
     };
 
     // A press on a submit button (spec, Live announcements): the blur it
@@ -954,6 +1033,15 @@ export const form = defineBehavior({
       };
     };
     ctx.effect(() => endPress);
+    // Heard on the root node, not the form, so a submit button outside the
+    // `<form>` that names it (`form="signup"`) counts too.
+    partEffect(ctx, 'root', (element) => {
+      const root = element.getRootNode();
+      const listener = (event: Event) =>
+        ctx.batch(() => onPointerDown(event as PointerEvent));
+      root.addEventListener('pointerdown', listener, true);
+      return () => root.removeEventListener('pointerdown', listener, true);
+    });
 
     // Validating several names (spec, On submit and `validate()`).
     const activeRecords = (keys?: readonly string[]) =>
@@ -1473,6 +1561,7 @@ export const form = defineBehavior({
           report: 'user',
         }),
       register,
+      adoptDefault,
       blurred,
       view,
       isSubmitPressed: () => isSubmitPressed,
@@ -1485,7 +1574,6 @@ export const form = defineBehavior({
       handlers: {
         submit: onSubmit,
         reset: onReset,
-        pointerdown: onPointerDown,
       },
       submit,
       cancelSubmit,

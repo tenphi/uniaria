@@ -328,6 +328,13 @@ function ring(element: Element): {
   };
 }
 
+/**
+ * Which way a chevron points: 1 down, -1 up, the sign of its transform's
+ * vertical scale, turned 45 degrees.
+ */
+const flip = (chevron: CSSStyleDeclaration): number =>
+  Math.sign(new DOMMatrix(chevron.transform).d);
+
 /** Opens a select from its trigger and lets the popup settle. */
 async function open(root: Element): Promise<HTMLElement> {
   await pointer.click(part(root, 'Trigger'));
@@ -535,6 +542,16 @@ describe.each([
       expect(ring(part(root, 'Trigger')).width).toBe(2);
       expect(ring(part(root, 'Trigger')).contrast).toBeGreaterThanOrEqual(3);
     });
+
+    test('the chevron points up while the popup is open', async () => {
+      await emulateMedia({ reducedMotion: 'reduce' });
+      const root = await adapter.select();
+      const chevron = () => style(part(root, 'Trigger'), '::after');
+      expect(flip(chevron())).toBe(1);
+      await open(root);
+      expect(flip(chevron())).toBe(-1);
+      await emulateMedia({ reducedMotion: null });
+    });
   });
 
   describe('Autocomplete', () => {
@@ -647,6 +664,21 @@ describe.each([
       expect(ring(highlighted!).width).toBe(2);
       expect(ring(part(root, 'Wrapper')).width).toBe(2);
     });
+
+    test('while the list is open, the button looks pressed, its chevron up', async () => {
+      await emulateMedia({ reducedMotion: 'reduce' });
+      const root = await adapter.combobox();
+      const button = part(root, 'Button');
+      expect(flip(style(button, '::before'))).toBe(1);
+      await pointer.click(part(root, 'Input'));
+      await type('b');
+      expect(style(part(root, 'Popover')).display).toBe('flex');
+      expect(rgba(style(button).backgroundColor)).toEqual(
+        rgba(token('surface-pressed')),
+      );
+      expect(flip(style(button, '::before'))).toBe(-1);
+      await emulateMedia({ reducedMotion: null });
+    });
   });
 
   describe('media', () => {
@@ -737,4 +769,42 @@ describe('a virtualized listbox', () => {
     expect(text.top - scroller.top).toBeCloseTo(5, 0);
     expect(scroller.bottom - text.bottom).toBeCloseTo(5, 0);
   });
+});
+
+describe('matched text', () => {
+  afterEach(async () => {
+    await releaseInput();
+    unmount();
+  });
+
+  /** Each option's text an `optionText` part, its `l`s marked. */
+  const MARKED = optionsHtml(FRUITS).replaceAll(
+    /(<div data-element="Option" data-key="(\w+)">)(\w+)</g,
+    (_, open: string, key: string, label: string) =>
+      `${open}<span data-element="OptionText" data-key="${key}">${label.replaceAll(
+        /(l)/gi,
+        '<mark>$1</mark>',
+      )}</span><`,
+  );
+
+  test.each([
+    ['autocomplete', AUTOCOMPLETE],
+    ['combobox', COMBOBOX],
+  ])(
+    '%s bolds the marks in a text that matched, in the option’s colors',
+    async (name, html) => {
+      await mountHtml(html.replace(optionsHtml(FRUITS), MARKED));
+      const root = rootOf(name);
+      const mark = () => option(root, 'apple').querySelector('mark')!;
+      // No filter yet, so nothing matched: plain text.
+      expect(style(mark()).fontWeight).toBe('400');
+      expect(rgba(style(mark()).backgroundColor)[3]).toBe(0);
+      await pointer.click(part(root, 'Input'));
+      await type('l');
+      expect(mark().parentElement!.hasAttribute('data-matched')).toBe(true);
+      expect(style(mark()).fontWeight).toBe('600');
+      expect(rgba(style(mark()).backgroundColor)[3]).toBe(0);
+      expect(style(mark()).color).toBe(style(option(root, 'apple')).color);
+    },
+  );
 });

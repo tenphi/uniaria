@@ -25,6 +25,8 @@
  *   isn't Baseline). Opening measures the content after the panel shows;
  *   closing starts from the size it has now, so an interrupted opening
  *   closes from where it is. The `auto` waits for the panel's animations.
+ *   A change made while the instance was stopped (a custom element opened
+ *   before it connects) is caught up on start, as presence does.
  * - **`aria-hidden`** from the moment it closes, through its exit, as React
  *   Aria's `useDisclosure` does, so content that is still collapsing isn't
  *   read.
@@ -139,6 +141,15 @@ export function createPanel(
       void panel.offsetHeight;
       size.set(ZERO);
     });
+  });
+  // On start, catch up with a change made while stopped, which the watch
+  // doesn't hear (a custom element's state set before it connects); on
+  // stop, drop a measurement or wait under way.
+  ctx.effect(() => {
+    size.set(options.isOpen() ? AUTO : ZERO);
+    return () => {
+      generation++;
+    };
   });
 
   partEffect(ctx, options.part, (panel) => {

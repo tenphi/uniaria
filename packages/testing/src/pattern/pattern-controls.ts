@@ -29,6 +29,7 @@ import {
   isGone,
   isReadOnly,
   isRtl,
+  isUndisplayed,
   roleOf,
   withRole,
 } from './aria';
@@ -102,10 +103,18 @@ async function checkToggles(
  * Disclosure: named buttons with `aria-expanded`, which Enter and Space toggle.
  */
 export async function disclosure(context: PatternContext): Promise<void> {
+  // A button styles hide, like a menu toggle only small screens show, is
+  // out of reach.
+  const known = new Map<Element, boolean>();
   const buttons = [
     context.root,
     ...context.root.querySelectorAll('[aria-expanded]'),
-  ].filter((el) => el.hasAttribute('aria-expanded') && !isGone(el));
+  ].filter(
+    (el) =>
+      el.hasAttribute('aria-expanded') &&
+      !isGone(el) &&
+      !isUndisplayed(el, known),
+  );
   if (!buttons.length) {
     context.problem(
       context.root,
@@ -337,6 +346,26 @@ export async function slider(context: PatternContext): Promise<void> {
   }
 }
 
+/**
+ * The lowest or highest value a native range input takes, the one Home or
+ * End gives it: its min or max, brought onto its step, as the browser
+ * brings any value it is given.
+ */
+function endOf(input: HTMLInputElement, isHighest = false): number {
+  const probe = input.cloneNode() as HTMLInputElement;
+  probe.value = String(isHighest ? Number.MAX_VALUE : -Number.MAX_VALUE);
+  return Number(probe.value);
+}
+
+/**
+ * Whether the page runs in WebKit, as Safari and every browser on iOS do:
+ * its user agent names AppleWebKit without Chrome, which Chromium's names
+ * (Chrome on iOS calls itself CriOS).
+ */
+const isWebKit = (): boolean =>
+  /AppleWebKit/.test(navigator.userAgent) &&
+  !/Chrome\//.test(navigator.userAgent);
+
 async function checkSliderKeys(
   context: PatternContext,
   thumb: Element,
@@ -345,15 +374,23 @@ async function checkSliderKeys(
   const value = () =>
     Number(thumb.getAttribute('aria-valuenow') ?? input?.value);
   const min = () =>
-    Number(thumb.getAttribute('aria-valuemin') ?? (input?.min || 0));
+    Number(thumb.getAttribute('aria-valuemin') ?? (input ? endOf(input) : 0));
   const max = () =>
-    Number(thumb.getAttribute('aria-valuemax') ?? (input?.max || 100));
+    Number(
+      thumb.getAttribute('aria-valuemax') ?? (input ? endOf(input, true) : 100),
+    );
   const isVertical = orientationOf(context, thumb) === 'vertical';
-  const [increase, decrease] = isVertical
-    ? ['ArrowUp', 'ArrowDown']
-    : isRtl(thumb)
-      ? ['ArrowLeft', 'ArrowRight']
-      : ['ArrowRight', 'ArrowLeft'];
+  // WebKit's native range input doesn't swap its arrows right to left:
+  // Right raises the value and Left lowers it, though its thumb moves the
+  // other way (WebKit 26.6). Its Right and Left aren't checked there.
+  const isAcrossUnchecked =
+    !isVertical && !!input && isRtl(thumb) && isWebKit();
+  const [increase, decrease] =
+    isVertical || isAcrossUnchecked
+      ? ['ArrowUp', 'ArrowDown']
+      : isRtl(thumb)
+        ? ['ArrowLeft', 'ArrowRight']
+        : ['ArrowRight', 'ArrowLeft'];
   const expectChange = async (key: string, shouldRaise: boolean) => {
     const before = value();
     await context.press(key);
@@ -378,9 +415,10 @@ async function checkSliderKeys(
     return;
   }
   // Up raises in either orientation. At the maximum, each pair lowers first.
-  const pairs = isVertical
-    ? [[increase, decrease] as const]
-    : [['ArrowUp', 'ArrowDown'] as const, [increase, decrease] as const];
+  const pairs =
+    isVertical || isAcrossUnchecked
+      ? [[increase, decrease] as const]
+      : [['ArrowUp', 'ArrowDown'] as const, [increase, decrease] as const];
   for (const [up, down] of pairs) {
     const isAtMax = value() >= max();
     await expectChange(isAtMax ? down : up, !isAtMax);

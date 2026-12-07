@@ -26,9 +26,10 @@
 
 import { changeOf, partEffect, partElement } from '../../dom';
 import type { DomPartProps } from '../../dom';
+import { onFormReset } from '../../dom/form-reset';
 import type { ChangeDetails, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
-import { formFieldProps, readFormProps } from '../field/binding';
+import { formFieldProps, heldReader, readFormProps } from '../field/binding';
 import {
   labelControl,
   labellingProps,
@@ -192,6 +193,9 @@ export const numberField = defineBehavior({
       link: (select) => ctx.link(formLink, select),
       props: () => readFormProps(props),
       toField: (value) => (typeof value === 'number' ? value : null),
+      // A default adopted from the markup is its text, read for the locale.
+      toForm: (value) =>
+        typeof value === 'string' ? input.api.numberOf(value) : value,
       kind: 'text',
       defaultTrigger: 'blur',
       isFocusWithin: () => input.state().isFocused,
@@ -210,6 +214,20 @@ export const numberField = defineBehavior({
         return hidden ? [hidden] : [];
       },
       isControlSubmitted: false,
+      // Digits typed before the element upgraded, restored by the browser,
+      // or typed before the field found its form.
+      readControl: heldReader(
+        ctx,
+        'input',
+        (element) => {
+          const text = element as HTMLInputElement;
+          return {
+            value: input.api.numberOf(text.value),
+            ownDefault: input.api.numberOf(text.defaultValue),
+          };
+        },
+        () => input.api.numberOf(props.value.getDefault()),
+      ),
     });
 
     // Form reset goes back to the default, as TextField's does: defaultValue
@@ -223,7 +241,6 @@ export const numberField = defineBehavior({
       const form = (element as HTMLInputElement).form;
       if (!form) return;
       const onReset = (event: Event) => {
-        if (event.defaultPrevented) return;
         props.value.reset({
           change: changeOf('reset', event),
           fallback: initial,
@@ -231,8 +248,7 @@ export const numberField = defineBehavior({
           beforeReport: writeHidden,
         });
       };
-      form.addEventListener('reset', onReset);
-      return () => form.removeEventListener('reset', onReset);
+      return onFormReset(form, onReset);
     });
 
     return {

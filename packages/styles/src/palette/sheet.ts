@@ -63,13 +63,17 @@ export function tokenSheet(options: TokenSheetOptions): TokenSheet {
         ...SCHEME_STEPS[scheme],
       }))
     : undefined;
+  // Known before any token goes in, so where one goes doesn't hang on the
+  // order of the tokens: a block written later would override `:root`.
+  const hasSchemes =
+    schemes !== undefined ||
+    Object.values(tokens).some((value) => typeof value !== 'string');
   for (const [token, value] of Object.entries(tokens)) {
     // Throws on a name that is no token.
     tokenProperty(token);
     // The quiet steps are per scheme, so one value goes into every block.
     const isBase =
-      (token.startsWith('$') && !(token in SCHEME_STEPS.light)) ||
-      schemes === undefined;
+      (token.startsWith('$') && !(token in SCHEME_STEPS.light)) || !hasSchemes;
     if (typeof value === 'string' && isBase) {
       base[token] = value;
       continue;

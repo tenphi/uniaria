@@ -453,8 +453,10 @@ handler with its event.
   sets each only when it differs from the element; `undefined` leaves it
   alone. React renders `value` and `checked` once, from the first render, as
   `defaultValue` and `defaultChecked`, so React never controls the element
-  and server HTML shows the starting value. Vue renders them once as
-  `^value` and `^checked`, attributes only, for the same reason.
+  and server HTML shows the starting value. Vue renders them once, for the
+  same reason: `checked` as `^checked`, attribute only, and `value` as the
+  default value (`.defaultValue`, and `value` on the server, so a
+  `<textarea>` gets it as content).
 
 ### Part markers
 

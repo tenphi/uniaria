@@ -105,6 +105,24 @@ function isInChildScope(
   return false;
 }
 
+/**
+ * The innermost live scope around `node` that contains focus, as an open
+ * dialog or a modal popover does, else `null`: Tab from `node` stays in it.
+ * Its walk can't tell otherwise, since a modal `<dialog>` makes the page
+ * outside inert without an `inert` attribute.
+ */
+export function containingScopeOf(node: Element): HTMLElement | null {
+  const view = node.ownerDocument.defaultView;
+  if (!view) return null;
+  let found: Scope | null = null;
+  for (const scope of registryFor(view).scopes) {
+    if (!scope.options.isActive() || !scope.options.shouldContain?.()) continue;
+    if (!scope.element.contains(node)) continue;
+    if (!found || found.element.contains(scope.element)) found = scope;
+  }
+  return found?.element ?? null;
+}
+
 function isInAnyScope(registry: Registry, node: Node | null): boolean {
   for (const scope of registry.scopes) if (isInScope(node, scope)) return true;
   return false;

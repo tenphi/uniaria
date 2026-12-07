@@ -21,25 +21,35 @@
  * changes, only the drop asks for the new lists, once, and screen readers
  * hear each step.
  *
- * - **Keyboard.** Enter or Space picks the focused item up. The arrows
- *   along its list move it there, Home and End to the list's ends, the
- *   arrows across move it to the next list that takes it at about the same
- *   place, Enter or Space drops it, and Escape puts it back. Tab, or focus
- *   going anywhere else, puts it back too. While an item is up, every other
- *   key stays with it; shortcuts with Ctrl, Command or Alt pass.
+ * - **Keyboard.** Enter or Space picks the focused item up (`grabKeys()`).
+ *   The arrows along its list move it there, Home and End to the list's
+ *   ends, the arrows across move it to the next list that takes it at
+ *   about the same place, Enter or Space drops it, whichever keys picked
+ *   it up, and Escape puts it back. Tab, or focus going anywhere else, puts
+ *   it back too. While an item is up, every other key stays with it;
+ *   shortcuts with Ctrl, Command or Alt pass.
  * - **Pointer.** A mouse or pen press on an item that moves 3 px drags it,
  *   and the click after is prevented. Touch drags only from a `handle`. A
  *   copy follows the pointer above the page (`bindDragPreview`), since the
  *   item moves into another list's element, while the item itself shows
  *   where it would drop. The list under the pointer, or the nearest one,
  *   takes it. Near a scroller's edge it scrolls (`createAutoScroll`).
- *   Escape lets go.
+ *   Escape lets go. While it drags, the keys that would move focus, select
+ *   or press are prevented and kept from the item's other handlers, as in
+ *   `createReorder`.
+ * - **Direction.** Left and Right follow the reading direction of the list
+ *   the item is in, so an item with a `dir` of its own doesn't swap them.
+ *   With `isReversed()`, for lists laid out in reverse (`column-reverse`,
+ *   `row-reverse`), the pointer and the arrows along a list follow the
+ *   screen, as in `createReorder`.
  * - **Lists that refuse.** `accepts(key, list)` skips a list, like a column
  *   at its limit, and one that doesn't take every item of a group.
  * - **Focus.** An item that had focus keeps it in its new list, once the
- *   framework rendered it there.
- * - **Items that change** while one moves keep its place among those still
- *   there. If the item itself goes, or its new list goes, the move ends.
+ *   framework rendered it there, on its handle or the control in it that
+ *   had it, else on the item.
+ * - **Items that change** while one moves: a block that moved stays after
+ *   the same item. If the item itself goes, or its new list goes, the move
+ *   ends, with a pointer drag of it.
  *
  * Where it differs from UI SDK: `axis` also takes lists of items that run
  * left to right, stacked; the reason is `drag` as in `createReorder`, with
@@ -47,17 +57,24 @@
  * and keys, presses and text fields are handled as in `createReorder`.
  */
 
-import { dropIndex } from '../collections';
-import type { ChangeOptions } from '../runtime';
+import { arrowDirection, dropIndex } from '../collections';
+import type { ChangeDetails, ChangeOptions } from '../runtime';
 import { announce } from './announcer';
 import { createAutoScroll } from './auto-scroll';
 import type { AutoScroll, AutoScrollSettings } from './auto-scroll';
-import { changeOf } from './change';
+import { changeOf, requestChange } from './change';
 import { createDrag } from './drag';
 import { bindDragPreview } from './drag-preview';
 import type { DragPreview } from './drag-preview';
 import { isComposing } from './events';
 import { isRtl } from './locale';
+import {
+  focusIn,
+  isParentRtl,
+  keepItemFocus,
+  placeAfterSame,
+  preventPointerDragKey,
+} from './reorder';
 import type { ReorderContext } from './reorder';
 import { isTextEntry } from './shortcuts';
 import type { DomHandlers, DomPartProps } from './types';
@@ -113,13 +130,15 @@ export interface TransferOptions {
   lists(): TransferLists;
   /**
    * Items dropped somewhere new: set these lists. Pass `change` on to the
-   * bindable and return what `set()` returns, so a refusal puts them back.
+   * bindable's `set()`. Cancelling it refuses the lists and puts the items
+   * back: `change.cancel()` here, or the bindable's owner cancelling the
+   * details it got.
    */
   onTransfer(
     lists: TransferLists,
-    change: ChangeOptions,
+    change: ChangeDetails,
     move: TransferMove,
-  ): boolean | void;
+  ): void;
   /** The lists in the order the arrows across go through them; `lists()`'s. */
   order?(): readonly string[];
   /**
@@ -127,13 +146,22 @@ export interface TransferOptions {
    * by side like a board's columns, or `horizontal`, with the lists stacked.
    */
   axis?(): 'vertical' | 'horizontal';
+  /**
+   * Whether the items show in the reverse of their order in each list, as
+   * with `flex-direction: column-reverse` or `row-reverse`, so the pointer
+   * and the arrows along a list follow the screen; `false`.
+   */
+  isReversed?(): boolean;
   /** Whether `list` takes `key`, like a column at its limit; every list does. */
   accepts?(key: string, list: string): boolean;
   /** The keys that move with `key`, like the selection; `key` alone. */
   group?(key: string): Iterable<string>;
   /** Whether an item can't be picked up. */
   isDisabled?(key: string): boolean;
-  /** The keys that pick an item up and drop it: `['Enter', ' ']`. */
+  /**
+   * The keys that pick an item up: `['Enter', ' ']`. Enter and Space drop
+   * it, whichever keys picked it up.
+   */
   grabKeys?(): readonly string[];
   /** The name screen readers hear for an item; its text by default. */
   label?(key: string): string | undefined;
@@ -180,8 +208,8 @@ export interface Transfer {
   cancel(): void;
   /**
    * Moves an item to `index` in `list` at once, like a "Move to Done" menu
-   * item, and returns whether the lists took. `change` is
-   * `{ reason: 'action' }` by default.
+   * item. Returns `false` when nothing changes or the change is cancelled.
+   * `change` is `{ reason: 'action' }` by default.
    */
   move(
     key: string,
@@ -279,8 +307,13 @@ export function createTransfer(
   options: TransferOptions,
 ): Transfer {
   const draft = ctx.state<Draft | null>(null);
-  /** The key a pointer pressed, which a drag would move. */
+  /** The key the drag took a press on, which it moves. */
   let pressed: string | null = null;
+  /**
+   * The key of a press being offered to the drag, until it takes or leaves
+   * it: a second finger, which it leaves, never replaces the first's.
+   */
+  let offered: string | null = null;
   let stopWatchingFocus: (() => void) | null = null;
 
   const element = (key: string) =>
@@ -294,6 +327,15 @@ export function createTransfer(
   const isDisabled = (key: string) => options.isDisabled?.(key) ?? false;
   const grabKeys = () => options.grabKeys?.() ?? ['Enter', ' '];
   const isVertical = () => (options.axis?.() ?? 'vertical') === 'vertical';
+  const isReversed = () => options.isReversed?.() ?? false;
+  /**
+   * Whether `list` runs right to left: the list's own direction, else, with
+   * no element for it, the direction `key` sits in.
+   */
+  const isListRtl = (list: string, key: string) => {
+    const node = listElement(list);
+    return node ? isRtl(node) : isParentRtl(element(key));
+  };
   const order = () => options.order?.() ?? Object.keys(options.lists());
   const takes = (lists: TransferLists, list: string, keys: readonly string[]) =>
     list in lists &&
@@ -326,8 +368,9 @@ export function createTransfer(
     );
   });
 
-  // Lists that change while an item moves: the draft keeps its place among
-  // the items still there, and ends if the item, or its new list, went.
+  // Lists that change while an item moves: a block that moved stays after
+  // the same item, and the move ends, with the pointer drag moving it, if
+  // the item, or its new list, went.
   ctx.watch(
     () => options.lists(),
     (now) => {
@@ -335,7 +378,7 @@ export function createTransfer(
       if (!current) return;
       const from = listOf(now, current.key);
       if (from === undefined) {
-        endDraft();
+        abandon();
         return;
       }
       const keys = Object.values(now)
@@ -347,15 +390,15 @@ export function createTransfer(
       } else {
         const list = listOf(current.lists, current.key)!;
         if (!takes(now, list, keys)) {
-          endDraft();
+          abandon();
           return;
         }
         const shown = current.lists[list]!;
-        const index = shown
-          .slice(0, shown.indexOf(current.keys[0]!))
-          .filter(
-            (key) => now[list]!.includes(key) && !keys.includes(key),
-          ).length;
+        const index = placeAfterSame(
+          shown,
+          shown.indexOf(current.keys[0]!),
+          now[list]!.filter((key) => !keys.includes(key)),
+        );
         lists = transferred(now, keys, list, index);
       }
       if (
@@ -394,24 +437,12 @@ export function createTransfer(
   };
 
   /**
-   * Puts focus back on `key` when a render that moved it dropped focus to
-   * the body, or rendered it as a new element in another list: after the
-   * flush, and after the framework's render.
+   * Puts focus back where it is in `key`'s item when a render that moved it
+   * dropped focus to the body, or rendered it as a new element in another
+   * list.
    */
-  const keepFocus = (key: string) => {
-    const restore = () => {
-      const node = element(key);
-      if (!node?.isConnected) return;
-      const doc = node.ownerDocument;
-      const active = doc.activeElement;
-      if (active === node) return;
-      if (active !== null && active !== doc.body) return;
-      node.focus({ preventScroll: true });
-      node.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-    };
-    ctx.afterFlush(restore);
-    setTimeout(restore);
-  };
+  const keepFocus = (key: string, focused = focusIn(element(key))) =>
+    keepItemFocus(ctx, key, element, handleOf, focused);
 
   /** Ends the draft without a word: a stop, or the item removed. */
   const endDraft = () => {
@@ -524,11 +555,9 @@ export function createTransfer(
     if (isSameLists(current.lists, committed)) {
       say('drop', current, committed);
     } else if (
-      options.onTransfer(
-        current.lists,
-        changeOf('drag', event),
-        moveOf(current, committed),
-      ) === false
+      !requestChange(changeOf('drag', event), (change) =>
+        options.onTransfer(current.lists, change, moveOf(current, committed)),
+      )
     ) {
       // Refused: the items are back where `lists()` has them.
       say('cancel', current, committed);
@@ -570,15 +599,22 @@ export function createTransfer(
       const rect = node.getBoundingClientRect();
       return vertical ? rect.top + rect.height / 2 : rect.left + rect.width / 2;
     });
-    const isReversed = !vertical && isRtl(listElement(list));
-    moveTo(list, dropIndex(middles, vertical ? y : x, { isReversed }));
+    // Up a reversed column, or against the reading direction along a row.
+    const isBackward = vertical
+      ? isReversed()
+      : isReversed() !== isListRtl(list, current.key);
+    moveTo(
+      list,
+      dropIndex(middles, vertical ? y : x, { isReversed: isBackward }),
+    );
   };
 
   let follow: {
     readonly key: string;
     readonly preview: DragPreview;
     readonly scroll: AutoScroll | null;
-    readonly hadFocus: boolean;
+    /** Where focus was in the item as the drag began, to put it back. */
+    readonly focused: HTMLElement | null;
     x: number;
     y: number;
   } | null = null;
@@ -594,19 +630,29 @@ export function createTransfer(
   const handleHandlers = new Map<string, DomHandlers>();
 
   const drag = createDrag(ctx, {
-    element: () => (pressed === null ? null : element(pressed)),
+    element: () => {
+      const key = offered ?? pressed;
+      return key === null ? null : element(key);
+    },
     threshold: 3,
     allowsKeyboard: () => false,
     shouldCancelOnEscape: () => true,
     pointerTypes: options.handle ? ['mouse', 'pen', 'touch'] : ['mouse', 'pen'],
     // A press a control inside the item handled, or one in a text field,
     // where it places the caret, stays theirs.
-    shouldStart: (event) =>
-      pressed !== null &&
-      draft.get() === null &&
-      !isDisabled(pressed) &&
-      !event.defaultPrevented &&
-      !isTextEntry(event.composedPath?.()[0] ?? event.target),
+    shouldStart: (event) => {
+      if (
+        offered === null ||
+        draft.get() !== null ||
+        isDisabled(offered) ||
+        event.defaultPrevented ||
+        isTextEntry(event.composedPath?.()[0] ?? event.target)
+      ) {
+        return false;
+      }
+      pressed = offered;
+      return true;
+    },
     onDragStart: (detail) => {
       const key = pressed;
       const node = key === null ? null : element(key);
@@ -631,7 +677,7 @@ export function createTransfer(
       follow = {
         key,
         preview,
-        hadFocus: node.contains(node.ownerDocument.activeElement),
+        focused: focusIn(node),
         x: detail.x,
         y: detail.y,
         scroll:
@@ -661,22 +707,29 @@ export function createTransfer(
     },
     onDragEnd: (detail) => {
       const key = follow?.key;
-      const hadFocus = follow?.hadFocus ?? false;
+      const focused = follow?.focused ?? null;
       stopFollowing();
       pressed = null;
       if (detail.isCanceled) cancel();
       else drop(detail.event);
       // The item renders as a new element in its new list; focus follows.
-      if (hadFocus && key !== undefined) keepFocus(key);
+      if (focused && key !== undefined) keepFocus(key, focused);
     },
   });
 
-  // Stopping mid-move puts the items back, without a word.
-  ctx.effect(() => () => {
-    drag.cancel();
+  /**
+   * Ends the move without a word, and the pointer drag moving it: a stop,
+   * or the item or its new list removed. The draft ends first, so the
+   * canceled drag's end finds nothing to put back and say.
+   */
+  const abandon = () => {
     stopFollowing();
     endDraft();
-  });
+    drag.cancel();
+  };
+
+  // Stopping mid-move puts the items back, without a word.
+  ctx.effect(() => abandon);
 
   if (options.handle) {
     ctx.itemEffect(options.handle, (_key, node) => {
@@ -703,12 +756,17 @@ export function createTransfer(
     if (from === undefined || !takes(now, list, [key])) return false;
     const next = transferred(now, [key], list, index);
     if (isSameLists(next, now)) return false;
-    const node = element(key);
-    const hadFocus = !!node && node.ownerDocument.activeElement === node;
+    // Read first: the change can move the item. Focus on a control inside
+    // it, like a "Move to Done" button, stays there.
+    const focused = focusIn(element(key));
     const moved = moveOf({ key, keys: [key], from, lists: next }, now);
-    if (options.onTransfer(next, change, moved) === false) return false;
+    if (
+      !requestChange(change, (asked) => options.onTransfer(next, asked, moved))
+    ) {
+      return false;
+    }
     say('drop', { key, keys: [key] }, next);
-    if (hadFocus) keepFocus(key);
+    if (focused) keepFocus(key, focused);
     return true;
   };
 
@@ -726,34 +784,25 @@ export function createTransfer(
     const items = current.lists[list]!;
     const index = items.indexOf(current.keys[0]!);
     const vertical = isVertical();
-    const isReversed = isRtl(element(current.key));
-    const forward = vertical
-      ? 'ArrowDown'
-      : isReversed
-        ? 'ArrowLeft'
-        : 'ArrowRight';
-    const backward = vertical
-      ? 'ArrowUp'
-      : isReversed
-        ? 'ArrowRight'
-        : 'ArrowLeft';
-    if (event.key === forward || event.key === backward) {
-      moveTo(list, index + (event.key === forward ? 1 : -1));
+    const isRtlHere = isListRtl(list, current.key);
+    const along = arrowDirection(event.key, {
+      axis: vertical ? 'vertical' : 'horizontal',
+      isRtl: isRtlHere,
+    });
+    if (along !== null) {
+      // A reversed list shows a later place up, or the other way along a row.
+      moveTo(list, index + (isReversed() ? -along : along));
       return;
     }
     if (event.key === 'Home' || event.key === 'End') {
       moveTo(list, event.key === 'Home' ? 0 : items.length);
       return;
     }
-    let across = 0;
-    if (vertical) {
-      if (event.key === 'ArrowRight') across = isReversed ? -1 : 1;
-      if (event.key === 'ArrowLeft') across = isReversed ? 1 : -1;
-    } else {
-      if (event.key === 'ArrowDown') across = 1;
-      if (event.key === 'ArrowUp') across = -1;
-    }
-    if (!across) return;
+    const across = arrowDirection(event.key, {
+      axis: vertical ? 'horizontal' : 'vertical',
+      isRtl: isRtlHere,
+    });
+    if (across === null) return;
     const names = order();
     // The next list that takes it, at about the same place.
     for (
@@ -775,7 +824,10 @@ export function createTransfer(
       if (grab(key, false)) event.preventDefault();
       return;
     }
-    if (current.isPointer) return;
+    if (current.isPointer) {
+      preventPointerDragKey(event, grabKeys());
+      return;
+    }
     if (event.key === 'Tab') {
       cancel(false);
       return;
@@ -794,8 +846,12 @@ export function createTransfer(
   };
 
   const onPointerDown = (key: string, event: PointerEvent) => {
-    pressed = key;
-    drag.handlers.pointerdown?.(event as never);
+    offered = key;
+    try {
+      drag.handlers.pointerdown?.(event as never);
+    } finally {
+      offered = null;
+    }
   };
 
   return {

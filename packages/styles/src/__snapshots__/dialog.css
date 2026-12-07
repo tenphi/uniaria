@@ -42,7 +42,7 @@
 [data-uni="dialog"]:where(:is([data-entering], [data-exiting]))::backdrop { opacity: 0; }
 
 @media (not (forced-colors: active)) {
-  [data-uni="dialog"] [data-element="Close"]:where(:not([data-uni="dialog"] [data-uni]:not([data-uni="dialog"]) *)):where(:not([data-invalid])[data-focus-visible]) { outline: var(--uni-outline-width) solid var(--uni-accent-outline-color); outline-offset: var(--uni-border-width); }
+  [data-uni="dialog"] [data-element="Close"]:where(:not([data-uni="dialog"] [data-uni]:not([data-uni="dialog"]) *)):where([data-focus-visible]) { outline: var(--uni-outline-width) solid var(--uni-accent-outline-color); outline-offset: var(--uni-border-width); }
 }
 
 [data-uni="dialog"] [data-element="Close"]:where(:not([data-uni="dialog"] [data-uni]:not([data-uni="dialog"]) *)):where(:is(:disabled, [data-disabled])) { cursor: default; }
@@ -59,8 +59,8 @@
 
 [data-uni="dialog"]:where(:is([data-exiting], [data-open])) { overflow: auto; display: flex; gap: calc(1.5 * var(--uni-gap)); flex-flow: column; }
 
-@media (not (forced-colors: active)) {
-  [data-uni="dialog"] [data-element="Close"]:where(:not([data-uni="dialog"] [data-uni]:not([data-uni="dialog"]) *)):where([data-focus-visible][data-invalid]) { outline: var(--uni-outline-width) solid var(--uni-danger-outline-color); outline-offset: var(--uni-border-width); }
+@media (forced-colors: active) {
+  [data-uni="dialog"] [data-element="Close"]:where(:not([data-uni="dialog"] [data-uni]:not([data-uni="dialog"]) *)):where([data-focus-visible]) { outline: var(--uni-outline-width) solid highlight; outline-offset: var(--uni-border-width); }
 }
 
 @media (not (forced-colors: active)) {
@@ -73,10 +73,6 @@
 
 @media (not (forced-colors: active)) {
   [data-uni="dialog"] [data-element="Close"]:where(:not([data-uni="dialog"] [data-uni]:not([data-uni="dialog"]) *)):where(:not(:disabled, [data-disabled])[data-variant="primary"]) { color: var(--uni-accent-fill-text-color); --current-color: var(--uni-accent-fill-text-color); }
-}
-
-@media (forced-colors: active) {
-  [data-uni="dialog"] [data-element="Close"]:where(:not([data-uni="dialog"] [data-uni]:not([data-uni="dialog"]) *)):where([data-focus-visible]) { outline: var(--uni-outline-width) solid highlight; outline-offset: var(--uni-border-width); }
 }
 
 @media (not (forced-colors: active)) {
@@ -166,7 +162,7 @@
 [data-uni-part="dialog-trigger"] > *:where(:not([data-uni-part="dialog-trigger-description"]):has(~ [data-uni-part="dialog-trigger-label"])), [data-uni-part="dialog-trigger"] > *:where(:not([data-uni-part="dialog-trigger-description"]):not(:has(~ [data-uni-part="dialog-trigger-label"])):is([data-uni-part="dialog-trigger-label"] ~ *)) { grid-row: 1 / -1; }
 
 @media (not (forced-colors: active)) {
-  [data-uni-part="dialog-trigger"]:where([data-focus-visible]:not([data-invalid])) { outline: var(--uni-outline-width) solid var(--uni-accent-outline-color); outline-offset: var(--uni-border-width); }
+  [data-uni-part="dialog-trigger"]:where([data-focus-visible]) { outline: var(--uni-outline-width) solid var(--uni-accent-outline-color); outline-offset: var(--uni-border-width); }
 }
 
 [data-uni-part="dialog-trigger"]:where(:has(> [data-uni-part="dialog-trigger-label"])) { display: inline-grid; gap: 0px; }
@@ -191,8 +187,8 @@
 
 [data-uni-part="dialog-trigger"] > *:where(:not([data-uni-part="dialog-trigger-description"]):is([data-uni-part="dialog-trigger-label"] ~ *)) { grid-column: suffix; margin-inline: calc(0.5 * var(--uni-gap)) 0; }
 
-@media (not (forced-colors: active)) {
-  [data-uni-part="dialog-trigger"]:where([data-focus-visible][data-invalid]) { outline: var(--uni-outline-width) solid var(--uni-danger-outline-color); outline-offset: var(--uni-border-width); }
+@media (forced-colors: active) {
+  [data-uni-part="dialog-trigger"]:where([data-focus-visible]) { outline: var(--uni-outline-width) solid highlight; outline-offset: var(--uni-border-width); }
 }
 
 @media (not (forced-colors: active)) {
@@ -210,10 +206,6 @@
 [data-uni-part="dialog-trigger"]:where(:has(> [data-uni-part="dialog-trigger-label"])):where([data-uni-part$="-frame"] > *) { grid-template-columns: subgrid; }
 
 [data-uni-part="dialog-trigger"]:where(:has(> [data-uni-part="dialog-trigger-description"]):has(> [data-uni-part="dialog-trigger-label"])) { grid-template-rows: auto auto; }
-
-@media (forced-colors: active) {
-  [data-uni-part="dialog-trigger"]:where([data-focus-visible]) { outline: var(--uni-outline-width) solid highlight; outline-offset: var(--uni-border-width); }
-}
 
 @media (not (forced-colors: active)) {
   [data-uni-part="dialog-trigger"]:where([data-variant="quiet"]:is(:disabled, :not([data-disabled]):not([data-hovered]):not([data-pressed]):not(:disabled), [data-disabled])) { background-color: transparent; }

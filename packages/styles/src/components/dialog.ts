@@ -48,7 +48,6 @@ export const dialogStyles: Styles = {
   outline: '0 #clear',
   // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets: the type follows the page
   fontSize: '$uni-font-size',
-  // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
   lineHeight: '$uni-line-height',
 
   '&::backdrop': {
@@ -61,7 +60,6 @@ export const dialogStyles: Styles = {
     margin: 0,
     // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
     fontSize: '1.125rem',
-    // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
     lineHeight: '1.5rem',
     // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
     fontWeight: '600',

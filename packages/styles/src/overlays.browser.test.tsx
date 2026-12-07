@@ -302,6 +302,23 @@ describe.each([
       expectButton(part(root, 'Close'));
     });
 
+    test('its trigger looks pressed while it is open', async () => {
+      await emulateMedia({ reducedMotion: 'reduce' });
+      await adapter.popover();
+      const trigger = outside('popover-trigger');
+      await open(trigger);
+      await pointer.move(page.sentinel);
+      await settle();
+      expect(rgba(style(trigger).backgroundColor)).toEqual(
+        rgba(token('surface-pressed')),
+      );
+      await keyboard.press('Escape');
+      await settle();
+      expect(rgba(style(trigger).backgroundColor)).toEqual(
+        rgba(token('surface')),
+      );
+    });
+
     test('without an arrow, it scrolls inside', async () => {
       const root = await adapter.popover({ hasArrow: false });
       await open(outside('popover-trigger'));

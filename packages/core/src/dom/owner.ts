@@ -141,6 +141,49 @@ export function provideOwner(instance: Instance, element: Element): () => void {
   };
 }
 
+/** An owner provided on its part elements, as they change. */
+export interface PartProvision {
+  /** Follows the part elements now attached: provides on new ones, stops on gone ones. */
+  update(): void;
+  /** Stops providing on every element. */
+  stop(): void;
+}
+
+/**
+ * Provides `instance` on each of its part elements, as `provideOwner()`,
+ * and follows them: a root rendered after mount, or swapped for another
+ * element, answers its children too. React and Vue call `update()` once
+ * they hand the binder new elements; a custom element provides on its own.
+ */
+export function provideOnParts(instance: Instance): PartProvision {
+  const provided = new Map<
+    string,
+    { readonly element: Element; readonly stop: () => void }
+  >();
+  return {
+    update() {
+      for (const part of instance.definition.parts) {
+        const element = (instance.element(part as never) ??
+          null) as Element | null;
+        const current = provided.get(part);
+        if ((current?.element ?? null) === element) continue;
+        current?.stop();
+        provided.delete(part);
+        if (element) {
+          provided.set(part, {
+            element,
+            stop: provideOwner(instance, element),
+          });
+        }
+      }
+    },
+    stop() {
+      for (const { stop } of provided.values()) stop();
+      provided.clear();
+    },
+  };
+}
+
 /** The nearest UniAria host around `element`. */
 function hostAround(element: Element): Element | null {
   for (let node = element.parentElement; node; node = node.parentElement) {

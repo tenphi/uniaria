@@ -48,6 +48,8 @@ afterEach(() => {
   for (const instance of running.splice(0)) instance.stop();
   document.body.replaceChildren();
   document.documentElement.removeAttribute('dir');
+  document.body.removeAttribute('dir');
+  document.body.style.removeProperty('zoom');
   Reflect.deleteProperty(window, FALLBACKS);
   Reflect.deleteProperty(globalThis, SETTINGS);
   vi.restoreAllMocks();
@@ -55,8 +57,8 @@ afterEach(() => {
 
 /**
  * A fixed 80×30 anchor at `anchorStyle` and a shown 160×100 popover with a
- * 10×10 arrow, the consumer's `margin`, `css` and `arrowCss`, placed by the
- * wrapper.
+ * 10×10 arrow, the consumer's `margin`, `css`, `arrowCss` and `content`,
+ * placed by the wrapper.
  */
 function render(
   props: FloatingProps = {},
@@ -67,6 +69,7 @@ function render(
     height = '100px',
     css = '',
     arrowCss = '',
+    content = '',
   } = {},
 ) {
   const host = document.createElement('div');
@@ -74,6 +77,7 @@ function render(
   host.innerHTML = `
     <button id="anchor" style="position: fixed; width: 80px; height: 30px; margin: 0; padding: 0; ${anchorStyle}">A</button>
     <div id="root" popover="manual" style="width: 160px; height: ${height}; margin: ${margin}; padding: 0; border: 0; box-sizing: border-box; ${css}">
+      ${content}
       <div id="arrow" style="position: absolute; width: 10px; height: 10px; ${arrowCss}"></div>
     </div>`;
   document.body.append(host);
@@ -177,6 +181,71 @@ describe('createPosition in script mode', () => {
     await vi.waitFor(() =>
       expectNear(rect(own.root).right, rect(own.anchor).right),
     );
+  });
+
+  it('takes the page’s direction from the body, as CSS does', async () => {
+    document.body.dir = 'rtl';
+    const { anchor, root } = start(
+      { positionArea: 'block-end span-inline-end' },
+      { dir: 'rtl', margin: '8px 0 0' },
+    );
+    await vi.waitFor(() => expectNear(rect(root).right, rect(anchor).right));
+  });
+
+  it('flips start in the page’s direction, not the part’s own', async () => {
+    // Below doesn't fit; in a left-to-right page, flip-start goes right.
+    const { anchor, root, side } = start(
+      { positionTryFallbacks: 'flip-start' },
+      { dir: 'rtl', anchorStyle: 'left: 20px; bottom: 10px', margin: '8px' },
+    );
+    await vi.waitFor(() => expect(side()).toBe('right'));
+    expectNear(rect(root).left, rect(anchor).right + 8);
+  });
+
+  it('places a part zoomed itself or with the page, in its own pixels', async () => {
+    const zoomed = start({}, { css: 'zoom: 2' });
+    await vi.waitFor(() => {
+      // Its margins are zoomed too.
+      expectNear(rect(zoomed.root).top, rect(zoomed.anchor).bottom + 16);
+      const a = rect(zoomed.anchor);
+      const p = rect(zoomed.root);
+      expectNear(p.left + p.width / 2, a.left + a.width / 2);
+    });
+
+    document.body.style.setProperty('zoom', '0.5');
+    const page = start({}, { anchorStyle: 'left: 300px; top: 300px' });
+    await vi.waitFor(() => {
+      expectNear(rect(page.root).top, rect(page.anchor).bottom + 4);
+      const a = rect(page.anchor);
+      const p = rect(page.root);
+      expectNear(p.left + p.width / 2, a.left + a.width / 2);
+    });
+    // Its own pixels, as `min-width: var(--anchor-width)` reads them.
+    expect(page.root.style.getPropertyValue('--anchor-width')).toBe('80px');
+  });
+
+  it('grows into the room the viewport gives when its content grows', async () => {
+    // At the viewport's right edge, the room right of where it was is less
+    // than its content needs: it wraps there unless measured again.
+    const item = '<i style="flex: none; width: 40px; height: 20px"></i>';
+    const { root, side } = start(
+      { positionArea: 'top' },
+      {
+        anchorStyle: 'left: auto; right: 0; top: 300px',
+        margin: '8px',
+        css: 'width: fit-content; height: auto; display: flex; flex-wrap: wrap',
+        content: item,
+      },
+    );
+    await vi.waitFor(() => expect(side()).toBe('top'));
+    await frames(2);
+    root.insertAdjacentHTML('afterbegin', item.repeat(4));
+    await vi.waitFor(() => {
+      expect(rect(root).width).toBe(200);
+      expect(rect(root).height).toBe(20);
+    });
+    const { clientWidth } = document.documentElement;
+    expectNear(rect(root).right, clientWidth - 8);
   });
 
   it('keeps its margins off the viewport’s edges', async () => {
@@ -416,6 +485,29 @@ describe.runIf(supportsAnchorPositioning(window))(
       expect(anchor.style.getPropertyValue('anchor-name')).toBe('--mine');
       expect(root.style.getPropertyValue('position-anchor')).toBe('');
       expect(root.style.getPropertyValue('--anchor-width')).toBe('');
+    });
+
+    it('keeps the anchor’s names from the consumer’s style sheets, and leaves them to it', async () => {
+      const sheet = document.createElement('style');
+      sheet.textContent = '#anchor { anchor-name: --mine, --theirs; }';
+      document.body.append(sheet);
+      const { anchor, side, set } = start();
+      const names = () =>
+        getComputedStyle(anchor).getPropertyValue('anchor-name');
+      expect(names()).toMatch(/^--mine, --theirs, --uni-anchor-\d+$/);
+      await vi.waitFor(() => expect(side()).toBe('bottom'));
+
+      set({ isActive: false });
+      expect(anchor.style.getPropertyValue('anchor-name')).toBe('');
+      expect(names()).toBe('--mine, --theirs');
+    });
+
+    it('writes the variables in the part’s own pixels on a zoomed page', async () => {
+      document.body.style.setProperty('zoom', '0.5');
+      const { root } = start();
+      await vi.waitFor(() =>
+        expect(root.style.getPropertyValue('--anchor-width')).toBe('80px'),
+      );
     });
 
     it('reports the side the browser applied, after fallbacks', async () => {

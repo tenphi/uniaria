@@ -125,7 +125,8 @@ export interface SwipeActions {
   offset(key: string): number;
   /**
    * A row's props: its pointer, key and click handlers. Pass the row's
-   * other handlers in, so a key or a tap the row takes doesn't reach them.
+   * other handlers in, so a key or a tap the row takes doesn't reach them,
+   * and a swipe ends their press with their `dragstart`.
    */
   rowProps(key: string, handlers?: DomHandlers): DomPartProps;
   /**
@@ -182,7 +183,10 @@ export function createSwipeActions(
   const shown = ctx.state<Shown | null>(null);
   const draft = ctx.state<SwipeDraft | null>(null);
   const tracker = createVelocityTracker();
+  /** The press the drag took. */
   let pressed: Press | null = null;
+  /** A press being offered to the drag, until it takes or leaves it. */
+  let offered: Press | null = null;
   /** A tap that closed an open row, whose click stays with it. */
   let tapped: string | null = null;
   let offOutside: (() => void) | null = null;
@@ -290,29 +294,36 @@ export function createSwipeActions(
   };
 
   let rowWidth = 1;
+  /** Each row's other handlers, for the `dragstart` that ends a press. */
+  const innerHandlers = new Map<string, DomHandlers>();
 
   const drag = createDrag(ctx, {
-    element: () => (pressed ? row(pressed.key) : null),
+    element: () => {
+      const press = offered ?? pressed;
+      return press ? row(press.key) : null;
+    },
     threshold: SLOP,
     allowsKeyboard: () => false,
     shouldCancelOnEscape: () => true,
     shouldStart: (event) => {
-      if (!pressed || draft.get() || isDisabled(pressed.key)) return false;
+      const press = offered;
+      if (!press || draft.get() || isDisabled(press.key)) return false;
       const target = event.composedPath?.()[0] ?? event.target;
       if (event.defaultPrevented || isTextEntry(target)) return false;
-      const before = pressed.before;
+      const before = press.before;
       // A press on the open actions is a press on one of them.
       if (
-        before?.key === pressed.key &&
-        actions(pressed.key, before.side)?.contains(target as Node)
+        before?.key === press.key &&
+        actions(press.key, before.side)?.contains(target as Node)
       ) {
         return false;
       }
-      return (
-        pressed.from !== 0 ||
-        width(pressed.key, 'start') > 0 ||
-        width(pressed.key, 'end') > 0
-      );
+      const isTaken =
+        press.from !== 0 ||
+        width(press.key, 'start') > 0 ||
+        width(press.key, 'end') > 0;
+      if (isTaken) pressed = press;
+      return isTaken;
     },
     onDragStart: (detail) => {
       // A press that moves up or down first is a scroll, not a swipe.
@@ -320,6 +331,11 @@ export function createSwipeActions(
         return false;
       }
       tapped = null;
+      // A press on the row ends without pressing, as when the browser's
+      // own drag takes over.
+      innerHandlers
+        .get(pressed.key)
+        ?.dragstart?.(detail.event as unknown as DragEvent);
       rowWidth = row(pressed.key)?.getBoundingClientRect().width || 1;
       tracker.reset();
       tracker.add(detail.event.timeStamp, detail.x);
@@ -420,18 +436,26 @@ export function createSwipeActions(
   };
 
   const onPointerDown = (key: string, event: PointerEvent) => {
+    // A second finger neither swipes a row nor taps one closed.
+    if (!event.isPrimary && event.pointerType !== 'mouse') return;
     const before = shown.get();
     const isOpen = before?.key === key;
     const target = event.composedPath?.()[0] ?? event.target;
-    pressed = {
+    const press: Press = {
       key,
       from: isOpen ? before.x : 0,
       before,
       closesOnTap:
         isOpen && !actions(key, before.side)?.contains(target as Node),
     };
-    tapped = pressed.closesOnTap ? key : null;
-    drag.handlers.pointerdown?.(event as never);
+    offered = press;
+    try {
+      drag.handlers.pointerdown?.(event as never);
+    } finally {
+      offered = null;
+    }
+    // After the drag ended a stale one of its own, which forgets taps.
+    tapped = press.closesOnTap ? key : null;
   };
 
   const onKeyDown = (key: string, event: KeyboardEvent): boolean => {
@@ -492,6 +516,7 @@ export function createSwipeActions(
     draft: () => draft.get(),
     offset,
     rowProps(key, handlers = {}) {
+      innerHandlers.set(key, handlers);
       const { keydown, click, ...rest } = handlers;
       return {
         attrs: {},
@@ -509,6 +534,9 @@ export function createSwipeActions(
             if (tapped === key && shown.get()?.key === key) {
               tapped = null;
               event.preventDefault();
+              // The row's press waits for this click and would click by
+              // itself without it: end it without pressing, as a swipe does.
+              handlers.dragstart?.(event as unknown as DragEvent);
               close({ change: changeOf('press', event) });
               return;
             }

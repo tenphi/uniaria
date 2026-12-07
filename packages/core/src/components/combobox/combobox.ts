@@ -23,6 +23,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomHandlers, DomPartProps, PositionArea } from '../../dom';
+import { onFormReset } from '../../dom/form-reset';
 import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { autocomplete } from '../autocomplete/autocomplete';
@@ -37,6 +38,7 @@ import type {
   AutocompleteFilterMode,
   AutocompletePopupTrigger,
 } from '../autocomplete/autocomplete';
+import { keyList, keysOf } from '../listbox/keys';
 import { renderedKeysChange, virtualProps } from '../listbox/virtual-list';
 import { popover } from '../popover/popover';
 import { optionTooltipLink } from '../tooltip/link';
@@ -176,7 +178,7 @@ export const combobox = defineBehavior({
   },
   setup(ctx) {
     const { props } = ctx;
-    const value = props.value;
+    const value = keyList(props.value);
     const isOpen = props.isOpen;
     // The field's own, or its form's, once Autocomplete is composed below.
     // Popover takes it as a getter: a composed definition runs its props on
@@ -204,9 +206,12 @@ export const combobox = defineBehavior({
           return isDisabled();
         },
         // The input is Popover's trigger; a press on the button toggles the
-        // list through the button.
+        // list through the button, and the wrapper around them both acts as
+        // the input (#192).
         shouldCloseOnInteractOutside: (target: Element) =>
-          !partElement(ctx, 'button')?.contains(target),
+          !['wrapper', 'button'].some((part) =>
+            partElement(ctx, part)?.contains(target),
+          ),
         positionArea: props.positionArea(),
         positionTryFallbacks: props.positionTryFallbacks(),
       }),
@@ -484,7 +489,7 @@ export const combobox = defineBehavior({
       if (!form) return;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const onReset = (resetEvent: Event) => {
-        if (resetEvent.defaultPrevented || initial === undefined) return;
+        if (initial === undefined) return;
         ctx.batch(() => {
           search.api.revertText();
           search.actions.showAll();
@@ -503,9 +508,9 @@ export const combobox = defineBehavior({
         clearTimeout(timer);
         timer = setTimeout(() => resync.set(resync.get() + 1));
       };
-      form.addEventListener('reset', onReset);
+      const stopReset = onFormReset(form, onReset);
       return () => {
-        form.removeEventListener('reset', onReset);
+        stopReset();
         clearTimeout(timer);
       };
     });
@@ -593,7 +598,7 @@ export const combobox = defineBehavior({
     const input = parts.input as DomPartProps;
     const popoverRoot = layerParts.root as DomPartProps;
     const popup = parts.popup as DomPartProps;
-    const value = props.value.get()[0];
+    const value = keysOf(props.value.get())[0];
     return {
       root: withState(parts.root),
       label: withState(parts.label),

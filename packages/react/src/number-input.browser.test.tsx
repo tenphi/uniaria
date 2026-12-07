@@ -142,6 +142,28 @@ describe('NumberInput in a layout of its own', () => {
     expect(changes).toEqual([4, 3]);
   });
 
+  it('keeps its value when onReset above the form prevents the reset', async () => {
+    const changes: (number | null)[] = [];
+    const container = render(
+      <div onReset={(event) => event.preventDefault()}>
+        <form>
+          <Volume
+            defaultValue={3}
+            onValueChange={(value) => changes.push(value)}
+          />
+        </form>
+      </div>,
+    );
+    const input = q(container, 'input') as HTMLInputElement;
+    input.focus();
+    await keyboard.press('ArrowUp');
+    await expect.poll(() => input.value).toBe('4');
+    (q(container, 'form') as HTMLFormElement).reset();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(input.value).toBe('4');
+    expect(changes).toEqual([4]);
+  });
+
   it('reads its state on demand', async () => {
     let seen: boolean | undefined;
     function Bounded() {

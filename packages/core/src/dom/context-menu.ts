@@ -10,7 +10,8 @@
  *   (a nested element's) is left alone.
  * - Control+Enter on a Mac, which some Safari and Chrome versions don't turn
  *   into `contextmenu` (WebKit bug 302049, Chromium issue 369897039): when
- *   no event follows within 10 ms.
+ *   no event follows within 10 ms, and no handler prevented the key (a
+ *   field inside that sends a message on Control+Enter).
  * - A touch held for 500 ms within 10 px on iOS, which never fires
  *   `contextmenu` (WebKit bug 213953). As in Cube UI Kit, the menu then owns
  *   the gesture: a bubbling `pointercancel` ends every press in and around
@@ -153,7 +154,8 @@ function contextMenuHandlers<K>(
         !event.altKey &&
         !event.shiftKey &&
         !event.repeat;
-      if (!isControlEnter || !view || !isMac(view)) return;
+      if (!isControlEnter || event.defaultPrevented) return;
+      if (!view || !isMac(view)) return;
       // Not prevented: macOS's own shortcut, as `createPress` leaves it.
       keyAt = event.timeStamp;
       hasEvent = false;
@@ -162,7 +164,15 @@ function contextMenuHandlers<K>(
         () =>
           ctx.batch(() => {
             stopWaiting = undefined;
-            if (hasEvent || target(key) !== element || isDisabled(key)) {
+            // A handler after this one took the key, such as a text field's
+            // Control+Enter that sends a message.
+            if (event.defaultPrevented) keyAt = -Infinity;
+            if (
+              hasEvent ||
+              event.defaultPrevented ||
+              target(key) !== element ||
+              isDisabled(key)
+            ) {
               return;
             }
             keyAt = -Infinity;

@@ -11,7 +11,13 @@
  * an element, the change is `programmatic`.
  */
 
-import type { ChangeOptions, ChangeReason, ChangeSource } from '../runtime';
+import { createChangeDetails } from '../runtime';
+import type {
+  ChangeDetails,
+  ChangeOptions,
+  ChangeReason,
+  ChangeSource,
+} from '../runtime';
 import { modalityTrackerFor } from './modality';
 import type { PointerType, PressEvent } from './press';
 import { isVirtualClick } from './virtual-click';
@@ -110,4 +116,30 @@ export function changeOf(
     ...(isDomEvent(event) ? { event } : {}),
     source: sourceOf(event, element),
   };
+}
+
+/**
+ * Asks for a change through a consumer's callback (`onReorder`, `onMove`,
+ * …) and returns whether it stands. The callback gets the change's details,
+ * and the change is refused only when they are cancelled: by the consumer,
+ * or by the owner of a bindable they were passed on to. A controlled value
+ * arrives on the owner's next render, after the request, so neither the
+ * value read back nor what `Bindable.set()` returns says the change was
+ * refused, and the callback's return value is ignored.
+ */
+export function requestChange(
+  options: ChangeOptions,
+  ask: (change: ChangeDetails) => unknown,
+): boolean {
+  let isRefused = false;
+  ask(
+    createChangeDetails({
+      ...options,
+      cancel() {
+        isRefused = true;
+        options.cancel?.();
+      },
+    }),
+  );
+  return !isRefused;
 }

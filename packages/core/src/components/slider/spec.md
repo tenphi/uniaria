@@ -138,9 +138,10 @@ On a thumb's input:
 | Escape                 | During a pointer drag: puts the value back where the drag started (UI SDK).                 |
 
 A key is prevented, so the native range doesn't step too. A held key repeats
-and commits once, on release or when focus leaves. Read-only: the key is
-prevented and nothing moves. Thumbs never cross or push: each stops at the
-other. The tab order stays thumb, then end thumb, whatever the values (APG).
+and commits once, on release, when focus leaves, when a press of the
+pointer takes over or when the slider stops (settled in #266). Read-only: the key is prevented and nothing moves.
+Thumbs never cross or push: each stops at the other. The tab order stays
+thumb, then end thumb, whatever the values (APG).
 
 ## ARIA and state attributes per state
 

@@ -25,7 +25,8 @@
  *   arrows, Home and End move it, Enter or Space drops it, and Escape puts
  *   it back. Tab, or focus going anywhere else, puts it back too. Where
  *   Space selects, `grabKeys()` leaves it out, and Enter alone picks up, as
- *   React Aria's keyboard drag starts.
+ *   React Aria's keyboard drag starts; Enter and Space still drop it,
+ *   whichever keys picked it up.
  * - **Pointer.** A mouse or pen press on an item that moves 3 px drags it;
  *   the click after is prevented. Touch drags only from a `handle` part,
  *   since a finger on an item scrolls the list. The item under the pointer
@@ -35,11 +36,31 @@
  *   stays under the pointer while it does. With `hasPreview()`, a copy of
  *   the item follows the pointer above the page (`bindDragPreview`) and the
  *   item itself shows where it would drop, so a list that scrolls neither
- *   clips it nor grows under it.
+ *   clips it nor grows under it. While it drags, the arrows, Home, End,
+ *   Page Up, Page Down, Enter, Space and the grab keys are prevented and
+ *   kept from the item's other handlers, so roving focus and selection
+ *   don't act under the pointer.
+ * - **Direction.** Left and Right follow the list's reading direction, read
+ *   from the items' parent, so an item with a `dir` of its own doesn't
+ *   swap them. With `isReversed()`, for a list laid out in reverse
+ *   (`column-reverse`, `row-reverse`), the pointer and the arrows follow
+ *   the screen: Up in a `column-reverse` list moves an item to a later
+ *   place, which shows higher. Home and End still go to the first and last
+ *   place. Nothing reads it from the styles, since that would read them on
+ *   every pointer move.
+ * - **Grids.** Rows come from the items' boxes (`gridRows`), so items of
+ *   different heights share a row, for the drop and for Up and Down. A
+ *   reversed grid runs each row the other way; its rows still run top to
+ *   bottom.
  * - **Groups.** `group(key)` names the keys that move with an item, like
  *   the selection; they gather into one block where the item is.
  * - **Focus.** A framework that moves a focused element's node to reorder
- *   it drops focus to the body; it goes back to the item after the render.
+ *   it drops focus to the body; it goes back after the render, after a key,
+ *   a pointer drop or `move()`, to the element in the item that had it (a
+ *   handle, a "Move up" button), else to the item (UI SDK's `keepingFocus`).
+ * - **Items that change** while one moves: a block that moved stays after
+ *   the same item, one that hasn't follows the item, and the move ends,
+ *   with a pointer drag of it, if the item goes.
  * - **Announcements.** Each step is announced (`reorderMessage`, English,
  *   or `message()`), since nothing else tells a screen reader where the
  *   item went.
@@ -55,13 +76,15 @@ import {
   gridDropIndex,
   moveKeys,
 } from '../collections';
-import type { ChangeOptions } from '../runtime';
+import type { ReorderRect } from '../collections';
+import { gridRows } from '../collections/reorder';
+import type { ChangeDetails, ChangeOptions } from '../runtime';
 import { announce } from './announcer';
 import { createAutoScroll, scrolledAround } from './auto-scroll';
 import { bindDragPreview } from './drag-preview';
 import type { DragPreview } from './drag-preview';
 import type { AutoScroll, AutoScrollSettings } from './auto-scroll';
-import { changeOf } from './change';
+import { changeOf, requestChange } from './change';
 import { createDrag } from './drag';
 import { isComposing } from './events';
 import { isRtl } from './locale';
@@ -109,19 +132,29 @@ export interface ReorderOptions {
   keys(): readonly string[];
   /**
    * Asks for a new order, once, when an item drops. Pass `change` on to a
-   * bindable's `set()` and return what it returns, so a refused change
-   * puts the item back: `(keys, change) => ctx.props.order.set(keys, change)`.
+   * bindable's `set()`: `(keys, change) => ctx.props.order.set(keys, change)`.
+   * Cancelling it refuses the order and puts the item back: `change.cancel()`
+   * here, or the bindable's owner cancelling the details it got. A
+   * controlled order that arrives on the next render isn't a refusal.
    */
-  onReorder(keys: readonly string[], change: ChangeOptions): boolean | void;
+  onReorder(keys: readonly string[], change: ChangeDetails): void;
   /** `vertical` (default), `horizontal` or `grid`. */
   axis?(): ReorderAxis;
+  /**
+   * Whether the items show in the reverse of their order, as with
+   * `flex-direction: column-reverse` or `row-reverse`, so the pointer and
+   * the arrows follow the screen; `false`. In a grid, each row runs the
+   * other way, and the rows still run top to bottom.
+   */
+  isReversed?(): boolean;
   /** The keys that move with `key`, like the selection; `key` alone by default. */
   group?(key: string): Iterable<string>;
   /** An item that can't be picked up. It still moves aside for others. */
   isDisabled?(key: string): boolean;
   /**
-   * The keys that pick an item up and drop it: `Enter` and `' '` (Space)
-   * by default. Pass `['Enter']` where Space selects.
+   * The keys that pick an item up: `Enter` and `' '` (Space) by default.
+   * Pass `['Enter']` where Space selects. Enter and Space drop it,
+   * whichever keys picked it up.
    */
   grabKeys?(): readonly string[];
   /**
@@ -163,8 +196,9 @@ export interface Reorder {
    * `keydown`, and its `pointerdown` without a handle. Pass the item's
    * other handlers (its press, its roving focus) as `handlers`, and use
    * what this returns in their place: a key the reorder takes, like the
-   * Enter that drops an item, doesn't reach them, and a drag ends their
-   * press without pressing, as the browser's own drag does.
+   * Enter that drops an item or an arrow under a pointer drag, doesn't
+   * reach them, and a drag ends their press without pressing, as the
+   * browser's own drag does.
    */
   itemProps(key: string, handlers?: DomHandlers): DomPartProps;
   /** A handle's `pointerdown`. */
@@ -179,8 +213,8 @@ export interface Reorder {
   cancel(): void;
   /**
    * Moves an item to `index` among the others at once, like a "Move to
-   * top" menu item, and returns whether the order took. `change` is
-   * `{ reason: 'action' }` by default.
+   * top" menu item. Returns `false` when nothing changes or the change is
+   * cancelled. `change` is `{ reason: 'action' }` by default.
    */
   move(key: string, index: number, change?: ChangeOptions): boolean;
 }
@@ -209,15 +243,122 @@ interface Draft {
   /** Every key in the order shown now. */
   readonly order: readonly string[];
   readonly isPointer: boolean;
+  /** Whether the block left where it was picked up. */
+  readonly hasMoved: boolean;
 }
 
-/** How many items the first row holds, from their tops. */
-function columnsOf(tops: readonly number[]): number {
-  let count = 0;
-  while (count < tops.length && Math.abs(tops[count]! - tops[0]!) < 1) {
-    count++;
+/** How many of `order`'s other keys come before `key`: where `keys` gather. */
+const gatherIndex = (
+  order: readonly string[],
+  key: string,
+  keys: readonly string[],
+) =>
+  order.slice(0, order.indexOf(key)).filter((each) => !keys.includes(each))
+    .length;
+
+/**
+ * The place in `rest` right after the nearest key before `from` in `shown`
+ * that `rest` still holds; 0 when none does. A block that moved stays after
+ * the same item as items come and go around it.
+ */
+export function placeAfterSame(
+  shown: readonly string[],
+  from: number,
+  rest: readonly string[],
+): number {
+  for (let at = from - 1; at >= 0; at--) {
+    const found = rest.indexOf(shown[at]!);
+    if (found >= 0) return found + 1;
   }
-  return Math.max(1, count);
+  return 0;
+}
+
+/**
+ * Whether the list `item` sits in runs right to left: its parent's
+ * direction, so an item with a `dir` of its own doesn't swap the arrows.
+ */
+export function isParentRtl(item: HTMLElement | null): boolean {
+  return isRtl(item?.parentElement ?? item);
+}
+
+/** The keys that move focus, select or press in a list, besides the grab keys. */
+const POINTER_DRAG_KEYS = new Set([
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+  'Enter',
+  ' ',
+]);
+
+/**
+ * Prevents a key that would move focus, select or press under a pointer
+ * drag: roving focus and selection leave a prevented key alone, and
+ * `itemProps()` keeps it from the item's other handlers. Escape is the
+ * drag's own.
+ */
+export function preventPointerDragKey(
+  event: KeyboardEvent,
+  grabKeys: readonly string[],
+): void {
+  if (POINTER_DRAG_KEYS.has(event.key) || grabKeys.includes(event.key)) {
+    event.preventDefault();
+  }
+}
+
+/** The element focus is on in `item`, or `null` when it is elsewhere. */
+export function focusIn(item: HTMLElement | null): HTMLElement | null {
+  const active = item?.ownerDocument.activeElement;
+  return item && active && item.contains(active)
+    ? (active as HTMLElement)
+    : null;
+}
+
+/**
+ * Puts focus back in `key`'s item when a render that moved its node dropped
+ * it to the body: after the flush, and after the framework's render. It
+ * goes where it was in the item (`focused`: a handle, a button), on a node
+ * the framework moved, or on the item's handle when it made the item anew,
+ * else on the item.
+ */
+export function keepItemFocus(
+  ctx: InteractionContext,
+  key: string,
+  item: (key: string) => HTMLElement | null,
+  handle: (key: string) => HTMLElement | null,
+  focused: HTMLElement | null,
+): void {
+  const wasOnHandle = !!focused && !!handle(key)?.contains(focused);
+  const restore = () => {
+    const node = item(key);
+    if (!node?.isConnected) return;
+    const doc = node.ownerDocument;
+    const active = doc.activeElement;
+    if (active !== null && active !== doc.body) return;
+    const target =
+      focused?.isConnected && node.contains(focused)
+        ? focused
+        : wasOnHandle
+          ? (handle(key) ?? node)
+          : node;
+    target.focus({ preventScroll: true });
+    node.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  };
+  ctx.afterFlush(restore);
+  setTimeout(restore);
+}
+
+/**
+ * How many items the first row holds, from their boxes: rows as
+ * `gridDropIndex` finds them, so items of different heights count.
+ */
+function columnsOf(rects: readonly ReorderRect[]): number {
+  const first = gridRows(rects)[0];
+  return first ? first.end - first.start : 1;
 }
 
 const isSameOrder = (a: readonly string[], b: readonly string[]) =>
@@ -228,8 +369,13 @@ export function createReorder(
   options: ReorderOptions,
 ): Reorder {
   const draft = ctx.state<Draft | null>(null);
-  /** The key a pointer pressed, which a drag would move. */
+  /** The key the drag took a press on, which it moves. */
   let pressed: string | null = null;
+  /**
+   * The key of a press being offered to the drag, until it takes or leaves
+   * it: a second finger, which it leaves, never replaces the first's.
+   */
+  let offered: string | null = null;
   /** Stops listening for focus leaving a keyboard draft. */
   let stopWatchingFocus: (() => void) | null = null;
 
@@ -240,6 +386,7 @@ export function createReorder(
       ? null
       : ((ctx.itemElement(options.handle, key) as HTMLElement | null) ?? null);
   const axis = () => options.axis?.() ?? 'vertical';
+  const isReversed = () => options.isReversed?.() ?? false;
   const isDisabled = (key: string) => options.isDisabled?.(key) ?? false;
   const grabKeys = () => options.grabKeys?.() ?? ['Enter', ' '];
 
@@ -257,22 +404,26 @@ export function createReorder(
     },
   );
 
-  // Items added or removed while one moves: the draft keeps its place among
-  // the items still there, and ends if the item itself went.
+  // Items added or removed while one moves: a block that moved stays after
+  // the same item, one that hasn't follows the item, and the move ends,
+  // with the pointer drag moving it, if the item itself went.
   ctx.watch(
     () => options.keys(),
     (now) => {
       const current = draft.get();
       if (!current) return;
       if (!now.includes(current.key)) {
-        endDraft();
+        abandon();
         return;
       }
       const keys = now.filter((key) => current.keys.includes(key));
-      const first = current.order.indexOf(current.keys[0]!);
-      const index = current.order
-        .slice(0, first)
-        .filter((key) => now.includes(key) && !keys.includes(key)).length;
+      const index = current.hasMoved
+        ? placeAfterSame(
+            current.order,
+            current.order.indexOf(current.keys[0]!),
+            now.filter((key) => !keys.includes(key)),
+          )
+        : gatherIndex(now, current.key, keys);
       const order = moveKeys(now, keys, index);
       if (
         isSameOrder(order, current.order) &&
@@ -308,23 +459,9 @@ export function createReorder(
     announce(text, node ? { document: node.ownerDocument } : {});
   };
 
-  /**
-   * Puts focus back on `key` when a render that moved its node dropped it
-   * to the body: after the flush, and after the framework's render.
-   */
-  const keepFocus = (key: string) => {
-    const restore = () => {
-      const node = element(key);
-      if (!node?.isConnected) return;
-      const doc = node.ownerDocument;
-      const active = doc.activeElement;
-      if (active !== null && active !== doc.body) return;
-      node.focus({ preventScroll: true });
-      node.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-    };
-    ctx.afterFlush(restore);
-    setTimeout(restore);
-  };
+  /** Puts focus back where it is in `key`'s item, once a render moved it. */
+  const keepFocus = (key: string, focused = focusIn(element(key))) =>
+    keepItemFocus(ctx, key, element, handleOf, focused);
 
   /** Ends the draft without a word: a stop, or the item removed. */
   const endDraft = () => {
@@ -363,14 +500,12 @@ export function createReorder(
       (each) => each === key || (group.has(each) && !isDisabled(each)),
     );
     // The group gathers where the item is: after the other keys before it.
-    const before = order
-      .slice(0, order.indexOf(key))
-      .filter((each) => !keys.includes(each)).length;
     const current: Draft = {
       key,
       keys,
-      order: [...moveKeys(order, keys, before)],
+      order: [...moveKeys(order, keys, gatherIndex(order, key, keys))],
       isPointer,
+      hasMoved: false,
     };
     draft.set(current);
     say('grab', current, current.order);
@@ -386,7 +521,7 @@ export function createReorder(
     if (!current) return;
     const order = moveKeys(current.order, current.keys, index);
     if (order === current.order) return;
-    draft.set({ ...current, order });
+    draft.set({ ...current, order, hasMoved: true });
     say('move', current, order);
     if (!current.isPointer) keepFocus(current.key);
   };
@@ -408,7 +543,9 @@ export function createReorder(
     if (isSameOrder(current.order, committed)) {
       say('drop', current, committed);
     } else if (
-      options.onReorder([...current.order], changeOf('drag', event)) === false
+      !requestChange(changeOf('drag', event), (change) =>
+        options.onReorder([...current.order], change),
+      )
     ) {
       // Refused: the items are back where `keys()` has them.
       say('cancel', current, committed);
@@ -427,13 +564,19 @@ export function createReorder(
       .filter((node) => node !== null);
     const rects = others.map((node) => node.getBoundingClientRect());
     const kind = axis();
-    const isReversed = kind !== 'vertical' && isRtl(others[0]);
-    if (kind === 'grid') return gridDropIndex(rects, { x, y }, { isReversed });
     const isVertical = kind === 'vertical';
+    // Up a reversed column, or against the reading direction along a row:
+    // right to left, or left to right in a reversed right-to-left row.
+    const isBackward = isVertical
+      ? isReversed()
+      : isReversed() !== isParentRtl(element(current.key));
+    if (kind === 'grid') {
+      return gridDropIndex(rects, { x, y }, { isReversed: isBackward });
+    }
     const middles = rects.map((rect) =>
       isVertical ? rect.top + rect.height / 2 : rect.left + rect.width / 2,
     );
-    return dropIndex(middles, isVertical ? y : x, { isReversed });
+    return dropIndex(middles, isVertical ? y : x, { isReversed: isBackward });
   };
 
   /** Where a pointer drag started, to keep the item under the pointer. */
@@ -452,6 +595,8 @@ export function createReorder(
     readonly scroll: AutoScroll | null;
     /** The copy that follows the pointer, with `hasPreview()`. */
     readonly preview: DragPreview | null;
+    /** Where focus was in the item as the drag began, to put it back. */
+    readonly focused: HTMLElement | null;
   } | null = null;
 
   // Layout offsets ignore transforms, so the translation doesn't count
@@ -523,19 +668,29 @@ export function createReorder(
   };
 
   const drag = createDrag(ctx, {
-    element: () => (pressed === null ? null : element(pressed)),
+    element: () => {
+      const key = offered ?? pressed;
+      return key === null ? null : element(key);
+    },
     threshold: 3,
     allowsKeyboard: () => false,
     shouldCancelOnEscape: () => true,
     pointerTypes: options.handle ? ['mouse', 'pen', 'touch'] : ['mouse', 'pen'],
     // A press a control inside the item handled, or one in a text field,
     // where it places the caret, stays theirs.
-    shouldStart: (event) =>
-      pressed !== null &&
-      draft.get() === null &&
-      !isDisabled(pressed) &&
-      !event.defaultPrevented &&
-      !isTextEntry(event.composedPath?.()[0] ?? event.target),
+    shouldStart: (event) => {
+      if (
+        offered === null ||
+        draft.get() !== null ||
+        isDisabled(offered) ||
+        event.defaultPrevented ||
+        isTextEntry(event.composedPath?.()[0] ?? event.target)
+      ) {
+        return false;
+      }
+      pressed = offered;
+      return true;
+    },
     onDragStart: (detail) => {
       const key = pressed;
       const node = key === null ? null : element(key);
@@ -579,6 +734,8 @@ export function createReorder(
                 },
               }),
         preview: options.hasPreview?.() ? previewOf(node, from) : null,
+        // The press focused the item, which the renders moving it dropped.
+        focused: focusIn(node),
       };
       place();
       return true;
@@ -594,19 +751,29 @@ export function createReorder(
       placeAfterRender();
     },
     onDragEnd: (detail) => {
+      const key = follow?.key;
+      const focused = follow?.focused ?? null;
       stopFollowing();
       pressed = null;
       if (detail.isCanceled) cancel();
       else drop(detail.event);
+      if (key !== undefined && focused) keepFocus(key, focused);
     },
   });
 
-  // Stopping mid-move puts the items back, without a word.
-  ctx.effect(() => () => {
-    drag.cancel();
+  /**
+   * Ends the move without a word, and the pointer drag moving it: a stop,
+   * or the item removed. The draft ends first, so the canceled drag's end
+   * finds nothing to put back and say.
+   */
+  const abandon = () => {
     stopFollowing();
     endDraft();
-  });
+    drag.cancel();
+  };
+
+  // Stopping mid-move puts the items back, without a word.
+  ctx.effect(() => abandon);
 
   if (options.handle) {
     ctx.itemEffect(options.handle, (_key, node) => {
@@ -627,11 +794,16 @@ export function createReorder(
     if (!order.includes(key)) return false;
     const next = moveKeys(order, [key], index);
     if (next === order) return false;
-    const node = element(key);
-    const hadFocus = !!node && node.ownerDocument.activeElement === node;
-    if (options.onReorder([...next], change) === false) return false;
+    // Read first: the change can move the item. Focus on a control inside
+    // it, like a "Move up" button, stays there.
+    const focused = focusIn(element(key));
+    if (
+      !requestChange(change, (asked) => options.onReorder([...next], asked))
+    ) {
+      return false;
+    }
     say('drop', { key, keys: [key] }, next);
-    if (hadFocus) keepFocus(key);
+    if (focused) keepFocus(key, focused);
     return true;
   };
 
@@ -646,21 +818,24 @@ export function createReorder(
       kind === 'grid' &&
       (event.key === 'ArrowUp' || event.key === 'ArrowDown')
     ) {
-      const tops = current.order
-        .map(element)
-        .filter((node) => node !== null)
-        .map((node) => node.getBoundingClientRect().top);
-      const columns = columnsOf(tops);
+      const columns = columnsOf(
+        current.order
+          .map(element)
+          .filter((node) => node !== null)
+          .map((node) => node.getBoundingClientRect()),
+      );
       const to = index + (event.key === 'ArrowUp' ? -columns : columns);
       // A row up from the first row, or down from the last, stays put.
       return to < 0 || to > last ? index : to;
     }
     const direction = arrowDirection(event.key, {
       axis: kind === 'grid' ? 'horizontal' : kind,
-      isRtl: isRtl(element(current.key)),
+      isRtl: isParentRtl(element(current.key)),
     });
     if (direction === null) return undefined;
-    return Math.max(0, Math.min(last, index + direction));
+    // A reversed list shows a later place up, or the other way along a row.
+    const step = isReversed() ? -direction : direction;
+    return Math.max(0, Math.min(last, index + step));
   };
 
   /** A key pressed on the item itself or its handle, not a control in it. */
@@ -686,7 +861,13 @@ export function createReorder(
         !isDisabled(key)
       ) {
         const order = options.keys();
-        const to = stepOf(event, { key, keys: [key], order, isPointer: false });
+        const to = stepOf(event, {
+          key,
+          keys: [key],
+          order,
+          isPointer: false,
+          hasMoved: false,
+        });
         if (to === undefined) return;
         event.preventDefault();
         move(key, to, changeOf('drag', event));
@@ -697,7 +878,10 @@ export function createReorder(
       if (grab(key, false)) event.preventDefault();
       return;
     }
-    if (current.isPointer) return;
+    if (current.isPointer) {
+      preventPointerDragKey(event, grabKeys());
+      return;
+    }
     if (event.key === 'Tab') {
       cancel(false);
       return;
@@ -717,8 +901,12 @@ export function createReorder(
   };
 
   const onPointerDown = (key: string, event: PointerEvent) => {
-    pressed = key;
-    drag.handlers.pointerdown?.(event as never);
+    offered = key;
+    try {
+      drag.handlers.pointerdown?.(event as never);
+    } finally {
+      offered = null;
+    }
   };
 
   /** Each item's other handlers, for the `dragstart` that ends a press. */

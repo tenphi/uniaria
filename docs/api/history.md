@@ -44,6 +44,10 @@ await history.seek(0); // the panel as it was when recording started
 | `keys`           | `string[]`                         | The keys worth an entry, as the protocol names them. `value`, `checked` and `pressed` by default; add `open` to record overlays.                     |
 | `shouldCoalesce` | `boolean`                          | Folds a run of changes to one component's key, by one source for one reason, into one entry, like the letters of a word typed. `true` by default.    |
 
+A drag that commits, like a Slider's or a Splitter's, is one entry either
+way: the bridge reports it once, when it ends, so one undo puts back where
+the drag started.
+
 | Member                | Description                                                                                                                                                                 |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `entries()`           | Every entry, oldest first (below).                                                                                                                                          |
@@ -68,7 +72,8 @@ Display name to Acme Inc".
   `set<Key>` action (`setValue`, `setChecked`), as an agent's step: your
   `allow` is asked, and a controlled component's change callback can still
   refuse it, which counts as not put back. Putting values back records no
-  new entry.
+  new entry. The value goes back exactly: `"Acme"` after `"ACME"`, an empty
+  number field after a number.
 - **A newer change wins.** A change someone makes while a value waits on
   `allow` stays, and that value isn't put back.
 - **The future goes.** A change made after stepping back drops the entries

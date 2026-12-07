@@ -178,6 +178,42 @@ describe('createAutoScroll', () => {
     ]);
   });
 
+  it('scrolls no further than the end a scroller had as the drag reached it', async () => {
+    // A dragged item translated by the scroll grows the content as it goes.
+    const { box, inner } = scroller('', 'height: 300px');
+    const scroll = make({
+      onScroll: ({ scrolled }) => {
+        inner.style.height = `${300 + scrolled[0]!.y}px`;
+      },
+    });
+    scroll.update(100, 216);
+    await frames(30);
+    expect(box.scrollTop).toBeGreaterThan(90);
+    expect(box.scrollTop).toBeLessThanOrEqual(100);
+    // The next drag starts from the end the scroller has then.
+    scroll.stop();
+    scroll.update(100, 216);
+    await frames(3);
+    expect(box.scrollTop).toBeGreaterThan(100);
+  });
+
+  it('caps the page at the end it had as the drag reached it, too', async () => {
+    const height = window.innerHeight + 300;
+    document.body.setAttribute('style', `height: ${height}px; margin: 0`);
+    const page = document.scrollingElement!;
+    const end = page.scrollHeight - page.clientHeight;
+    expect(end).toBeGreaterThan(200);
+    const scroll = make({
+      onScroll: ({ scrolled }) => {
+        document.body.style.height = `${height + scrolled[0]!.y}px`;
+      },
+    });
+    scroll.update(50, window.innerHeight - 2);
+    await frames(40);
+    expect(window.scrollY).toBeGreaterThan(end - 20);
+    expect(window.scrollY).toBeLessThanOrEqual(end);
+  });
+
   it('looks past the element `ignore` returns', async () => {
     const { box } = scroller();
     const cover = document.createElement('div');
@@ -193,6 +229,57 @@ describe('createAutoScroll', () => {
     await frames(3);
     expect(box.scrollTop).toBeGreaterThan(0);
     expect(cover.scrollTop).toBe(0);
+  });
+
+  it('reports a scroll it didn’t do, of a scroller that was under the pointer, once', async () => {
+    const { box } = scroller();
+    const seen: AutoScrolled[][] = [];
+    const scroll = make({
+      onScroll: ({ scrolled }) => seen.push([...scrolled]),
+    });
+    // The middle: nothing to scroll by itself.
+    scroll.update(100, 120);
+    await frames(2);
+    expect(seen).toEqual([]);
+    // The wheel, the keyboard or a script.
+    box.scrollTop = 40;
+    await frames(2);
+    expect(seen).toEqual([[{ scroller: box, x: 0, y: 40 }]]);
+  });
+
+  it('reports a scroll of the page, measured from where the drag began', async () => {
+    document.body.style.height = '3000px';
+    window.scrollTo(0, 20);
+    // From 0 to 600 px in the viewport: the pointer stays far from its edges.
+    const { box } = scroller('height: 600px');
+    const seen: AutoScrolled[][] = [];
+    const scroll = make({
+      onScroll: ({ scrolled }) => seen.push([...scrolled]),
+    });
+    scroll.update(100, 300);
+    window.scrollTo(0, 80);
+    await frames(2);
+    expect(seen).toEqual([
+      [{ scroller: document.scrollingElement, x: 0, y: 60 }],
+    ]);
+    expect(box.scrollTop).toBe(0);
+  });
+
+  it('ignores a scroll of something that wasn’t around the pointer, and any after stop()', async () => {
+    const { box } = scroller();
+    const other = scroller('left: 300px');
+    const seen: AutoScrolled[][] = [];
+    const scroll = make({
+      onScroll: ({ scrolled }) => seen.push([...scrolled]),
+    });
+    scroll.update(100, 120);
+    other.box.scrollTop = 40;
+    await frames(2);
+    expect(seen).toEqual([]);
+    scroll.stop();
+    box.scrollTop = 40;
+    await frames(2);
+    expect(seen).toEqual([]);
   });
 });
 

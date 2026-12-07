@@ -268,6 +268,37 @@ describe('createPanel size variables', () => {
     });
   });
 
+  it('catches up with a change made while stopped', () => {
+    // A custom element constructed closed whose `isExpanded` is set before
+    // it connects, or that opens while it is off the page.
+    const panel = document.createElement('div');
+    panel.innerHTML = '<p style="margin: 0; height: 60px">Ships.</p>';
+    document.body.append(panel);
+    const instance = createInstance(disclosurePanel, { props: {} as never });
+    const binder = createBinder(instance);
+    binder.attach('panel', panel);
+    const height = () => panel.style.getPropertyValue('--panel-height');
+    const restart = (isExpanded: boolean) => {
+      binder.stop();
+      instance.stop();
+      instance.setProps({ isExpanded } as never);
+      instance.sync();
+      instance.start();
+      binder.start();
+    };
+    stops.push(() => {
+      binder.stop();
+      instance.stop();
+    });
+    restart(true);
+    expect(panel.hasAttribute('hidden')).toBe(false);
+    expect(height()).toBe('auto');
+    restart(false);
+    expect(height()).toBe('0px');
+    restart(true);
+    expect(height()).toBe('auto');
+  });
+
   it('settles at once without a transition', async () => {
     const { panel, toggle, height } = render();
     toggle();

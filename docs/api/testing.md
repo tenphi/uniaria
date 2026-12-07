@@ -146,7 +146,7 @@ Each scenario receives:
 | `events`, `eventNames()`, `clearEvents()` | The recorded events, in order: `{ name, detail }`.                                                                                                                                                                                                              |
 | `state()`                                 | What the definition's `expose()` returns now.                                                                                                                                                                                                                   |
 | `setProps(props)`                         | Merges new props, the way the adapter's consumers pass them; resolves once the DOM shows them.                                                                                                                                                                  |
-| `call(action)`                            | Calls one of the component's public [actions](./core.md#actions), such as `'open'`, the way the adapter's consumers do; resolves once the DOM shows the result.                                                                                                 |
+| `call(action, ...args)`                   | Calls one of the component's public [actions](./core.md#actions), such as `'open'`, with `args`, the way the adapter's consumers do; resolves with what it returned, awaited, once the DOM shows the result.                                                    |
 | `renderCount()`                           | How many times the framework rendered the owning component. `0` for custom elements.                                                                                                                                                                            |
 
 The runner cleans up after every scenario: it releases held buttons, keys and
@@ -175,13 +175,13 @@ interface ConformanceAdapter {
 | `record(event, detail)` | Call it whenever one of `events` fires: the React callback's argument, or the DOM event's `detail`. Record only this component's own events, not a nested component's that bubble up. |
 | `container`             | An empty element attached to `document.body`. Render into it.                                                                                                                         |
 
-| `AdapterMount`    | Description                                                                                                                        |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `setProps(props)` | Merges props as consumers update them. Resolves once the DOM reflects them.                                                        |
-| `call(action)`    | Calls a public action the way consumers do: the React handle's `actions`, the element's method. Resolves once the DOM reflects it. |
-| `state()`         | The object `expose()` returns now: `instance.getState()`.                                                                          |
-| `renderCount()`   | Framework renders of the component that owns the instance, the first included; `0` without renders.                                |
-| `unmount()`       | Removes everything rendered and stops the instance.                                                                                |
+| `AdapterMount`          | Description                                                                                                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `setProps(props)`       | Merges props as consumers update them. Resolves once the DOM reflects them.                                                                                                    |
+| `call(action, ...args)` | Calls a public action with `args` the way consumers do: the React handle's `actions`, the element's method. Resolves with what it returned, awaited, once the DOM reflects it. |
+| `state()`               | The object `expose()` returns now: `instance.getState()`.                                                                                                                      |
+| `renderCount()`         | Framework renders of the component that owns the instance, the first included; `0` without renders.                                                                            |
+| `unmount()`             | Removes everything rendered and stops the instance.                                                                                                                            |
 
 Attribute changes must be visible as soon as the interaction that caused them
 resolves, since scenarios assert right after an awaited input. The shared
@@ -242,9 +242,13 @@ export const acmeElements: ConformanceAdapter = {
       async setProps(next) {
         Object.assign(host, next);
       },
-      async call(action) {
+      async call(action, ...args) {
         // The element's own method, as consumers call it.
-        (host as unknown as Record<string, () => void>)[action]!();
+        const methods = host as unknown as Record<
+          string,
+          (...args: readonly unknown[]) => unknown
+        >;
+        return await methods[action]!(...args);
       },
       state: () => host.instance.getState() as Record<string, unknown>,
       renderCount: () => 0,
@@ -366,9 +370,9 @@ when there are none.
 checkPattern(root: Element, pattern: Pattern): Promise<void>
 ```
 
-`root` is the widget's element or one around it; a trigger that names its
-popup with `aria-controls` finds a popup rendered elsewhere. Open a menu or a
-dialog before checking it.
+`root` is the widget's element or one around it, in the page or inside a
+shadow root; a trigger that names its popup with `aria-controls` finds a
+popup rendered elsewhere. Open a menu or a dialog before checking it.
 
 It checks, in order:
 
@@ -379,18 +383,21 @@ It checks, in order:
   one tab stop per composite.
 - **Keys:** the pattern's keys, pressed with real input from the focused
   element: arrows by `aria-orientation`, swapped right to left; Home and End;
-  typeahead; Escape; Enter and Space.
+  typeahead; Escape; Enter and Space. WebKit doesn't swap a native range
+  input's Left and Right, so they aren't checked there right to left.
 - **Focus:** after every key, focus must not fall to `<body>` or land inside
   `inert` or `aria-hidden` content. A key that drops focus to the body stops
-  the check, since every later key would go there.
+  the check, since every later key would go there. Tab may move focus out
+  of a non-modal dialog and out of the page, as it does past the page's
+  last stop.
 
 | Pattern                 | Checks                                                                                                                                                                      |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `listbox`               | Options with `aria-selected`; arrows, Home and End; Space selects (toggles in a multi-select list); typeahead. A combobox's list needs no tab stop of its own.              |
-| `menu`                  | An open menu and its button (`aria-haspopup`, `aria-expanded`); arrows, Home, End and typeahead; Escape closes it back to the button; Enter opens it and activates an item. |
-| `menubar`               | Wrapping arrows, Home and End; the arrow across the bar opens an item's menu with focus inside, and Escape closes it.                                                       |
+| `listbox`               | Options with `aria-selected` or `aria-checked`; focus enters on the selected one, else the first; arrows, Home and End; Space selects (toggles if multi-select); typeahead. |
+| `menu`                  | An open menu and its button (`aria-haspopup`, `aria-expanded`); arrows, typeahead, Home and End unless arrows wrap; Escape closes it; Enter opens it and activates an item. |
+| `menubar`               | A name; arrows, and Home and End unless they wrap; the arrow across the bar opens an item's menu with focus inside, and Escape closes it.                                   |
 | `tabs`                  | A named tab list, one selected tab on the tab stop, panels labelled by their tabs; wrapping arrows, Home and End; Enter and Space activate.                                 |
-| `radio-group`           | One checked radio on the tab stop; Space checks; every arrow moves, checks and wraps.                                                                                       |
+| `radio-group`           | One checked radio on the tab stop, else the first radio; Space checks; every arrow moves, checks and wraps.                                                                 |
 | `toolbar`               | Arrows along its orientation, Home and End; a name when the page has more than one toolbar.                                                                                 |
 | `tree`                  | Branches with `aria-expanded`; Up, Down, Home and End; Right and Left expand, enter, leave and collapse a branch; typeahead.                                                |
 | `dialog`, `alertdialog` | An open, named dialog with focus inside; Tab and Shift+Tab wrap inside a modal one; Escape closes it and gives focus back. An alert dialog has `aria-describedby`.          |
@@ -401,15 +408,30 @@ It checks, in order:
 | `switch`                | Every switch's name and `aria-checked`, which Space toggles.                                                                                                                |
 | `checkbox`              | Every checkbox's name and checked state, which Space toggles.                                                                                                               |
 
-It holds widgets to more than the APG's letter in three places:
+A listbox that is a combobox's popup follows the combobox's keys instead:
+it needs no name, tab stop or focus of its own, and its arrows are checked
+only between its ends, where they may give focus back to the combobox.
+Home and End may move the caret, so they aren't checked, and typeahead is
+checked only when the combobox isn't editable, since typing in one that is
+types in it.
+
+A dialog that makes the page behind it inert is modal, so it needs
+`aria-modal="true"`, as the APG's modal dialog has, for screen readers to
+know the rest is out of reach. A `<dialog>` opened with `showModal()` is
+modal without it, since the browser says so itself.
+
+It holds widgets to more than the APG's letter in these places:
 
 - **Home and End are required** in a listbox, tabs and a toolbar, where the
   APG makes them optional.
-- **A modal dialog needs `aria-modal="true"`**: one that makes the page
-  behind it inert, so screen readers know the rest is out of reach. A
-  `<dialog>` opened with `showModal()` is modal without it, since the browser
-  says so itself.
-- **A tab list needs a name.**
+- **Typeahead is required** in a listbox, a menu and a tree, where the APG
+  recommends it (listbox, tree) or makes it optional (menu). Every UniAria
+  component with a list of items has it.
+- **Space selects the focused option** in a listbox whose selection doesn't
+  follow focus, where the APG names no key for it in a single-select list.
+  In a multi-select list it toggles the option, as the APG's recommended
+  model does; a list that toggles with Control+Space instead, as its
+  alternative model does, fails.
 
 It puts focus and state back where it can: arrows return to the item that
 had focus, toggles are pressed again, and a popup a key closed is opened
@@ -421,9 +443,12 @@ body check, so assert where focus went yourself.
 
 Names and roles are approximations read from the DOM and computed styles
 (`role` and the implicit roles of common elements; `aria-labelledby`,
-`aria-label`, labels, content and `title`), since a page can't read the
-browser's accessibility tree. To check what is actually spoken, use
-[spoken output](#spoken-output).
+`aria-label`, labels, an image's alt or a button input's value, content and
+`title`), since a page can't read the
+browser's accessibility tree. An element that `display: none` or
+`visibility: hidden` hides counts for no role, tab stop, item or open popup,
+as browsers and screen readers skip it. To check what is actually spoken,
+use [spoken output](#spoken-output).
 
 It needs Vitest browser mode with `uniCommands` registered, as `keyboard`
 does (see [Running suites](#running-suites)). Call `releaseInput()` after

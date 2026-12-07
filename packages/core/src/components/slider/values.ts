@@ -23,6 +23,7 @@
  * `min + n × step`, as React Aria's and UI SDK's.
  */
 
+import { decimalsOf } from '../../dom/decimals';
 import {
   addDecimal,
   clamp,
@@ -275,21 +276,11 @@ export function keyTarget(
   }
 }
 
-/** How many decimals a number shows: `1e-7` has 7. */
-export function decimalsOf(value: number): number {
-  const text = String(value).toLowerCase();
-  const exponent = text.indexOf('e-');
-  if (exponent >= 0) {
-    const mantissa = text.slice(0, exponent).split('.')[1]?.length ?? 0;
-    return mantissa + Number(text.slice(exponent + 2));
-  }
-  return text.split('.')[1]?.length ?? 0;
-}
-
 /**
  * The value text's options: without a maximum of the consumer's, at least
  * the step's decimals, and never fewer than Intl would show, so a step of
- * 0.0001 never reads as 0 and dollars keep their cents (UI SDK).
+ * 0.0001 never reads as 0, dollars keep their cents (UI SDK) and compact
+ * notation keeps "1.5M".
  */
 export function displayOptions(
   options: Intl.NumberFormatOptions,
@@ -303,6 +294,12 @@ export function displayOptions(
     return options;
   }
   const decimals = decimalsOf(step) + (options.style === 'percent' ? -2 : 0);
+  // Compact notation rounds to significant digits ("1.5M"), which a
+  // maximum of fraction digits would override ("2M"): it keeps Intl's
+  // rounding unless the step needs more decimals.
+  if (options.notation === 'compact' && decimals <= defaultDecimals) {
+    return options;
+  }
   return {
     ...options,
     maximumFractionDigits: Math.min(

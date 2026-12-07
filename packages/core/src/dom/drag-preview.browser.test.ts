@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { bindDragPreview } from './drag-preview';
 import type { DragPreview } from './drag-preview';
+import { UNI_HOST } from './parts';
 
 const previews: DragPreview[] = [];
 afterEach(() => {
@@ -81,12 +82,37 @@ describe('bindDragPreview', () => {
     expect(element.querySelector('details')!.open).toBe(true);
   });
 
-  it('turns custom elements inside it into plain ones, which never connect', () => {
+  it('keeps the fields in it out of a form they name', () => {
+    const form = document.createElement('form');
+    form.id = 'signup';
+    document.body.append(form);
+    const element = item(
+      '<input name="email" form="signup" value="milk@example.com">',
+    );
+    bind(element);
+    expect(form.elements).toHaveLength(1);
+    expect([...new FormData(form).keys()]).toEqual(['email']);
+  });
+
+  it('keeps the list marker and the wrapping a list item has', () => {
+    const list = document.createElement('ul');
+    list.setAttribute('style', 'list-style: none; white-space: nowrap');
+    const element = document.createElement('li');
+    element.textContent = 'Milk';
+    list.append(element);
+    document.body.append(list);
+    const copy = bind(element).element;
+    expect(getComputedStyle(copy).listStyleType).toBe('none');
+    expect(getComputedStyle(copy).whiteSpace).toBe('nowrap');
+  });
+
+  it('turns UniAria elements inside it into plain ones, which never connect', () => {
     let connected = 0;
     const name = `uni-preview-probe-${Math.random().toString(36).slice(2)}`;
     customElements.define(
       name,
       class extends HTMLElement {
+        static readonly [UNI_HOST] = true;
         connectedCallback() {
           connected++;
         }
@@ -105,9 +131,14 @@ describe('bindDragPreview', () => {
     expect(preview.element.querySelector(name)).toBeNull();
   });
 
-  it('turns the element itself into a plain one when it is a custom element', () => {
+  it('turns the element itself into a plain one when it is a UniAria element', () => {
     const name = `uni-preview-host-${Math.random().toString(36).slice(2)}`;
-    customElements.define(name, class extends HTMLElement {});
+    customElements.define(
+      name,
+      class extends HTMLElement {
+        static readonly [UNI_HOST] = true;
+      },
+    );
     const host = document.createElement(name);
     host.setAttribute('style', 'display: block; width: 80px; height: 20px');
     host.textContent = 'Host';
@@ -116,6 +147,25 @@ describe('bindDragPreview', () => {
     expect(preview.element.localName).toBe('div');
     expect(preview.element.textContent).toBe('Host');
     expect(preview.element.hasAttribute('data-drag-preview')).toBe(true);
+  });
+
+  it('keeps other custom elements, which render in the copy as they do in the page', () => {
+    // An icon from another library that renders into its shadow root.
+    const name = `x-preview-icon-${Math.random().toString(36).slice(2)}`;
+    customElements.define(
+      name,
+      class extends HTMLElement {
+        connectedCallback() {
+          if (this.shadowRoot) return;
+          this.attachShadow({ mode: 'open' }).textContent = 'ICON';
+        }
+      },
+    );
+    const element = item(`Row <${name}></${name}>`);
+    const preview = bind(element);
+    const icon = preview.element.querySelector(name);
+    expect(icon).not.toBeNull();
+    expect(icon!.shadowRoot?.textContent).toBe('ICON');
   });
 
   it('goes into the shadow root its element is in', () => {

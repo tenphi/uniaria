@@ -11,7 +11,10 @@
  *   so case and accents don't matter. Letters that expand under the
  *   collator (`ß` and `ss`, `æ` and `ae`) don't match, since the slice
  *   keeps the query's length, as in React Aria. `startsWith()` and
- *   `endsWith()` compare only the slice at the start or the end.
+ *   `endsWith()` compare only the slice at the start or the end, and a
+ *   query longer than the text never matches, so `'Straße'` doesn't start
+ *   with `'strasse'` either: React Aria compares the whole text then, so
+ *   its filter keeps an item `matchRanges()` can't highlight.
  * - `matchRanges()` and `matchSegments()` find the same matches, for
  *   highlighting. Both work on the text in Unicode NFC form, which is the
  *   text itself for nearly every string; render `matchSegments()` and the
@@ -107,6 +110,9 @@ export function startsWith(
   if (query === '') return true;
   const source = text.normalize('NFC');
   const sought = query.normalize('NFC');
+  // A longer query would compare with the whole text, which a letter the
+  // collator expands can equal.
+  if (sought.length > source.length) return false;
   return collator.compare(source.slice(0, sought.length), sought) === 0;
 }
 
@@ -122,6 +128,7 @@ export function endsWith(
   if (query === '') return true;
   const source = text.normalize('NFC');
   const sought = query.normalize('NFC');
+  if (sought.length > source.length) return false;
   return collator.compare(source.slice(-sought.length), sought) === 0;
 }
 

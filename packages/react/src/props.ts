@@ -1,7 +1,8 @@
 /**
  * Neutral part props → React props (design decision 4): DOM attribute names
  * become React prop names, empty boolean attributes become `true`, and DOM
- * event names become React handler props.
+ * event names become React handler props, except those the adapter listens
+ * for on the element (`NATIVE_EVENTS`).
  */
 
 /** DOM attribute → React prop, where they differ. */
@@ -54,7 +55,6 @@ const EVENTS = new Map(
     'onAuxClick',
     'onBeforeInput',
     'onBeforeToggle',
-    'onChange',
     'onClick',
     'onCompositionEnd',
     'onCompositionStart',
@@ -116,6 +116,14 @@ EVENTS.set('focusout', 'onBlur');
 EVENTS.set('input', 'onInput');
 EVENTS.set('dblclick', 'onDoubleClick');
 
+/**
+ * DOM events the adapter listens for on the part element itself, since
+ * React's prop of the name is another event: its `onChange` fires on every
+ * keystroke in a text input and, for a checkbox, on the click, before a
+ * cancelled click is undone.
+ */
+export const NATIVE_EVENTS: ReadonlySet<string> = new Set(['change']);
+
 /** The React prop for a DOM attribute. */
 export function reactPropName(attribute: string): string {
   return ATTRIBUTES[attribute] ?? attribute;
@@ -136,8 +144,12 @@ export const reactStyleName = (name: string): string =>
     ? name
     : name.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
 
-/** The React handler prop for a DOM event name. */
-export function reactEventName(type: string): string {
+/**
+ * The React handler prop for a DOM event name, or `undefined` for one of
+ * `NATIVE_EVENTS`, which the adapter listens for on the element.
+ */
+export function reactEventName(type: string): string | undefined {
+  if (NATIVE_EVENTS.has(type)) return undefined;
   return (
     EVENTS.get(type) ?? `on${type.charAt(0).toUpperCase()}${type.slice(1)}`
   );

@@ -49,3 +49,17 @@ it('reports the request to a controlled consumer before press', () => {
   root.click();
   expect(log).toEqual(['change true', 'press false']);
 });
+
+// Only `undefined` leaves it uncontrolled: `null` is a controlled value.
+it('reads a controlled null as not pressed', () => {
+  const changes: boolean[] = [];
+  const { root } = mount({
+    isSelected: null,
+    onSelectedChange: (isSelected: boolean) => changes.push(isSelected),
+  });
+  expect(instance!.connect().root.attrs['aria-pressed']).toBe('false');
+  expect(instance!.connect().root.attrs['data-selected']).toBeUndefined();
+  expect(instance!.getState().isSelected).toBe(false);
+  root.click();
+  expect(changes).toEqual([true]);
+});

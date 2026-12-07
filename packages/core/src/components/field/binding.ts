@@ -5,6 +5,8 @@
  * form definition: it reaches the form through `formLink`.
  */
 
+import { partElement } from '../../dom';
+import type { InteractionContext } from '../../dom';
 import type { Bindable, Linked, PropReaders } from '../../runtime';
 import { prop } from '../../runtime';
 import type { ControlKind } from '../form/constraints';
@@ -106,14 +108,69 @@ export interface FieldBinding<T> {
   readonly check?: (value: unknown) => Issue | null;
   /**
    * The value its control holds when it differs from the control's own
-   * default (typed before upgrade, restored by the browser), which the form
-   * takes as the user's when the field binds (Form spec, Defaults).
+   * default (typed before upgrade, restored by the browser), with that
+   * default: the form takes the value as the user's when the field first
+   * binds (Form spec, Defaults). An element adopts what the control holds
+   * as the field's default, so where the two match, the control's own
+   * default is the field's default in the form instead.
    */
-  readonly readControl?: () => T | undefined;
+  readonly readControl?: () =>
+    { readonly value: T; readonly ownDefault: T } | undefined;
+  /**
+   * The default a group read from its controls' markup (the radios or
+   * checkboxes checked when they linked), or `undefined`. They often link
+   * after the field binds, so Field follows it and gives it to the form
+   * as the field's default, unless the field has an explicit one.
+   */
+  readonly markupDefault?: () => T | undefined;
   /**
    * Whether Field writes `name` and `form` on its control part. `false` for
    * a field that submits through other controls, which writes them itself
    * from `api.submitAttrs()`.
    */
   readonly isControlSubmitted?: boolean;
+}
+
+/** What a control holds apart from its own default, and that default. */
+export interface Held<T> {
+  readonly value: T;
+  readonly ownDefault: T;
+}
+
+/**
+ * A composer's `readControl`. `read` gives what the control on `part`
+ * holds and its own default. What it held as it attached, before the
+ * binder wrote to it, is the user's (typed before the element upgraded,
+ * restored by the browser); after that, only a value apart from the
+ * field's default (`fieldDefault`), changed while the field wasn't bound.
+ * The default the binder wrote there is no one's change.
+ */
+export function heldReader<T>(
+  ctx: InteractionContext,
+  part: string,
+  read: (element: HTMLElement) => Held<T>,
+  fieldDefault: () => T,
+): () => Held<T> | undefined {
+  let seen: HTMLElement | null = null;
+  let attached: Held<T> | undefined;
+  // Read as it attaches, before the binder writes the field's state to it.
+  const snapshot = () => {
+    const element = partElement(ctx, part);
+    if (!element || element === seen) return;
+    seen = element;
+    const held = read(element);
+    attached = Object.is(held.value, held.ownDefault) ? undefined : held;
+  };
+  ctx.effect(snapshot);
+  ctx.watch(() => partElement(ctx, part), snapshot);
+  return () => {
+    // Field may bind at start before the effect above has run.
+    snapshot();
+    const element = partElement(ctx, part);
+    if (!element) return undefined;
+    const held = read(element);
+    if (Object.is(held.value, held.ownDefault)) return undefined;
+    if (attached) return { value: held.value, ownDefault: attached.ownDefault };
+    return Object.is(held.value, fieldDefault()) ? undefined : held;
+  };
 }

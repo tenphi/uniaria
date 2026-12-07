@@ -26,7 +26,10 @@
  * React Aria's `useSlider` and `useSliderThumb` are the reference, with UI
  * SDK's additions: `valueCommit`, read-only, the gap between thumbs, Escape
  * during a drag and a press on stacked thumbs. `createDrag` captures the
- * pointer on the track, so a drag goes on outside it.
+ * pointer on the track, so a drag goes on outside it. Escape and the window
+ * losing focus put the values back where the press found them; the
+ * browser's `pointercancel` and a stop commit what a press, a drag or a
+ * held key reached.
  */
 
 import { NumberFormatter } from '@internationalized/number';
@@ -47,6 +50,8 @@ import {
   watchLanguage,
 } from '../../dom';
 import type { DomHandlers, DomPartProps, DragDetail } from '../../dom';
+import { onFormReset } from '../../dom/form-reset';
+import { createPendingCommit } from '../../dom/pending-commit';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { formFieldProps, readFormProps } from '../field/binding';
@@ -56,7 +61,6 @@ import {
   validityProps,
 } from '../field/labelling';
 import { formLink } from '../form/link';
-import { createPendingCommit } from '../pending-commit';
 import type { SliderValue } from './values';
 import {
   displayOptions,
@@ -299,14 +303,19 @@ export const slider = defineBehavior({
 
     // Keys: each press moves a thumb, and commits once the key comes up or
     // focus leaves, so a held key commits once (UI SDK).
-    let keys: { start: readonly number[]; thumb: number } | null = null;
+    let keys: {
+      start: readonly number[];
+      thumb: number;
+      /** The last key, for a commit no key event ends. */
+      event: KeyboardEvent;
+    } | null = null;
     const endKeys = (event?: Event) => {
       const held = keys;
       if (!held) return;
       keys = null;
       isDragging.set(false);
       active.set(null);
-      commit(held.start, changeOf('step', event));
+      commit(held.start, changeOf('step', event ?? held.event));
     };
     const onKeyDown = (index: number) => (event: KeyboardEvent) => {
       if (event.defaultPrevented || isDisabled()) return;
@@ -338,10 +347,11 @@ export const slider = defineBehavior({
       if (isReadOnly() || gesture) return;
       if (!keys) {
         pending.clear();
-        keys = { start: current, thumb: index };
+        keys = { start: current, thumb: index, event };
         isDragging.set(true);
         active.set(index);
       }
+      keys.event = event;
       setValues(
         moveThumb(current, index, target, range()),
         changeOf('step', event),
@@ -431,6 +441,8 @@ export const slider = defineBehavior({
       if (isReadOnly()) return false;
       // A press that missed its release, which no drag ends, ends here.
       if (gesture) finish(gesture, false);
+      // A key still held commits what it moved: the pointer takes over.
+      endKeys();
       pending.clear();
       const pressed = valueAt(event.clientX, event.clientY);
       if (pressed === null) return false;
@@ -453,15 +465,23 @@ export const slider = defineBehavior({
         }
       }
       // A release before any move never reaches the drag's end: it is
-      // heard here, after the drag's own listeners when it did start.
+      // heard here, after the drag's own listeners when it did start. So is
+      // the window losing focus, which puts the values back, as Escape does.
       const doc = (event.target as Node).ownerDocument ?? document;
+      const view = doc.defaultView;
       const onRelease = (release: PointerEvent) => {
         if (release.pointerId !== event.pointerId || drag.isDragging()) return;
         const current = gesture;
-        if (current) ctx.batch(() => finish(current, false));
+        if (current) ctx.batch(() => finish(current, false, release));
+      };
+      const onBlur = (blur: Event) => {
+        if (blur.target !== view || drag.isDragging()) return;
+        const current = gesture;
+        if (current) ctx.batch(() => finish(current, true, event));
       };
       doc.addEventListener('pointerup', onRelease);
       doc.addEventListener('pointercancel', onRelease);
+      view?.addEventListener('blur', onBlur);
       gesture = {
         index,
         stack,
@@ -472,6 +492,7 @@ export const slider = defineBehavior({
         stop() {
           doc.removeEventListener('pointerup', onRelease);
           doc.removeEventListener('pointercancel', onRelease);
+          view?.removeEventListener('blur', onBlur);
         },
       };
       isDragging.set(true);
@@ -512,9 +533,10 @@ export const slider = defineBehavior({
       onDragEnd: (detail) => {
         const current = gesture;
         if (!current) return;
-        // Only a browser's cancel or a stop gets here canceled: Escape is
-        // the slider's own, and puts the values back before.
-        finish(current, false, detail.event);
+        // The window losing focus puts the values back, as Escape does
+        // (Escape is the slider's own, and puts them back before). The
+        // browser's `pointercancel` and a stop keep what the drag reached.
+        finish(current, detail.cause === 'blur', detail.event);
       },
     });
 
@@ -523,6 +545,14 @@ export const slider = defineBehavior({
     ctx.watch(isLocked, (locked) => {
       if (!locked) return;
       if (gesture) finish(gesture, false);
+      endKeys();
+    });
+    // Stopping ends a press or held keys as finished, as `createArea` does:
+    // a press that never moved would otherwise keep its document listeners
+    // and commit on a release after the stop. A drag that started ends
+    // through `createDrag`'s own stop, with its last event.
+    ctx.effect(() => () => {
+      if (gesture && !drag.isDragging()) finish(gesture, false);
       endKeys();
     });
 
@@ -623,7 +653,6 @@ export const slider = defineBehavior({
       if (!form) return;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const onReset = (resetEvent: Event) => {
-        if (resetEvent.defaultPrevented) return;
         ctx.batch(() => {
           props.value.reset({
             change: changeOf('reset', resetEvent),
@@ -636,9 +665,9 @@ export const slider = defineBehavior({
         clearTimeout(timer);
         timer = setTimeout(writeInputs);
       };
-      form.addEventListener('reset', onReset);
+      const stopReset = onFormReset(form, onReset);
       return () => {
-        form.removeEventListener('reset', onReset);
+        stopReset();
         clearTimeout(timer);
       };
     });

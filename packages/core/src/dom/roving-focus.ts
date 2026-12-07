@@ -7,7 +7,8 @@
  * - The tab stop is the item focused last, else `initialKey()` (a tab list's
  *   selected tab), else the first enabled item.
  * - The arrows follow `axis()` (horizontal by default) and the reading
- *   direction of `root()`: right to left, Left and Right swap.
+ *   direction of `root()`, else of the focused item: right to left, Left
+ *   and Right swap.
  * - With `isWrapping()`, moving past an end wraps to the other.
  * - `onMove()` runs after a key moved focus: a tab list selects the tab
  *   there (selection follows focus).
@@ -31,9 +32,12 @@
  * - An item `focus()` or a move names that isn't rendered yet (next month's
  *   day, a virtualized row) is remembered: it takes the tab stop once it is
  *   an item, and focus once its element attaches, unless focus went
- *   somewhere else meanwhile (UI SDK's pending move). A move to a key the
- *   collection lacks still reaches `onMove()`, so the definition can render
- *   it. The wait ends after `PENDING_MS`.
+ *   somewhere else meanwhile (UI SDK's pending move). So is one `focus()`
+ *   names that can't take focus yet, such as a disabled item, until it can.
+ *   A move to a key the collection lacks still reaches `onMove()`, so the
+ *   definition can render it. The wait ends after `PENDING_MS`. In a shadow
+ *   root, focus is read in the composite's own tree, since the document's
+ *   active element is the host.
  * - Focus moves without the browser's scroll, which centers the item in
  *   Chromium, then scrolls it just into view, as React Aria's collections
  *   do.
@@ -42,7 +46,9 @@
  *   moves the field's caret, selects its text or types (the APG toolbar).
  * - With `allowsPageKeys()`, Page Up and Page Down move focus by the root's
  *   visible height, as React Aria's lists do, and to the first or last item
- *   when it doesn't scroll.
+ *   when it doesn't scroll. On the horizontal axis right to left, items are
+ *   measured from the root's right edge, where React Aria measures from its
+ *   left and so jumps to the end.
  * - With `allowsTypeahead()`, typing moves focus to the next item whose text
  *   starts with what was typed (`createTypeahead`, as Listbox has), in the
  *   root's language. A toolbar has none, as the APG's doesn't.
@@ -85,6 +91,7 @@ import { createFocusRecovery } from './focus-recovery';
 import {
   firstFocusable,
   focusableWalker,
+  focusedElementIn,
   isTabbable,
   lastFocusable,
 } from './focusable';
@@ -111,6 +118,23 @@ function takesArrows(target: EventTarget | null): boolean {
   return element?.tagName === 'INPUT' && /^(range|radio)$/.test(element.type);
 }
 
+/**
+ * Where focus is: the document's active element, and the one in a node's
+ * own tree, which differ in a shadow root, where the document's is the
+ * host.
+ */
+interface FocusPlace {
+  readonly page: Element | null;
+  readonly tree: Element | null;
+}
+
+function focusPlaceOf(node: Node | null | undefined): FocusPlace {
+  return {
+    page: node?.ownerDocument?.activeElement ?? null,
+    tree: node ? focusedElementIn(node) : null,
+  };
+}
+
 /** Typing extends nothing, even with Shift for a capital letter. */
 const TYPED: NavigationIntent = { isExtending: false, isFocusOnly: false };
 
@@ -119,9 +143,9 @@ export interface RovingFocusOptions {
   /** The element of an item, from its key: `ctx.itemElement('item', key)`. */
   element(key: string): HTMLElement | null;
   /**
-   * The composite's element: the arrows follow its reading direction,
-   * typeahead its language, and recovery sends focus to it when no item is
-   * left.
+   * The composite's element: the arrows follow its reading direction
+   * (without it, the focused item's), typeahead its language, and recovery
+   * sends focus to it when no item is left.
    */
   readonly root?: () => Element | null;
   /** Which arrows move; horizontal by default. */
@@ -398,7 +422,7 @@ export function createRovingFocus(
   /** The item focus moves to once it renders, and where focus was then. */
   let pending: {
     key: string;
-    from: Element | null;
+    from: FocusPlace;
     timer: ReturnType<typeof setTimeout>;
   } | null = null;
   const stopWaiting = () => {
@@ -407,15 +431,15 @@ export function createRovingFocus(
   };
   ctx.effect(() => stopWaiting);
 
-  /** The document focus is in, from the root or an item. */
-  const documentOf = (): Document | null => {
+  /** Where focus is, seen from the root or an item. */
+  const focusPlace = (): FocusPlace => {
     const stop = tabStop();
-    const element =
-      options.root?.() ?? (stop === null ? null : options.element(stop));
-    return element?.ownerDocument ?? null;
+    return focusPlaceOf(
+      options.root?.() ?? (stop === null ? null : options.element(stop)),
+    );
   };
 
-  const wait = (key: string, from: Element | null) => {
+  const wait = (key: string, from: FocusPlace) => {
     stopWaiting();
     const before = last.get();
     const waiting = {
@@ -424,18 +448,25 @@ export function createRovingFocus(
       timer: setTimeout(() => {
         if (pending !== waiting) return;
         pending = null;
-        // Never rendered: the tab stop goes back, so Tab still finds one.
-        if (last.get() === key && !options.element(key)) last.set(before);
+        // Never rendered, or never able to take focus: the tab stop goes
+        // back, so Tab still finds one.
+        if (last.get() === key && (!options.element(key) || !canFocus(key))) {
+          last.set(before);
+        }
       }, PENDING_MS),
     };
     pending = waiting;
     last.set(key);
   };
 
-  // An item attaching flushes the store, so this hears the one waited for.
-  // It focuses after the flush, once the binder wrote its `tabindex`.
+  // An item attaching, or being enabled, flushes the store, so this hears
+  // the one waited for. It focuses after the flush, once the binder wrote
+  // its `tabindex`.
   ctx.watch(
-    () => (pending === null ? null : options.element(pending.key)),
+    () =>
+      pending === null || !canFocus(pending.key)
+        ? null
+        : options.element(pending.key),
     (element) => {
       if (element) ctx.afterFlush(focusPending);
     },
@@ -447,28 +478,31 @@ export function createRovingFocus(
     const element = options.element(waiting.key);
     if (!element?.isConnected || !canFocus(waiting.key)) return;
     const doc = element.ownerDocument;
-    const active = doc.activeElement;
+    const now = focusPlaceOf(element);
     // The element focus left is often gone, like last month's day, which
     // drops focus to the body.
     const isUntouched =
-      active === null || active === doc.body || active === waiting.from;
+      now.page === null ||
+      now.page === doc.body ||
+      (now.page === waiting.from.page && now.tree === waiting.from.tree);
     if (!isUntouched || focusOn(element)) stopWaiting();
   }
 
   const focus = (key: string) => {
     stopWaiting();
     const element = options.element(key);
-    if (element && focusOn(element)) return;
-    wait(key, (element?.ownerDocument ?? documentOf())?.activeElement ?? null);
+    if (element && canFocus(key) && focusOn(element)) return;
+    wait(key, element ? focusPlaceOf(element) : focusPlace());
   };
 
   /** The item the arrows, Home and End move to, or `undefined` for another key. */
   const arrowTarget = (key: string, event: KeyboardEvent) => {
     const list = options.collection();
     const isWrapping = options.isWrapping?.() ?? false;
+    // Without a root, the item's own direction, as for its controls.
     const direction = arrowDirection(event.key, {
       axis: options.axis?.() ?? 'horizontal',
-      isRtl: isRtl(options.root?.()),
+      isRtl: isRtl(options.root?.() ?? options.element(key)),
     });
     if (!isFocusableWhenDisabled()) {
       if (direction !== null) {
@@ -524,19 +558,29 @@ export function createRovingFocus(
       return edge();
     }
     const box = root.getBoundingClientRect();
+    // Right to left, the items start at the right edge, and `scrollLeft`
+    // runs from 0 there to negative values.
+    const isMirrored = isHorizontal && isRtl(root);
     /** Where an item starts and how long it is, in the root's content. */
     const span = (each: string) => {
       const rect = options.element(each)?.getBoundingClientRect();
       if (!rect) return null;
-      return isHorizontal
-        ? {
-            start: rect.left - box.left - root.clientLeft + root.scrollLeft,
-            size: rect.width,
-          }
-        : {
-            start: rect.top - box.top - root.clientTop + root.scrollTop,
-            size: rect.height,
-          };
+      if (!isHorizontal) {
+        return {
+          start: rect.top - box.top - root.clientTop + root.scrollTop,
+          size: rect.height,
+        };
+      }
+      return {
+        start: isMirrored
+          ? box.left +
+            root.clientLeft +
+            root.clientWidth -
+            rect.right -
+            root.scrollLeft
+          : rect.left - box.left - root.clientLeft + root.scrollLeft,
+        size: rect.width,
+      };
     };
     let item = span(key);
     if (!item) return edge();
@@ -654,8 +698,7 @@ export function createRovingFocus(
     }
     if (options.collection().get(target) === undefined) {
       // No item yet, like next month's day: the definition renders it.
-      const doc = (event.target as Node | null)?.ownerDocument;
-      wait(target, doc?.activeElement ?? null);
+      wait(target, focusPlaceOf(event.target as Node | null));
       options.onMove?.(target, event, intent);
       return;
     }

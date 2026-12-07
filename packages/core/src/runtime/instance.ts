@@ -34,9 +34,10 @@ import type {
 import { linkTarget, partMarker } from './define';
 import type { ChangeOptions } from './change';
 import { createChangeDetails } from './change';
+import type { ObservedChange } from './observe';
 import { reportChange } from './observe';
 import type { BindableSpec, EventsSchema, PropsSchema } from './schema';
-import { callbackName } from './schema';
+import { callbackName, stateName } from './schema';
 import { createStore } from './store';
 
 export interface InstanceOptions<D extends AnyDefinition> {
@@ -192,6 +193,21 @@ function idProps(definition: AnyDefinition): ReadonlyMap<string, string> {
   return result;
 }
 
+/**
+ * The bindable a commit event commits, by name: `valueCommit` → `value`,
+ * `openCommit` → `isOpen`.
+ */
+function committedBy(
+  definition: AnyDefinition,
+  event: string,
+): string | undefined {
+  if (!event.endsWith('Commit')) return undefined;
+  const name = event.slice(0, -'Commit'.length);
+  return definition.schema.props.find(
+    (info) => info.kind === 'bindable' && stateName(info.key) === name,
+  )?.key;
+}
+
 /** The id `values` give `part` through its `idOf` prop, if set. */
 function idFrom(
   keys: ReadonlyMap<string, string>,
@@ -288,9 +304,9 @@ export function createInstance<D extends AnyDefinition>(
     return own === null ? undefined : (own ?? linkedByKey.get(key));
   };
   // What a definition follows of each linked instance (`ctx.link(key,
-  // select)`), and what it last selected.
+  // select)`), and what it last selected, from which instance.
   const selectors = new Map<LinkKey, (api: unknown) => unknown>();
-  const selected = new Map<LinkKey, unknown>();
+  const selected = new Map<LinkKey, { target: Instance; value: unknown }>();
   // One handle per owner, so `ctx.owner()` is stable while it is the same.
   const handles = new WeakMap<Instance, Owned<AnyDefinition>>();
   const handleOf = (owner: Instance): Owned<AnyDefinition> => {
@@ -328,8 +344,9 @@ export function createInstance<D extends AnyDefinition>(
         continue;
       }
       const value = select(target.api);
-      if (selected.has(key) && Object.is(selected.get(key), value)) continue;
-      selected.set(key, value);
+      const last = selected.get(key);
+      if (last?.target === target && Object.is(last.value, value)) continue;
+      selected.set(key, { target, value });
       hasChanged = true;
     }
     if (hasChanged) changed();
@@ -357,9 +374,13 @@ export function createInstance<D extends AnyDefinition>(
         );
       }
     }
-    // A new link, or none, is selected afresh.
-    for (const key of Array.from(selected.keys())) {
-      if (!currentLink(key)) selected.delete(key);
+    // A new link, or none, is selected afresh, and so is every link once
+    // stopped: its changes go unseen until the next start, which reads it
+    // anew.
+    for (const [key, last] of Array.from(selected)) {
+      if (!isStarted || currentLink(key) !== last.target) {
+        selected.delete(key);
+      }
     }
   };
   const leftOutParts: LeftOutPart[] = [];
@@ -436,19 +457,47 @@ export function createInstance<D extends AnyDefinition>(
   };
 
   /**
+   * A change report reading the state with one of the component's own
+   * bindables held at another value (`ObservedChange.readWith`).
+   */
+  let reading: { key: string; value: unknown } | null = null;
+  const readWith = <T>(key: string, value: unknown, read: () => T): T => {
+    const was = reading;
+    reading = { key, value };
+    try {
+      return read();
+    } finally {
+      reading = was;
+    }
+  };
+
+  /**
    * Runs one definition's `setup()` against this instance: the component
    * itself, or one it composes with `ctx.use()`. `readProps` returns its
    * props, `partOf` names this instance's part for each of its parts, or
-   * `null` for a part left out, and `links` holds the link keys it reads:
-   * the component's own, or those its composer passed on.
+   * `null` for a part left out, `outerId` gives the id of each part it
+   * renders on, as its composer has it (`ids` for the component itself),
+   * and `links` holds the link keys it reads: the component's own, or those
+   * its composer passed on.
    */
   const scope = (
     scoped: AnyDefinition,
     readProps: () => Readonly<Record<string, unknown>>,
     partOf: (part: string) => string | null,
+    outerId: (part: string) => string,
     links: Set<LinkKey>,
   ): { api: unknown; view: ViewContext<string, PropsSchema, unknown> } => {
     const readers: Record<string, (() => unknown) | Bindable<unknown>> = {};
+    /** What a change report reads its state with (`readWith`). */
+    const reportOf = (
+      key: string,
+      change: Omit<ObservedChange, 'instance' | 'key' | 'readWith'>,
+    ): ObservedChange => ({
+      instance,
+      key,
+      ...change,
+      readWith: (value, read) => readWith(key, value, read),
+    });
     for (const info of scoped.schema.props) {
       const { key, defaultValue } = info;
       if (info.kind === 'prop') {
@@ -469,6 +518,7 @@ export function createInstance<D extends AnyDefinition>(
       const isControlled = () =>
         bound() !== null || readProps()[key] !== undefined;
       const get = () => {
+        if (reading?.key === key && scoped === definition) return reading.value;
         const target = bound();
         if (target) return target.get();
         if (readProps()[key] !== undefined) return readProps()[key];
@@ -509,7 +559,7 @@ export function createInstance<D extends AnyDefinition>(
               changed();
             }
             if (scoped === definition && !details.isCanceled) {
-              reportChange({ instance, key, value, previous, details });
+              reportChange(reportOf(key, { value, previous, details }));
             }
             return Object.is(get(), value);
           });
@@ -559,7 +609,7 @@ export function createInstance<D extends AnyDefinition>(
                 return get();
               }
               if (scoped === definition) {
-                reportChange({ instance, key, value: next, previous, details });
+                reportChange(reportOf(key, { value: next, previous, details }));
               }
             }
             return next;
@@ -569,7 +619,9 @@ export function createInstance<D extends AnyDefinition>(
     }
 
     // A composed definition's ids are its parts' here, its own `idOf`
-    // props coming after the consumer's id and before the outer's.
+    // props coming after the consumer's id and before the outer's: its
+    // composer's, whose own `idOf` props come before its composer's, so
+    // every level agrees on the id of the element they render on.
     const scopedIdProps = idProps(scoped);
     const scopedIds: Record<string, string> = {};
     for (const part of scoped.parts) {
@@ -585,7 +637,7 @@ export function createInstance<D extends AnyDefinition>(
               (scoped === definition
                 ? undefined
                 : idFrom(scopedIdProps, readProps(), part)) ??
-              ids[own]!),
+              outerId(part)),
       });
     }
 
@@ -611,9 +663,27 @@ export function createInstance<D extends AnyDefinition>(
       },
       emit(name, detail, change) {
         const callback = readProps()[callbackName(name)] as Callback;
-        if (!callback) return;
-        if (change === undefined) callback(detail);
-        else callback(detail, createChangeDetails(change));
+        if (change === undefined) {
+          callback?.(detail);
+          return;
+        }
+        const details = createChangeDetails(change);
+        callback?.(detail, details);
+        // `valueCommit` commits `value`: the bridge reports its steps once.
+        const committed =
+          scoped === definition ? committedBy(scoped, name) : undefined;
+        const reader = committed && readers[committed];
+        if (reader && typeof reader === 'object') {
+          const value = reader.get();
+          reportChange(
+            reportOf(committed, {
+              value,
+              previous: value,
+              details,
+              isCommit: true,
+            }),
+          );
+        }
       },
       element: (part) => {
         const own = partOf(part);
@@ -688,6 +758,7 @@ export function createInstance<D extends AnyDefinition>(
             const own = placed[part];
             return own === null || own === undefined ? null : partOf(own);
           },
+          (part) => scopedIds[placed[part]!]!,
           passed,
         );
         return {
@@ -709,6 +780,7 @@ export function createInstance<D extends AnyDefinition>(
     definition,
     () => props,
     (part) => part,
+    (part) => ids[part]!,
     new Set(definition.links ?? []),
   );
 
@@ -718,6 +790,9 @@ export function createInstance<D extends AnyDefinition>(
     if (!isStarted || watchers.length === 0) return;
     store.batch(() => {
       for (const watcher of watchers) {
+        // A callback can stop the instance: a consumer that removes an
+        // element when it reports an event. Watchers run only while started.
+        if (!isStarted) break;
         const next = watcher.read();
         if (Object.is(next, watcher.value)) continue;
         const previous = watcher.value;
@@ -827,6 +902,8 @@ export function createInstance<D extends AnyDefinition>(
     getSnapshot: store.getSnapshot,
     subscribe: store.subscribe,
     getState() {
+      // A change report reading its state as of before or after: no cache.
+      if (reading) return definition.expose(view);
       if (
         exposed?.changes !== changes ||
         exposed.propsVersion !== propsVersion
