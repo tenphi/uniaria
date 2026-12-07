@@ -140,6 +140,47 @@ describe('createFocus', () => {
   });
 });
 
+describe('createFocus in a shadow root', () => {
+  /** `mount`, with the host inside an open shadow root. */
+  function mountInShadow(html: string, { isAttached = true } = {}) {
+    const outer = document.createElement('div');
+    document.body.append(outer);
+    const host = document.createElement('div');
+    host.innerHTML = html;
+    outer.attachShadow({ mode: 'open' }).append(host);
+    const root = host.querySelector<HTMLElement>('[data-uni="focusable"]')!;
+    const instance = createInstance(focusable);
+    const binder = createBinder(instance, { host });
+    if (isAttached) binder.attach('root', root);
+    instance.start();
+    binder.start();
+    return { root, binder, state: () => instance.getState() };
+  }
+
+  it('keeps focus hidden while typing into a text field there', async () => {
+    const { root, state } = mountInShadow(
+      '<input id="field" data-uni="focusable" />',
+    );
+    await pointer.down(root);
+    await pointer.up();
+    expect(state()).toEqual({ isFocused: true, isFocusVisible: false });
+
+    await userEvent.keyboard('ab');
+    expect(state().isFocusVisible).toBe(false);
+    await userEvent.keyboard('{Escape}');
+    expect(state().isFocusVisible).toBe(true);
+  });
+
+  it('picks up focus the part already has there', () => {
+    const { root, binder, state } = mountInShadow(ROOT, {
+      isAttached: false,
+    });
+    root.focus();
+    binder.attach('root', root);
+    expect(state().isFocused).toBe(true);
+  });
+});
+
 const pressFocusable = defineBehavior({
   name: 'press-focusable',
   parts: ['root', 'input'],

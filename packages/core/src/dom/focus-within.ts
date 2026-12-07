@@ -24,9 +24,12 @@
  * both adapters. Browsers fire no `focusout` when the focused element is
  * removed, so while focused within, a document `focusin` outside the parts
  * ends it too. Focus within is visible, as `createFocus`'s is, when the
- * last focus inside came by keyboard or assistive technology.
+ * last focus inside came by keyboard or assistive technology. Inside a
+ * shadow root, focus is read as the part's own tree sees it: the
+ * document's `activeElement` and its events give the host.
  */
 
+import { focusedElementIn } from './focusable';
 import { isFocusVisibleKey, modalityTrackerFor } from './modality';
 import type { InteractionContext } from './types';
 import { partEffect } from './types';
@@ -55,6 +58,11 @@ export function createFocusWithin(
   const elements = new Set<Element>();
   const isInside = (node: Node | null) =>
     node !== null && [...elements].some((element) => element.contains(node));
+  /** Focus is in a watched part, as the part's own tree sees it. */
+  const holdsFocus = () =>
+    [...elements].some((element) =>
+      element.contains(focusedElementIn(element)),
+    );
 
   let stopListening: (() => void) | undefined;
   const begin = (element: Element) => {
@@ -63,9 +71,12 @@ export function createFocusWithin(
     isFocusWithin.set(true);
     isFocusVisible.set(tracker?.isFocusVisible() ?? true);
     if (stopListening) return;
-    // Focus landed outside without a focusout (the focused node was removed).
+    // Focus landed outside without a focusout (the focused node was
+    // removed). The document sees focus in a shadow root on its host, so
+    // the path tells where it is.
     const onDocumentFocusIn = (event: FocusEvent) => {
-      if (!isInside(event.target as Node)) ctx.batch(end);
+      const path = event.composedPath();
+      if (!path.some((node) => elements.has(node as Element))) ctx.batch(end);
     };
     document.addEventListener('focusin', onDocumentFocusIn, true);
     const unsubscribe = tracker?.subscribe((modality, event) => {
@@ -86,12 +97,11 @@ export function createFocusWithin(
 
   for (const part of parts) {
     partEffect(ctx, part, (element) => {
-      const document = element.ownerDocument;
       const tracker = modalityTrackerFor(element);
       const onFocusIn = (event: FocusEvent) => {
         if (options.isDisabled?.()) return;
         // An earlier handler may already have moved focus on.
-        if (event.target !== document.activeElement) return;
+        if (event.target !== focusedElementIn(element)) return;
         // Focus moving inside keeps focus within, and may change how it came.
         if (isFocusWithin.get()) {
           ctx.batch(() =>
@@ -112,7 +122,7 @@ export function createFocusWithin(
       if (
         !isFocusWithin.get() &&
         !options.isDisabled?.() &&
-        element.contains(document.activeElement)
+        element.contains(focusedElementIn(element))
       ) {
         begin(element);
       }
@@ -120,7 +130,7 @@ export function createFocusWithin(
         elements.delete(element);
         element.removeEventListener('focusin', onFocusIn);
         element.removeEventListener('focusout', onFocusOut);
-        if (!isInside(document.activeElement)) end();
+        if (!holdsFocus()) end();
       };
     });
   }

@@ -188,3 +188,13 @@ export function lastFocusable(
   }
   return last as HTMLElement | null;
 }
+
+/**
+ * The focused element as `node`'s tree sees it, the `activeElement` of its
+ * root: inside a shadow root the document's is the host, which an element
+ * in the shadow root never equals. `null` while focus is outside the tree.
+ */
+export function focusedElementIn(node: Node): Element | null {
+  const root = node.getRootNode() as Partial<DocumentOrShadowRoot>;
+  return root.activeElement ?? null;
+}
