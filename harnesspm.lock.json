@@ -131,18 +131,18 @@
   },
   "patches": {
     "glaze:rules/colors": {
-      "node_modules/.pnpm/@tenphi+cookbook@0.34.1_@astrojs+markdown-satteri@0.4.2_@babel+core@7.29.7_@babel+helpe_7a696725dba398a2ed44cdbd2193d692/node_modules/@tenphi/cookbook/harness/dev.harnesspm/patches/glaze-colors.patch.md": {
+      "node_modules/.pnpm/@tenphi+cookbook@0.34.1_@astrojs+markdown-satteri@0.4.10_@babel+core@7.29.7_@babel+help_54a67f5da44f12f7a1384ad6818e4fac/node_modules/@tenphi/cookbook/harness/dev.harnesspm/patches/glaze-colors.patch.md": {
         "Checking a theme": "caf25f3b5adae6a8",
         "Where colors come from": "ce40127f100138c6"
       }
     },
     "tasty-lint:rules/usage": {
-      "node_modules/.pnpm/@tenphi+cookbook@0.34.1_@astrojs+markdown-satteri@0.4.2_@babel+core@7.29.7_@babel+helpe_7a696725dba398a2ed44cdbd2193d692/node_modules/@tenphi/cookbook/harness/dev.harnesspm/patches/tasty-lint-usage.patch.md": {
+      "node_modules/.pnpm/@tenphi+cookbook@0.34.1_@astrojs+markdown-satteri@0.4.10_@babel+core@7.29.7_@babel+help_54a67f5da44f12f7a1384ad6818e4fac/node_modules/@tenphi/cookbook/harness/dev.harnesspm/patches/tasty-lint-usage.patch.md": {
         "After you change styles": "b5a2a1dc94cb8a0d"
       }
     },
     "tasty:rules/usage": {
-      "node_modules/.pnpm/@tenphi+cookbook@0.34.1_@astrojs+markdown-satteri@0.4.2_@babel+core@7.29.7_@babel+helpe_7a696725dba398a2ed44cdbd2193d692/node_modules/@tenphi/cookbook/harness/dev.harnesspm/patches/tasty-usage.patch.md": {
+      "node_modules/.pnpm/@tenphi+cookbook@0.34.1_@astrojs+markdown-satteri@0.4.10_@babel+core@7.29.7_@babel+help_54a67f5da44f12f7a1384ad6818e4fac/node_modules/@tenphi/cookbook/harness/dev.harnesspm/patches/tasty-usage.patch.md": {
         "Checking styles": "6fc039e8c6929820"
       }
     }
