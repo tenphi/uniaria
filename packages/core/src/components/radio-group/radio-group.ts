@@ -228,9 +228,20 @@ export const radioGroup = defineBehavior({
         clearTimeout(timer);
         timer = setTimeout(writeAgain);
       };
-      root.addEventListener('reset', onReset);
+      // Heard on its way down, then handled at the form itself, as every
+      // field handles it: a consumer's `stopPropagation()` there can't keep
+      // the reset from the group, and their listeners on the form run
+      // first, so a `preventDefault()` from them is seen.
+      let resetForm: EventTarget | null = null;
+      const onResetDown = (resetEvent: Event) => {
+        if (!resetEvent.target || !isOwnForm(resetEvent.target)) return;
+        resetForm = resetEvent.target;
+        resetForm.addEventListener('reset', onReset, { once: true });
+      };
+      root.addEventListener('reset', onResetDown, true);
       return () => {
-        root.removeEventListener('reset', onReset);
+        root.removeEventListener('reset', onResetDown, true);
+        resetForm?.removeEventListener('reset', onReset);
         clearTimeout(timer);
       };
     });
