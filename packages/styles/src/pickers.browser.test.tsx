@@ -738,3 +738,41 @@ describe('a virtualized listbox', () => {
     expect(scroller.bottom - text.bottom).toBeCloseTo(5, 0);
   });
 });
+
+describe('matched text', () => {
+  afterEach(async () => {
+    await releaseInput();
+    unmount();
+  });
+
+  /** Each option's text an `optionText` part, its `l`s marked. */
+  const MARKED = optionsHtml(FRUITS).replaceAll(
+    /(<div data-element="Option" data-key="(\w+)">)(\w+)</g,
+    (_, open: string, key: string, label: string) =>
+      `${open}<span data-element="OptionText" data-key="${key}">${label.replaceAll(
+        /(l)/gi,
+        '<mark>$1</mark>',
+      )}</span><`,
+  );
+
+  test.each([
+    ['autocomplete', AUTOCOMPLETE],
+    ['combobox', COMBOBOX],
+  ])(
+    '%s bolds the marks in a text that matched, in the option’s colors',
+    async (name, html) => {
+      await mountHtml(html.replace(optionsHtml(FRUITS), MARKED));
+      const root = rootOf(name);
+      const mark = () => option(root, 'apple').querySelector('mark')!;
+      // No filter yet, so nothing matched: plain text.
+      expect(style(mark()).fontWeight).toBe('400');
+      expect(rgba(style(mark()).backgroundColor)[3]).toBe(0);
+      await pointer.click(part(root, 'Input'));
+      await type('l');
+      expect(mark().parentElement!.hasAttribute('data-matched')).toBe(true);
+      expect(style(mark()).fontWeight).toBe('600');
+      expect(rgba(style(mark()).backgroundColor)[3]).toBe(0);
+      expect(style(mark()).color).toBe(style(option(root, 'apple')).color);
+    },
+  );
+});

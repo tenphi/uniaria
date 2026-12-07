@@ -123,6 +123,8 @@
   [data-uni="combobox"]:where(:not([data-disabled])) [data-element="Empty"]:where(:not([data-uni="combobox"] [data-uni]:not([data-uni="combobox"]) *)) { color: var(--uni-text-soft-color); --current-color: var(--uni-text-soft-color); }
 }
 
+[data-uni="combobox"] [data-element="OptionText"]:where(:not([data-uni="combobox"] [data-uni]:not([data-uni="combobox"]) *)) mark { background-color: transparent; color: currentcolor; }
+
 [data-uni="combobox"] { display: grid; gap: calc(0.5 * var(--uni-gap)); grid-template-columns: minmax(0, 1fr); }
 
 @media (not (forced-colors: active)) {
@@ -212,6 +214,8 @@
 @media (not (forced-colors: active)) {
   [data-uni="combobox"]:where([data-disabled]) [data-element="Empty"]:where(:not([data-uni="combobox"] [data-uni]:not([data-uni="combobox"]) *)) { color: var(--uni-disabled-text-color); --current-color: var(--uni-disabled-text-color); }
 }
+
+[data-uni="combobox"] [data-element="OptionText"]:where(:not([data-uni="combobox"] [data-uni]:not([data-uni="combobox"]) *)) mark:where(:is([data-element="OptionText"][data-matched] *)) { font-weight: 600; }
 
 @media (forced-colors: active) {
   [data-uni="combobox"]:where(:not([data-disabled])) [data-element="Label"]:where(:not([data-uni="combobox"] [data-uni]:not([data-uni="combobox"]) *)) { color: CanvasText; --current-color: CanvasText; }

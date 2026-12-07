@@ -3,6 +3,7 @@ import type { Styles } from '@tenphi/tasty';
 import { fieldStackStyles } from '../shared/field';
 import { boxButtonStyles, wrappedInputStyles } from '../shared/input';
 import { chevronStyles } from '../shared/marks';
+import { optionMatchStyles } from '../shared/option';
 import { popupStyles } from '../shared/popup';
 
 /**
@@ -35,4 +36,8 @@ export const comboboxStyles = {
   },
 
   ...popupStyles,
+  OptionMatch: {
+    // eslint-disable-next-line tasty/no-style-spread -- the shared marks of a match
+    ...optionMatchStyles,
+  },
 } satisfies Styles;
