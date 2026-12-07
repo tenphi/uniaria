@@ -100,10 +100,10 @@ part that has none (root AGENTS.md → DOM, lifecycle and SSR).
 
 ## Events
 
-| Event        | Detail                    | When                                                                                                                                                                                                                                                                |
-| ------------ | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `openChange` | `boolean`                 | The trigger, a dismissal, the close part or a dialog form asks to open or close it. Never for a value the consumer sets.                                                                                                                                            |
-| `dismiss`    | `{ reason, returnValue }` | Before `openChange(false)`, for each close the user asked for. `reason`: `'escape'`, `'outside'`, `'close'`, `'submit'`, or `'browser'` when the browser closed it itself. `returnValue`: the submitter's `value` for `'submit'`, else `''` (Resolved questions 9). |
+| Event        | Detail                    | When                                                                                                                                                                                                                                                                                                                                                             |
+| ------------ | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `openChange` | `boolean`                 | The trigger, a dismissal, the close part or a dialog form asks to open or close it. Never for a value the consumer sets.                                                                                                                                                                                                                                         |
+| `dismiss`    | `{ reason, returnValue }` | Before `openChange(false)`, for each close the user asked for. `reason`: `'escape'`, `'outside'`, `'close'`, `'submit'`, `'browser'` when the browser closed it itself, or `'parent'` when a dialog or popover it sits in closed (Opening and closing, Nested dialogs). `returnValue`: the submitter's `value` for `'submit'`, else `''` (Resolved questions 9). |
 
 ## Public state
 
@@ -131,12 +131,15 @@ settles, as soon as `isOpen` turns false, with `{ reason, returnValue }`,
 so code can `await` a confirmation. It is a separate action because
 awaiting `open()` means "it opened": the adapters await what an action
 returns. `reason` is the dismissal's (`escape`, `outside`,
-`close`, `submit`, `browser`), `action` for `close()` or a controlled
+`close`, `submit`, `browser`, `parent`), `action` for `close()` or a controlled
 `isOpen` set to `false`, `refused` when the change callback cancelled the
 open of an uncontrolled dialog, and `unmount` when the dialog stops while
 open. `returnValue` is `close()`'s, or the submitter's `value` of a
 `method="dialog"` form. A controlled dialog's promise waits for its owner
-to open and close it. It never rejects.
+to open and close it. It never rejects. A close its owner refuses, by
+cancelling the change or by leaving `isOpen` true until the user's next
+press or key in the dialog, is forgotten, so a later close reports its own
+reason or `action`, not the refused one's.
 
 ## Opening and closing
 
@@ -170,7 +173,10 @@ to open and close it. It never rejects.
     focus and reports `dismiss` with reason `'browser'`.
 - **Nested dialogs.** A dialog opened from inside another stacks above it in
   the top layer and the layer stack: Escape and the backdrop close only the
-  top one, and scroll stays locked until the last one closes.
+  top one, and scroll stays locked until the last one closes. A dialog
+  inside another's markup (or a popover's) closes with it, with reason
+  `'parent'` and no closing phase, since its hidden ancestor would leave it
+  modal and invisible; one only opened from inside (a menu item's) stays.
 - **Server rendering.** The server HTML has a closed `<dialog>`; a
   `defaultOpen` dialog opens after hydration, since `showModal()` needs a
   browser and an `open` attribute would make it non-modal.
@@ -389,7 +395,9 @@ Decided by @tenphi on 2026-10-16, each as recommended.
 5. **A closing phase for exit animations.** When it closes, the dialog
    stays modal with `data-exiting` until the animations running on it and
    its subtree (including `::backdrop`) finish, read through
-   `getAnimations()` as React Aria does, then UniAria calls `close()`. Reopening
+   `getAnimations()` as React Aria does, then UniAria calls `close()`.
+   In the subtree, only animations the close started count: one already
+   running inside (a progress bar) is no exit animation. Reopening
    while closing cancels it. Enter animations need only `data-entering` for
    the first two frames (or CSS `@starting-style`). Cross-browser exit animation
    can't be pure CSS: `overlay` and `display` transitions aren't Baseline.

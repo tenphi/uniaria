@@ -238,3 +238,40 @@ it('keeps a stepper held to the bound enabled until it is released', () => {
   );
   expect(isOff()).toBe(true);
 });
+
+it('lets word and line deletions through', () => {
+  const { input } = start({ defaultValue: 1234 });
+  const deletions = [
+    'deleteWordBackward',
+    'deleteWordForward',
+    'deleteSoftLineForward',
+    'deleteHardLineForward',
+  ];
+  for (const inputType of deletions) {
+    const event = new InputEvent('beforeinput', {
+      inputType,
+      cancelable: true,
+    });
+    input.dispatchEvent(event);
+    expect(event.defaultPrevented, inputType).toBe(false);
+  }
+});
+
+it('commits a rounded value inside the range', () => {
+  const { instance, input } = start({
+    maxValue: 10.5,
+    minValue: -10.5,
+    formatOptions: { maximumFractionDigits: 0 },
+  });
+  for (const [typed, value] of [
+    ['20', 10],
+    ['-20', -10],
+    ['-7', -7],
+  ] as const) {
+    input.focus();
+    input.value = typed;
+    input.dispatchEvent(new InputEvent('input'));
+    input.blur();
+    expect(instance.getState().value, typed).toBe(value);
+  }
+});

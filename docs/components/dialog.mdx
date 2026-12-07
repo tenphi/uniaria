@@ -536,7 +536,9 @@ A dialog opened from inside another stacks above it. Escape and the backdrop
 close only the top one, page scroll stays locked until the last one closes,
 and closing the top one returns focus into the dialog below. Put the inner
 `<uni-dialog>` (or the inner trigger) inside the outer `<dialog>`: everything
-outside the top dialog is inert.
+outside the top dialog is inert. When the outer dialog closes, an inner one
+inside its markup closes with it (reason `parent`), and focus goes back to
+the outer dialog's trigger.
 
 ## Anatomy
 
@@ -586,7 +588,7 @@ element has no role of its own and never takes focus.
 
 ```ts
 interface DialogDismissEvent {
-  reason: 'escape' | 'outside' | 'close' | 'submit' | 'browser';
+  reason: 'escape' | 'outside' | 'close' | 'submit' | 'browser' | 'parent';
   returnValue: string; // the submitter's value for 'submit', else ''
 }
 ```
@@ -598,6 +600,7 @@ interface DialogDismissEvent {
 | `close`   | A press on the close part.                                                                                                                                        |
 | `submit`  | A `method="dialog"` form submission.                                                                                                                              |
 | `browser` | The browser closing it on its own: a close request Chromium won't let a page cancel (without a recent user action), or the open `<dialog>` removed from the page. |
+| `parent`  | A dialog or popover it sits in closed, which would otherwise hide it while it stays modal. It closes at once, with no exit animation.                             |
 
 `onOpenChange(isOpen, details)` reports the reason `trigger` when it opens,
 the dismissal's reason when it closes (`close` for `submit`), or `action` for
@@ -633,19 +636,21 @@ const { reason, returnValue } = await dialog.openForResult();
 if (returnValue === 'delete') deleteFile();
 ```
 
-| `reason`                                          | When                                                       |
-| ------------------------------------------------- | ---------------------------------------------------------- |
-| `escape`, `outside`, `close`, `submit`, `browser` | The user closed it, as `dismiss` reports.                  |
-| `action`                                          | `close()`, or a controlled `isOpen` set to `false`.        |
-| `refused`                                         | Your `onOpenChange` cancelled the open, so nothing opened. |
-| `unmount`                                         | The dialog was removed while open.                         |
+| `reason`                                                    | When                                                       |
+| ----------------------------------------------------------- | ---------------------------------------------------------- |
+| `escape`, `outside`, `close`, `submit`, `browser`, `parent` | The user closed it, as `dismiss` reports.                  |
+| `action`                                                    | `close()`, or a controlled `isOpen` set to `false`.        |
+| `refused`                                                   | Your `onOpenChange` cancelled the open, so nothing opened. |
+| `unmount`                                                   | The dialog was removed while open.                         |
 
 `returnValue` is the value you passed to `close()`, or the `value` of the
 button that submitted a `method="dialog"` form (`<button value="delete">`),
 and `''` otherwise. While a promise waits, `openForResult()` returns the
 same one, also when the dialog was already open.
 A controlled dialog's promise waits until you open and close it. It never
-rejects.
+rejects. A close you refuse, by cancelling it in `onOpenChange` or by leaving
+`isOpen` true until the user presses or types in the dialog again, is
+forgotten: the next close reports its own reason, or `action`.
 
 ## State
 

@@ -228,6 +228,35 @@ describe('createPresence exiting', () => {
     });
   });
 
+  it('does not wait for a finite animation already running inside', async () => {
+    // A progress bar in an "Uploading" dialog is no exit animation.
+    render(
+      `<div id="root"><span id="bar"></span></div>`,
+      `@keyframes grow { to { width: 100px } }
+       #bar { display: block; width: 0; animation: grow 3s linear forwards }`,
+    );
+    const { set, state } = mount('root', true);
+    await rendered();
+    set(false);
+    await vi.waitFor(() => expect(state().isShown).toBe(false), {
+      timeout: 300,
+    });
+  });
+
+  it('waits for its own animation running at the close', async () => {
+    render(
+      `<div id="root"></div>`,
+      `@keyframes fade { from { opacity: 0 } }
+       #root { animation: fade 300ms linear }`,
+    );
+    const { set, state } = mount('root', true);
+    await rendered();
+    set(false);
+    await wait(100);
+    expect(state().isShown).toBe(true);
+    await vi.waitFor(() => expect(state().isShown).toBe(false));
+  });
+
   it('does not wait for a paused animation', async () => {
     render(
       `<div id="root"></div>`,

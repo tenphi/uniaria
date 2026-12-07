@@ -262,8 +262,9 @@ describe('createLayer outside press', () => {
 
     const strict = open('child', { isDismissable: false });
     await userEvent.click(byId('out'));
-    expect(strict.reasons).toEqual([]);
     expect(parent.reasons).toEqual(['outside']);
+    // Not by the press, but with the parent it sits in.
+    expect(strict.reasons).toEqual(['parent']);
   });
 
   it('a modal layer closes only on top and shields the layers below', async () => {
@@ -311,6 +312,7 @@ describe('createLayer outside press', () => {
 
 describe('createLayer parent', () => {
   it('closes the layers above that it holds, or whose source it holds', () => {
+    // `plain` has no source, as a dialog: it closes because it sits inside.
     render(`<div id="parent"><button id="t">T</button>
         <div id="inner">Inner</div><div id="plain">Plain</div></div>
       <div id="sourced">Sourced</div><div id="unrelated">Unrelated</div>`);
@@ -322,7 +324,7 @@ describe('createLayer parent', () => {
     parent.set({ isOpen: false });
     expect(inner.reasons).toEqual(['parent']);
     expect(sourced.reasons).toEqual(['parent']);
-    expect(plain.reasons).toEqual([]);
+    expect(plain.reasons).toEqual(['parent']);
     expect(unrelated.reasons).toEqual([]);
   });
 

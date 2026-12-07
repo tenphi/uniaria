@@ -109,6 +109,9 @@ function nextText(
     case 'deleteHardLineBackward':
       return value.slice(start);
     default:
+      // Word and line deletions (Ctrl or Option with Backspace or Delete)
+      // leave text the input checks after the edit, as for any other.
+      if (event.inputType.startsWith('delete')) return undefined;
       return event.data === null
         ? null
         : value.slice(0, start) + event.data + value.slice(end);
@@ -342,9 +345,32 @@ export const numberInput = defineBehavior({
       if (!input.trim()) return settle(null, input, change);
       const value = parser().parse(input);
       if (Number.isNaN(value)) return settle(committed(), input, change);
-      // Rounded to the precision the format shows, so the value is what
-      // the field displays.
-      settle(parser().parse(format(snap(value))), input, change);
+      settle(shown(snap(value)), input, change);
+    };
+    /**
+     * Rounded to the precision the format shows, so the value is what the
+     * field displays, and still in range: rounding up past `maxValue` (20
+     * typed, a 10.5 maximum, whole numbers shown) takes the last shown value
+     * inside it instead.
+     */
+    const shown = (value: number) => {
+      const read = (next: number) => parser().parse(format(next));
+      const rounded = read(value);
+      const { maximumFractionDigits, style } = resolved();
+      const unit =
+        10 ** -((maximumFractionDigits ?? 3) + (style === 'percent' ? 2 : 0));
+      const low = min();
+      const high = max();
+      let inside = rounded;
+      if (high !== undefined && rounded > high) {
+        inside = read(Math.floor(high / unit) * unit);
+      } else if (low !== undefined && rounded < low) {
+        inside = read(Math.ceil(low / unit) * unit);
+      }
+      const isInRange =
+        (high === undefined || inside <= high) &&
+        (low === undefined || inside >= low);
+      return isInRange ? inside : value;
     };
     // Untouched text is never judged: a consumer's value stays as given.
     const commitDraft = (event: Event) => {

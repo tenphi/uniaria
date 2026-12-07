@@ -148,7 +148,8 @@ are optional: leave them out for a plain formatted input.
   number. A number is kept within `minValue` and `maxValue`, moved to the
   nearest step when `step` is set (counted from `minValue`, or 0, and never
   past the last step below `maxValue`), and rounded to the precision the
-  format shows: 3 decimals for plain numbers by default. The text is then
+  format shows: 3 decimals for plain numbers by default, never past a bound
+  (with a 10.5 maximum and whole numbers shown, 20 commits 10). The text is then
   formatted again, and `valueChange` reports the value if it changed.
 
 ### Stepping
