@@ -118,7 +118,13 @@ export async function listbox(context: PatternContext): Promise<void> {
   const isPopup = !!owner && roleOf(owner) === 'combobox';
   checkTabStop(context, composite, !isPopup);
   if (options.length < 2) return;
-  await enter(context, composite);
+  // Keys reach a combobox's list from the combobox, unless the list takes
+  // focus itself.
+  if (owner && isPopup && !focusables(box).length) {
+    await context.focus(owner);
+  } else {
+    await enter(context, composite);
+  }
   const start = await checkNavigation(context, composite, {
     next: [arrows.next],
     previous: [arrows.previous],

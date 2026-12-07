@@ -298,6 +298,48 @@ describe('widgets that follow their pattern pass', () => {
     );
   });
 
+  it("an open combobox's listbox, whose keys go to the combobox", async () => {
+    const root = render(`
+      <div>
+        <div role="combobox" tabindex="0" aria-label="Fruit" aria-haspopup="listbox"
+          aria-expanded="true" aria-controls="fruit" aria-activedescendant="apple">Apple</div>
+        <div role="listbox" id="fruit" aria-label="Fruit">
+          <div role="option" id="apple" aria-selected="true">Apple</div>
+          <div role="option" id="banana" aria-selected="false">Banana</div>
+          <div role="option" id="cherry" aria-selected="false">Cherry</div>
+        </div>
+      </div>`);
+    const box = root.querySelector<HTMLElement>('[role=combobox]')!;
+    const options = [...root.querySelectorAll('[role=option]')];
+    // Selection follows the active option, as in a select-only combobox.
+    box.addEventListener('keydown', (event) => {
+      const index = options.findIndex(
+        (option) => option.id === box.getAttribute('aria-activedescendant'),
+      );
+      const match = options.findIndex((option) =>
+        option.textContent!.toLowerCase().startsWith(event.key),
+      );
+      const moves: Record<string, number> = {
+        ArrowDown: Math.min(index + 1, options.length - 1),
+        ArrowUp: Math.max(index - 1, 0),
+        Home: 0,
+        End: options.length - 1,
+      };
+      const move =
+        event.key.length === 1 && match >= 0 ? match : moves[event.key];
+      if (move === undefined) return;
+      event.preventDefault();
+      const active = options[move]!;
+      box.setAttribute('aria-activedescendant', active.id);
+      box.textContent = active.textContent;
+      for (const option of options) {
+        option.setAttribute('aria-selected', String(option === active));
+      }
+    });
+    await checkPattern(root.querySelector('[role=listbox]')!, 'listbox');
+    expect(box.getAttribute('aria-activedescendant')).toBe('apple');
+  });
+
   it('a radio group, whose arrows move and check', async () => {
     const root = render(`
       <div role="radiogroup" aria-label="Size">
