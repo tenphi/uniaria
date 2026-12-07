@@ -271,7 +271,7 @@ A checkbox in a group takes from it:
 
 | Prop               | Attribute             | Type                | Default  | Description                                                                                                                         |
 | ------------------ | --------------------- | ------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `value`            | — (property)          | `readonly string[]` | —        | The selected checkboxes' values, controlled. Pair it with `onValueChange`.                                                          |
+| `value`            | — (property)          | `readonly string[]` | —        | The selected checkboxes' values, controlled. Pair it with `onValueChange`. `null` selects nothing.                                  |
 | `defaultValue`     | — (property)          | `readonly string[]` | `[]`     | The starting value, uncontrolled. The element starts from the checkboxes checked in its markup.                                     |
 | `name`             | `name`                | `string`            | —        | Written to every checkbox's input while set.                                                                                        |
 | `isDisabled`       | `disabled`            | `boolean`           | `false`  | Disables every checkbox natively, and writes `aria-disabled="true"` on the root. Hides the error.                                   |

@@ -283,8 +283,10 @@ export const radio = defineBehavior({
         'aria-disabled': isInert ? 'true' : undefined,
       },
       on: api.handlers,
-      // Never `aria-checked`: browsers ignore it on a native radio.
-      properties: { checked: isSelected },
+      // Never `aria-checked`: browsers ignore it on a native radio. Only
+      // once the group is known, as `name`: until then the markup's
+      // `checked`, or a click before upgrade, stays for the group to adopt.
+      properties: owner ? { checked: isSelected } : {},
     };
     return {
       root: {

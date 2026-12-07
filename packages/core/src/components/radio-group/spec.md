@@ -144,9 +144,10 @@ group's), and the group's `isReadOnly` and `isInvalid` (Resolved questions
 ## Selection
 
 The value lives in the group; each radio's `checked` property shows whether
-the value is its `value`, written only when it differs and rendered once by
-React as `defaultChecked` from the first render (with `OwnerProvider`, so
-server HTML shows the selection). Never `aria-checked`: Chromium ignores it
+the value is its `value`, written only when it differs and once the radio
+has found its group (until then the markup's stays, for the group to
+adopt), and rendered once by React as `defaultChecked` from the first
+render (with `OwnerProvider`, so server HTML shows the selection). Never `aria-checked`: Chromium ignores it
 on a native radio.
 
 - **Selecting.** A radio's `input` event (click, Space, a label click, or an
@@ -154,7 +155,8 @@ on a native radio.
   `valueChange`. The browser has already unchecked the previous radio.
 - **Controlled.** As Checkbox: the browser's change shows, the consumer is
   told, and once the event's work is done every radio shows the value
-  again, so a refused change re-checks the previous radio.
+  again, so a refused change re-checks the previous radio. A cancelled
+  change goes back the same way, to the radio adopted from the markup too.
 - **Read-only.** `aria-readonly="true"` on the root, and each radio cancels
   its `click`. Probed in Chromium and WebKit: a cancelled click restores the
   previous radio, fires no `input` or `change`, and keeps the focus where
@@ -165,12 +167,14 @@ on a native radio.
   by arrows and Tab. With `isFocusableWhenDisabled`, `aria-disabled` and a
   cancelled click instead, and its entry left out of the form's data (a
   `formdata` listener), as a natively disabled radio's is (Checkbox's rule).
-- **Form reset.** As CheckboxGroup: the group goes back to its default
-  (without `defaultValue`, the radio it adopted from the markup), and the
-  radios write their state again after the native reset.
+- **Form reset.** As CheckboxGroup, on a reset of the form its radios
+  belong to (their `form` attribute included): the group goes back to its
+  default (without `defaultValue`, the radio it adopted from the markup),
+  and the radios write their state again after the native reset.
 - **Before JavaScript.** The element group takes the `value` of the radio
   whose input is checked when it links (the markup's `checked`, or a click
-  before upgrade) as its default.
+  before upgrade) as its default, whichever upgrades first and wherever a
+  radio linked by id sits.
 - **Values with no radio** stay in the value: no radio is checked.
 - **Focus on a press** (changed on 2026-10-24 (owner)): as Checkbox's, a
   pointer press on a radio's input or a `label` that activates it focuses

@@ -63,7 +63,7 @@ part that has none (root AGENTS.md → DOM, lifecycle and SSR).
 
 | Prop             | Type                  | Default  | Bindable | Change event  | Notes                                                                                                                                                              |
 | ---------------- | --------------------- | -------- | -------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| value            | `string[]`            | `[]`     | yes      | `valueChange` | The `value` of each selected checkbox. A newly selected value goes last, as in React Aria.                                                                         |
+| value            | `string[]`            | `[]`     | yes      | `valueChange` | The `value` of each selected checkbox. A newly selected value goes last, as in React Aria. `null` selects nothing.                                                 |
 | name             | `string \| undefined` | —        | no       | —             | Written to every checkbox's `name` while set, so a form submits each selected value under it. No generated name: checkboxes don't need one (Resolved questions 5). |
 | isDisabled       | `boolean`             | `false`  | no       | —             | Disables every checkbox natively; `aria-disabled="true"` on the root.                                                                                              |
 | isReadOnly       | `boolean`             | `false`  | no       | —             | Every checkbox becomes read-only.                                                                                                                                  |
@@ -111,7 +111,8 @@ A checkbox with an owner group takes from it:
   warning: an element's markup `checked` sets it, and joins the group's
   default instead.) Each toggle of a controlled group follows Checkbox's rule: the
   browser's toggle shows, and goes back after the event unless the
-  consumer accepts the new value.
+  consumer accepts the new value. A cancelled toggle goes back the same way
+  and keeps the values adopted from the markup.
 - **Name.** The group's `name`, while set.
 - **Disabled and read-only.** The group's, or its own.
 - **Required and invalid.** See below.
@@ -140,8 +141,10 @@ The group's own error is announced once by its Field when it appears.
 
 ## Form reset
 
-On the form's `reset` event (skipped when `defaultPrevented`) the group goes
-back to its default, as TextField does, and its checkboxes follow. An
+On the `reset` event (skipped when `defaultPrevented`) of the form its
+checkboxes belong to, which their `form` attribute may name outside the
+group (without checkboxes, the form around it), the group goes back to its
+default, as TextField does, and its checkboxes follow. An
 uncontrolled group follows `defaultValue` again, one set after mount
 included; without one, the values its checkboxes adopted from the markup. A
 controlled group asks for `defaultValue`, or without one the value it

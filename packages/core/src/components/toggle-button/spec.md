@@ -63,14 +63,14 @@ Aria Components.
 
 ## Props
 
-| Prop                      | Type      | Default    | Bindable | Change event     | Notes                                                                                                     |
-| ------------------------- | --------- | ---------- | -------- | ---------------- | --------------------------------------------------------------------------------------------------------- |
-| isSelected                | `boolean` | `false`    | yes      | `selectedChange` | Seeded by `defaultSelected` when uncontrolled. Written to the root as `aria-pressed` and `data-selected`. |
-| isDisabled                | `boolean` | `false`    | no       | —                | As in Button. A disabled toggle button keeps its selected state and never toggles.                        |
-| isFocusableWhenDisabled   | `boolean` | `false`    | no       | —                | As in Button.                                                                                             |
-| elementType               | `string`  | `'button'` | no       | —                | As in Button: anything but `button` and `input` gets `role="button"` and keyboard handling.               |
-| shouldExcludeFromTabOrder | `boolean` | `false`    | no       | —                | As in Button.                                                                                             |
-| shouldPreventFocusOnPress | `boolean` | `false`    | no       | —                | As in Button. The usual case: a formatting toggle that leaves focus in the editor.                        |
+| Prop                      | Type      | Default    | Bindable | Change event     | Notes                                                                                                                                           |
+| ------------------------- | --------- | ---------- | -------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| isSelected                | `boolean` | `false`    | yes      | `selectedChange` | Seeded by `defaultSelected` when uncontrolled. Written to the root as `aria-pressed` and `data-selected`. A controlled `null` reads as `false`. |
+| isDisabled                | `boolean` | `false`    | no       | —                | As in Button. A disabled toggle button keeps its selected state and never toggles.                                                              |
+| isFocusableWhenDisabled   | `boolean` | `false`    | no       | —                | As in Button.                                                                                                                                   |
+| elementType               | `string`  | `'button'` | no       | —                | As in Button: anything but `button` and `input` gets `role="button"` and keyboard handling.                                                     |
+| shouldExcludeFromTabOrder | `boolean` | `false`    | no       | —                | As in Button.                                                                                                                                   |
+| shouldPreventFocusOnPress | `boolean` | `false`    | no       | —                | As in Button. The usual case: a formatting toggle that leaves focus in the editor.                                                              |
 
 Button's `href` and `type` are not props: there is no link mode, and the
 root is always `type="button"`.

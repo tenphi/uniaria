@@ -112,11 +112,14 @@ function isLabelActivation(target: EventTarget | null, control: Element) {
  * platform. Focus comes as the press ends, as React Aria's `useToggle` gives
  * it on a label press: before the click toggles the control, so the state
  * focus writes can't undo the toggle, and after WebKit's `mousedown`, which
- * takes focus from a control it doesn't focus. Keys, scripts and screen
- * readers press nothing, and the pointer keeps the new focus from being
- * visible. A press on the control whose `mousedown` is prevented moves no
- * focus, as in Chromium, where a `label` still focuses it. Put the handlers
- * on every part a press reaches the control through.
+ * takes focus from a control it doesn't focus. A touch's compatibility
+ * `mousedown` comes after its `pointerup`, and on a `label` takes focus off
+ * the control again, so a touch focuses as its `mouseup` comes instead,
+ * still before the click: one focus, as a native control gets. Keys,
+ * scripts and screen readers press nothing, and the pointer keeps the new
+ * focus from being visible. A press on the control whose `mousedown` is
+ * prevented moves no focus, as in Chromium, where a `label` still focuses
+ * it. Put the handlers on every part a press reaches the control through.
  */
 export function createPressFocus(
   ctx: InteractionContext,
@@ -151,16 +154,26 @@ export function createPressFocus(
     listen('mousedown', (mouseEvent) => {
       mouseDown = mouseEvent;
     });
-    listen('pointerup', (upEvent) => {
-      if (upEvent.pointerId !== press?.pointerId) return;
+    const focusFor = (target: EventTarget | null) => {
       const isPrevented = mouseDown?.defaultPrevented === true;
       end();
       const control = partElement(ctx, part);
-      const target = upEvent.composedPath()[0] ?? null;
       if (!control || !activates(target, control)) return;
       if (isPrevented && target === control) return;
       if (control.ownerDocument.activeElement === control) return;
       control.focus({ preventScroll: true });
+    };
+    listen('pointerup', (upEvent) => {
+      if (upEvent.pointerId !== press?.pointerId) return;
+      const target = upEvent.composedPath()[0] ?? null;
+      // A touch waits for its compatibility `mouseup`, which a prevented
+      // `pointerdown` never sends; another press gives the wait up.
+      if (upEvent.pointerType === 'touch' && press?.defaultPrevented !== true) {
+        listen('mouseup', () => focusFor(target));
+        listen('pointerdown', end);
+        return;
+      }
+      focusFor(target);
     });
     listen('pointercancel', (cancelEvent) => {
       if (cancelEvent.pointerId === press?.pointerId) end();

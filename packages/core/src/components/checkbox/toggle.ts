@@ -91,7 +91,9 @@ export interface ToggleOptions {
 export function createToggle(ctx: ToggleContext, options: ToggleOptions = {}) {
   const { props } = ctx;
   const external = options.external ?? (() => undefined);
-  const isSelected = () => external()?.isSelected() ?? props.isSelected.get();
+  // A controlled `null` is a value, read as not selected.
+  const isSelected = () =>
+    external()?.isSelected() ?? props.isSelected.get() === true;
   const ownDisabled = options.isDisabled ?? props.isDisabled;
   const ownReadOnly = options.isReadOnly ?? props.isReadOnly;
   const ownInvalid = options.isInvalid ?? props.isInvalid;
