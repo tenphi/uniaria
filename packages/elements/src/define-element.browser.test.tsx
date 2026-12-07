@@ -1033,6 +1033,95 @@ describe('a definition without expose()', () => {
   });
 });
 
+/** Rows written flat, nesting by their data-level, as a tree's. */
+const levelRows = defineBehavior({
+  name: 'test-level-rows',
+  parts: ['root'],
+  itemParts: ['row'],
+  props: {
+    items: prop<readonly unknown[]>([], {
+      attribute: false,
+      adopt: { items: { item: 'row', level: 'data-level' } },
+    }),
+  },
+  setup: () => ({}),
+  expose: ({ props }) => ({ items: props.items() }),
+  connect: () => ({ root: { attrs: { role: 'tree' } } }),
+  connectItem: () => ({ attrs: { role: 'treeitem' } }),
+});
+
+type LevelRows = UniElement<typeof levelRows>;
+
+defineElement(levelRows);
+
+describe('item parts nested by level', () => {
+  const TREE = `
+    <uni-test-level-rows>
+      <div data-uni="test-level-rows">
+        <div data-element="Row" data-key="docs" data-level="1">Docs</div>
+        <div data-element="Row" data-key="guide" data-level="2">Guide</div>
+        <div data-element="Row" data-key="intro" data-level="3">Intro</div>
+        <div data-element="Row" data-key="api" data-level="2">API</div>
+        <div data-element="Row" data-key="src">Src</div>
+        <div data-element="Row" data-key="lib" data-level="4">Lib</div>
+        <div data-element="Row" data-key="util" data-level="2">Util</div>
+        <div data-element="Row" data-key="readme" data-level="one">Readme</div>
+      </div>
+    </uni-test-level-rows>`;
+
+  const hostIn = (container: HTMLElement) =>
+    container.querySelector<LevelRows>('uni-test-level-rows')!;
+
+  it('puts an item deeper than the one before it in that one’s items', () => {
+    const host = hostIn(mount(TREE));
+    expect(host.instance.getState().items).toEqual([
+      {
+        key: 'docs',
+        textValue: 'Docs',
+        items: [
+          {
+            key: 'guide',
+            textValue: 'Guide',
+            items: [{ key: 'intro', textValue: 'Intro' }],
+          },
+          { key: 'api', textValue: 'API' },
+        ],
+      },
+      {
+        key: 'src',
+        textValue: 'Src',
+        // A level that skips one is still the child of the item before.
+        items: [
+          { key: 'lib', textValue: 'Lib' },
+          { key: 'util', textValue: 'Util' },
+        ],
+      },
+      // A level that isn't a number is 1.
+      { key: 'readme', textValue: 'Readme' },
+    ]);
+    expect(host.querySelector('[data-key="intro"]')!.getAttribute('role')).toBe(
+      'treeitem',
+    );
+  });
+
+  it('reads them again when a level changes', async () => {
+    const host = hostIn(mount(TREE));
+    host.querySelector('[data-key="api"]')!.setAttribute('data-level', '1');
+    host.querySelector('[data-key="readme"]')!.setAttribute('data-level', '2');
+    await new Promise((resolve) => setTimeout(resolve));
+    const items = host.instance.getState().items as {
+      key: string;
+      items?: { key: string }[];
+    }[];
+    expect(items.map(({ key }) => key)).toEqual(['docs', 'api', 'src']);
+    expect(items[2]!.items!.map(({ key }) => key)).toEqual([
+      'lib',
+      'util',
+      'readme',
+    ]);
+  });
+});
+
 describe('links', () => {
   const hintLink: LinkKey<'hint'> = { name: 'hint' };
   const hint = defineBehavior({

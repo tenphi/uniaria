@@ -35,6 +35,7 @@ const entries = {
   '@uniaria/vue/toolbar': () => import('./toolbar'),
   '@uniaria/vue/menu-list': () => import('./menu-list'),
   '@uniaria/vue/menu': () => import('./menu'),
+  '@uniaria/vue/tree': () => import('./tree'),
 };
 
 describe('SSR safety', () => {

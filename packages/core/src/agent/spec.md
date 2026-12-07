@@ -395,6 +395,7 @@ change it sets off, a press's included, reports the source `agent`.
 | Disclosure    | `collapsible`              | `open` ← `isExpanded`                      | `setOpen`                                  | —              |
 | MenuList      | `menu`                     | `value` while any group is selectable      | `activate`                                 | `items`        |
 | Menu          | `menu`                     | `open`, `value` while any is selectable    | `setOpen`, `activate`                      | `items`        |
+| Tree          | `tree`                     | `expanded`; `value` or `checked`           | `setExpanded`, `expand`, `collapse`        | every row      |
 
 The kinds are UI SDK's names for the same widgets (Resolved questions 1),
 so an agent's step like
@@ -404,7 +405,12 @@ does, and tells itself apart by its list value and its items. The page
 keeps UniAria's names in its markers (`data-uni="text-field"`). A menu's
 `activate` takes an item's key and runs it as a press does: it checks a
 checkable item, follows a link through the item's `click()`, and refuses a
-disabled item (the Menu spec, Agent bridge).
+disabled item (the Menu spec, Agent bridge). A tree reports `expanded`
+(`expandedKeys`), and `value` with `multiple` while it selects or
+`checked` (`value`) while it checks; it also takes `expandAll`,
+`collapseAll`, and `setValue` or `setChecked`, which refuse disabled rows
+and links, and lists every row, closed ones included, so `expand` shows
+one (the Tree spec, Agent bridge).
 
 Every entry also reports, where it applies, `disabled`, `required`,
 `errors` (the text of its Field's error part), `placeholder`, `step` and

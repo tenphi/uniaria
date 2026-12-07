@@ -214,7 +214,10 @@ SDK's `keepFocus`); `createReorder` puts focus back on a moved item itself. Page
 come with grids: `gridMove()`'s `pageRows`. A `fallback` that returns
 `undefined` keeps the rule for that item, so a tree sends focus to the
 branch that closed around the focused row (React Aria's tree) and leaves a
-deleted row to the rule. Roving focus moves focus with `preventScroll`,
+deleted row to the rule. It also moves the tab stop when the item focused
+last leaves while focus is elsewhere, so a tree closed by `collapseAll()`
+from a button outside it keeps its tab stop on the branch around that row;
+`null` leaves the tab stop to `initialKey()` or the first item. Roving focus moves focus with `preventScroll`,
 then `scrollIntoView({ block: 'nearest' })`, as React Aria's collections do
 (Chromium's own focus scroll centers), and ignores keys an IME composition
 owns.

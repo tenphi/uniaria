@@ -809,6 +809,37 @@ describe('createRovingFocus: focus recovery', () => {
     expect(document.activeElement).toBe(add);
     expect(lost).toEqual([{ key: 'underline', index: 2 }]);
   });
+
+  it('moves the tab stop where `fallback` says when the item focused last goes', async () => {
+    // The rule would take Underline, the previous enabled item.
+    for (const [choice, expected] of [
+      ['bold', 'bold'],
+      // `null` forgets it: the first item takes the tab stop.
+      [null, 'bold'],
+      // `undefined` keeps the rule.
+      [undefined, 'underline'],
+    ] as const) {
+      const chosen: { element?: HTMLElement | null } = {};
+      const withFallback = defineToolbar({ fallback: () => chosen.element });
+      const { instance, buttons, remove } = render(
+        {},
+        undefined,
+        'ltr',
+        withFallback,
+      );
+      const outside = document.createElement('input');
+      document.body.append(outside);
+      chosen.element =
+        choice === null || choice === undefined ? choice : buttons.get(choice);
+      buttons.get('strike')!.focus();
+      outside.focus();
+      remove('strike');
+      await settle();
+      expect(instance.api.roving.tabStop()).toBe(expected);
+      expect(document.activeElement).toBe(outside);
+      document.body.replaceChildren();
+    }
+  });
 });
 
 describe('createRovingFocus: an item that renders later', () => {

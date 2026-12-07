@@ -244,7 +244,8 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
   NumberInput (TextInput and two Buttons; owner, 2026-12-06, #146), Listbox,
   Autocomplete, Popover, Dialog, Tabs, Splitter, Toolbar, Disclosure (Button
   and a panel) and DisclosureGroup (owner, 2026-12-07, #234), MenuList and
-  Menu (owner, 2026-12-07, the Menu spec). Fields are Field around a
+  Menu (owner, 2026-12-07, the Menu spec), Tree (owner, 2026-12-07, the
+  Tree spec). Fields are Field around a
   control, with a form value: TextField (Field and TextInput), NumberField
   (Field and NumberInput), Select, Combobox, Slider (Field around its track and
   thumbs; owner, 2026-12-06, #123), and the checkbox, switch and radio
@@ -277,7 +278,8 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
 - `actions` lists the members of `api` consumers may call, each run in a
   batch: `instance.actions`, the React and Vue handles' `actions`, and one method per
   action on the custom element (`element.open()`). Only the overlays,
-  Autocomplete, Form, Field, Splitter, Toolbar and Disclosure have any:
+  Autocomplete, Form, Field, Splitter, Toolbar, Disclosure and Tree have
+  any:
   `open` and `close` on Dialog, Popover, Tooltip, Select and Combobox
   (owner, 2026-10-19), and on Menu (owner, 2026-12-07, the Menu spec);
   `open`, `close`
@@ -289,7 +291,9 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
   `focus()` (owner, 2026-12-07, the Toolbar spec), which on `<uni-toolbar>`
   takes the place of the element's own `focus()`, since a host never takes
   focus itself; Disclosure's `expand()` and `collapse()` (owner, 2026-12-07,
-  the Disclosure spec). Dialog also has
+  the Disclosure spec); Tree's `expand(key)`, `collapse(key)`,
+  `expandAll()` and `collapseAll()` (owner, 2026-12-07, the Tree spec).
+  Dialog also has
   `openForResult()`, which opens it and returns a promise that settles with
   why it closed and its return value, which `close(returnValue)` gives
   (#124). `open()` stays synchronous, since awaiting it means "it opened".
@@ -797,6 +801,9 @@ Menu joined on 2026-12-07 (owner, the Menu spec, #238): MenuList, a control
 with its element `<uni-menu-list>`, and Menu, MenuList in a popover opened
 from a button, with its element `<uni-menu>`, built in the spec's three
 steps (a button, context menus, submenus).
+Tree joined on 2026-12-07 (owner, the Tree spec), a control and a
+collection with its element `<uni-tree>`, built in the spec's three steps
+(the tree, virtualization, reordering).
 
 Button also covers navigation (link mode with `href`); there is no separate
 Link component. Field plus a text control is `<Name>Field` (TextField,
