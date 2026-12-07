@@ -60,6 +60,7 @@ export type {
   LinkOf,
   Linkable,
   Linked,
+  NoState,
   Owned,
   OwnerLink,
   PartHandler,
