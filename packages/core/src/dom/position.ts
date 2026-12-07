@@ -18,23 +18,30 @@
  *   still fits; when none fits, the last one that did, else the base. The
  *   margin box is then shifted into the viewport (grown to hold the anchor;
  *   Firefox doesn't shift, probed in Firefox 155). It checks every frame
- *   while active.
+ *   while active, and measures the part from the viewport's top left when it
+ *   first places it and whenever its size changes, so a part its content
+ *   sizes takes the room the whole viewport gives, as an area across it
+ *   does, not the room left of where it was.
  * - `'css'`: the consumer's CSS places the part. UniAria only writes inline
- *   `position-anchor` (a name it adds to the anchor's own `anchor-name`
- *   list) and reads the side the part landed on back from the computed
- *   `position-area`, else from where it is.
+ *   `position-anchor` (a name it adds to the anchor's `anchor-name` list,
+ *   after the names the anchor has from the consumer's CSS) and reads the
+ *   side the part landed on back from the computed `position-area`, else
+ *   from where it is.
  *
  * Gaps are the part's margins, which are the consumer's: the margin facing
  * the anchor is the gap, the others keep the part off the viewport's edges,
  * and try tactics swap them (`flip-block` swaps top and bottom; probed).
- * Logical keywords follow CSS: plain ones the page's direction (the top
- * layer's containing block), `self-` ones the part's own.
+ * Logical keywords follow CSS: plain ones and try tactics the page's
+ * direction (the top layer's containing block, whose direction HTML takes
+ * from the body), `self-` ones the part's own. A CSS `zoom` on the part or
+ * around it is followed: boxes are measured on screen and written in the
+ * part's own pixels.
  *
  * Both modes write `--anchor-width` (the anchor's width),
- * `--available-width` and `--available-height` in pixels: the most room the
- * part could take in any of its options, so a `max-height` built on them
- * never stops a fallback. Both place the arrow along the edge, pointing at
- * the anchor's centre; CSS anchor positioning can't (probed).
+ * `--available-width` and `--available-height` in the part's pixels: the
+ * most room the part could take in any of its options, so a `max-height`
+ * built on them never stops a fallback. Both place the arrow along the edge,
+ * pointing at the anchor's centre; CSS anchor positioning can't (probed).
  *
  * In script mode UniAria owns the floating part's `position` and `inset`
  * longhands; in both, `position-anchor`, the variables and the arrow's `left`
@@ -121,9 +128,13 @@ const OPPOSITE: Readonly<Record<PlacementSide, PlacementSide>> = {
 const isVertical = (side: PlacementSide) => side === 'top' || side === 'bottom';
 
 interface Directions {
-  /** The page's, which plain logical keywords follow. */
+  /**
+   * The page's, the top layer's containing block's, which plain logical
+   * keywords and try tactics follow (CSS: the containing block's writing
+   * mode; probed in Chromium 158).
+   */
   readonly isPageRtl: boolean;
-  /** The part's own, which `self-` keywords and try tactics follow. */
+  /** The part's own, which `self-` keywords follow. */
   readonly isSelfRtl: boolean;
 }
 
@@ -222,7 +233,7 @@ function parseFallbacks(value: string): TryOption[] {
 /**
  * A try tactic as a swap of edges: `flip-block` and `flip-inline` mirror an
  * axis, `flip-start` swaps block-start with inline-start and block-end with
- * inline-end, in the part's own direction.
+ * inline-end, in the page's direction.
  */
 function tacticEdges(
   tactic: Tactic,
@@ -303,7 +314,7 @@ function candidates(
       base,
       margins,
       option.tactics,
-      directions.isSelfRtl,
+      directions.isPageRtl,
     );
     list.push({ placement, margins: box, tactics: option.tactics });
   }
@@ -329,7 +340,7 @@ function appliedCandidates(
           applied,
           margins,
           [...option.tactics].reverse(),
-          directions.isSelfRtl,
+          directions.isPageRtl,
         ),
       );
     }
@@ -461,6 +472,41 @@ function readMargins(style: CSSStyleDeclaration): Box {
   ];
 }
 
+const scaleBox = ([top, right, bottom, left]: Box, factor: number): Box => [
+  top * factor,
+  right * factor,
+  bottom * factor,
+  left * factor,
+];
+
+/**
+ * An element's CSS `zoom`, its ancestors' included. Its margins, offset
+ * size, `top`, `left` and the lengths in its custom properties are in its
+ * own pixels, which the zoom scales on screen; boxes from
+ * `getBoundingClientRect()` and the viewport's size are on screen (probed in
+ * Chromium 158, Firefox 155 and WebKit 26.6). `currentCSSZoom` where there is
+ * one (Baseline 2026), else the computed `zoom` of each element up the flat
+ * tree, which it multiplies (WebKit 26.6 has no `currentCSSZoom`).
+ */
+function zoomOf(element: Element, view: Window): number {
+  const current = (element as Element & { currentCSSZoom?: unknown })
+    .currentCSSZoom;
+  if (typeof current === 'number' && current > 0) return current;
+  let zoom = 1;
+  for (let node: Element | null = element; node;) {
+    const own = Number.parseFloat(
+      view.getComputedStyle(node).getPropertyValue('zoom'),
+    );
+    if (own > 0) zoom *= own;
+    const parent: ParentNode | null = node.parentNode;
+    node =
+      node.assignedSlot ??
+      node.parentElement ??
+      (parent && 'host' in parent ? (parent as ShadowRoot).host : null);
+  }
+  return zoom;
+}
+
 /** Inline styles UniAria writes on an element, put back as they were. */
 function inlineStyles(element: HTMLElement) {
   const saved = new Map<string, readonly [string, string]>();
@@ -522,20 +568,33 @@ function anchorName(view: Window): string {
   return `--uni-anchor-${count}`;
 }
 
-/** Adds `name` to the anchor's `anchor-name` list; returns the undo. */
-function nameAnchor(anchor: HTMLElement, name: string): () => void {
-  const names = () =>
-    anchor.style
-      .getPropertyValue('anchor-name')
+/**
+ * Adds `name` to the anchor's `anchor-name` list, after the names it has,
+ * from the consumer's style sheets too: an inline value replaces theirs.
+ * Returns the undo, which leaves the property to their CSS again once only
+ * the names it gives are left.
+ */
+function nameAnchor(
+  anchor: HTMLElement,
+  view: Window,
+  name: string,
+): () => void {
+  const names = (value: string) =>
+    value
       .split(',')
       .map((item) => item.trim())
       .filter((item) => item !== '' && item !== 'none');
-  anchor.style.setProperty('anchor-name', [...names(), name].join(', '));
+  const computed = () =>
+    names(view.getComputedStyle(anchor).getPropertyValue('anchor-name'));
+  anchor.style.setProperty('anchor-name', [...computed(), name].join(', '));
   return () => {
-    const rest = names().filter((item) => item !== name);
-    if (rest.length > 0)
-      anchor.style.setProperty('anchor-name', rest.join(', '));
-    else anchor.style.removeProperty('anchor-name');
+    const rest = names(anchor.style.getPropertyValue('anchor-name'))
+      .filter((item) => item !== name)
+      .join(', ');
+    anchor.style.removeProperty('anchor-name');
+    if (rest !== computed().join(', ')) {
+      anchor.style.setProperty('anchor-name', rest);
+    }
   };
 }
 
@@ -641,8 +700,10 @@ export function createPosition(
     let arrow: HTMLElement | null = null;
     let arrowStyles: InlineStyles | null = null;
 
+    // The page's direction is the root's used one, which HTML takes from
+    // the body (CSS Writing Modes, the principal writing mode; probed).
     const directions = (): Directions => ({
-      isPageRtl: isRtl(document.documentElement),
+      isPageRtl: isRtl(document.body ?? document.documentElement),
       isSelfRtl: isRtl(floating),
     });
     const viewport = (box: Rect) => {
@@ -650,15 +711,17 @@ export function createPosition(
       return viewportAround(box, clientWidth, clientHeight);
     };
 
+    // Measured on screen; written in the part's own pixels.
     const writeVariables = (
       list: readonly Candidate[],
       box: DOMRect,
       area: Rect,
+      zoom: number,
     ) => {
       const { width, height } = room(list, box, area);
-      styles.set('--anchor-width', `${box.width}px`);
-      styles.set('--available-width', `${width}px`);
-      styles.set('--available-height', `${height}px`);
+      styles.set('--anchor-width', `${box.width / zoom}px`);
+      styles.set('--available-width', `${width / zoom}px`);
+      styles.set('--available-height', `${height / zoom}px`);
     };
 
     // Along the edge facing the anchor, measured in the part's padding box.
@@ -730,6 +793,7 @@ export function createPosition(
       const area = style.getPropertyValue('position-area');
       const fallbacks = style.getPropertyValue('position-try-fallbacks');
       const margins = readMargins(style);
+      const zoom = zoomOf(floating, view);
       const { clientWidth, clientHeight } = document.documentElement;
       const key = [
         area,
@@ -745,6 +809,7 @@ export function createPosition(
         clientWidth,
         clientHeight,
         ...margins,
+        zoom,
         current.isPageRtl,
         current.isSelfRtl,
       ].join(' ');
@@ -755,19 +820,24 @@ export function createPosition(
         align: 'center',
       };
       writeVariables(
-        appliedCandidates(applied, fallbacks, margins, current),
+        appliedCandidates(applied, fallbacks, scaleBox(margins, zoom), current),
         box,
         viewport(box),
+        zoom,
       );
       report(applied.side);
     };
 
     // Script mode: it measures and places the part again when anything it
-    // depends on changed.
+    // depends on changed, on screen, as the anchor's box is.
     let lastFit: { readonly settings: string; readonly index: number } | null =
       null;
+    // The size it was placed with.
+    let placedSize = '';
     const arrange = (isForced: boolean) => {
-      const margins = readMargins(view.getComputedStyle(floating));
+      const own = readMargins(view.getComputedStyle(floating));
+      const zoom = zoomOf(floating, view);
+      const margins = scaleBox(own, zoom);
       const current = directions();
       const box = anchor.getBoundingClientRect();
       const area = viewport(box);
@@ -781,9 +851,9 @@ export function createPosition(
         current,
       );
       // Before measuring: a size built on the variables depends on them.
-      writeVariables(list, box, area);
-      const width = floating.offsetWidth;
-      const height = floating.offsetHeight;
+      writeVariables(list, box, area, zoom);
+      let width = floating.offsetWidth;
+      let height = floating.offsetHeight;
       const key = [
         settings(),
         box.left,
@@ -794,12 +864,25 @@ export function createPosition(
         area.bottom,
         width,
         height,
-        ...margins,
+        ...own,
+        zoom,
         current.isPageRtl,
         current.isSelfRtl,
       ].join(' ');
       if (!isForced && key === measured) return;
       measured = key;
+      // A part its content sizes (a popover's own `fit-content`) takes the
+      // room left of its inset, so where it was placed, content that grew
+      // would wrap instead. When its size changed it is measured again from
+      // the viewport's top left, as when it was first placed.
+      if (isForced || `${width} ${height}` !== placedSize) {
+        setInset(styles, ['0px', 'auto', 'auto', '0px']);
+        width = floating.offsetWidth;
+        height = floating.offsetHeight;
+      }
+      placedSize = `${width} ${height}`;
+      width *= zoom;
+      height *= zoom;
       const isFit = (index: number) =>
         fits(list[index]!, box, area, width, height);
       // The last option that fit stays while it fits, as the browsers keep it.
@@ -812,12 +895,12 @@ export function createPosition(
       else lastFit = { settings: settings(), index };
       const chosen = list[index]!;
       const { x, y } = locate(chosen, box, area, width, height);
-      // The part's own margins move it from its inset.
+      // In its own pixels, its own margins moving it from its inset.
       setInset(styles, [
-        `${y - margins[0]}px`,
+        `${y / zoom - own[0]}px`,
         'auto',
         'auto',
-        `${x - margins[3]}px`,
+        `${x / zoom - own[3]}px`,
       ]);
       report(chosen.placement.side);
     };
@@ -831,7 +914,7 @@ export function createPosition(
         );
       }
       const name = anchorName(view);
-      unname = nameAnchor(anchor, name);
+      unname = nameAnchor(anchor, view, name);
       styles.set('position-anchor', name);
       apply = follow;
     } else {

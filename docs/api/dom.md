@@ -63,8 +63,9 @@ a `position-area` that puts the part on one side of its anchor, and a
   the anchor is the gap, and the others keep the part off the viewport's
   edges.
 - **`'css'`** hands placement to your CSS. UniAria only adds a generated
-  name to the anchor's inline `anchor-name` list, sets `position-anchor` on
-  the part, and reads back the side the browser chose. The `positionArea` and
+  name to the anchor's `anchor-name` list (inline, after the names your CSS
+  gives it), sets `position-anchor` on the part, and reads back the side the
+  browser chose. The `positionArea` and
   `positionTryFallbacks` props are ignored. In a browser without anchor
   positioning, parts stay where your CSS puts them; in development UniAria
   warns once.
@@ -91,7 +92,8 @@ The default is planned to become CSS mode once anchor positioning is
 In both modes UniAria writes three custom properties on the floating part, in
 pixels: `--anchor-width` (the anchor's width), and `--available-width` and
 `--available-height` (the most room the part has in any of its positions,
-so a `max-height` built on them never rules out a fallback). Both also place
+so a `max-height` built on them never rules out a fallback). They are in the
+part's own pixels, so they still match on screen under a CSS `zoom`. Both also place
 an arrow part along the edge, pointing at the anchor's center, which CSS
 anchor positioning can't do. When the part closes, UniAria puts back the
 inline styles it changed. See [Overlays](../guide/overlays.md) and
