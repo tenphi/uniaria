@@ -224,8 +224,8 @@ back to its `value` attribute. An uncontrolled field follows `defaultValue`
 again (empty without one), even one you set after it rendered, and reports
 the change through `valueChange`. A controlled field reports `defaultValue`,
 or without one the value it started with, and keeps your value until you
-accept. A reset cancelled with `preventDefault()` before it reaches the form
-changes nothing.
+accept. A reset cancelled with `preventDefault()`, by a listener on the form
+or anywhere above it, changes nothing.
 
 In a [Form](./form.mdx), the form holds the value under the field's `name`,
 checks it when focus leaves the input (`isRequired`, the constraints you

@@ -12,6 +12,7 @@ import {
   partEffect,
   partElement,
 } from '../../dom';
+import { onFormReset } from '../../dom/form-reset';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { memberItems, toKeys } from '../agent';
@@ -152,8 +153,9 @@ export const checkboxGroup = defineBehavior({
     };
     // The form is the checkboxes' own, which their `form` attribute may name
     // outside the group, and without checkboxes the one around it. It is
-    // read at the reset, on the root node the event bubbles to, since
-    // checkboxes attach and move after the root does.
+    // read at the reset, heard on its way down at the root node, since
+    // checkboxes attach and move after the root does, and a listener that
+    // stops the event at the form can't keep it from the group (#288).
     partEffect(ctx, 'root', (element) => {
       const isOwnForm = (form: EventTarget | null) => {
         const controls = checkboxes();
@@ -161,10 +163,8 @@ export const checkboxGroup = defineBehavior({
           ? controls.some((checkbox) => checkbox.form === form)
           : element.closest('form') === form;
       };
-      const root = element.getRootNode();
       const onReset = (resetEvent: Event) => {
-        if (resetEvent.defaultPrevented || !initial) return;
-        if (!isOwnForm(resetEvent.target)) return;
+        if (!initial) return;
         // The checkboxes write their state again after the native reset.
         ctx.batch(() => {
           // Before the report, so its listeners read the adopted values.
@@ -180,21 +180,10 @@ export const checkboxGroup = defineBehavior({
           });
         });
       };
-      // Heard on its way down, then handled at the form itself, as every
-      // field handles it: a consumer's `stopPropagation()` there can't keep
-      // the reset from the group, and their listeners on the form run
-      // first, so a `preventDefault()` from them is seen.
-      let resetForm: EventTarget | null = null;
-      const onResetDown = (resetEvent: Event) => {
-        if (!resetEvent.target || !isOwnForm(resetEvent.target)) return;
-        resetForm = resetEvent.target;
-        resetForm.addEventListener('reset', onReset, { once: true });
-      };
-      root.addEventListener('reset', onResetDown, true);
-      return () => {
-        root.removeEventListener('reset', onResetDown, true);
-        resetForm?.removeEventListener('reset', onReset);
-      };
+      return onFormReset(element.getRootNode(), onReset, {
+        capture: true,
+        accepts: (resetEvent) => isOwnForm(resetEvent.target),
+      });
     });
 
     return {

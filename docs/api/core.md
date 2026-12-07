@@ -310,8 +310,9 @@ setup(ctx) {
 ### Resetting a bindable
 
 `reset(options?)` puts the value back as a form's reset does a native
-control's, and returns the value it goes back to. Call it from a form's
-`reset` listener.
+control's, and returns the value it goes back to. Call it from
+[`onFormReset`](./dom.md#parts-and-effects), which handles a form's reset
+once no listener can cancel it any more.
 
 - **Uncontrolled**, the value follows `default<Name>` again, as before its
   first change, and goes on following it: a default set after the reset
@@ -342,11 +343,8 @@ setup(ctx) {
   partEffect(ctx, 'input', (input) => {
     mounted ??= value.get();
     const form = (input as HTMLInputElement).form;
-    const onReset = (event: Event) => {
-      if (!event.defaultPrevented) value.reset({ fallback: mounted });
-    };
-    form?.addEventListener('reset', onReset);
-    return () => form?.removeEventListener('reset', onReset);
+    if (!form) return;
+    return onFormReset(form, () => value.reset({ fallback: mounted }));
   });
   // …
 },

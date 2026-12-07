@@ -13,8 +13,9 @@
  * connections drawn on it,
  * positioning (one
  * wrapper, by script or by the consumer's CSS anchor positioning), in-view
- * and truncation checks, page-wide settings (`configure`), owner and link lookup, platform
- * checks, and feature detection with the development switch for fallbacks.
+ * and truncation checks, page-wide settings (`configure`), owner and link lookup, form
+ * resets once no listener can cancel them, platform checks, and feature
+ * detection with the development switch for fallbacks.
  *
  * Nothing here may touch `document` or `window` at module scope.
  */
@@ -105,6 +106,8 @@ export { createPresence } from './presence';
 export type { Presence, PresenceOptions } from './presence';
 export { isRestoringFocus, restoreFocus } from './restore-focus';
 export { changeOf, sourceOf } from './change';
+export { onFormReset } from './form-reset';
+export type { FormResetOptions } from './form-reset';
 export { createItemPress, createPress, isVirtualClick } from './press';
 export { createDescription } from './description';
 export type { Description, DescriptionOptions } from './description';

@@ -15,6 +15,7 @@ import {
   partElement,
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
+import { onFormReset } from '../../dom/form-reset';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { memberItems } from '../agent';
@@ -198,8 +199,9 @@ export const radioGroup = defineBehavior({
     });
     // The form is the radios' own, which their `form` attribute may name
     // outside the group, and without radios the one around it. It is read
-    // at the reset, on the root node the event bubbles to, since radios
-    // attach and move after the root does.
+    // at the reset, heard on its way down at the root node, since radios
+    // attach and move after the root does, and a listener that stops the
+    // event at the form can't keep it from the group (#288).
     partEffect(ctx, 'root', (element) => {
       const isOwnForm = (form: EventTarget | null) => {
         const controls = groupRadios();
@@ -207,11 +209,9 @@ export const radioGroup = defineBehavior({
           ? controls.some((radio) => radio.form === form)
           : element.closest('form') === form;
       };
-      const root = element.getRootNode();
       let timer: ReturnType<typeof setTimeout> | undefined;
       const onReset = (resetEvent: Event) => {
-        if (resetEvent.defaultPrevented || initial === undefined) return;
-        if (!isOwnForm(resetEvent.target)) return;
+        if (initial === undefined) return;
         ctx.batch(() => {
           isRefusing = false;
           // Before the report, so its listeners read the adopted radio.
@@ -228,20 +228,12 @@ export const radioGroup = defineBehavior({
         clearTimeout(timer);
         timer = setTimeout(writeAgain);
       };
-      // Heard on its way down, then handled at the form itself, as every
-      // field handles it: a consumer's `stopPropagation()` there can't keep
-      // the reset from the group, and their listeners on the form run
-      // first, so a `preventDefault()` from them is seen.
-      let resetForm: EventTarget | null = null;
-      const onResetDown = (resetEvent: Event) => {
-        if (!resetEvent.target || !isOwnForm(resetEvent.target)) return;
-        resetForm = resetEvent.target;
-        resetForm.addEventListener('reset', onReset, { once: true });
-      };
-      root.addEventListener('reset', onResetDown, true);
+      const stop = onFormReset(element.getRootNode(), onReset, {
+        capture: true,
+        accepts: (resetEvent) => isOwnForm(resetEvent.target),
+      });
       return () => {
-        root.removeEventListener('reset', onResetDown, true);
-        resetForm?.removeEventListener('reset', onReset);
+        stop();
         clearTimeout(timer);
       };
     });

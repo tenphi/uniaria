@@ -35,6 +35,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomHandlers, DomPartProps, PositionArea } from '../../dom';
+import { onFormReset } from '../../dom/form-reset';
 import { containingScopeOf } from '../../dom/focus-scope';
 import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
@@ -769,7 +770,7 @@ export const select = defineBehavior({
       // as `setValue()` does.
       const form = element.form;
       const onReset = (resetEvent: Event) => {
-        if (resetEvent.defaultPrevented || initial === undefined) return;
+        if (initial === undefined) return;
         ctx.batch(() => {
           value.reset({
             change: changeOf('reset', resetEvent),
@@ -784,13 +785,13 @@ export const select = defineBehavior({
       element.addEventListener('input', onChange);
       element.addEventListener('invalid', onInvalid);
       element.addEventListener('focus', onFocus);
-      form?.addEventListener('reset', onReset);
+      const stopReset = form ? onFormReset(form, onReset) : undefined;
       return () => {
         element.removeEventListener('change', onChange);
         element.removeEventListener('input', onChange);
         element.removeEventListener('invalid', onInvalid);
         element.removeEventListener('focus', onFocus);
-        form?.removeEventListener('reset', onReset);
+        stopReset?.();
         clearTimeout(handOff);
         for (const name of Object.keys(VISUALLY_HIDDEN)) {
           style.removeProperty(name);

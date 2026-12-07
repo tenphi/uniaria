@@ -50,6 +50,7 @@ import {
   watchLanguage,
 } from '../../dom';
 import type { DomHandlers, DomPartProps, DragDetail } from '../../dom';
+import { onFormReset } from '../../dom/form-reset';
 import { createPendingCommit } from '../../dom/pending-commit';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
@@ -652,7 +653,6 @@ export const slider = defineBehavior({
       if (!form) return;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const onReset = (resetEvent: Event) => {
-        if (resetEvent.defaultPrevented) return;
         ctx.batch(() => {
           props.value.reset({
             change: changeOf('reset', resetEvent),
@@ -665,9 +665,9 @@ export const slider = defineBehavior({
         clearTimeout(timer);
         timer = setTimeout(writeInputs);
       };
-      form.addEventListener('reset', onReset);
+      const stopReset = onFormReset(form, onReset);
       return () => {
-        form.removeEventListener('reset', onReset);
+        stopReset();
         clearTimeout(timer);
       };
     });

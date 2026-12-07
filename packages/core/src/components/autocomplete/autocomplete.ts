@@ -36,6 +36,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomHandlers, DomPartProps } from '../../dom';
+import { onFormReset } from '../../dom/form-reset';
 import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
 import { NO_ITEM_PARTS, button } from '../button/button';
@@ -987,7 +988,6 @@ export const autocomplete = defineBehavior({
       const form = (element as HTMLInputElement).form;
       if (!form) return;
       const onReset = (resetEvent: Event) => {
-        if (resetEvent.defaultPrevented) return;
         ctx.batch(() => {
           filtering.set('auto');
           inputValue.reset({
@@ -996,8 +996,7 @@ export const autocomplete = defineBehavior({
           });
         });
       };
-      form.addEventListener('reset', onReset);
-      return () => form.removeEventListener('reset', onReset);
+      return onFormReset(form, onReset);
     });
 
     if (isDevelopment()) {

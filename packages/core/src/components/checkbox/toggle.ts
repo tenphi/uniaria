@@ -18,6 +18,7 @@ import {
   partElement,
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
+import { onFormReset } from '../../dom/form-reset';
 import type {
   BindableSpec,
   ChangeOptions,
@@ -242,7 +243,6 @@ export function createToggle(ctx: ToggleContext, options: ToggleOptions = {}) {
     if (!form) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const onReset = (resetEvent: Event) => {
-      if (resetEvent.defaultPrevented) return;
       // External state resets itself; it is written again below.
       if (!external()) {
         ctx.batch(() => {
@@ -273,10 +273,10 @@ export function createToggle(ctx: ToggleContext, options: ToggleOptions = {}) {
         if (at !== index) formData.append(input.name, value);
       });
     };
-    form.addEventListener('reset', onReset);
+    const stopReset = onFormReset(form, onReset);
     form.addEventListener('formdata', onFormData);
     return () => {
-      form.removeEventListener('reset', onReset);
+      stopReset();
       form.removeEventListener('formdata', onFormData);
       clearTimeout(timer);
     };
