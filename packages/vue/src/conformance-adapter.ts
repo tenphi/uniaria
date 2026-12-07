@@ -16,6 +16,8 @@ import { form } from '@uniaria/core/form';
 import { dialog } from '@uniaria/core/dialog';
 import { field } from '@uniaria/core/field';
 import { listbox } from '@uniaria/core/listbox';
+import { menu } from '@uniaria/core/menu';
+import { menuList } from '@uniaria/core/menu-list';
 import { numberField } from '@uniaria/core/number-field';
 import { popover } from '@uniaria/core/popover';
 import { radio } from '@uniaria/core/radio';
@@ -75,6 +77,8 @@ const definitions: Readonly<Record<string, AnyDefinition>> = {
   tabs,
   slider,
   splitter,
+  'menu-list': menuList,
+  menu,
 };
 
 /** Form values a consumer writes as starting values in a Vue template. */

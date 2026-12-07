@@ -25,6 +25,8 @@ const ENTRIES = {
   tabs: () => import('./tabs'),
   slider: () => import('./slider'),
   splitter: () => import('./splitter'),
+  'menu-list': () => import('./menu-list'),
+  menu: () => import('./menu'),
 };
 
 const pascal = (subpath: string) =>

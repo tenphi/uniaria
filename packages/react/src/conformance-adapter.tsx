@@ -22,6 +22,8 @@ import { splitter } from '@uniaria/core/splitter';
 import { tabs } from '@uniaria/core/tabs';
 import { field } from '@uniaria/core/field';
 import { listbox } from '@uniaria/core/listbox';
+import { menu } from '@uniaria/core/menu';
+import { menuList } from '@uniaria/core/menu-list';
 import { numberField } from '@uniaria/core/number-field';
 import { select } from '@uniaria/core/select';
 import { slider } from '@uniaria/core/slider';
@@ -70,6 +72,8 @@ const definitions: Readonly<Record<string, AnyDefinition>> = {
   tabs,
   slider,
   splitter,
+  'menu-list': menuList,
+  menu,
 };
 
 /** Form values a consumer would pass as defaults in React. */
