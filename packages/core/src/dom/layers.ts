@@ -28,9 +28,20 @@
  *   stopping at a layer that holds it (Popover spec, Resolved questions 9).
  *   A modal layer (a modal dialog) closes only when it is on top and shields
  *   the layers below it. The layers are those open at `pointerdown`; they
- *   close on the `click`, and the press still reaches its target (see
- *   `./interact-outside.ts`). One pair of document listeners per window
- *   serves every layer.
+ *   close on the primary button's `click`, and the press still reaches its
+ *   target (see `./interact-outside.ts`), unless it is blocked.
+ * - A press is blocked when a layer it closes blocks it
+ *   (`shouldBlockOutsidePress`, a modal popover's; owner, 2026-12-07), even
+ *   a press inside a layer below. It closes the layers and reaches nothing
+ *   else, as if an underlay caught it, though there is none: its events
+ *   stop at the window, before any other listener on their path, and their
+ *   defaults are prevented where that moves focus, selects text, opens a
+ *   menu or a native `<select>`, follows a link or toggles a control. Any
+ *   button closes, on the `click`, `auxclick` or `contextmenu` that ends
+ *   the press. A touch that turns into a scroll closes nothing and scrolls:
+ *   pointer and touch events are never prevented. Pointer moves, hover and
+ *   the wheel are left alone. One set of window listeners serves every
+ *   layer, and outlives the last layer until a press it blocks has ended.
  * - Focus moving outside, when it should close on blur, unless focus went
  *   nowhere (switching tabs; VoiceOver's Ctrl+Option+Arrow in Chrome) or
  *   into a layer above (a submenu placed elsewhere).
@@ -44,8 +55,10 @@
 
 import { isComposing } from './events';
 import { isPressOutside } from './interact-outside';
+import { modalityTracker } from './modality';
 import type { InteractionContext } from './types';
 import { partEffect } from './types';
+import { isVirtualClick } from './virtual-click';
 
 export type DismissReason = 'escape' | 'outside' | 'blur' | 'parent';
 
@@ -66,6 +79,14 @@ export interface LayerOptions {
    * never reaches the layers below it.
    */
   isModal?(): boolean;
+  /**
+   * Whether a press outside on `target` that closes the layer is blocked:
+   * it reaches nothing else, and any button closes the layer. A press that
+   * closes several layers is blocked when one of them blocks it, even
+   * inside a layer below, so a layer that lets presses in its parent
+   * through (a submenu's) returns `false` for them.
+   */
+  shouldBlockOutsidePress?(target: Element): boolean;
   /**
    * The element that opened the layer, such as a popover's trigger. A layer
    * below that holds it closes this one along with itself.
@@ -171,35 +192,62 @@ function layersOutside(entries: readonly Entry[], event: Event): Entry[] {
   return outside;
 }
 
-/** The window's press listeners, while any layer is open. */
+/**
+ * The events of a press after its `pointerdown`, which a blocked press stops
+ * at the window. Touch events too, for a page that listens to them.
+ */
+const PRESS_EVENTS = [
+  'pointerup',
+  'pointercancel',
+  'mousedown',
+  'mouseup',
+  'click',
+  'auxclick',
+  'dblclick',
+  'contextmenu',
+  'touchstart',
+  'touchend',
+] as const;
+
+/**
+ * Of those, the ones a blocked press prevents too: focus and text selection
+ * start, and a native `<select>` opens, on `mousedown`; links, controls and
+ * labels act on the clicks; the browser's menu opens on `contextmenu`.
+ * Never a pointer or touch event: that would keep a touch from scrolling,
+ * or keep the mouse events that carry the rest from coming.
+ */
+const PREVENTED = new Set([
+  'mousedown',
+  'mouseup',
+  'click',
+  'auxclick',
+  'dblclick',
+  'contextmenu',
+]);
+
+/**
+ * How long a blocked touch waits for its click after the finger lifts: the
+ * click comes in a later task, after the touch events (iOS waits up to
+ * 350 ms for a second tap where the page can zoom).
+ */
+const TOUCH_CLICK_WAIT = 1000;
+
+/**
+ * The window's press listeners, while any layer is open or a press they
+ * block hasn't ended. Returns the function that stops them, once that press
+ * has.
+ */
 function listen(view: Window, stack: Stack): () => void {
-  const { document } = view;
   let timeout = 0;
+  /** The pointer type of the press in progress, while it is blocked. */
+  let blocked: string | null = null;
+  let blockTimeout = 0;
 
-  const onPointerDown = (event: PointerEvent) => {
-    view.clearTimeout(timeout);
-    const target = event.target as Element;
-    stack.pressed =
-      event.button === 0
-        ? layersOutside(stack.entries, event).filter((entry) =>
-            mayClose(entry, target),
-          )
-        : null;
-  };
-
-  // A mouse click follows its pointerup in the same task; a press that
-  // ends without one closes nothing.
-  const onPointerUp = (event: PointerEvent) => {
-    if (event.pointerType !== 'mouse') return;
-    timeout = view.setTimeout(() => {
-      stack.pressed = null;
-    });
-  };
-
-  const onClick = (event: MouseEvent) => {
+  /** Closes the layers the press will close, as far as it is still outside. */
+  const close = (event: MouseEvent) => {
     const pressed = stack.pressed;
     stack.pressed = null;
-    if (!pressed || event.button !== 0) return;
+    if (!pressed) return;
     const target = event.target as Element;
     for (const entry of pressed) {
       if (!stack.entries.includes(entry)) continue;
@@ -208,20 +256,107 @@ function listen(view: Window, stack: Stack): () => void {
     }
   };
 
+  const unblock = () => {
+    view.clearTimeout(blockTimeout);
+    blocked = null;
+    if (stack.entries.length === 0) remove();
+  };
+  const unblockAfter = (delay: number) => {
+    view.clearTimeout(blockTimeout);
+    blockTimeout = view.setTimeout(unblock, delay);
+  };
+
+  const onPointerDown = (event: PointerEvent) => {
+    if (blocked !== null) unblock();
+    view.clearTimeout(timeout);
+    const target = event.target as Element;
+    const closing = layersOutside(stack.entries, event).filter((entry) =>
+      mayClose(entry, target),
+    );
+    const isBlocked = closing.some(
+      (entry) => entry.options.shouldBlockOutsidePress?.(target) === true,
+    );
+    stack.pressed = isBlocked || event.button === 0 ? closing : null;
+    if (!isBlocked) return;
+    blocked = event.pointerType;
+    event.stopPropagation();
+    // The modality tracker listens on the document, past the window.
+    modalityTracker(view).set('pointer');
+  };
+
+  const onPress = (event: Event) => {
+    const pointerType = blocked;
+    // A click from a key or a screen reader is no part of the press.
+    const isBlocked =
+      pointerType !== null &&
+      !(event.type === 'click' && isVirtualClick(event as MouseEvent));
+    if (isBlocked) {
+      event.stopPropagation();
+      if (PREVENTED.has(event.type)) event.preventDefault();
+    }
+    switch (event.type) {
+      case 'pointerup':
+        // A mouse click follows its pointerup in the same task; a press
+        // that ends without one closes nothing.
+        if ((event as PointerEvent).pointerType === 'mouse') {
+          timeout = view.setTimeout(() => {
+            stack.pressed = null;
+          });
+        }
+        if (isBlocked) {
+          unblockAfter(pointerType === 'touch' ? TOUCH_CLICK_WAIT : 0);
+        }
+        break;
+      // A touch that scrolls: it closes nothing.
+      case 'pointercancel':
+        if (isBlocked) unblock();
+        break;
+      case 'click':
+        if (isBlocked) {
+          close(event as MouseEvent);
+          if (pointerType === 'touch') unblockAfter(0);
+        } else if (pointerType === null) {
+          if ((event as MouseEvent).button === 0) close(event as MouseEvent);
+          else stack.pressed = null;
+        }
+        break;
+      // Another button, or Control and the primary one on a Mac.
+      case 'auxclick':
+      case 'contextmenu':
+        if (isBlocked) close(event as MouseEvent);
+        break;
+    }
+  };
+
+  // A press released outside the window may never send its pointerup.
+  const onWindowBlur = () => {
+    if (blocked !== null) unblock();
+  };
+
   // Bubbling to the window comes after every other listener on the path.
   const onKeyDown = (event: KeyboardEvent) => onEscape(stack, event);
 
-  document.addEventListener('pointerdown', onPointerDown, true);
-  document.addEventListener('pointerup', onPointerUp, true);
-  document.addEventListener('click', onClick, true);
+  // Capturing on the window comes before every other listener on the path.
+  view.addEventListener('pointerdown', onPointerDown, true);
+  for (const type of PRESS_EVENTS) view.addEventListener(type, onPress, true);
+  view.addEventListener('blur', onWindowBlur);
   view.addEventListener('keydown', onKeyDown);
-  return () => {
+
+  function remove() {
     view.clearTimeout(timeout);
-    document.removeEventListener('pointerdown', onPointerDown, true);
-    document.removeEventListener('pointerup', onPointerUp, true);
-    document.removeEventListener('click', onClick, true);
+    view.clearTimeout(blockTimeout);
+    view.removeEventListener('pointerdown', onPointerDown, true);
+    for (const type of PRESS_EVENTS) {
+      view.removeEventListener(type, onPress, true);
+    }
+    view.removeEventListener('blur', onWindowBlur);
     view.removeEventListener('keydown', onKeyDown);
-  };
+    if (stack.stopListening === stop) stack.stopListening = null;
+  }
+  function stop() {
+    if (blocked === null) remove();
+  }
+  return stop;
 }
 
 /** Whether `element` is the topmost open layer in its window. */
@@ -268,9 +403,9 @@ export function createLayer(
       const above = index === -1 ? [] : stack.entries.slice(index + 1);
       if (index !== -1) stack.entries.splice(index, 1);
       if (stack.entries.length === 0) {
-        stack.stopListening?.();
-        stack.stopListening = null;
         stack.pressed = null;
+        // Not before a press it blocks has ended.
+        stack.stopListening?.();
       }
       // Stopping or swapping elements while open closes no one.
       if (options.isOpen()) return;

@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { commands, userEvent } from 'vitest/browser';
 
 import { createInstance, defineBehavior, event, prop } from '../runtime';
 import { interactOutside } from './interact-outside';
 import { createLayer, isTopLayer } from './layers';
+import { modalityTracker } from './modality';
 import { createPress } from './press';
 import type { PressEvent } from './press';
 import type { DismissReason } from './layers';
@@ -17,6 +18,7 @@ const layer = defineBehavior({
     isKeyboardDismissDisabled: prop(false),
     shouldCloseOnBlur: prop(false),
     isModal: prop(false),
+    shouldBlock: prop<boolean | ((target: Element) => boolean)>(false),
     source: prop<string | undefined>(undefined, { type: 'string' }),
   },
   events: { dismiss: event<DismissReason>() },
@@ -32,6 +34,12 @@ const layer = defineBehavior({
       shouldCloseOnInteractOutside: (target) =>
         !target.closest('[data-keep-open]'),
       isModal: props.isModal,
+      shouldBlockOutsidePress: (target) => {
+        const shouldBlock = props.shouldBlock();
+        return typeof shouldBlock === 'function'
+          ? shouldBlock(target)
+          : shouldBlock;
+      },
       ...(props.source() === undefined
         ? {}
         : { source: () => document.getElementById(props.source()!) }),
@@ -64,6 +72,7 @@ interface LayerProps {
   isKeyboardDismissDisabled?: boolean;
   shouldCloseOnBlur?: boolean;
   isModal?: boolean;
+  shouldBlock?: boolean | ((target: Element) => boolean);
   source?: string;
 }
 
@@ -307,6 +316,247 @@ describe('createLayer outside press', () => {
     await userEvent.click(byId('p'));
     expect(child.reasons).toEqual(['outside']);
     expect(parent.reasons).toEqual([]);
+  });
+});
+
+type Button = 'left' | 'right' | 'middle';
+
+/** Real input, from the commands `@uniaria/testing` registers. */
+const input = commands as unknown as {
+  uniPointerDown(selector: string, button: Button): Promise<void>;
+  uniPointerMove(selector: string, where: 'center' | 'outside'): Promise<void>;
+  uniPointerUp(button: Button): Promise<void>;
+  uniTouchSupported(): Promise<boolean>;
+  uniTouch(
+    phase: 'touchStart' | 'touchMove' | 'touchEnd',
+    selector?: string,
+    where?: 'center' | 'outside',
+  ): Promise<void>;
+};
+
+async function press(selector: string, button: Button = 'left') {
+  await input.uniPointerDown(selector, button);
+  await input.uniPointerUp(button);
+}
+
+const PRESS_EVENTS = [
+  'pointerdown',
+  'mousedown',
+  'pointerup',
+  'mouseup',
+  'click',
+  'auxclick',
+  'dblclick',
+  'contextmenu',
+  'touchstart',
+  'touchend',
+];
+
+/** The press events that reach `target` from now on, by type. */
+function heard(target: EventTarget, isCapture = false): string[] {
+  const types: string[] = [];
+  const record = (event: Event) => types.push(event.type);
+  for (const type of PRESS_EVENTS) {
+    target.addEventListener(type, record, isCapture);
+  }
+  stopHearing.push(() => {
+    for (const type of PRESS_EVENTS) {
+      target.removeEventListener(type, record, isCapture);
+    }
+  });
+  return types;
+}
+const stopHearing: (() => void)[] = [];
+afterEach(() => {
+  for (const stop of stopHearing.splice(0)) stop();
+});
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Owner decision (2026-12-07), for modal popovers: a press outside closes
+// them and reaches nothing else, as an underlay would, with none.
+describe('createLayer blocking a press outside', () => {
+  it('stops a press that closes it at the window, so nothing hears it and focus stays', async () => {
+    render(`<div id="layer"><input id="in" /></div><input id="out" />`);
+    const outside = heard(byId('out'));
+    const onDocument = heard(document, true);
+    const { reasons } = open('layer', { shouldBlock: true });
+    byId('in').focus();
+
+    await press('#out');
+    expect(reasons).toEqual(['outside']);
+    expect(outside).toEqual([]);
+    expect(onDocument).toEqual([]);
+    expect(document.activeElement).toBe(byId('in'));
+
+    // Once that press has ended, presses reach the page again.
+    await press('#out');
+    expect(outside).toContain('click');
+    expect(document.activeElement).toBe(byId('out'));
+  });
+
+  it('prevents what the press would do: no link followed, no box checked, no text selected', async () => {
+    render(`<div id="layer">In</div><a id="link" href="#followed">Link</a>
+      <input id="box" type="checkbox" /><p id="text">Some text to select</p>`);
+    const hash = location.hash;
+    for (const id of ['link', 'box']) {
+      const { reasons } = open('layer', { shouldBlock: true });
+      await press(`#${id}`);
+      expect(reasons, id).toEqual(['outside']);
+    }
+    expect(location.hash).toBe(hash);
+    expect((byId('box') as HTMLInputElement).checked).toBe(false);
+
+    const { reasons } = open('layer', { shouldBlock: true });
+    await input.uniPointerDown('#text', 'left');
+    await input.uniPointerMove('#text', 'outside');
+    await input.uniPointerUp('left');
+    expect(reasons).toEqual(['outside']);
+    expect(getSelection()?.toString()).toBe('');
+  });
+
+  it('closes on any button, and keeps the browser menu from opening', async () => {
+    render(`<div id="layer">In</div><button id="out">Out</button>`);
+    const outside = heard(byId('out'));
+    const menus: Event[] = [];
+    const onMenu = (event: Event) => menus.push(event);
+    // Before the stack's own listener, which comes with the first layer.
+    window.addEventListener('contextmenu', onMenu, true);
+    stopHearing.push(() =>
+      window.removeEventListener('contextmenu', onMenu, true),
+    );
+    for (const button of ['right', 'middle'] as const) {
+      const { reasons } = open('layer', { shouldBlock: true });
+      await press('#out', button);
+      expect(reasons, button).toEqual(['outside']);
+    }
+    await wait(50);
+    expect(outside).toEqual([]);
+    expect(menus.length).toBeGreaterThan(0);
+    expect(menus.every((event) => event.defaultPrevented)).toBe(true);
+  });
+
+  it('lets a press it does not block through: it closes and acts, from the primary button only', async () => {
+    render(`<div id="layer">In</div><button id="out">Out</button>`);
+    const outside = heard(byId('out'));
+    const { reasons } = open('layer');
+    await press('#out', 'right');
+    expect(reasons).toEqual([]);
+    expect(outside).toContain('contextmenu');
+
+    await press('#out');
+    expect(reasons).toEqual(['outside']);
+    expect(outside).toContain('click');
+  });
+
+  it('asks with the element the press started on', async () => {
+    render(`<div id="layer">In</div><button id="out">Out</button>
+      <button id="pass">Pass</button>`);
+    const outside = heard(byId('out'));
+    const passing = heard(byId('pass'));
+    const asked: string[] = [];
+    const shouldBlock = (target: Element) => {
+      asked.push(target.id);
+      return target.id !== 'pass';
+    };
+
+    const first = open('layer', { shouldBlock });
+    await press('#pass');
+    expect(first.reasons).toEqual(['outside']);
+    expect(passing).toContain('click');
+
+    const second = open('layer', { shouldBlock });
+    await press('#out');
+    expect(second.reasons).toEqual(['outside']);
+    expect(outside).toEqual([]);
+    expect(asked).toEqual(['pass', 'out']);
+  });
+
+  it('blocks a press in a layer below that closes a blocking one above, unless that one lets it through', async () => {
+    render(`<div id="parent"><button id="p">P</button></div>
+      <div id="child">Child</div><button id="out">Out</button>`);
+    const inParent = heard(byId('p'));
+    const parent = open('parent');
+    const child = open('child', { shouldBlock: true });
+    await press('#p');
+    expect(child.reasons).toEqual(['outside']);
+    expect(parent.reasons).toEqual([]);
+    expect(inParent).toEqual([]);
+
+    // As a submenu, which lets presses in its parent menu through.
+    const submenu = open('child', {
+      shouldBlock: (target) => !byId('parent').contains(target),
+    });
+    await press('#p');
+    expect(submenu.reasons).toEqual(['outside']);
+    expect(inParent).toContain('click');
+
+    // A press outside both is blocked when either blocks it.
+    const outside = heard(byId('out'));
+    const blocking = open('child', { shouldBlock: true });
+    await press('#out', 'right');
+    expect(blocking.reasons).toEqual(['outside']);
+    expect(parent.reasons).toEqual(['outside']);
+    expect(outside).toEqual([]);
+  });
+
+  it('blocks no press that closes nothing: not dismissable, kept open, or inside', async () => {
+    render(`<div id="layer"><button id="in">In</button></div>
+      <button id="out">Out</button><button id="keep" data-keep-open>Keep</button>`);
+    const inside = heard(byId('in'));
+    const outside = heard(byId('out'));
+    const kept = heard(byId('keep'));
+    const { reasons, set } = open('layer', {
+      shouldBlock: true,
+      isDismissable: false,
+    });
+    await press('#out');
+    await press('#out', 'right');
+    expect(outside).toContain('click');
+    expect(outside).toContain('contextmenu');
+
+    set({ isDismissable: true });
+    await press('#keep');
+    await press('#in');
+    expect(kept).toContain('click');
+    expect(inside).toContain('click');
+    expect(reasons).toEqual([]);
+  });
+
+  it('counts a blocked press as pointer input', async () => {
+    render(`<div id="layer">In</div><button id="out">Out</button>`);
+    open('layer', { shouldBlock: true });
+    const tracker = modalityTracker(window);
+    tracker.set('keyboard');
+    await press('#out');
+    expect(tracker.get()).toBe('pointer');
+  });
+
+  it('closes on a tap, which reaches nothing, and not on a touch that scrolls', async () => {
+    if (!(await input.uniTouchSupported())) return;
+    render(`<div id="layer">In</div>
+      <div id="scroller" style="height: 100px; overflow: auto">
+        <div style="height: 400px; padding-top: 150px">
+          <button id="out">Out</button>
+        </div>
+      </div>`);
+    const scroller = byId('scroller');
+    scroller.scrollTop = 100;
+    const { reasons } = open('layer', { shouldBlock: true });
+
+    await input.uniTouch('touchStart', '#out');
+    await input.uniTouch('touchMove', '#out', 'outside');
+    await input.uniTouch('touchEnd');
+    await expect.poll(() => scroller.scrollTop).toBeLessThan(100);
+    await wait(100);
+    expect(reasons).toEqual([]);
+
+    const outside = heard(byId('out'));
+    await input.uniTouch('touchStart', '#out');
+    await input.uniTouch('touchEnd');
+    await expect.poll(() => reasons).toEqual(['outside']);
+    await wait(100);
+    expect(outside).toEqual([]);
   });
 });
 

@@ -31,7 +31,7 @@ the items marked for a real device or screen reader stay open.
 | 4. Focus-within        | Built                                                 | `dom/focus-within.ts`, its tests                                                |
 | 5. Focus scope         | Built, except as noted                                | `dom/focus-scope.ts`, `dom/focusable.ts`, their tests                           |
 | 6. Interact outside    | Built                                                 | `dom/interact-outside.ts`, layer tests                                          |
-| 7. Dismissable layers  | Built                                                 | `dom/layers.ts`, its tests; Dialog and Popover conformance                      |
+| 7. Dismissable layers  | Built; blocked presses outside (2026-12-07)           | `dom/layers.ts`, its tests; Dialog and Popover conformance                      |
 | 8. Scroll lock         | Built; iOS unverified on a device                     | `dom/scroll-lock.ts`, its tests                                                 |
 | 9. aria-hidden outside | Built, except shadow DOM                              | `dom/hide-outside.ts`, `hide-outside.browser.test.ts`                           |
 | 10. Live announcer     | Built                                                 | `dom/announcer.ts`, `announcer.browser.test.ts`                                 |
@@ -812,7 +812,8 @@ These are decided; follow them rather than the catalogue.
 
 - **No `stopPropagation`.** Components never stop propagation (AGENTS.md,
   ESLint). React Aria stops it for nested pressables (§1.53-56, 1.19) and for
-  the outside `pointerdown` and `click` of the top overlay (§7.12). Instead,
+  the outside `pointerdown` and `click` of the top overlay (§7.12); only the
+  layer stack in `dom/` stops a blocked press outside (below). Instead,
   every pressable element joins a per-window registry and a pressable ignores
   events whose target sits inside a nearer one, which works whichever
   instance sees the event first (the element adapter's delegation, as
@@ -889,14 +890,29 @@ These are decided; follow them rather than the catalogue.
   been scrolled out of view (Popover spec, Resolved questions 10).
   `isInView` walks the flat tree (assigned slot, parent, shadow host), so
   the scrolling boxes around a shadow host clip what is inside it.
-- **One click outside a popover closes it and acts on what it hit** (owner
-  decision, 2026-10-15, after Cube UI Kit). React Aria stops the outside
-  `pointerdown` and `click` of the top layer at the document (§7.12), so the
-  first click only closes the popover and acting takes a second. UniAria never
-  stops propagation, so the element under the pointer still gets the press,
-  as with the browser's own popover light dismiss: one click on a button
-  outside runs it and closes the popover, and one click on another
-  popover's trigger opens that popover and closes this one.
+- **A press outside a modal popover only closes it** (owner decision,
+  2026-12-07, Popover spec Resolved questions 13; until then one click
+  outside closed a popover and acted on what it hit, after Cube UI Kit).
+  React Aria gets this from an underlay and from stopping the outside
+  `pointerdown` and `click` at the document (§7.12); UniAria has no
+  underlay, so hover and wheel scrolling stay free. The layer stack decides
+  at `pointerdown`: a press that closes a layer whose
+  `shouldBlockOutsidePress(target)` is true is blocked. Its events
+  (`pointerdown` to `click`, `auxclick`, `dblclick`, `contextmenu`, and
+  `touchstart` and `touchend`) stop at the window, in the capture phase
+  before any other listener, and the mouse ones are prevented: no focus,
+  text selection, native `<select>`, link, control or browser menu. Pointer
+  and touch events are never prevented, so a touch can still scroll, and a
+  touch that scrolls (`pointercancel`) closes nothing. Any button closes
+  then, on the `click`, `auxclick` or `contextmenu` that ends the press, and
+  the listeners outlive the last layer until the press ends. A click from a
+  key or a screen reader (`isVirtualClick`) is never blocked. The modality
+  tracker is told of the press, since its document listener never sees it.
+  - A press let through (`shouldBlockOutsidePress` false, a non-modal
+    popover, a layer that doesn't block) acts as before: one click on a
+    button outside runs it and closes the popover, and one click on another
+    popover's trigger opens that popover and closes this one, as with the
+    browser's own light dismiss. Only the primary button closes then.
   - Popovers therefore never make the outside inert and put no underlay
     over it. They may hide it from assistive technology (`hideOutside`
     without `shouldUseInert`). A modal `<dialog>` still makes the outside
@@ -918,10 +934,10 @@ These are decided; follow them rather than the catalogue.
   per window under `Symbol.for('@uniaria/layers/v1')`. At `pointerdown`
   it works out which layers the press will close and the `click` closes
   them, so a layer can ask `isClosingPress()` in between: a modal popover's
-  focus containment lets pointer focus go where the press puts it (Resolved
-  questions 5). It stops at a layer that holds the press; one that stays
-  open (not dismissable, or kept by `shouldCloseOnInteractOutside`) doesn't
-  stop it. A modal layer (`isModal`, Dialog) closes only when it is on top
+  focus containment lets pointer focus go where a press it lets through
+  puts it (Resolved questions 5). It stops at a layer that holds the press;
+  one that stays open (not dismissable, or kept by
+  `shouldCloseOnInteractOutside`) doesn't stop it. A modal layer (`isModal`, Dialog) closes only when it is on top
   and shields the layers below it.
   - Closing a layer closes the layers above it that it holds, or whose
     `source()` (a popover's anchor) it holds, with reason `'parent'`, as the
