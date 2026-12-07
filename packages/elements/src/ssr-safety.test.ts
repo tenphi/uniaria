@@ -26,6 +26,8 @@ const entries = {
   '@uniaria/elements/combobox': () => import('./combobox'),
   '@uniaria/elements/form': () => import('./form'),
   '@uniaria/elements/tabs': () => import('./tabs'),
+  '@uniaria/elements/disclosure': () => import('./disclosure'),
+  '@uniaria/elements/disclosure-group': () => import('./disclosure-group'),
   '@uniaria/elements/slider': () => import('./slider'),
   '@uniaria/elements/splitter': () => import('./splitter'),
 };
@@ -78,6 +80,10 @@ describe('SSR safety', () => {
     expect(UniForm).toBeUndefined();
     const { UniTabs } = await import('./tabs');
     expect(UniTabs).toBeUndefined();
+    const { UniDisclosure } = await import('./disclosure');
+    expect(UniDisclosure).toBeUndefined();
+    const { UniDisclosureGroup } = await import('./disclosure-group');
+    expect(UniDisclosureGroup).toBeUndefined();
     const { UniSlider } = await import('./slider');
     expect(UniSlider).toBeUndefined();
     const { UniSplitter } = await import('./splitter');

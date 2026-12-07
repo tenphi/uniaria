@@ -23,6 +23,8 @@ const ENTRIES = {
   combobox: () => import('./combobox'),
   form: () => import('./form'),
   tabs: () => import('./tabs'),
+  disclosure: () => import('./disclosure'),
+  'disclosure-group': () => import('./disclosure-group'),
   slider: () => import('./slider'),
   splitter: () => import('./splitter'),
 };

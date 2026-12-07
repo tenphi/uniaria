@@ -24,6 +24,8 @@ export default defineConfig({
     combobox: 'src/combobox.ts',
     form: 'src/form.ts',
     tabs: 'src/tabs.ts',
+    disclosure: 'src/disclosure.ts',
+    'disclosure-group': 'src/disclosure-group.ts',
     slider: 'src/slider.ts',
     splitter: 'src/splitter.ts',
   },
