@@ -219,6 +219,13 @@ export interface NavigationMoves {
    */
   readonly homeEnd: 'always' | 'never' | 'unless-wrapping';
   /**
+   * Whether the arrows are pressed past the ends, as they are unless this is
+   * `false`. A combobox's popup may give focus back to the combobox there,
+   * so its arrows only step between the ends, with the first key of each
+   * way, and Home and End aren't pressed.
+   */
+  readonly shouldPassEnds?: boolean;
+  /**
    * Runs after every move, for what a move also changes, like checking a radio.
    */
   readonly onMove?: (key: string, item: Element) => void;
@@ -226,9 +233,10 @@ export interface NavigationMoves {
 
 /**
  * Checks the arrows, and Home and End where the pattern has them: from the
- * item that has focus, forward and back, then past both ends. Where Home and
- * End depend on wrapping, they are checked when the arrow past the end
- * doesn't wrap. Returns the item focus started on, for `returnTo`.
+ * item that has focus, forward and back, then past both ends, unless told
+ * not to. Where Home and End depend on wrapping, they are checked when the
+ * arrow past the end doesn't wrap. Returns the item focus started on, for
+ * `returnTo`.
  */
 export async function checkNavigation(
   context: PatternContext,
@@ -266,6 +274,20 @@ export async function checkNavigation(
     );
     moves.onMove?.(key, to);
   };
+  if (moves.shouldPassEnds === false) {
+    // A step toward the side that has an item to reach, and one back.
+    if (!currentItem(context, composite)) await step(nextKey, true);
+    const all = composite.items();
+    const current = currentItem(context, composite);
+    if (scan(all, (current ? all.indexOf(current) : -1) + 1, 1).hasReached) {
+      await step(nextKey, true);
+      await step(previousKey, false);
+    } else {
+      await step(previousKey, false);
+      await step(nextKey, true);
+    }
+    return start;
+  }
   if (moves.homeEnd === 'always') await jump('Home');
   for (const key of moves.next) await step(key, true);
   for (const key of moves.previous) await step(key, false);

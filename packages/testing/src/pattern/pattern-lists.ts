@@ -69,9 +69,19 @@ function missing(context: PatternContext, roles: string, pattern: string) {
   );
 }
 
+/** Whether typing edits the element's text. */
+const isEditable = (el: Element): boolean =>
+  el instanceof HTMLTextAreaElement ||
+  (el instanceof HTMLInputElement &&
+    !/^(button|checkbox|radio|submit|reset|range|color|file|image)$/.test(
+      el.type,
+    )) ||
+  (el as HTMLElement).isContentEditable;
+
 /**
  * Listbox: options with `aria-selected` or `aria-checked`, one tab stop,
- * arrows, Home and End, selection and typeahead.
+ * arrows, Home and End, selection and typeahead. A combobox's popup is
+ * checked by the combobox's keys instead.
  */
 export async function listbox(context: PatternContext): Promise<void> {
   const box = findWidget(context, ['listbox']);
@@ -126,17 +136,27 @@ export async function listbox(context: PatternContext): Promise<void> {
   } else {
     await enter(context, composite);
   }
+  // A combobox's popup takes the combobox's keys (APG combobox): Home and
+  // End may move the caret, and past an end, focus may go back to the
+  // combobox.
   const start = await checkNavigation(context, composite, {
     next: [arrows.next],
     previous: [arrows.previous],
-    homeEnd: 'always',
+    homeEnd: isPopup ? 'never' : 'always',
+    shouldPassEnds: !isPopup,
   });
   const isFixed =
     box.getAttribute('aria-readonly') === 'true' || isDisabledElement(box);
   if (!isFixed && (isMultiple || !isPopup)) {
     await checkSpaceSelects(context, composite, arrows, isMultiple);
   }
-  await checkTypeahead(context, composite, arrows);
+  // Typing in an editable combobox types in it; in another, it moves to the
+  // option whose name starts with what was typed (APG combobox).
+  if (!isPopup) {
+    await checkTypeahead(context, composite, arrows);
+  } else if (owner && !isEditable(owner)) {
+    await checkTypeahead(context, { ...composite, source: 'combobox' }, arrows);
+  }
   await returnTo(context, composite, start, arrows);
 }
 
@@ -392,14 +412,6 @@ export async function radioGroup(context: PatternContext): Promise<void> {
     previous: 'ArrowUp',
   });
 }
-
-const isEditable = (el: Element): boolean =>
-  el instanceof HTMLTextAreaElement ||
-  (el instanceof HTMLInputElement &&
-    !/^(button|checkbox|radio|submit|reset|range|color|file|image)$/.test(
-      el.type,
-    )) ||
-  (el as HTMLElement).isContentEditable;
 
 /** Toolbar: one tab stop, arrows along its orientation, Home and End. */
 export async function toolbar(context: PatternContext): Promise<void> {

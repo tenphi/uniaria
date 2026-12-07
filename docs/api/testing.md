@@ -388,7 +388,7 @@ It checks, in order:
 
 | Pattern                 | Checks                                                                                                                                                                      |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `listbox`               | Options with `aria-selected` or `aria-checked`; arrows, Home and End; Space selects (toggles if multi-select); typeahead. A combobox's list needs no tab stop or focus.     |
+| `listbox`               | Options with `aria-selected` or `aria-checked`; arrows, Home and End; Space selects (toggles if multi-select); typeahead.                                                   |
 | `menu`                  | An open menu and its button (`aria-haspopup`, `aria-expanded`); arrows, typeahead, Home and End unless arrows wrap; Escape closes it; Enter opens it and activates an item. |
 | `menubar`               | Arrows, and Home and End unless they wrap; the arrow across the bar opens an item's menu with focus inside, and Escape closes it.                                           |
 | `tabs`                  | A named tab list, one selected tab on the tab stop, panels labelled by their tabs; wrapping arrows, Home and End; Enter and Space activate.                                 |
@@ -402,6 +402,13 @@ It checks, in order:
 | `slider`                | Every slider's name and value; arrows raise and lower it, Home and End go to its bounds.                                                                                    |
 | `switch`                | Every switch's name and `aria-checked`, which Space toggles.                                                                                                                |
 | `checkbox`              | Every checkbox's name and checked state, which Space toggles.                                                                                                               |
+
+A listbox that is a combobox's popup follows the combobox's keys instead:
+it needs no name, tab stop or focus of its own, and its arrows are checked
+only between its ends, where they may give focus back to the combobox.
+Home and End may move the caret, so they aren't checked, and typeahead is
+checked only when the combobox isn't editable, since typing in one that is
+types in it.
 
 It holds widgets to more than the APG's letter in three places:
 

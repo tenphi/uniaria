@@ -450,6 +450,41 @@ describe('widgets that follow their pattern pass', () => {
     expect(box.getAttribute('aria-activedescendant')).toBe('apple');
   });
 
+  it("an editable combobox's listbox, whose Home, End and letters edit the text", async () => {
+    const root = render(`
+      <div>
+        <input role="combobox" aria-label="Fruit" aria-autocomplete="list"
+          aria-expanded="true" aria-controls="fruit" />
+        <div role="listbox" id="fruit">
+          <div role="option" id="apple" aria-selected="false">Apple</div>
+          <div role="option" id="banana" aria-selected="false">Banana</div>
+          <div role="option" id="cherry" aria-selected="false">Cherry</div>
+        </div>
+      </div>`);
+    const input = root.querySelector('input')!;
+    const options = [...root.querySelectorAll('[role=option]')];
+    // Down and Up move the active option, and past either end give focus
+    // back to the text, as the APG's editable combobox does.
+    input.addEventListener('keydown', (event) => {
+      const steps: Record<string, number> = { ArrowDown: 1, ArrowUp: -1 };
+      const step = steps[event.key];
+      if (!step) return;
+      event.preventDefault();
+      const index = options.findIndex(
+        (option) => option.id === input.getAttribute('aria-activedescendant'),
+      );
+      const active =
+        options[index < 0 ? (step > 0 ? 0 : options.length - 1) : index + step];
+      for (const option of options) {
+        option.setAttribute('aria-selected', String(option === active));
+      }
+      if (active) input.setAttribute('aria-activedescendant', active.id);
+      else input.removeAttribute('aria-activedescendant');
+    });
+    await checkPattern(root.querySelector('[role=listbox]')!, 'listbox');
+    expect(input.value).toBe('');
+  });
+
   it('a radio group, whose arrows move and check', async () => {
     const root = render(`
       <div role="radiogroup" aria-label="Size">
