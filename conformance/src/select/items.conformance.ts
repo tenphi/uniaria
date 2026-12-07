@@ -8,6 +8,11 @@
  * Phase 5: the adapters reach it with the implementation. The trigger's
  * tooltip is in the Tooltip items suite; the option tooltip is linked by id
  * on elements, which the element tests cover.
+ *
+ * Phase 13 (owner, 2026-12-07): a press on an extra while open is blocked,
+ * as any press outside the open list is: it closes the list and reaches
+ * nothing else. The scenario from before passes
+ * `shouldBlockOutsidePress: false` for the extra to act.
  */
 
 import { defineConformance, h, nested, partSelector } from '@uniaria/testing';
@@ -19,6 +24,9 @@ import type { SelectItem, SelectProps, SelectState } from './types';
 type MountedSelect = Mounted<SelectProps, SelectState>;
 
 const PHASE = { phase: 5 } as const;
+
+/** Blocked presses outside (owner, 2026-12-07). */
+const BLOCKING = { phase: 13 } as const;
 
 const EVENTS = ['valueChange', 'openChange'];
 
@@ -251,11 +259,11 @@ export const selectItemsConformance = defineConformance<
     );
 
     scenario(
-      'a press on an extra while open closes the list without selecting; the extra acts and keeps focus',
+      'a press let through on an extra while open closes the list without selecting; the extra acts and keeps focus',
       async ({ mount, pointer }) => {
         const mounted = await mount({
           template: fruit(),
-          props: { items: FRUIT },
+          props: { items: FRUIT, shouldBlockOutsidePress: false },
           events: EVENTS,
         });
         const clear = byId(mounted, 'clear');
@@ -273,6 +281,35 @@ export const selectItemsConformance = defineConformance<
         expect(mounted.container.ownerDocument.activeElement).toBe(clear);
       },
       PHASE,
+    );
+
+    scenario(
+      'a press on an extra while open closes the list without selecting and is blocked: the extra does not act, and focus goes back to the trigger',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: fruit(),
+          props: { items: FRUIT },
+          events: EVENTS,
+        });
+        const clear = byId(mounted, 'clear');
+        let clicks = 0;
+        clear.addEventListener('click', () => clicks++);
+        await pointer.click(mounted.part('trigger'));
+        await expect.poll(() => isOpen(mounted)).toBe(true);
+        mounted.clearEvents();
+
+        await pointer.click(clear);
+        await closed(mounted);
+        expect(mounted.eventNames()).toEqual(['openChange']);
+        await expect
+          .poll(() => mounted.container.ownerDocument.activeElement)
+          .toBe(mounted.part('trigger'));
+        expect(clicks).toBe(0);
+
+        await pointer.click(clear);
+        expect(clicks).toBe(1);
+      },
+      BLOCKING,
     );
 
     scenario(

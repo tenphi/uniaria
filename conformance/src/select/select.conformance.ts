@@ -10,6 +10,14 @@
  * focus returned as the closing phase starts; public state, render counts and
  * spoken output. Phase 4.
  *
+ * Phase 13 (owner, 2026-12-07): a press outside the open list, from any
+ * button, closes it and reaches nothing else, unless
+ * `shouldBlockOutsidePress` (`false`, or a function of the target) lets it
+ * through, as Popover's does (its spec, Resolved questions 13); and the
+ * popover's `role="presentation"` (the Menu spec, Resolved questions 13).
+ * The scenario from before that needs a press outside to act passes
+ * `shouldBlockOutsidePress: false`.
+ *
  * Every scenario passes `items`; reading them from markup is the element's
  * own test. The trigger is a button, which WebKit's Tab skips, so keyboard
  * scenarios focus it by script.
@@ -37,6 +45,8 @@ type MountedSelect = Mounted<SelectProps, SelectState>;
 
 const PHASE = { phase: 4 } as const;
 const TOUCH = { phase: 4, needs: ['touch'] } as const;
+/** Blocked presses outside and the popover's role (owner, 2026-12-07). */
+const MODALITY = { phase: 13 } as const;
 
 /** The named parts every template renders and the state attributes reach. */
 const PARTS = [
@@ -288,6 +298,27 @@ function exitAnimation(selector: string): TemplateNode {
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Every event of a press, from the pointer going down to the browser's menu. */
+const PRESS_EVENTS = [
+  'pointerdown',
+  'mousedown',
+  'pointerup',
+  'mouseup',
+  'click',
+  'auxclick',
+  'dblclick',
+  'contextmenu',
+];
+
+/** The press events that reach `target` from now on, by type. */
+function heard(target: EventTarget): string[] {
+  const types: string[] = [];
+  for (const type of PRESS_EVENTS) {
+    target.addEventListener(type, (event) => types.push(event.type));
+  }
+  return types;
+}
+
 function byId(mounted: MountedSelect, id: string): HTMLElement {
   return mounted.container.querySelector<HTMLElement>(`#${id}`)!;
 }
@@ -476,7 +507,7 @@ export const selectConformance = defineConformance<SelectProps, SelectState>(
       );
 
       scenario(
-        'the popover is a manual popover with no role, tabindex or name, hidden while closed',
+        'the popover is a manual popover with role presentation and no tabindex or name, hidden while closed',
         async ({ mount }) => {
           const mounted = await mount({
             template: fruit(),
@@ -484,9 +515,9 @@ export const selectConformance = defineConformance<SelectProps, SelectState>(
           });
           const popover = mounted.part('popover');
           expect(popover.getAttribute('popover')).toBe('manual');
+          expect(popover.getAttribute('role')).toBe('presentation');
           expect(popover.id).not.toBe('');
           for (const name of [
-            'role',
             'tabindex',
             'aria-labelledby',
             'aria-describedby',
@@ -497,7 +528,7 @@ export const selectConformance = defineConformance<SelectProps, SelectState>(
           expect(isShown(mounted)).toBe(false);
           expect(mounted.parts('option')).toHaveLength(4);
         },
-        PHASE,
+        MODALITY,
       );
 
       scenario(
@@ -1182,11 +1213,11 @@ export const selectConformance = defineConformance<SelectProps, SelectState>(
       );
 
       scenario(
-        'a press outside closes the list without selecting, and acts on what it hit',
+        'a press outside let through closes the list without selecting, and acts on what it hit',
         async ({ mount, pointer }) => {
           const mounted = await mount({
             template: fruit(),
-            props: { items: FRUIT },
+            props: { items: FRUIT, shouldBlockOutsidePress: false },
             events: EVENTS,
           });
           await pointer.click(trigger(mounted));
@@ -1197,6 +1228,97 @@ export const selectConformance = defineConformance<SelectProps, SelectState>(
           expect(changes(mounted)).toEqual([]);
         },
         PHASE,
+      );
+
+      scenario(
+        'a press outside closes the list without selecting and reaches nothing else; focus goes back to the trigger',
+        async ({ mount, pointer }) => {
+          const mounted = await mount({
+            template: fruit(),
+            props: { items: FRUIT },
+            events: EVENTS,
+          });
+          const after = byId(mounted, 'after');
+          const onAfter = heard(after);
+          await pointer.click(trigger(mounted));
+          await expect.poll(() => isOpen(mounted)).toBe(true);
+
+          await pointer.click(after);
+          await closed(mounted);
+          await expect.poll(() => active(mounted)).toBe(trigger(mounted));
+          expect(onAfter).toEqual([]);
+          expect(changes(mounted)).toEqual([]);
+          expect(opens(mounted)).toEqual([true, false]);
+
+          // With the list closed, the next press reaches the page.
+          await pointer.click(after);
+          expect(active(mounted)).toBe(after);
+        },
+        MODALITY,
+      );
+
+      scenario(
+        'a right press outside closes the list too, reaches nothing else and opens no menu',
+        async ({ mount, pointer }) => {
+          const mounted = await mount({
+            template: fruit(),
+            props: { items: FRUIT },
+            events: EVENTS,
+          });
+          const view = mounted.container.ownerDocument.defaultView!;
+          const other = byId(mounted, 'other');
+          const onOther = heard(other);
+          await pointer.click(trigger(mounted));
+          await expect.poll(() => isOpen(mounted)).toBe(true);
+          // After UniAria's listener in the window's capture phase.
+          const listening = new AbortController();
+          const prevented: boolean[] = [];
+          view.addEventListener(
+            'contextmenu',
+            (event) => prevented.push(event.defaultPrevented),
+            { capture: true, signal: listening.signal },
+          );
+
+          await pointer.click(other, { button: 'right' });
+          await closed(mounted);
+          await expect.poll(() => active(mounted)).toBe(trigger(mounted));
+          expect(prevented.every(Boolean)).toBe(true);
+          expect(onOther).toEqual([]);
+          expect(changes(mounted)).toEqual([]);
+          listening.abort();
+        },
+        MODALITY,
+      );
+
+      scenario(
+        'a shouldBlockOutsidePress function lets a press through on the targets it returns false for',
+        async ({ mount, pointer }) => {
+          const mounted = await mount({
+            template: fruit(),
+            props: {
+              items: FRUIT,
+              shouldBlockOutsidePress: (target: Element) =>
+                target.id !== 'after',
+            },
+            events: EVENTS,
+          });
+          const after = byId(mounted, 'after');
+          const other = byId(mounted, 'other');
+          const onOther = heard(other);
+          await pointer.click(trigger(mounted));
+          await expect.poll(() => isOpen(mounted)).toBe(true);
+          await pointer.click(after);
+          await closed(mounted);
+          expect(active(mounted)).toBe(after);
+
+          await pointer.click(trigger(mounted));
+          await expect.poll(() => isOpen(mounted)).toBe(true);
+          await pointer.click(other);
+          await closed(mounted);
+          await expect.poll(() => active(mounted)).toBe(trigger(mounted));
+          expect(onOther).toEqual([]);
+        },
+        MODALITY,
       );
 
       scenario(
