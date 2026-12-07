@@ -736,16 +736,26 @@ export const menuConformance = defineConformance<MenuProps, MenuState>(
             events: EVENTS,
           });
           const after = byId(mounted, 'after');
-          // The consumer's own listener, as a "Rename" that focuses a field.
-          item(mounted, 'rename').addEventListener('click', () =>
-            after.focus(),
+          const view = mounted.container.ownerDocument.defaultView!;
+          const rename = item(mounted, 'rename');
+          // A "Rename" that focuses a field, as the consumer's action
+          // handler does: in the press's own task, after UniAria's handlers,
+          // which a listener on the window follows in every adapter.
+          const listening = new AbortController();
+          view.addEventListener(
+            'click',
+            (event) => {
+              if (rename.contains(event.target as Node)) after.focus();
+            },
+            { signal: listening.signal },
           );
           await pointer.click(trigger(mounted));
           await expect.poll(() => isOpen(mounted)).toBe(true);
-          await pointer.click(item(mounted, 'rename'));
+          await pointer.click(rename);
           await expect.poll(() => actions(mounted)).toEqual(['rename']);
           await closed(mounted);
           await pause(100);
+          listening.abort();
           expect(activeElement(mounted)).toBe(after);
         },
         PHASE,
