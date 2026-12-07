@@ -874,7 +874,10 @@ These are decided; follow them rather than the catalogue.
   events whose target sits inside a nearer one, which works whichever
   instance sees the event first (the element adapter's delegation, as
   React's, shows the inner one first); nested overlays coordinate through
-  the global layer stack.
+  the global layer stack. `createItemPress` given its `part` registers each
+  item element as it attaches, so an item part inside another (a tag's
+  remove button, a menu item's inline action) presses only itself
+  (TagGroup spec, Changes outside this spec).
 - **Press events.** `pressstart`, `pressend`, `press`; there is no `pressup`
   or `presschange` (§1.1, 1.13, 1.45), no `shouldCancelOnPointerExit` (§1.8)
   and no `continuePropagation` (§1.19).

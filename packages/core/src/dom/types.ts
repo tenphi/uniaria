@@ -34,6 +34,17 @@ export interface InteractionContext {
   afterFlush(fn: () => void): void;
 }
 
+/**
+ * An interaction on item parts: it also runs effects per item element as
+ * each attaches. Any `SetupContext` satisfies it.
+ */
+export interface ItemInteractionContext extends InteractionContext {
+  itemEffect(
+    part: string,
+    effect: (key: string, element: unknown) => void | (() => void),
+  ): void;
+}
+
 /** The element registered for a part, typed for the DOM. */
 export function partElement(
   ctx: Pick<InteractionContext, 'element'>,
