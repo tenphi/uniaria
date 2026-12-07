@@ -405,8 +405,10 @@ export const field = defineBehavior({
       // user's: the form takes it (Form spec, Defaults).
       const held = hasBound ? undefined : readHeld();
       hasBound = true;
-      if (held && Object.is(held.value, valueOf().getDefault())) {
-        adoptedOver = { held: held.value, own: held.ownDefault };
+      // Compared as the form holds them: an adopted default can be text.
+      const fallback = valueOf().getDefault();
+      if (held && Object.is(toForm(held.value), toForm(fallback))) {
+        adoptedOver = { held: fallback, own: held.ownDefault };
       }
       registered = {
         form: form.instance,
