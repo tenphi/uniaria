@@ -508,7 +508,8 @@ first `<option>` and one `<option>` per item, keeps its selection, `multiple`,
 `display: none`, since Safari won't autofill that. Then:
 
 - The form submits the selected key under the `<select>`'s name, once per key
-  in multiple mode.
+  in multiple mode. A key with no item, such as a value set before its items
+  load, is submitted too, and counts for `isRequired`.
 - With `isRequired`, the browser blocks submitting nothing. When the select
   is the form's first invalid control, focus moves to its trigger and shows.
   The browser's own message would point at the hidden `<select>`, so it

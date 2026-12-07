@@ -128,6 +128,40 @@ function invalidForm(controls = '') {
   return { form, first, second, focusedTriggers };
 }
 
+// A key with no item stays in the value, so the hidden select holds it too:
+// the form submits it, and `required` agrees that there is a value.
+it('submits a selected key with no item, which counts for required', () => {
+  const form = document.createElement('form');
+  document.body.append(form);
+  const props = { isRequired: true, defaultValue: ['mango'] };
+  const { instance, part } = start(REQUIRED('fruit'), props, form);
+  const hidden = part('HiddenSelect') as HTMLSelectElement;
+  const options = () =>
+    Array.from(hidden.options, (option) => [option.value, option.text]);
+  expect(instance.getState().value).toEqual(['mango']);
+  expect(hidden.validity.valueMissing).toBe(false);
+  expect(form.checkValidity()).toBe(true);
+  expect([...new FormData(form)]).toEqual([['fruit', 'mango']]);
+
+  // Its item arrives.
+  const items = [...FRUIT, { key: 'mango', textValue: 'Mango' }];
+  instance.setProps({ ...props, items } as never);
+  instance.sync();
+  expect(options()).toEqual([
+    ['', ''],
+    ['apple', 'Apple'],
+    ['banana', 'Banana'],
+    ['mango', 'Mango'],
+  ]);
+  expect(hidden.value).toBe('mango');
+
+  // Nothing selected is still a missing value.
+  instance.setProps({ ...props, items, value: [] } as never);
+  instance.sync();
+  expect(hidden.validity.valueMissing).toBe(true);
+  expect(form.checkValidity()).toBe(false);
+});
+
 // Every invalid control gets `invalid`, and focus went through each
 // select's trigger on its way to the first.
 it('focuses only the first invalid select when a submit reports it', async () => {

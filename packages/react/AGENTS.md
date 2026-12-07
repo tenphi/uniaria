@@ -37,7 +37,8 @@ for internal state". Local rules:
   `service.sync()` in a layout effect.
 - Map neutral part props to React props: `focusin` → `onFocus`, `focusout` →
   `onBlur`, `input` → `onInput` (never `onChange`: a checkbox's fires on
-  `click`, before a cancelled click is undone), `class` → `className`, `for`
+  `click`, before a cancelled click is undone), `change` → a listener on the
+  element (`NATIVE_EVENTS` in `src/props.ts`), `class` → `className`, `for`
   → `htmlFor`, `tabindex` → `tabIndex`.
 - Warn in development when a consumer passes an attribute the binder owns
   (checked in the part's ref, against what React just rendered). A named

@@ -572,22 +572,37 @@ export const select = defineBehavior({
     let initial: readonly string[] | undefined;
     /** The collection's options the hidden <select> was last written from. */
     let written: readonly unknown[] | undefined;
-    /** The placeholder and one option per item, unless they're there. */
+    /** The selected keys with no item it was last written with. */
+    let writtenMissing = '';
+    /**
+     * The placeholder, one option per item and one per selected key with no
+     * item, unless they're there: a key with no item stays in the value
+     * (Value), so the form submits it and `required` sees it.
+     */
     const writeOptions = (
       element: HTMLSelectElement,
       options: ReturnType<typeof collection>['options'],
+      missing: readonly string[],
     ) => {
       // Comparing 10,000 options on each value change costs more than the
       // change itself, so an unchanged collection is checked by count only.
-      if (options === written && element.options.length === options.length + 1)
+      const missingId = missing.join('\n');
+      if (
+        options === written &&
+        missingId === writtenMissing &&
+        element.options.length === options.length + missing.length + 1
+      )
         return;
       written = options;
+      writtenMissing = missingId;
       const wanted: [string, string][] = [
         ['', ''],
         ...options.map((option): [string, string] => [
           option.key,
           option.textValue,
         ]),
+        // Text it doesn't show, as the value part doesn't.
+        ...missing.map((key): [string, string] => [key, '']),
       ];
       const current = Array.from(element.options);
       const isSame =
@@ -618,10 +633,14 @@ export const select = defineBehavior({
       element: HTMLSelectElement,
       selected: readonly string[] = value.get(),
     ) => {
-      const { options } = collection();
+      const all = collection();
       const isMany = isMultiple();
       if (element.multiple !== isMany) element.multiple = isMany;
-      writeOptions(element, options);
+      writeOptions(
+        element,
+        all.options,
+        selected.filter((key) => key !== '' && all.get(key) === undefined),
+      );
       // The attribute too, which a form reset goes back to.
       const keys = new Set(selected);
       for (const option of element.options) {
