@@ -54,9 +54,24 @@ touch runs in Chromium alone; iOS and Android specifics (§1.23, 1.26, 1.62)
 still need a device. Text-selection suppression (`dom/text-selection.ts`,
 §1.58-63) applies to touch presses only, as Button's spec says (React Aria now
 applies it to every pointer press), and restores after 300 ms without waiting
-for CSS transitions to finish (§1.61). Link opening
-(§1.40-44) waits for a component that needs it: Button's link mode is a native
-`<a href>`.
+for CSS transitions to finish (§1.61).
+
+Decided on 2026-12-07 (#266), link opening (§1.38-44), as in React Aria: on
+an `<a href>` part, Enter keeps its default whatever the part's role, so the
+browser follows the link with the modifiers held; it used to be prevented
+on `<a href role="button">`, which then never navigated. A role that makes
+Space press it (`role="button"`, a menu item) opens it as Space comes up
+through `openLink` (`dom/link.ts`, exported for Menu's link items): a
+`click` on the anchor with the key's modifiers and a `detail` of 1, which
+`createPress` ignores as the click its keyup causes (`ignoreNextClick`), as
+React Aria's `isOpening` does. Safari on a Mac gets WebKit's `keydown` with
+`keyIdentifier: 'Enter'` instead, but only with a modifier held (React Aria
+always sends it there), so a plain Space stays a click every listener hears;
+that path is untested, since the harness has no macOS WebKit. Not built:
+client-side routing (§1.43), which stays the consumer's, through a click
+listener that prevents the default, and links on non-anchor elements
+(`data-href`, §1.44). Space doesn't scroll the page there, as on a button;
+React Aria leaves Space's default alone on any `<a href>`.
 
 Fixed on 2026-12-07 (press review): a click stopped before it reaches the
 part (a child's `stopPropagation`, or an ancestor's before the element
@@ -92,6 +107,20 @@ reads the key's target too (§1.32-33), so it leaves the default alone, but
 `isValidKeyboardEvent` reads the part, so it still presses it. A pointer
 press on the control still presses the part, as in React Aria, and the part
 being the native element itself is unchanged. `createItemPress` has no keys.
+
+Decided on 2026-12-07 (#266): a touch focuses the part only as it is
+released over it, in `createPress` and `createItemPress`, as iOS focuses a
+tapped control natively; a mouse or pen still focuses on `pointerdown`.
+Focusing as the finger went down blurred a focused text field, and closed
+its keyboard, for a touch that turned into a scroll; a scroll's or a
+cancel's `pointercancel`, or a release elsewhere, now moves no focus.
+React Aria leaves a touch's focus to the browser's compatibility
+`mousedown`, after `pointerup` too (§1.20). NumberInput's steppers, which
+focus themselves, focus the button for a touch as it presses. Drags
+(`createDrag`, under Slider and Splitter, and `createArea`) still focus on
+`pointerdown`: their `touch-action: none` means a touch there never turns
+into a scroll. Select and Combobox already opened, and focused their
+trigger, on a touch's release.
 
 Press focus (`createPressFocus` in `dom/focus.ts`), which focuses a native
 checkbox or radio a pointer presses, on it or on its `label`, focuses as a
@@ -286,6 +315,22 @@ within `threshold` with no notion of letting go; its chat announces new
 messages only while focus is in the prompt, which is left to the definition.
 Not built: anchoring through a virtualizer, whose rows aren't all in the
 DOM.
+
+Decided on 2026-12-07 (#266), a slow touch: a `touchmove` used to only
+forget the position set here, leaving its scroll to decide, as in UI SDK,
+since a touch may still turn down. A finger dragged slowly while content
+grows every frame then never got `threshold` from the end, and following
+snapped it back each frame. Now a finger that has moved 8 pixels down the
+screen (up the content) from its highest point since it touched, more than
+it moved across, lets go, unless a scroller inside takes it; while it keeps
+going that way, a scroll within `threshold` of the end doesn't follow again,
+and moving 8 pixels back up the screen ends that. Only the first finger
+counts, and a second one (a pinch) none. Checked in Chromium with real touch
+input through DevTools (`cdp()` in `stick-to-bottom.browser.test.ts`), where
+the browser's touch slop and scroll apply. On a phone, open
+`/stick-to-bottom-touch.html` on the docs site
+(`apps/docs/public/stick-to-bottom-touch.html`, its script built from
+`apps/docs/demo/stick-to-bottom-touch.ts`).
 
 Drag (issue #111) is React Aria's `useMove`, which Cube UI Kit's resizable
 panels and column resizers use, with UI SDK's `bindDrag` additions. From
@@ -780,7 +825,12 @@ from UI SDK, after React Aria's `useViewportSize`: the inset drops to 0 as
 focus leaves the fields, since iOS reports the visual viewport only after
 the keyboard has closed, and stays 0 until the page shows it gone, a field
 takes focus or a second passes; the width leaves out a classic scrollbar
-(CSS WG issue 8099). `avoidKeyboard` reads the element's own translate
+(CSS WG issue 8099); and a keyboard is reported only while the primary
+pointer is coarse (owner, 2026-12-07, #266), since a desktop window resized
+or DevTools docked while a field has focus shrinks the page the same way.
+That also hides the keyboard of Android with
+`interactive-widget=resizes-content` on a device driven by a mouse or a
+trackpad. `avoidKeyboard` reads the element's own translate
 where a transition running on it ends, so binding it again while lifted
 isn't thrown off by the cleanup's transition back down. React Aria ignores
 every resize while pinch-zoomed; UniAria keeps UI SDK's rule, which counts

@@ -658,11 +658,12 @@ createInstance<D>(definition: D, options?: InstanceOptions<D>): Instance<D>
 Creates one running component: its props, state, internal API and actions. Both
 adapters drive one per rendered component, and tests use it directly.
 
-| Option  | Type         | Description                                                          |
-| ------- | ------------ | -------------------------------------------------------------------- |
-| `props` | `PropsOf<D>` | The starting props, as in React: values, `default<Name>`, callbacks. |
-| `id`    | `string`     | Base for the part ids. Defaults to `uni-<n>`, a counter.             |
-| `env`   | `Env`        | Host objects: `{ document }`.                                        |
+| Option                      | Type         | Description                                                                                                                                                                                                                                                              |
+| --------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `props`                     | `PropsOf<D>` | The starting props, as in React: values, `default<Name>`, callbacks.                                                                                                                                                                                                     |
+| `id`                        | `string`     | Base for the part ids. Defaults to `uni-<n>`, a counter.                                                                                                                                                                                                                 |
+| `env`                       | `Env`        | Host objects: `{ document }`.                                                                                                                                                                                                                                            |
+| `shouldKeepControlledValue` | `boolean`    | A bindable whose prop goes from a value to `undefined` keeps that value as its own, rather than going back to the uncontrolled value it had before. The custom element sets it, so `el.value = undefined` stops controlling and keeps what's shown. Defaults to `false`. |
 
 ### Instance
 

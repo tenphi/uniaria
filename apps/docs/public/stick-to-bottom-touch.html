@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Stick to bottom: a slow touch</title>
+    <!-- A manual check on a phone, outside the site's pages. Its script
+         adds its styles, as a demo's does: the site's own CSS is Tasty. -->
+  </head>
+  <body>
+    <h1>Stick to bottom: a slow touch</h1>
+    <p>
+      The list grows every frame and follows its end. Drag it up slowly with one
+      finger: the list should stop following, so what you read stays put and
+      "Stick to bottom" clears. Drag back down to the end, or check the box, to
+      follow again.
+    </p>
+    <label><input type="checkbox" id="stick" checked /> Stick to bottom</label>
+    <label><input type="checkbox" id="grow" checked /> Grow</label>
+    <p id="status"></p>
+    <div id="log"></div>
+    <script src="demo/stick-to-bottom-touch.js"></script>
+  </body>
+</html>
