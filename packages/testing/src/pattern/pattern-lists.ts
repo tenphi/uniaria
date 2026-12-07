@@ -20,6 +20,7 @@
  */
 
 import {
+  byId,
   checkedOf,
   describeElement,
   focusables,
@@ -247,8 +248,8 @@ export async function tabs(context: PatternContext): Promise<void> {
 function checkPanels(context: PatternContext, all: readonly Element[]) {
   for (const tab of all) {
     const panels = ids(tab, 'aria-controls')
-      .map((id) => context.doc.getElementById(id))
-      .filter((panel): panel is HTMLElement => !!panel);
+      .map((id) => byId(tab, id))
+      .filter((panel): panel is Element => !!panel);
     if (isSelected(tab) && !panels.length) {
       context.problem(
         tab,
@@ -508,7 +509,7 @@ async function checkSubmenu(
   item: Element,
   key: string,
 ): Promise<void> {
-  if (context.doc.activeElement !== item) return;
+  if (context.active() !== item) return;
   await context.press(key);
   const menu = popupOf(item, ['menu']);
   if (
@@ -523,19 +524,19 @@ async function checkSubmenu(
     return;
   }
   context.watch(menu);
-  if (!menu.contains(context.doc.activeElement)) {
+  if (!menu.contains(context.active())) {
     context.problem(
       menu,
-      `opened, but focus stayed on ${describeElement(context.doc.activeElement)}; it moves into the menu (APG menubar).`,
+      `opened, but focus stayed on ${describeElement(context.active())}; it moves into the menu (APG menubar).`,
     );
   }
   await context.press('Escape');
   if (isShown(menu)) {
     context.problem(menu, 'Escape should close it (APG menubar).');
-  } else if (context.doc.activeElement !== item) {
+  } else if (context.active() !== item) {
     context.problem(
       item,
-      `Escape closed its menu, but focus went to ${describeElement(context.doc.activeElement)}, not back to it (APG menubar).`,
+      `Escape closed its menu, but focus went to ${describeElement(context.active())}, not back to it (APG menubar).`,
     );
   }
 }

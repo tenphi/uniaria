@@ -366,9 +366,9 @@ when there are none.
 checkPattern(root: Element, pattern: Pattern): Promise<void>
 ```
 
-`root` is the widget's element or one around it; a trigger that names its
-popup with `aria-controls` finds a popup rendered elsewhere. Open a menu or a
-dialog before checking it.
+`root` is the widget's element or one around it, in the page or inside a
+shadow root; a trigger that names its popup with `aria-controls` finds a
+popup rendered elsewhere. Open a menu or a dialog before checking it.
 
 It checks, in order:
 

@@ -83,8 +83,9 @@ const CHECKS: Readonly<
  * Checks a rendered widget against its WAI-ARIA pattern, and throws one
  * error that lists every problem, each with its element and rule, or
  * resolves when there are none. `root` is the widget's element or one
- * around it; a popup's trigger finds a popup rendered elsewhere. Open a
- * menu or a dialog before checking it.
+ * around it, in the page or inside a shadow root, where focus and ids are
+ * read in its tree; a popup's trigger finds a popup rendered elsewhere.
+ * Open a menu or a dialog before checking it.
  *
  * It checks roles, required states, names and id references, one tab stop
  * per composite, then presses the pattern's keys with real input from the

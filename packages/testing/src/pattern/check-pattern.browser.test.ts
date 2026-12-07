@@ -30,12 +30,26 @@ afterEach(async () => {
   document.body.replaceChildren();
 });
 
-function render(markup: string): HTMLElement {
+function render(
+  markup: string,
+  parent: ParentNode = document.body,
+): HTMLElement {
   const container = document.createElement('div');
   container.innerHTML = markup.trim();
-  document.body.append(container);
+  parent.append(container);
   return container.firstElementChild as HTMLElement;
 }
+
+/** An open shadow root on a new element in the page. */
+function shadowRoot(): ShadowRoot {
+  const host = document.createElement('div');
+  document.body.append(host);
+  return host.attachShadow({ mode: 'open' });
+}
+
+/** The element that has focus in the tree `el` is in. */
+const activeIn = (el: Element): Element | null =>
+  (el.getRootNode() as Document | ShadowRoot).activeElement;
 
 interface RoveOptions {
   readonly next?: string;
@@ -62,7 +76,7 @@ function rove(
 ): HTMLElement {
   container.addEventListener('keydown', (event) => {
     const items = [...container.querySelectorAll<HTMLElement>(selector)];
-    const index = items.indexOf(document.activeElement as HTMLElement);
+    const index = items.indexOf(activeIn(container) as HTMLElement);
     const moves: Record<string, number> = {
       [next]: index + 1,
       [previous]: index - 1,
@@ -109,8 +123,12 @@ function disclosure(markup: string): HTMLElement {
  * Tabs with automatic activation: a tab that takes focus is selected and shows
  * its panel.
  */
-function tabs(listAttributes: string): HTMLElement {
-  const root = render(`
+function tabs(
+  listAttributes: string,
+  parent: ParentNode = document.body,
+): HTMLElement {
+  const root = render(
+    `
     <div>
       <div role="tablist" ${listAttributes}>
         <button role="tab" id="tab-a" aria-selected="true" aria-controls="panel-a" tabindex="0">Account</button>
@@ -120,7 +138,10 @@ function tabs(listAttributes: string): HTMLElement {
       <div role="tabpanel" id="panel-a" aria-labelledby="tab-a">Account panel</div>
       <div role="tabpanel" id="panel-b" aria-labelledby="tab-b" hidden>Password panel</div>
       <div role="tabpanel" id="panel-c" aria-labelledby="tab-c" hidden>Billing panel</div>
-    </div>`);
+    </div>`,
+    parent,
+  );
+  const tree = root.getRootNode() as Document | ShadowRoot;
   rove(root.querySelector('[role=tablist]')!, '[role=tab]', {
     next: 'ArrowRight',
     previous: 'ArrowLeft',
@@ -128,7 +149,7 @@ function tabs(listAttributes: string): HTMLElement {
       for (const other of root.querySelectorAll('[role=tab]')) {
         const isActive = other === tab;
         other.setAttribute('aria-selected', String(isActive));
-        const panel = document.getElementById(
+        const panel = tree.getElementById(
           other.getAttribute('aria-controls')!,
         )!;
         panel.hidden = !isActive;
@@ -176,6 +197,12 @@ describe('widgets that follow their pattern pass', () => {
     expect(root.querySelector('#tab-a')!.getAttribute('aria-selected')).toBe(
       'true',
     );
+  });
+
+  it('tabs inside a shadow root, where the document sees only the host', async () => {
+    const root = tabs('aria-label="Settings"', shadowRoot());
+    await checkPattern(root, 'tabs');
+    expect(activeIn(root)).toBe(root.querySelector('#tab-a'));
   });
 
   it('tabs right to left, whose arrows swap', async () => {
@@ -347,6 +374,26 @@ describe('broken widgets fail with every problem in one error', () => {
       'checkPattern found 2 problems with the toolbar pattern:\n' +
         '- button "Italic": Home should move focus to the first control, button "Bold", but focus stayed (APG toolbar).\n' +
         '- button "Italic": End should move focus to the last control, button "Underline", but focus stayed (APG toolbar).',
+    );
+  });
+
+  it("a switch that can't take focus, after one that can", async () => {
+    const root = render(`
+      <div>
+        <button type="button" role="switch" aria-checked="false">Wi-Fi</button>
+        <div role="switch" aria-checked="false">Bluetooth</div>
+      </div>`);
+    for (const toggle of root.querySelectorAll('[role=switch]')) {
+      toggle.addEventListener('keydown', (event) => {
+        if ((event as KeyboardEvent).key !== ' ') return;
+        event.preventDefault();
+        const isOn = toggle.getAttribute('aria-checked') === 'true';
+        toggle.setAttribute('aria-checked', String(!isOn));
+      });
+    }
+    expect(await problemsOf(root, 'switch')).toBe(
+      'checkPattern found 1 problem with the switch pattern:\n' +
+        '- div[role=switch] "Bluetooth": can\'t take focus.',
     );
   });
 

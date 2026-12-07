@@ -22,6 +22,7 @@
 
 import {
   accessibleName,
+  activeElementOf,
   byId,
   danglingReferences,
   describeElement,
@@ -86,13 +87,18 @@ export interface PatternContext {
   /** Records a problem with an element, once. */
   problem(el: Element | null | undefined, rule: string): void;
   /**
+   * The element that has focus, as the root's tree sees it: in a shadow
+   * root, the element there, not the host the document sees.
+   */
+  active(): Element | null;
+  /**
    * Presses a key on the focused element, then checks focus wasn't lost or
    * hidden.
    */
   press(key: string): Promise<void>;
   /**
    * Focuses an element, as Tab or a script would, and waits for what that
-   * schedules.
+   * schedules. Stops the check when focus isn't on it or inside it then.
    */
   focus(el: Element): Promise<void>;
   /** Checks the id references in the root and every watched popup. */
@@ -123,10 +129,12 @@ export function createContext(root: Element): PatternContext {
     }
   }
 
+  const active = (): Element | null => activeElementOf(root);
+
   async function press(key: string): Promise<void> {
-    const before = doc.activeElement;
+    const before = active();
     await pressKey(key);
-    const after = doc.activeElement;
+    const after = active();
     if (!after || after === doc.body || after === doc.documentElement) {
       problem(
         before,
@@ -146,8 +154,9 @@ export function createContext(root: Element): PatternContext {
   async function focus(el: Element): Promise<void> {
     (el as HTMLElement).focus();
     await settle();
-    const active = doc.activeElement;
-    if (active && active !== doc.body) return;
+    // Focus on another element would send the next keys there.
+    const now = activeElementOf(el);
+    if (now && (now === el || el.contains(now))) return;
     problem(el, "can't take focus.");
     throw STOPPED;
   }
@@ -157,6 +166,7 @@ export function createContext(root: Element): PatternContext {
     doc,
     problems,
     problem,
+    active,
     press,
     focus,
     checkReferences,

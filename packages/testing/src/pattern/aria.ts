@@ -179,6 +179,21 @@ export function focusables(scope: Element): Element[] {
   );
 }
 
+/**
+ * The element that has focus, as the tree `node` is in sees it: inside a
+ * shadow root, the element there that has focus or holds it, since the
+ * document only sees the host. When focus is outside that tree, the one
+ * the tree around it sees, out to the document's.
+ */
+export function activeElementOf(node: Node): Element | null {
+  let tree = node.getRootNode();
+  while (tree instanceof ShadowRoot) {
+    if (tree.activeElement) return tree.activeElement;
+    tree = tree.host.getRootNode();
+  }
+  return node.ownerDocument?.activeElement ?? null;
+}
+
 /** The ids an attribute lists. */
 export const ids = (el: Element, attribute: string): string[] =>
   (el.getAttribute(attribute) ?? '').split(/\s+/).filter(Boolean);

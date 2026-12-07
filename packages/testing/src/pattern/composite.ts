@@ -50,7 +50,7 @@ export function currentItem(
   context: PatternContext,
   composite: Composite,
 ): Element | undefined {
-  const active = context.doc.activeElement;
+  const active = context.active();
   const items = composite.items();
   const descendant = active?.getAttribute('aria-activedescendant');
   if (descendant) return items.find((item) => item.id === descendant);
@@ -164,7 +164,7 @@ async function expectMove(
   const to = currentItem(context, composite);
   if (to && allowed.includes(to)) return to;
   const outcome = !to
-    ? `focus went to ${describeElement(context.doc.activeElement)}, outside the ${composite.noun}s`
+    ? `focus went to ${describeElement(context.active())}, outside the ${composite.noun}s`
     : to === from
       ? 'focus stayed'
       : `focus went to ${describeElement(to)}`;
