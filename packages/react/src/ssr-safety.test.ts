@@ -33,6 +33,7 @@ const entries = {
   '@uniaria/react/toolbar': () => import('./toolbar'),
   '@uniaria/react/menu-list': () => import('./menu-list'),
   '@uniaria/react/menu': () => import('./menu'),
+  '@uniaria/react/tree': () => import('./tree'),
 };
 
 describe('SSR safety', () => {

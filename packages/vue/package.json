@@ -145,6 +145,11 @@
       "types": "./dist/menu.d.ts",
       "default": "./dist/menu.js"
     },
+    "./tree": {
+      "uniaria-source": "./src/tree.ts",
+      "types": "./dist/tree.d.ts",
+      "default": "./dist/tree.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [

@@ -40,6 +40,7 @@ import './splitter';
 import './toolbar';
 import './menu-list';
 import './menu';
+import './tree';
 import type { UniElement } from './define-element';
 
 /**

@@ -31,6 +31,7 @@ import { textField } from '@uniaria/core/text-field';
 import { toggleButton } from '@uniaria/core/toggle-button';
 import { toolbar } from '@uniaria/core/toolbar';
 import { tooltip } from '@uniaria/core/tooltip';
+import { tree } from '@uniaria/core/tree';
 import { virtualizer } from '@uniaria/core/virtual';
 import type {
   ConformanceAdapter,
@@ -76,6 +77,7 @@ const definitions: Readonly<Record<string, AnyDefinition>> = {
   toolbar,
   'menu-list': menuList,
   menu,
+  tree,
 };
 
 /** Form values a consumer would pass as defaults in React. */

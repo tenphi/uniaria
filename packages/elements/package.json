@@ -51,7 +51,9 @@
     "./src/menu-list.ts",
     "./dist/menu-list.js",
     "./src/menu.ts",
-    "./dist/menu.js"
+    "./dist/menu.js",
+    "./src/tree.ts",
+    "./dist/tree.js"
   ],
   "exports": {
     ".": {
@@ -163,6 +165,11 @@
       "uniaria-source": "./src/menu.ts",
       "types": "./dist/menu.d.ts",
       "default": "./dist/menu.js"
+    },
+    "./tree": {
+      "uniaria-source": "./src/tree.ts",
+      "types": "./dist/tree.d.ts",
+      "default": "./dist/tree.js"
     },
     "./radio": {
       "uniaria-source": "./src/radio.ts",
