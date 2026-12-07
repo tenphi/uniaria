@@ -1,5 +1,11 @@
 # @uniaria/core
 
+## 0.16.0
+
+### Minor Changes
+
+- [#296](https://github.com/tenphi/uniaria/pull/296) [`fd34397`](https://github.com/tenphi/uniaria/commit/fd343971e15ec70aa9ab631e4467a44ec26ccd9b) Thanks [@tenphi](https://github.com/tenphi)! - Fields and groups handle a form reset once every listener has seen it: a `preventDefault()` above the form, or in React's `onReset`, keeps their values again ([#293](https://github.com/tenphi/uniaria/issues/293)), and a listener that stops the event at the form still can't keep them from resetting ([#288](https://github.com/tenphi/uniaria/issues/288)). `onFormReset` in `@uniaria/core/dom` does it for your own definitions.
+
 ## 0.15.9
 
 No changes in this release.
