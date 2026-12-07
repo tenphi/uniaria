@@ -995,8 +995,9 @@ window might have all eight, a dashboard widget only `se`.
 - **Pointer.** A press on a handle that moves 3 pixels drags its edges, and
   one on the box moves it. Shift on a corner keeps the ratio. A press in a
   text field, or one a control inside the box took, is left to it. Escape
-  puts the box back. A drag ends a press you passed to `itemProps()`
-  without pressing, as the browser's own drag does.
+  puts the box back, and a box `boxes()` no longer has at the drop, like
+  one another person deleted, stays gone. A drag ends a press you passed to
+  `itemProps()` without pressing, as the browser's own drag does.
 - **Keyboard.** Arrows on a focused handle move its edges a step, with
   Shift a large step; an edge handle answers along its own axis. On an edge
   handle, Home and End take the box to its smallest and largest size, and
@@ -1022,7 +1023,9 @@ window might have all eight, a dashboard widget only `se`.
 - **Drawing.** `draw()` pulls a corner out of the press once the pointer
   moves 3 pixels, Shift keeps it square, and the drop asks for the new box
   with the reason `drag`. It leaves a press a box or a handle took, or one
-  that was prevented, so the surface can call it for every press. Until then it's only the draft: render it from
+  that was prevented, so the surface can call it for every press. Near a
+  scroller's edge it scrolls, the surface itself included, and the box
+  grows with the content. Until then it's only the draft: render it from
   `draft()`. Drawing needs a pointer, so offer another way to add a box,
   like a button that calls `resizeTo()` with a new key.
 - **The change** comes once per drop, with the reason `drag`, or per key,

@@ -394,7 +394,9 @@ carry no cursor (`resizeCursors` lists them for the consumer's CSS);
 work, as `moveTo()` does; `resizeTo()` lands inside the limits rather
 than as given, `aspect()` included (the size that changed more leads, as
 on a corner); and a drag ends the press `itemProps()` was given with its
-`dragstart`, as in `createReorder`. React Aria has no box resizing (its
+`dragstart`, as in `createReorder`. A drop asks for no box `boxes()` lost
+mid-drag, like one another person deleted, and a box drawn on a surface
+that scrolls itself grows with that scroll. React Aria has no box resizing (its
 `useMove` is `createDrag`); Cube UI Kit resizes one edge at a time
 (`ResizablePanel`, `ColumnResizer`, with a focusable `separator`), which
 Splitter covers.

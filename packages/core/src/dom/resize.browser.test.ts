@@ -588,6 +588,16 @@ describe('createResize with a pointer', () => {
     ]);
   });
 
+  it('brings back no box that went mid-drag', () => {
+    const { api, box, changes } = mount();
+    const drag = dragBy(box('a'), [[30, 0]]);
+    expect(api.resize.draft()).toMatchObject({ key: 'a', handle: 'move' });
+    // Another person deletes it.
+    api.setBoxes({ b: api.resize.box('b')! });
+    drag.drop();
+    expect(changes).toEqual([]);
+  });
+
   it('starts nothing on a disabled box', () => {
     const { box, handle, changes } = mount({
       options: { isDisabled: (each) => each === 'a' },
@@ -779,6 +789,31 @@ describe('createResize near a scroller edge', () => {
     expect(placed('a')[3]).toBe(`${height}px`);
     pointer('pointerup', { x: start.x, y: bottom }, {}, s);
     expect(changes[0]!.boxes.a!.height).toBe(height);
+  });
+
+  it('keeps a box drawn on a surface that scrolls itself under the pointer', async () => {
+    const { api, root, changes } = mount({
+      boxes: {
+        a: { x: 20, y: 20, width: 100, height: 40 },
+        b: { x: 20, y: 600, width: 100, height: 40 },
+      },
+      rootStyle:
+        'position: relative; width: 400px; height: 120px; overflow: auto',
+    });
+    root.scrollTop = 0;
+    const area = root.getBoundingClientRect();
+    const at = { x: area.left + 300, y: area.top + 10 };
+    const bottom = area.bottom - 4;
+    pointer('pointerdown', at, {}, root);
+    pointer('pointermove', { x: at.x + 20, y: at.y + 10 });
+    pointer('pointermove', { x: at.x + 20, y: bottom });
+    await frames(8);
+    const scrolled = root.scrollTop;
+    expect(scrolled).toBeGreaterThan(20);
+    const height = bottom - at.y + scrolled;
+    expect(api.resize.draft()!.box.height).toBe(height);
+    pointer('pointerup', { x: at.x + 20, y: bottom }, {}, root);
+    expect(changes[0]!.boxes.drawn!.height).toBe(height);
   });
 });
 
