@@ -5916,6 +5916,290 @@
     },
     {
       "kind": "javascript-module",
+      "path": "dist/tree.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "UniTree",
+          "description": "Nested rows that open and close, with selection or checkboxes, links, typeahead and lazy children.",
+          "customElement": true,
+          "tagName": "uni-tree",
+          "superclass": { "name": "HTMLElement" },
+          "attributes": [
+            {
+              "name": "disabled-keys",
+              "description": "Disabled rows, by key.",
+              "type": { "text": "readonly string[]" },
+              "default": "[]",
+              "fieldName": "disabledKeys"
+            },
+            {
+              "name": "selection-mode",
+              "description": "How rows are selected. Ignored with `isCheckable`.",
+              "type": { "text": "'none' | 'single' | 'multiple'" },
+              "default": "\"none\"",
+              "fieldName": "selectionMode"
+            },
+            {
+              "name": "checkable",
+              "description": "Rows are checkboxes, and `value` holds the checked keys.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isCheckable"
+            },
+            {
+              "name": "check-strategy",
+              "description": "What `value` lists with `isCheckable`.",
+              "type": { "text": "'leaf' | 'trunk' | 'branch' | 'independent'" },
+              "default": "\"leaf\"",
+              "fieldName": "checkStrategy"
+            },
+            {
+              "name": "default-expanded-keys",
+              "description": "The open branches.",
+              "type": { "text": "readonly string[]" },
+              "default": "[]",
+              "fieldName": "defaultExpandedKeys"
+            },
+            {
+              "name": "expand-on-press",
+              "description": "A press on a branch row without a checkbox opens or closes it too. `expand-on-press=\"false\"` turns it off.",
+              "type": { "text": "boolean" },
+              "default": "true",
+              "fieldName": "shouldExpandOnPress"
+            },
+            {
+              "name": "current-key",
+              "description": "The row of the page the user is on: `aria-current=\"page\"`, and where Tab enters.",
+              "type": { "text": "string | null" },
+              "default": "null",
+              "fieldName": "currentKey"
+            },
+            {
+              "name": "loading-keys",
+              "description": "Branches whose children are loading: `aria-busy=\"true\"`.",
+              "type": { "text": "readonly string[]" },
+              "default": "[]",
+              "fieldName": "loadingKeys"
+            },
+            {
+              "name": "disabled",
+              "description": "Every row is disabled, and the tree has no tab stop.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isDisabled"
+            },
+            {
+              "name": "labelled-by",
+              "description": "Ids of the elements that name the tree. Without it, give the root an `aria-label`.",
+              "type": { "text": "string" },
+              "fieldName": "labelledBy"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "items",
+              "type": { "text": "readonly Item[]" },
+              "description": "The roots, each with its children.",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "getKey",
+              "type": { "text": "(item: Item) => …" },
+              "description": "How to read an item: `item.key`, `item.textValue`, `item.items`, `item.isDisabled`, `item.href`, `item.isCheckable`."
+            },
+            {
+              "kind": "field",
+              "name": "getTextValue",
+              "type": { "text": "(item: Item) => …" },
+              "description": "How to read an item: `item.key`, `item.textValue`, `item.items`, `item.isDisabled`, `item.href`, `item.isCheckable`."
+            },
+            {
+              "kind": "field",
+              "name": "getChildren",
+              "type": { "text": "(item: Item) => …" },
+              "description": "How to read an item: `item.key`, `item.textValue`, `item.items`, `item.isDisabled`, `item.href`, `item.isCheckable`."
+            },
+            {
+              "kind": "field",
+              "name": "isItemDisabled",
+              "type": { "text": "(item: Item) => …" },
+              "description": "How to read an item: `item.key`, `item.textValue`, `item.items`, `item.isDisabled`, `item.href`, `item.isCheckable`."
+            },
+            {
+              "kind": "field",
+              "name": "disabledKeys",
+              "type": { "text": "readonly string[]" },
+              "description": "Disabled rows, by key.",
+              "default": "[]",
+              "attribute": "disabled-keys"
+            },
+            {
+              "kind": "field",
+              "name": "getHref",
+              "type": { "text": "(item: Item) => …" },
+              "description": "How to read an item: `item.key`, `item.textValue`, `item.items`, `item.isDisabled`, `item.href`, `item.isCheckable`."
+            },
+            {
+              "kind": "field",
+              "name": "selectionMode",
+              "type": { "text": "'none' | 'single' | 'multiple'" },
+              "description": "How rows are selected. Ignored with `isCheckable`.",
+              "default": "\"none\"",
+              "attribute": "selection-mode"
+            },
+            {
+              "kind": "field",
+              "name": "isCheckable",
+              "type": { "text": "boolean" },
+              "description": "Rows are checkboxes, and `value` holds the checked keys.",
+              "default": "false",
+              "attribute": "checkable"
+            },
+            {
+              "kind": "field",
+              "name": "checkStrategy",
+              "type": { "text": "'leaf' | 'trunk' | 'branch' | 'independent'" },
+              "description": "What `value` lists with `isCheckable`.",
+              "default": "\"leaf\"",
+              "attribute": "check-strategy"
+            },
+            {
+              "kind": "field",
+              "name": "isItemCheckable",
+              "type": { "text": "(item: Item) => …" },
+              "description": "How to read an item: `item.key`, `item.textValue`, `item.items`, `item.isDisabled`, `item.href`, `item.isCheckable`."
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": { "text": "readonly string[]" },
+              "description": "The selected or checked keys. `null` holds none. Keys the tree doesn't hold yet stay in it. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": { "text": "readonly string[]" },
+              "description": "The selected or checked keys. `null` holds none. Keys the tree doesn't hold yet stay in it.",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "expandedKeys",
+              "type": { "text": "readonly string[]" },
+              "description": "The open branches. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultExpandedKeys",
+              "type": { "text": "readonly string[]" },
+              "description": "The open branches.",
+              "default": "[]",
+              "attribute": "default-expanded-keys"
+            },
+            {
+              "kind": "field",
+              "name": "shouldExpandOnPress",
+              "type": { "text": "boolean" },
+              "description": "A press on a branch row without a checkbox opens or closes it too. `expand-on-press=\"false\"` turns it off.",
+              "default": "true",
+              "attribute": "expand-on-press"
+            },
+            {
+              "kind": "field",
+              "name": "currentKey",
+              "type": { "text": "string | null" },
+              "description": "The row of the page the user is on: `aria-current=\"page\"`, and where Tab enters.",
+              "default": "null",
+              "attribute": "current-key"
+            },
+            {
+              "kind": "field",
+              "name": "loadingKeys",
+              "type": { "text": "readonly string[]" },
+              "description": "Branches whose children are loading: `aria-busy=\"true\"`.",
+              "default": "[]",
+              "attribute": "loading-keys"
+            },
+            {
+              "kind": "field",
+              "name": "isDisabled",
+              "type": { "text": "boolean" },
+              "description": "Every row is disabled, and the tree has no tab stop.",
+              "default": "false",
+              "attribute": "disabled"
+            },
+            {
+              "kind": "field",
+              "name": "labelledBy",
+              "type": { "text": "string" },
+              "description": "Ids of the elements that name the tree. Without it, give the root an `aria-label`.",
+              "attribute": "labelled-by"
+            },
+            {
+              "kind": "field",
+              "name": "instance",
+              "type": { "text": "Instance" },
+              "readonly": true,
+              "description": "The behavior instance the element drives."
+            },
+            {
+              "kind": "method",
+              "name": "expand",
+              "description": "The `expand` action, as `instance.actions.expand()`."
+            },
+            {
+              "kind": "method",
+              "name": "collapse",
+              "description": "The `collapse` action, as `instance.actions.collapse()`."
+            },
+            {
+              "kind": "method",
+              "name": "expandAll",
+              "description": "The `expandAll` action, as `instance.actions.expandAll()`."
+            },
+            {
+              "kind": "method",
+              "name": "collapseAll",
+              "description": "The `collapseAll` action, as `instance.actions.collapseAll()`."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": { "text": "CustomEvent<readonly string[]>" },
+              "description": "Rows were selected or checked. Never for a value you set. `detail` is the new `value`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+            },
+            {
+              "name": "expandedkeyschange",
+              "type": { "text": "CustomEvent<readonly string[]>" },
+              "description": "A branch opened or closed: a press, a key or an action. Never for keys you set. `detail` is the new `expandedKeys`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+            },
+            {
+              "name": "action",
+              "type": { "text": "CustomEvent" },
+              "description": "A row was pressed, or Enter or Space reached it, after any other change. Not for a link, which navigates, a disabled row, or the toggle part."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "UniTree",
+          "declaration": { "name": "UniTree", "module": "dist/tree.js" }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "uni-tree",
+          "declaration": { "name": "UniTree", "module": "dist/tree.js" }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "dist/radio.js",
       "declarations": [
         {

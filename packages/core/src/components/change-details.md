@@ -144,6 +144,8 @@ differently for it.
 | Field                           | `value`         | `input`, `action`                                                                                                     |
 | Slider                          | `value`         | `drag` (a thumb, and Escape back), `press` (the track), `step` (a key), `input` (a screen reader), `reset`, `action`  |
 | Splitter                        | `layout`        | `drag`, `step` (arrows, Home and End), `collapse`, `reset` (a double-click), `resize`, `action`                       |
+| Tree                            | `value`         | `option` (a row that selects), `press` (a row that checks), `navigation` (Shift with a key, Ctrl+A), `action`         |
+| Tree                            | `expandedKeys`  | `trigger` (a press, Enter or Space), `navigation` (Right, Left and `*`), `action`                                     |
 
 A change an agent makes has the source `agent` and the reason `action`: `clear` when it clears a value, and `step` for a number field's steppers.
 

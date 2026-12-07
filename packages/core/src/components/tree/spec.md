@@ -546,8 +546,9 @@ same subpath of `@uniaria/elements`. Attributes: `selection-mode`,
 `expandedKeys` and `defaultExpandedKeys`; events `valuechange`,
 `expandedkeyschange` and `action`; methods `expand()`, `collapse()`,
 `expandAll()` and `collapseAll()`. In markup, a row with `data-level`
-deeper than the row before it is that row's child, and `href` on an `<a>`
-row is its link.
+deeper than the row before it is that row's child, and a row's
+`data-href` is its link, which UniAria writes as its `href`, as in
+MenuList's markup.
 
 ## Mapping from Cube UI Kit
 

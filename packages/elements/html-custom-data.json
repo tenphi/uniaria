@@ -2304,6 +2304,102 @@
       ]
     },
     {
+      "name": "uni-tree",
+      "description": {
+        "kind": "markdown",
+        "value": "Nested rows that open and close, with selection or checkboxes, links, typeahead and lazy children."
+      },
+      "attributes": [
+        {
+          "name": "disabled-keys",
+          "description": {
+            "kind": "markdown",
+            "value": "Disabled rows, by key."
+          }
+        },
+        {
+          "name": "selection-mode",
+          "description": {
+            "kind": "markdown",
+            "value": "How rows are selected. Ignored with `isCheckable`."
+          },
+          "values": [
+            { "name": "none" },
+            { "name": "single" },
+            { "name": "multiple" }
+          ]
+        },
+        {
+          "name": "checkable",
+          "description": {
+            "kind": "markdown",
+            "value": "Rows are checkboxes, and `value` holds the checked keys."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "check-strategy",
+          "description": {
+            "kind": "markdown",
+            "value": "What `value` lists with `isCheckable`."
+          },
+          "values": [
+            { "name": "leaf" },
+            { "name": "trunk" },
+            { "name": "branch" },
+            { "name": "independent" }
+          ]
+        },
+        {
+          "name": "default-expanded-keys",
+          "description": { "kind": "markdown", "value": "The open branches." }
+        },
+        {
+          "name": "expand-on-press",
+          "description": {
+            "kind": "markdown",
+            "value": "A press on a branch row without a checkbox opens or closes it too. `expand-on-press=\"false\"` turns it off."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "current-key",
+          "description": {
+            "kind": "markdown",
+            "value": "The row of the page the user is on: `aria-current=\"page\"`, and where Tab enters."
+          }
+        },
+        {
+          "name": "loading-keys",
+          "description": {
+            "kind": "markdown",
+            "value": "Branches whose children are loading: `aria-busy=\"true\"`."
+          }
+        },
+        {
+          "name": "disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "Every row is disabled, and the tree has no tab stop."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "labelled-by",
+          "description": {
+            "kind": "markdown",
+            "value": "Ids of the elements that name the tree. Without it, give the root an `aria-label`."
+          }
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/tree/"
+        }
+      ]
+    },
+    {
       "name": "uni-radio",
       "description": {
         "kind": "markdown",
@@ -2763,6 +2859,13 @@
             "kind": "markdown",
             "value": "- The root of `<uni-tooltip>`: The text."
           }
+        },
+        {
+          "name": "tree",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-tree>`: The tree: `role=\"tree\"`, `aria-multiselectable` while several rows can be selected or checked."
+          }
         }
       ]
     },
@@ -2996,7 +3099,7 @@
           "name": "Empty",
           "description": {
             "kind": "markdown",
-            "value": "- `empty` of `<uni-listbox>`: Optional.\n- `empty` of `<uni-select>`: Optional, inside the popover and outside the list: your \"No items\" text, hidden while there are options.\n- `empty` of `<uni-autocomplete>`: Optional.\n- `empty` of `<uni-combobox>`: Optional, inside the popover and outside the list.\n- `empty` of `<uni-menu-list>`: Optional.\n- `empty` of `<uni-menu>`: Optional, as on MenuList."
+            "value": "- `empty` of `<uni-listbox>`: Optional.\n- `empty` of `<uni-select>`: Optional, inside the popover and outside the list: your \"No items\" text, hidden while there are options.\n- `empty` of `<uni-autocomplete>`: Optional.\n- `empty` of `<uni-combobox>`: Optional, inside the popover and outside the list.\n- `empty` of `<uni-menu-list>`: Optional.\n- `empty` of `<uni-menu>`: Optional, as on MenuList.\n- `empty` of `<uni-tree>`: Optional."
           }
         },
         {
@@ -3108,28 +3211,35 @@
           "name": "Item",
           "description": {
             "kind": "markdown",
-            "value": "- `item` of `<uni-menu-list>`, an item: give it a `data-key`: One per item that isn't a group.\n- `item` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list."
+            "value": "- `item` of `<uni-menu-list>`, an item: give it a `data-key`: One per item that isn't a group.\n- `item` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list.\n- `item` of `<uni-tree>`, an item: give it a `data-key`: One per row, branches included, each a direct child of the root."
+          }
+        },
+        {
+          "name": "ItemCheckbox",
+          "description": {
+            "kind": "markdown",
+            "value": "- `itemCheckbox` of `<uni-tree>`, an item: give it a `data-key`: Optional, with `isCheckable`."
           }
         },
         {
           "name": "ItemDescription",
           "description": {
             "kind": "markdown",
-            "value": "- `itemDescription` of `<uni-menu-list>`, an item: give it a `data-key`: Optional.\n- `itemDescription` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list."
+            "value": "- `itemDescription` of `<uni-menu-list>`, an item: give it a `data-key`: Optional.\n- `itemDescription` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list.\n- `itemDescription` of `<uni-tree>`, an item: give it a `data-key`: Optional."
           }
         },
         {
           "name": "ItemExtras",
           "description": {
             "kind": "markdown",
-            "value": "- `itemExtras` of `<uni-menu-list>`, an item: give it a `data-key`: Optional.\n- `itemExtras` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list."
+            "value": "- `itemExtras` of `<uni-menu-list>`, an item: give it a `data-key`: Optional.\n- `itemExtras` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list.\n- `itemExtras` of `<uni-tree>`, an item: give it a `data-key`: Optional."
           }
         },
         {
           "name": "ItemLabel",
           "description": {
             "kind": "markdown",
-            "value": "- `itemLabel` of `<uni-menu-list>`, an item: give it a `data-key`: Optional.\n- `itemLabel` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list."
+            "value": "- `itemLabel` of `<uni-menu-list>`, an item: give it a `data-key`: Optional.\n- `itemLabel` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list.\n- `itemLabel` of `<uni-tree>`, an item: give it a `data-key`: Optional."
           }
         },
         {
@@ -3137,6 +3247,13 @@
           "description": {
             "kind": "markdown",
             "value": "- `itemShortcut` of `<uni-menu-list>`, an item: give it a `data-key`: Optional.\n- `itemShortcut` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list."
+          }
+        },
+        {
+          "name": "ItemToggle",
+          "description": {
+            "kind": "markdown",
+            "value": "- `itemToggle` of `<uni-tree>`, an item: give it a `data-key`: Optional."
           }
         },
         {
