@@ -82,7 +82,7 @@ import {
   requestOwner,
 } from '@uniaria/core/dom';
 
-import { checkMarkers, registerMarkers, warnOnce } from './markers';
+import { checkMarkers, isHost, registerMarkers, warnOnce } from './markers';
 import { checkOwned } from './owned';
 
 export interface DefineElementOptions {
@@ -172,9 +172,23 @@ interface AdoptedItem {
   readonly [field: string]: unknown;
 }
 
-/** An element's text as typeahead reads it: whitespace collapsed. */
+/**
+ * An element's text as typeahead reads it: whitespace collapsed, and
+ * without what a UniAria host inside it holds, such as a submenu inside
+ * its trigger item (Menu spec, Submenus).
+ */
 function textOf(element: HTMLElement): string {
-  return (element.textContent ?? '').replace(/\s+/g, ' ').trim();
+  return ownText(element).replace(/\s+/g, ' ').trim();
+}
+
+function ownText(node: Node): string {
+  let text = '';
+  for (const child of node.childNodes) {
+    if (child.nodeType === Node.TEXT_NODE) text += child.nodeValue ?? '';
+    else if (child.nodeType === Node.ELEMENT_NODE && !isHost(child as Element))
+      text += ownText(child);
+  }
+  return text;
 }
 
 /** An item's level from its attribute: a whole number from 1, else 1. */

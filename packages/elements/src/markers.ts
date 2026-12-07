@@ -119,7 +119,7 @@ function closest(value: string, names: Iterable<string>): string | undefined {
 }
 
 /** True for an element whose tag is defined as a UniAria host. */
-function isHost(element: Element): boolean {
+export function isHost(element: Element): boolean {
   if (!element.localName.includes('-')) return false;
   const registry = element.ownerDocument.defaultView?.customElements;
   const host = registry?.get(element.localName) as
