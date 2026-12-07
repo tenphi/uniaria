@@ -912,7 +912,7 @@ describe('broken widgets fail with every problem in one error', () => {
       // too.
       checkPattern(render('<div role="grid"></div>'), 'grid'),
     ).rejects.toThrow(
-      'checkPattern doesn\'t support "grid" yet. It supports listbox, menu, menubar, tabs, radio-group',
+      'checkPattern doesn\'t support "grid" yet. It supports listbox, menu, menubar, tabs, tag-group, radio-group',
     );
   });
 });
