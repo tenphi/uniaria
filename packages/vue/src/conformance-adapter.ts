@@ -16,6 +16,8 @@ import { form } from '@uniaria/core/form';
 import { dialog } from '@uniaria/core/dialog';
 import { field } from '@uniaria/core/field';
 import { listbox } from '@uniaria/core/listbox';
+import { menu } from '@uniaria/core/menu';
+import { menuList } from '@uniaria/core/menu-list';
 import { numberField } from '@uniaria/core/number-field';
 import { popover } from '@uniaria/core/popover';
 import { radio } from '@uniaria/core/radio';
@@ -81,6 +83,8 @@ const definitions: Readonly<Record<string, AnyDefinition>> = {
   slider,
   splitter,
   toolbar,
+  'menu-list': menuList,
+  menu,
 };
 
 /** Form values a consumer writes as starting values in a Vue template. */
@@ -141,6 +145,11 @@ function renderNodes(
       // A consumer's id goes after `v-bind`, where it overrides the part's
       // (root AGENTS.md → DOM, lifecycle and SSR).
       if (node.attrs.id !== undefined) props.id = node.attrs.id;
+      // So does an `aria-haspopup`, which a menu's trigger keeps (Menu
+      // spec, Anatomy) when the consumer writes it there.
+      if (node.attrs['aria-haspopup'] !== undefined) {
+        props['aria-haspopup'] = node.attrs['aria-haspopup'];
+      }
       // So does a consumer's inline style, which wins over the part's
       // property by property.
       if (node.attrs.style !== undefined) {

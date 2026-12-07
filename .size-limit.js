@@ -32,6 +32,8 @@ const COMPONENTS = {
   slider: 'slider',
   splitter: 'splitter',
   toolbar: 'toolbar',
+  'menu-list': 'menuList',
+  menu: 'menu',
 };
 
 /**

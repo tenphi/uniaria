@@ -28,6 +28,8 @@ const ENTRIES = {
   slider: () => import('./slider'),
   splitter: () => import('./splitter'),
   toolbar: () => import('./toolbar'),
+  'menu-list': () => import('./menu-list'),
+  menu: () => import('./menu'),
 };
 
 const pascal = (subpath: string) =>

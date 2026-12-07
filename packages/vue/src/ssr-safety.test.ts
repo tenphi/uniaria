@@ -33,6 +33,8 @@ const entries = {
   '@uniaria/vue/slider': () => import('./slider'),
   '@uniaria/vue/splitter': () => import('./splitter'),
   '@uniaria/vue/toolbar': () => import('./toolbar'),
+  '@uniaria/vue/menu-list': () => import('./menu-list'),
+  '@uniaria/vue/menu': () => import('./menu'),
 };
 
 describe('SSR safety', () => {

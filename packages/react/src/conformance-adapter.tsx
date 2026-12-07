@@ -24,6 +24,8 @@ import { disclosure } from '@uniaria/core/disclosure';
 import { disclosureGroup } from '@uniaria/core/disclosure-group';
 import { field } from '@uniaria/core/field';
 import { listbox } from '@uniaria/core/listbox';
+import { menu } from '@uniaria/core/menu';
+import { menuList } from '@uniaria/core/menu-list';
 import { numberField } from '@uniaria/core/number-field';
 import { select } from '@uniaria/core/select';
 import { slider } from '@uniaria/core/slider';
@@ -76,6 +78,8 @@ const definitions: Readonly<Record<string, AnyDefinition>> = {
   slider,
   splitter,
   toolbar,
+  'menu-list': menuList,
+  menu,
 };
 
 /** Form values a consumer would pass as defaults in React. */
@@ -155,6 +159,11 @@ function renderNodes(
       // A consumer's id goes after the spread, where it overrides the
       // part's (root AGENTS.md → DOM, lifecycle and SSR).
       if (node.attrs.id !== undefined) props.id = node.attrs.id;
+      // So does an `aria-haspopup`, which a menu's trigger keeps (Menu
+      // spec, Anatomy) when the consumer writes it there.
+      if (node.attrs['aria-haspopup'] !== undefined) {
+        props['aria-haspopup'] = node.attrs['aria-haspopup'];
+      }
       // So does a consumer's inline style, merged over the part's, as
       // `style={{ ...part.style, ...own }}` writes it.
       if (node.attrs.style !== undefined) {

@@ -51,3 +51,5 @@ export { splitterStyles } from './components/splitter';
 export { toolbarStyles } from './components/toolbar';
 export { disclosureStyles } from './components/disclosure';
 export { disclosureGroupStyles } from './components/disclosure-group';
+export { menuListStyles } from './components/menu-list';
+export { menuStyles } from './components/menu';

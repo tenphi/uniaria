@@ -991,6 +991,11 @@ export interface ItemPressOptions {
 export interface ItemPress {
   /** The item being pressed while the pointer is over it, or `null`. */
   pressedKey(): string | null;
+  /**
+   * The item a pointer press started on while it lasts, over its item or
+   * not, or `null`. Not state: read it in a handler.
+   */
+  activeKey(): string | null;
   /** Handlers for one item's part. */
   handlers(key: string): DomHandlers;
 }
@@ -1147,6 +1152,7 @@ export function createItemPress(
 
   return {
     pressedKey: () => pressedKey.get(),
+    activeKey: () => active?.key ?? null,
     handlers: (key) => ({
       pointerdown(event) {
         const target = options.element(key);

@@ -24,6 +24,10 @@ interface CollectionAccessors<Item> {
   readonly isItemDisabled?: ((item: Item) => boolean) | undefined;
   readonly getChildren?:
     ((item: Item) => readonly Item[] | undefined) | undefined;
+  readonly getHref?: ((item: Item) => string | undefined) | undefined;
+  readonly getShortcut?: ((item: Item) => string | undefined) | undefined;
+  readonly getSelectionMode?:
+    ((group: Item) => 'none' | 'single' | 'multiple' | undefined) | undefined;
   readonly filter?:
     | ((textValue: string, inputValue: string, item: Item) => boolean)
     | false
@@ -32,7 +36,8 @@ interface CollectionAccessors<Item> {
 
 /**
  * A collection component's props, with the accessors it takes (`getKey`,
- * `getTextValue`, `isItemDisabled`, `getChildren`, `filter`) typed by the
+ * `getTextValue`, `isItemDisabled`, `getChildren`, `filter`, and a menu's
+ * `getHref`, `getShortcut` and `getSelectionMode`) typed by the
  * items it holds, so `getKey: (item) => item.id` knows the item (#103).
  * Types only: the definition takes any items.
  */

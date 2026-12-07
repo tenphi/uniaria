@@ -86,6 +86,8 @@ and field layouts that compose them.
 | `select`           | `select`          | `<uni-select>`           | [Select](../components/select.mdx)                                                   |
 | `combobox`         | `combobox`        | `<uni-combobox>`         | [Combobox](../components/combobox.mdx)                                               |
 | `tabs`             | `tabs`            | `<uni-tabs>`             | [Tabs](../components/tabs.mdx)                                                       |
+| `menu-list`        | `menuList`        | `<uni-menu-list>`        | [MenuList](../components/menu-list.mdx)                                              |
+| `menu`             | `menu`            | `<uni-menu>`             | [Menu](../components/menu.mdx)                                                       |
 
 Switch's definition is `toggleSwitch` because `switch` is a reserved word.
 `@uniaria/core/tooltip` also exports `tooltipLink`, the key other components

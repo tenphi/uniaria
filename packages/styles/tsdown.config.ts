@@ -30,6 +30,8 @@ export default defineConfig({
     toolbar: 'src/components/toolbar.ts',
     disclosure: 'src/components/disclosure.ts',
     'disclosure-group': 'src/components/disclosure-group.ts',
+    'menu-list': 'src/components/menu-list.ts',
+    menu: 'src/components/menu.ts',
     build: 'src/build.ts',
     palette: 'src/palette/index.ts',
     tasty: 'src/plugin.ts',

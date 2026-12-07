@@ -3,7 +3,7 @@ import { userEvent } from 'vitest/browser';
 
 import { createInstance, defineBehavior, prop } from '../runtime';
 import { createBinder } from './binder';
-import { createDescription } from './description';
+import { createDescription, createTextDescriptions } from './description';
 import { modalityTrackerFor } from './modality';
 import { createPress } from './press';
 
@@ -196,5 +196,47 @@ describe('createDescription', () => {
     await expect
       .poll(() => button.hasAttribute('aria-describedby'))
       .toBe(false);
+  });
+});
+
+/** A list whose items name the description of their text. */
+const shortcuts = defineBehavior({
+  name: 'shortcuts',
+  parts: ['root'],
+  props: { texts: prop<readonly string[]>([]) },
+  setup(ctx) {
+    return createTextDescriptions(ctx, {
+      part: 'root',
+      texts: ctx.props.texts,
+    });
+  },
+  expose: () => ({}),
+  connect: () => ({ root: { attrs: {} } }),
+});
+
+describe('createTextDescriptions', () => {
+  it('holds one description per text, shared, and drops the ones no longer listed', async () => {
+    const { instance, setProps } = mount(shortcuts as never, {
+      texts: ['Command C', 'Command V'],
+    });
+    const api = instance.api as unknown as {
+      id(text: string): string | undefined;
+    };
+    await expect.poll(() => api.id('Command V')).toBeDefined();
+    const copy = document.getElementById(api.id('Command C')!)!;
+    expect(copy.textContent).toBe('Command C');
+    expect(copy.hidden).toBe(true);
+    await settled().toBe(2);
+    setProps({ texts: ['Command V'] });
+    await expect.poll(() => api.id('Command C')).toBeUndefined();
+    expect(copy.isConnected).toBe(false);
+    await settled().toBe(1);
+  });
+
+  it('removes them when the part stops', async () => {
+    const { stop } = mount(shortcuts as never, { texts: ['Command C'] });
+    await settled().toBe(1);
+    stop();
+    await settled().toBe(0);
   });
 });
