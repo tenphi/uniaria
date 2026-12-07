@@ -19,6 +19,8 @@ import {
   dialogTriggerLabelStyles,
   dialogTriggerStyles,
 } from './dialog';
+import { disclosureStyles } from './disclosure';
+import { disclosureGroupStyles } from './disclosure-group';
 import { fieldStyles } from './field';
 import { listboxStyles } from './listbox';
 import { numberFieldStyles } from './number-field';
@@ -98,6 +100,8 @@ export const COMPONENTS = {
   tabs: { styles: tabsStyles },
   slider: { styles: sliderStyles },
   splitter: { styles: splitterStyles },
+  disclosure: { styles: disclosureStyles },
+  'disclosure-group': { styles: disclosureGroupStyles },
 } as const satisfies Record<string, ComponentStyles>;
 
 export type ComponentName = keyof typeof COMPONENTS;

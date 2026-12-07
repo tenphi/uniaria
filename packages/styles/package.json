@@ -112,6 +112,16 @@
       "types": "./dist/splitter.d.ts",
       "default": "./dist/splitter.js"
     },
+    "./disclosure": {
+      "uniaria-source": "./src/components/disclosure.ts",
+      "types": "./dist/disclosure.d.ts",
+      "default": "./dist/disclosure.js"
+    },
+    "./disclosure-group": {
+      "uniaria-source": "./src/components/disclosure-group.ts",
+      "types": "./dist/disclosure-group.d.ts",
+      "default": "./dist/disclosure-group.js"
+    },
     "./build": {
       "uniaria-source": "./src/build.ts",
       "types": "./dist/build.d.ts",
