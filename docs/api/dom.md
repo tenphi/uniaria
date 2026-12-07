@@ -874,7 +874,8 @@ The tree is a flat list of rows in reading order, each with its level from
 1, like a [tree collection](./collections.md#trees)'s `nodes`: `{ key,
 level }`. An item and the rows under it are one block, and move together.
 Render the rows flat, each indented by its level, and leave out the rows
-inside a collapsed item: only rows with an element on screen take part.
+inside a collapsed item, or render them `hidden`: only rows with an element
+that isn't `hidden` take part.
 
 | Option                              | Description                                                                                                                                                                                                                            |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
