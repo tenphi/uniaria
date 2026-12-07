@@ -1,5 +1,13 @@
 # @uniaria/elements
 
+## 0.15.8
+
+### Patch Changes
+
+- [#286](https://github.com/tenphi/uniaria/pull/286) [`e80ed2c`](https://github.com/tenphi/uniaria/commit/e80ed2c9b33bcb92f467127ee52db13f4a81bd72) Thanks [@tenphi](https://github.com/tenphi)! - In development, an element warns when its markup sets an attribute UniAria writes on a part to another value, as the React and Vue adapters do. A part's markup with `aria-pressed="true"`, `data-state="open"` or `type="submit"` used to be written over or removed without a word; the warning names the component, the part, the attribute and both values, and asks to set the matching attribute or property on the element instead, or to drop it from the markup. Each element is compared once, the first time it becomes a part, before UniAria writes there. A part's own `id`, the part markers, `data-key` and `class` are left out; an option's `id`, which UniAria makes from its key, is compared.
+- Updated dependencies [[`3560bbc`](https://github.com/tenphi/uniaria/commit/3560bbc5a93b550630f128639687fa14085a5ed0), [`ad74a4e`](https://github.com/tenphi/uniaria/commit/ad74a4ef74d58d5db839ef6fa5a02629822db7e5)]:
+  - @uniaria/core@0.15.8
+
 ## 0.15.7
 
 ### Patch Changes
