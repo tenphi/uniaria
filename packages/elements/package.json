@@ -42,6 +42,10 @@
     "./dist/form.js",
     "./src/tabs.ts",
     "./dist/tabs.js",
+    "./src/disclosure.ts",
+    "./dist/disclosure.js",
+    "./src/disclosure-group.ts",
+    "./dist/disclosure-group.js",
     "./src/slider.ts",
     "./dist/slider.js",
     "./src/splitter.ts",
@@ -140,6 +144,16 @@
       "uniaria-source": "./src/tabs.ts",
       "types": "./dist/tabs.d.ts",
       "default": "./dist/tabs.js"
+    },
+    "./disclosure": {
+      "uniaria-source": "./src/disclosure.ts",
+      "types": "./dist/disclosure.d.ts",
+      "default": "./dist/disclosure.js"
+    },
+    "./disclosure-group": {
+      "uniaria-source": "./src/disclosure-group.ts",
+      "types": "./dist/disclosure-group.d.ts",
+      "default": "./dist/disclosure-group.js"
     },
     "./slider": {
       "uniaria-source": "./src/slider.ts",

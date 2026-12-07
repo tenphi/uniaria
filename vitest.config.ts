@@ -59,6 +59,8 @@ export default defineConfig({
           include: [
             'packages/*/src/**/*.test.{ts,tsx}',
             'conformance/src/**/*.test.{ts,tsx}',
+            // The documentation site's own code, such as its setup prompts.
+            'apps/docs/lib/**/*.test.ts',
           ],
           exclude: [
             ...defaultExclude,

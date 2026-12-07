@@ -316,9 +316,11 @@ author's approval. See [Testing](../contributing/testing.md) in Contributing.
 
 `pointer`, `keyboard` and `touch` work in any browser test, not only in
 scenarios, as long as `uniCommands` are registered. Call `releaseInput()`
-after each test so a held button or key doesn't leak into the next.
-`isTouchSupported()` resolves to whether the browser takes touch input
-(Chromium only).
+after each test so a held button or key doesn't leak into the next. After a
+touch, it also waits until the page stops taking mouse events for the ones
+iOS emulates after a touch (half a second), so the next test's mouse
+hovers. `isTouchSupported()` resolves to whether the browser takes touch
+input (Chromium only).
 
 ```ts
 import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';

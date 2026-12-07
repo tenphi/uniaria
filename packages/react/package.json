@@ -115,6 +115,16 @@
       "types": "./dist/tabs.d.ts",
       "default": "./dist/tabs.js"
     },
+    "./disclosure": {
+      "uniaria-source": "./src/disclosure.ts",
+      "types": "./dist/disclosure.d.ts",
+      "default": "./dist/disclosure.js"
+    },
+    "./disclosure-group": {
+      "uniaria-source": "./src/disclosure-group.ts",
+      "types": "./dist/disclosure-group.d.ts",
+      "default": "./dist/disclosure-group.js"
+    },
     "./async-options": {
       "uniaria-source": "./src/async-options.ts",
       "types": "./dist/async-options.d.ts",

@@ -49,6 +49,8 @@ export default defineConfig({
     'combobox/index': 'src/components/combobox/index.ts',
     'form/index': 'src/components/form/index.ts',
     'tabs/index': 'src/components/tabs/index.ts',
+    'disclosure/index': 'src/components/disclosure/index.ts',
+    'disclosure-group/index': 'src/components/disclosure-group/index.ts',
     'slider/index': 'src/components/slider/index.ts',
     'splitter/index': 'src/components/splitter/index.ts',
     'toolbar/index': 'src/components/toolbar/index.ts',

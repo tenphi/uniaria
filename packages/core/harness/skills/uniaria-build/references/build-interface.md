@@ -2,36 +2,38 @@
 
 ## 1. Find the components
 
-| You need                                      | Component     | Entry name       | Element                            |
-| --------------------------------------------- | ------------- | ---------------- | ---------------------------------- |
-| An action or a link                           | Button        | `button`         | `<uni-button>`                     |
-| A button that stays on or off                 | ToggleButton  | `toggle-button`  | `<uni-toggle-button>`              |
-| A text input or text area                     | TextField     | `text-field`     | `<uni-text-field>`                 |
-| A number with steppers                        | NumberField   | `number-field`   | `<uni-number-field>`               |
-| One checkbox                                  | Checkbox      | `checkbox`       | `<uni-checkbox>`                   |
-| Several checkboxes, one list value            | CheckboxGroup | `checkbox-group` | `<uni-checkbox-group>`             |
-| An on/off setting                             | Switch        | `switch`         | `<uni-switch>`                     |
-| One choice of a few, all visible              | RadioGroup    | `radio-group`    | `<uni-radio-group>`, `<uni-radio>` |
-| A number, or a range, dragged on a track      | Slider        | `slider`         | `<uni-slider>`                     |
-| A list to pick from, always shown             | Listbox       | `listbox`        | `<uni-listbox>`                    |
-| One choice from a list behind a button        | Select        | `select`         | `<uni-select>`                     |
-| A choice from a list you type to filter       | Combobox      | `combobox`       | `<uni-combobox>`                   |
-| A text box that filters a list shown under it | Autocomplete  | `autocomplete`   | `<uni-autocomplete>`               |
-| A button that opens actions or options        | Menu          | `menu`           | `<uni-menu>`                       |
-| A menu's list on its own, without a popup     | MenuList      | `menu-list`      | `<uni-menu-list>`                  |
-| Tags or chips to select or remove             | TagGroup      | `tag-group`      | `<uni-tag-group>`                  |
-| A modal window or a confirmation              | Dialog        | `dialog`         | `<uni-dialog>`                     |
-| A panel anchored to a trigger                 | Popover       | `popover`        | `<uni-popover>`                    |
-| A short hint on hover and focus               | Tooltip       | `tooltip`        | `<uni-tooltip>`                    |
-| One panel at a time, chosen from tabs         | Tabs          | `tabs`           | `<uni-tabs>`                       |
-| Panels resized with handles between them      | Splitter      | `splitter`       | `<uni-splitter>`                   |
-| Controls in one tab stop, arrows between them | Toolbar       | `toolbar`        | `<uni-toolbar>`                    |
-| A label, description and error for a control  | Field         | `field`          | `<uni-field>`                      |
-| Values, checks, submit and reset              | Form          | `form`           | `<uni-form>`                       |
+| You need                                      | Component       | Entry name         | Element                                      |
+| --------------------------------------------- | --------------- | ------------------ | -------------------------------------------- |
+| An action or a link                           | Button          | `button`           | `<uni-button>`                               |
+| A button that stays on or off                 | ToggleButton    | `toggle-button`    | `<uni-toggle-button>`                        |
+| A text input or text area                     | TextField       | `text-field`       | `<uni-text-field>`                           |
+| A number with steppers                        | NumberField     | `number-field`     | `<uni-number-field>`                         |
+| One checkbox                                  | Checkbox        | `checkbox`         | `<uni-checkbox>`                             |
+| Several checkboxes, one list value            | CheckboxGroup   | `checkbox-group`   | `<uni-checkbox-group>`                       |
+| An on/off setting                             | Switch          | `switch`           | `<uni-switch>`                               |
+| One choice of a few, all visible              | RadioGroup      | `radio-group`      | `<uni-radio-group>`, `<uni-radio>`           |
+| A number, or a range, dragged on a track      | Slider          | `slider`           | `<uni-slider>`                               |
+| A list to pick from, always shown             | Listbox         | `listbox`          | `<uni-listbox>`                              |
+| One choice from a list behind a button        | Select          | `select`           | `<uni-select>`                               |
+| A choice from a list you type to filter       | Combobox        | `combobox`         | `<uni-combobox>`                             |
+| A text box that filters a list shown under it | Autocomplete    | `autocomplete`     | `<uni-autocomplete>`                         |
+| A button that opens actions or options        | Menu            | `menu`             | `<uni-menu>`                                 |
+| A menu's list on its own, without a popup     | MenuList        | `menu-list`        | `<uni-menu-list>`                            |
+| Tags or chips to select or remove             | TagGroup        | `tag-group`        | `<uni-tag-group>`                            |
+| A modal window or a confirmation              | Dialog          | `dialog`           | `<uni-dialog>`                               |
+| A panel anchored to a trigger                 | Popover         | `popover`          | `<uni-popover>`                              |
+| A short hint on hover and focus               | Tooltip         | `tooltip`          | `<uni-tooltip>`                              |
+| One panel at a time, chosen from tabs         | Tabs            | `tabs`             | `<uni-tabs>`                                 |
+| Panels resized with handles between them      | Splitter        | `splitter`         | `<uni-splitter>`                             |
+| Controls in one tab stop, arrows between them | Toolbar         | `toolbar`          | `<uni-toolbar>`                              |
+| A section shown and hidden by a button        | Disclosure      | `disclosure`       | `<uni-disclosure>`                           |
+| An accordion of such sections                 | DisclosureGroup | `disclosure-group` | `<uni-disclosure-group>`, `<uni-disclosure>` |
+| A label, description and error for a control  | Field           | `field`            | `<uni-field>`                                |
+| Values, checks, submit and reset              | Form            | `form`             | `<uni-form>`                                 |
 
-The hook is `use` and the name in PascalCase: `useSelect` from `@uniaria/react/select` or `@uniaria/vue/select`, with `useSelectState` beside it. Read the component's page for its parts, props and state attributes before you render it: `components/<entry name>.md` in the docs index.
+The hook is `use` and the name in PascalCase: `useSelect` from `@uniaria/react/select` or `@uniaria/vue/select`, with `useSelectState` beside it. Read the component's page for its parts, props and state attributes before you render it: `components/<entry name>.md` in the docs index (DisclosureGroup's is `components/disclosure.md`).
 
-Nothing here? An accordion, disclosure, tree or context menu isn't shipped yet: follow create-component.md for that part.
+Nothing here? A tree or context menu isn't shipped yet: follow create-component.md for that part.
 
 ## 2. Render the parts
 

@@ -117,6 +117,16 @@
       "types": "./dist/toolbar.d.ts",
       "default": "./dist/toolbar.js"
     },
+    "./disclosure": {
+      "uniaria-source": "./src/components/disclosure.ts",
+      "types": "./dist/disclosure.d.ts",
+      "default": "./dist/disclosure.js"
+    },
+    "./disclosure-group": {
+      "uniaria-source": "./src/components/disclosure-group.ts",
+      "types": "./dist/disclosure-group.d.ts",
+      "default": "./dist/disclosure-group.js"
+    },
     "./menu-list": {
       "uniaria-source": "./src/components/menu-list.ts",
       "types": "./dist/menu-list.d.ts",
@@ -152,9 +162,18 @@
       "types": "./dist/tasty.config.d.ts",
       "default": "./dist/tasty.config.js"
     },
-    "./css": "./dist/css/index.css",
-    "./css/layered": "./dist/css/layered.css",
-    "./css/*.css": "./dist/css/*.css",
+    "./css": {
+      "types": "./css.d.ts",
+      "default": "./dist/css/index.css"
+    },
+    "./css/layered": {
+      "types": "./css.d.ts",
+      "default": "./dist/css/layered.css"
+    },
+    "./css/*.css": {
+      "types": "./css.d.ts",
+      "default": "./dist/css/*.css"
+    },
     "./package.json": "./package.json"
   },
   "imports": {
@@ -165,6 +184,7 @@
   },
   "files": [
     "dist",
+    "css.d.ts",
     "tasty.config.js"
   ],
   "scripts": {

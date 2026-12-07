@@ -2,10 +2,13 @@
  * Browser side of the conformance input helpers: real mouse, keyboard and
  * touch input through the Playwright commands in `../commands.ts`. Held
  * buttons, keys and fingers are tracked so the runner can release them after
- * each scenario, even one that failed mid-press. The first key after focus
- * moves to another frame waits until WebKit sends keys there.
+ * each scenario, even one that failed mid-press, and a lifted finger so the
+ * next scenario's mouse isn't taken for the one iOS emulates after a touch.
+ * The first key after focus moves to another frame waits until WebKit sends
+ * keys there.
  */
 
+import { modalityTracker } from '@uniaria/core/dom';
 import { commands, userEvent } from 'vitest/browser';
 
 import type {
@@ -38,6 +41,7 @@ declare module 'vitest/browser' {
 const heldButtons = new Set<MouseButton>();
 const heldKeys = new Set<string>();
 let isFingerDown = false;
+let hasLiftedFinger = false;
 let touchSupport: Promise<boolean> | undefined;
 
 /** Whether this browser takes `touch` input (Chromium only). */
@@ -210,6 +214,7 @@ const touchDown: TouchInput['down'] = async (target) => {
 const touchUp: TouchInput['up'] = async () => {
   await commands.uniTouch('touchEnd');
   isFingerDown = false;
+  hasLiftedFinger = true;
 };
 
 export const touch: TouchInput = {
@@ -226,7 +231,8 @@ export const touch: TouchInput = {
 
 /**
  * Releases every button and key a scenario left held, and cancels a touch
- * left down, so it presses nothing in the next scenario.
+ * left down, so it presses nothing in the next scenario. After a finger
+ * lifted, it also waits until the page takes the mouse for a mouse again.
  */
 export async function releaseInput(): Promise<void> {
   for (const button of [...heldButtons]) await up({ button });
@@ -234,5 +240,24 @@ export async function releaseInput(): Promise<void> {
   if (isFingerDown) {
     await commands.uniTouch('touchCancel');
     isFingerDown = false;
+  }
+  if (hasLiftedFinger) {
+    hasLiftedFinger = false;
+    await waitOutEmulatedMouse();
+  }
+}
+
+/**
+ * For a moment after a touch ends, UniAria takes mouse events for the ones
+ * iOS emulates after a touch and ignores their hover (`isEmulatingMouse()`
+ * of the modality tracker). A person takes longer than that to reach for a
+ * mouse, but the next scenario doesn't: in a fast run its mouse came within
+ * the moment, after a touch at the end of the scenario before, and hovered
+ * nothing. The tracker is the page's own, shared by every copy of UniAria.
+ */
+async function waitOutEmulatedMouse(): Promise<void> {
+  const tracker = modalityTracker(window);
+  while (tracker.isEmulatingMouse()) {
+    await new Promise((resolve) => setTimeout(resolve, 20));
   }
 }

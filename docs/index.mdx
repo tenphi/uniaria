@@ -9,22 +9,121 @@ hero:
   tagline: The headless behavior layer under your design system. Keyboard, focus, ARIA and state for React, Vue and plain HTML, from one definition. Interaction goes straight to the DOM, and an AI agent operates your interface in one call.
   image:
     html: |
-      <figure data-element="HeroDom">
-        <div data-element="Bar"><span>A select, open</span><span data-element="Renders">0 re-renders</span></div>
-        <code data-element="Code">
-          <span data-element="Line">  &lt;<span data-element="Tag">button</span> <span data-element="Attr">data-element</span>=<span data-element="Value">"Trigger"</span></span>
-          <span data-element="Add">+   role="combobox"</span>
-          <span data-element="Add">+   aria-haspopup="listbox"</span>
-          <span data-element="Add">+   aria-expanded="true"</span>
-          <span data-element="Add">+   aria-controls="region-list"</span>
-          <span data-element="Add">+   data-open</span>
-          <span data-element="Add">+   data-focus-visible</span>
-          <span data-element="Line">  &gt;</span>
-          <span data-element="Line">    Tokyo</span>
-          <span data-element="Line">  &lt;/<span data-element="Tag">button</span>&gt;</span>
-        </code>
-        <figcaption data-element="Caption">You write the markup. UniAria writes the + lines and keeps them current, without rendering your component.</figcaption>
-      </figure>
+      <home-blueprint data-element="HomeBlueprint">
+        <svg data-element="Drawing" viewBox="0 0 368 372" role="img" aria-label="A filter picker drawn as a blueprint. A Status button with 2 statuses chosen, and a clear button beside it. The popover it opened sits 8 pixels below, as wide as the button and its clear button together. In the popover, a search field with re typed, focus in it, and the 3 statuses that match, with re marked in each: In review and Ready for release, both checked, and Released. Ready for release is highlighted while focus stays in the field, and its name is cut off, so a tooltip beside it shows the whole name. 5 statuses are hidden by the filter. Below, the keys pressed, Escape, R, E and the down arrow twice, and the attributes UniAria wrote: aria-expanded, aria-activedescendant, data-focused, data-selected and data-open, with 0 re-renders.">
+        <defs><pattern id="home-blueprint-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path data-element="HatchLine" d="M0,0 V5"/></pattern></defs>
+        <path data-element="Guide" d="M52,2 V248 M224,2 V248"/>
+        <g data-element="Part" data-part="popover">
+        <path data-element="Dim" d="M52,12 H224 M52,8 V16 M224,8 V16"/>
+        <rect data-element="Mask" x="98" y="6" width="80" height="12"/>
+        <text data-element="Note" x="138" y="15" text-anchor="middle">anchor width</text>
+        <rect data-element="Shape" x="52" y="24" width="172" height="36"/>
+        <path data-element="Stroke" d="M188,24 V60"/>
+        <text data-element="Text" x="64" y="46.5">Status</text>
+        <rect data-element="Fill" x="114" y="34" width="16" height="16" rx="8"/>
+        <text data-element="OnFill" x="122" y="46" text-anchor="middle">2</text>
+        <path data-element="Stroke" d="M166,40 l4,4 l4,-4"/>
+        <path data-element="Stroke" d="M202,38 l8,8 m0,-8 l-8,8"/>
+        <path data-element="Guide" d="M28,60 H52 M28,68 H52"/>
+        <path data-element="Dim" d="M40,60 V68 M36,60 H44 M36,68 H44"/>
+        <text data-element="Note" x="25" y="67" text-anchor="end">8</text>
+        <rect data-element="Shape" x="52" y="68" width="172" height="144"/>
+        <circle data-element="Dot" cx="224" cy="42" r="2"/><path data-element="Stroke" d="M224,42 H250"/><rect data-element="Fill" x="250" y="33" width="18" height="18"/><text data-element="TagNum" x="259" y="45.5" text-anchor="middle">1</text><text data-element="Note" x="274" y="45.5">popover</text>
+        </g>
+        <g data-element="Part" data-part="autocomplete">
+        <rect data-element="Ring" x="57" y="74" width="162" height="28" rx="3"/>
+        <circle data-element="Stroke" cx="67" cy="87" r="4"/><path data-element="Stroke" d="M70,90 l3.5,3.5"/>
+        <text data-element="Text" x="80" y="92.5"><tspan data-element="TypedR">r</tspan><tspan data-element="TypedE">e</tspan><tspan data-element="Caret">|</tspan></text>
+        <text data-element="Placeholder" x="83" y="92.5">Filter</text>
+        <path data-element="Stroke" d="M52,108 H224"/>
+        <path data-element="Bracket" data-row="review" d="M57,88 H44 V128 H49 m-3,-3 l3,3 l-3,3"/>
+        <path data-element="Bracket" data-row="ready" d="M57,88 H44 V160 H49 m-3,-3 l3,3 l-3,3"/>
+        <g data-element="Hidden"><rect data-element="Ghost" x="52" y="218" width="172" height="26"/>
+        <text data-element="Note" x="138" y="234.5" text-anchor="middle">5 hidden</text></g>
+        <circle data-element="Dot" cx="215" cy="88" r="2"/><path data-element="Stroke" d="M215,88 H250"/><rect data-element="Fill" x="250" y="79" width="18" height="18"/><text data-element="TagNum" x="259" y="91.5" text-anchor="middle">2</text><text data-element="Note" x="274" y="91.5">autocomplete</text>
+        </g>
+        <g data-element="Part" data-part="listbox">
+        <rect data-element="Tint" x="56" y="110" width="164" height="100"/>
+        <rect data-element="Highlight" data-row="review" fill="url(#home-blueprint-hatch)" x="56" y="113" width="164" height="30"/>
+        <rect data-element="Highlight" data-row="ready" fill="url(#home-blueprint-hatch)" x="56" y="145" width="164" height="30"/>
+        <g data-element="Filtered">
+        <rect data-element="Shape" x="64" y="122" width="12" height="12" rx="2"/>
+        <path data-element="Stroke" d="M66.5,128.5 l2.5,2.5 l4.5,-5.5"/>
+        <text data-element="Text" x="86" y="132.5">In <tspan data-element="MarkR">r</tspan><tspan data-element="MarkE">e</tspan>view</text>
+        <text data-element="Count" x="212" y="132" text-anchor="end">12</text>
+        </g>
+        <g data-element="Unfiltered">
+        <rect data-element="Shape" x="64" y="122" width="12" height="12" rx="2"/>
+        <text data-element="Text" x="86" y="132.5">Backlog</text>
+        <text data-element="Count" x="212" y="132" text-anchor="end">23</text>
+        </g>
+        <g data-element="Filtered">
+        <rect data-element="Shape" x="64" y="154" width="12" height="12" rx="2"/>
+        <path data-element="Stroke" d="M66.5,160.5 l2.5,2.5 l4.5,-5.5"/>
+        <text data-element="Text" x="86" y="164.5"><tspan data-element="MarkR">R</tspan><tspan data-element="MarkE">e</tspan>ady fo<tspan data-element="MarkOnlyR">r</tspan> <tspan data-element="MarkR">r</tspan><tspan data-element="MarkE">e</tspan>lea…</text>
+        <text data-element="Count" x="212" y="164" text-anchor="end">4</text>
+        </g>
+        <g data-element="Unfiltered">
+        <rect data-element="Shape" x="64" y="154" width="12" height="12" rx="2"/>
+        <text data-element="Text" x="86" y="164.5">Todo</text>
+        <text data-element="Count" x="212" y="164" text-anchor="end">8</text>
+        </g>
+        <g data-element="Filtered">
+        <rect data-element="Shape" x="64" y="186" width="12" height="12" rx="2"/>
+        <text data-element="Text" x="86" y="196.5"><tspan data-element="MarkR">R</tspan><tspan data-element="MarkE">e</tspan>leased</text>
+        <text data-element="Count" x="212" y="196" text-anchor="end">31</text>
+        </g>
+        <g data-element="Unfiltered">
+        <rect data-element="Shape" x="64" y="186" width="12" height="12" rx="2"/>
+        <text data-element="Text" x="86" y="196.5">Doing</text>
+        <text data-element="Count" x="212" y="196" text-anchor="end">5</text>
+        </g>
+        <path data-element="Thumb" d="M221,114 V146"/>
+        <path data-element="Guide" d="M28,176 H52 M28,208 H52"/>
+        <path data-element="Dim" d="M40,176 V208 M36,176 H44 M36,208 H44"/>
+        <text data-element="Note" x="34" y="195.5" text-anchor="end">32</text>
+        <circle data-element="Dot" cx="224" cy="128" r="2"/><path data-element="Stroke" d="M224,128 H250"/><rect data-element="Fill" x="250" y="119" width="18" height="18"/><text data-element="TagNum" x="259" y="131.5" text-anchor="middle">3</text><text data-element="Note" x="274" y="131.5">listbox</text>
+        </g>
+        <g data-element="Part" data-part="tooltip"><g data-element="Tip">
+        <path data-element="Fill" d="M232,147 h123 v26 h-123 v-8 l-5,-5 l5,-5 z"/>
+        <text data-element="OnFill" x="240" y="164.5">Ready for release</text>
+        <path data-element="Stroke" d="M259,173 V191"/>
+        <rect data-element="Fill" x="250" y="191" width="18" height="18"/><text data-element="TagNum" x="259" y="203.5" text-anchor="middle">4</text>
+        <text data-element="Note" x="274" y="203.5">tooltip</text>
+        </g></g>
+        <g data-element="Part" data-part="autocomplete">
+        <g data-element="Key" data-key-id="esc"><rect data-element="Keycap" x="52" y="254" width="30" height="20" rx="2"/>
+        <text data-element="KeyLabel" x="67" y="267.5" text-anchor="middle">Esc</text></g>
+        <g data-element="Key" data-key-id="r"><rect data-element="Keycap" x="88" y="254" width="20" height="20" rx="2"/>
+        <text data-element="KeyLabel" x="98" y="267.5" text-anchor="middle">R</text></g>
+        <g data-element="Key" data-key-id="e"><rect data-element="Keycap" x="114" y="254" width="20" height="20" rx="2"/>
+        <text data-element="KeyLabel" x="124" y="267.5" text-anchor="middle">E</text></g>
+        <g data-element="Key" data-key-id="down1"><rect data-element="Keycap" x="140" y="254" width="20" height="20" rx="2"/>
+        <text data-element="KeyLabel" x="150" y="267.5" text-anchor="middle">↓</text></g>
+        <g data-element="Key" data-key-id="down2"><rect data-element="Keycap" x="166" y="254" width="20" height="20" rx="2"/>
+        <text data-element="KeyLabel" x="176" y="267.5" text-anchor="middle">↓</text></g>
+        <text data-element="Note" x="196" y="267.5">keys, in the field</text>
+        </g>
+        <g data-element="TitleBlock">
+        <rect data-element="Shape" x="52" y="286" width="303" height="82"/>
+        <path data-element="Stroke" d="M52,304 H274 M274,286 V368"/>
+        <text data-element="Note" x="60" y="298.5">filter picker · 1:1</text>
+        <g data-element="Part" data-part="popover"><text data-element="Code" x="60" y="318">aria-expanded="true"</text></g>
+        <g data-element="Part" data-part="autocomplete"><text data-element="Code" x="60" y="331">aria-activedescendant<tspan data-element="AdReview">="…-review"</tspan><tspan data-element="AdReady">="…-ready"</tspan></text></g>
+        <g data-element="Part" data-part="listbox"><text data-element="Code" x="60" y="344"><tspan data-element="Focused">data-focused </tspan>data-selected</text></g>
+        <g data-element="Part" data-part="tooltip"><text data-element="Code" x="60" y="357"><tspan data-element="Open">data-open data-placement="right"</tspan></text></g>
+        <text data-element="Note" x="314.5" y="308" text-anchor="middle">re-renders</text>
+        <text data-element="Zero" x="314.5" y="344" text-anchor="middle">0</text>
+        </g>
+        </svg>
+        <ul data-element="Cards" aria-label="The behaviors in the drawing">
+          <li><uni-button><a data-uni="button" data-card="popover" href="/components/popover/"><span data-element="Num" aria-hidden="true">1</span><span data-element="Label">Popover</span><span data-element="Description">Open. Anchor. Dismiss.</span></a></uni-button></li>
+          <li><uni-button><a data-uni="button" data-card="autocomplete" href="/components/autocomplete/"><span data-element="Num" aria-hidden="true">2</span><span data-element="Label">Autocomplete</span><span data-element="Description">Type. Filter. Keep focus.</span></a></uni-button></li>
+          <li><uni-button><a data-uni="button" data-card="listbox" href="/components/listbox/"><span data-element="Num" aria-hidden="true">3</span><span data-element="Label">Listbox</span><span data-element="Description">Select many. Navigate. Virtualize.</span></a></uni-button></li>
+          <li><uni-button><a data-uni="button" data-card="tooltip" href="/components/tooltip/"><span data-element="Num" aria-hidden="true">4</span><span data-element="Label">Tooltip</span><span data-element="Description">Hover. Focus. Show what is cut off.</span></a></uni-button></li>
+        </ul>
+      </home-blueprint>
+      <script src="/demo/hero.js" defer></script>
   actions:
     - text: Get started
       link: /guide/getting-started/
@@ -54,11 +153,14 @@ import {
   HomeStat,
   HomeStats,
 } from '../apps/docs/components/home';
+import SetupPrompt from '../apps/docs/components/SetupPrompt.astro';
 import css from './demos/home.css?raw';
 import html from './demos/home.html?raw';
 import javascript from './demos/home.js?raw';
 
 <HomeHeroStyles />
+
+<SetupPrompt>Starting with a coding agent?</SetupPrompt>
 
 <HomeStats>
   <HomeStat>
@@ -86,7 +188,7 @@ import javascript from './demos/home.js?raw';
 
   </HomeStat>
   <HomeStat>
-    <strong data-element="Value">24</strong>
+    <strong data-element="Value">28</strong>
     <span data-element="Label">behaviors</span>
 
     from Button to Combobox, for React, Vue and plain HTML, plus the building
@@ -458,7 +560,8 @@ markup you write.
 
 <CardGrid>
   <Card title="Buttons" href="/components/button/">
-    Button, which is a link too with an `href`, and ToggleButton.
+    Button, which is a link too with an `href`, ToggleButton, and Toolbar, which
+    puts controls in one tab stop.
   </Card>
   <Card title="Forms" href="/components/form/">
     Form, Field, TextField, TextInput, NumberField, NumberInput, Checkbox,
@@ -468,8 +571,12 @@ markup you write.
     Dialog, Popover and Tooltip, in the browser's top layer.
   </Card>
   <Card title="Collections" href="/components/listbox/">
-    Listbox, Select, Autocomplete, Combobox and Tabs, with typeahead and
-    optional virtualization.
+    Listbox, Select, Autocomplete, Combobox, Menu, MenuList and Tabs, with
+    typeahead and optional virtualization.
+  </Card>
+  <Card title="Layout" href="/components/disclosure/">
+    Disclosure and DisclosureGroup, whose panels find in page opens, and
+    Splitter, with panels resized by their handles.
   </Card>
   <Card title="Building blocks" href="/api/dom/">
     For behaviors UniAria doesn't ship: press, long press and hold to repeat,

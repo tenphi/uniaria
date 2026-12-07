@@ -14,6 +14,8 @@ import '@uniaria/elements/checkbox';
 import '@uniaria/elements/checkbox-group';
 import '@uniaria/elements/combobox';
 import '@uniaria/elements/dialog';
+import '@uniaria/elements/disclosure';
+import '@uniaria/elements/disclosure-group';
 import '@uniaria/elements/field';
 import '@uniaria/elements/listbox';
 import '@uniaria/elements/menu';
@@ -635,6 +637,51 @@ const tabs = (props: { isVertical?: boolean; isDisabled?: boolean }) => `
     </div>
   </uni-tabs>`;
 
+// A group of three, the first expanded, and one on its own, with a frame
+// and an action beside its trigger.
+const disclosure = (
+  title: string,
+  props: { value?: string; isDisabled?: boolean; isExpanded?: boolean },
+) => `
+      <uni-disclosure${props.value ? ` value="${props.value}"` : ''}${flags({
+        disabled: props.isDisabled,
+        'default-expanded': props.isExpanded,
+      })}>
+        <div data-uni="disclosure" style="inline-size: 300px">
+          <h3 style="margin: 0; font: inherit">
+            <button data-element="Trigger">${title}</button>
+          </h3>
+          <div data-element="Panel"><p style="margin: 0 0 8px">Ships in two days.</p></div>
+        </div>
+      </uni-disclosure>`;
+
+const disclosureGroup = (props: { isDisabled?: boolean }) => `
+  <uni-disclosure-group default-value='["shipping"]'${flags({
+    disabled: props.isDisabled,
+  })}>
+    <div data-uni="disclosure-group">${[
+      disclosure('Shipping', { value: 'shipping' }),
+      disclosure('Returns', { value: 'returns' }),
+      disclosure('Billing', { value: 'billing' }),
+    ].join('')}
+    </div>
+  </uni-disclosure-group>`;
+
+const framedDisclosure = `
+  <uni-disclosure default-expanded>
+    <div data-uni="disclosure" style="inline-size: 300px">
+      <div data-element="TriggerFrame">
+        <h3 style="margin: 0; font: inherit">
+          <button data-element="Trigger">Settings</button>
+        </h3>
+        <div data-element="TriggerExtras">
+          <uni-button><button data-uni="button" data-variant="quiet">Reset</button></uni-button>
+        </div>
+      </div>
+      <div data-element="Panel"><p style="margin: 0 0 8px">Saved on this device.</p></div>
+    </div>
+  </uni-disclosure>`;
+
 const GALLERIES: readonly Gallery[] = [
   {
     name: 'button',
@@ -911,6 +958,17 @@ const GALLERIES: readonly Gallery[] = [
   {
     name: 'toolbar',
     html: [toolbar({}), toolbar({ isVertical: true })].join(''),
+    isFocused: true,
+  },
+  {
+    name: 'disclosure',
+    html: [
+      disclosureGroup({}),
+      framedDisclosure,
+      disclosureGroup({ isDisabled: true }),
+      disclosure('Billing', { isDisabled: true }),
+    ].join(''),
+    columns: 2,
     isFocused: true,
   },
   {

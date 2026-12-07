@@ -28,6 +28,8 @@ export default defineConfig({
     slider: 'src/components/slider.ts',
     splitter: 'src/components/splitter.ts',
     toolbar: 'src/components/toolbar.ts',
+    disclosure: 'src/components/disclosure.ts',
+    'disclosure-group': 'src/components/disclosure-group.ts',
     'menu-list': 'src/components/menu-list.ts',
     menu: 'src/components/menu.ts',
     'tag-group': 'src/components/tag-group.ts',

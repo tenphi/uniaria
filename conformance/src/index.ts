@@ -46,6 +46,7 @@ import { toggleButtonItemsConformance } from './toggle-button/items.conformance'
 import { tooltipConformance } from './tooltip/tooltip.conformance';
 import { tooltipItemsConformance } from './tooltip/items.conformance';
 import { toolbarConformance } from './toolbar/toolbar.conformance';
+import { treeConformance } from './tree/tree.conformance';
 
 export {
   agentConformance,
@@ -85,6 +86,7 @@ export {
   toolbarConformance,
   tooltipConformance,
   tooltipItemsConformance,
+  treeConformance,
 };
 export type {
   AutocompleteItem,
@@ -184,6 +186,13 @@ export type {
   ToolbarState,
 } from './toolbar/types';
 export type { TooltipProps, TooltipState } from './tooltip/types';
+export type {
+  TreeCheckStrategy,
+  TreeItem,
+  TreeProps,
+  TreeSelectionMode,
+  TreeState,
+} from './tree/types';
 
 /** Every suite, in roadmap order. */
 export const suites = [
@@ -234,6 +243,8 @@ export const suites = [
   // The Menu spec (phase 17).
   menuListConformance,
   menuConformance,
+  // The Tree spec (phase 20).
+  treeConformance,
   // The TagGroup spec (phase 21).
   tagGroupConformance,
 ];

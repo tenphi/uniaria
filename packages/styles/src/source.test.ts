@@ -12,6 +12,8 @@ import { checkbox } from '@uniaria/core/checkbox';
 import { checkboxGroup } from '@uniaria/core/checkbox-group';
 import { combobox } from '@uniaria/core/combobox';
 import { dialog } from '@uniaria/core/dialog';
+import { disclosure } from '@uniaria/core/disclosure';
+import { disclosureGroup } from '@uniaria/core/disclosure-group';
 import { field } from '@uniaria/core/field';
 import { listbox } from '@uniaria/core/listbox';
 import { numberField } from '@uniaria/core/number-field';
@@ -65,6 +67,8 @@ const DEFINITIONS: Record<
   slider,
   splitter,
   toolbar,
+  disclosure,
+  'disclosure-group': disclosureGroup,
   'menu-list': menuList,
   menu,
   'tag-group': tagGroup,
@@ -99,6 +103,7 @@ const UNIARIA_STATES = new Set([
   'virtualized',
   'instant',
   'dragging',
+  'expanded',
 ]);
 
 /** Attributes the consumer writes, which the styles read. */
@@ -325,6 +330,8 @@ describe('the built CSS', () => {
       '--slider-start',
       '--slider-end',
       '--slider-position',
+      // A disclosure panel's height, which UniAria measures (Disclosure spec).
+      '--panel-height',
     ]);
     const used = new Set(
       [...componentsCss(COMPONENT_NAMES).matchAll(/var\((--[\w-]+)/g)].map(
