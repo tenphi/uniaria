@@ -1,6 +1,6 @@
 # Toolbar spec
 
-Status: draft
+Status: approved by @tenphi on 2026-12-07
 
 ## Summary
 
@@ -31,7 +31,7 @@ Aria's `useToggleButtonGroup`, which is `useToolbar` inside, and its
 `LayoutToolbar` and `ItemTableToolbar` are `role="toolbar"` rows. Where they
 differ, the difference is in
 [Differences](#differences-from-react-aria-ui-sdk-and-cube-ui-kit) and the
-choice in [Open questions](#open-questions).
+choice in [Resolved questions](#resolved-questions).
 
 - **WAI-ARIA pattern:** [Toolbar](https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/)
   (`references/aria-practices/content/patterns/toolbar/`).
@@ -49,7 +49,7 @@ Not part of Toolbar:
   or several are pressed (UI Kit's `ToggleGroup`, UI SDK's
   `segmented-control`) holds a value, so it is its own component, with its own
   spec. It would read the `toolbar` link to become a group inside a toolbar,
-  as React Aria's `ToggleButtonGroup` does (Open questions 7).
+  as React Aria's `ToggleButtonGroup` does (Resolved questions 7).
 - **An overflow menu.** Controls that don't fit going into a "More" menu is
   layout the consumer measures; a Menu holds what moved.
 - **A shortcut that focuses the toolbar.** The APG recommends one for an
@@ -82,11 +82,11 @@ runs across it.
 
 ## Props
 
-| Prop            | Type                         | Default        | Bindable | Change event | Notes                                                                                                                        |
-| --------------- | ---------------------------- | -------------- | -------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| orientation     | `'horizontal' \| 'vertical'` | `'horizontal'` | no       | —            | Which arrows move between controls. Anything else is `'horizontal'`, as an element's attribute may be any text.              |
-| shouldFocusWrap | `boolean`                    | `true`         | no       | —            | Moving past the last control goes to the first, and back (Open questions 2). Attribute `focus-wrap`; `"false"` turns it off. |
-| toolbar         | link                         | —              | no       | —            | The toolbar around this one, found on its own (an inherited link). `null` says there is none, so this one stays a toolbar.   |
+| Prop            | Type                         | Default        | Bindable | Change event | Notes                                                                                                                            |
+| --------------- | ---------------------------- | -------------- | -------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| orientation     | `'horizontal' \| 'vertical'` | `'horizontal'` | no       | —            | Which arrows move between controls. Anything else is `'horizontal'`, as an element's attribute may be any text.                  |
+| shouldFocusWrap | `boolean`                    | `true`         | no       | —            | Moving past the last control goes to the first, and back (Resolved questions 2). Attribute `focus-wrap`; `"false"` turns it off. |
+| toolbar         | link                         | —              | no       | —            | The toolbar around this one, found on its own (an inherited link). `null` says there is none, so this one stays a toolbar.       |
 
 The label is the consumer's `aria-label` or `aria-labelledby` on the root:
 UniAria writes neither.
@@ -104,9 +104,9 @@ None. A toolbar holds no value; its controls report their own.
 
 ## Actions
 
-| Action    | What it does                                                                                                                                                                                                    |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `focus()` | Moves focus to the control focused last, else the first enabled control, as Tab does. The APG's shortcut from an editor to its toolbar calls it (UI SDK's `createToolbarController().focus`). Open questions 4. |
+| Action    | What it does                                                                                                                                                                                                        |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `focus()` | Moves focus to the control focused last, else the first enabled control, as Tab does. The APG's shortcut from an editor to its toolbar calls it (UI SDK's `createToolbarController().focus`; Resolved questions 4). |
 
 ## Keyboard
 
@@ -137,7 +137,7 @@ their caret, as UI SDK's toolbar does (`fieldKeepsKey`):
 - Up and Down stay with a `textarea` and a number input.
 
 The APG says to avoid such controls, or put one last; this lets a search
-field sit anywhere (Open questions 6).
+field sit anywhere (Resolved questions 6).
 
 Moving focus scrolls the control into view inside a toolbar that scrolls
 (`block: 'nearest', inline: 'nearest'`), after focusing it without the
@@ -156,12 +156,13 @@ a Popover), open or not. So:
 - a composite whose arrows run the toolbar's way (a horizontal RadioGroup
   in a horizontal toolbar) keeps them, so the arrows don't leave it. The
   APG says to avoid such a control, or put it last. A future ToggleGroup
-  leaves its arrows to the toolbar instead (Open questions 7).
+  leaves its arrows to the toolbar instead (Resolved questions 7).
 
 A control disabled with `aria-disabled="true"` (Button's
 `isFocusableWhenDisabled`) stays in the arrow order, as the APG suggests for
-toolbars, so a screen reader finds it. Whether UniAria's Button keeps its
-disabled root focusable inside a toolbar by default is Open questions 3.
+toolbars, so a screen reader finds it. Until Button and ToggleButton keep a
+disabled root focusable inside a toolbar by default, in a later change, the
+consumer sets `isFocusableWhenDisabled` on each (Resolved questions 3).
 
 ## ARIA and state attributes per state
 
@@ -242,18 +243,18 @@ the implementation; the choices are above.
 
 | Behavior                           | React Aria (`useToolbar`)                      | UI SDK (`toolbar`)                                                  | UniAria                                                                                          |
 | ---------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| How the tab stop works             | Focus manager; Tab jumps to an end             | Roving `tabindex` on its own slots (`button`, `input`, `link`)      | React Aria's: controls are other components that own `tabindex` (Open questions 1)               |
+| How the tab stop works             | Focus manager; Tab jumps to an end             | Roving `tabindex` on its own slots (`button`, `input`, `link`)      | React Aria's: controls are other components that own `tabindex` (Resolved questions 1)           |
 | Home and End                       | No                                             | Yes                                                                 | Yes                                                                                              |
-| Wrapping                           | No                                             | Yes (`loop`, default `true`)                                        | Yes (`shouldFocusWrap`, default `true`; Open questions 2)                                        |
+| Wrapping                           | No                                             | Yes (`loop`, default `true`)                                        | Yes (`shouldFocusWrap`, default `true`; Resolved questions 2)                                    |
 | Arrow keys run                     | In the capture phase, then `stopPropagation()` | On the root, after the item's handlers                              | On the root, bubble phase; a prevented key stays the control's. UniAria never stops propagation. |
-| Text fields                        | Arrows move focus out of them                  | Keep the caret's arrows; leave from the end                         | UI SDK's (Open questions 6)                                                                      |
+| Text fields                        | Arrows move focus out of them                  | Keep the caret's arrows; leave from the end                         | UI SDK's (Resolved questions 6)                                                                  |
 | Shift+Tab into a new toolbar       | Last control                                   | First enabled item (its tab stop)                                   | First enabled control, as the APG                                                                |
 | Return to the control focused last | Keyboard only                                  | Always (its `tabindex`)                                             | Keyboard only, as React Aria                                                                     |
-| Disabled controls                  | Not focusable (Button's `disabled`)            | Focusable with `aria-disabled` by default (`focusableWhenDisabled`) | The control's choice for now (Open questions 3)                                                  |
-| Disabling the whole toolbar        | No                                             | `disabled` option, and a disabled `<fieldset>`                      | Not yet (Open questions 5)                                                                       |
+| Disabled controls                  | Not focusable (Button's `disabled`)            | Focusable with `aria-disabled` by default (`focusableWhenDisabled`) | The control's choice for now; Button's default follows (Resolved questions 3)                    |
+| Disabling the whole toolbar        | No                                             | `disabled` option, and a disabled `<fieldset>`                      | Not yet (Resolved questions 5)                                                                   |
 | Toolbar inside a toolbar           | `role="group"`, keys left to the outer         | —                                                                   | React Aria's, through the inherited `toolbar` link                                               |
 | Focused control removed            | Falls to the page                              | Roving focus moves on                                               | Moves to the next control, else the previous                                                     |
-| Focus from outside                 | —                                              | `createToolbarController().focus()`                                 | `focus()` action (Open questions 4)                                                              |
+| Focus from outside                 | —                                              | `createToolbarController().focus()`                                 | `focus()` action (Resolved questions 4)                                                          |
 | Overlay panels inside its markup   | Portalled, so outside                          | —                                                                   | Skipped, and their keys ignored                                                                  |
 | Separators, groups                 | Consumer markup                                | `separator` and `group` slots                                       | Consumer markup                                                                                  |
 
@@ -261,36 +262,46 @@ Cube UI Kit's `ToggleGroup` gets React Aria's behavior through
 `useToggleButtonGroup`; its `LayoutToolbar` and `ItemTableToolbar` set
 `role="toolbar"` with no keyboard handling, which this replaces.
 
-## Open questions
+## Changes outside this spec
+
+- **Root AGENTS.md:** Toolbar joins the components with actions (`focus`).
+- **Agent bridge spec:** a `toolbar` row in the Components table.
+- **`checkPattern`:** a toolbar has a name, and a separator in it runs
+  across it (Anatomy).
+
+## Resolved questions
+
+Decided by @tenphi on 2026-12-07, each as proposed.
 
 1. **Focus manager, not roving `tabindex`.** UniAria's controls write their
    own `tabindex` (Button always does), so the toolbar can't set `-1` on the
    others without two instances fighting over one attribute. The React Aria
    model works with any control and writes nothing on them. The cost: every
    control is still a Tab stop for a script that walks `tabindex`, and
-   server HTML has no single stop until the toolbar runs. Proposed: the
+   server HTML has no single stop until the toolbar runs. Decided: the
    focus manager.
 2. **Wrap by default?** The APG example and UI SDK wrap, as UniAria's Tabs
-   do; React Aria and UI Kit don't, as UniAria's Listbox doesn't. Proposed:
+   do; React Aria and UI Kit don't, as UniAria's Listbox doesn't. Decided:
    `shouldFocusWrap`, default `true`, since a toolbar is a short row like a
    tab list.
 3. **Disabled Buttons focusable inside a toolbar.** The APG's example keeps
    Cut, Copy and Paste focusable with `aria-disabled`, and UI SDK does so by
-   default. Proposed, in a later change: Button and ToggleButton read the
+   default. Decided, in a later change: Button and ToggleButton read the
    `toolbar` link and default `isFocusableWhenDisabled` to `true` inside a
    toolbar. Until then the consumer sets it on each Button.
 4. **A `focus()` action.** It would be Toolbar's only action, and the root
-   AGENTS.md lists which components have actions. Proposed: yes, for the
-   APG's editor shortcut.
+   AGENTS.md lists which components have actions. Decided: yes, for the
+   APG's editor shortcut; the root AGENTS.md lists it with the
+   implementation (Changes outside this spec).
 5. **`isDisabled` on the toolbar.** UI SDK disables every item, and follows
    a disabled `<fieldset>`. In UniAria each control would read it through
-   the `toolbar` link. Proposed: later, with question 3's link reads.
+   the `toolbar` link. Decided: later, with question 3's link reads.
 6. **Text fields leave from the end.** UI SDK's rule lets a search field sit
    anywhere in a toolbar; the APG says to put such a control last, and
-   `createRovingFocus` keeps every arrow in a text field. Proposed: UI SDK's
+   `createRovingFocus` keeps every arrow in a text field. Decided: UI SDK's
    rule in the toolbar only.
 7. **Nested toolbars as groups.** React Aria demotes an inner toolbar to
    `role="group"`, and its `ToggleButtonGroup` relies on it inside a
-   toolbar. Proposed: the inherited `toolbar` link, so React and Vue know on
+   toolbar. Decided: the inherited `toolbar` link, so React and Vue know on
    the first render and server HTML is right; a future ToggleGroup reads the
    same link.
