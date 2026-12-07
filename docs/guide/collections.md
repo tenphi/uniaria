@@ -11,7 +11,10 @@ share one implementation: Autocomplete is a listbox behind a text input that
 filters it, Select is a listbox in a popover with a trigger, and Combobox is
 an autocomplete with its list in a popover. [Tabs](../components/tabs.mdx)
 take their items the same way, with a tab and a panel for each key, and no
-typeahead.
+typeahead. [MenuList](../components/menu-list.mdx) and
+[Menu](../components/menu.mdx) take them the same way too, with groups that
+each have their own selection mode, links and shortcuts; their disabled
+items keep focus, and nothing in them is virtualized.
 
 ## Items are data
 
