@@ -2590,12 +2590,15 @@ matches `(prefers-reduced-motion: reduce)` at the call).
 
 - **Following.** While it follows, any growth scrolls to the end: new rows,
   a row that grows as a reply streams in, the scroller getting smaller.
-- **Letting go.** A wheel or touch going up, or ArrowUp, Page Up or Home
-  (not in a text field, and not already handled), lets go at once; so does
-  any other scroll up away from the end, such as the scrollbar's. A wheel
-  or key that scrolls a scroller inside instead, such as a code block in a
-  message, doesn't. Scrolling back to the end, by the scrollbar too,
-  follows again.
+- **Letting go.** A wheel going up, or ArrowUp, Page Up or Home (not in a
+  text field, and not already handled), lets go at once; so does any other
+  scroll up away from the end, such as the scrollbar's. A touch lets go once
+  the finger has clearly moved up the content, 8 pixels down the screen and
+  more than across, so a slow drag lets go even while content grows every
+  frame; while it keeps going that way, staying near the end doesn't follow
+  again. A wheel, key or touch that scrolls a scroller inside instead, such
+  as a code block in a message, doesn't. Scrolling back to the end, by the
+  scrollbar too, follows again.
 - **Keeping the place.** While it doesn't follow, the row nearest the top
   of the view whose top edge is in view keeps its place as rows go in or
   grow above it, so older messages loaded above don't move what the reader

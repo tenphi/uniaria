@@ -316,6 +316,22 @@ messages only while focus is in the prompt, which is left to the definition.
 Not built: anchoring through a virtualizer, whose rows aren't all in the
 DOM.
 
+Decided on 2026-12-07 (#266), a slow touch: a `touchmove` used to only
+forget the position set here, leaving its scroll to decide, as in UI SDK,
+since a touch may still turn down. A finger dragged slowly while content
+grows every frame then never got `threshold` from the end, and following
+snapped it back each frame. Now a finger that has moved 8 pixels down the
+screen (up the content) from its highest point since it touched, more than
+it moved across, lets go, unless a scroller inside takes it; while it keeps
+going that way, a scroll within `threshold` of the end doesn't follow again,
+and moving 8 pixels back up the screen ends that. Only the first finger
+counts, and a second one (a pinch) none. Checked in Chromium with real touch
+input through DevTools (`cdp()` in `stick-to-bottom.browser.test.ts`), where
+the browser's touch slop and scroll apply. On a phone, open
+`/stick-to-bottom-touch.html` on the docs site
+(`apps/docs/public/stick-to-bottom-touch.html`, its script built from
+`apps/docs/demo/stick-to-bottom-touch.ts`).
+
 Drag (issue #111) is React Aria's `useMove`, which Cube UI Kit's resizable
 panels and column resizers use, with UI SDK's `bindDrag` additions. From
 React Aria: the press's default is prevented (no text selection, no native
