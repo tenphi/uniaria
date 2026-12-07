@@ -389,7 +389,11 @@ framework render happens. This is the reason UniAria exists.
 `useBehavior(definition, props)` in `packages/react/src/use-behavior.ts`:
 
 1. Creates the instance on the first render, with an id from `useId()`. Later
-   renders call `setProps()`, silently.
+   renders call `setProps()`, silently. React may never commit a render (a
+   transition it throws away or keeps suspended, a sibling that suspends), so
+   a microtask at the end of the task gives the instance back the props of
+   its last commit, and the commit gives the render's back. Handlers,
+   flushes, timers and actions read only props the page shows.
 2. Returns `parts`: each part's current props as React props (attribute names
    mapped, such as `tabindex` → `tabIndex`; boolean attributes as `true`),
    stable handlers and a stable `ref`. A handler keeps its identity across

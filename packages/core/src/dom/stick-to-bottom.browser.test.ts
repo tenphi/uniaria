@@ -193,8 +193,15 @@ describe('createStickToBottom', () => {
     await touch.up();
     expect(whileHeld.isFollowing).toBe(false);
     expect(whileHeld.fromEnd).toBeGreaterThan(24);
-    // Growing further keeps the reader's place.
-    const top = scroller.scrollTop;
+    // Growing further keeps the reader's place. Chromium can still scroll
+    // a pixel or two as it ends the touch scroll, so the place is read once
+    // that has stopped.
+    let top = -1;
+    while (top !== scroller.scrollTop) {
+      top = scroller.scrollTop;
+      await frame();
+      await frame();
+    }
     last.style.height = `${last.offsetHeight + 50}px`;
     await frame();
     await frame();
