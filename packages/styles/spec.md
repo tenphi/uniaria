@@ -46,13 +46,13 @@ Not part of the package:
 ### 1. Prebuilt CSS
 
 ```css
-/* Everything: tokens and all 17 components. */
+/* Everything: tokens and all 20 components. */
 @import '@uniaria/styles/css';
 
 /* The same inside `@layer uniaria`, where an import can't add a layer. */
 @import '@uniaria/styles/css/layered';
 
-/* All 17 components without the palette, for your own color tokens. */
+/* All 20 components without the palette, for your own color tokens. */
 @import '@uniaria/styles/css/components.css';
 
 /* Or the tokens and only the components you use. */
@@ -94,7 +94,7 @@ writeFileSync(
       '$uni-radius': '4px',
       '#uni-accent-outline': { light: '#0a7', dark: '#3c9' },
     },
-    // Default: all 17.
+    // Default: all 20.
     components: ['checkbox', 'select'],
     // Merged into the source with Tasty's merge rules, by component or by
     // the marker of a part outside its root.
@@ -378,7 +378,7 @@ can only be the default theme's.
 
 | Theme      | Colors                                                         | Used by                                                    |
 | ---------- | -------------------------------------------------------------- | ---------------------------------------------------------- |
-| `default`  | Neutral, the base of every component: surfaces, text, borders. | All 17.                                                    |
+| `default`  | Neutral, the base of every component: surfaces, text, borders. | All 20.                                                    |
 | `accent`   | Selection, primary actions and the focus ring.                 | Checkbox, Switch, Radio, ToggleButton, options, Button.    |
 | `danger`   | Invalid fields, error messages, destructive actions.           | Every field's invalid state and error.                     |
 | `warning`  | Cautions.                                                      | No component yet: future ones (Alert, Toast) and your own. |
@@ -586,6 +586,8 @@ Every component, each in its own file and stylesheet:
 | Dialog        | trigger and its label, description, frame and extras, root, `::backdrop`, title, description, close                                          | UI Kit's modal: a surface panel 22.5rem wide, from 18rem, within the viewport less 32 pixels a side, `fit-content` high and scrolling inside, its parts a column 12 pixels apart and in from its edge, an 18/24 title, a transparent border for forced colors; `display` only while open or exiting. The trigger and close take Button's look, close on its own state. It fades in and drops 24 pixels into place from `entering`, back on `exiting`, with the backdrop fading, in `$uni-dialog-transition`.                                                                                |
 | Popover       | trigger and its label, description, frame and extras, root, arrow, title, description, close                                                 | The popup surface, its parts a column 8 pixels apart and 12 in from its edge, a 1x margin all round (the gap, and room from the viewport, Overlays guide), capped by `--available-width` and `--available-height`; it scrolls unless it has an arrow (`@uni-arrowed`). The arrow part turns in quarter turns by its `placement`, keeping the box UniAria measures, and `::before` draws the turned square. It fades in and grows from .9 along the placement axis, from its trigger's side, in `$uni-overlay-transition`.                                                                   |
 | Tooltip       | root, arrow, text                                                                                                                            | The default fill, UI Kit's 12/18 text, at most `min(20rem, var(--available-width))`, a 1x margin all round, a transparent border for forced colors; the arrow in the fill. The overlay motion, at .8 instead of .9. `data-instant` (warm-up) skips it.                                                                                                                                                                                                                                                                                                                                      |
+| Tabs          | root, label, list, tab, panel                                                                                                                | UI Kit's default tabs: a row of tabs 8 pixels apart over a border that sets the list off from the panels. A tab is a control-height row of soft text at weight 500, lighter hovered and darker pressed; the tab shown takes the accent's text and a 2-pixel line in it along the border, the tab's `::after` (the system's text color in forced colors). The ring is inside the tab, since the list scrolls along its axis. Vertical, the list is a column at the start, its border and the line at its inline end. Panels set no `display`: UniAria hides them with `hidden`.              |
+| Slider        | root, label, output, track, fill, thumb, endThumb, description, error                                                                        | UI Kit's: the label and the value text in a row over the track, the description and error under it. The track is a 24-pixel row, the pointer's target, with a 4-pixel rail in `#uni-border` and the fill in the accent between `--slider-start` and `--slider-end`; vertical, a 160-pixel column that runs from the bottom. A thumb is a 16-pixel accent circle on `--slider-position`, darker hovered and dragged, the danger fill while invalid, the disabled one disabled (`Highlight` and `GrayText` under forced colors), with the focus ring on itself.                               |
 | Splitter      | root, panel, handle                                                                                                                          | UI Kit's layout panel handle: a hairline in `#uni-border`, drawn as the handle's border on a box of no size so forced colors keep it, `#uni-accent-border` hovered or dragged (`Highlight` under forced colors), the focus ring around it on `focus-visible`. A `::before` widens the pointer area to 8 pixels across the line, 24 under a coarse pointer (`@uni-coarse-pointer`). The resize cursor on the handle, and on the root while `dragging`. Panels scroll their content and ease `flex-grow` unless `dragging`; UniAria writes the layout inline.                                 |
 
 - Every interactive part keeps a target of at least 24 by 24 CSS pixels
@@ -744,7 +746,7 @@ packages/styles/
 ```
 
 Exports: `.` (all style objects, the outside parts' too (settled in #266)),
-`./<name>` (17), `./tasty`, `./palette`,
+`./<name>` (20), `./tasty`, `./palette`,
 `./build`,
 `./tasty.config`, `./css` (`dist/css/index.css`), `./css/layered`
 (`dist/css/layered.css`) and `./css/*.css`.
