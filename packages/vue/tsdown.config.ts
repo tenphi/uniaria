@@ -34,6 +34,7 @@ export default defineConfig({
     toolbar: 'src/toolbar.ts',
     'menu-list': 'src/menu-list.ts',
     menu: 'src/menu.ts',
+    tree: 'src/tree.ts',
   },
   format: 'esm',
   platform: 'neutral',

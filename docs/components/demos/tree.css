@@ -1,0 +1,17 @@
+/* The page's layout. The tree's look is @uniaria/styles' default. */
+:root {
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
+}
+body {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+  margin: 1.5rem;
+  background: var(--uni-surface-color);
+  color: var(--uni-text-color);
+}
+[data-uni='tree'] {
+  inline-size: 16rem;
+}

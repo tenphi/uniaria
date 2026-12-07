@@ -146,6 +146,8 @@ differently for it.
 | Splitter                        | `layout`        | `drag`, `step` (arrows, Home and End), `collapse`, `reset` (a double-click), `resize`, `action`                       |
 | Disclosure                      | `isExpanded`    | `trigger`, `browser` (find in page), `action`                                                                         |
 | DisclosureGroup                 | `value`         | `trigger`, `browser` (find in page), `action`                                                                         |
+| Tree                            | `value`         | `option` (a row that selects), `press` (a row that checks), `navigation` (Shift with a key, Ctrl+A), `action`         |
+| Tree                            | `expandedKeys`  | `trigger` (a press, Enter or Space), `navigation` (Right, Left and `*`), `action`                                     |
 
 A change an agent makes has the source `agent` and the reason `action`: `clear` when it clears a value, and `step` for a number field's steppers.
 

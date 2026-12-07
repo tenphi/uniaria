@@ -53,3 +53,4 @@ export { disclosureStyles } from './components/disclosure';
 export { disclosureGroupStyles } from './components/disclosure-group';
 export { menuListStyles } from './components/menu-list';
 export { menuStyles } from './components/menu';
+export { treeStyles } from './components/tree';

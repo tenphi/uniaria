@@ -23,6 +23,7 @@
 | A panel anchored to a trigger                 | Popover         | `popover`          | `<uni-popover>`                              |
 | A short hint on hover and focus               | Tooltip         | `tooltip`          | `<uni-tooltip>`                              |
 | One panel at a time, chosen from tabs         | Tabs            | `tabs`             | `<uni-tabs>`                                 |
+| Nested rows that open and close               | Tree            | `tree`             | `<uni-tree>`                                 |
 | Panels resized with handles between them      | Splitter        | `splitter`         | `<uni-splitter>`                             |
 | Controls in one tab stop, arrows between them | Toolbar         | `toolbar`          | `<uni-toolbar>`                              |
 | A section shown and hidden by a button        | Disclosure      | `disclosure`       | `<uni-disclosure>`                           |

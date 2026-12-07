@@ -1,0 +1,45 @@
+<uni-tree
+  id="files"
+  selection-mode="single"
+  default-expanded-keys='["src"]'
+  disabled-keys='["lock"]'
+>
+  <div data-uni="tree" aria-label="Files">
+    <div data-element="Item" data-key="src" data-level="1">
+      <span data-element="ItemToggle" data-key="src"></span>
+      <span data-element="ItemLabel" data-key="src">src</span>
+    </div>
+    <div data-element="Item" data-key="components" data-level="2">
+      <span data-element="ItemToggle" data-key="components"></span>
+      <span data-element="ItemLabel" data-key="components">components</span>
+    </div>
+    <div data-element="Item" data-key="button" data-level="3">
+      <span data-element="ItemLabel" data-key="button">button.ts</span>
+    </div>
+    <div data-element="Item" data-key="tree" data-level="3">
+      <span data-element="ItemLabel" data-key="tree">tree.ts</span>
+    </div>
+    <div data-element="Item" data-key="index" data-level="2">
+      <span data-element="ItemLabel" data-key="index">index.ts</span>
+    </div>
+    <div data-element="Item" data-key="docs" data-level="1">
+      <span data-element="ItemToggle" data-key="docs"></span>
+      <span data-element="ItemLabel" data-key="docs">docs</span>
+    </div>
+    <div data-element="Item" data-key="guide" data-level="2">
+      <span data-element="ItemLabel" data-key="guide">guide.md</span>
+    </div>
+    <div data-element="Item" data-key="readme" data-level="1">
+      <span data-element="ItemLabel" data-key="readme">README.md</span>
+      <span data-element="ItemExtras" data-key="readme">2 KB</span>
+    </div>
+    <div data-element="Item" data-key="lock" data-level="1">
+      <span data-element="ItemLabel" data-key="lock">pnpm-lock.yaml</span>
+      <span data-element="ItemDescription" data-key="lock">Generated</span>
+    </div>
+  </div>
+</uni-tree>
+
+<output id="log"
+  >Tab to the tree, then use the arrow keys, typeahead and Enter.</output
+>
