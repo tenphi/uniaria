@@ -168,8 +168,8 @@ decision it implements.
   are historical, so they set no precedent. In order:
   1. UniAria's own patterns: `<Item>Group` for a set of items
      (CheckboxGroup, RadioGroup), `<Name>Field` and `<Name>Input`, and the
-     names existing components use for the same thing (`selectedKeys`,
-     `isOpen`).
+     names existing components use for the same thing (`value` for what
+     is selected, `selectionMode`, `isOpen`).
   2. The WAI-ARIA, APG and HTML names.
   3. React Aria's names.
 

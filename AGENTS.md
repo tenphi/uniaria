@@ -765,8 +765,8 @@ component starts from UI Kit's behavior. In order:
 
 1. UniAria's own patterns: `<Item>Group` for a set of items (CheckboxGroup,
    RadioGroup), `<Name>Field` and `<Name>Input` (below), and the names its
-   existing components use for the same thing (`selectedKeys`,
-   `selectionMode`, `isOpen`).
+   existing components use for the same thing (`value` for what is
+   selected, `selectionMode`, `isOpen`).
 2. The WAI-ARIA, APG and HTML names.
 3. React Aria's names.
 
