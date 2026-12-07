@@ -117,6 +117,11 @@ interface Internal<D extends AnyDefinition> {
   readonly keysLinkedByContext: Set<LinkKey>;
   /** The owner provided on its part elements while started. */
   provision?: PartProvision;
+  /** The props of the last render React committed, or of the first render. */
+  committed: PropsOf<D>;
+  /** The handle and props of the latest render, committed or not. */
+  latest?: object;
+  latestProps?: PropsOf<D>;
   rendered?: {
     readonly connected: unknown;
     readonly parts: Record<string, ReactPartProps>;
@@ -131,6 +136,37 @@ interface Internal<D extends AnyDefinition> {
  * props would render again with the same value.
  */
 const syncing = new WeakSet<object>();
+
+/**
+ * Instances a render gave props in this task (#255). React may never commit a
+ * render: a transition it throws away, interrupts or keeps suspended, one an
+ * urgent update supersedes, a sibling that suspends. So the render's props
+ * last until the end of the task, which renders and commits run in, and the
+ * instance then goes back to the props of its last commit: a handler, a
+ * flush, a timer or an action never reads props the page doesn't show. The
+ * commit gives the render's props back.
+ */
+const rendered = new Set<Internal<AnyDefinition>>();
+
+/** The instance behind each handle `useBehavior` returned. */
+const internalOf = new WeakMap<object, Internal<AnyDefinition>>();
+
+/** Gives the instance a render's props until the end of the task. */
+function applyProps(internal: Internal<AnyDefinition>, props: object): void {
+  if (internal.instance.getProps() === props) return;
+  internal.instance.setProps(props as never);
+  if (rendered.size === 0) queueMicrotask(restoreCommitted);
+  rendered.add(internal);
+}
+
+/**
+ * Silent, like `setProps()` during render: nothing outside the render has
+ * read its props yet.
+ */
+function restoreCommitted(): void {
+  for (const internal of rendered) applyProps(internal, internal.committed);
+  rendered.clear();
+}
 
 // Layout effects attach the binder before paint; on the server they never
 // run, and React 18 would warn about them.
@@ -407,9 +443,10 @@ export function useBehavior<D extends AnyDefinition>(
       checked: new WeakSet(),
       isLinkedByContext: false,
       keysLinkedByContext: new Set(),
+      committed: props,
     };
   } else {
-    ref.current.instance.setProps(props);
+    applyProps(ref.current as Internal<AnyDefinition>, props);
   }
   const internal = ref.current;
   const { instance, binder } = internal;
@@ -514,6 +551,10 @@ export function useBehavior<D extends AnyDefinition>(
   }, [instance, keysByDomName]);
 
   useIsomorphicLayoutEffect(() => {
+    // This render's props, which the end of a task between render and
+    // commit gave back (`rendered`).
+    internal.committed = props;
+    applyProps(internal as Internal<AnyDefinition>, props);
     flushAttaching(internal);
     // A part rendered after mount, or on another element, answers too.
     internal.provision?.update();
@@ -533,12 +574,16 @@ export function useBehavior<D extends AnyDefinition>(
     };
   }
 
-  return {
+  const handle = {
     instance,
     actions: instance.actions,
     parts: internal.rendered.parts as BehaviorHandle<D>['parts'],
     getItemProps: internal.getItemProps as BehaviorHandle<D>['getItemProps'],
   };
+  internalOf.set(handle, internal as Internal<AnyDefinition>);
+  internal.latest = handle;
+  internal.latestProps = props;
+  return handle;
 }
 
 /**
@@ -561,7 +606,14 @@ export function useBehaviorState<D extends AnyDefinition, T>(
   // The selected value is the snapshot, so it must be stable between
   // changes: reuse it while the state object is the same, or while the new
   // selection is equal to the last one.
+  const owning = internalOf.get(source);
   const getSnapshot = (): T => {
+    // The props of the latest render, when it returned the handle, which
+    // the end of a task may have given back (`rendered`): React reads a
+    // transition's snapshots again once it has rendered, and renders it
+    // again in full, without yielding, if one changed. An older render's
+    // never: React calls the previous one's until its passive effects run.
+    if (owning?.latest === source) applyProps(owning, owning.latestProps!);
     const state = instance.getState();
     const last = cache.current;
     if (last?.state === state && last.selector === selector) return last.value;
