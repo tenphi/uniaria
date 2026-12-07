@@ -676,8 +676,17 @@ export const autocomplete = defineBehavior({
     // the list opens and when it changes while open; inline whenever it
     // changes while focus is in Autocomplete, never on focus or mount.
     // While loading it waits (`LOADING`), and once the load ends it is
-    // said even unchanged, since it answers what was typed (#126).
+    // said even unchanged, since it answers what was typed (#126). It is
+    // said a task later, and a newer value, loading included, replaces it:
+    // React and Vue pass the `isLoading` that typing starts in a render
+    // after the input event, which has already opened the list, so the
+    // count would be the old items'.
     const LOADING = -2;
+    let countTimer: ReturnType<typeof setTimeout> | undefined;
+    ctx.effect(() => () => {
+      clearTimeout(countTimer);
+      countTimer = undefined;
+    });
     ctx.watch(
       () => {
         if (props.isLoading()) return LOADING;
@@ -686,13 +695,18 @@ export const autocomplete = defineBehavior({
         return focusWithin.isFocusWithin() ? count : -1;
       },
       (count, previous) => {
+        clearTimeout(countTimer);
+        countTimer = undefined;
         const document = inputElement()?.ownerDocument;
         if (count < 0 || !document) return;
         if (!isPopup() && previous === -1) return;
-        clearAnnouncer('polite', document);
-        announce(props.optionCountAnnouncement()(count), {
-          politeness: 'polite',
-          document,
+        countTimer = setTimeout(() => {
+          countTimer = undefined;
+          clearAnnouncer('polite', document);
+          announce(props.optionCountAnnouncement()(count), {
+            politeness: 'polite',
+            document,
+          });
         });
       },
     );
