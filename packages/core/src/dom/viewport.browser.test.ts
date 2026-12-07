@@ -258,6 +258,28 @@ describe('avoidKeyboard', () => {
     });
   });
 
+  it('lifts again when bound again while a transition takes it down', async () => {
+    const input = field();
+    const element = bar('transition: translate 200ms linear');
+    const stop = avoidKeyboard(element);
+    input.focus();
+    openKeyboard();
+    expect(element.style.translate).toBe(`0px -${KEYBOARD}px`);
+    await wait(250);
+    // Bound again, as an effect that runs again does, with the keyboard
+    // still open: the cleanup starts a transition back down.
+    stop();
+    cleanups.push(avoidKeyboard(element));
+    expect(element.style.translate).toBe(`0px -${KEYBOARD}px`);
+    await wait(250);
+    expect(element.getBoundingClientRect().bottom).toBeCloseTo(
+      height() - KEYBOARD,
+      0,
+    );
+    input.blur();
+    expect(element.style.translate).toBe('');
+  });
+
   it('puts its own translate back on cleanup', () => {
     const input = field();
     const element = bar('translate: 4px');

@@ -225,10 +225,15 @@ touch or key going up before any frame lands, `hasUnseen`, and
 while not following is React Aria's (`ScrollAnchor.ts`'s
 `captureScrollAnchor`): the row nearest the top whose top edge is in view,
 else the least clipped, where UI SDK takes the first row partly in view,
-which moves when that row grows above the view. Two fixes over UI SDK: a
+which moves when that row grows above the view. Fixes over UI SDK: a
 resize that lands after the reader scrolled but before the scroll's event
-takes the scroll first instead of snapping back to the end, and rows are
-observed by their border box, so padding that grows counts. React Aria
+takes the scroll first instead of snapping back to the end; rows are
+observed by their border box, so padding that grows counts; a wheel or key
+that a scroller inside takes (a code block that can still go up, or one
+with `overscroll-behavior`) doesn't let go; and a scroll up by the reader
+forgets the position set here last, which a scroll to the end that moved
+nothing left behind, so the scrollbar coming back to the end follows
+again. React Aria
 anchors through its virtualizer's layout instead and follows the end only
 within `threshold` with no notion of letting go; its chat announces new
 messages only while focus is in the prompt, which is left to the definition.
@@ -568,7 +573,10 @@ SDK: Tab is left to the browser and focus leaving saves, where UI SDK
 prevents Tab and returns it for a grid to move on; Escape's propagation
 isn't stopped (its default is); a printable key counts astral characters
 as one; a window losing focus saves nothing; starting another key saves the
-one being edited first; and an action with no event gives focus back to the
+one being edited first (empty text ends it, and only a refused save keeps
+it), and an input that stays for the next key is filled again; focus lost
+while `onCommit` runs (Chromium blurs an input removed then) saves nothing
+more; and an action with no event gives focus back to the
 focusable element around the input, not to what had focus. Roving focus
 leaves keys typed in a text field to it, so the input's arrows stay its own
 inside a composite (#150). Not built: UI Kit's optimistic value while an
@@ -633,7 +641,9 @@ for a part and `createItemContextMenu` for a collection's items. The
 key, Android's long press and VoiceOver; its default is prevented, and a
 nested element that prevented it first keeps it. Control+Enter on a Mac
 falls back to a 10 ms wait for a `contextmenu` that some Safari and Chrome
-versions never send, as React Aria does, without preventing the key. iOS
+versions never send, as React Aria does, without preventing the key, and
+unlike React Aria not for a key a handler prevented (a message field that
+sends on Control+Enter). iOS
 sends none at all, so a touch held for 500 ms within 10 px opens it there.
 Then, as in Cube UI Kit's `bindTouchContextMenu`, the menu owns the gesture:
 a bubbling `pointercancel` ends the presses around the element, and the
@@ -657,9 +667,12 @@ from UI SDK, after React Aria's `useViewportSize`: the inset drops to 0 as
 focus leaves the fields, since iOS reports the visual viewport only after
 the keyboard has closed, and stays 0 until the page shows it gone, a field
 takes focus or a second passes; the width leaves out a classic scrollbar
-(CSS WG issue 8099). React Aria ignores every resize while pinch-zoomed;
-UniAria keeps UI SDK's rule, which counts no inset on a zoomed page only
-while no keyboard is measured. The tests drive a stubbed `visualViewport`
+(CSS WG issue 8099). `avoidKeyboard` reads the element's own translate
+where a transition running on it ends, so binding it again while lifted
+isn't thrown off by the cleanup's transition back down. React Aria ignores
+every resize while pinch-zoomed; UniAria keeps UI SDK's rule, which counts
+no inset on a zoomed page only while no keyboard is measured. The tests
+drive a stubbed `visualViewport`
 in Chromium, so iOS panning, Android resizing and safe areas need a device.
 Not built: Android's `interactive-widget=overlays-content`, where the
 keyboard changes no viewport (React Aria skips it too), and the
