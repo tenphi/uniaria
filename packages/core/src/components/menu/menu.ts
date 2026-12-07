@@ -470,6 +470,20 @@ export const menu = defineBehavior({
           isPlaced = false;
           list.api.setTabStop(edgeKey(openEdge));
           openEdge = 'first';
+          // Popover moves focus in as its popup shows. One reopened while
+          // still exiting, as a submenu right after the arrow back closed
+          // it and focus went back to its item, stays shown, so focus moves
+          // in here (Focus).
+          if (shouldFocusOnOpen) {
+            ctx.afterFlush(() => {
+              const popup = popupElement();
+              const active = popup?.ownerDocument.activeElement;
+              if (!isOpen.get() || !popup || popup.contains(active ?? null)) {
+                return;
+              }
+              partElement(ctx, 'list')?.focus();
+            });
+          }
         } else {
           isPlaced = false;
           // Its submenus close with it, through the layer stack.

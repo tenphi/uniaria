@@ -65,6 +65,22 @@ describe('<uni-menu> inside an item', () => {
     expect(root.isOpen).toBe(true);
   });
 
+  it('takes focus when reopened while it is still closing', async () => {
+    document.body.innerHTML = TREE;
+    const root = document.querySelector<MenuHost>('#actions')!;
+    const share = document.querySelector<MenuHost>('#share')!;
+    root.querySelector('button')!.focus();
+    await userEvent.keyboard('{Enter}{ArrowDown}{ArrowRight}');
+    await expect.poll(() => document.activeElement).toBe(byKey('email'));
+    await userEvent.keyboard('{ArrowLeft}');
+    // Focus is back on its item a task later, before its popup hides.
+    await expect
+      .poll(() => document.activeElement, { interval: 1 })
+      .toBe(byKey('share'));
+    share.open();
+    await expect.poll(() => document.activeElement).toBe(byKey('email'));
+  });
+
   it("reads the item's text without its submenu's", async () => {
     document.body.innerHTML = TREE;
     const root = document.querySelector<MenuHost>('#actions')!;
