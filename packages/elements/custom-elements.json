@@ -1863,7 +1863,7 @@
               "name": "delay",
               "description": "Milliseconds the pointer rests on the trigger before it opens, while the page isn't warm.",
               "type": { "text": "number" },
-              "default": "250",
+              "default": "500",
               "fieldName": "delay"
             },
             {
@@ -1937,7 +1937,7 @@
               "name": "delay",
               "type": { "text": "number" },
               "description": "Milliseconds the pointer rests on the trigger before it opens, while the page isn't warm.",
-              "default": "250",
+              "default": "500",
               "attribute": "delay"
             },
             {

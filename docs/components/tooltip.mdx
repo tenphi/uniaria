@@ -464,7 +464,7 @@ only; hover neither opens it nor keeps it open.
 
 ### Delays and warm-up
 
-Hover opens a tooltip after `delay` (250 ms), and leaving the trigger and the
+Hover opens a tooltip after `delay` (500 ms), and leaving the trigger and the
 tooltip closes it after `closeDelay` (500 ms); coming back in time keeps it
 open. Once a tooltip has shown, the page is warm while one is open and for
 500 ms or `closeDelay`, whichever is longer, after the last one started
@@ -543,7 +543,7 @@ The root gets no `tabindex`, and the trigger no `aria-expanded`,
 | `isOpen`                      | — (property: setting it makes it controlled) | `boolean`                            | —                           | The open state, controlled. Pair it with `onOpenChange`.                                                                                                 |
 | `defaultOpen`                 | `default-open`                               | `boolean`                            | `false`                     | The starting state, uncontrolled.                                                                                                                        |
 | `isDisabled`                  | `disabled`                                   | `boolean`                            | `false`                     | Never opens, closes when open, and takes the relation off the trigger. For a tooltip with nothing to say.                                                |
-| `delay`                       | `delay`                                      | `number`                             | `250`                       | Milliseconds the pointer rests on the trigger before it opens, while the page isn't warm.                                                                |
+| `delay`                       | `delay`                                      | `number`                             | `500`                       | Milliseconds the pointer rests on the trigger before it opens, while the page isn't warm.                                                                |
 | `closeDelay`                  | `close-delay`                                | `number`                             | `500`                       | Milliseconds after the pointer leaves the trigger and the tooltip before it closes.                                                                      |
 | `trigger`                     | `trigger`                                    | `'hover' \| 'focus'`                 | `'hover'`                   | `'focus'` opens it on keyboard focus only.                                                                                                               |
 | `relation`                    | `relation`                                   | `'description' \| 'label' \| 'none'` | `'description'`             | `'label'` makes the tooltip its trigger's name, for an icon-only button. `'none'` references it from nothing and hides it from assistive technology.     |
@@ -696,7 +696,8 @@ trigger and the tooltip and comes back, or focus leaves and comes back.
 - **The component links to the tooltip**, as Cube UI Kit's `tooltip` props do.
   React Aria's TooltipTrigger wraps a focusable child and reaches it through
   context.
-- **Delays of 250 and 500 ms** with warm-up, where React Aria waits 1500 ms.
+- **500 ms to open and 500 ms to close**, with warm-up. React Aria waits
+  1500 ms to open, Radix 700 ms and Cube UI Kit 250 ms.
 - **The relation stays while closed.** React Aria, Zag and Cube UI Kit add
   `aria-describedby` only while the tooltip is open.
 - **`relation: 'label'`** for icon-only buttons, which React Aria doesn't

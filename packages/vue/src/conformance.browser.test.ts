@@ -11,6 +11,7 @@ import {
   splitterConformance,
   suites,
   tabsConformance,
+  tooltipConformance,
 } from '@uniaria/conformance';
 import { runConformance } from '@uniaria/testing/browser';
 
@@ -32,6 +33,8 @@ const phases = new Map<(typeof suites)[number], number>([
   [splitterConformance, 11],
   [tabsConformance, 9],
   [sliderConformance, 11],
+  // Tooltip's default delay of 500ms (phase 14, #259).
+  [tooltipConformance, 14],
 ]);
 for (const suite of suites) {
   runConformance(vueAdapter, [suite], { phase: phases.get(suite) ?? 7 });

@@ -107,7 +107,7 @@ export const tooltip = defineBehavior({
   props: {
     isOpen: bindable(false),
     isDisabled: prop(false),
-    delay: prop(250),
+    delay: prop(500),
     closeDelay: prop(500),
     trigger: prop<'hover' | 'focus'>('hover'),
     shouldOpenOnlyWhenTruncated: prop(false),
