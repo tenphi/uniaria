@@ -388,7 +388,7 @@ It checks, in order:
 
 | Pattern                 | Checks                                                                                                                                                                      |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `listbox`               | Options with `aria-selected`; arrows, Home and End; Space selects (toggles in a multi-select list); typeahead. A combobox's list needs no tab stop or focus of its own.     |
+| `listbox`               | Options with `aria-selected` or `aria-checked`; arrows, Home and End; Space selects (toggles if multi-select); typeahead. A combobox's list needs no tab stop or focus.     |
 | `menu`                  | An open menu and its button (`aria-haspopup`, `aria-expanded`); arrows, typeahead, Home and End unless arrows wrap; Escape closes it; Enter opens it and activates an item. |
 | `menubar`               | Arrows, and Home and End unless they wrap; the arrow across the bar opens an item's menu with focus inside, and Escape closes it.                                           |
 | `tabs`                  | A named tab list, one selected tab on the tab stop, panels labelled by their tabs; wrapping arrows, Home and End; Enter and Space activate.                                 |

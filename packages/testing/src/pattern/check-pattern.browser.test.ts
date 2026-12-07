@@ -239,13 +239,16 @@ function menuButton(actions: string[], options?: RoveOptions): HTMLElement {
 
 /**
  * A listbox whose selection follows focus, with arrows, Home, End and
- * typeahead.
+ * typeahead. `state` says which option is selected.
  */
-function listbox(markup: string): HTMLElement {
+function listbox(
+  markup: string,
+  state: 'aria-selected' | 'aria-checked' = 'aria-selected',
+): HTMLElement {
   const root = render(markup);
   const select = (option: HTMLElement) => {
     for (const other of root.querySelectorAll('[role=option]')) {
-      other.setAttribute('aria-selected', String(other === option));
+      other.setAttribute(state, String(other === option));
     }
   };
   rove(root, '[role=option]', { onMove: select });
@@ -377,6 +380,22 @@ describe('widgets that follow their pattern pass', () => {
     await checkPattern(root, 'listbox');
     expect(root.querySelector('[aria-selected=true]')!.textContent).toBe(
       'Banana',
+    );
+  });
+
+  it('a single-select listbox whose options say aria-checked', async () => {
+    const root = listbox(
+      `
+      <div role="listbox" aria-label="Size">
+        <div role="option" aria-checked="true" tabindex="0">Small</div>
+        <div role="option" aria-checked="false" tabindex="-1">Medium</div>
+        <div role="option" aria-checked="false" tabindex="-1">Large</div>
+      </div>`,
+      'aria-checked',
+    );
+    await checkPattern(root, 'listbox');
+    expect(root.querySelector('[aria-checked=true]')!.textContent).toBe(
+      'Small',
     );
   });
 

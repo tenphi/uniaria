@@ -70,8 +70,8 @@ function missing(context: PatternContext, roles: string, pattern: string) {
 }
 
 /**
- * Listbox: options with `aria-selected`, one tab stop, arrows, Home and End,
- * selection and typeahead.
+ * Listbox: options with `aria-selected` or `aria-checked`, one tab stop,
+ * arrows, Home and End, selection and typeahead.
  */
 export async function listbox(context: PatternContext): Promise<void> {
   const box = findWidget(context, ['listbox']);
@@ -91,14 +91,15 @@ export async function listbox(context: PatternContext): Promise<void> {
       "owns no option; a listbox's items have role option (APG listbox).",
     );
   }
+  // Either state says an option is selected, in a single-select list too.
   for (const option of options) {
     if (
       !option.hasAttribute('aria-selected') &&
-      !(isMultiple && option.hasAttribute('aria-checked'))
+      !option.hasAttribute('aria-checked')
     ) {
       context.problem(
         option,
-        `has no aria-selected; a selectable option says whether it's selected, "true" or "false" (APG listbox).`,
+        `has no aria-selected or aria-checked; a selectable option says whether it's selected, "true" or "false" (APG listbox).`,
       );
     }
   }
