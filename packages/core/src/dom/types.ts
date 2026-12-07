@@ -123,3 +123,31 @@ export function mergeHandlers(...maps: readonly DomHandlers[]): DomHandlers {
   }
   return merged;
 }
+
+/**
+ * Merges the part props of several interactions and the definition's own
+ * for one part: `attrs`, `style` and `properties` as spreading them in
+ * argument order would, later values winning, and `on` through
+ * `mergeHandlers()`, so every handler runs, in argument order.
+ */
+export function mergePartProps(
+  ...parts: readonly Partial<DomPartProps>[]
+): DomPartProps {
+  let attrs: Record<string, string | undefined> = {};
+  let style: Record<string, string | undefined> | undefined;
+  let properties:
+    Record<string, string | number | boolean | undefined> | undefined;
+  const handlers: DomHandlers[] = [];
+  for (const part of parts) {
+    if (part.attrs) attrs = { ...attrs, ...part.attrs };
+    if (part.style) style = { ...style, ...part.style };
+    if (part.properties) properties = { ...properties, ...part.properties };
+    if (part.on) handlers.push(part.on);
+  }
+  return {
+    attrs,
+    ...(handlers.length > 0 ? { on: mergeHandlers(...handlers) } : {}),
+    ...(style ? { style } : {}),
+    ...(properties ? { properties } : {}),
+  };
+}

@@ -1,6 +1,7 @@
 import { createInstance, defineBehavior, itemId, prop } from '@uniaria/core';
 import { button } from '@uniaria/core/button';
 import { checkbox } from '@uniaria/core/checkbox';
+import { createRovingFocus, mergePartProps } from '@uniaria/core/dom';
 import type { ButtonProps } from '@uniaria/core/button';
 import { field } from '@uniaria/core/field';
 import { popover } from '@uniaria/core/popover';
@@ -772,6 +773,66 @@ describe('part ids', () => {
     instance!.api.toggle();
     expect(first!.getAttribute('aria-pressed')).toBe('false');
     expect(second!.hasAttribute('aria-pressed')).toBe(false);
+  });
+});
+
+describe('a definition without expose()', () => {
+  // Roving focus by part over items, and no public state.
+  const menubar = defineBehavior({
+    name: 'test-menubar',
+    parts: ['root'],
+    itemParts: ['item'],
+    props: { items: prop<readonly { key: string }[]>([]) },
+    setup: (ctx) => ({
+      roving: createRovingFocus(ctx, { part: 'item', items: ctx.props.items }),
+    }),
+    connect: ({ api }) => ({
+      root: mergePartProps(api.roving.rootProps(), {
+        attrs: { role: 'menubar' },
+      }),
+    }),
+    connectItem: ({ api }, _part, key) =>
+      mergePartProps(api.roving.itemProps(key), {
+        attrs: { role: 'menuitem' },
+      }),
+  });
+  const items = [{ key: 'file' }, { key: 'edit' }, { key: 'view' }];
+
+  it('renders, moves focus by its item part and reads an empty state', async () => {
+    let renders = 0;
+    let state: unknown;
+    const Menubar = defineComponent(() => {
+      const ui = useBehavior(menubar, { items });
+      const selected = useBehaviorState(ui, (each) => each);
+      return () => {
+        renders++;
+        state = selected.value;
+        return h(
+          'div',
+          { ...ui.parts.root, 'aria-label': 'App' },
+          items.map(({ key }) =>
+            h('button', { key, ...ui.getItemProps('item', key) }, key),
+          ),
+        );
+      };
+    });
+    const element = render(() => h(Menubar));
+    await nextTick();
+    const [file, edit] = element.querySelectorAll('button');
+    expect(element.firstElementChild!.getAttribute('role')).toBe('menubar');
+    expect(file!.getAttribute('role')).toBe('menuitem');
+    expect(file!.tabIndex).toBe(0);
+    expect(edit!.tabIndex).toBe(-1);
+    expect(state).toEqual({});
+    renders = 0;
+
+    file!.focus();
+    await keyboard.press('ArrowRight');
+    expect(document.activeElement).toBe(edit);
+    expect(edit!.tabIndex).toBe(0);
+    expect(file!.tabIndex).toBe(-1);
+    await nextTick();
+    expect(renders).toBe(0);
   });
 });
 

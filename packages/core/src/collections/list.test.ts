@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { createListCollection } from './list';
+import { createListCollection, defaultAccessors } from './list';
 
 interface Item {
   readonly key: string;
@@ -96,5 +96,45 @@ describe('createListCollection', () => {
     expect(list.keys).toEqual(['a']);
     expect(list.get('a')?.textValue).toBe('a');
     expect(list.duplicates).toEqual(['a', 'b']);
+  });
+});
+
+describe('default accessors', () => {
+  it('read key, textValue, isDisabled and items when none are given', () => {
+    const list = createListCollection(fruit);
+    expect(list.keys).toEqual(['apple', 'banana', 'lemon', 'lime', 'kiwi']);
+    expect(list.isEnabled('banana')).toBe(false);
+    expect(list.section('citrus')?.keys).toEqual(['lemon', 'lime']);
+    // No textValue reads as no text.
+    expect(list.get('apple')?.textValue).toBe('');
+  });
+
+  it('fill in only the accessors left out', () => {
+    const tools = [
+      { id: 'bold', label: 'Bold', isDisabled: true },
+      { id: 'italic', label: 'Italic' },
+    ];
+    const list = createListCollection(tools, {
+      getKey: (tool) => tool.id,
+      getTextValue: (tool) => tool.label,
+    });
+    expect(list.keys).toEqual(['bold', 'italic']);
+    expect(list.get('italic')?.textValue).toBe('Italic');
+    // `isDisabled` is the default's.
+    expect(list.enabledKeys()).toEqual(['italic']);
+  });
+
+  it('take disabled keys with no accessors', () => {
+    const list = createListCollection([{ key: 'a' }, { key: 'b' }], {}, ['b']);
+    expect(list.enabledKeys()).toEqual(['a']);
+  });
+
+  it('are the ones the collection components use', () => {
+    const item = { key: 'a', textValue: 'A', isDisabled: true, items: [] };
+    expect(defaultAccessors.getKey(item)).toBe('a');
+    expect(defaultAccessors.getTextValue(item)).toBe('A');
+    expect(defaultAccessors.isDisabled(item)).toBe(true);
+    expect(defaultAccessors.isDisabled({ key: 'b' })).toBe(false);
+    expect(defaultAccessors.getChildren(item)).toEqual([]);
   });
 });

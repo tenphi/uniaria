@@ -53,6 +53,33 @@ function tree(files: File[] = FILES, disabledKeys: string[] = []) {
 }
 
 describe('createTreeCollection', () => {
+  it('reads the default item shape without accessors, children in items', () => {
+    const files = createTreeCollection([
+      {
+        key: 'docs',
+        textValue: 'Docs',
+        items: [{ key: 'guide' }, { key: 'api', isDisabled: true }],
+      },
+      { key: 'readme' },
+    ]);
+    expect(files.nodes.map((node) => node.key)).toEqual([
+      'docs',
+      'guide',
+      'api',
+      'readme',
+    ]);
+    expect(files.get('docs')).toMatchObject({
+      textValue: 'Docs',
+      isBranch: true,
+    });
+    expect(files.get('api')?.isDisabled).toBe(true);
+    expect(files.visible(['docs']).enabledKeys()).toEqual([
+      'docs',
+      'guide',
+      'readme',
+    ]);
+  });
+
   it('reads each node’s place in the tree', () => {
     const files = tree();
     expect(files.nodes.map((node) => node.key)).toEqual([
