@@ -2903,6 +2903,14 @@ page's viewport meta sets `viewport-fit=cover`).
 - **The keyboard** is how much less of the screen the page gets while a
   field has focus than before it. Pinch-zoom doesn't count, and focus moving
   from one field to the next keeps the keyboard open.
+- **Only on a touch screen.** A keyboard is reported (`keyboardHeight`
+  above 0, `data-keyboard`) only while the primary pointer is coarse
+  (`(pointer: coarse)`): on a desktop, resizing the window or docking the
+  developer tools while a field has focus shrinks the page just as a
+  keyboard would. Android with `interactive-widget=resizes-content` shows
+  its keyboard the same way, by resizing the page, so there a device whose
+  primary pointer is a mouse or a trackpad reports no keyboard either. The
+  variables still follow the viewport.
 - **As focus leaves the fields**, the inset drops to 0 at once, as the
   keyboard starts to close, rather than when iOS reports it closed.
 - Every helper on the page shares one set of listeners per window.
@@ -2917,7 +2925,8 @@ avoidKeyboard(element: HTMLElement): () => void
 ```
 
 Keeps an element above the keyboard, like a chat composer or a toolbar at
-the bottom of the screen: while the keyboard is open, it lifts the element
+the bottom of the screen: while the keyboard is open (measured as for
+`trackViewport`, so only under a coarse pointer), it lifts the element
 by as much of it as the keyboard covers, through its `translate`, and sets
 `data-keyboard` on it. The element's own translate stays, percentages too,
 so a toolbar centered with `translate: -50%` stays centered. A transition

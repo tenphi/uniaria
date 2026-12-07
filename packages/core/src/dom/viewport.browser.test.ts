@@ -5,10 +5,20 @@ import type { ViewportState } from './viewport';
 
 /**
  * A visual viewport the test moves, as a phone's moves when the on-screen
- * keyboard opens: Chromium on a desktop has no keyboard to open.
+ * keyboard opens: Chromium on a desktop has no keyboard to open. Its
+ * primary pointer is coarse, as a phone's is, until the test says not.
  */
 function fakeViewport() {
   const original = Object.getOwnPropertyDescriptor(window, 'visualViewport');
+  const originalMatchMedia = window.matchMedia;
+  const pointer = { isCoarse: true };
+  window.matchMedia = (query: string) => {
+    const list = originalMatchMedia.call(window, query);
+    if (query !== '(pointer: coarse)') return list;
+    return Object.create(list, {
+      matches: { get: () => pointer.isCoarse },
+    }) as MediaQueryList;
+  };
   const target = new EventTarget();
   const state = {
     width: document.documentElement.clientWidth,
@@ -30,7 +40,12 @@ function fakeViewport() {
       Object.assign(state, next);
       target.dispatchEvent(new Event(type));
     },
+    /** Whether the primary pointer is coarse, as on a touch screen. */
+    setCoarse(isCoarse: boolean) {
+      pointer.isCoarse = isCoarse;
+    },
     restore() {
+      window.matchMedia = originalMatchMedia;
       if (original) Object.defineProperty(window, 'visualViewport', original);
       else Reflect.deleteProperty(window, 'visualViewport');
     },
@@ -159,6 +174,23 @@ describe('trackViewport', () => {
     ).not.toContain(0);
   });
 
+  it('reports no keyboard under a fine pointer, as when a desktop window shrinks', () => {
+    viewport.setCoarse(false);
+    const input = field();
+    const { host, last, variable } = track();
+    input.focus();
+    // A desktop window resized, or DevTools docked, with a field focused.
+    viewport.set({ height: height() - KEYBOARD });
+    expect(last()).toMatchObject({
+      keyboardHeight: 0,
+      height: height() - KEYBOARD,
+    });
+    expect(host.hasAttribute('data-keyboard')).toBe(false);
+    expect(variable('--visual-viewport-height')).toBe(
+      `${height() - KEYBOARD}px`,
+    );
+  });
+
   it('counts no inset for a pinch-zoomed page without a keyboard', () => {
     const { last } = track();
     viewport.set({
@@ -278,6 +310,17 @@ describe('avoidKeyboard', () => {
     );
     input.blur();
     expect(element.style.translate).toBe('');
+  });
+
+  it('lifts nothing under a fine pointer', () => {
+    viewport.setCoarse(false);
+    const input = field();
+    const element = bar();
+    cleanups.push(avoidKeyboard(element));
+    input.focus();
+    openKeyboard();
+    expect(element.style.translate).toBe('');
+    expect(element.hasAttribute('data-keyboard')).toBe(false);
   });
 
   it('puts its own translate back on cleanup', () => {

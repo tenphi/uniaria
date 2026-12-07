@@ -780,7 +780,12 @@ from UI SDK, after React Aria's `useViewportSize`: the inset drops to 0 as
 focus leaves the fields, since iOS reports the visual viewport only after
 the keyboard has closed, and stays 0 until the page shows it gone, a field
 takes focus or a second passes; the width leaves out a classic scrollbar
-(CSS WG issue 8099). `avoidKeyboard` reads the element's own translate
+(CSS WG issue 8099); and a keyboard is reported only while the primary
+pointer is coarse (owner, 2026-12-07, #266), since a desktop window resized
+or DevTools docked while a field has focus shrinks the page the same way.
+That also hides the keyboard of Android with
+`interactive-widget=resizes-content` on a device driven by a mouse or a
+trackpad. `avoidKeyboard` reads the element's own translate
 where a transition running on it ends, so binding it again while lifted
 isn't thrown off by the cleanup's transition back down. React Aria ignores
 every resize while pinch-zoomed; UniAria keeps UI SDK's rule, which counts

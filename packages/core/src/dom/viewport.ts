@@ -33,6 +33,13 @@
  *   screen (scaled by the zoom), so pinch-zoom or a layout viewport that
  *   shrinks with it doesn't hide it. Focus moving from one field to the
  *   next keeps it open; turning the phone while typing measures again.
+ * - **Only under a coarse pointer** (owner, 2026-12-07, #266). A desktop
+ *   window resized, or DevTools docked, while a field has focus shrinks
+ *   the page just as a keyboard does, so a keyboard is reported only while
+ *   the primary pointer is coarse. Android with
+ *   `interactive-widget=resizes-content` shows its keyboard the same way,
+ *   by resizing the page, so a device driven by a mouse or a trackpad
+ *   reports none there either.
  * - **The inset** is how much of the layout viewport's bottom the keyboard
  *   covers: less while iOS pans the page to keep a field in view, and 0
  *   where the browser resizes the page instead. Unmeasured, a pinch-zoomed
@@ -226,6 +233,14 @@ function insetOf(view: Window, size: ViewportSize, keyboardHeight: number) {
 function shareKeyboard(view: ViewportWindow): SharedKeyboard {
   const followers = new Set<KeyboardFollower>();
   const meter = keyboardMeter(view);
+  // A desktop window resized while a field has focus looks like a keyboard
+  // opening; only a touch screen has one. The meter still runs, so it knows
+  // the page without a keyboard if the pointer turns coarse.
+  const coarse = view.matchMedia?.('(pointer: coarse)');
+  const keyboardOf = (size: ViewportSize, event?: Event) => {
+    const height = meter(size, event);
+    return coarse?.matches ? height : 0;
+  };
   const shared: SharedKeyboard = {
     followers,
     height: 0,
@@ -233,7 +248,7 @@ function shareKeyboard(view: ViewportWindow): SharedKeyboard {
   };
   const measure = (event: Event) => {
     const size = sizeOf(view);
-    const height = meter(size, event);
+    const height = keyboardOf(size, event);
     shared.height = height;
     for (const follow of followers) follow(size, height, event);
   };
@@ -252,7 +267,7 @@ function shareKeyboard(view: ViewportWindow): SharedKeyboard {
     doc.removeEventListener('focusout', measure);
     delete view[KEY];
   };
-  shared.height = meter(sizeOf(view));
+  shared.height = keyboardOf(sizeOf(view));
   view[KEY] = shared;
   return shared;
 }
@@ -306,7 +321,8 @@ function safeAreaOf(view: Window, probe: HTMLElement) {
  * Follows the viewport on `element`: `--keyboard-inset`,
  * `--visual-viewport-width`, `--visual-viewport-height` and
  * `--visual-viewport-top`, in pixels, plus `data-keyboard` while the
- * keyboard is open. `onChange` hears every change, and once at the start.
+ * keyboard is open. A keyboard is reported only while the primary pointer
+ * is coarse. `onChange` hears every change, and once at the start.
  * Returns a cleanup that removes what it wrote.
  */
 export function trackViewport(
