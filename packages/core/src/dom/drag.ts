@@ -41,6 +41,9 @@
  * - **Escape.** With `shouldCancelOnEscape()`, Escape cancels a pointer drag
  *   and its default is prevented, so a layer around skips it (UI SDK, which
  *   also stops it; UniAria never stops propagation).
+ * - **Losing focus.** The window losing focus cancels a pointer drag, so
+ *   none goes on where nobody sees it (dnd-kit cancels when the page is
+ *   hidden; React Aria and UI SDK don't).
  * - **Keys.** Each arrow is a drag of its own, one step along its axis
  *   (`deltaX` or `deltaY` of ±1), as in React Aria; the definition scales
  *   it. Arrows are physical: Left is -1 in either reading direction.
@@ -79,7 +82,10 @@ export interface DragDetail {
   /** Where the pointer is, in client coordinates; the part's center for a key. */
   readonly x: number;
   readonly y: number;
-  /** On `dragend`: Escape, `pointercancel`, `cancel()` or a stop ended it. */
+  /**
+   * On `dragend`: Escape, `pointercancel`, the window losing focus,
+   * `cancel()` or a stop ended it.
+   */
   readonly isCanceled: boolean;
   /**
    * The event behind the report, for `changeOf()`: the last pointer event,
@@ -337,6 +343,12 @@ export function createDrag(
       key.preventDefault();
       abandon(drag);
     };
+    // The window lost focus (another window, a system dialog): the drag
+    // goes on where nobody sees it, so it ends as canceled.
+    const view = doc.defaultView;
+    const onBlur = (blur: Event) => {
+      if (blur.target === view) abandon(drag);
+    };
 
     const listeners = [
       ['pointermove', onMove],
@@ -347,6 +359,7 @@ export function createDrag(
       doc.addEventListener(type, listener);
     }
     doc.addEventListener('keydown', onKeyDown, true);
+    view?.addEventListener('blur', onBlur);
     if (pointerType === 'touch') disableTextSelection(element);
 
     const drag: Running = {
@@ -363,6 +376,7 @@ export function createDrag(
           doc.removeEventListener(type, listener);
         }
         doc.removeEventListener('keydown', onKeyDown, true);
+        view?.removeEventListener('blur', onBlur);
         if (element.hasPointerCapture?.(event.pointerId)) {
           element.releasePointerCapture(event.pointerId);
         }

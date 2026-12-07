@@ -443,4 +443,29 @@ describe('createDrag', () => {
       document.removeEventListener('click', listener);
     }
   });
+
+  it('cancels a drag when the window loses focus, and prevents the click after', async () => {
+    const { log } = mount();
+    const clicks: boolean[] = [];
+    const listener = (event: MouseEvent) => {
+      clicks.push(event.defaultPrevented);
+    };
+    document.addEventListener('click', listener);
+    try {
+      await mouse.uniPointerDown('#handle', 'left');
+      isHeld = true;
+      await mouse.uniPointerMove('#target', 'center');
+      await expect.poll(() => log.at(-1)).toMatch(/^drag mouse/);
+      // An element losing focus is no window losing it.
+      document.body.dispatchEvent(new FocusEvent('blur'));
+      expect(log.at(-1)).toMatch(/^drag mouse/);
+      window.dispatchEvent(new FocusEvent('blur'));
+      expect(log.at(-1)).toBe('dragend mouse 0,0 canceled');
+      await mouse.uniPointerUp('left');
+      isHeld = false;
+      await expect.poll(() => clicks).toEqual([true]);
+    } finally {
+      document.removeEventListener('click', listener);
+    }
+  });
 });

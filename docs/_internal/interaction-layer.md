@@ -253,8 +253,9 @@ ending the drag, and the click after a drag of 3 px or more prevented, only
 in the release's task. Where it differs from React Aria: `offsetX` and
 `offsetY` since the press come with each report, so a size is its start
 value plus the offset with no rounding adding up; `pointercancel`, Escape,
-disabling and stopping end the drag with `isCanceled`, so the definition puts
-back what it moved; a new press of the same kind ends a drag whose release
+the window losing focus (dnd-kit cancels when the page is hidden), disabling
+and stopping end the drag with `isCanceled`, so the definition puts back what
+it moved; a new press of the same kind ends a drag whose release
 the page missed; and the part gets `touch-action: none` inline, yielding to
 the consumer's, where React Aria leaves it to the consumer. Arrows are
 physical, as in both. `shouldStart` and `pointerTypes` came with the lasso.
@@ -623,7 +624,9 @@ innermost scroller under the pointer first, each axis on its own, then the
 page, vertically only; a scroller that can't go further hands over to the
 next one out; a pointer past the edge it was over, in line with it, keeps
 scrolling it; `inset()` starts an edge past a sticky header. After each
-frame that scrolled, `onScroll` gets how far each scroller went, and
+frame that scrolled, and after any scroll it didn't do of the page or of an
+element under the pointer as the drag began (the wheel, the keyboard, a
+script), `onScroll` gets how far each scroller went, and
 `scrolledAround()` sums the ones around an element: a reorder finds the
 place under a pointer at rest again and keeps its item under it (placed
 again in a microtask, where React and Vue render, so the frame paints it

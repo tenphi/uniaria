@@ -602,6 +602,33 @@ describe('createReorder near a scroller edge', () => {
     pointer('pointerup', { x: start.x, y: bottom }, {}, a);
   });
 
+  it('follows a scroll of the user’s own under a pointer at rest: moves the item on and keeps it under the pointer', async () => {
+    const { instance, root, items, changes } = mount({ keys, rootStyle });
+    root.scrollTop = 0;
+    const a = items.get('a')!;
+    const start = centerOf(a);
+    // The list's middle, outside its edge bands: nothing scrolls by itself.
+    const middle = root.getBoundingClientRect().top + 60;
+    pointer('pointerdown', start, {}, a);
+    pointer('pointermove', { x: start.x, y: start.y + 10 });
+    pointer('pointermove', { x: start.x, y: middle });
+    await frames(2);
+    expect(root.scrollTop).toBe(0);
+    const before = instance.getState().order.indexOf('a');
+    // The wheel, the keyboard or a script.
+    root.scrollTop = 120;
+    await frames(3);
+    const order = instance.getState().order;
+    expect(order.indexOf('a')).toBeGreaterThan(before + 1);
+    const box = a.getBoundingClientRect();
+    const dy = Number.parseFloat(a.style.getPropertyValue('--drag-y'));
+    expect(box.top + dy).toBeLessThan(middle);
+    expect(box.bottom + dy).toBeGreaterThan(middle);
+    pointer('pointerup', { x: start.x, y: middle }, {}, a);
+    expect(changes).toHaveLength(1);
+    expect(changes[0]!.keys.indexOf('a')).toBe(order.indexOf('a'));
+  });
+
   it('scrolls nothing with autoScroll: false', async () => {
     const { root, items } = mount({
       keys,

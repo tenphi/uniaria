@@ -484,7 +484,8 @@ behind it, to pass to `changeOf()`. It returns
   passed, so the drag goes on outside the part and the window.
 - **The click after.** A drag that moved 3 pixels or more prevents the
   click its release causes, so it never follows a link or toggles what it
-  ends on, also when Escape or `cancel()` ended it before the release. A
+  ends on, also when Escape, the window losing focus or `cancel()` ended it
+  before the release. A
   press that barely moves clicks as usual.
 - **Keys.** Each arrow is a drag of its own: `dragstart`, one `drag` with a
   delta of 1 or -1 along its axis, and `dragend`. Scale it to your step;
@@ -494,8 +495,9 @@ behind it, to pass to `changeOf()`. It returns
   `offsetX` or `offsetY` to it, rather than adding each delta, so rounding
   doesn't add up and a drag past a bound comes back where the pointer is.
 - **Canceled.** Escape (with `shouldCancelOnEscape`), `pointercancel`,
-  `cancel()`, disabling the part and stopping the instance end a drag with
-  `isCanceled`. A mouse moving with no button down ends it as finished.
+  the window losing focus, `cancel()`, disabling the part and stopping the
+  instance end a drag with `isCanceled`. A mouse moving with no button down
+  ends it as finished.
 - **Touch.** The part gets `touch-action: none` inline, unless it has an
   inline value of its own, so a touch drags instead of scrolling the page.
 
@@ -1731,14 +1733,14 @@ board. `createReorder`, `createMove`, `createLasso` and `createCellRange`
 use it (their `autoScroll` option); call it yourself for a drag of your
 own. After UI SDK's `createAutoScroll`.
 
-| Option               | Description                                                                                                                              |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `edge?`              | How far in from an edge scrolling starts, in px; 48.                                                                                     |
-| `speed?`             | The fastest it scrolls, in px a frame, with the pointer at the edge; 18.                                                                 |
-| `inset?(scroller)`   | How much of a scroller other content covers, like a sticky header: a number, or `{ top, right, bottom, left }`. The edge starts past it. |
-| `document?`          | The document the pointer is in; the global one by default.                                                                               |
-| `ignore?()`          | An element under the pointer to look past, like a dragged copy.                                                                          |
-| `onScroll?(details)` | Runs after each frame that scrolled, with `scrolled`: how far each scroller went since the drag began, as `{ scroller, x, y }`.          |
+| Option               | Description                                                                                                                                                                    |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `edge?`              | How far in from an edge scrolling starts, in px; 48.                                                                                                                           |
+| `speed?`             | The fastest it scrolls, in px a frame, with the pointer at the edge; 18.                                                                                                       |
+| `inset?(scroller)`   | How much of a scroller other content covers, like a sticky header: a number, or `{ top, right, bottom, left }`. The edge starts past it.                                       |
+| `document?`          | The document the pointer is in; the global one by default.                                                                                                                     |
+| `ignore?()`          | An element under the pointer to look past, like a dragged copy.                                                                                                                |
+| `onScroll?(details)` | Runs after each frame that scrolled, and after any other scroll around the pointer, with `scrolled`: how far each scroller went since the drag began, as `{ scroller, x, y }`. |
 
 It returns `update(x, y)`, which you call with the pointer's viewport
 position on every move, and `stop()`, as the drag ends.
@@ -1755,6 +1757,10 @@ position on every move, and `stop()`, as the drag ends.
 - **Holding still.** It scrolls every frame while the pointer rests near
   an edge. `scrolledAround(element, scrolled)` sums how far the scrollers
   around an element went, to move a dragged item along with its content.
+- **Any scroll.** A scroll it didn't do, of the page or of an element that
+  was under the pointer at the first `update()` (the wheel, the keyboard, a
+  script), runs `onScroll` the same way, so content that moves under a
+  pointer at rest is followed whoever scrolled it.
 - **The end stays put.** A scroller goes no further than the end it had
   when the drag began scrolling it. A dragged item translated to stay under
   the pointer adds to the scroll area as the content scrolls, which would
