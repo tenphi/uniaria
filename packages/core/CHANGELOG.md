@@ -1,5 +1,21 @@
 # @uniaria/core
 
+## 0.15.6
+
+### Patch Changes
+
+- [#267](https://github.com/tenphi/uniaria/pull/267) [`6464fac`](https://github.com/tenphi/uniaria/commit/6464fac58998a4a9fe1a01e913283dd4d8a468b4) Thanks [@tenphi](https://github.com/tenphi)! - `createDrag`: a drag that Escape or `cancel()` ended before its release (disabled or stopped mid-drag too) now prevents the click that release causes, as a drag that ends on its release does. It used to click what the drag ended on, such as a row's action after an Escape-cancelled reorder.
+
+- [#269](https://github.com/tenphi/uniaria/pull/269) [`2a25a9e`](https://github.com/tenphi/uniaria/commit/2a25a9e1ece1494f54cca90acf6f5ba1b8baa7ac) Thanks [@tenphi](https://github.com/tenphi)! - Drags follow a scroll they didn't cause, and end when the window loses focus. `createAutoScroll` reports a scroll of the page, or of an element that was under the pointer as the drag began, through `onScroll`, whoever scrolled it: the wheel, the keyboard or a script. So `createReorder`, `createTreeReorder`, `createTransfer`, `createMove`, `createResize`, `createSpans`, `createLasso` and `createCellRange` find the place under a pointer at rest again, and keep a dragged item under it, as they did only for auto-scroll's own scrolling. `createDrag` cancels a pointer drag when the window loses focus, and still prevents the click its release causes.
+
+- [#270](https://github.com/tenphi/uniaria/pull/270) [`40805d1`](https://github.com/tenphi/uniaria/commit/40805d16efce7e8b714adbada2311174d4851bfc) Thanks [@tenphi](https://github.com/tenphi)! - Runtime and selection fixes:
+  
+  - `ctx.link(key, select)` compares what `select` returns afresh after the link moves to another instance and after the instance restarts. A change on the new instance, or one made after a restart, that selected what the last one did used to go unseen, so `connect()`, `expose()` and watchers kept the old state.
+  - In a composition of three levels, the innermost definition gives a part the id the middle one sets with its `idOf` prop. A definition composing NumberField and passing it `inputId` used to get steppers whose `aria-controls` named the generated id instead.
+  - A watcher callback that stops its instance (a consumer that removes a custom element when it reports a change) ends the round of watchers: the rest used to run after `stop()`.
+  - `createSelection()`'s `selectAll()` selects nothing in single mode, as its docs say. It used to select every enabled item.
+  - A store listener that throws no longer keeps the listeners after it, the DOM binder included, from that version, nor `afterFlush` callbacks from running. Every listener runs, and the first error is thrown once the store has settled.
+
 ## 0.15.5
 
 ### Patch Changes
