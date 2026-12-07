@@ -39,6 +39,7 @@ import { comboboxConformance } from './combobox/combobox.conformance';
 import { comboboxItemsConformance } from './combobox/items.conformance';
 import { switchConformance } from './switch/switch.conformance';
 import { tabsConformance } from './tabs/tabs.conformance';
+import { tagGroupConformance } from './tag-group/tag-group.conformance';
 import { textFieldConformance } from './text-field/text-field.conformance';
 import { toggleButtonConformance } from './toggle-button/toggle-button.conformance';
 import { toggleButtonItemsConformance } from './toggle-button/items.conformance';
@@ -77,6 +78,7 @@ export {
   splitterConformance,
   switchConformance,
   tabsConformance,
+  tagGroupConformance,
   textFieldConformance,
   toggleButtonConformance,
   toggleButtonItemsConformance,
@@ -165,6 +167,12 @@ export type {
 } from './combobox/types';
 export type { SwitchProps, SwitchState } from './switch/types';
 export type { TabsItem, TabsProps, TabsState } from './tabs/types';
+export type {
+  TagGroupItem,
+  TagGroupProps,
+  TagGroupSelectionMode,
+  TagGroupState,
+} from './tag-group/types';
 export type { TextFieldProps, TextFieldState } from './text-field/types';
 export type {
   ToggleButtonProps,
@@ -226,4 +234,6 @@ export const suites = [
   // The Menu spec (phase 17).
   menuListConformance,
   menuConformance,
+  // The TagGroup spec (phase 21).
+  tagGroupConformance,
 ];
