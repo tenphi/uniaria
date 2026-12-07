@@ -230,9 +230,10 @@ handlers for the part, and the id of the long press description for its
   are left alone. A native control inside the part (a link, a button, an
   `<input>`, a `<select>`, a `<textarea>`, a `<summary>`, editable content)
   keeps its own Enter and Space: the part neither prevents them nor presses,
-  and the click the control's activation causes, which has no pointer
-  behind it, presses nothing either. A pointer press on it still presses the
-  part.
+  and the click the control's activation causes presses nothing either. A
+  click with no pointer behind it whose target is such a control (a screen
+  reader, `element.click()`, a `<label>`'s) belongs to the control too. A
+  pointer press on it still presses the part.
 - **Pointers.** A pointer press focuses the part unless
   `shouldPreventFocusOnPress()`, activates on the click that follows the
   release, and turns off text selection during a touch press. A click that a
@@ -508,9 +509,10 @@ keys, and the `event` behind it, to pass to `changeOf()`. It returns
   instance end a drag with `isCanceled`. A mouse moving with no button down
   ends it as finished.
 - **Why it ended.** `cause` on `dragend` names it, so you can treat cancels
-  apart, as Slider does: Escape and the window losing focus put the value
-  back, while the browser's `pointercancel` (a touch that turns into a
-  scroll, a system gesture) and a stop keep what the drag reached.
+  apart, as Slider and Splitter do: Escape and the window losing focus put
+  the value back, while the browser's `pointercancel` (a touch that turns
+  into a scroll, a system gesture), a new press and a stop keep what the
+  drag reached.
 
   | `cause`         | What ended the drag                                                                                       |
   | --------------- | --------------------------------------------------------------------------------------------------------- |

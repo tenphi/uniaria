@@ -105,10 +105,10 @@ an element, so a layout with them is known only in the browser (SSR).
 
 ## Events
 
-| Event        | Detail                             | When                                                                                                                                                                   |
-| ------------ | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| layoutChange | the layout, and its change details | Every change: each move of a drag, each key, a collapse, an action, and the space changing under panels with pixel bounds.                                             |
-| layoutCommit | the layout, and its change details | Once the change is done: a drag ends, a key is released (a held key commits once, on release or when focus leaves), a collapse, an action. Not for the space changing. |
+| Event        | Detail                             | When                                                                                                                                                                                                             |
+| ------------ | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| layoutChange | the layout, and its change details | Every change: each move of a drag, each key, a collapse, an action, and the space changing under panels with pixel bounds.                                                                                       |
+| layoutCommit | the layout, and its change details | Once the change is done: a drag ends, a key is released (a held key commits once, on release, when focus leaves or when the splitter stops; settled in #266), a collapse, an action. Not for the space changing. |
 
 `layoutCommit` is UI SDK's `onLayoutCommit` and UI Kit's `onSizeChange`: it
 is what a consumer that saves the layout listens to.

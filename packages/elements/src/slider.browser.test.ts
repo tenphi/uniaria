@@ -192,6 +192,32 @@ describe('the reasons a change reports', () => {
     expect(commits).toEqual([70]);
   });
 
+  it('commits a track press that never moved when the element goes, and no release after', async () => {
+    const { host, at } = render('default-value="50"');
+    const { commits, commitReasons } = record(host);
+    await pointer.down(at(30));
+    host.remove();
+    expect(commits).toEqual([30]);
+    expect(commitReasons).toEqual(['press']);
+    await pointer.up();
+    expect(commits).toEqual([30]);
+  });
+
+  it('commits what a held key moved when it stops', async () => {
+    const { host } = render('default-value="50"');
+    const { commits, commitReasons } = record(host);
+    input(host).focus();
+    await keyboard.down('ArrowRight');
+    await keyboard.down('ArrowRight');
+    // Stopped with focus still on the input, as an adapter may stop it
+    // first: removing the element commits as focus leaves in Chromium.
+    host.instance.stop();
+    expect(commits).toEqual([52]);
+    expect(commitReasons).toEqual(['step']);
+    await keyboard.up('ArrowRight');
+    expect(commits).toEqual([52]);
+  });
+
   it("input for a screen reader's adjustment, which commits at once", () => {
     const { host } = render('default-value="50"');
     const { changes, commits } = record(host);

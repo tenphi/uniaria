@@ -28,7 +28,8 @@
  * during a drag and a press on stacked thumbs. `createDrag` captures the
  * pointer on the track, so a drag goes on outside it. Escape and the window
  * losing focus put the values back where the press found them; the
- * browser's `pointercancel` and a stop commit what the drag reached.
+ * browser's `pointercancel` and a stop commit what a press, a drag or a
+ * held key reached.
  */
 
 import { NumberFormatter } from '@internationalized/number';
@@ -543,6 +544,14 @@ export const slider = defineBehavior({
     ctx.watch(isLocked, (locked) => {
       if (!locked) return;
       if (gesture) finish(gesture, false);
+      endKeys();
+    });
+    // Stopping ends a press or held keys as finished, as `createArea` does:
+    // a press that never moved would otherwise keep its document listeners
+    // and commit on a release after the stop. A drag that started ends
+    // through `createDrag`'s own stop, with its last event.
+    ctx.effect(() => () => {
+      if (gesture && !drag.isDragging()) finish(gesture, false);
       endKeys();
     });
 

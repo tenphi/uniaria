@@ -303,12 +303,12 @@ value plus the offset with no rounding adding up; `pointercancel`, Escape,
 the window losing focus (dnd-kit cancels when the page is hidden), disabling
 and stopping end the drag with `isCanceled`, so the definition puts back what
 it moved, and `dragend`'s `cause` says which (decided 2026-12-07), so a
-value control tells them apart: Slider and Area put the value back on
-Escape and the window losing focus, and keep what the drag reached on
-`pointercancel` (a touch that scrolls, a system gesture), disabling and a
-stop. Splitter puts the layout back on `pointercancel` too, and commits
-what a drag reached on disabling and on a stop, as Slider and Area do; a
-new press of the same kind ends a drag whose release
+value control tells them apart: Slider, Area and Splitter put the value
+back on Escape and the window losing focus, and keep what the drag reached
+on `pointercancel` (a touch that scrolls, a system gesture), disabling and
+a stop; a stop also commits what a press that never moved or a held key
+reached (settled in #266); a new press of the same kind ends a drag whose
+release
 the page missed; and the part gets `touch-action: none` inline, yielding to
 the consumer's, where React Aria leaves it to the consumer. Arrows are
 physical, as in both. `shouldStart` and `pointerTypes` came with the lasso.

@@ -82,8 +82,18 @@ function start() {
     pointer('pointermove', 20);
     pointer('pointermove', 40);
   };
+  /** A key on the handle, bubbling as a real one does. */
+  const key = (type: 'keydown' | 'keyup', name: string, repeat = false) =>
+    handle.dispatchEvent(
+      new KeyboardEvent(type, {
+        key: name,
+        repeat,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
   const files = () => Math.round(instance.getState().layout.files!);
-  return { instance, handle, pointer, dragRight, files, log, stop };
+  return { instance, handle, pointer, dragRight, key, files, log, stop };
 }
 
 describe('splitter drags', () => {
@@ -91,6 +101,14 @@ describe('splitter drags', () => {
     const { dragRight, pointer, files, log } = start();
     dragRight();
     pointer('pointerup', 40);
+    expect(files()).toBe(35);
+    expect(log).toEqual(['change drag 30', 'change drag 35', 'commit drag 35']);
+  });
+
+  it('commits the layout a drag reached when the browser cancels the pointer', () => {
+    const { dragRight, pointer, files, log } = start();
+    dragRight();
+    pointer('pointercancel', 40);
     expect(files()).toBe(35);
     expect(log).toEqual(['change drag 30', 'change drag 35', 'commit drag 35']);
   });
@@ -109,5 +127,27 @@ describe('splitter drags', () => {
     dragRight();
     stop();
     expect(log).toEqual(['change drag 30', 'change drag 35', 'commit drag 35']);
+  });
+});
+
+describe('splitter keys', () => {
+  it('commit once a held key comes up', () => {
+    const { key, files, log } = start();
+    key('keydown', 'ArrowRight');
+    key('keydown', 'ArrowRight', true);
+    expect(files()).toBe(27);
+    expect(log).toEqual(['change step 26', 'change step 27']);
+    key('keyup', 'ArrowRight');
+    expect(log).toEqual(['change step 26', 'change step 27', 'commit step 27']);
+  });
+
+  it('commit what a held key moved when the splitter stops', () => {
+    const { key, stop, log } = start();
+    key('keydown', 'ArrowRight');
+    key('keydown', 'ArrowRight', true);
+    stop();
+    expect(log).toEqual(['change step 26', 'change step 27', 'commit step 27']);
+    key('keyup', 'ArrowRight');
+    expect(log).toHaveLength(3);
   });
 });

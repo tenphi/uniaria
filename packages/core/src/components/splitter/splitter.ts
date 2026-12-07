@@ -23,12 +23,13 @@
  *   the drag started with plus the pointer's offset, so the handle follows
  *   the pointer from where it was pressed and waits at a bound for it to
  *   come back; a collapsible panel snaps at half the way below its minimum.
- *   Escape, the window losing focus and `pointercancel` put back the layout
- *   the drag started from; disabling and a stop commit what it reached.
+ *   Escape and the window losing focus put back the layout the drag
+ *   started from; `pointercancel` (a touch turned scroll, a system
+ *   gesture), disabling and a stop commit what it reached, as in Slider.
  *   Keys are the definition's own: a held key's repeats report each move
- *   and commit once, on release or when focus leaves, and one step past a
- *   collapsible panel's minimum collapses it. Enter and a double-click
- *   collapse or expand (Resolved questions 3).
+ *   and commit once, on release, when focus leaves or at a stop, and one
+ *   step past a collapsible panel's minimum collapses it. Enter and a
+ *   double-click collapse or expand (Resolved questions 3).
  * - **Styles.** The layout is written inline through the part props, minus
  *   each property the consumer set inline (`./inline-styles.ts`), so a drag
  *   renders nothing in React or Vue.
@@ -441,15 +442,12 @@ export const splitter = defineBehavior({
         if (draggingKey.get() === drag?.key) draggingKey.set(null);
         if (!drag) return;
         const isMoved = !isSameLayout(sizes(), drag.start);
-        // Escape, the window losing focus and the browser's cancel put the
-        // layout back. Disabling the splitter (Props) and a stop end a drag
-        // as finished: its changes already reported the layout it reached,
-        // so a consumer that saves on commit stays in step, as with Slider.
-        if (
-          detail.isCanceled &&
-          detail.cause !== 'stop' &&
-          !props.isDisabled()
-        ) {
+        // Escape and the window losing focus put the layout back. The
+        // browser's `pointercancel`, disabling the splitter (Props) and a
+        // stop end a drag as finished: its changes already reported the
+        // layout it reached, so a consumer that saves on commit stays in
+        // step, as with Slider and `createArea`.
+        if (detail.cause === 'escape' || detail.cause === 'blur') {
           if (isMoved) request(drag.start, changeOf('drag', detail.event));
           return;
         }
@@ -550,6 +548,8 @@ export const splitter = defineBehavior({
       if (pressing?.key === key && pressing.code === keyEvent.key)
         endKeys(keyEvent);
     };
+    // Stopping commits what a held key moved, as it commits a drag.
+    ctx.effect(() => () => endKeys());
 
     // Measuring the space (Space, in the module notes).
     let root: HTMLElement | null = null;
