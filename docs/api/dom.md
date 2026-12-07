@@ -2584,9 +2584,9 @@ createVirtualizer(ctx, options: VirtualizerOptions): VirtualizerHandle
 
 Renders only the rows of a long list that are in or near the scrolled
 view, so thousands of rows cost a few dozen elements: a server log, a
-table's rows, a strip of days. Listbox, Select and Combobox virtualize
-through it with their `virtualizer` prop; a definition of your own calls it
-directly. The engine comes from `@uniaria/core/virtual`, so only lists that
+table's rows, a strip of days. Listbox, Select, Autocomplete and Combobox
+virtualize through it with their `virtualizer` prop; a definition of your
+own calls it directly. The engine comes from `@uniaria/core/virtual`, so only lists that
 virtualize load it.
 
 | Option                      | Description                                                                                                                                                       |

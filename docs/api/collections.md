@@ -690,8 +690,9 @@ pass the same one, so your matches agree with theirs.
 ## Virtualization
 
 A virtualized list renders only the options in and near its scrolled view:
-a few dozen elements stand in for thousands of items. Listbox, Select and
-Combobox virtualize when you pass an engine as their `virtualizer` prop:
+a few dozen elements stand in for thousands of items. Listbox, Select,
+Autocomplete and Combobox virtualize when you pass an engine as their
+`virtualizer` prop:
 
 ```ts
 import { virtualizer } from '@uniaria/core/virtual';
