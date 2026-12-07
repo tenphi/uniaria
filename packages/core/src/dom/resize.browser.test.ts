@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createInstance, defineBehavior } from '../runtime';
 import type { ChangeOptions } from '../runtime';
 import { createBinder } from './binder';
+import { createItemPress } from './press';
 import { createResize } from './resize';
 import type {
   Resize,
@@ -13,6 +14,7 @@ import type {
   ResizeOptions,
 } from './resize';
 import type { DomHandlers } from './types';
+import { mergeHandlers } from './types';
 
 const stops: (() => void)[] = [];
 afterEach(() => {
@@ -43,6 +45,13 @@ interface MountOptions {
   readonly handlers?: (key: string) => DomHandlers;
   /** The frame's own style, in place of a plain 400 × 300 box. */
   readonly rootStyle?: string;
+  /** Boxes pressed with `createItemPress`, as in a list that selects. */
+  readonly hasPress?: boolean;
+  /**
+   * The frame's `pointerdown` calls `draw()` for every press, as the docs
+   * say, rather than only for one on the frame itself.
+   */
+  readonly drawsOnEveryPress?: boolean;
 }
 
 /** A frame of boxes placed by their custom properties, with handles. */
@@ -55,7 +64,10 @@ function mount({
   options = {},
   handlers,
   rootStyle = 'position: relative; width: 400px; height: 300px',
+  hasPress = false,
+  drawsOnEveryPress = false,
 }: MountOptions = {}) {
+  const presses: string[] = [];
   const changes: {
     boxes: Readonly<Record<string, ResizeBox>>;
     change: ChangeOptions;
@@ -92,8 +104,16 @@ function mount({
         },
         ...options,
       });
+      const press = hasPress
+        ? createItemPress(ctx, {
+            element: (each) => ctx.itemElement('box', each) as HTMLElement,
+            isDisabled: () => false,
+            onPress: (each) => presses.push(each),
+          })
+        : null;
       return {
         resize,
+        press,
         setBoxes: (next: Record<string, ResizeBox>) => boxes.set(next),
       };
     },
@@ -104,7 +124,7 @@ function mount({
         on: {
           // A press on empty space draws a box.
           pointerdown: (event: PointerEvent) => {
-            if (event.target !== root) return;
+            if (!drawsOnEveryPress && event.target !== root) return;
             const area = root.getBoundingClientRect();
             api.resize.draw(
               event,
@@ -117,7 +137,12 @@ function mount({
       },
     }),
     connectItem: ({ api }, part, key) => {
-      if (part === 'box') return api.resize.itemProps(key, handlers?.(key));
+      if (part === 'box') {
+        return api.resize.itemProps(
+          key,
+          mergeHandlers(api.press?.handlers(key) ?? {}, handlers?.(key) ?? {}),
+        );
+      }
       const [box, handle] = handleOf.get(key)!;
       return api.resize.handleProps(box, handle);
     },
@@ -186,6 +211,7 @@ function mount({
       handleElements.get(keyOf(key, handle))!,
     changes,
     messages,
+    presses,
     placed,
     stop,
     restart,
@@ -432,6 +458,29 @@ describe('createResize with a pointer', () => {
     expect(changes).toHaveLength(1);
   });
 
+  it('ends a box press without pressing when a drag moves or resizes the box', () => {
+    const { box, handle, changes, presses } = mount({ hasPress: true });
+    const a = box('a');
+    const click = (target: Element) =>
+      target.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }),
+      );
+    // A press that doesn't move still presses.
+    const start = centerOf(a);
+    pointer('pointerdown', start, {}, a);
+    pointer('pointerup', start, {}, a);
+    click(a);
+    expect(presses).toEqual(['a']);
+    dragBy(a, [[30, 0]]).drop();
+    click(a);
+    expect(changes).toHaveLength(1);
+    const e = handle('a', 'e');
+    dragBy(e, [[30, 0]]).drop();
+    click(e);
+    expect(changes).toHaveLength(2);
+    expect(presses).toEqual(['a']);
+  });
+
   it('moves nothing when allowsMove says no, and leaves the box its touch scrolling', () => {
     const { box, handle, changes } = mount({
       options: { allowsMove: () => false },
@@ -539,6 +588,16 @@ describe('createResize with a pointer', () => {
     ]);
   });
 
+  it('brings back no box that went mid-drag', () => {
+    const { api, box, changes } = mount();
+    const drag = dragBy(box('a'), [[30, 0]]);
+    expect(api.resize.draft()).toMatchObject({ key: 'a', handle: 'move' });
+    // Another person deletes it.
+    api.setBoxes({ b: api.resize.box('b')! });
+    drag.drop();
+    expect(changes).toEqual([]);
+  });
+
   it('starts nothing on a disabled box', () => {
     const { box, handle, changes } = mount({
       options: { isDisabled: (each) => each === 'a' },
@@ -563,6 +622,32 @@ describe('createResize with a pointer', () => {
     restart();
     expect(placed('a')).toEqual(['20px', '20px', '100px', '60px']);
     expect(box('a').hasAttribute('data-dragging')).toBe(false);
+  });
+});
+
+describe('createResize with two pointers', () => {
+  const touch = (id: number, isPrimary: boolean) => ({
+    pointerId: id,
+    pointerType: 'touch',
+    isPrimary,
+  });
+
+  it('keeps resizing the box the first finger holds when a second lands on another', () => {
+    const { api, handle, changes } = mount();
+    const se = handle('a', 'se');
+    const nw = handle('b', 'nw');
+    const start = centerOf(se);
+    pointer('pointerdown', start, touch(1, true), se);
+    pointer('pointerdown', centerOf(nw), touch(2, false), nw);
+    pointer('pointermove', { x: start.x + 2, y: start.y }, touch(1, true));
+    pointer('pointermove', { x: start.x + 20, y: start.y }, touch(1, true));
+    expect(api.resize.draft()).toMatchObject({ key: 'a', handle: 'se' });
+    pointer('pointerup', { x: start.x + 20, y: start.y }, touch(1, true), se);
+    expect(changes).toHaveLength(1);
+    expect(changes[0]!.boxes).toEqual({
+      a: { x: 20, y: 20, width: 120, height: 60 },
+      b: { x: 200, y: 150, width: 80, height: 80 },
+    });
   });
 });
 
@@ -602,6 +687,51 @@ describe('createResize drawing a box', () => {
         box: { x: 260, y: 170, width: 40, height: 30 },
       },
     ]);
+  });
+
+  it('leaves a box or handle drag that bubbles to a surface drawing on every press', () => {
+    const { api, root, box, handle, changes } = mount({
+      drawsOnEveryPress: true,
+    });
+    const moved = dragBy(box('a'), [[30, 0]]);
+    expect(api.resize.draft()).toMatchObject({ key: 'a', handle: 'move' });
+    moved.drop();
+    const resized = dragBy(handle('b', 'e'), [[20, 0]]);
+    expect(api.resize.draft()).toMatchObject({ key: 'b', handle: 'e' });
+    resized.drop();
+    expect(changes.map((each) => Object.keys(each.boxes))).toEqual([
+      ['a', 'b'],
+      ['a', 'b'],
+    ]);
+    expect(changes[0]!.boxes.a).toEqual({
+      x: 50,
+      y: 20,
+      width: 100,
+      height: 60,
+    });
+    expect(changes[1]!.boxes.b!.width).toBe(100);
+    // A press on empty space still draws.
+    const area = root.getBoundingClientRect();
+    const at = { x: area.left + 300, y: area.top + 20 };
+    pointer('pointerdown', at, {}, root);
+    pointer('pointermove', { x: at.x + 40, y: at.y + 30 });
+    pointer('pointerup', { x: at.x + 40, y: at.y + 30 }, {}, root);
+    expect(changes[2]!.boxes.drawn).toEqual({
+      x: 300,
+      y: 20,
+      width: 40,
+      height: 30,
+    });
+  });
+
+  it('leaves a press the box took to it even when the event cannot be prevented', () => {
+    const { api, box } = mount({ drawsOnEveryPress: true });
+    const a = box('a');
+    const start = centerOf(a);
+    pointer('pointerdown', start, { cancelable: false }, a);
+    pointer('pointermove', { x: start.x + 30, y: start.y });
+    expect(api.resize.draft()).toMatchObject({ key: 'a', handle: 'move' });
+    pointer('pointerup', { x: start.x + 30, y: start.y }, {}, a);
   });
 
   it('keeps a drawn box square with Shift, and draws nothing for a press that does not move', () => {
@@ -659,6 +789,31 @@ describe('createResize near a scroller edge', () => {
     expect(placed('a')[3]).toBe(`${height}px`);
     pointer('pointerup', { x: start.x, y: bottom }, {}, s);
     expect(changes[0]!.boxes.a!.height).toBe(height);
+  });
+
+  it('keeps a box drawn on a surface that scrolls itself under the pointer', async () => {
+    const { api, root, changes } = mount({
+      boxes: {
+        a: { x: 20, y: 20, width: 100, height: 40 },
+        b: { x: 20, y: 600, width: 100, height: 40 },
+      },
+      rootStyle:
+        'position: relative; width: 400px; height: 120px; overflow: auto',
+    });
+    root.scrollTop = 0;
+    const area = root.getBoundingClientRect();
+    const at = { x: area.left + 300, y: area.top + 10 };
+    const bottom = area.bottom - 4;
+    pointer('pointerdown', at, {}, root);
+    pointer('pointermove', { x: at.x + 20, y: at.y + 10 });
+    pointer('pointermove', { x: at.x + 20, y: bottom });
+    await frames(8);
+    const scrolled = root.scrollTop;
+    expect(scrolled).toBeGreaterThan(20);
+    const height = bottom - at.y + scrolled;
+    expect(api.resize.draft()!.box.height).toBe(height);
+    pointer('pointerup', { x: at.x + 20, y: bottom }, {}, root);
+    expect(changes[0]!.boxes.drawn!.height).toBe(height);
   });
 });
 
@@ -773,7 +928,7 @@ describe('createResize from code', () => {
       api.resize.resizeTo('a', { x: 390, y: -10, width: 500, height: 50 }),
     ).toBe(true);
     expect(changes[0]!.boxes.a).toEqual({ x: 0, y: 0, width: 400, height: 50 });
-    expect(changes[0]!.change).toEqual({ reason: 'action' });
+    expect(changes[0]!.change).toMatchObject({ reason: 'action' });
     expect(api.resize.resizeBy('a', 'e', -15, 0)).toBe(true);
     expect(changes[1]!.boxes.a!.width).toBe(385);
     expect(messages.map((each) => each.box.width)).toEqual([400, 385]);
@@ -785,8 +940,41 @@ describe('createResize from code', () => {
     expect(messages.at(-1)!.handle).toBe('move');
   });
 
-  it('reports a refused change as not taken, and says nothing', () => {
-    const { api, messages } = mount({ options: { onResize: () => false } });
+  it('keeps aspect() in a box set from code, the size that changed more leading', () => {
+    const { api, changes } = mount({
+      options: { aspect: () => 2, bounds: () => BOUNDS },
+    });
+    // Box A is 100 by 60: the height changed more, so it leads.
+    expect(
+      api.resize.resizeTo('a', { x: 0, y: 0, width: 100, height: 100 }),
+    ).toBe(true);
+    expect(changes[0]!.boxes.a).toEqual({
+      x: 0,
+      y: 0,
+      width: 200,
+      height: 100,
+    });
+    api.resize.resizeTo('a', { x: 0, y: 0, width: 300, height: 100 });
+    expect(changes[1]!.boxes.a).toEqual({
+      x: 0,
+      y: 0,
+      width: 300,
+      height: 150,
+    });
+    // At most 400 wide inside the bounds, so 200 high, and moved inside.
+    api.resize.resizeTo('a', { x: 50, y: 250, width: 1000, height: 150 });
+    expect(changes[2]!.boxes.a).toEqual({
+      x: 0,
+      y: 100,
+      width: 400,
+      height: 200,
+    });
+  });
+
+  it('reports a cancelled change as not taken, and says nothing', () => {
+    const { api, messages } = mount({
+      options: { onResize: (_boxes, change) => change.cancel() },
+    });
     expect(api.resize.resizeBy('a', 'se', 10, 10)).toBe(false);
     expect(messages).toEqual([]);
   });

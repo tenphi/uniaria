@@ -63,11 +63,11 @@ import {
   spanValueOnGrid,
   stackSpans,
 } from '../collections';
-import type { ChangeOptions } from '../runtime';
+import type { ChangeDetails, ChangeOptions } from '../runtime';
 import { announce } from './announcer';
 import { createAutoScroll } from './auto-scroll';
 import type { AutoScroll, AutoScrollSettings } from './auto-scroll';
-import { changeOf } from './change';
+import { changeOf, requestChange } from './change';
 import { createDrag } from './drag';
 import { isComposing } from './events';
 import { isRtl } from './locale';
@@ -124,14 +124,16 @@ export interface SpansOptions<S extends Span = Span> {
   spans(): readonly S[];
   /**
    * Asks for new spans, once per drop, key or call. Pass `change` on to a
-   * bindable's `set()` and return what it returns. `details` says which
-   * span changed, and how.
+   * bindable's `set()`. `details` says which span changed, and how.
+   * Cancelling it refuses the change: `change.cancel()` here, or the
+   * bindable's owner cancelling the details it got. A controlled value
+   * that arrives on the next render isn't a refusal.
    */
   onSpansChange(
     spans: readonly S[],
-    change: ChangeOptions,
+    change: ChangeDetails,
     details: SpanChange,
-  ): boolean | void;
+  ): void;
   /** Where tracks start, in their units; 0. */
   min?(): number;
   /** Where tracks end; 100. */
@@ -195,7 +197,11 @@ export interface Spans<S extends Span = Span> {
   edgeProps(id: string, edge: SpanEdge): DomPartProps;
   /** The value under a point on a track, on the grid: for a hover line or a "new event at" menu. */
   valueAt(track: string, x: number, y: number): number;
-  /** Changes a span at once, inside the limits; the reason is `action` by default. Returns whether it took. */
+  /**
+   * Changes a span at once, inside the limits; the reason is `action` by
+   * default. Returns `false` when nothing changes or the change is
+   * cancelled.
+   */
   update(
     id: string,
     patch: Partial<Omit<S, 'id'>>,
@@ -253,6 +259,15 @@ export function createSpans<S extends Span = Span>(
 ): Spans<S> {
   const draft = ctx.state<SpansDraft<S> | null>(null);
   let pressed: Pressed<S> | null = null;
+  /**
+   * A press the drag hasn't taken yet: it becomes `pressed` only in
+   * `shouldStart`, so a second finger or another pointer the drag turns
+   * away never replaces the press a drag runs from.
+   */
+  let offered: {
+    readonly element: HTMLElement | null;
+    take(): Pressed<S> | null;
+  } | null = null;
   /** A press on an empty track, for the click that makes a span. */
   let drawPress: { track: string; at: number; base: S } | null = null;
   /** The last presses an edge and a span took, so the parts around leave them. */
@@ -442,7 +457,10 @@ export function createSpans<S extends Span = Span>(
     details: SpanChange,
   ) => {
     const span = find(spans, details.id) ?? find(value(), details.id);
-    if (options.onSpansChange(spans, change, details) === false) return false;
+    const isTaken = requestChange(change, (asked) =>
+      options.onSpansChange(spans, asked, details),
+    );
+    if (!isTaken) return false;
     if (span) say(details.action, span);
     return true;
   };
@@ -570,17 +588,26 @@ export function createSpans<S extends Span = Span>(
   };
 
   const drag = createDrag(ctx, {
-    element: () => pressed?.element ?? null,
+    element: () => (offered ? offered.element : (pressed?.element ?? null)),
     threshold: 3,
     allowsKeyboard: () => false,
     shouldCancelOnEscape: () => true,
     // A press a control inside the span handled, or one in a text field,
     // where it places the caret, stays theirs.
-    shouldStart: (event) =>
-      pressed !== null &&
-      draft.get() === null &&
-      !event.defaultPrevented &&
-      !isTextEntry(event.composedPath?.()[0] ?? event.target),
+    shouldStart: (event) => {
+      if (
+        !offered ||
+        draft.get() !== null ||
+        event.defaultPrevented ||
+        isTextEntry(event.composedPath?.()[0] ?? event.target)
+      ) {
+        return false;
+      }
+      const press = offered.take();
+      if (!press) return false;
+      pressed = press;
+      return true;
+    },
     onDragStart: () => {
       const press = pressed;
       if (!press) return false;
@@ -680,19 +707,32 @@ export function createSpans<S extends Span = Span>(
     return null;
   };
 
+  /** Hands a press to the drag, which takes it through `shouldStart` or not. */
+  const offer = (
+    event: PointerEvent,
+    element: HTMLElement | null,
+    take: () => Pressed<S> | null,
+  ) => {
+    offered = { element, take };
+    try {
+      drag.handlers.pointerdown?.(event as never);
+    } finally {
+      offered = null;
+    }
+  };
+
   const onSpanPointerDown = (id: string, event: PointerEvent) => {
     spanPointer = event;
     if (event === edgePointer) return;
     const span = find(value(), id);
     if (!span || isDisabled(span)) return;
-    pressed = {
+    offer(event, element(id), () => ({
       kind: 'move',
       span,
       grabbed:
         rawValueAt(span.track, event.clientX, event.clientY) - span.start,
       element: element(id),
-    };
-    drag.handlers.pointerdown?.(event as never);
+    }));
   };
 
   const onEdgePointerDown = (
@@ -704,13 +744,8 @@ export function createSpans<S extends Span = Span>(
     spanPointer = event;
     const span = find(value(), id);
     if (!span || isDisabled(span)) return;
-    pressed = {
-      kind: 'resize',
-      span,
-      edge,
-      element: edgeElement(event, edge) ?? element(id),
-    };
-    drag.handlers.pointerdown?.(event as never);
+    const node = edgeElement(event, edge) ?? element(id);
+    offer(event, node, () => ({ kind: 'resize', span, edge, element: node }));
   };
 
   const onTrackPointerDown = (track: string, event: PointerEvent) => {
@@ -718,15 +753,21 @@ export function createSpans<S extends Span = Span>(
     if (event === spanPointer || !options.create) return;
     const node = trackElement(track);
     if (!node) return;
-    const at = snap(
-      rawValueAt(track, event.clientX, event.clientY),
-      Math.floor,
-    );
-    const base = options.create({ id: '', track, start: at, end: at + step() });
-    if (!base) return;
-    drawPress = { track, at, base };
-    pressed = { kind: 'draw', track, at, base, element: node };
-    drag.handlers.pointerdown?.(event as never);
+    offer(event, node, () => {
+      const at = snap(
+        rawValueAt(track, event.clientX, event.clientY),
+        Math.floor,
+      );
+      const base = options.create?.({
+        id: '',
+        track,
+        start: at,
+        end: at + step(),
+      });
+      if (!base) return null;
+      drawPress = { track, at, base };
+      return { kind: 'draw', track, at, base, element: node };
+    });
   };
 
   const onTrackClick = (track: string, event: MouseEvent) => {
@@ -910,7 +951,16 @@ export function createSpans<S extends Span = Span>(
           : patch.end === undefined
             ? 'end'
             : 'size';
-      const next = fit({ ...span, ...patch }, keep);
+      // On the grid, as a key or a drag puts it.
+      const next = fit(
+        {
+          ...span,
+          ...patch,
+          ...(patch.start === undefined ? {} : { start: snap(patch.start) }),
+          ...(patch.end === undefined ? {} : { end: snap(patch.end) }),
+        },
+        keep,
+      );
       const spans = replaced(value(), next);
       if (!allowed(spans, next)) return false;
       const action =

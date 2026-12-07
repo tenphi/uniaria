@@ -223,6 +223,17 @@ describe('sectorOf', () => {
     expect(sectorOf(-30, 0, 2, { start: 1 / 4 })).toBe(1);
   });
 
+  it('turns the wedges by whole turns and more, either way', () => {
+    // A start of 1.75 is a start of 0.75, and -1.25 is 0.75 too.
+    for (const start of [0.75, 1.75, 2.75, -0.25, -1.25]) {
+      expect(sectorOf(0, -30, 4, { start })).toBe(1);
+      expect(sectorOf(30, 0, 4, { start })).toBe(2);
+      expect(sectorOf(0, 30, 4, { start })).toBe(3);
+      expect(sectorOf(-30, 0, 4, { start })).toBe(0);
+      expect(sectorOf(-21, 21, 8, { start })).toBe(7);
+    }
+  });
+
   it('points nowhere with fewer than one wedge', () => {
     expect(sectorOf(0, -30, 0)).toBe(-1);
     expect(sectorOf(0, -30, Number.NaN)).toBe(-1);

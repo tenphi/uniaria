@@ -21,6 +21,7 @@
  */
 
 import {
+  byId,
   describeElement,
   ids,
   isDisabledElement,
@@ -62,7 +63,7 @@ async function reopen(
   roles: readonly string[],
   source: string,
 ): Promise<Element | undefined> {
-  if (context.doc.activeElement !== trigger) return undefined;
+  if (context.active() !== trigger) return undefined;
   await context.press(key);
   const popup = popupOf(trigger, roles);
   if (!popup || !isShown(popup)) {
@@ -73,10 +74,10 @@ async function reopen(
     return undefined;
   }
   context.watch(popup);
-  if (!popup.contains(context.doc.activeElement)) {
+  if (!popup.contains(context.active())) {
     context.problem(
       popup,
-      `opened with ${key}, but focus stayed on ${describeElement(context.doc.activeElement)}; it moves into the ${roles[0]} (APG ${source}).`,
+      `opened with ${key}, but focus stayed on ${describeElement(context.active())}; it moves into the ${roles[0]} (APG ${source}).`,
     );
   }
   return popup;
@@ -93,12 +94,13 @@ async function hasClosedOnEscape(
   source: string,
 ): Promise<boolean> {
   await context.press('Escape');
-  const now = (popup.id && context.doc.getElementById(popup.id)) || popup;
+  // A popup rendered again on close is found by its id, in the root's tree.
+  const now = (popup.id && byId(context.root, popup.id)) || popup;
   if (isShown(now)) {
     context.problem(popup, `Escape should close it (APG ${source}).`);
     return false;
   }
-  const active = context.doc.activeElement;
+  const active = context.active();
   if (trigger && active !== trigger) {
     context.problem(
       trigger,
@@ -109,8 +111,8 @@ async function hasClosedOnEscape(
 }
 
 /**
- * Menu: an open menu and its button, items with their states, arrows, Home and
- * End, typeahead, Escape and Enter.
+ * Menu: an open menu and its button, items with their states, arrows that
+ * may wrap, Home and End where they don't, typeahead, Escape and Enter.
  */
 export async function menu(context: PatternContext): Promise<void> {
   const popup = findWidget(context, ['menu']);
@@ -172,7 +174,7 @@ export async function menu(context: PatternContext): Promise<void> {
   };
   // Tab leaves a menu, so its items need no tab stop, but never more than one.
   checkTabStop(context, composite, false);
-  const active = context.doc.activeElement;
+  const active = context.active();
   if (
     !popup.contains(active) &&
     !active?.hasAttribute('aria-activedescendant')
@@ -191,7 +193,7 @@ export async function menu(context: PatternContext): Promise<void> {
   await checkNavigation(context, composite, {
     next: [arrows.next],
     previous: [arrows.previous],
-    hasHomeEnd: true,
+    homeEnd: 'unless-wrapping',
   });
   await checkTypeahead(context, composite, arrows);
   await returnTo(context, composite, start, arrows);
@@ -255,10 +257,10 @@ async function checkEnterActivates(
     );
     return;
   }
-  if (context.doc.activeElement !== trigger) {
+  if (context.active() !== trigger) {
     context.problem(
       trigger,
-      `focus should return here when an item's Enter closes the menu, but went to ${describeElement(context.doc.activeElement)} (APG menu button).`,
+      `focus should return here when an item's Enter closes the menu, but went to ${describeElement(context.active())} (APG menu button).`,
     );
   } else {
     await reopen(context, trigger, 'Enter', ['menu'], 'menu button');
@@ -303,10 +305,9 @@ const isNativeModal = (el: Element): boolean =>
 /**
  * Dialog and alert dialog: a name, focus inside, and Escape. A modal one,
  * one that makes the page behind it inert, also keeps Tab inside and needs
- * `aria-modal="true"`, which goes past the APG's letter: its dialog pattern
- * is modal, and says so only in prose. One that only keeps Tab inside
- * leaves the page usable, so it has no `aria-modal`. A non-modal one, like
- * a popover with role dialog, lets Tab move on.
+ * `aria-modal="true"`, as the APG's modal dialog has. One that only keeps
+ * Tab inside leaves the page usable, so it has no `aria-modal`. A non-modal
+ * one, like a popover with role dialog, lets Tab move on.
  */
 async function modal(
   context: PatternContext,
@@ -329,29 +330,29 @@ async function modal(
       'has no aria-describedby; an alert dialog points it at its message (APG alert dialog).',
     );
   }
-  const isInside = () => popup.contains(context.doc.activeElement);
+  const isInside = () => popup.contains(context.active());
   if (!isInside()) {
     context.problem(
       popup,
-      `is open, but focus is on ${describeElement(context.doc.activeElement)}; opening a dialog moves focus into it (APG ${source}).`,
+      `is open, but focus is on ${describeElement(context.active())}; opening a dialog moves focus into it (APG ${source}).`,
     );
     return;
   }
   // A modal dialog keeps Tab and Shift+Tab inside, past the last stop and
-  // the first; a non-modal one lets Tab move on, and focus comes back for
-  // Escape.
-  const first = context.doc.activeElement as HTMLElement | null;
+  // the first; a non-modal one lets Tab move on, out of the page too when
+  // nothing follows it, and focus comes back for Escape.
+  const first = context.active() as HTMLElement | null;
   const isNative = isNativeModal(popup);
   const isPageInert = isNative || isPageBehindInert(popup);
   const stops = tabStops(popup).length;
   let isTrapped = true;
   for (const key of ['Tab', 'Shift+Tab']) {
-    const from = context.doc.activeElement;
+    const from = context.active();
     let hasMoved = false;
     for (let press = 0; press <= stops && isTrapped; press++) {
-      await context.press(key);
+      await context.press(key, { canLeavePage: true });
       if (!isInside()) isTrapped = false;
-      if (context.doc.activeElement !== from) hasMoved = true;
+      if (context.active() !== from) hasMoved = true;
     }
     if (isTrapped && !hasMoved && stops > 1) {
       context.problem(
@@ -362,9 +363,12 @@ async function modal(
   }
   const isModal = isPageInert || popup.getAttribute('aria-modal') === 'true';
   if (isModal && !isTrapped) {
+    const where = context.doc.hasFocus()
+      ? `to ${describeElement(context.active())}`
+      : 'out of the page';
     context.problem(
       popup,
-      `is modal, but Tab moved focus out of it, to ${describeElement(context.doc.activeElement)}; it wraps inside (APG ${source}).`,
+      `is modal, but Tab moved focus out of it, ${where}; it wraps inside (APG ${source}).`,
     );
   }
   if (isModal && popup.getAttribute('aria-modal') !== 'true' && !isNative) {
@@ -452,10 +456,10 @@ export async function combobox(context: PatternContext): Promise<void> {
   if (isExpanded()) {
     context.problem(box, 'Escape should close its popup (APG combobox).');
   }
-  if (context.doc.activeElement !== box) {
+  if (context.active() !== box) {
     context.problem(
       box,
-      `focus stays here when Escape closes the popup, but went to ${describeElement(context.doc.activeElement)} (APG combobox).`,
+      `focus stays here when Escape closes the popup, but went to ${describeElement(context.active())} (APG combobox).`,
     );
   }
   if (wasOpen && !isExpanded()) await context.press('ArrowDown');
@@ -478,13 +482,13 @@ async function checkActiveOption(
   };
   if (!composite.items().length) return;
   const isFocusKept = (key: string) => {
-    if (context.doc.activeElement !== box) {
+    if (context.active() !== box) {
       context.problem(
         box,
-        `${key} moved DOM focus to ${describeElement(context.doc.activeElement)}; it stays on the combobox, with aria-activedescendant naming the option (APG combobox).`,
+        `${key} moved DOM focus to ${describeElement(context.active())}; it stays on the combobox, with aria-activedescendant naming the option (APG combobox).`,
       );
     }
-    return context.doc.activeElement === box;
+    return context.active() === box;
   };
   if (!currentItem(context, composite)) {
     await context.press('ArrowDown');

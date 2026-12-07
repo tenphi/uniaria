@@ -30,7 +30,7 @@
 [data-uni="button"] > *:where(:not([data-element="Description"]):has(~ [data-element="Label"])), [data-uni="button"] > *:where(:not([data-element="Description"]):not(:has(~ [data-element="Label"])):is([data-element="Label"] ~ *)) { grid-row: 1 / -1; }
 
 @media (not (forced-colors: active)) {
-  [data-uni="button"]:where([data-focus-visible]:not([data-invalid])) { outline: var(--uni-outline-width) solid var(--uni-accent-outline-color); outline-offset: var(--uni-border-width); }
+  [data-uni="button"]:where([data-focus-visible]) { outline: var(--uni-outline-width) solid var(--uni-accent-outline-color); outline-offset: var(--uni-border-width); }
 }
 
 [data-uni="button"]:where(:has(> [data-element="Label"])) { display: inline-grid; gap: 0px; }
@@ -55,8 +55,8 @@
 
 [data-uni="button"] > *:where(:not([data-element="Description"]):is([data-element="Label"] ~ *)) { grid-column: suffix; margin-inline: calc(0.5 * var(--uni-gap)) 0; }
 
-@media (not (forced-colors: active)) {
-  [data-uni="button"]:where([data-focus-visible][data-invalid]) { outline: var(--uni-outline-width) solid var(--uni-danger-outline-color); outline-offset: var(--uni-border-width); }
+@media (forced-colors: active) {
+  [data-uni="button"]:where([data-focus-visible]) { outline: var(--uni-outline-width) solid highlight; outline-offset: var(--uni-border-width); }
 }
 
 @media (not (forced-colors: active)) {
@@ -74,10 +74,6 @@
 [data-uni="button"]:where(:has(> [data-element="Label"])):where([data-uni-part$="-frame"] > *) { grid-template-columns: subgrid; }
 
 [data-uni="button"]:where(:has(> [data-element="Description"]):has(> [data-element="Label"])) { grid-template-rows: auto auto; }
-
-@media (forced-colors: active) {
-  [data-uni="button"]:where([data-focus-visible]) { outline: var(--uni-outline-width) solid highlight; outline-offset: var(--uni-border-width); }
-}
 
 @media (not (forced-colors: active)) {
   [data-uni="button"]:where([data-variant="quiet"]:is(:disabled, :not([data-disabled]):not([data-hovered]):not([data-pressed]):not(:disabled), [data-disabled])) { background-color: transparent; }

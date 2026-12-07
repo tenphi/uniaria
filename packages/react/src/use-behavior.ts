@@ -19,11 +19,11 @@ import type {
   StateOf,
 } from '@uniaria/core';
 import { createInstance, isOwnerDefinition } from '@uniaria/core';
-import type { Binder } from '@uniaria/core/dom';
+import type { Binder, PartProvision } from '@uniaria/core/dom';
 import {
   createBinder,
   isDevelopment,
-  provideOwner,
+  provideOnParts,
   requestOwner,
   warn,
 } from '@uniaria/core/dom';
@@ -41,6 +41,7 @@ import {
 
 import { OwnerContext, findOwner } from './owner';
 import {
+  NATIVE_EVENTS,
   reactEventName,
   reactPropName,
   reactPropValue,
@@ -84,6 +85,10 @@ interface Internal<D extends AnyDefinition> {
   readonly refs: Map<string, (element: Element | null) => void>;
   /** Per item part and event type; the key comes from the element. */
   readonly itemHandlers: Map<string, (event: SyntheticEvent) => void>;
+  /** Per item part, for `NATIVE_EVENTS`; the key comes from the element. */
+  readonly itemListeners: Map<string, (event: Event) => void>;
+  /** The element each part, or item, listens on for `NATIVE_EVENTS`. */
+  readonly listened: Map<string, Element>;
   /** Per item part and key: its ref, and the props it last rendered. */
   readonly items: Map<
     string,
@@ -110,6 +115,8 @@ interface Internal<D extends AnyDefinition> {
   isLinkedByContext: boolean;
   /** The inherited links that came from React context. */
   readonly keysLinkedByContext: Set<LinkKey>;
+  /** The owner provided on its part elements while started. */
+  provision?: PartProvision;
   rendered?: {
     readonly connected: unknown;
     readonly parts: Record<string, ReactPartProps>;
@@ -157,6 +164,29 @@ function checkOwnership<D extends AnyDefinition>(
         `written by UniAria, but the element has ${actual === null ? 'none' : `"${actual}"`}. ` +
         'Pass it as a prop, or drop it from the JSX.',
     );
+  }
+}
+
+/**
+ * Listens on a part's element, under `id` (the part, or an item's part and
+ * key), for the `NATIVE_EVENTS` its props handle as it attaches, which React
+ * has no prop for, and no longer on the element `id` had before.
+ */
+function listenNatively(
+  listened: Map<string, Element>,
+  id: string,
+  element: Element | null,
+  on: PartProps['on'],
+  listener: (event: Event) => void,
+): void {
+  const previous = listened.get(id);
+  if (previous === element) return;
+  listened.delete(id);
+  for (const type of NATIVE_EVENTS) {
+    previous?.removeEventListener(type, listener);
+    if (!element || !on?.[type]) continue;
+    element.addEventListener(type, listener);
+    listened.set(id, element);
   }
 }
 
@@ -218,6 +248,26 @@ function createGetItemProps<D extends AnyDefinition>(
           current.checked.add(element);
           checkOwnership(current, part, element, entry?.rendered?.props);
         }
+        let listener = current.itemListeners.get(part);
+        if (!listener) {
+          listener = (event: Event) => {
+            const target = current.binder.itemOf(
+              event.currentTarget as Element,
+            );
+            if (!target) return;
+            current.instance
+              .connectItem(target.part as never, target.key)
+              .on?.[event.type]?.(event as never);
+          };
+          current.itemListeners.set(part, listener);
+        }
+        listenNatively(
+          current.listened,
+          id,
+          element,
+          entry?.rendered?.props.on,
+          listener,
+        );
         const pending = current.attaching.get(id);
         if (pending) pending.element = element;
         else {
@@ -236,6 +286,9 @@ function createGetItemProps<D extends AnyDefinition>(
     if (item.rendered?.props === props) return item.rendered.react;
     const result = toReactAttrs(props, {});
     for (const type of Object.keys(props.on ?? {})) {
+      const name = reactEventName(type);
+      // Listened for on the element: the ref.
+      if (name === undefined) continue;
       const handlerKey = `${part}:${type}`;
       let handler = itemHandlers.get(handlerKey);
       if (!handler) {
@@ -248,7 +301,7 @@ function createGetItemProps<D extends AnyDefinition>(
         };
         itemHandlers.set(handlerKey, handler);
       }
-      result[reactEventName(type)] = handler;
+      result[name] = handler;
     }
     const react = { ...result, ref: item.ref } as ReactPartProps;
     item.rendered = { props, react };
@@ -281,6 +334,9 @@ function toReactParts<D extends AnyDefinition>(
     // Handlers keep their identity across renders and call the handler from
     // the latest connect() with the native event.
     for (const type of Object.keys(props.on ?? {})) {
+      const name = reactEventName(type);
+      // Listened for on the element: the ref.
+      if (name === undefined) continue;
       const key = `${part}:${type}`;
       let handler = handlers.get(key);
       if (!handler) {
@@ -292,10 +348,14 @@ function toReactParts<D extends AnyDefinition>(
         };
         handlers.set(key, handler);
       }
-      result[reactEventName(type)] = handler;
+      result[name] = handler;
     }
     let ref = refs.get(part);
     if (!ref) {
+      const latest = () =>
+        (instance.connect() as Readonly<Record<string, PartProps>>)[part];
+      const listener = (event: Event) =>
+        latest()?.on?.[event.type]?.(event as never);
       ref = (element: Element | null) => {
         // Once per element: one attached again (StrictMode does) carries
         // what the binder wrote since the render.
@@ -303,6 +363,13 @@ function toReactParts<D extends AnyDefinition>(
           internal.checked.add(element);
           checkOwnership(internal, part, element);
         }
+        listenNatively(
+          internal.listened,
+          part,
+          element,
+          latest()?.on,
+          listener,
+        );
         binder.attach(part, element);
       };
       refs.set(part, ref);
@@ -331,6 +398,8 @@ export function useBehavior<D extends AnyDefinition>(
       handlers: new Map(),
       refs: new Map(),
       itemHandlers: new Map(),
+      itemListeners: new Map(),
+      listened: new Map(),
       items: new Map(),
       getItemProps: createGetItemProps(() => ref.current!),
       attaching: new Map(),
@@ -393,22 +462,15 @@ export function useBehavior<D extends AnyDefinition>(
       binder.start();
     });
     // Answers owner requests from custom elements and React components that
-    // find their owner through the DOM.
-    const unprovide = isOwnerDefinition(definition)
-      ? definition.parts.flatMap((part: string) => {
-          const element = instance.element(part as PartOf<D>);
-          return element
-            ? [
-                provideOwner(
-                  instance as unknown as Instance,
-                  element as Element,
-                ),
-              ]
-            : [];
-        })
-      : [];
+    // find their owner through the DOM, on the part elements as they change.
+    const provision = isOwnerDefinition(definition)
+      ? provideOnParts(instance as unknown as Instance)
+      : undefined;
+    provision?.update();
+    internal.provision = provision;
     return () => {
-      for (const stop of unprovide) stop();
+      provision?.stop();
+      internal.provision = undefined;
       binder.stop();
       instance.stop();
     };
@@ -453,6 +515,8 @@ export function useBehavior<D extends AnyDefinition>(
 
   useIsomorphicLayoutEffect(() => {
     flushAttaching(internal);
+    // A part rendered after mount, or on another element, answers too.
+    internal.provision?.update();
     syncing.add(instance);
     try {
       instance.sync();

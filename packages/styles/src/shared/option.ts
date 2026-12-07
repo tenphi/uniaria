@@ -66,7 +66,6 @@ export const optionStyles = {
   fontFamily: 'inherit',
   // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
   fontSize: '$uni-font-size',
-  // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
   lineHeight: '$uni-line-height',
   textOverflow: 'ellipsis',
   display: {
@@ -97,6 +96,23 @@ export const optionStyles = {
     border: '2bw #current right bottom',
     rotate: '45deg',
   },
+} satisfies Styles;
+
+/**
+ * The letters a consumer marks in an option's text, Autocomplete's and
+ * Combobox's `optionText` (a `<mark>` per match, from `matchSegments()`):
+ * bold while the text matched, and in the option's own colors, so a mark
+ * reads on a selected option's fill and under forced colors alike. While
+ * it didn't (`data-matched` absent, as once the filter shows every
+ * option), a mark not rendered again is plain text. Bold is weight 600,
+ * as every bold text here: the package has no weight tokens.
+ */
+export const optionMatchStyles = {
+  $: 'OptionText mark',
+  fill: '#clear',
+  color: '#current',
+  // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
+  fontWeight: { '': false, '@own(:is(OptionText[data-matched] *))': '600' },
 } satisfies Styles;
 
 /**
@@ -173,7 +189,6 @@ export const optionPartStyles = {
     },
     // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
     fontSize: '$uni-font-size',
-    // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
     lineHeight: '$uni-line-height',
   },
 } satisfies Styles;

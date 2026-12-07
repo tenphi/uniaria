@@ -222,7 +222,8 @@ stay mounted and move through three phases you can animate:
 - `data-exiting` is present after closing until the animations running on the
   part and inside it finish, `::backdrop` included. UniAria reads them from
   the page with `getAnimations()`, so durations stay in your CSS and nothing
-  waits a fixed time.
+  waits a fixed time. Inside the part, only animations the close started
+  count: a spinner or a progress bar already running there isn't waited for.
 - `data-open` is present while open. A tooltip opened without its delay also
   gets `data-instant`, so it can skip the entrance.
 

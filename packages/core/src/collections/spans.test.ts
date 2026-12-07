@@ -52,6 +52,53 @@ describe('fitSpan', () => {
       fitSpan({ ...span, start: -20, end: 40 }, 'size', range),
     ).toMatchObject({ start: 0, end: 60 });
   });
+
+  it('holds a slid span to the size limits too', () => {
+    expect(
+      fitSpan({ ...span, start: 10, end: 11 }, 'size', {
+        ...range,
+        minSize: 30,
+      }),
+    ).toMatchObject({ start: 10, end: 40 });
+    expect(
+      fitSpan({ ...span, start: -100, end: 400 }, 'size', {
+        min: 0,
+        max: 240,
+        step: 15,
+      }),
+    ).toMatchObject({ start: 0, end: 240 });
+    expect(
+      fitSpan({ ...span, start: 600, end: 900 }, 'size', {
+        ...range,
+        maxSize: 120,
+      }),
+    ).toMatchObject({ start: 600, end: 720 });
+  });
+
+  it('moves the kept edge back when the shortest span would cross the range', () => {
+    const day = { min: 0, max: 240, step: 15, minSize: 30 };
+    expect(
+      fitSpan({ ...span, start: 225, end: 240 }, 'start', day),
+    ).toMatchObject({ start: 210, end: 240 });
+    expect(fitSpan({ ...span, start: 0, end: 10 }, 'end', day)).toMatchObject({
+      start: 0,
+      end: 30,
+    });
+    expect(
+      fitSpan({ ...span, start: 200, end: 300 }, 'end', day),
+    ).toMatchObject({ start: 200, end: 240 });
+  });
+
+  it('keeps a span inside a range shorter than its shortest', () => {
+    expect(
+      fitSpan({ ...span, start: 0, end: 10 }, 'size', {
+        min: 0,
+        max: 20,
+        step: 15,
+        minSize: 30,
+      }),
+    ).toMatchObject({ start: 0, end: 20 });
+  });
 });
 
 describe('isSpanFree', () => {

@@ -50,7 +50,7 @@ export function currentItem(
   context: PatternContext,
   composite: Composite,
 ): Element | undefined {
-  const active = context.doc.activeElement;
+  const active = context.active();
   const items = composite.items();
   const descendant = active?.getAttribute('aria-activedescendant');
   if (descendant) return items.find((item) => item.id === descendant);
@@ -158,19 +158,20 @@ async function expectMove(
   key: string,
   allowed: readonly Element[],
   expected: string,
+  reason?: string,
 ): Promise<Element> {
   const from = currentItem(context, composite);
   await context.press(key);
   const to = currentItem(context, composite);
   if (to && allowed.includes(to)) return to;
   const outcome = !to
-    ? `focus went to ${describeElement(context.doc.activeElement)}, outside the ${composite.noun}s`
+    ? `focus went to ${describeElement(context.active())}, outside the ${composite.noun}s`
     : to === from
       ? 'focus stayed'
       : `focus went to ${describeElement(to)}`;
   context.problem(
     from ?? composite.container,
-    `${key} should move focus to ${expected}, ${describeElement(allowed[0])}, but ${outcome} (APG ${composite.source}).`,
+    `${key} should move focus to ${expected}, ${describeElement(allowed[0])}, but ${outcome}${reason ? `; ${reason}` : ''} (APG ${composite.source}).`,
   );
   // Every later key would start from outside the composite.
   if (!to) throw STOPPED;
@@ -212,7 +213,18 @@ export interface NavigationMoves {
   readonly previous: readonly string[];
   /** Whether arrows wrap past the ends: required, forbidden, or left open. */
   readonly shouldWrap?: boolean;
-  readonly hasHomeEnd: boolean;
+  /**
+   * Whether Home and End move to the first and last item: always, never,
+   * or only where the arrows don't wrap, as in a menu.
+   */
+  readonly homeEnd: 'always' | 'never' | 'unless-wrapping';
+  /**
+   * Whether the arrows are pressed past the ends, as they are unless this is
+   * `false`. A combobox's popup may give focus back to the combobox there,
+   * so its arrows only step between the ends, with the first key of each
+   * way, and Home and End aren't pressed.
+   */
+  readonly shouldPassEnds?: boolean;
   /**
    * Runs after every move, for what a move also changes, like checking a radio.
    */
@@ -221,8 +233,10 @@ export interface NavigationMoves {
 
 /**
  * Checks the arrows, and Home and End where the pattern has them: from the
- * item that has focus, forward and back, then past both ends. Returns the
- * item focus started on, for `returnTo`.
+ * item that has focus, forward and back, then past both ends, unless told
+ * not to. Where Home and End depend on wrapping, they are checked when the
+ * arrow past the end doesn't wrap. Returns the item focus started on, for
+ * `returnTo`.
  */
 export async function checkNavigation(
   context: PatternContext,
@@ -244,7 +258,7 @@ export async function checkNavigation(
     );
     moves.onMove?.(key, to);
   };
-  const jump = async (key: 'Home' | 'End') => {
+  const jump = async (key: 'Home' | 'End', reason?: string) => {
     const all = composite.items();
     const allowed =
       key === 'Home'
@@ -256,13 +270,28 @@ export async function checkNavigation(
       key,
       allowed,
       `the ${key === 'Home' ? 'first' : 'last'} ${composite.noun}`,
+      reason,
     );
     moves.onMove?.(key, to);
   };
-  if (moves.hasHomeEnd) await jump('Home');
+  if (moves.shouldPassEnds === false) {
+    // A step toward the side that has an item to reach, and one back.
+    if (!currentItem(context, composite)) await step(nextKey, true);
+    const all = composite.items();
+    const current = currentItem(context, composite);
+    if (scan(all, (current ? all.indexOf(current) : -1) + 1, 1).hasReached) {
+      await step(nextKey, true);
+      await step(previousKey, false);
+    } else {
+      await step(previousKey, false);
+      await step(nextKey, true);
+    }
+    return start;
+  }
+  if (moves.homeEnd === 'always') await jump('Home');
   for (const key of moves.next) await step(key, true);
   for (const key of moves.previous) await step(key, false);
-  if (moves.hasHomeEnd) {
+  if (moves.homeEnd === 'always') {
     await jump('End');
   } else {
     // Walks to the last item, a step at a time.
@@ -275,8 +304,15 @@ export async function checkNavigation(
     }
   }
   // Past the end, then back.
+  const last = currentItem(context, composite);
   await step(nextKey, true);
+  const hasWrapped = currentItem(context, composite) !== last;
   await step(previousKey, false);
+  if (moves.homeEnd === 'unless-wrapping' && !hasWrapped) {
+    const reason = "where arrows don't wrap, Home and End go to the ends";
+    await jump('Home', reason);
+    await jump('End', reason);
+  }
   return start;
 }
 

@@ -28,6 +28,10 @@
  */
 const IMPLICIT_ROLES: readonly (readonly [selector: string, role: string])[] = [
   ['button', 'button'],
+  [
+    'input[type=button], input[type=submit], input[type=reset], input[type=image]',
+    'button',
+  ],
   ['a[href]', 'link'],
   ['input[type=checkbox][switch]', 'switch'],
   ['input[type=checkbox]', 'checkbox'],
@@ -100,16 +104,30 @@ function labelledByOf(el: Element): string {
     .split(/\s+/)
     .map((id) => (id ? byId(el, id) : null))
     .filter((label): label is Element => label !== null)
-    .map((label) => label.getAttribute('aria-label') ?? contentOf(label, true))
+    .map(
+      (label) =>
+        label.getAttribute('aria-label')?.trim() || contentOf(label, true),
+    )
     .join(' ');
 }
 
+/** The labels a browser gives submit and reset buttons without a value. */
+const DEFAULT_BUTTON_LABELS: Readonly<Record<string, string>> = {
+  submit: 'Submit',
+  reset: 'Reset',
+};
+
 /**
- * What an element is called by its own markup: an image's alt, a fieldset's
- * legend, an icon's `<title>`.
+ * What an element is called by its own markup: an image's alt, a button
+ * input's value, a fieldset's legend, an icon's `<title>`.
  */
 function embeddedName(el: Element): string {
   if (el.localName === 'img') return el.getAttribute('alt') ?? '';
+  if (el instanceof HTMLInputElement) {
+    if (el.type === 'image') return el.alt || el.value;
+    if (!/^(button|submit|reset)$/.test(el.type)) return '';
+    return el.value || (DEFAULT_BUTTON_LABELS[el.type] ?? '');
+  }
   if (el.localName === 'fieldset') {
     const legend = [...el.children].find(
       (child) => child.localName === 'legend',
@@ -220,7 +238,8 @@ const NAME_SOURCES: readonly ((el: Element) => string)[] = [
 
 /**
  * An approximate accessible name: what `aria-labelledby`, `aria-label`,
- * labels, an image's alt, content for roles named by it, or `title` give,
+ * labels, an image's alt, a button input's value, content for roles named
+ * by it, or `title` give,
  * with whitespace collapsed. Content counts its images' alt, its icons'
  * names and its elements' own labels.
  */

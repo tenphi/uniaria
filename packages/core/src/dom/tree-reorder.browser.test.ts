@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { userEvent } from 'vitest/browser';
 
 import type { TreeRow } from '../collections';
 import { createInstance, defineBehavior, prop } from '../runtime';
@@ -10,6 +11,7 @@ import type {
   TreeReorderMove,
   TreeReorderOptions,
 } from './tree-reorder';
+import type { DomHandlers } from './types';
 
 const stops: (() => void)[] = [];
 afterEach(() => {
@@ -18,6 +20,12 @@ afterEach(() => {
 });
 
 const nextTask = () => new Promise((resolve) => setTimeout(resolve));
+const frames = (count: number) =>
+  new Promise<void>((resolve) => {
+    const step = (left: number) =>
+      left ? requestAnimationFrame(() => step(left - 1)) : resolve();
+    step(count);
+  });
 
 /** Rows from `key:level` pairs. */
 const rowsOf = (text: string): TreeRow[] =>
@@ -43,6 +51,10 @@ interface MountOptions {
   readonly collapsed?: readonly string[];
   readonly dir?: 'ltr' | 'rtl';
   readonly hasHandles?: boolean;
+  /** The tree's own style, in place of a plain column. */
+  readonly rootStyle?: string;
+  /** Other handlers for each row, passed to `itemProps()`. */
+  readonly handlers?: (key: string) => DomHandlers;
 }
 
 /**
@@ -56,6 +68,8 @@ function mount({
   collapsed = [],
   dir = 'ltr',
   hasHandles = false,
+  rootStyle = 'display: flex; flex-direction: column; width: 200px',
+  handlers,
 }: MountOptions = {}) {
   let rows = rowsOf(initial);
   const changes: {
@@ -89,15 +103,14 @@ function mount({
     expose: ({ api }) => ({ rows: api.rows() }),
     connect: () => ({ root: { attrs: {} } }),
     connectItem: ({ api }, part, key) =>
-      part === 'item' ? api.itemProps(key) : api.handleProps(key),
+      part === 'item'
+        ? api.itemProps(key, handlers?.(key))
+        : api.handleProps(key),
   });
   const host = document.createElement('uni-tree');
   const root = document.createElement('div');
   root.dir = dir;
-  root.setAttribute(
-    'style',
-    'display: flex; flex-direction: column; width: 200px',
-  );
+  root.setAttribute('style', rootStyle);
   const items = new Map<string, HTMLElement>();
   for (const row of rows) {
     const item = document.createElement('div');
@@ -274,6 +287,17 @@ describe('createTreeReorder with the keyboard', () => {
     expect(shown()).toBe(TREE);
   });
 
+  it('reads the reading direction from the tree, not from a row with its own', () => {
+    const { items, shown } = mount();
+    const b = items.get('b')!;
+    b.dir = 'rtl';
+    b.focus();
+    key(b, 'Enter');
+    key(b, 'ArrowRight');
+    expect(shown()).toBe('a:1 a1:2 a2:2 b:2 c:1 c1:2');
+    key(b, 'Escape');
+  });
+
   it('never lets a row adopt the children below it', () => {
     const { items, shown } = mount();
     const b = items.get('b')!;
@@ -359,9 +383,41 @@ describe('createTreeReorder with the keyboard', () => {
     expect(shown()).toBe('b:1 a:1 a1:2 a2:2 c:1 c1:2');
     key(b, 'ArrowDown');
     expect(shown()).toBe(TREE);
-    // Into the collapsed item, as its last child.
+    // Not into the collapsed item, where its rows are out of sight.
     key(b, 'ArrowRight');
-    expect(shown()).toBe('a:1 a1:2 a2:2 b:2 c:1 c1:2');
+    expect(shown()).toBe(TREE);
+  });
+
+  it('skips the inside of a collapsed item, so the keys keep the row', async () => {
+    // a holds a1, hidden while a is collapsed; x is open.
+    const { items, shown, messages, instance } = mount({
+      rows: 'x:1 x1:2 a:1 a1:2 b:1 c:1',
+      collapsed: ['a'],
+    });
+    const b = items.get('b')!;
+    b.focus();
+    await userEvent.keyboard('{Enter}');
+    // In a level would be inside a, out of sight: nothing fits.
+    await userEvent.keyboard('{ArrowRight}');
+    expect(shown()).toBe('x:1 x1:2 a:1 a1:2 b:1 c:1');
+    await nextTask();
+    expect(document.activeElement).toBe(b);
+    await userEvent.keyboard('{Escape}');
+    expect(instance.api.isMoving('b')).toBe(false);
+    expect(messages.map((message) => message.type)).toEqual(['grab', 'cancel']);
+    await nextTask();
+    expect(document.activeElement).toBe(b);
+    // x1 aims for level 2, but below a it goes on at level 1.
+    const x1 = items.get('x1')!;
+    x1.focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard('{ArrowDown}');
+    expect(shown()).toBe('x:1 a:1 a1:2 x1:1 b:1 c:1');
+    await nextTask();
+    expect(document.activeElement).toBe(x1);
+    await userEvent.keyboard('{Enter}');
+    expect(instance.api.isMoving('x1')).toBe(false);
+    expect(messages.at(-1)).toMatchObject({ type: 'drop', level: 1 });
   });
 
   it('puts the row back with Escape and Tab, and keeps other keys while up', async () => {
@@ -401,9 +457,9 @@ describe('createTreeReorder with the keyboard', () => {
     expect(instance.api.isMoving('c')).toBe(true);
   });
 
-  it('puts the row back when the change is refused', () => {
+  it('puts the row back when the change is cancelled', () => {
     const { items, shown, messages } = mount({
-      options: { onTreeReorder: () => false },
+      options: { onTreeReorder: (_rows, change) => change.cancel() },
     });
     const b = items.get('b')!;
     b.focus();
@@ -459,6 +515,40 @@ describe('createTreeReorder with a pointer', () => {
     expect(changes).toEqual([]);
   });
 
+  it('reads the reading direction of a drag from the tree, not from a row with its own', () => {
+    const { items, shown } = mount();
+    const b = items.get('b')!;
+    b.dir = 'rtl';
+    const start = centerOf(b);
+    pointer('pointerdown', start, {}, b);
+    pointer('pointermove', { x: start.x + 30, y: start.y });
+    expect(shown()).toBe('a:1 a1:2 a2:2 b:2 c:1 c1:2');
+    pointer('pointerup', { x: start.x + 30, y: start.y });
+  });
+
+  it('keeps the keys that move focus, select or press from the rows while it drags', () => {
+    const pressed: string[] = [];
+    const { instance, items, shown } = mount({
+      handlers: (each) =>
+        ({
+          keydown: (event: KeyboardEvent) =>
+            pressed.push(`${each}:${event.key}`),
+        }) as DomHandlers,
+    });
+    const b = items.get('b')!;
+    const start = centerOf(b);
+    pointer('pointerdown', start, {}, b);
+    pointer('pointermove', { x: start.x + 30, y: start.y });
+    expect(instance.api.isDragging('b')).toBe(true);
+    for (const name of ['ArrowUp', 'ArrowRight', 'End', 'PageUp', 'Enter']) {
+      expect(key(b, name).defaultPrevented).toBe(true);
+    }
+    expect(key(b, 'x').defaultPrevented).toBe(false);
+    expect(pressed).toEqual(['b:x']);
+    expect(shown()).toBe('a:1 a1:2 a2:2 b:2 c:1 c1:2');
+    pointer('pointerup', { x: start.x + 30, y: start.y });
+  });
+
   it('drags a copy of a block above the page with hasPreview()', () => {
     const { items, changes } = mount({ options: { hasPreview: () => true } });
     const a = items.get('a')!;
@@ -473,6 +563,52 @@ describe('createTreeReorder with a pointer', () => {
     pointer('pointerup', { x: start.x, y: start.y + 100 });
     expect(document.querySelector('[data-drag-preview]')).toBeNull();
     expect(changes[0]!.rows).toBe('b:1 a:1 a1:2 a2:2 c:1 c1:2');
+  });
+
+  it('stops mid-drag without a word, leaving nothing picked up', () => {
+    const { instance, items, shown, messages, changes } = mount();
+    const b = items.get('b')!;
+    const start = centerOf(b);
+    pointer('pointerdown', start, {}, b);
+    pointer('pointermove', { x: start.x + 30, y: start.y });
+    expect(shown()).toBe('a:1 a1:2 a2:2 b:2 c:1 c1:2');
+    instance.stop();
+    expect(messages.map((message) => message.type)).toEqual(['grab', 'move']);
+    expect(shown()).toBe(TREE);
+    expect(instance.api.isMoving('b')).toBe(false);
+    expect(b.style.getPropertyValue('--drag-x')).toBe('');
+    expect(changes).toEqual([]);
+  });
+
+  it('puts focus back on the row the renders moved, once it drops', async () => {
+    const { items, changes } = mount();
+    const b = items.get('b')!;
+    const start = centerOf(b);
+    pointer('pointerdown', start, {}, b);
+    expect(document.activeElement).toBe(b);
+    pointer('pointermove', { x: start.x, y: start.y + 35 });
+    await nextTask();
+    pointer('pointerup', { x: start.x, y: start.y + 35 });
+    await nextTask();
+    expect(changes).toHaveLength(1);
+    expect(document.activeElement).toBe(b);
+  });
+
+  it('ends the drag and takes its copy away when the row goes', () => {
+    const { instance, items, setRows, changes, messages } = mount({
+      options: { hasPreview: () => true },
+    });
+    const b = items.get('b')!;
+    const start = centerOf(b);
+    pointer('pointerdown', start, {}, b);
+    pointer('pointermove', { x: start.x, y: start.y + 35 });
+    expect(document.querySelector('[data-drag-preview]')).not.toBeNull();
+    setRows('a:1 a1:2 a2:2 c:1 c1:2');
+    expect(instance.api.isDragging('b')).toBe(false);
+    expect(document.querySelector('[data-drag-preview]')).toBeNull();
+    pointer('pointerup', { x: start.x, y: start.y + 35 });
+    expect(changes).toEqual([]);
+    expect(messages.map((message) => message.type)).not.toContain('cancel');
   });
 
   it('drags touch only from a handle, which gets touch-action', () => {
@@ -496,6 +632,58 @@ describe('createTreeReorder with a pointer', () => {
         pointerType: 'touch',
       },
     );
+  });
+
+  it('keeps dragging the first finger’s row when a second touches another handle', () => {
+    const { items, instance, changes } = mount({ hasHandles: true });
+    const handleB = items.get('b')!.querySelector('span')!;
+    const handleC = items.get('c')!.querySelector('span')!;
+    const touch = (pointerId: number, isPrimary: boolean) => ({
+      pointerId,
+      pointerType: 'touch',
+      isPrimary,
+    });
+    const start = centerOf(items.get('b')!);
+    const end = { x: start.x + 30, y: start.y };
+    pointer('pointerdown', start, touch(1, true), handleB);
+    pointer('pointerdown', centerOf(handleC), touch(2, false), handleC);
+    pointer('pointermove', end, touch(1, true));
+    expect(instance.api.isDragging('b')).toBe(true);
+    expect(instance.api.isDragging('c')).toBe(false);
+    pointer('pointerup', end, touch(1, true));
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatchObject({ move: { key: 'b', parent: 'a' } });
+  });
+});
+
+describe('createTreeReorder near a scroller edge', () => {
+  it('scrolls no further than the rows go while the row follows the pointer', async () => {
+    const { root, items } = mount({
+      rows: Array.from({ length: 12 }, (_, at) => `r${at + 1}:1`).join(' '),
+      rootStyle:
+        'display: flex; flex-direction: column; width: 200px; height: 150px; overflow: auto; position: relative',
+    });
+    // The consumer's styles keep the dragged row under the pointer.
+    const style = document.createElement('style');
+    style.textContent =
+      '[data-dragging] { translate: var(--drag-x) var(--drag-y); }';
+    document.body.append(style);
+    root.scrollTop = 0;
+    const end = root.scrollHeight - root.clientHeight;
+    // About 210 px; the fonts each engine has move it by a pixel or two.
+    expect(end).toBeGreaterThan(150);
+    const row = items.get('r1')!;
+    const start = centerOf(row);
+    const bottom = root.getBoundingClientRect().bottom - 4;
+    pointer('pointerdown', start, {}, row);
+    pointer('pointermove', { x: start.x, y: start.y + 10 });
+    pointer('pointermove', { x: start.x, y: bottom });
+    await frames(60);
+    // The translated row grows the scroll area as it follows: the end of
+    // the rows still ends the scrolling.
+    expect(root.scrollTop).toBeGreaterThan(end - 20);
+    expect(root.scrollTop).toBeLessThanOrEqual(end);
+    pointer('pointerup', { x: start.x, y: bottom }, {}, row);
   });
 });
 
@@ -526,6 +714,23 @@ describe('createTreeReorder from code and with new rows', () => {
     // The item itself goes: the move ends.
     setRows('b:1 a:1 a1:2 c:1 c1:2');
     expect(shown()).toBe('b:1 a:1 a1:2 c:1 c1:2');
+  });
+
+  it('keeps focus on a handle the row was picked up with', async () => {
+    const { items, changes } = mount({ hasHandles: true });
+    for (const item of items.values()) item.removeAttribute('tabindex');
+    // A handle that takes focus, on a row that doesn't.
+    const handle = items.get('b')!.querySelector('span')!;
+    handle.tabIndex = 0;
+    handle.focus();
+    key(handle, 'Enter');
+    key(handle, 'ArrowDown');
+    await nextTask();
+    expect(document.activeElement).toBe(handle);
+    key(handle, 'Enter');
+    expect(changes[0]!.rows).toBe('a:1 a1:2 a2:2 c:1 b:2 c1:2');
+    await nextTask();
+    expect(document.activeElement).toBe(handle);
   });
 
   it('follows the new rows while the row has not moved yet', () => {

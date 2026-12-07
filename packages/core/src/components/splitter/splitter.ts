@@ -13,19 +13,23 @@
  * - **Space.** The root and the handles are measured (a `ResizeObserver`),
  *   so sizes in `px` and `rem` turn into percent. Until the first measure a
  *   layout with them isn't known: handles take no keys and carry no values,
- *   and panels lay out from their `defaultSize`, a pixel one as their flex
- *   basis, so server HTML shows them at their sizes. When the space
- *   changes, a panel with `shouldKeepSizeOnResize` keeps its pixels
- *   (Resolved questions 2) and a pixel bound can move the layout, reported
- *   with `resize` and never committed.
+ *   and panels lay out from the layout given, or without one from their
+ *   `defaultSize`, a pixel one as their flex basis, so server HTML shows
+ *   them at their sizes. A hidden root, with no size, keeps the space it
+ *   had. When the space changes, a panel with `shouldKeepSizeOnResize`
+ *   keeps its pixels (Resolved questions 2) and a pixel bound can move the
+ *   layout, reported with `resize` and never committed.
  * - **Handles.** A pointer drag goes through `createDrag`, from the layout
  *   the drag started with plus the pointer's offset, so the handle follows
  *   the pointer from where it was pressed and waits at a bound for it to
  *   come back; a collapsible panel snaps at half the way below its minimum.
+ *   Escape and the window losing focus put back the layout the drag
+ *   started from; `pointercancel` (a touch turned scroll, a system
+ *   gesture), disabling and a stop commit what it reached, as in Slider.
  *   Keys are the definition's own: a held key's repeats report each move
- *   and commit once, on release or when focus leaves, and one step past a
- *   collapsible panel's minimum collapses it. Enter and a double-click
- *   collapse or expand (Resolved questions 3).
+ *   and commit once, on release, when focus leaves or at a stop, and one
+ *   step past a collapsible panel's minimum collapses it. Enter and a
+ *   double-click collapse or expand (Resolved questions 3).
  * - **Styles.** The layout is written inline through the part props, minus
  *   each property the consumer set inline (`./inline-styles.ts`), so a drag
  *   renders nothing in React or Vue.
@@ -47,9 +51,9 @@ import {
   warn,
 } from '../../dom';
 import type { DomHandlers, DomPartProps, DragDetail } from '../../dom';
+import { createPendingCommit } from '../../dom/pending-commit';
 import type { AgentItem, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
-import { createPendingCommit } from '../pending-commit';
 import { createInlineStyles } from './inline-styles';
 import {
   boundsOf,
@@ -436,10 +440,14 @@ export const splitter = defineBehavior({
         const drag = session;
         session = null;
         if (draggingKey.get() === drag?.key) draggingKey.set(null);
-        if (!drag || !isLive) return;
+        if (!drag) return;
         const isMoved = !isSameLayout(sizes(), drag.start);
-        // Disabling the splitter ends a drag as finished (Props).
-        if (detail.isCanceled && !props.isDisabled()) {
+        // Escape and the window losing focus put the layout back. The
+        // browser's `pointercancel`, disabling the splitter (Props) and a
+        // stop end a drag as finished: its changes already reported the
+        // layout it reached, so a consumer that saves on commit stays in
+        // step, as with Slider and `createArea`.
+        if (detail.cause === 'escape' || detail.cause === 'blur') {
           if (isMoved) request(drag.start, changeOf('drag', detail.event));
           return;
         }
@@ -448,15 +456,6 @@ export const splitter = defineBehavior({
           ctx.emit('layoutCommit', layout(), changeOf('drag', detail.event));
         }
       },
-    });
-    // After createDrag's, so its cleanup runs first: a drag that a stop
-    // cancels puts nothing back.
-    let isLive = false;
-    ctx.effect(() => {
-      isLive = true;
-      return () => {
-        isLive = false;
-      };
     });
 
     // Keys (Keyboard): the definition's own, since a held key commits once.
@@ -504,6 +503,10 @@ export const splitter = defineBehavior({
 
     const onHandleKeyDown = (key: string, keyEvent: KeyboardEvent) => {
       if (keyEvent.defaultPrevented || isComposing(keyEvent)) return;
+      // Alt, Control and Meta with a key belong to the browser and the
+      // system, like Alt with Left Arrow going back (UI SDK). Only Shift
+      // changes the step.
+      if (keyEvent.altKey || keyEvent.ctrlKey || keyEvent.metaKey) return;
       if (isIdle() || drag.isDragging()) return;
       const index = indexOf(key);
       if (index === -1 || index >= keys().length - 1) return;
@@ -545,6 +548,8 @@ export const splitter = defineBehavior({
       if (pressing?.key === key && pressing.code === keyEvent.key)
         endKeys(keyEvent);
     };
+    // Stopping commits what a held key moved, as it commits a drag.
+    ctx.effect(() => () => endKeys());
 
     // Measuring the space (Space, in the module notes).
     let root: HTMLElement | null = null;
@@ -593,6 +598,11 @@ export const splitter = defineBehavior({
     const resize = () => {
       if (!root) return;
       const next = measure(root);
+      // A root with no size is hidden (`display: none`, a closed tab), not
+      // a space: it keeps the one it had, as UI SDK does, so pixel bounds
+      // and collapsed panels hold while hidden, and a space that changed
+      // meanwhile is a resize from that one once it shows again.
+      if (next <= 0) return;
       const view = root.ownerDocument.defaultView;
       const rem =
         px(
@@ -606,7 +616,7 @@ export const splitter = defineBehavior({
         const before = sizes();
         space.set(next);
         remSize.set(rem);
-        if (!wasKnown || next <= 0 || session) return;
+        if (!wasKnown || session) return;
         const keeps = panels().map(
           (panel) => panel.shouldKeepSizeOnResize === true,
         );
@@ -803,10 +813,27 @@ export const splitter = defineBehavior({
       return handlers;
     };
 
-    /** Each panel's flex before the space is known (Styling tokens). */
+    /** Whether the layout given (`layout`, `defaultLayout`) sizes a panel. */
+    const hasGivenSize = (key: string): boolean => {
+      const record = props.layout.get();
+      return (
+        typeof record === 'object' &&
+        record !== null &&
+        Object.prototype.hasOwnProperty.call(record, key) &&
+        typeof record[key] === 'number' &&
+        Number.isFinite(record[key])
+      );
+    };
+
+    /**
+     * Each panel's flex before the space is known (Styling tokens): its
+     * share of the layout given, so the server renders a saved layout, or
+     * without one its `defaultSize`.
+     */
     const unknownFlex = (index: number): readonly [string, string, string] => {
       const list = panels();
       const panel = list[index]!;
+      if (hasGivenSize(panel.key)) return [String(sizes()[index]!), '1', '0px'];
       const basis = basisOf(panel.defaultSize);
       if (basis !== undefined) return ['0', '0', basis];
       const given = list.filter(

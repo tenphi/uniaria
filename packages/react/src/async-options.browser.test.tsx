@@ -27,8 +27,12 @@ const FRUIT: readonly Fruit[] = [
   { key: 'banana', textValue: 'Banana' },
 ];
 
-/** Answers after `ms`, with the fruit whose name starts with the text. */
+/**
+ * Answers after `ms` (`setDelay()` changes it), with the fruit whose name
+ * starts with the text.
+ */
 function server(ms = 20) {
+  let delay = ms;
   const calls: { query: string; context: AsyncOptionsContext }[] = [];
   const load = (query: string, context: AsyncOptionsContext) => {
     calls.push({ query, context });
@@ -40,11 +44,15 @@ function server(ms = 20) {
               fruit.textValue.toLowerCase().startsWith(query.toLowerCase()),
             ),
           ),
-        ms,
+        delay,
       );
     });
   };
-  return { calls, load };
+  /** Answers the loads that start from now on after `next`. */
+  const setDelay = (next: number) => {
+    delay = next;
+  };
+  return { calls, load, setDelay };
 }
 
 function Search({
@@ -140,14 +148,42 @@ describe('useAsyncOptions', () => {
       .toEqual(['Apricot']);
   });
 
+  it('says no count while what typing opened loads, only the answer’s', async () => {
+    const { load } = server(50);
+    const container = render(<Search load={load} isImmediate />);
+    await expect.poll(() => optionTexts(container)).toHaveLength(3);
+    // Every polite message, as it goes into the live region.
+    const heard: string[] = [];
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        const region = record.target as Element;
+        if (region.getAttribute?.('aria-live') !== 'polite') continue;
+        for (const node of record.addedNodes) heard.push(node.textContent!);
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    try {
+      container.querySelector('input')!.focus();
+      // The list opens on typing, before the render that passes `isLoading`.
+      await typeText('a');
+      await expect.poll(() => optionTexts(container)).toHaveLength(2);
+      await expect.poll(() => heard).toEqual(['2 options available']);
+    } finally {
+      observer.disconnect();
+    }
+  });
+
   it('starts an immediate load once mounted, once under StrictMode, and cancels on unmount', async () => {
-    const { calls, load } = server(50);
+    const { calls, load, setDelay } = server(50);
     const container = render(<Search load={load} isImmediate />);
     expect(container.querySelector('[data-testid="status"]')!.textContent).toBe(
       'loading',
     );
     await expect.poll(() => calls.length).toBe(1);
     await expect.poll(() => optionTexts(container)).toHaveLength(3);
+    // The next load stays in flight until the unmount, however late the
+    // poll below sees it start.
+    setDelay(10_000);
 
     const input = container.querySelector('input')!;
     input.focus();

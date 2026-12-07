@@ -87,8 +87,9 @@ function isApart(element: Element): boolean {
 /**
  * An element's text as it reads, with its spaces collapsed and one between
  * its blocks, without what a field holds, what is hidden, what screen
- * readers skip and what `data-agent-hidden` keeps from agents, and without
- * the elements in `skip`.
+ * readers skip, what `data-agent-hidden` keeps from agents and what a
+ * `data-agent-secret` region inside it holds, and without the elements in
+ * `skip`.
  */
 export function textOf(element: Element, skip: readonly Element[] = []) {
   let text = '';
@@ -101,6 +102,7 @@ export function textOf(element: Element, skip: readonly Element[] = []) {
         !skip.includes(child as Element) &&
         !(child as Element).matches(UNREAD) &&
         !(child as Element).hasAttribute('data-agent-hidden') &&
+        !(child as Element).hasAttribute('data-agent-secret') &&
         (child as Element).getAttribute('aria-hidden') !== 'true'
       ) {
         const before = text;

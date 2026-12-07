@@ -39,12 +39,12 @@ describe('toVueAttrs', () => {
 });
 
 describe('liveDefaults', () => {
-  it('renders live values as attribute-only props', () => {
+  it('renders live values as defaults', () => {
     expect(liveDefaults({ attrs: {}, properties: { value: 'Jane' } })).toEqual({
-      '^value': 'Jane',
+      '.defaultValue': 'Jane',
     });
     expect(liveDefaults({ attrs: {}, properties: { value: 3 } })).toEqual({
-      '^value': '3',
+      '.defaultValue': '3',
     });
     expect(
       liveDefaults({
@@ -55,5 +55,11 @@ describe('liveDefaults', () => {
     expect(liveDefaults({ attrs: {}, properties: { checked: false } })).toEqual(
       {},
     );
+  });
+
+  it('renders the value as `value` on the server', () => {
+    expect(
+      liveDefaults({ attrs: {}, properties: { value: 'Jane' } }, true),
+    ).toEqual({ value: 'Jane' });
   });
 });

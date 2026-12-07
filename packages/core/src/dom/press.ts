@@ -21,12 +21,28 @@
  * behavior, `touch-action`, text-selection suppression during touch presses
  * and nested pressables.
  *
+ * A release activates on the click that follows it. A click stopped before
+ * it reaches the part ends the press without `press`, as in React Aria;
+ * only a release with no click at all is clicked again (`awaitClick`). The
+ * primary button coming up while another is held (a chord) releases too.
+ * The document hears releases and keyups, and sees one from inside a shadow
+ * root as its host's, so the event's composed path says whether it was on
+ * the part.
+ *
  * Nested pressables: only the innermost one handles a press. UniAria can't stop
  * propagation, and both adapters hand an event to every part on its path
  * (React's listeners on each element, the element adapter's delegation from
  * the root), so every pressable element joins a per-window registry
  * (`Symbol.for`) and a pressable ignores events whose target sits inside a
  * nearer one. That works in any order.
+ *
+ * Native controls nested in the part (a link, a button, an `<input>`, a
+ * `<select>`, a `<textarea>`, a `<summary>`, editable content) keep their
+ * own Enter and Space (decided 2026-12-07): the part neither prevents the
+ * key's default nor presses, and the click the control's activation causes,
+ * which has no pointer behind it, doesn't press the part either. React Aria
+ * leaves the default alone too but still presses the part. A pointer press
+ * on such a control still presses the part.
  *
  * Order on activation: `pressstart`, `pressend`, `press`. A cancelled press
  * fires `pressstart` and `pressend` only.
@@ -217,6 +233,56 @@ function isOwnEvent(event: Event, target: HTMLElement): boolean {
   return node === target;
 }
 
+/**
+ * The event happened on or inside `element`, for a listener anywhere: a
+ * document listener sees an event from inside a shadow root as its host's,
+ * so `contains()` on its target misses it.
+ */
+function isInside(event: Event, element: Element): boolean {
+  return event.composedPath().includes(element);
+}
+
+/**
+ * The primary button came up while another one is still down (a chord):
+ * that fires `pointermove`, not `pointerup`, and its click comes all the
+ * same.
+ */
+function isChordRelease(event: PointerEvent): boolean {
+  return event.button === 0 && event.buttons !== 0 && !(event.buttons & 1);
+}
+
+/**
+ * Waits for the click a release over `target` causes, which activates the
+ * press. A click the page stops before it reaches the part (a listener
+ * between them calls `stopPropagation`) still passes the document's
+ * capture phase: then the press ends without activating, as in React Aria,
+ * rather than clicking a second time. Only a release that causes no click
+ * at all (iOS and Android after a long touch) clicks the target here.
+ * Returns the function that stops waiting.
+ */
+function awaitClick(
+  target: HTMLElement,
+  isWaiting: () => boolean,
+  cancel: () => void,
+): () => void {
+  const doc = target.ownerDocument;
+  let hasClicked = false;
+  const onClick = () => {
+    hasClicked = true;
+  };
+  doc.addEventListener('click', onClick, true);
+  const timer = setTimeout(() => {
+    doc.removeEventListener('click', onClick, true);
+    if (!isWaiting()) return;
+    if (hasClicked) cancel();
+    else target.click();
+  }, CLICK_TIMEOUT);
+  return () => {
+    clearTimeout(timer);
+    doc.removeEventListener('click', onClick, true);
+  };
+}
+
 function isMacElement(element: Element): boolean {
   const view = element.ownerDocument.defaultView;
   return view !== null && isMac(view);
@@ -242,6 +308,40 @@ function isPressKey(event: KeyboardEvent, element: HTMLElement): boolean {
     if (isTextField) return false;
   }
   return !isLink(element) || event.key === 'Enter';
+}
+
+/**
+ * Where a key or a click inside the part came from: `composedPath()[0]`,
+ * which reaches into shadow roots, as `event.target` at the part doesn't.
+ */
+function originOf(event: Event): EventTarget | null {
+  return event.composedPath?.()[0] ?? event.target;
+}
+
+/**
+ * A native control inside `part`, not the part itself, that acts on Enter
+ * or Space on its own: a link, a button, an `<input>` (a checkbox, a text
+ * field), a `<select>`, a `<textarea>`, a `<summary>` or editable content.
+ */
+function isNestedControl(origin: EventTarget | null, part: Element): boolean {
+  const element = origin as HTMLElement | null;
+  if (!element || element === part || typeof element.localName !== 'string') {
+    return false;
+  }
+  if (element.isContentEditable) return true;
+  switch (element.localName) {
+    case 'button':
+    case 'input':
+    case 'select':
+    case 'textarea':
+    case 'summary':
+      return true;
+    case 'a':
+    case 'area':
+      return element.hasAttribute('href');
+    default:
+      return false;
+  }
 }
 
 /**
@@ -274,7 +374,7 @@ export function createPress(
   let active: Active | null = null;
   let shouldIgnoreClick = false;
   const listeners: (() => void)[] = [];
-  let clickTimer: ReturnType<typeof setTimeout> | undefined;
+  let stopAwaitingClick: (() => void) | undefined;
   // The element whose text selection a touch press turned off.
   let unselectable: HTMLElement | null = null;
   let longPressTimer: ReturnType<typeof setTimeout> | undefined;
@@ -285,8 +385,37 @@ export function createPress(
   // prevents the context menu and the click.
   const lingering: (() => void)[] = [];
   let shouldPreventClick = false;
+  /**
+   * A control inside the part whose Enter or Space was left to it, until
+   * just after that key comes up: the click its activation causes is the
+   * control's. Firefox gives the click Enter causes on a link a `detail`
+   * of 1, so `isVirtualClick` misses it.
+   */
+  let controlKey: EventTarget | null = null;
+  let forgetControlKey: (() => void) | undefined;
 
   const element = () => partElement(ctx, options.part);
+
+  const leaveToControl = (control: EventTarget, key: string, doc: Document) => {
+    forgetControlKey?.();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.key !== key) return;
+      doc.removeEventListener('keyup', onKeyUp, true);
+      // Space clicks in the keyup's default action, after its listeners.
+      timer = setTimeout(forget);
+    };
+    const forget = () => {
+      clearTimeout(timer);
+      doc.removeEventListener('keyup', onKeyUp, true);
+      if (forgetControlKey !== forget) return;
+      controlKey = null;
+      forgetControlKey = undefined;
+    };
+    doc.addEventListener('keyup', onKeyUp, true);
+    controlKey = control;
+    forgetControlKey = forget;
+  };
 
   const removeListeners = () => {
     for (const remove of listeners.splice(0)) remove();
@@ -314,7 +443,8 @@ export function createPress(
   const reset = (source?: Event) => {
     removeListeners();
     stopLongPress(source);
-    clearTimeout(clickTimer);
+    stopAwaitingClick?.();
+    stopAwaitingClick = undefined;
     active = null;
     if (unselectable) restoreTextSelection(unselectable);
     unselectable = null;
@@ -542,9 +672,9 @@ export function createPress(
     }
     if (event.key !== active.key) return;
     if (!hasNativeActivation(target)) event.preventDefault();
-    const isInside = target.contains(event.target as Node);
-    if (isInside) ignoreNextClick();
-    finish(isInside, event);
+    const isOnTarget = isInside(event, target);
+    if (isOnTarget) ignoreNextClick();
+    finish(isOnTarget, event);
   };
 
   const onPointerUp = (event: PointerEvent) => {
@@ -552,17 +682,25 @@ export function createPress(
     if (!active || event.pointerId !== active.pointerId) return;
     if (event.button !== 0) return;
     stopLongPress(event);
-    if (target && active.isOver && target.contains(event.target as Node)) {
+    if (target && active.isOver && isInside(event, target)) {
       // Activate on the click that follows, so `press` lines up with native
-      // click semantics. If none comes, click ourselves.
+      // click semantics (`awaitClick`).
       removeListeners();
       active.isAwaitingClick = true;
-      clickTimer = setTimeout(() => {
-        if (active?.isAwaitingClick) target.click();
-      }, CLICK_TIMEOUT);
+      stopAwaitingClick = awaitClick(
+        target,
+        () => active?.isAwaitingClick === true,
+        () => ctx.batch(() => finish(false)),
+      );
     } else {
       finish(false, event);
     }
+  };
+
+  // Its `pointerup` would come with another button, once every button is
+  // up, after the click.
+  const onPointerMove = (event: PointerEvent) => {
+    if (isChordRelease(event)) onPointerUp(event);
   };
 
   const onPointerCancel = (event: PointerEvent) => {
@@ -578,6 +716,7 @@ export function createPress(
     waiting = null;
     reset();
     stopLingering();
+    forgetControlKey?.();
     isPressed.set(false);
   });
   // Registers the part as a pressable for nesting, and sets the one
@@ -614,6 +753,14 @@ export function createPress(
     keydown(event) {
       const target = element();
       if (!target || !isOwnEvent(event, target)) return;
+      // A link, checkbox or field inside the part takes its own keys.
+      const origin = originOf(event);
+      if (isNestedControl(origin, target)) {
+        if (origin && (event.key === 'Enter' || event.key === ' ')) {
+          leaveToControl(origin, event.key, target.ownerDocument);
+        }
+        return;
+      }
       if (!isPressKey(event, target)) return;
       if (event.key === heldKey) {
         // The key a long press fired from, still down.
@@ -645,12 +792,14 @@ export function createPress(
       if (!target || !options.isDisabled() || !isOwnEvent(event, target)) {
         return;
       }
+      if (isNestedControl(originOf(event), target)) return;
       if (isPressKey(event, target)) event.preventDefault();
     },
     pointerdown(event) {
       const target = element();
       if (!target || event.button !== 0) return;
       if (!isOwnEvent(event, target)) return;
+      forgetControlKey?.();
       if (options.isDisabled() || active) return;
       if (
         !options.shouldPreventFocusOnPress?.() &&
@@ -674,6 +823,7 @@ export function createPress(
       });
       const doc = target.ownerDocument;
       listen(doc, 'pointerup', onPointerUp, false);
+      listen(doc, 'pointermove', onPointerMove, false);
       listen(doc, 'pointercancel', onPointerCancel, false);
     },
     mousedown(event) {
@@ -718,6 +868,17 @@ export function createPress(
         // The release of a long press: no press, and no link followed.
         shouldPreventClick = false;
         event.preventDefault();
+        return;
+      }
+      // A control inside the part activated by its own Enter or Space, or
+      // a screen reader: the click is the control's, so the part doesn't
+      // press and the link still follows, even in a disabled part.
+      const origin = originOf(event);
+      if (
+        !active &&
+        isNestedControl(origin, target) &&
+        (origin === controlKey || isVirtualClick(event))
+      ) {
         return;
       }
       if (options.isDisabled()) {
@@ -788,7 +949,8 @@ export interface ItemPress {
 /**
  * Press for the items of a collection (Listbox spec, Pointer and touch): one
  * press at a time across every item, for mouse, pen, touch and virtual
- * clicks, activating when it ends on the item it started on. The collection
+ * clicks, activating when it ends on the item it started on, and cancelled
+ * when that item becomes disabled. The collection
  * handles keys itself, so there is no keyboard press. A pointer press
  * focuses the item, which needs a `tabindex`, unless focus is to stay where
  * it is.
@@ -800,12 +962,13 @@ export function createItemPress(
   const pressedKey = ctx.state<string | null>(null);
   let active: (Active & { key: string; target: HTMLElement }) | null = null;
   const listeners: (() => void)[] = [];
-  let clickTimer: ReturnType<typeof setTimeout> | undefined;
+  let stopAwaitingClick: (() => void) | undefined;
   let unselectable: HTMLElement | null = null;
 
   const reset = () => {
     for (const remove of listeners.splice(0)) remove();
-    clearTimeout(clickTimer);
+    stopAwaitingClick?.();
+    stopAwaitingClick = undefined;
     active = null;
     if (unselectable) restoreTextSelection(unselectable);
     unselectable = null;
@@ -888,23 +1051,36 @@ export function createItemPress(
     if (!active || event.pointerId !== active.pointerId) return;
     if (event.button !== 0) return;
     const { target } = active;
-    if (active.isOver && target.contains(event.target as Node)) {
-      // As `createPress`: activate on the click that follows, or click
-      // ourselves when a long press loses it.
+    if (active.isOver && isInside(event, target)) {
+      // As `createPress`: activate on the click that follows.
       for (const remove of listeners.splice(0)) remove();
       active.isAwaitingClick = true;
-      clickTimer = setTimeout(() => {
-        if (active?.isAwaitingClick) target.click();
-      }, CLICK_TIMEOUT);
+      stopAwaitingClick = awaitClick(
+        target,
+        () => active?.isAwaitingClick === true,
+        () => ctx.batch(() => finish(false)),
+      );
     } else {
       finish(false, event);
     }
+  };
+
+  const onPointerMove = (event: PointerEvent) => {
+    if (isChordRelease(event)) onPointerUp(event);
   };
 
   const onPointerCancel = (event: PointerEvent) => {
     if (active && event.pointerId === active.pointerId) finish(false, event);
   };
 
+  // The pressed item becoming disabled cancels the press, as in
+  // `createPress`.
+  ctx.watch(
+    () => active !== null && options.isDisabled(active.key),
+    (isDisabled) => {
+      if (isDisabled) finish(false);
+    },
+  );
   ctx.effect(() => () => {
     reset();
     pressedKey.set(null);
@@ -942,6 +1118,7 @@ export function createItemPress(
         );
         const doc = target.ownerDocument;
         listen(doc, 'pointerup', onPointerUp);
+        listen(doc, 'pointermove', onPointerMove);
         listen(doc, 'pointercancel', onPointerCancel);
       },
       pointerenter(event) {

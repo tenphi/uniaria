@@ -63,7 +63,9 @@ export interface VirtualizerOptions {
   readonly scroller: string;
   /**
    * The part the rows sit in, inside the scroller, if anything comes before
-   * it there (a sticky header): its offset is the scroll margin.
+   * it there (a sticky header): its offset is the scroll margin, measured
+   * again when the scroller's children resize, and `scrollTo` shows a row
+   * below it.
    */
   readonly list?: string;
   /** The item parts that are rows, measured by key. */
@@ -221,7 +223,7 @@ export function createVirtualizer(
   let isScrollerRtl = false;
 
   /** The rows' box's offset from the start of the scroller's content. */
-  const scrollMargin = (element: HTMLElement): number => {
+  const offsetOf = (element: HTMLElement): number => {
     const list = options.list ? partElement(ctx, options.list) : null;
     if (!list || list === element || !element.contains(list)) return 0;
     const outer = element.getBoundingClientRect();
@@ -236,8 +238,14 @@ export function createVirtualizer(
     return inner.left - outer.left - element.clientLeft + element.scrollLeft;
   };
 
+  const scrollMargin = (element: HTMLElement) =>
+    Math.max(0, Math.round(offsetOf(element)));
+  /** The margin the engine was last given. */
+  let margin = 0;
+
   const engineOptions = (element: HTMLElement): VirtualRowsOptions => {
     const current = rows();
+    margin = scrollMargin(element);
     return {
       scroller: element,
       count: current.keys.length,
@@ -246,10 +254,28 @@ export function createVirtualizer(
       isHorizontal: !isVertical(),
       isRtl: isScrollerRtl,
       overscan: overscan(),
-      scrollMargin: Math.max(0, Math.round(scrollMargin(element))),
-      onChange: () => bump(version),
+      scrollMargin: margin,
+      onChange: () => {
+        bump(version);
+        // The engine moved the rows without a new size: a correction it
+        // held (or wrote) changed every start, so the rows are written again.
+        const length = engine?.total();
+        if (length !== undefined && length !== lastTotal) {
+          lastTotal = length;
+          bump(geometry);
+        }
+      },
     };
   };
+  /** The list's length the rows were last written for. */
+  let lastTotal = -1;
+
+  /**
+   * After the binder has written the list's new length: the engine can
+   * land a scroll that keeps a row in place, which the browser clamped
+   * while the list was shorter.
+   */
+  const commit = () => ctx.afterFlush(() => engine?.committed?.());
 
   partEffect(
     ctx,
@@ -261,6 +287,7 @@ export function createVirtualizer(
       isScrollerRtl = isRtl(element);
       ctx.batch(() => {
         engine = virtualizer.create(engineOptions(element));
+        lastTotal = engine.total();
         bump(version);
         bump(geometry);
       });
@@ -276,6 +303,47 @@ export function createVirtualizer(
     },
     isOn,
   );
+
+  // What comes before the rows can change size later (a header's font
+  // loads), moving the rows' box: the engine takes the new margin. Only
+  // what comes before the list is observed: its own length is written
+  // here, and observing it would loop the ResizeObserver.
+  if (options.list) {
+    partEffect(
+      ctx,
+      options.list,
+      (list) => {
+        const element = partElement(ctx, options.scroller);
+        const view = list.ownerDocument.defaultView;
+        if (!element?.contains(list) || !view?.ResizeObserver) return;
+        const observer = new view.ResizeObserver(() => {
+          if (!engine || !scroller || margin === scrollMargin(scroller)) {
+            return;
+          }
+          const current = scroller;
+          ctx.batch(() => {
+            engine?.update(engineOptions(current));
+            bump(version);
+            bump(geometry);
+            commit();
+          });
+        });
+        for (let node: Element = list; node !== element;) {
+          for (
+            let before = node.previousElementSibling;
+            before;
+            before = before.previousElementSibling
+          ) {
+            observer.observe(before);
+          }
+          if (!node.parentElement) break;
+          node = node.parentElement;
+        }
+        return () => observer.disconnect();
+      },
+      isOn,
+    );
+  }
 
   // New rows, sizes or overscan: the engine lays the rows out again.
   const layoutInputs = ctx.memo(
@@ -294,6 +362,7 @@ export function createVirtualizer(
     engine.update(engineOptions(scroller));
     bump(version);
     bump(geometry);
+    commit();
   });
 
   // Where each row starts before there is an engine (on the server, before
@@ -344,7 +413,10 @@ export function createVirtualizer(
       if (!isVirtualized) return (lastKeys = current.keys);
       const indexes = new Set<number>();
       if (view) {
-        for (let at = view.start; at <= view.end; at++) indexes.add(at);
+        // The range is the engine's last: after the keys shrink, and before
+        // a sync lays the rows out again, it may run past them.
+        const end = Math.min(view.end, current.keys.length - 1);
+        for (let at = view.start; at <= end; at++) indexes.add(at);
       } else {
         const count = Math.min(initialCount, current.keys.length);
         for (let index = 0; index < count; index++) indexes.add(index);
@@ -366,13 +438,15 @@ export function createVirtualizer(
     if (isOn()) ctx.invalidateItems(renderedKeys());
   });
 
-  // Loading more: once per row count, when the view nears the last row.
+  // Loading more: once per row count, when the rows in view, without the
+  // overscan, near the last row (UI SDK).
   let endCount = -1;
   ctx.watch(range, (view) => {
     if (!view || !options.onEnd) return;
     const count = rows().keys.length;
     if (count === endCount) return;
-    if (view.end < count - 1 - (options.endThreshold ?? 10)) return;
+    const end = engine?.inView?.()?.end ?? view.end;
+    if (end < count - 1 - (options.endThreshold ?? 10)) return;
     endCount = count;
     options.onEnd();
   });
@@ -393,14 +467,17 @@ export function createVirtualizer(
   };
 
   // Measured rows: observed by key; a 0 from a hidden row is ignored.
+  // Every attached row is kept, so rows rendered before measuring turns on
+  // (a virtualizer set later) are observed from then on.
   let observer: ResizeObserver | null = null;
-  const observed = new Map<Element, string>();
+  const attached = new Map<HTMLElement, string>();
+  const isObserving = () => isOn() && isMeasured();
   const onResize = (entries: readonly ResizeObserverEntry[]) => {
     const current = rows();
     let hasChanged = false;
     ctx.batch(() => {
       for (const entry of entries) {
-        const key = observed.get(entry.target);
+        const key = attached.get(entry.target as HTMLElement);
         if (key === undefined) continue;
         const box = entry.borderBoxSize?.[0];
         const rect = entry.target.getBoundingClientRect();
@@ -415,30 +492,39 @@ export function createVirtualizer(
         const index = current.indexOf.get(key);
         if (engine && index !== undefined) engine.resize(index, size);
       }
-      if (hasChanged) bump(geometry);
+      if (hasChanged) {
+        bump(geometry);
+        commit();
+      }
     });
   };
-  const observe = (key: string, element: unknown) => {
-    if (!isOn() || !isMeasured()) {
-      checkSize(key, element as HTMLElement);
-      return;
-    }
-    const target = element as HTMLElement;
+  const watchRow = (target: HTMLElement) => {
     const view = target.ownerDocument.defaultView;
     if (!view?.ResizeObserver) return;
     observer ??= new view.ResizeObserver(onResize);
-    observed.set(target, key);
     observer.observe(target, { box: 'border-box' });
+  };
+  const observe = (key: string, element: unknown) => {
+    const target = element as HTMLElement;
+    attached.set(target, key);
+    if (isObserving()) watchRow(target);
+    else checkSize(key, target);
     return () => {
-      observed.delete(target);
+      attached.delete(target);
       observer?.unobserve(target);
     };
   };
   for (const part of itemParts) ctx.itemEffect(part, observe);
+  ctx.watch(isObserving, (isNow) => {
+    if (!isNow) {
+      observer?.disconnect();
+      return;
+    }
+    for (const target of attached.keys()) watchRow(target);
+  });
   ctx.effect(() => () => {
     observer?.disconnect();
     observer = null;
-    observed.clear();
   });
 
   // Development checks: a missing scroller, a kept key the consumer didn't

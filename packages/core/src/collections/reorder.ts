@@ -21,7 +21,9 @@
  * `gridDropIndex`; the drag itself is `createDrag` in `dom/`.
  *
  * An index here counts the other items only, the ones not moving, so the
- * same index means the same place whichever item is dragged.
+ * same index means the same place whichever item is dragged. A grid's rows
+ * come from the boxes (`gridRows`), so items of different heights share a
+ * row, where UI SDK compares the pointer with each box on its own.
  */
 
 /** A box in client coordinates; a `DOMRect` fits as is. */
@@ -55,7 +57,8 @@ export function moveKeys<Key>(
  * Where a dragged item goes in a row or a column: after every other item
  * whose middle the pointer has passed. `middles` are the other items'
  * centers along the axis, in order; `position` is the pointer's. With
- * `isReversed` (a row right to left), passing means going the other way.
+ * `isReversed` (a row right to left, or a list laid out in reverse, such
+ * as a `column-reverse` column), passing means going the other way.
  */
 export function dropIndex(
   middles: readonly number[],
@@ -69,10 +72,55 @@ export function dropIndex(
   return index;
 }
 
+/** A row of a grid: its items, from `start` to before `end`, and its span. */
+export interface GridRow {
+  readonly start: number;
+  readonly end: number;
+  readonly top: number;
+  readonly bottom: number;
+}
+
+/**
+ * The rows of a grid from its items' boxes, in order. An item starts a new
+ * row once it starts below the shortest item of the row so far, so items of
+ * different heights in one row (aligned to its top, middle or end) stay in
+ * it, and an item beside one that spans two rows starts the second. A row
+ * goes from its highest top to its lowest bottom, or to where the next row
+ * starts, whichever comes first.
+ */
+export function gridRows(rects: readonly ReorderRect[]): GridRow[] {
+  const rows: { start: number; end: number; top: number; bottom: number }[] =
+    [];
+  let shortest = -Infinity;
+  rects.forEach((rect, index) => {
+    const row = rows.at(-1);
+    // Within a pixel, for layouts that round.
+    if (row && rect.top < shortest - 1) {
+      row.end = index + 1;
+      row.top = Math.min(row.top, rect.top);
+      row.bottom = Math.max(row.bottom, rect.bottom);
+      shortest = Math.min(shortest, rect.bottom);
+      return;
+    }
+    if (row) row.bottom = Math.min(row.bottom, rect.top);
+    rows.push({
+      start: index,
+      end: index + 1,
+      top: rect.top,
+      bottom: rect.bottom,
+    });
+    shortest = rect.bottom;
+  });
+  return rows;
+}
+
 /**
  * Where a dragged item goes in a grid that wraps in rows: after every other
  * item on a row above the pointer, and every item on the pointer's row
- * whose middle it has passed. `rects` are the other items' boxes, in order.
+ * whose middle it has passed. `rects` are the other items' boxes, in order;
+ * their rows are `gridRows()`, so a short item in a taller row counts by its
+ * row, not by its own box. With `isReversed`, each row runs right to left;
+ * the rows still run top to bottom.
  */
 export function gridDropIndex(
   rects: readonly ReorderRect[],
@@ -80,10 +128,15 @@ export function gridDropIndex(
   options: { readonly isReversed?: boolean } = {},
 ): number {
   let index = 0;
-  for (const rect of rects) {
-    const middle = (rect.left + rect.right) / 2;
-    const hasPassed = options.isReversed ? point.x < middle : point.x > middle;
-    if (point.y > rect.bottom || (point.y >= rect.top && hasPassed)) index++;
+  for (const row of gridRows(rects)) {
+    for (let at = row.start; at < row.end; at++) {
+      const rect = rects[at]!;
+      const middle = (rect.left + rect.right) / 2;
+      const hasPassed = options.isReversed
+        ? point.x < middle
+        : point.x > middle;
+      if (point.y > row.bottom || (point.y >= row.top && hasPassed)) index++;
+    }
   }
   return index;
 }

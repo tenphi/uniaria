@@ -47,6 +47,11 @@ const mouse = commands as unknown as {
   uniPointerMove(selector: string, where: 'center'): Promise<void>;
   uniPointerUp(button: 'left'): Promise<void>;
 };
+/** Touch, which only Chromium takes in the harness. */
+const touch = commands as unknown as {
+  uniTouchSupported(): Promise<boolean>;
+  uniTouch(phase: 'touchStart' | 'touchEnd', selector?: string): Promise<void>;
+};
 let isHeld = false;
 const pointer = {
   async down(element: Element) {
@@ -135,6 +140,47 @@ describe('createFocus', () => {
   });
 });
 
+describe('createFocus in a shadow root', () => {
+  /** `mount`, with the host inside an open shadow root. */
+  function mountInShadow(html: string, { isAttached = true } = {}) {
+    const outer = document.createElement('div');
+    document.body.append(outer);
+    const host = document.createElement('div');
+    host.innerHTML = html;
+    outer.attachShadow({ mode: 'open' }).append(host);
+    const root = host.querySelector<HTMLElement>('[data-uni="focusable"]')!;
+    const instance = createInstance(focusable);
+    const binder = createBinder(instance, { host });
+    if (isAttached) binder.attach('root', root);
+    instance.start();
+    binder.start();
+    return { root, binder, state: () => instance.getState() };
+  }
+
+  it('keeps focus hidden while typing into a text field there', async () => {
+    const { root, state } = mountInShadow(
+      '<input id="field" data-uni="focusable" />',
+    );
+    await pointer.down(root);
+    await pointer.up();
+    expect(state()).toEqual({ isFocused: true, isFocusVisible: false });
+
+    await userEvent.keyboard('ab');
+    expect(state().isFocusVisible).toBe(false);
+    await userEvent.keyboard('{Escape}');
+    expect(state().isFocusVisible).toBe(true);
+  });
+
+  it('picks up focus the part already has there', () => {
+    const { root, binder, state } = mountInShadow(ROOT, {
+      isAttached: false,
+    });
+    root.focus();
+    binder.attach('root', root);
+    expect(state().isFocused).toBe(true);
+  });
+});
+
 const pressFocusable = defineBehavior({
   name: 'press-focusable',
   parts: ['root', 'input'],
@@ -219,5 +265,22 @@ describe('createPressFocus', () => {
     } finally {
       document.removeEventListener('mousedown', prevent);
     }
+  });
+
+  it('focuses the control once for a touch on its label', async () => {
+    if (!(await touch.uniTouchSupported())) return;
+    const { box } = mountToggle();
+    const log: string[] = [];
+    box.addEventListener('focus', () => log.push('focus'));
+    box.addEventListener('blur', () => log.push('blur'));
+    // The compatibility `mousedown` comes after `pointerup`, on the label.
+    document.addEventListener('mousedown', () => log.push('mousedown'), {
+      once: true,
+    });
+    await touch.uniTouch('touchStart', '#label');
+    await touch.uniTouch('touchEnd');
+    await expect.poll(() => box.checked).toBe(true);
+    expect(document.activeElement).toBe(box);
+    expect(log).toEqual(['mousedown', 'focus']);
   });
 });

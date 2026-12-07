@@ -15,6 +15,7 @@ import {
   partElement,
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
+import { onFormReset } from '../../dom/form-reset';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { memberItems } from '../agent';
@@ -83,10 +84,16 @@ export const radioGroup = defineBehavior({
         ? adopted.get()
         : current;
     };
-    const setValue = (next: string | null, change?: ChangeOptions) => {
-      isPristine = false;
-      return props.value.set(next, change);
-    };
+    // The adopted radio is forgotten only once a change takes: a cancelled
+    // or refused one keeps it. Batched, so the flush reads the outcome.
+    const setValue = (next: string | null, change?: ChangeOptions) =>
+      ctx.batch(() => {
+        const wasPristine = isPristine;
+        isPristine = false;
+        const isTaken = props.value.set(next, change);
+        if (!isTaken) isPristine = wasPristine;
+        return isTaken;
+      });
 
     // Bumped to write the value to every radio again: each reads the group,
     // so a change here re-runs their `connect()`.
@@ -164,14 +171,17 @@ export const radioGroup = defineBehavior({
       },
       submitControls: groupRadios,
       isControlSubmitted: false,
+      // The radio checked in markup gives the form its default.
+      markupDefault: () => adopted.get() ?? undefined,
     });
 
     const adopt = (item: string) => {
+      if (!isPristine || adopted.get() !== null) return;
+      // In a form, the form decides whether it makes the default: its own
+      // defaults come first (Field's `markupDefault`).
       if (
-        !isPristine ||
-        props.value.isControlled() ||
-        props.value.get() !== null ||
-        adopted.get() !== null
+        !labelling.api.isBound() &&
+        (props.value.isControlled() || props.value.get() !== null)
       ) {
         return;
       }
@@ -187,12 +197,21 @@ export const radioGroup = defineBehavior({
     ctx.effect(() => {
       initial ??= value();
     });
+    // The form is the radios' own, which their `form` attribute may name
+    // outside the group, and without radios the one around it. It is read
+    // at the reset, heard on its way down at the root node, since radios
+    // attach and move after the root does, and a listener that stops the
+    // event at the form can't keep it from the group (#288).
     partEffect(ctx, 'root', (element) => {
-      const form = element.closest('form');
-      if (!form) return;
+      const isOwnForm = (form: EventTarget | null) => {
+        const controls = groupRadios();
+        return controls.length > 0
+          ? controls.some((radio) => radio.form === form)
+          : element.closest('form') === form;
+      };
       let timer: ReturnType<typeof setTimeout> | undefined;
       const onReset = (resetEvent: Event) => {
-        if (resetEvent.defaultPrevented || initial === undefined) return;
+        if (initial === undefined) return;
         ctx.batch(() => {
           isRefusing = false;
           // Before the report, so its listeners read the adopted radio.
@@ -209,9 +228,12 @@ export const radioGroup = defineBehavior({
         clearTimeout(timer);
         timer = setTimeout(writeAgain);
       };
-      form.addEventListener('reset', onReset);
+      const stop = onFormReset(element.getRootNode(), onReset, {
+        capture: true,
+        accepts: (resetEvent) => isOwnForm(resetEvent.target),
+      });
       return () => {
-        form.removeEventListener('reset', onReset);
+        stop();
         clearTimeout(timer);
       };
     });
@@ -289,6 +311,8 @@ export const radioGroup = defineBehavior({
       setValue,
       adopt,
       register,
+      /** Writes every radio's state again, as the browser may have changed it. */
+      writeAgain,
       isTabStop,
       /** The group's error, while shown, for each radio's description. */
       errorId: (): string | undefined =>

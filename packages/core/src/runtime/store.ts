@@ -56,9 +56,13 @@ export function createStore(): Store {
   // A change made by a listener (a watcher reacting to a prop, say) is not
   // flushed in the middle of the pass that caused it: it marks the store dirty
   // and the loop runs one more pass, so every listener sees each version once.
+  // A listener that throws doesn't keep the others, the binder included, from
+  // that version: the first error is thrown once the store has settled, as
+  // `EventTarget` reports a listener's and goes on.
   const flush = (): void => {
     if (!isDirty || depth > 0 || isFlushing) return;
     isFlushing = true;
+    let failure: { error: unknown } | null = null;
     try {
       for (let pass = 1; isDirty; pass++) {
         if (pass > MAX_PASSES) {
@@ -70,12 +74,19 @@ export function createStore(): Store {
         }
         isDirty = false;
         version++;
-        for (const listener of Array.from(listeners)) listener();
+        for (const listener of Array.from(listeners)) {
+          try {
+            listener();
+          } catch (error) {
+            failure ??= { error };
+          }
+        }
       }
     } finally {
       isFlushing = false;
     }
     settle();
+    if (failure) throw failure.error;
   };
 
   return {

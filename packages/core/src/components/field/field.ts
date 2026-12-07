@@ -87,6 +87,24 @@ function readNative(element: HTMLElement, kind: NativeKind): unknown {
   return (element as HTMLInputElement).value;
 }
 
+/**
+ * The value a native control holds when nobody has changed it: its
+ * `defaultValue` or `defaultChecked`, and for a `<select>`, which has
+ * neither, the option HTML selects from the markup: the last `selected`
+ * one, else the first enabled one.
+ */
+function ownDefaultOf(element: HTMLElement, kind: NativeKind): unknown {
+  if (kind === 'checked') return (element as HTMLInputElement).defaultChecked;
+  if (element.localName !== 'select') {
+    return (element as HTMLInputElement).defaultValue;
+  }
+  const options = Array.from((element as HTMLSelectElement).options);
+  const chosen =
+    options.findLast((option) => option.defaultSelected) ??
+    options.find((option) => !option.disabled);
+  return chosen?.value ?? '';
+}
+
 /** The empty-required message's kind for Field alone's control. */
 function controlKindOf(element: unknown): ControlKind {
   const kind = nativeKindOf(element);
@@ -297,11 +315,25 @@ export const field = defineBehavior({
     };
 
     // Registering (Form spec, Registering).
+    /**
+     * The control's own default, where the field's default is the value the
+     * control held when the field first bound (an element adopts it): what
+     * the control held is the user's change, not the default.
+     */
+    let adoptedOver: { readonly held: unknown; readonly own: unknown } | null =
+      null;
+    const defaultOf = (): unknown => {
+      const fallback = valueOf().getDefault();
+      return adoptedOver && Object.is(fallback, adoptedOver.held)
+        ? adoptedOver.own
+        : fallback;
+    };
+
     const registrationFor = (path: Path): FieldRegistration => ({
       path,
       options: () => {
         const current = formProps();
-        const fallback = valueOf().getDefault();
+        const fallback = defaultOf();
         return {
           validate: current.validate,
           trigger: current.validationTrigger,
@@ -335,9 +367,26 @@ export const field = defineBehavior({
     let registered:
       | { readonly form: unknown; readonly key: string; release(): void }
       | undefined;
+    /**
+     * Whether the field has bound once: only its first bind takes what the
+     * control holds. After that the value lives in the form, which a field
+     * that moves, restarts or changes its name doesn't overwrite.
+     */
+    let hasBound = false;
     const release = () => {
       registered?.release();
       registered = undefined;
+    };
+    /** What the control holds apart from its own default, and that default. */
+    const readHeld = ():
+      { readonly value: unknown; readonly ownDefault: unknown } | undefined => {
+      if (handed) return handed.readControl?.();
+      const control = partElement(ctx, 'control');
+      const kind = nativeKindOf(control);
+      if (!control || kind === null || kind === 'multiple') return undefined;
+      const value = readNative(control, kind);
+      const ownDefault = ownDefaultOf(control, kind);
+      return Object.is(value, ownDefault) ? undefined : { value, ownDefault };
     };
     const register = () => {
       const form = bound();
@@ -352,30 +401,45 @@ export const field = defineBehavior({
       release();
       if (!form || current === undefined) return;
       const path = pathOf(current);
+      // A value the control holds apart from its own default is the
+      // user's: the form takes it (Form spec, Defaults).
+      const held = hasBound ? undefined : readHeld();
+      hasBound = true;
+      // Compared as the form holds them: an adopted default can be text.
+      const fallback = valueOf().getDefault();
+      if (held && Object.is(toForm(held.value), toForm(fallback))) {
+        adoptedOver = { held: fallback, own: held.ownDefault };
+      }
       registered = {
         form: form.instance,
         key: current,
         release: form.api.register(registrationFor(path)),
       };
-      // A value the control holds apart from its own default is the
-      // user's: the form takes it (Form spec, Defaults).
-      const held = handed
-        ? handed.readControl?.()
-        : (() => {
-            const control = partElement(ctx, 'control');
-            const kind = nativeKindOf(control);
-            if (!control || kind === null || kind === 'multiple') return;
-            const input = control as HTMLInputElement;
-            if (kind === 'checked') {
-              return input.checked !== input.defaultChecked
-                ? input.checked
-                : undefined;
-            }
-            return input.value !== input.defaultValue ? input.value : undefined;
-          })();
-      if (held !== undefined && !Object.is(toForm(held), form.api.read(path))) {
-        form.api.write(path, toForm(held));
+      if (held && !Object.is(toForm(held.value), form.api.read(path))) {
+        form.api.write(path, toForm(held.value));
       }
+      adoptMarkupDefault();
+    };
+    /**
+     * The default the markup gives, as a native form resets to it: a
+     * group's checked controls, or the own default of Field alone's native
+     * control (its `value` attribute, its `checked`, a select's selected
+     * option).
+     */
+    const markupDefault = (): unknown => {
+      if (handed) return handed.markupDefault?.();
+      const control = partElement(ctx, 'control');
+      const kind = nativeKindOf(control);
+      return control && kind && kind !== 'multiple'
+        ? ownDefaultOf(control, kind)
+        : undefined;
+    };
+    /** The markup's default, for the form, where the field has no other. */
+    const adoptMarkupDefault = () => {
+      const value = markupDefault();
+      if (value === undefined || !registered) return;
+      if (valueOf().getDefault() !== undefined) return;
+      bound()?.api.adoptDefault(pathOf(registered.key), toForm(value));
     };
     ctx.effect(() => {
       register();
@@ -383,6 +447,7 @@ export const field = defineBehavior({
     });
     ctx.watch(() => bound()?.instance, register);
     ctx.watch(key, register);
+    ctx.watch(markupDefault, adoptMarkupDefault);
 
     // Focus leaving a bound field is a blur for its form.
     ctx.watch(isFocusWithin, (isIn) => {

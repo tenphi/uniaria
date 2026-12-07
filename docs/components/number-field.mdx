@@ -148,7 +148,8 @@ are optional: leave them out for a plain formatted input.
   number. A number is kept within `minValue` and `maxValue`, moved to the
   nearest step when `step` is set (counted from `minValue`, or 0, and never
   past the last step below `maxValue`), and rounded to the precision the
-  format shows: 3 decimals for plain numbers by default. The text is then
+  format shows: 3 decimals for plain numbers by default, never past a bound
+  (with a 10.5 maximum and whole numbers shown, 20 commits 10). The text is then
   formatted again, and `valueChange` reports the value if it changed.
 
 ### Stepping
@@ -404,7 +405,9 @@ rendered, and `valueChange` reports it. A controlled field reports
 `defaultValue`, or without one the value it started with. In a
 [Form](./form.mdx), the form holds the number under the field's `name`,
 checks `minValue`, `maxValue` and `step` when focus leaves the input, and
-writes the `name` on the hidden input. See [Forms](../guide/forms.md).
+writes the `name` on the hidden input. The markup's `value` is the form's
+default as a number, read for the field's locale, and digits typed before
+the page's script ran are the user's change. See [Forms](../guide/forms.md).
 
 ### Other languages
 
@@ -555,8 +558,8 @@ a scroll can cancel a touch press.
 
 The optional [`@uniaria/styles`](../guide/default-styles.md) package styles
 every part, as in the demo above, whose CSS tab holds only the page's layout.
-The wrapper is the box, as in [TextField](./text-field.mdx), with the number at
-the input's end. The steppers are quiet 24-pixel buttons beside the input, in
+The wrapper is the box, as in [TextField](./text-field.mdx), read-only
+included, with the number at the input's end. The steppers are quiet 24-pixel buttons beside the input, in
 markup order; at the box's edge, one sits as far from the edge as from the top
 and bottom. They take the disabled text while they can't step.
 

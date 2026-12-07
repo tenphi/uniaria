@@ -402,7 +402,9 @@ const cssLength = ({ percent, px }: { percent: number; px: number }) =>
  * Keeps `element` above the on-screen keyboard, like a chat composer or a
  * toolbar at the bottom of the screen: while the keyboard is open, lifts it
  * by as much of it as lies below what's on screen, through its `translate`,
- * and sets `data-keyboard`. Its own translate stays, percentages too. An
+ * and sets `data-keyboard`. Its own translate stays, percentages too, read
+ * where a transition running on it ends (bound again with the keyboard
+ * open, the cleanup's transition back down isn't its own). An
  * element below the layout viewport stays put, and scrolling the page or a
  * container around it measures again. Returns a cleanup that puts its own
  * `translate` back.
@@ -413,16 +415,30 @@ export function avoidKeyboard(element: HTMLElement): () => void {
   const visual = view?.visualViewport;
   if (!view || !visual) return () => undefined;
   const own = element.style.translate;
-  // The translate the element has now, as shown, mid-transition too. Its x
-  // and z stay as written; its y takes the lift.
-  const shown = () => {
-    const value = view.getComputedStyle(element).translate;
+  // A computed translate's parts. Its x and z stay as written; its y takes
+  // the lift.
+  const parse = (value: string) => {
     // Spaces inside calc() aren't between parts.
     const [x = '0px', y = '0px', z] =
       value === 'none' ? [] : value.split(/ (?![^(]*\))/);
     return { x, y: lengthOf(y), z };
   };
-  const rest = shown();
+  // The translate the element has now, as shown, mid-transition too.
+  const shown = () => parse(view.getComputedStyle(element).translate);
+  // Its own translate is where a transition running on it ends, such as the
+  // one taking it back down from an earlier lift: what it shows now would
+  // count that lift as its own.
+  const transition = element
+    .getAnimations?.()
+    .find(
+      (animation) =>
+        (animation as Partial<CSSTransition>).transitionProperty ===
+        'translate',
+    );
+  const to = (transition?.effect as KeyframeEffect | null | undefined)
+    ?.getKeyframes()
+    .at(-1)?.translate;
+  const rest = typeof to === 'string' ? parse(to) : shown();
   // iOS measures boxes from the visual viewport while it's panned, others
   // from the layout viewport; a fixed element at the top is where the
   // layout starts.

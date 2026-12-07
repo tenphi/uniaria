@@ -329,8 +329,9 @@ Aria's collections read them:
 
 It returns `undefined` for the combinations the page keeps: Alt off Apple
 devices (Alt with Left and Right is Back and Forward), Meta with an arrow or
-a Page key (Back or scrolling on a Mac, the Windows key elsewhere), and Ctrl
-with an arrow on a Mac (switching desktops). `gridMove`, `treeKeyAction`,
+a Page key (Back or scrolling on a Mac, the Windows key elsewhere), Ctrl
+with an arrow on a Mac (switching desktops), and Ctrl with a Page key
+(switching browser tabs, or moving them with Shift). `gridMove`, `treeKeyAction`,
 roving focus and `spatialMove` take the keys it accepts and leave the rest
 alone. In the DOM, [`navigationIntentOf(event)`](./dom.md#createrovingfocus)
 reads `isApple` from the event's window.
@@ -408,11 +409,15 @@ means the same place whichever items are dragged.
 - `dropIndex(middles, position)` is where a dragged item goes in a row or a
   column: after every other item whose middle the pointer has passed.
   `middles` are those items' centers along the axis, in order. Pass
-  `isReversed` for a row read right to left.
+  `isReversed` for a row read right to left, or a list you show in reverse
+  (`column-reverse`, `row-reverse`).
 - `gridDropIndex(rects, point)` is the same for a grid that wraps in rows:
   after every item on a row above the pointer, and each item on its row
   whose middle it has passed. `rects` are the other items' boxes (a
-  `DOMRect` fits).
+  `DOMRect` fits). A row reaches from its highest item to its lowest, so in
+  a row of items of different heights the pointer below a short one is
+  still on its row. `isReversed` runs each row right to left; the rows
+  still run top to bottom.
 
 ```ts
 // In onDrag: where the dragged card goes among the others.
@@ -486,7 +491,9 @@ resizing; reach for them to lay out spans yourself.
   `Math.floor` for the one before, `Math.ceil` for the one after.
 - `fitSpan(span, keep, range)` holds a span inside the range and its size
   limits: `keep: 'start'` moves its end, `'end'` its start, and `'size'`
-  slides it whole, as a move does. A span is never shorter than a step.
+  slides it whole, as a move does, resized to the limits first. The kept
+  edge moves too when the shortest span from it would leave the range. A
+  span is never shorter than a step, nor longer than the range.
 - `isSpanFree(spans, span)` is whether `span` overlaps no other span on its
   track. Spans that only touch don't overlap.
 - `stackSpans(spans)` is each span's lane by id: spans that overlap, at
@@ -522,7 +529,9 @@ of them. It has:
 - `keys`: every key inside, row by row.
 - `includes(key)`: whether a key is inside, for `aria-selected`.
 - `edges(key)`: the sides a cell inside sits on, such as `'top left'`, to
-  outline the range with `[data-range-edge~="top"]`.
+  outline the range with `[data-range-edge~="top"]`. Beside the missing
+  cells of a short last row, the range ends too: a cell with none below it
+  has `bottom`, and the row's last cell has `right`.
 
 `cellRangeChanges(before, after)` is the cells whose state differs between
 two ranges: those that joined or left, and those whose edges moved. Pass
@@ -641,7 +650,9 @@ matchSegments(text, query, collator, options?): readonly MatchSegment[]
   query, as React Aria does, so letters that expand don't match: `ß` and
   `ss`, `æ` and `ae`.
 - **`startsWith()` and `endsWith()`** compare only the slice at the start
-  or the end, by the same rules (React Aria's `useFilter`).
+  or the end, by the same rules. A query longer than the text never
+  matches, so `'Straße'` doesn't start with `'strasse'` either, and
+  `matchRanges()` highlights every text they keep.
 - **`matchRanges()`** returns where the query matches: `{ start, end }`
   pairs, `end` excluded, in order and never overlapping. The query is
   trimmed first, as Autocomplete filters with it, so the match of `'red '`
@@ -679,8 +690,9 @@ pass the same one, so your matches agree with theirs.
 ## Virtualization
 
 A virtualized list renders only the options in and near its scrolled view:
-a few dozen elements stand in for thousands of items. Listbox, Select and
-Combobox virtualize when you pass an engine as their `virtualizer` prop:
+a few dozen elements stand in for thousands of items. Listbox, Select,
+Autocomplete and Combobox virtualize when you pass an engine as their
+`virtualizer` prop:
 
 ```ts
 import { virtualizer } from '@uniaria/core/virtual';
@@ -843,22 +855,24 @@ interface Virtualizer {
 }
 ```
 
-| `VirtualRowsOptions`    | Description                                                            |
-| ----------------------- | ---------------------------------------------------------------------- |
-| `scroller`              | The element that scrolls.                                              |
-| `count`                 | How many rows. A row is an option or a section's label row.            |
-| `keyOf(index)`          | A row's key: measured sizes stay with it when the rows change.         |
-| `sizeOf(index)`         | A row's size along the axis: exact, or an estimate until measured.     |
-| `isHorizontal`, `isRtl` | The list's axis and direction.                                         |
-| `overscan`              | Rows kept beyond each edge of the view.                                |
-| `scrollMargin?`         | How far the rows' box starts into the scroller's content; 0.           |
-| `onChange()`            | Call it when the rows in view, the view's size or a row's size change. |
+| `VirtualRowsOptions`    | Description                                                                                                                              |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `scroller`              | The element that scrolls.                                                                                                                |
+| `count`                 | How many rows. A row is an option or a section's label row.                                                                              |
+| `keyOf(index)`          | A row's key: measured sizes stay with it when the rows change.                                                                           |
+| `sizeOf(index)`         | A row's size along the axis: exact, or an estimate until measured.                                                                       |
+| `isHorizontal`, `isRtl` | The list's axis and direction.                                                                                                           |
+| `overscan`              | Rows kept beyond each edge of the view.                                                                                                  |
+| `scrollMargin?`         | How far the rows' box starts into the scroller's content, such as below a sticky header, which `scrollTo` keeps a row out from under; 0. |
+| `onChange()`            | Call it when the rows in view, the view's size or a row's size change.                                                                   |
 
 | `VirtualRows`                            | Description                                                                                                                                                                                               |
 | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `update(options)`                        | New rows, sizes or overscan.                                                                                                                                                                              |
+| `update(options)`                        | New rows, sizes or overscan: every size is read again from `sizeOf`.                                                                                                                                      |
+| `committed?()`                           | Called once the list's new length and the rows' places are written after `update()` or `resize()`: a scroll that keeps the first visible row in place lands now, where the list was too short before.     |
 | `viewSize()`                             | The view's length along the axis; `0` until the scroller has a size.                                                                                                                                      |
 | `range()`                                | The first and last row in view with the overscan, both included, or `null` while the view has no size.                                                                                                    |
+| `inView?()`                              | The first and last row in view, without the overscan: `onEnd` counts from its last. Without it, from `range()`'s.                                                                                         |
 | `start(index)`, `size(index)`, `total()` | Where a row starts, its size, and the list's length.                                                                                                                                                      |
 | `resize(index, size)`                    | A row's measured size. A row above the view keeps the first visible row in place.                                                                                                                         |
 | `scrollTo(index, align?)`                | Scrolls a row into view inside the scroller's `scroll-padding`: to the nearest edge (`'auto'`), or with its `'start'`, `'center'` or `'end'` at the view's; once the view has a size, if it has none yet. |

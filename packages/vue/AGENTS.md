@@ -33,9 +33,10 @@ for internal state", and this package's [spec](./spec.md). Local rules:
   owner parts.
 - Map neutral part props to Vue props: attribute names and values as they
   are, events as `on` + the capitalized DOM name (`onKeydown`,
-  `onFocusin`), `style` as it is, and live `value` and `checked` as
-  `^value` and `^checked` from the first render only, so Vue never controls
-  an input.
+  `onFocusin`), `style` as it is, and live `value` and `checked` from the
+  first render only, as defaults, so Vue never controls an input:
+  `.defaultValue` (`value` on the server, which a `<textarea>` renders as
+  content) and `^checked`.
 - Warn in development when the template, or a parent's fallthrough
   attributes, wrote an attribute the binder owns, checked when the element
   reaches the binder. A named part's `id` isn't one.

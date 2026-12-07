@@ -30,7 +30,7 @@
  *   100%, announced; the arrows pan while the surface itself has focus.
  * - **Focus.** Keyboard focus on an item off screen pans the least to show
  *   it (`reveal()`), and a scroll the browser gives the surface, as focus
- *   and `scrollIntoView()` do, turns into a pan.
+ *   and `scrollIntoView()` do, turns into a pan once it ends.
  * - **Conversions.** `toCanvas`, `toScreen`, `rectOf` and `visible` turn
  *   screen points into canvas points and back, and `fit` shows a box.
  *
@@ -51,8 +51,9 @@
  * and Cube UI Kit have no canvas.
  */
 
-import type { ChangeOptions } from '../runtime';
+import type { ChangeDetails, ChangeOptions } from '../runtime';
 import { announce } from './announcer';
+import { requestChange } from './change';
 import { preventNextClick } from './drag';
 import { isComposing } from './events';
 import { isFocusable } from './focusable';
@@ -110,10 +111,12 @@ export interface ViewportOptions {
   /** The view now; `{ x: 0, y: 0, zoom: 1 }` for none. */
   view(): CanvasView | undefined;
   /**
-   * Asks for a new view. Pass `change` on to a bindable's `set()` and
-   * return what it returns.
+   * Asks for a new view. Pass `change` on to a bindable's `set()`.
+   * Cancelling it refuses the change: `change.cancel()` here, or the
+   * bindable's owner cancelling the details it got. A controlled value
+   * that arrives on the next render isn't a refusal.
    */
-  onViewChange(view: CanvasView, change: ChangeOptions): boolean | void;
+  onViewChange(view: CanvasView, change: ChangeDetails): void;
   /** The smallest zoom; 0.1. */
   minZoom?(): number;
   /** The largest zoom; 4. */
@@ -126,7 +129,10 @@ export interface ViewportOptions {
   shouldPan?(event: PointerEvent): boolean;
   /** How far an arrow pans the focused surface, in screen pixels; 40. */
   panStep?(): number;
-  /** Whether keyboard focus on an item off screen pans to it; `true`. */
+  /**
+   * Whether keyboard focus on an item off screen pans to it, and a scroll
+   * the browser gives the surface does; `true`.
+   */
   revealsFocus?(): boolean;
   /**
    * What screen readers hear after a zoom key, in the page's language;
@@ -148,7 +154,10 @@ export interface Viewport {
   visible(): CanvasRect;
   /** Whether a pointer pans or pinches now. */
   isPanning(): boolean;
-  /** Moves to a view, its zoom within bounds. Returns whether it took; the reason is `action` by default. */
+  /**
+   * Moves to a view, its zoom within bounds. Returns `false` when nothing
+   * changes or the change is cancelled; the reason is `action` by default.
+   */
   setView(view: CanvasView, change?: ChangeOptions): boolean;
   /** Pans by screen pixels. */
   panBy(dx: number, dy: number, change?: ChangeOptions): boolean;
@@ -188,6 +197,12 @@ const NO_VIEW: CanvasView = { x: 0, y: 0, zoom: 1 };
 
 /** How far a press moves before it pans, as for a drag. */
 const PAN_THRESHOLD = 3;
+
+/**
+ * How long after its last `scroll` event a scroll of the surface counts as
+ * done, where `scrollend` isn't supported (it isn't Baseline yet).
+ */
+const SCROLL_SETTLE = 120;
 
 /** What Space presses, opens or types into when it has focus. */
 const TAKES_SPACE =
@@ -338,7 +353,9 @@ export function createViewport(
       if (value.x === now.x && value.y === now.y && value.zoom === now.zoom) {
         return false;
       }
-      return options.onViewChange(value, change) !== false;
+      return requestChange(change, (asked) =>
+        options.onViewChange(value, asked),
+      );
     });
 
   const panBy = (dx: number, dy: number, change?: ChangeOptions) => {
@@ -679,10 +696,9 @@ export function createViewport(
     if (factor !== undefined) {
       event.preventDefault();
       const change = { reason: 'step', event } as const;
-      const isDone = factor
-        ? zoomBy(factor, undefined, change)
-        : zoomTo(1, undefined, change);
-      if (isDone) say(view().zoom);
+      // What was asked for: a controlled view may show it a render later.
+      const zoom = clampZoom(factor ? view().zoom * factor : 1);
+      if (zoomTo(zoom, undefined, change)) say(zoom);
       return;
     }
     const arrow = ARROWS[event.key];
@@ -714,14 +730,26 @@ export function createViewport(
     const press = (event: PointerEvent) =>
       ctx.batch(() => onCapturePointerDown(event, node));
     // Focus and `scrollIntoView()` scroll even a surface that hides its
-    // overflow; the scroll becomes a pan, so nothing moves on screen.
-    const scroll = (event: Event) => {
+    // overflow; the scroll becomes a pan, so nothing moves on screen. It
+    // waits for the scroll to end: putting it back at once would stop a
+    // smooth `scrollIntoView()` a few pixels in. Without `revealsFocus`,
+    // the scroll only goes back, so focus moves nothing.
+    let settleTimer: ReturnType<typeof setTimeout> | undefined;
+    const settle = (event: Event) => {
+      clearTimeout(settleTimer);
+      settleTimer = undefined;
       const dx = node.scrollLeft;
       const dy = node.scrollTop;
       if (!dx && !dy) return;
       node.scrollLeft = 0;
       node.scrollTop = 0;
+      if (!(options.revealsFocus?.() ?? true)) return;
       panBy(-dx, -dy, { reason: 'scroll', event });
+    };
+    const scroll = (event: Event) => {
+      if (!node.scrollLeft && !node.scrollTop) return;
+      clearTimeout(settleTimer);
+      settleTimer = setTimeout(() => settle(event), SCROLL_SETTLE);
     };
     const release = (event: KeyboardEvent) => {
       if (event.key === ' ' && isSpaceHeld.get()) {
@@ -735,12 +763,15 @@ export function createViewport(
     node.addEventListener('wheel', wheel, { passive: false });
     node.addEventListener('pointerdown', press, true);
     node.addEventListener('scroll', scroll);
+    node.addEventListener('scrollend', settle);
     doc.addEventListener('keyup', release, true);
     win?.addEventListener('blur', blur);
     return () => {
       node.removeEventListener('wheel', wheel);
       node.removeEventListener('pointerdown', press, true);
       node.removeEventListener('scroll', scroll);
+      node.removeEventListener('scrollend', settle);
+      clearTimeout(settleTimer);
       doc.removeEventListener('keyup', release, true);
       win?.removeEventListener('blur', blur);
       if (!hasOwnTouchAction && node.style.touchAction === 'none') {

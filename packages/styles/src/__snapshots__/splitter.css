@@ -12,7 +12,7 @@
 [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-orientation="vertical"])) { inline-size: 0px; min-inline-size: initial; max-inline-size: initial; --uni-handle-block-inset: 0; }
 
 @media (not (forced-colors: active)) {
-  [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-dragging]):not([data-hovered]):not([data-orientation="vertical"])) { border-inline-start: var(--uni-border-width) solid var(--uni-border-color); border-inline-end: 0 solid var(--uni-border-color); }
+  [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-disabled]):not([data-dragging]):not([data-hovered]):not([data-orientation="vertical"])) { border-inline-start: var(--uni-border-width) solid var(--uni-border-color); border-inline-end: 0 solid var(--uni-border-color); }
 }
 
 [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-focus-visible])) { outline: 0 solid transparent; }
@@ -30,11 +30,11 @@
 [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where([data-orientation="vertical"]) { block-size: 0px; min-block-size: initial; max-block-size: initial; --uni-handle-inline-inset: 0; }
 
 @media (not (forced-colors: active)) {
-  [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-orientation="vertical"])[data-hovered]), [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-hovered]):not([data-orientation="vertical"])[data-dragging]) { border-inline-start: var(--uni-border-width) solid var(--uni-accent-border-color); border-inline-end: 0 solid var(--uni-accent-border-color); }
+  [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-disabled]):not([data-orientation="vertical"])[data-hovered]), [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-disabled]):not([data-hovered]):not([data-orientation="vertical"])[data-dragging]) { border-inline-start: var(--uni-border-width) solid var(--uni-accent-border-color); border-inline-end: 0 solid var(--uni-accent-border-color); }
 }
 
 @media (not (forced-colors: active)) {
-  [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-dragging]):not([data-hovered])[data-orientation="vertical"]) { border-block-start: var(--uni-border-width) solid var(--uni-border-color); border-block-end: 0 solid var(--uni-border-color); }
+  [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-disabled]):not([data-dragging]):not([data-hovered])[data-orientation="vertical"]) { border-block-start: var(--uni-border-width) solid var(--uni-border-color); border-block-end: 0 solid var(--uni-border-color); }
 }
 
 @media (not (forced-colors: active)) {
@@ -55,12 +55,12 @@
 
 [data-uni="splitter"]:where([data-dragging]) { user-select: none; }
 
-@media (forced-colors: active) {
-  [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-dragging]):not([data-hovered]):not([data-orientation="vertical"])) { border-inline-start: var(--uni-border-width) solid canvastext; border-inline-end: 0 solid canvastext; }
+@media (not (forced-colors: active)) {
+  [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-orientation="vertical"])[data-disabled]) { border-inline-start: var(--uni-border-width) solid var(--uni-disabled-border-color); border-inline-end: 0 solid var(--uni-disabled-border-color); }
 }
 
 @media (not (forced-colors: active)) {
-  [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where([data-dragging][data-orientation="vertical"]), [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-dragging])[data-hovered][data-orientation="vertical"]) { border-block-start: var(--uni-border-width) solid var(--uni-accent-border-color); border-block-end: 0 solid var(--uni-accent-border-color); }
+  [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-disabled])[data-dragging][data-orientation="vertical"]), [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-disabled]):not([data-dragging])[data-hovered][data-orientation="vertical"]) { border-block-start: var(--uni-border-width) solid var(--uni-accent-border-color); border-block-end: 0 solid var(--uni-accent-border-color); }
 }
 
 @media (forced-colors: active) {
@@ -76,13 +76,29 @@
 [data-uni="splitter"]:where([data-dragging][data-orientation="vertical"]) { cursor: row-resize; }
 
 @media (forced-colors: active) {
-  [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-orientation="vertical"])[data-dragging]), [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-orientation="vertical"]):not([data-dragging])[data-hovered]) { border-inline-start: var(--uni-border-width) solid highlight; border-inline-end: 0 solid highlight; }
+  [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-disabled]):not([data-dragging]):not([data-hovered]):not([data-orientation="vertical"])) { border-inline-start: var(--uni-border-width) solid canvastext; border-inline-end: 0 solid canvastext; }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where([data-disabled][data-orientation="vertical"]) { border-block-start: var(--uni-border-width) solid var(--uni-disabled-border-color); border-block-end: 0 solid var(--uni-disabled-border-color); }
 }
 
 @media (forced-colors: active) {
-  [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-dragging]):not([data-hovered])[data-orientation="vertical"]) { border-block-start: var(--uni-border-width) solid canvastext; border-block-end: 0 solid canvastext; }
+  [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-disabled]):not([data-orientation="vertical"])[data-dragging]), [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-disabled]):not([data-orientation="vertical"]):not([data-dragging])[data-hovered]) { border-inline-start: var(--uni-border-width) solid highlight; border-inline-end: 0 solid highlight; }
 }
 
 @media (forced-colors: active) {
-  [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where([data-dragging][data-orientation="vertical"]), [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-dragging])[data-hovered][data-orientation="vertical"]) { border-block-start: var(--uni-border-width) solid highlight; border-block-end: 0 solid highlight; }
+  [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-disabled]):not([data-dragging]):not([data-hovered])[data-orientation="vertical"]) { border-block-start: var(--uni-border-width) solid canvastext; border-block-end: 0 solid canvastext; }
+}
+
+@media (forced-colors: active) {
+  [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-orientation="vertical"])[data-disabled]) { border-inline-start: var(--uni-border-width) solid graytext; border-inline-end: 0 solid graytext; }
+}
+
+@media (forced-colors: active) {
+  [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-disabled])[data-dragging][data-orientation="vertical"]), [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-disabled]):not([data-dragging])[data-hovered][data-orientation="vertical"]) { border-block-start: var(--uni-border-width) solid highlight; border-block-end: 0 solid highlight; }
+}
+
+@media (forced-colors: active) {
+  [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where([data-disabled][data-orientation="vertical"]) { border-block-start: var(--uni-border-width) solid graytext; border-block-end: 0 solid graytext; }
 }

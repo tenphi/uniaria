@@ -4,7 +4,10 @@
  * as entering, so CSS can transition from them. Closing keeps it shown,
  * marked as exiting, until the finite animations running on the part and
  * its subtree (pseudo-elements such as `::backdrop` included) finish, read
- * through `getAnimations()` as React Aria does; then it hides. Durations
+ * through `getAnimations()` as React Aria does; then it hides. Inside the
+ * part, only animations the close started count: one already running
+ * there (a progress bar in an "Uploading" dialog) is no exit animation, and
+ * waiting for it would keep a closed dialog modal for seconds. Durations
  * are the stylesheet's: nothing waits for a fixed time, and a part with no
  * running animation hides in the next frame.
  *
@@ -91,6 +94,11 @@ export function createPresence(
   const exit = () => {
     generation++;
     const current = generation;
+    // Read before the exiting attribute is written: what runs inside now
+    // isn't an exit animation. The part's own always count, since an exit
+    // that reverses an entering animation keeps its object.
+    const atClose = partElement(ctx, options.part);
+    const before = new Set(atClose ? finiteAnimations(atClose) : []);
     ctx.batch(() => {
       entering.set(false);
       exiting.set(true);
@@ -107,7 +115,13 @@ export function createPresence(
     // attribute; `getAnimations()` computes styles, which starts transitions.
     afterFrames(1, () => {
       const element = partElement(ctx, options.part);
-      const animations = element ? finiteAnimations(element) : [];
+      const animations = element
+        ? finiteAnimations(element).filter(
+            (animation) =>
+              !before.has(animation) ||
+              (animation.effect as KeyframeEffect | null)?.target === element,
+          )
+        : [];
       if (animations.length === 0) return finish();
       void Promise.all(
         animations.map((animation) =>

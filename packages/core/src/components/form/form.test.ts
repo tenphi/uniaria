@@ -165,3 +165,18 @@ it('resets values, errors and touched to the defaults', () => {
     canReset: false,
   });
 });
+
+it('checks a field again when a write to its parent changes its value', async () => {
+  const signup = start();
+  signup.api.register(fieldOf(['address', 'city'], { isRequired: true }));
+  await signup.actions.validate();
+  expect(signup.getState().fields['address.city']?.errors).toEqual([
+    'Required',
+  ]);
+  signup.actions.setValues({ address: { city: 'Paris' } });
+  await Promise.resolve();
+  expect(signup.getState().fields['address.city']).toMatchObject({
+    value: 'Paris',
+    errors: [],
+  });
+});

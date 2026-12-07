@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindable, createInstance, defineBehavior, prop } from '../runtime';
 import type { ChangeOptions } from '../runtime';
 import { createArea } from './area';
-import type { AreaOptions, AreaValue } from './area';
+import type { Area, AreaOptions, AreaValue } from './area';
 import { createBinder } from './binder';
 
 const stops: (() => void)[] = [];
@@ -18,14 +18,25 @@ interface MountOptions {
   readonly options?: Partial<AreaOptions>;
   readonly dir?: 'ltr' | 'rtl';
   readonly isDisabled?: boolean;
+  /**
+   * A controlled value, which the consumer passes back a microtask after
+   * each change, as a framework's render does: `accept` says which.
+   */
+  readonly controlled?: {
+    readonly accept?: (asked: AreaValue) => AreaValue;
+  };
 }
 
-/** A 200 × 100 px area whose value is uncontrolled, with its thumb and inputs. */
+/**
+ * A 200 × 100 px area whose value is uncontrolled unless `controlled`,
+ * with its thumb and inputs.
+ */
 function mount({
   value = { x: 0.5, y: 0.5 },
   options = {},
   dir = 'ltr',
   isDisabled = false,
+  controlled,
 }: MountOptions = {}) {
   const changes: { value: AreaValue; change: ChangeOptions }[] = [];
   const commits: { value: AreaValue; change: ChangeOptions }[] = [];
@@ -74,7 +85,17 @@ function mount({
   root.append(thumb);
   host.append(root);
   document.body.append(host);
-  const instance = createInstance(definition, { props: {} });
+  const onValueChange = (asked: AreaValue) =>
+    queueMicrotask(() => {
+      instance.setProps({
+        ...instance.getProps(),
+        value: controlled?.accept?.(asked) ?? asked,
+      });
+      instance.sync();
+    });
+  const instance = createInstance(definition, {
+    props: controlled ? { value, onValueChange } : {},
+  });
   const binder = createBinder(instance, { host });
   binder.attach('root', root);
   binder.attach('thumb', thumb);
@@ -178,6 +199,17 @@ describe('createArea with a pointer', () => {
     expect(root.hasAttribute('data-dragging')).toBe(false);
   });
 
+  it('commits a drag on a controlled value with the reason drag', async () => {
+    const { root, at, commits } = mount({ controlled: {} });
+    pointer('pointerdown', at(0.25, 0.25), root);
+    await Promise.resolve();
+    pointer('pointermove', at(0.9, 0.6));
+    await Promise.resolve();
+    pointer('pointerup', at(0.9, 0.6));
+    expect(commits).toHaveLength(1);
+    expect(commits[0]!.change.reason).toBe('drag');
+  });
+
   it('commits a press released without moving, with the reason press', () => {
     const { root, at, commits } = mount();
     pointer('pointerdown', at(0.1, 0.1), root);
@@ -194,6 +226,67 @@ describe('createArea with a pointer', () => {
     expect(value()).toEqual({ x: 0.5, y: 0.5 });
     pointer('pointerup', at(0.2, 0.2));
     expect(commits).toEqual([]);
+  });
+
+  it('puts back a value off the step grid exactly on Escape', () => {
+    // A color's saturation and brightness rarely sit on a step.
+    const { root, xInput, at, value } = mount({
+      value: { x: 0.4273, y: 0.6181 },
+    });
+    pointer('pointerdown', at(0.1, 0.1), root);
+    pointer('pointermove', at(0.2, 0.2));
+    key(xInput, 'Escape');
+    expect(value()).toEqual({ x: 0.4273, y: 0.6181 });
+  });
+
+  it('puts the value back when the window loses focus, without a commit', () => {
+    const { root, at, value, changes, commits } = mount();
+    pointer('pointerdown', at(0.1, 0.1), root);
+    pointer('pointermove', at(0.2, 0.2));
+    expect(value()).toEqual({ x: 0.2, y: 0.8 });
+    window.dispatchEvent(new FocusEvent('blur'));
+    expect(value()).toEqual({ x: 0.5, y: 0.5 });
+    expect(changes.at(-1)!.change).toMatchObject({
+      reason: 'drag',
+      source: 'mouse',
+    });
+    pointer('pointerup', at(0.2, 0.2));
+    expect(commits).toEqual([]);
+  });
+
+  it('puts back a press that never moved when the window loses focus', () => {
+    const { root, at, value, commits } = mount();
+    pointer('pointerdown', at(0.1, 0.1), root);
+    expect(value()).toEqual({ x: 0.1, y: 0.9 });
+    window.dispatchEvent(new FocusEvent('blur'));
+    expect(value()).toEqual({ x: 0.5, y: 0.5 });
+    pointer('pointerup', at(0.1, 0.1));
+    expect(commits).toEqual([]);
+  });
+
+  it('commits what a drag reached when the browser cancels the pointer', () => {
+    const { root, at, value, commits } = mount();
+    pointer('pointerdown', at(0.1, 0.1), root);
+    pointer('pointermove', at(0.2, 0.2));
+    pointer('pointercancel', at(0.2, 0.2));
+    expect(value()).toEqual({ x: 0.2, y: 0.8 });
+    expect(commits).toEqual([
+      { value: { x: 0.2, y: 0.8 }, change: expect.anything() },
+    ]);
+  });
+
+  it('ends a press as the instance stops, so no release after commits', () => {
+    const { root, at, instance, commits } = mount();
+    pointer('pointerdown', at(0.1, 0.1), root);
+    instance.stop();
+    // Finished at the stop, as a drag is.
+    expect(commits).toEqual([
+      { value: { x: 0.1, y: 0.9 }, change: expect.anything() },
+    ]);
+    pointer('pointerup', at(0.1, 0.1));
+    expect(commits).toHaveLength(1);
+    instance.start();
+    expect((instance.api as unknown as Area).isDragging()).toBe(false);
   });
 
   it('runs x from the right in a right-to-left page', () => {
@@ -275,6 +368,21 @@ describe('createArea with the keyboard', () => {
     expect(xInput.step).toBe('5');
     expect(xInput.value).toBe('70');
   });
+
+  it('keeps tiny steps, written in exponent form', () => {
+    const { xInput, value, instance } = mount({
+      value: { x: 0, y: 0 },
+      options: {
+        x: () => ({ min: 0, max: 1e-6, step: 1e-7 }),
+        y: () => ({ min: 0, max: 1, step: 2.5e-8 }),
+      },
+    });
+    expect(instance.api.set({ x: 3e-7, y: 5.1e-8 })).toBe(true);
+    expect(value()).toEqual({ x: 3e-7, y: 5e-8 });
+    xInput.focus();
+    key(xInput, 'ArrowRight');
+    expect(value().x).toBe(4e-7);
+  });
 });
 
 describe('createArea for screen readers', () => {
@@ -341,6 +449,43 @@ describe('createArea for screen readers', () => {
     expect(commits).toHaveLength(1);
     expect(commits[0]!.change.reason).toBe('input');
     expect(xInput.value).toBe('0.5');
+  });
+
+  it('commits a swipe on a controlled value once the value arrives', async () => {
+    const { yInput, value, commits } = mount({ controlled: {} });
+    yInput.value = '0.6';
+    yInput.dispatchEvent(new Event('input', { bubbles: true }));
+    // Not yet: the consumer passes the value back on its next render.
+    expect(commits).toEqual([]);
+    await Promise.resolve();
+    expect(value()).toEqual({ x: 0.5, y: 0.6 });
+    expect(yInput.value).toBe('0.6');
+    expect(commits).toHaveLength(1);
+    expect(commits[0]).toMatchObject({
+      value: { x: 0.5, y: 0.6 },
+      change: { reason: 'input' },
+    });
+  });
+
+  it('commits no swipe the controlled value turns down or the consumer refuses', async () => {
+    const refused = mount({
+      controlled: { accept: () => ({ x: 0.5, y: 0.5 }) },
+    });
+    refused.yInput.value = '0.6';
+    refused.yInput.dispatchEvent(new Event('input', { bubbles: true }));
+    await Promise.resolve();
+    expect(refused.value()).toEqual({ x: 0.5, y: 0.5 });
+    expect(refused.yInput.value).toBe('0.5');
+    expect(refused.commits).toEqual([]);
+
+    const refusing = mount({
+      options: { onChange: (_value, change) => change.cancel() },
+    });
+    refusing.yInput.value = '0.6';
+    refusing.yInput.dispatchEvent(new Event('input', { bubbles: true }));
+    await Promise.resolve();
+    expect(refusing.value()).toEqual({ x: 0.5, y: 0.5 });
+    expect(refusing.commits).toEqual([]);
   });
 
   it('puts a swipe that did not take back on the input', () => {

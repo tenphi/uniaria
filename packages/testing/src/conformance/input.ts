@@ -45,17 +45,22 @@ export function isTouchSupported(): Promise<boolean> {
   return (touchSupport ??= commands.uniTouchSupported());
 }
 
-/** A selector that finds exactly this element, without touching the DOM. */
+/**
+ * A selector that finds exactly this element, without touching the DOM.
+ * Playwright's CSS goes into open shadow roots, where a child of the root
+ * follows its host, so an element in one is found from the document too.
+ */
 export function selectorFor(element: Element): string {
   const steps: string[] = [];
   let node: Element = element;
-  while (node.parentElement) {
-    const index = Array.prototype.indexOf.call(
-      node.parentElement.children,
-      node,
-    );
+  for (;;) {
+    const parent: Element | ShadowRoot | null =
+      node.parentElement ??
+      (node.parentNode instanceof ShadowRoot ? node.parentNode : null);
+    if (!parent) break;
+    const index = Array.prototype.indexOf.call(parent.children, node);
     steps.unshift(`${node.localName}:nth-child(${index + 1})`);
-    node = node.parentElement;
+    node = parent instanceof ShadowRoot ? parent.host : parent;
   }
   return [node.localName, ...steps].join(' > ');
 }

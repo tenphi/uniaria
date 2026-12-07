@@ -111,7 +111,8 @@ UniAria can't decide everything a page needs:
   focusable part, with enough contrast. A text field shows focus however it
   came, so draw its ring on `data-focused`.
 - **Contrast, sizes and motion.** Colors, target sizes, and respecting
-  `prefers-reduced-motion` in your transitions are in your CSS.
+  `prefers-reduced-motion` in your transitions are in your CSS. The smooth
+  scrolls UniAria starts itself land at once under reduced motion.
 - **Required marks.** Mark a visual `*` with `aria-hidden="true"`; the control
   already says "required".
 - **Content.** Error messages that say how to fix the problem, dialog titles,

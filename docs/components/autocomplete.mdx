@@ -596,14 +596,18 @@ The optional [`@uniaria/styles`](../guide/default-styles.md) package styles
 every part, as in the demo above, whose CSS tab holds only the page's layout and
 the list's height. The input is the field's box, as [Field](./field.mdx) draws
 a native input, and keeps its ring while the keys move the highlight, since
-focus stays in it. The `wrapper` gets no look of its own, so the box stays on
+focus stays in it. Read-only, it takes [TextField](./text-field.mdx)'s
+read-only fill. The `wrapper` gets no look of its own, so the box stays on
 the input and extras sit beside it. The list under it and the options are
 [Listbox](./listbox.mdx#default-styles)'s: an option's text takes one line and
 ends in an ellipsis, so pair the list with an
 [option tooltip](#option-tooltips), and its extras sit before the check. When
 nothing matches, the `empty` part shows inside the list's box, in an option's
 place; for that, render the label, the input and the list first, in that
-order. Virtualized, the scroller is the box. The height stays yours.
+order. Virtualized, the scroller is the box. The height stays yours. The
+`<mark>`s in an `optionText` are bold while it has `data-matched`, in the
+option's colors, and plain text without it, so marks you don't render again
+need no CSS of yours.
 
 ## Keyboard
 

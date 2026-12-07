@@ -295,7 +295,8 @@ configure({ positioning: 'css' });
 ```
 
 - **UniAria links it to its anchor**: inline `position-anchor`, with a name
-  unique in the window added to the anchor's own `anchor-name` list.
+  unique in the window added to the anchor's own `anchor-name` list, after
+  the names the consumer's CSS gives it.
 - **It reads the side back** from the computed `position-area`, which names
   the fallback the browser applied, else from where the popover is (a
   consumer placing it with `anchor()` insets), for `data-placement`. It

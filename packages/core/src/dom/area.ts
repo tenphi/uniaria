@@ -20,8 +20,11 @@
  * get, since no WAI-ARIA pattern covers two axes.
  *
  * - **Pointer.** A press on the area moves the thumb under it, and a drag
- *   follows; Escape puts the value back. The y axis runs bottom to top,
- *   like a chart, and x follows the reading direction.
+ *   follows; Escape and the window losing focus put the value back
+ *   exactly, even off the step grid. `pointercancel` (a touch scroll, a
+ *   system gesture) and stopping the instance end a press as a release
+ *   would. The y axis runs bottom to top, like a chart, and x follows the
+ *   reading direction.
  * - **Keyboard** on the thumb's inputs: the arrows step an axis, Shift ten
  *   steps; Page Up and Page Down step y by a tenth of its range; Home and
  *   End take x to its ends (UI SDK, as a native range does).
@@ -33,13 +36,16 @@
  *   swipe up or down sets one through its `input` event.
  * - **Commits.** `onCommit` reports the value once a press or drag ends,
  *   once held keys are let go, and after each swipe, as Slider's
- *   `valueCommit` does, and only when it changed.
+ *   `valueCommit` does, and only when it changed. A swipe on a controlled
+ *   value commits once the value arrives as asked (`./pending-commit.ts`).
  */
 
-import type { ChangeOptions } from '../runtime';
-import { changeOf } from './change';
+import type { ChangeDetails, ChangeOptions } from '../runtime';
+import { changeOf, requestChange } from './change';
+import { decimalsOf } from './decimals';
 import { createDrag } from './drag';
 import { isRtl } from './locale';
+import { createPendingCommit } from './pending-commit';
 import { isAndroid, isIOS } from './platform';
 import type { DomPartProps, InteractionContext } from './types';
 import { mergeHandlers, partEffect, partElement } from './types';
@@ -75,9 +81,12 @@ export interface AreaOptions {
   value(): AreaValue;
   /**
    * Asks for a new value, snapped to each axis's step. Pass `change` on to
-   * a bindable's `set()` and return what it returns.
+   * a bindable's `set()`.
+   * Cancelling it refuses the change: `change.cancel()` here, or the
+   * bindable's owner cancelling the details it got. A controlled value
+   * that arrives on the next render isn't a refusal.
    */
-  onChange(value: AreaValue, change: ChangeOptions): boolean | void;
+  onChange(value: AreaValue, change: ChangeDetails): void;
   /** The value a press, a drag, held keys or a swipe ended on, when it changed. */
   onCommit?(value: AreaValue, change: ChangeOptions): void;
   /** The x axis, left to right in a left-to-right page. */
@@ -107,8 +116,8 @@ export interface Area {
   /** Where the value sits, from 0 to 1 on each axis, y from the bottom. */
   fractions(): AreaValue;
   /**
-   * Sets the value at once, snapped, and returns whether it changed. The
-   * reason is `action` by default.
+   * Sets the value at once, snapped, and returns `false` when nothing
+   * changes or the change is cancelled. The reason is `action` by default.
    */
   set(value: AreaValue, change?: ChangeOptions): boolean;
 }
@@ -141,11 +150,14 @@ const axisOf = (axis: AreaAxis | undefined, name: string): Axis => {
   return { min, max, step, label: axis?.label ?? name };
 };
 
-/** Rounds away float error, to the decimals `step` has. */
+/**
+ * Rounds away float error, to one decimal past those `step` has, `1e-7`'s
+ * seven included. A step too fine to scale by keeps the value as it is.
+ */
 const precise = (value: number, step: number) => {
-  const decimals = (String(step).split('.')[1] ?? '').length;
-  const pow = 10 ** Math.min(decimals + 1, 15);
-  return Math.round(value * pow) / pow;
+  const pow = 10 ** (decimalsOf(step) + 1);
+  const rounded = Math.round(value * pow) / pow;
+  return Number.isFinite(rounded) ? rounded : value;
 };
 
 /** The step nearest `value` from the axis's minimum, within its range. */
@@ -189,16 +201,26 @@ export function createArea(
   });
   const isSame = (a: AreaValue, b: AreaValue) => a.x === b.x && a.y === b.y;
 
-  /** Asks for `next`; returns whether it was a change that took. */
-  const change = (next: AreaValue, details: ChangeOptions) => {
-    const snapped = snap(next);
-    if (isSame(snapped, options.value())) return false;
-    return options.onChange(snapped, details) !== false;
+  /**
+   * Asks for `next`, snapped unless it is a value put back as it was;
+   * returns whether it was a change, and not cancelled.
+   */
+  const change = (next: AreaValue, details: ChangeOptions, isExact = false) => {
+    const asked = isExact ? next : snap(next);
+    if (isSame(asked, options.value())) return false;
+    return requestChange(details, (each) => options.onChange(asked, each));
   };
   const commit = (start: AreaValue, details: ChangeOptions) => {
     const now = options.value();
     if (!isSame(start, now)) options.onCommit?.(now, details);
   };
+  // A swipe's commit waits for a controlled value to arrive. Read as text,
+  // so a `value()` that builds a new object each time reads as the same.
+  const keyOf = (value: AreaValue) => `${value.x} ${value.y}`;
+  const pending = createPendingCommit(ctx, {
+    read: () => keyOf(options.value()),
+    isSame: (a, b) => a === b,
+  });
 
   /** What a screen reader hears for one axis. */
   const textOf = (value: AreaValue, axis: AreaAxisName) => {
@@ -262,7 +284,8 @@ export function createArea(
     current.stop();
     isDragging.set(false);
     if (isCanceled) {
-      change(current.start, changeOf('drag', event));
+      // As it was, even off the step grid, like a color's saturation.
+      change(current.start, changeOf('drag', event), true);
       return;
     }
     commit(current.start, changeOf(current.reason, event));
@@ -270,6 +293,7 @@ export function createArea(
 
   const begin = (event: PointerEvent): boolean => {
     if (isDisabled()) return false;
+    pending.clear();
     // A press that missed its release, which no drag ends, ends here.
     if (gesture) finish(false);
     endKeys();
@@ -277,20 +301,28 @@ export function createArea(
     if (!pressed) return false;
     const start = options.value();
     change(pressed, changeOf('press', event));
-    // A release before any move never reaches the drag's end.
+    // A release or the window losing focus before any move never reaches
+    // the drag's end.
     const doc = (event.target as Node).ownerDocument ?? document;
+    const view = doc.defaultView;
     const onRelease = (release: PointerEvent) => {
       if (release.pointerId !== event.pointerId || drag.isDragging()) return;
       ctx.batch(() => finish(false, release));
     };
+    const onBlur = (blur: Event) => {
+      if (blur.target !== view || drag.isDragging()) return;
+      ctx.batch(() => finish(true, event));
+    };
     doc.addEventListener('pointerup', onRelease);
     doc.addEventListener('pointercancel', onRelease);
+    view?.addEventListener('blur', onBlur);
     gesture = {
       start,
       reason: 'press',
       stop() {
         doc.removeEventListener('pointerup', onRelease);
         doc.removeEventListener('pointercancel', onRelease);
+        view?.removeEventListener('blur', onBlur);
       },
     };
     isDragging.set(true);
@@ -312,11 +344,20 @@ export function createArea(
         current.reason = 'drag';
       }
     },
-    onDragEnd: (detail) => finish(false, detail.event),
+    // The window losing focus puts the value back, as Escape does; the
+    // browser's `pointercancel` and a stop keep what the drag reached.
+    onDragEnd: (detail) => finish(detail.cause === 'blur', detail.event),
   });
 
   ctx.watch(isDisabled, (disabled) => {
     if (!disabled) return;
+    finish(false);
+    endKeys();
+  });
+  // Stopping ends a press or held keys as finished, as it ends a drag
+  // (`createDrag`): a press that never moved would otherwise keep its
+  // document listeners and commit on a release after the stop.
+  ctx.effect(() => () => {
     finish(false);
     endKeys();
   });
@@ -377,6 +418,7 @@ export function createArea(
     // The native range would step too.
     event.preventDefault();
     if (gesture) return;
+    pending.clear();
     keys ??= { start: current };
     isDragging.set(true);
     hasKeyChange.set(true);
@@ -393,8 +435,16 @@ export function createArea(
     const current = options.value();
     if (!isDisabled() && Number.isFinite(raw)) {
       const details = changeOf('input', event, element);
-      if (change({ ...current, [axis]: raw }, details)) {
-        commit(current, details);
+      const asked = snap({ ...current, [axis]: raw });
+      pending.clear();
+      if (!isSame(asked, current)) {
+        const isAsked = change(asked, details);
+        // Uncontrolled, the value took inside the request; controlled, it
+        // arrives with the consumer's next render. A cancelled one never does.
+        const hasChanged = !isSame(options.value(), current);
+        pending.after(keyOf(asked), hasChanged, isAsked && !hasChanged, () =>
+          options.onCommit?.(options.value(), details),
+        );
       }
     }
     // What didn't take goes back on the element.

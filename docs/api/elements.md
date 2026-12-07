@@ -55,6 +55,9 @@ a `<uni-number-field>` without a label part is the number input.
 | `@uniaria/elements/combobox`       | `<uni-combobox>`       | `UniCombobox`      |
 | `@uniaria/elements/autocomplete`   | `<uni-autocomplete>`   | `UniAutocomplete`  |
 | `@uniaria/elements/form`           | `<uni-form>`           | `UniForm`          |
+| `@uniaria/elements/tabs`           | `<uni-tabs>`           | `UniTabs`          |
+| `@uniaria/elements/slider`         | `<uni-slider>`         | `UniSlider`        |
+| `@uniaria/elements/splitter`       | `<uni-splitter>`       | `UniSplitter`      |
 
 Import an entry once, anywhere on the page; importing it again does nothing.
 Each also exports the element's class (`undefined` on the server) and its
@@ -133,7 +136,9 @@ through events:
   cancelable and carry the change's `reason` and `source` as properties:
   `event.preventDefault()` cancels the change, and an uncontrolled value goes
   back. Type a listener's event as `UniChangeEvent<T>`. See
-  [State](../guide/state.md#why-a-value-changed).
+  [State](../guide/state.md#why-a-value-changed). A commit event, such as
+  Slider's `valuecommit`, carries `reason` and `source` too, and can't be
+  cancelled.
 
 ### Controlled and uncontrolled
 
@@ -221,11 +226,12 @@ order.
   element with that `data-element` and a `data-key`, keyed by it. An item
   part without a `data-key`, or with a key an earlier one has, is left alone,
   with a warning in development (see [Marker warnings](#marker-warnings)).
-- **Items from markup.** A Listbox, Select or Combobox without an `items`
-  property reads its items from its option parts: the key from `data-key`,
-  the text from `data-text-value` or the element's own text, and groups from
-  its group parts. It reads them again when the markup changes. Setting
-  `items` stops that.
+- **Items from markup.** A Listbox, Select, Autocomplete or Combobox without
+  an `items` property reads its items from its option parts: the key from
+  `data-key`, the text from `data-text-value` or the element's own text, and
+  groups from its group parts. Tabs reads its tabs the same way from its tab
+  parts. It reads them again when the markup changes. Setting `items` stops
+  that.
 - **Values from markup.** Some props the element reads from a part when you
   haven't set them: Button's `elementType` from the root's tag and `href`
   from the link, an input's `value` or `checked` (including what the user
@@ -240,7 +246,9 @@ part's marker, state attributes, the references it needs, and an id where a
 part has none. When an element stops being a part (you rename its
 `data-element`, or a nested element defined later takes it), the element
 removes what it wrote there. It never writes `class`. Content, classes and
-every other attribute stay yours.
+every other attribute stay yours. An attribute it owns that your markup
+sets is written over, with a warning in development (see
+[Attribute warnings](#attribute-warnings)).
 
 Event listeners for parts are delegated from the element's root node (the
 document, or the shadow root it sits in), never added to the host element.
@@ -271,6 +279,30 @@ inside a nested UniAria element, or inside another component's root
 `<uni-checkbox-group>` renders), belong to that component and aren't
 reported against the outer one. "Another component" means one whose
 element is defined on the page. Production builds skip the check.
+
+### Attribute warnings
+
+The element owns every attribute it writes on a part: it writes over the
+value your markup gives one, and removes one the component's state leaves
+out. So `aria-pressed="true"` on an unpressed toggle button becomes
+`"false"`, and `aria-disabled="true"` on an enabled button goes away. In
+development, the first time one of your elements becomes a part, the
+element compares its attributes with what it is about to write there. When
+your markup sets one of them to another value (a `type`, a `data-pressed`,
+an `aria-expanded`), it warns, once per page for each component, part and
+attribute:
+
+```
+[uniaria] button: "type" on the root part is written by UniAria as "button", but the markup has "submit". Set the matching attribute or property on <uni-button> instead, or drop it from the markup.
+```
+
+Set the value on the host instead (`<uni-button type="submit">`), or drop
+it from the markup: state attributes follow the component's state. The
+markers, `data-key`, `class` and a part's `id`, which you write, aren't
+compared; an option's `id`, made from the list's id and its key, is. Values
+the element reads from your markup (Button's `href`, an input's `name` or
+`value`) match what it writes, so they don't warn. Production builds skip
+the check.
 
 ## Owners and links
 
@@ -339,9 +371,11 @@ upgrade as usual.
 
 - **The element never creates, moves or removes your nodes.** It writes
   attributes, a few inline styles where a behavior needs them, and live
-  properties such as an input's `value`. Select writes content into two
-  parts you leave empty: its `value` part (the text) and its hidden
-  `<select>` (the `<option>`s). The live announcer's region is
+  properties such as an input's `value`. A few parts you leave empty get
+  their content from the component: Select's `value` part (the text) and
+  its hidden `<select>` (the `<option>`s), Tooltip's `text` part, Field's
+  `errorText` part (the first error a form found) and Slider's `output`
+  part (the value text). The live announcer's region is
   created outside your tree, at the start of `<body>`, or inside an open
   modal dialog while one is open.
 - **The host is an ordinary element** with no role, no tab stop and no
