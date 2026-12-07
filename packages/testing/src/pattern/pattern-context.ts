@@ -266,7 +266,7 @@ export function arrowsFor(orientation: Orientation, isRtl: boolean): Arrows {
 
 /**
  * Flags widgets inside a composite that it can't own, like a button in a
- * listbox.
+ * listbox, leaving out what isn't rendered or is hidden from screen readers.
  */
 export function checkOwned(
   context: PatternContext,
@@ -274,13 +274,15 @@ export function checkOwned(
   allowed: readonly string[],
   source: string,
 ): void {
+  const known = new Map<Element, boolean>();
   for (const el of container.querySelectorAll('*')) {
     const role = roleOf(el);
     if (
       !WIDGET_ROLES.has(role) ||
       allowed.includes(role) ||
       isGone(el) ||
-      isUnreachable(el)
+      isUnreachable(el) ||
+      isUndisplayed(el, known)
     ) {
       continue;
     }

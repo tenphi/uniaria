@@ -172,6 +172,32 @@ function toolbar(hasHomeEnd: boolean): HTMLElement {
   );
 }
 
+/**
+ * A listbox whose selection follows focus, with arrows, Home, End and
+ * typeahead.
+ */
+function listbox(markup: string): HTMLElement {
+  const root = render(markup);
+  const select = (option: HTMLElement) => {
+    for (const other of root.querySelectorAll('[role=option]')) {
+      other.setAttribute('aria-selected', String(other === option));
+    }
+  };
+  rove(root, '[role=option]', { onMove: select });
+  root.addEventListener('keydown', (event) => {
+    const match = [...root.querySelectorAll<HTMLElement>('[role=option]')].find(
+      (option) => option.textContent!.toLowerCase().startsWith(event.key),
+    );
+    if (event.key.length !== 1 || !match) return;
+    for (const option of root.querySelectorAll<HTMLElement>('[role=option]')) {
+      option.tabIndex = option === match ? 0 : -1;
+    }
+    match.focus();
+    select(match);
+  });
+  return root;
+}
+
 describe('widgets that follow their pattern pass', () => {
   it('a disclosure, whose Enter and Space toggle it', async () => {
     const root = disclosure(`
@@ -183,6 +209,18 @@ describe('widgets that follow their pattern pass', () => {
     expect(root.querySelector('button')!.getAttribute('aria-expanded')).toBe(
       'false',
     );
+  });
+
+  it('a disclosure beside a toggle that styles hide', async () => {
+    const root = disclosure(`
+      <div>
+        <button type="button" aria-expanded="false" aria-controls="details">Details</button>
+        <button type="button" aria-expanded="false" style="display: none">Menu</button>
+        <div id="details" data-panel hidden>Ships in two days.</div>
+      </div>`);
+    // The hidden toggle comes first, as a small screen's menu button may.
+    root.prepend(root.querySelector('[style]')!);
+    await checkPattern(root, 'disclosure');
   });
 
   it('a disclosure that is a button input, named by its value', async () => {
@@ -265,37 +303,25 @@ describe('widgets that follow their pattern pass', () => {
   });
 
   it('a listbox, with selection that follows focus and typeahead', async () => {
-    const root = render(`
+    const root = listbox(`
       <div role="listbox" aria-label="Fruit">
         <div role="option" aria-selected="false" tabindex="-1">Apple</div>
         <div role="option" aria-selected="true" tabindex="0">Banana</div>
         <div role="option" aria-selected="false" tabindex="-1">Cherry</div>
       </div>`);
-    const select = (option: HTMLElement) => {
-      for (const other of root.querySelectorAll('[role=option]')) {
-        other.setAttribute('aria-selected', String(other === option));
-      }
-    };
-    rove(root, '[role=option]', { onMove: select });
-    root.addEventListener('keydown', (event) => {
-      const match = [
-        ...root.querySelectorAll<HTMLElement>('[role=option]'),
-      ].find((option) =>
-        option.textContent!.toLowerCase().startsWith(event.key),
-      );
-      if (event.key.length !== 1 || !match) return;
-      for (const option of root.querySelectorAll<HTMLElement>(
-        '[role=option]',
-      )) {
-        option.tabIndex = option === match ? 0 : -1;
-      }
-      match.focus();
-      select(match);
-    });
     await checkPattern(root, 'listbox');
     expect(root.querySelector('[aria-selected=true]')!.textContent).toBe(
       'Banana',
     );
+  });
+
+  it('a listbox whose option holds a button that styles hide', async () => {
+    const root = listbox(`
+      <div role="listbox" aria-label="Fruit">
+        <div role="option" aria-selected="true" tabindex="0">Apple <button type="button" style="display: none">Remove</button></div>
+        <div role="option" aria-selected="false" tabindex="-1">Banana</div>
+      </div>`);
+    await checkPattern(root, 'listbox');
   });
 
   it("an open combobox's listbox, whose keys go to the combobox", async () => {

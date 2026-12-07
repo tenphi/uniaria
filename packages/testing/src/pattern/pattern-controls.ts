@@ -29,6 +29,7 @@ import {
   isGone,
   isReadOnly,
   isRtl,
+  isUndisplayed,
   roleOf,
   withRole,
 } from './aria';
@@ -102,10 +103,18 @@ async function checkToggles(
  * Disclosure: named buttons with `aria-expanded`, which Enter and Space toggle.
  */
 export async function disclosure(context: PatternContext): Promise<void> {
+  // A button styles hide, like a menu toggle only small screens show, is
+  // out of reach.
+  const known = new Map<Element, boolean>();
   const buttons = [
     context.root,
     ...context.root.querySelectorAll('[aria-expanded]'),
-  ].filter((el) => el.hasAttribute('aria-expanded') && !isGone(el));
+  ].filter(
+    (el) =>
+      el.hasAttribute('aria-expanded') &&
+      !isGone(el) &&
+      !isUndisplayed(el, known),
+  );
   if (!buttons.length) {
     context.problem(
       context.root,
