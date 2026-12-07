@@ -13,6 +13,9 @@
  * The page stays hoverable and scrollable, and is never inert.
  * `isNonModal` keeps the page exposed, lets Tab continue past it, closes it
  * when focus leaves, and lets a press outside act as it closes it.
+ * A composer that opens it from inside another popup (Menu's submenu, from
+ * its item) places it with `isNested`: non-modal, restoring no focus, and
+ * focus going back to that item or a press on it closes nothing.
  *
  * The trigger and the close button are Button, composed twice. The trigger
  * takes a tooltip through the popover's `tooltip` link (Tooltip spec,

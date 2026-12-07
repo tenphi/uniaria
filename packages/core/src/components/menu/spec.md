@@ -408,6 +408,12 @@ Phase 3.
   prop in React and Vue, the key of the item it sits in on elements
   (Resolved questions 1). A `menu` with a `trigger` part of its own is a
   separate menu, not a submenu (A menu inside an item).
+  In the implementation, the owner link is the inherited `menu` link key
+  (`menu/link.ts`), as Toolbar's is, since a definition can't name itself
+  as its owner: the `menu` prop in React and Vue, the `menu` attribute (an
+  id) or the nearest `<uni-menu>` on elements. Without `triggerKey`, the
+  key of the item its popup sits in names the item in every adapter. A
+  `menu` with a `target` is never a submenu either.
 - **Trigger item.** The parent writes the item's `aria-haspopup`,
   `aria-expanded` and `aria-controls` (the submenu registers through the
   owner link); the submenu has no `trigger` part, so nothing is bound
@@ -415,6 +421,11 @@ Phase 3.
 - **Opening.** Enter, Space, ArrowRight (ArrowLeft right to left) and a
   press open it with focus inside. A mouse or pen resting on the item for
   200 ms opens it with focus on the item (React Aria, UI Kit).
+  Focus inside is its first enabled item, visible only from a key. Only a
+  pointer that moves onto the item opens it, or closes another item's,
+  so an item that comes to lie under a resting pointer, as a list opens,
+  does neither. A press on the item of a submenu hover opened moves focus
+  in, and closes nothing.
 - **One per level.** Opening a submenu closes its open siblings, and focus
   or hover on another item of the parent closes it.
 - **Safe area.** A pointer moving from the trigger item toward the open
@@ -427,6 +438,16 @@ Phase 3.
   closes the whole tree. A press outside every level closes them all, and
   is swallowed (Pointer and touch, Outside).
   Closing a menu closes its submenus (the layer stack does this already).
+  A submenu's `openChange` reports why: `trigger` for a key or a press on
+  its item, `hover`, `focus` when focus moves to another item, `escape`
+  for Escape and the arrow back (a dismiss, as Escape's), `option` when an
+  item ran, and `parent` when the menu it opened from closed.
+- **Placing.** Its popup is Popover's, placed with a nested place
+  (`isNested`): non-modal, so it neither hides the page nor blocks a press
+  on its parents, and focus going back to its item closes nothing. Unless
+  set, `positionArea` is `'inline-end span-block-end'` and
+  `positionTryFallbacks` `'flip-inline, flip-block'`, so it flips to the
+  item's other side first.
 - **`action` and `valueChange`** are the submenu's own: a consumer listens
   on each menu, as React Aria's submenus take their own `onAction`.
 
@@ -517,7 +538,9 @@ marked `aria-hidden` stays out of the name ("Rename", not "RenameF2").
 
 `activate` runs through the function a press calls, so it checks a
 checkable item, follows a link (through the item element's `click()`), and
-opens a submenu, which lists itself as its own `menu` entry. A disabled
+opens a submenu, which lists itself as its own `menu` entry, named by its
+trigger item's text without the submenu's (the bridge's names skip a
+widget nested in an element). A disabled
 item refuses it. Closed menus list their items from `items`, and
 `activate` on a closed menu runs the item without opening it (Resolved
 questions 21). A standalone MenuList lists itself as a `menu` too, with
@@ -590,6 +613,14 @@ handling; reopening during the closing phase keeps focus in the menu.
   in a change of their own (Resolved questions 13).
 - **Button's link mode:** opens its link as Links says (#266), in a change
   of its own.
+- **Popover:** a nested place (`isNested`) for a composer that opens it
+  from inside another popup, as a submenu from its item (Submenus,
+  Placing). Popover's own props don't change.
+- **`dom/`:** `createSafeArea`, the safe area (Submenus).
+- **The agent bridge:** an element's name leaves out a widget nested in it
+  (a menu, a listbox, a tree, a grid, tabs, a dialog), and on elements an
+  item's adopted text leaves out a UniAria host inside it, so a trigger
+  item is named by its own text.
 
 ## Resolved questions
 

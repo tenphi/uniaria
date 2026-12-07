@@ -29,6 +29,13 @@
  *   focus to it while focus is in the list and not visible, as React
  *   Aria's menus do. While a press that started on one item lasts, the
  *   others take no hover.
+ * - Menu's submenus hook in through the api (Menu spec, Submenus): an item
+ *   with a submenu opens it instead of running (`setSubmenus`), a guard
+ *   sees each hover first (`setHoverGuard`, the safe area), a listener
+ *   hears each one taken (`setHoverListener`), and a submenu's hover may
+ *   move focus in from the menu it opened from (`setHoverFocus`). Events
+ *   from a nested component inside an item (a submenu in its trigger item)
+ *   are that component's, so the item ignores them.
  *
  * Item props are cached per key, so every change an item shows is reported
  * with `ctx.invalidateItems()`.
