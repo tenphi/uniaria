@@ -492,6 +492,13 @@ describe('widgets that follow their pattern pass', () => {
     await checkPattern(root, 'slider');
     expect(root.querySelector('input')!.value).toBe('4');
   });
+
+  it('a native range input whose step stops short of its max', async () => {
+    const root = render(`
+      <label>Volume <input type="range" min="0" max="10" step="3" value="3" /></label>`);
+    await checkPattern(root, 'slider');
+    expect(root.querySelector('input')!.value).toBe('3');
+  });
 });
 
 describe('broken widgets fail with every problem in one error', () => {
