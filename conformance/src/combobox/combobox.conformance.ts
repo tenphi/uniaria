@@ -16,7 +16,10 @@
  * scenario is phase 11 until the adapters' runs reach it. Loading
  * (`isLoading`, `loadingDelay`) joined on 2026-12-06 (owner, #126): the
  * list busy, the delayed `data-loading`, typing keeping the list open and
- * the count waiting for the load, phase 12.
+ * the count waiting for the load, phase 12. The popover's
+ * `role="presentation"` joined on 2026-12-07 (owner, the Menu spec, Resolved
+ * questions 13), phase 13. Its list is non-modal, so a press outside it
+ * still acts.
  *
  * Every scenario passes `items`; reading them from markup is the element's
  * own test.
@@ -47,6 +50,8 @@ const TOUCH = { phase: 11, needs: ['touch'] } as const;
 const FILTER_STATE = { phase: 11 } as const;
 /** Loading (owner, 2026-12-06, #126). */
 const LOADING = { phase: 12 } as const;
+/** The popover's presentation role (owner, 2026-12-07). */
+const PRESENTATION = { phase: 13 } as const;
 
 /** The named parts every template renders and the state attributes reach. */
 const PARTS = [
@@ -542,7 +547,7 @@ export const comboboxConformance = defineConformance<
     );
 
     scenario(
-      'the popover is a manual popover with no role, tabindex or name, hidden while closed',
+      'the popover is a manual popover with role presentation and no tabindex or name, hidden while closed',
       async ({ mount }) => {
         const mounted = await mount({
           template: fruit(),
@@ -550,9 +555,9 @@ export const comboboxConformance = defineConformance<
         });
         const popover = mounted.part('popover');
         expect(popover.getAttribute('popover')).toBe('manual');
+        expect(popover.getAttribute('role')).toBe('presentation');
         expect(popover.id).not.toBe('');
         for (const name of [
-          'role',
           'tabindex',
           'aria-labelledby',
           'aria-describedby',
@@ -563,7 +568,7 @@ export const comboboxConformance = defineConformance<
         expect(isShown(mounted)).toBe(false);
         expect(mounted.parts('option')).toHaveLength(4);
       },
-      PHASE,
+      PRESENTATION,
     );
 
     scenario(
