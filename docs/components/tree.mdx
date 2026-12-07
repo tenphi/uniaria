@@ -204,7 +204,9 @@ levels from the markup: UniAria writes `aria-level`, `aria-posinset` and
 Render every row, and UniAria hides the ones under a closed branch with
 `hidden`, so opening and closing renders nothing. A large tree can render
 only the rows on screen instead: select `visibleKeys`, which changes as
-branches open and close, and render those.
+branches open and close, and render those. A tree of thousands of rows can
+render only the ones in and near the view: see
+[Virtualization](#virtualization).
 
 ```tsx
 import { useTree, useTreeState } from '@uniaria/react/tree';
@@ -358,12 +360,216 @@ A disabled row still takes focus, so a screen reader reads it as disabled,
 with its description saying why, and it opens and closes. A press, Enter or
 Space on it selects, checks and runs nothing.
 
+### Virtualization
+
+A tree of thousands of rows can render only the ones in and near the view,
+as a [Listbox](./listbox.mdx#virtualization) does. Pass `virtualizer` from
+`@uniaria/core/virtual`, put a `scroller` part around the root, with a
+height and `overflow: auto`, and render the keys in the `renderedKeys`
+state instead of every row. UniAria positions the rows, keeps the focused
+row rendered, and scrolls to a row outside the view when the keyboard or
+typeahead moves there. Trees that don't virtualize never load
+`@uniaria/core/virtual`.
+
+<Tabs label="Virtualization">
+<Tab label="React">
+
+```tsx
+import { virtualizer } from '@uniaria/core/virtual';
+import { useTree, useTreeState } from '@uniaria/react/tree';
+import type { TreeHandle } from '@uniaria/react/tree';
+
+export function Library(props: { files: readonly File[] }) {
+  const tree = useTree({ items: props.files, virtualizer, itemSize: 28 });
+  return (
+    <div {...tree.parts.scroller} className="scroller">
+      <div {...tree.parts.root} aria-label="Library">
+        <Rows tree={tree} files={props.files} />
+      </div>
+    </div>
+  );
+}
+
+// The rows render again when the rendered set changes; the tree doesn't.
+function Rows(props: { tree: TreeHandle; files: readonly File[] }) {
+  const keys = useTreeState(props.tree, (state) => state.renderedKeys);
+  const byKey = new Map(flatten(props.files).map((file) => [file.key, file]));
+  return keys.map((key) => {
+    const file = byKey.get(key)!;
+    return (
+      <div key={key} {...props.tree.getItemProps('item', key)}>
+        {file.items && <span {...props.tree.getItemProps('itemToggle', key)} />}
+        <span {...props.tree.getItemProps('itemLabel', key)}>
+          {file.textValue}
+        </span>
+      </div>
+    );
+  });
+}
+```
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<!-- Library.vue -->
+<script setup lang="ts">
+import { virtualizer } from '@uniaria/core/virtual';
+import { useTree } from '@uniaria/vue/tree';
+
+import Rows from './Rows.vue';
+
+const props = defineProps<{ files: readonly File[] }>();
+
+const tree = useTree(() => ({
+  items: props.files,
+  virtualizer,
+  itemSize: 28,
+}));
+</script>
+
+<template>
+  <div v-bind="tree.parts.scroller" class="scroller">
+    <div v-bind="tree.parts.root" aria-label="Library">
+      <Rows :tree="tree" :files="files" />
+    </div>
+  </div>
+</template>
+```
+
+```vue
+<!-- Rows.vue -->
+<script setup lang="ts">
+import { useTreeState } from '@uniaria/vue/tree';
+import type { TreeHandle } from '@uniaria/vue/tree';
+import { computed } from 'vue';
+
+const props = defineProps<{ tree: TreeHandle; files: readonly File[] }>();
+
+// The rows render again when the rendered set changes; the tree doesn't.
+const keys = useTreeState(props.tree, (state) => state.renderedKeys);
+const byKey = computed(
+  () => new Map(flatten(props.files).map((file) => [file.key, file])),
+);
+</script>
+
+<template>
+  <div v-for="key in keys" :key="key" v-bind="tree.getItemProps('item', key)">
+    <span
+      v-if="byKey.get(key)!.items"
+      v-bind="tree.getItemProps('itemToggle', key)"
+    />
+    <span v-bind="tree.getItemProps('itemLabel', key)">
+      {{ byKey.get(key)!.textValue }}
+    </span>
+  </div>
+</template>
+```
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-tree id="library" item-size="28">
+  <div data-uni-part="tree-scroller" class="scroller">
+    <div data-uni="tree" aria-label="Library"></div>
+  </div>
+</uni-tree>
+
+<script type="module">
+  import '@uniaria/elements/tree';
+  import { virtualizer } from '@uniaria/core/virtual';
+  import { files } from './files.js'; // [{ key, textValue, items? }, …]
+
+  const flatten = (list) =>
+    list.flatMap((file) => [file, ...flatten(file.items ?? [])]);
+  const byKey = new Map(flatten(files).map((file) => [file.key, file]));
+  const element = document.querySelector('#library');
+  const root = element.querySelector('[data-uni="tree"]');
+  const rows = new Map();
+
+  /** A row and its parts, each with the row's key. */
+  function create(key) {
+    const file = byKey.get(key);
+    const row = document.createElement('div');
+    row.dataset.element = 'Item';
+    row.dataset.key = key;
+    const label = document.createElement('span');
+    label.dataset.element = 'ItemLabel';
+    label.dataset.key = key;
+    label.textContent = file.textValue;
+    if (file.items) {
+      const toggle = document.createElement('span');
+      toggle.dataset.element = 'ItemToggle';
+      toggle.dataset.key = key;
+      row.append(toggle);
+    }
+    row.append(label);
+    return row;
+  }
+
+  // Rows that stay aren't moved, so the focused one keeps focus.
+  function render(keys) {
+    const wanted = new Set(keys);
+    for (const [key, row] of rows) {
+      if (wanted.has(key)) continue;
+      row.remove();
+      rows.delete(key);
+    }
+    let next = root.firstElementChild;
+    for (const key of keys) {
+      let row = rows.get(key);
+      if (!row) {
+        row = create(key);
+        rows.set(key, row);
+      }
+      if (row === next) next = next.nextElementSibling;
+      else root.insertBefore(row, next);
+    }
+  }
+
+  element.addEventListener('renderedkeyschange', (event) => {
+    render(event.detail.keys);
+  });
+  element.virtualizer = virtualizer;
+  element.items = files;
+</script>
+```
+
+The markup can't hold every row, so a virtualized element needs the `items`
+property. Render the rows synchronously in the `renderedkeyschange`
+listener, so a row the keyboard moves to exists before the next paint.
+
+</Tab>
+</Tabs>
+
+- **The scroller** goes around the root, since the root holds the rows and
+  is as long as all of them. It is outside the root, so it carries
+  `data-uni-part="tree-scroller"`.
+- **Rows on screen.** `renderedKeys` lists rows of open branches only, in
+  the tree's order: opening a branch renders its rows near the view, and
+  closing one drops them. A row under a closed branch is never rendered,
+  so it needs no `hidden`.
+- **Keys.** Home, End, Page Up, Page Down and typeahead reach rows that
+  aren't rendered: the row renders, scrolls into view and takes focus. The
+  page keys move by the view's height, as they do without a virtualizer.
+- **Sizes.** `itemSize` is every row's exact size in pixels, or a function
+  of the key. Without it, or with `shouldMeasureItems`, rows are measured
+  as they render. Gaps between rows belong in the size: rows are absolutely
+  positioned, so margins and the root's `gap` don't apply.
+- **Width.** Positioned rows have no width of their own: give rows
+  `inset-inline-end: 0` or `inline-size: 100%`, and indent them with
+  padding from `--tree-level`, as before.
+- **Before layout.** Until the scroller has a size (on the server, or in a
+  closed popover), the first `initialItemCount` rows render.
+
 ## Anatomy
 
 | Part              | Element                    | Notes                                                                                                                                                                              |
 | ----------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `root`            | any, usually `div` or `ul` | The tree: `role="tree"`, `aria-multiselectable` while several rows can be selected or checked. Focus sits on a row, never here: focus landing on it moves on.                      |
 | `empty`           | any, outside the root      | Optional. What shows while there are no rows; `hidden` while there are, and the tree's description while there aren't.                                                             |
+| `scroller`        | any, usually `div`         | Only when virtualized: the box that scrolls, around the root. `data-uni-part="tree-scroller"`, since it is outside the root.                                                       |
 | `item`            | any; `a` for a link        | One per row, branches included, each a direct child of the root. Gets its role, the roving `tabindex`, its level and position, `aria-expanded`, `aria-selected` or `aria-checked`. |
 | `itemLabel`       | any, inside the item       | Optional. Names the row (`aria-labelledby`), so the rest of its content stays out of the name.                                                                                     |
 | `itemDescription` | any, inside the item       | Optional. Describes the row (`aria-describedby`).                                                                                                                                  |
@@ -390,14 +596,20 @@ Every item part carries the row's key in `data-key` in markup.
 | `loadingKeys`                                                                           | `loading-keys` (JSON)          | `readonly string[]`                              | `[]`     | Branches whose children are loading: `aria-busy="true"`.                                                             |
 | `isDisabled`                                                                            | `disabled`                     | `boolean`                                        | `false`  | Every row is disabled, and the tree has no tab stop.                                                                 |
 | `labelledBy`                                                                            | `labelled-by`                  | `string`                                         | —        | Ids of the elements that name the tree. Without it, give the root an `aria-label`.                                   |
+| `virtualizer`                                                                           | — (a property)                 | `Virtualizer`                                    | —        | Renders only the rows in and near the view (see [Virtualization](#virtualization)).                                  |
+| `itemSize`                                                                              | `item-size` (a number)         | `number \| ((key: string) => number)`            | —        | A row's size in pixels, exact unless `shouldMeasureItems`. Unset, rows are measured.                                 |
+| `shouldMeasureItems`                                                                    | `measure-items`                | `boolean`                                        | `false`  | `itemSize` is an estimate, and each rendered row is measured.                                                        |
+| `overscan`                                                                              | `overscan`                     | `number`                                         | `10`     | Rows rendered beyond each edge of the view.                                                                          |
+| `initialItemCount`                                                                      | `initial-item-count`           | `number`                                         | `20`     | Rows rendered before the scroller has a size.                                                                        |
 
 ## Events
 
-| Event                | Callback prop          | Detail              | When                                                                                                                                          |
-| -------------------- | ---------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `valuechange`        | `onValueChange`        | `readonly string[]` | Rows were selected or checked. Never for a value you set.                                                                                     |
-| `expandedkeyschange` | `onExpandedKeysChange` | `readonly string[]` | A branch opened or closed: a press, a key or an action. Never for keys you set.                                                               |
-| `action`             | `onAction`             | `string` (the key)  | A row was pressed, or Enter or Space reached it, after any other change. Not for a link, which navigates, a disabled row, or the toggle part. |
+| Event                | Callback prop          | Detail                        | When                                                                                                                                          |
+| -------------------- | ---------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `valuechange`        | `onValueChange`        | `readonly string[]`           | Rows were selected or checked. Never for a value you set.                                                                                     |
+| `expandedkeyschange` | `onExpandedKeysChange` | `readonly string[]`           | A branch opened or closed: a press, a key or an action. Never for keys you set.                                                               |
+| `action`             | `onAction`             | `string` (the key)            | A row was pressed, or Enter or Space reached it, after any other change. Not for a link, which navigates, a disabled row, or the toggle part. |
+| `renderedkeyschange` | `onRenderedKeysChange` | `{ keys: readonly string[] }` | The rows to render changed. Only virtualized trees need it.                                                                                   |
 
 Both changes carry their details second (see
 [Why a value changed](../guide/state.md#why-a-value-changed)): for `value`,
@@ -427,14 +639,16 @@ focused row moves focus to that branch.
 
 ## State
 
-| Field          | Type                | Meaning                                                                    |
-| -------------- | ------------------- | -------------------------------------------------------------------------- |
-| `value`        | `readonly string[]` | The selected or checked keys.                                              |
-| `expandedKeys` | `readonly string[]` | The open branches.                                                         |
-| `visibleKeys`  | `readonly string[]` | The rows on screen, in order: the roots and the children of open branches. |
-| `focusedKey`   | `string \| null`    | The row with focus, or the one Tab will focus; `null` in a disabled tree.  |
-| `isEmpty`      | `boolean`           | There are no rows.                                                         |
-| `isDisabled`   | `boolean`           | The whole tree is disabled.                                                |
+| Field           | Type                | Meaning                                                                                                                                              |
+| --------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `value`         | `readonly string[]` | The selected or checked keys.                                                                                                                        |
+| `expandedKeys`  | `readonly string[]` | The open branches.                                                                                                                                   |
+| `visibleKeys`   | `readonly string[]` | The rows on screen, in order: the roots and the children of open branches.                                                                           |
+| `focusedKey`    | `string \| null`    | The row with focus, or the one Tab will focus; `null` in a disabled tree.                                                                            |
+| `isEmpty`       | `boolean`           | There are no rows.                                                                                                                                   |
+| `isDisabled`    | `boolean`           | The whole tree is disabled.                                                                                                                          |
+| `isVirtualized` | `boolean`           | A `virtualizer` is set.                                                                                                                              |
+| `renderedKeys`  | `readonly string[]` | The rows to render, in order: the rows in and near the view while virtualized, else `visibleKeys` itself. A new array only when its contents change. |
 
 Select what you need with `useTreeState`, and the component renders again
 only when it changes: `useTreeState(tree, (s) => s.expandedKeys.includes(key))`
@@ -448,6 +662,7 @@ for one row. On the custom element, read `element.instance.getState()`. See
 | `data-uni="tree"`    | root                           | Always.                                                           |
 | `data-multiple`      | root                           | Several rows can be selected or checked.                          |
 | `data-empty`         | root                           | There are no rows.                                                |
+| `data-virtualized`   | root, scroller                 | A `virtualizer` is set.                                           |
 | `--tree-level`       | item                           | The row's level, from 1, for its indentation.                     |
 | `data-branch`        | every item part                | The row is a branch, loaded or not.                               |
 | `data-expanded`      | every item part                | The branch is open.                                               |
@@ -502,7 +717,7 @@ On a row:
 | ArrowRight                      | A closed branch opens. An open branch: its first child. A leaf: nothing. Swapped with ArrowLeft right to left. |
 | ArrowLeft                       | An open branch closes. Otherwise, the parent.                                                                  |
 | Home, End                       | The first or last row on screen.                                                                               |
-| PageDown, PageUp                | By a page of rows.                                                                                             |
+| PageDown, PageUp                | By a page of rows. Virtualized, to rows that aren't rendered too.                                              |
 | `*`                             | Opens every closed sibling branch.                                                                             |
 | A printable character           | Typeahead: the next row on screen whose text starts with what was typed.                                       |
 | Enter                           | As a press on the row. On a link, the browser follows it.                                                      |
@@ -564,5 +779,4 @@ first.
 - **UI SDK's tree** is the model for the agent bridge's names and the
   checkbox strategies. It loads children itself; here you load them, with
   `loadingKeys`.
-- **Virtualization and reordering** aren't here yet. Render only
-  `visibleKeys` for a large tree until then.
+- **Reordering** isn't here yet.

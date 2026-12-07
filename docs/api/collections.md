@@ -154,7 +154,8 @@ opens like any other, and you load its children then.
 | `duplicates`            | Keys that appear more than once; all but the first are dropped.                                                                                                                                      |
 
 Because the rows are a list collection, roving focus, selection and
-typeahead work on a tree unchanged. A virtualized tree keeps the focused row
+typeahead work on a tree unchanged. A virtualized
+[Tree](../components/tree.mdx#virtualization) keeps the focused row
 rendered while it scrolls out of view, as Listbox does, since roving focus
 moves DOM focus. `treeKeyAction()` is the
 tree's keys, as the `move` of
@@ -717,7 +718,7 @@ pass the same one, so your matches agree with theirs.
 
 A virtualized list renders only the options in and near its scrolled view:
 a few dozen elements stand in for thousands of items. Listbox, Select,
-Autocomplete and Combobox virtualize when you pass an engine as their
+Autocomplete, Combobox and Tree virtualize when you pass an engine as their
 `virtualizer` prop:
 
 ```ts

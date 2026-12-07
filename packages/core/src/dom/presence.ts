@@ -14,6 +14,11 @@
  * Reopening while exiting cancels the exit. Infinite animations (a spinner
  * inside) are not waited for. Without `getAnimations()` (old engines, a DOM
  * without layout) nothing is waited for.
+ *
+ * Until it first starts, it follows `isOpen()` as it is now, not as it was
+ * at setup: an owner that React's or Vue's context links after setup (a
+ * disclosure's group) can open it on the first render, which the server
+ * renders too.
  */
 
 import type { InteractionContext } from './types';
@@ -59,6 +64,8 @@ export function createPresence(
   const exiting = ctx.state(false);
   // Bumped by every change, so a stale wait or frame does nothing.
   let generation = 0;
+  // Before it, nothing has changed the state: `isOpen()` is what renders.
+  let hasStarted = false;
 
   const view = (): Window | null => {
     const element = partElement(ctx, options.part);
@@ -138,6 +145,7 @@ export function createPresence(
   // On start, catch up with a change made while stopped, and run the first
   // frames of an instance that starts open; on stop, drop pending frames.
   ctx.effect(() => {
+    hasStarted = true;
     if (options.isOpen()) {
       if (!shown.get() || entering.get() || exiting.get()) enter();
     } else if (shown.get()) {
@@ -149,8 +157,8 @@ export function createPresence(
   });
 
   return {
-    isShown: () => shown.get(),
-    isEntering: () => entering.get(),
-    isExiting: () => exiting.get(),
+    isShown: () => (hasStarted ? shown.get() : options.isOpen()),
+    isEntering: () => (hasStarted ? entering.get() : options.isOpen()),
+    isExiting: () => hasStarted && exiting.get(),
   };
 }

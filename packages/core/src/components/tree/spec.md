@@ -107,10 +107,11 @@ each with its own conformance scenarios and pull requests:
 
 ## Anatomy
 
-| Part  | Element                    | Attributes UniAria owns                                                                                                                                             | Notes                                                                                                                               |
-| ----- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| root  | any; usually `div` or `ul` | `data-uni="tree"`, `role="tree"`, `id` (unless it has one), `aria-multiselectable`, `aria-labelledby` (`labelledBy`), `aria-disabled`, `tabindex`; state attributes | The tree itself, holding every row. Focus sits on a row; focus on the root moves to the tab stop. No Field (Resolved questions 12). |
-| empty | any; outside the root      | `id` (unless it has one), `hidden` while there are items                                                                                                            | Optional, as Listbox's. While the tree is empty it describes the root, so focus on the root reads it.                               |
+| Part     | Element                             | Attributes UniAria owns                                                                                                                                             | Notes                                                                                                                                                                                |
+| -------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| root     | any; usually `div` or `ul`          | `data-uni="tree"`, `role="tree"`, `id` (unless it has one), `aria-multiselectable`, `aria-labelledby` (`labelledBy`), `aria-disabled`, `tabindex`; state attributes | The tree itself, holding every row. Focus sits on a row; focus on the root moves to the tab stop. No Field (Resolved questions 12).                                                  |
+| empty    | any; outside the root               | `id` (unless it has one), `hidden` while there are items                                                                                                            | Optional, as Listbox's. While the tree is empty it describes the root, so focus on the root reads it.                                                                                |
+| scroller | any; usually `div`; around the root | `data-uni-part="tree-scroller"`, `tabindex="-1"` and `data-virtualized` while virtualized; style `overflow-anchor: none`                                            | Step 2, Listbox's (Virtualization). Required when virtualized, ignored otherwise. The root is as long as every row then, so the box that scrolls goes around it, as an outside part. |
 
 Item parts, one per row and part, keyed by the row's key (in custom
 elements, the consumer's `data-key`), from `connectItem(part, key)`:
@@ -139,8 +140,9 @@ collection's order: depth first, a branch before its children.
 - **Render only the rows on screen**: read `visibleKeys` with a selector
   (`useBehaviorState(tree, (s) => s.visibleKeys)`), which re-renders when a
   branch opens or closes, as root AGENTS.md allows for state that changes
-  the rendered tree. Large trees do this until virtualization comes (step
-  2).
+  the rendered tree.
+- **Render only the rows in and near the view** (step 2, Virtualization):
+  with a `virtualizer`, read `renderedKeys` the same way.
 
 ## Props
 
@@ -148,37 +150,39 @@ Keys are strings. `Item` is whatever the accessors read. Without accessors
 it is
 `{ key: string; textValue: string; isDisabled?: boolean; href?: string; isCheckable?: boolean; items?: Item[] }`.
 
-| Prop                | Type                                             | Default                      | Bindable | Change event         | Notes                                                                                                                                                                                  |
-| ------------------- | ------------------------------------------------ | ---------------------------- | -------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| items               | `readonly Item[]`                                | `[]`                         | no       | —                    | The roots, each with its children. A property on the element; without it, the element reads its rows from the markup (Resolved questions 13).                                          |
-| getKey              | `(item: Item) => string`                         | `item.key`                   | no       | —                    | Unique across the whole tree; development warns about duplicates (the collection's `duplicates`).                                                                                      |
-| getTextValue        | `(item: Item) => string`                         | `item.textValue`             | no       | —                    | What typeahead matches.                                                                                                                                                                |
-| getChildren         | `(item: Item) => readonly Item[] \| undefined`   | `item.items`                 | no       | —                    | `undefined`: a leaf. `[]`: a branch whose children aren't loaded yet (Loading). Listbox's accessor, nesting here.                                                                      |
-| isItemDisabled      | `(item: Item) => boolean`                        | `item.isDisabled === true`   | no       | —                    | A disabled row still takes focus and opens and closes (Resolved questions 7).                                                                                                          |
-| disabledKeys        | `readonly string[]`                              | `[]`                         | no       | —                    | Disabled too, as Listbox's. Attribute `disabled-keys`, JSON.                                                                                                                           |
-| getHref             | `(item: Item) => string \| undefined`            | `item.href`                  | no       | —                    | A row with an `href` is a link: render an `<a>`. It is never selected or checked (Links).                                                                                              |
-| selectionMode       | `'none' \| 'single' \| 'multiple'`               | `'none'`                     | no       | —                    | MenuList's modes, and `aria-selected` on rows outside `none` (Resolved questions 3). Ignored with `isCheckable`, and development warns.                                                |
-| isCheckable         | `boolean`                                        | `false`                      | no       | —                    | Rows are checkboxes: `value` holds the checked keys, rows take `aria-checked` and cascade (Resolved questions 5). Attribute `checkable`.                                               |
-| checkStrategy       | `'leaf' \| 'trunk' \| 'branch' \| 'independent'` | `'leaf'`                     | no       | —                    | `TreeCheckStrategy`: what `value` lists (Checkboxes). Attribute `check-strategy`.                                                                                                      |
-| isItemCheckable     | `(item: Item) => boolean`                        | `item.isCheckable !== false` | no       | —                    | `false`: the row has no checkbox and no `aria-checked`; cascades look through it (`treeCheckStates`'s `checkable`).                                                                    |
-| value               | `readonly string[]`                              | `[]`                         | yes      | `valueChange`        | The selected keys, or the checked keys with `isCheckable`. Keys the tree doesn't hold stay in it (children not loaded yet).                                                            |
-| expandedKeys        | `readonly string[]`                              | `[]`                         | yes      | `expandedKeysChange` | The open branches. A key that isn't a branch, or whose ancestors are closed, shows nothing until they open. Seeded by `defaultExpandedKeys` (attribute `default-expanded-keys`, JSON). |
-| shouldExpandOnPress | `boolean`                                        | `true`                       | no       | —                    | A press on a branch row without a checkbox opens or closes it too (Resolved questions 4). Attribute `expand-on-press`; `expand-on-press="false"` turns it off.                         |
-| currentKey          | `string \| null`                                 | `null`                       | no       | —                    | The row for the page the user is on: `aria-current="page"`, and the tab stop until focus moves (Links). Attribute `current-key`.                                                       |
-| loadingKeys         | `readonly string[]`                              | `[]`                         | no       | —                    | Branches whose children are loading: `aria-busy="true"` and `data-loading` (Loading). Attribute `loading-keys`, JSON.                                                                  |
-| isDisabled          | `boolean`                                        | `false`                      | no       | —                    | Every row is disabled; the tree has no tab stop.                                                                                                                                       |
-| labelledBy          | `string \| undefined`                            | —                            | no       | —                    | Ids that name the tree. Development warns when it has no name: no `labelledBy`, `aria-label` or `aria-labelledby`.                                                                     |
+| Prop                                                                  | Type                                             | Default                      | Bindable | Change event         | Notes                                                                                                                                                                                  |
+| --------------------------------------------------------------------- | ------------------------------------------------ | ---------------------------- | -------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| items                                                                 | `readonly Item[]`                                | `[]`                         | no       | —                    | The roots, each with its children. A property on the element; without it, the element reads its rows from the markup (Resolved questions 13).                                          |
+| getKey                                                                | `(item: Item) => string`                         | `item.key`                   | no       | —                    | Unique across the whole tree; development warns about duplicates (the collection's `duplicates`).                                                                                      |
+| getTextValue                                                          | `(item: Item) => string`                         | `item.textValue`             | no       | —                    | What typeahead matches.                                                                                                                                                                |
+| getChildren                                                           | `(item: Item) => readonly Item[] \| undefined`   | `item.items`                 | no       | —                    | `undefined`: a leaf. `[]`: a branch whose children aren't loaded yet (Loading). Listbox's accessor, nesting here.                                                                      |
+| isItemDisabled                                                        | `(item: Item) => boolean`                        | `item.isDisabled === true`   | no       | —                    | A disabled row still takes focus and opens and closes (Resolved questions 7).                                                                                                          |
+| disabledKeys                                                          | `readonly string[]`                              | `[]`                         | no       | —                    | Disabled too, as Listbox's. Attribute `disabled-keys`, JSON.                                                                                                                           |
+| getHref                                                               | `(item: Item) => string \| undefined`            | `item.href`                  | no       | —                    | A row with an `href` is a link: render an `<a>`. It is never selected or checked (Links).                                                                                              |
+| selectionMode                                                         | `'none' \| 'single' \| 'multiple'`               | `'none'`                     | no       | —                    | MenuList's modes, and `aria-selected` on rows outside `none` (Resolved questions 3). Ignored with `isCheckable`, and development warns.                                                |
+| isCheckable                                                           | `boolean`                                        | `false`                      | no       | —                    | Rows are checkboxes: `value` holds the checked keys, rows take `aria-checked` and cascade (Resolved questions 5). Attribute `checkable`.                                               |
+| checkStrategy                                                         | `'leaf' \| 'trunk' \| 'branch' \| 'independent'` | `'leaf'`                     | no       | —                    | `TreeCheckStrategy`: what `value` lists (Checkboxes). Attribute `check-strategy`.                                                                                                      |
+| isItemCheckable                                                       | `(item: Item) => boolean`                        | `item.isCheckable !== false` | no       | —                    | `false`: the row has no checkbox and no `aria-checked`; cascades look through it (`treeCheckStates`'s `checkable`).                                                                    |
+| value                                                                 | `readonly string[]`                              | `[]`                         | yes      | `valueChange`        | The selected keys, or the checked keys with `isCheckable`. Keys the tree doesn't hold stay in it (children not loaded yet).                                                            |
+| expandedKeys                                                          | `readonly string[]`                              | `[]`                         | yes      | `expandedKeysChange` | The open branches. A key that isn't a branch, or whose ancestors are closed, shows nothing until they open. Seeded by `defaultExpandedKeys` (attribute `default-expanded-keys`, JSON). |
+| shouldExpandOnPress                                                   | `boolean`                                        | `true`                       | no       | —                    | A press on a branch row without a checkbox opens or closes it too (Resolved questions 4). Attribute `expand-on-press`; `expand-on-press="false"` turns it off.                         |
+| currentKey                                                            | `string \| null`                                 | `null`                       | no       | —                    | The row for the page the user is on: `aria-current="page"`, and the tab stop until focus moves (Links). Attribute `current-key`.                                                       |
+| loadingKeys                                                           | `readonly string[]`                              | `[]`                         | no       | —                    | Branches whose children are loading: `aria-busy="true"` and `data-loading` (Loading). Attribute `loading-keys`, JSON.                                                                  |
+| isDisabled                                                            | `boolean`                                        | `false`                      | no       | —                    | Every row is disabled; the tree has no tab stop.                                                                                                                                       |
+| labelledBy                                                            | `string \| undefined`                            | —                            | no       | —                    | Ids that name the tree. Development warns when it has no name: no `labelledBy`, `aria-label` or `aria-labelledby`.                                                                     |
+| virtualizer, itemSize, shouldMeasureItems, overscan, initialItemCount | as on Listbox                                    | as on Listbox                | no       | —                    | Step 2: Listbox's virtualization props, on the rows on screen (Virtualization).                                                                                                        |
 
 A row is disabled when `isItemDisabled` or `disabledKeys` says so, or the
 tree is disabled. Its descendants aren't: each row has its own.
 
 ## Events
 
-| Event                | Detail              | When                                                                                                                                                                                              |
-| -------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `valueChange`        | `readonly string[]` | The user selected or checked rows, or an agent did. Never for a value the consumer sets.                                                                                                          |
-| `expandedKeysChange` | `readonly string[]` | A branch opened or closed: a press, a key, an action or an agent. Never for keys the consumer sets.                                                                                               |
-| `action`             | `string` (the key)  | A row is pressed, or Enter or Space reaches it, after any `valueChange` and `expandedKeysChange`, also when nothing changed. Not for a link, which navigates, a disabled row, or the toggle part. |
+| Event                | Detail                        | When                                                                                                                                                                                              |
+| -------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `valueChange`        | `readonly string[]`           | The user selected or checked rows, or an agent did. Never for a value the consumer sets.                                                                                                          |
+| `expandedKeysChange` | `readonly string[]`           | A branch opened or closed: a press, a key, an action or an agent. Never for keys the consumer sets.                                                                                               |
+| `action`             | `string` (the key)            | A row is pressed, or Enter or Space reaches it, after any `valueChange` and `expandedKeysChange`, also when nothing changed. Not for a link, which navigates, a disabled row, or the toggle part. |
+| `renderedKeysChange` | `{ keys: readonly string[] }` | Step 2: the rows to render changed (Virtualization). Listbox's event, without `sections`.                                                                                                         |
 
 Both bindables carry change details (the change details spec):
 
@@ -191,14 +195,16 @@ Both bindables carry change details (the change details spec):
 
 ## Public state
 
-| Field        | Type                | Meaning                                                                                                  |
-| ------------ | ------------------- | -------------------------------------------------------------------------------------------------------- |
-| value        | `readonly string[]` | The selected or checked keys.                                                                            |
-| expandedKeys | `readonly string[]` | The open branches.                                                                                       |
-| visibleKeys  | `readonly string[]` | The rows on screen, in order: the roots, and the children of every open branch whose ancestors are open. |
-| focusedKey   | `string \| null`    | The row with focus, or the one Tab will focus.                                                           |
-| isEmpty      | `boolean`           | No items.                                                                                                |
-| isDisabled   | `boolean`           |                                                                                                          |
+| Field         | Type                | Meaning                                                                                                  |
+| ------------- | ------------------- | -------------------------------------------------------------------------------------------------------- |
+| value         | `readonly string[]` | The selected or checked keys.                                                                            |
+| expandedKeys  | `readonly string[]` | The open branches.                                                                                       |
+| visibleKeys   | `readonly string[]` | The rows on screen, in order: the roots, and the children of every open branch whose ancestors are open. |
+| focusedKey    | `string \| null`    | The row with focus, or the one Tab will focus.                                                           |
+| isEmpty       | `boolean`           | No items.                                                                                                |
+| isDisabled    | `boolean`           |                                                                                                          |
+| isVirtualized | `boolean`           | Step 2: a `virtualizer` is set.                                                                          |
+| renderedKeys  | `readonly string[]` | Step 2: the rows to render, in order (Virtualization); `visibleKeys` itself without a virtualizer.       |
 
 Per row, a selector reads these
 (`useBehaviorState(tree, (s) => s.expandedKeys.includes(key))`), or CSS
@@ -333,6 +339,36 @@ any branch.
 A failed load is the consumer's to show, in the row's description or
 extras. Focus stays on the branch throughout.
 
+## Virtualization
+
+Step 2 (Resolved questions 9 (a)). With a `virtualizer`, the tree renders
+only the rows in and near the scroller's view, as Listbox's virtualization
+spec (`../listbox/virtualization.md`) has it, on the rows on screen
+(`visibleKeys`): rows under a closed branch aren't laid out or rendered.
+
+- **The scroller** goes around the root: the root holds every row as a
+  direct child and is as long as all of them (`position: relative` and its
+  length), so it is Listbox's list, and the scroller an outside part,
+  marked `data-uni-part="tree-scroller"`.
+- **Rendered rows**: `renderedKeys`, in the tree's order, reported with
+  `renderedKeysChange` (`{ keys }`). Rows are positioned through the binder
+  (`position: absolute`, a `translate`), so scrolling within them, or a row
+  that keeps its place, renders nothing.
+- **Pinned rows** stay rendered wherever the view is: the focused row, the
+  tab stop (which a key's target becomes before it renders), the row
+  focused last, the branches around those three, so focus can move to the
+  branch that closes around it (Focus), and a row being pressed, or its
+  toggle or checkbox.
+- **Keys** reach rows that aren't rendered. Roving focus reads the layout
+  (`createRovingFocus`'s `layout()`): Home, End, the arrows and typeahead
+  make the target the tab stop, scroll to it by its position and focus it
+  once it renders; Page Up and Page Down measure a page by the layout, as
+  they measure the elements without a virtualizer (#167).
+- **Positions.** `aria-level`, `aria-posinset` and `aria-setsize` are
+  written on every row already, so the whole tree reads the same.
+- **Before the scroller has a size**, the first `initialItemCount` rows on
+  screen render, with the pins.
+
 ## Keyboard
 
 Keys act on `keydown` of the focused row and call `preventDefault`;
@@ -445,8 +481,10 @@ and focus on it moves to the tab stop.
 | `data-multiple`      | root                           | Several rows can be selected or checked.                                          |
 | `data-empty`         | root                           | No items.                                                                         |
 | `hidden`             | item, empty                    | A row under a closed branch; the empty part while there are items.                |
+| `data-virtualized`   | root, scroller                 | Step 2: a `virtualizer` is set.                                                   |
 
-UniAria writes no styles but `--tree-level` and `hidden`.
+UniAria writes no styles but `--tree-level` and `hidden`, and while
+virtualized the layout Listbox's virtualization writes (Virtualization).
 
 ## Expected spoken output
 
@@ -542,9 +580,11 @@ return (
 same subpath of `@uniaria/elements`. Attributes: `selection-mode`,
 `checkable`, `check-strategy`, `disabled-keys`, `default-expanded-keys`,
 `expand-on-press`, `current-key`, `loading-keys`, `disabled`,
-`labelled-by`; properties `items`, `value`, `defaultValue`,
-`expandedKeys` and `defaultExpandedKeys`; events `valuechange`,
-`expandedkeyschange` and `action`; methods `expand()`, `collapse()`,
+`labelled-by`, and from step 2 `item-size`, `measure-items`, `overscan`
+and `initial-item-count`; properties `items`, `value`, `defaultValue`,
+`expandedKeys` and `defaultExpandedKeys`, and from step 2 `virtualizer`;
+events `valuechange`, `expandedkeyschange` and `action`, and from step 2
+`renderedkeyschange`; methods `expand()`, `collapse()`,
 `expandAll()` and `collapseAll()`. In markup, a row with `data-level`
 deeper than the row before it is that row's child, and a row's
 `data-href` is its link, which UniAria writes as its `href`, as in
@@ -576,7 +616,8 @@ part of Tree). UI Kit's names that differ, for the migration:
 - `aria-label` (default "Tree") → no default: the consumer names the tree.
 - `menu`, `contextMenu` and `onAction(action, key)` → later (Not part of
   Tree); a row's own `action` event takes the key.
-- `height` → step 2; `size`, `shape`, `containerPadding`, `itemProps` and
+- `height` → the `scroller` part's height, with a `virtualizer`
+  (Virtualization); `size`, `shape`, `containerPadding`, `itemProps` and
   `rowStyles` → the design system's.
 - **Fixes.** A disabled row is read and its enabled children stay
   reachable. Space does one thing, not a check and a selection at once. A
@@ -595,7 +636,7 @@ part of Tree). UI Kit's names that differ, for the migration:
 | 7   | Disabled rows                | Focusable, inert, don't open    | Skipped (`disabledBehavior: 'all'`)          | UI SDK: focusable and open                                                              | Focusable and open (Resolved questions 7)                                |
 | 8   | Right on an open branch      | React Aria's                    | Into the row's controls                      | APG: first child                                                                        | First child (`treeKeyAction`)                                            |
 | 9   | Lazy children                | `loadData`, once per key        | A load-more row                              | UI SDK: `loadChildren` with a signal                                                    | The consumer loads, `loadingKeys` (Resolved questions 8)                 |
-| 10  | Virtualization               | Always                          | Optional                                     | UI SDK: keys follow data, for a virtualized list                                        | Step 2 (Resolved questions 9)                                            |
+| 10  | Virtualization               | Always                          | Optional                                     | UI SDK: keys follow data, for a virtualized list                                        | Optional, Listbox's props (Resolved questions 9)                         |
 | 11  | Links                        | —                               | `href` rows, `NavigationTree`                | APG: `<a role="treeitem">`, Enter or Space; UI SDK: `current`                           | `href` rows, Menu's rules, `currentKey` (Resolved questions 10)          |
 | 12  | Name                         | `aria-label` defaults to "Tree" | Required                                     | APG: required                                                                           | Required, development warns (Resolved questions 12)                      |
 | 13  | The chevron                  | A button out of the tab order   | A labelled button out of the tab order       | UI SDK: `aria-hidden`; Vaadin #3433: hide toggle icons                                  | `aria-hidden`, pressable (`itemToggle`)                                  |
@@ -628,7 +669,8 @@ part of Tree). UI Kit's names that differ, for the migration:
   13). It needs the owner's approval.
 - **The interaction layer** (step 2): virtualizing a tree on roving focus,
   which keeps the focused row rendered and pages by data
-  (`docs/_internal/interaction-layer.md`, Not built).
+  (`docs/_internal/interaction-layer.md`): `createRovingFocus`'s
+  `layout()`.
 
 ## Resolved questions
 
