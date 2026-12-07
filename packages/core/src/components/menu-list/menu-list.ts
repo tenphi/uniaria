@@ -18,9 +18,10 @@
  *   `single` items are radios of their group, `multiple` items checkboxes,
  *   and one flat `value` holds the checked keys of every group.
  * - A link is an `<a href role="menuitem">`, never checkable (Links).
- *   Enter stays native, and a press clicks it natively: that click runs it
- *   as any press does. Space opens it through its own click with the
- *   modifiers held (`openLink`), then runs it.
+ *   Enter stays native, and the click it causes runs the item; a press
+ *   clicks it natively and runs it as any press does. Space opens it
+ *   through its own click with the modifiers held (`openLink`), then runs
+ *   it.
  * - A shortcut shows in `itemShortcut`, hidden from screen readers: the
  *   item takes `aria-keyshortcuts` and the spoken label in a shared hidden
  *   description (Resolved questions 11). MenuList never runs one.
@@ -53,7 +54,7 @@ import {
   shortcutLabel,
   warn,
 } from '../../dom';
-import type { DomPartProps, PressEvent } from '../../dom';
+import type { DomHandlers, DomPartProps, PressEvent } from '../../dom';
 import { isAnchorLink } from '../../dom/link';
 import type { PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
@@ -383,6 +384,19 @@ export const menuList = defineBehavior({
       return true;
     };
 
+    /**
+     * The link whose Enter the browser is following: the click it causes,
+     * in the same task, runs the item. Firefox gives that click a `detail`
+     * of 1, so it is no virtual click to the item's press.
+     */
+    let enterLink: string | null = null;
+    const onLinkClick = (key: string, clickEvent: MouseEvent): boolean => {
+      if (enterLink !== key) return false;
+      enterLink = null;
+      run(key, 'enter', clickEvent);
+      return true;
+    };
+
     /** Enter and Space on an item (Keyboard, Links). */
     const onItemKeyDown = (key: string, keyEvent: KeyboardEvent) => {
       if (keyEvent.defaultPrevented || isComposing(keyEvent)) return;
@@ -390,10 +404,18 @@ export const menuList = defineBehavior({
       if (!isEnter && keyEvent.key !== ' ') return;
       // Space while a query is in progress joins it (typeahead).
       if (!isEnter && roving.isSearching(keyEvent.timeStamp)) return;
-      if (keyEvent.ctrlKey || keyEvent.altKey || keyEvent.metaKey) return;
       const isLink = kindOf(key) === 'link';
-      // The browser follows a link on Enter; its click runs it.
-      if (isEnter && isLink && isEnabled(key)) return;
+      // The browser follows a link on Enter, its modifiers held, and the
+      // click it causes runs the item.
+      if (isEnter && isLink && isEnabled(key)) {
+        if (keyEvent.repeat) return;
+        enterLink = key;
+        setTimeout(() => {
+          if (enterLink === key) enterLink = null;
+        });
+        return;
+      }
+      if (keyEvent.ctrlKey || keyEvent.altKey || keyEvent.metaKey) return;
       keyEvent.preventDefault();
       if (keyEvent.repeat || !isEnabled(key)) return;
       // Space opens a link through its own click, with the modifiers held
@@ -445,12 +467,23 @@ export const menuList = defineBehavior({
       }
     };
 
+    /** The item's press, but the click Enter causes on a link runs it. */
+    const pressHandlers = (key: string): DomHandlers => {
+      const handlers = press.handlers(key);
+      return {
+        ...handlers,
+        click(clickEvent) {
+          if (!onLinkClick(key, clickEvent)) handlers.click?.(clickEvent);
+        },
+      };
+    };
+
     const itemHandlers = (key: string) =>
       mergeHandlers(
         // Before the roving focus, which would take Space for typeahead.
         { keydown: (keyEvent) => onItemKeyDown(key, keyEvent) },
         roving.itemProps(key).on ?? {},
-        press.handlers(key),
+        pressHandlers(key),
         {
           pointerenter: (pointerEvent) => onHover(key, pointerEvent, false),
           // Focus follows a pointer that moves, never one resting where a
