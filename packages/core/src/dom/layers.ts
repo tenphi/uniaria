@@ -253,9 +253,10 @@ export function createLayer(
       }
       // Stopping or swapping elements while open closes no one.
       if (options.isOpen()) return;
+      // A layer without a source (a dialog) closes only when it sits inside.
       for (const layer of above.reverse()) {
-        if (!stack.entries.includes(layer) || !layer.options.source) continue;
-        const source = layer.options.source();
+        if (!stack.entries.includes(layer)) continue;
+        const source = layer.options.source?.() ?? null;
         if (
           element.contains(layer.element) ||
           (source !== null && element.contains(source))

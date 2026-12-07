@@ -169,3 +169,174 @@ describe('Dialog openForResult() and close(returnValue)', () => {
     });
   });
 });
+
+describe('Dialog refused closes', () => {
+  it('forgets a close its change callback cancelled', async () => {
+    const onOpenChange = (_isOpen: boolean, details: ChangeDetails) =>
+      details.cancel();
+    const { instance, root, element } = mount({ isOpen: true, onOpenChange });
+    const result = instance.actions.openForResult();
+    await userEvent.click(element('delete'));
+    expect(root.open).toBe(true);
+    // Closed later, for another reason.
+    instance.setProps({ isOpen: false, onOpenChange } as never);
+    instance.sync();
+    await expect(result).resolves.toEqual({
+      reason: 'action',
+      returnValue: '',
+    });
+    await expect.poll(() => root.open).toBe(false);
+    expect(root.returnValue).toBe('');
+  });
+
+  it('forgets a close its owner left open once the user goes on', async () => {
+    const onOpenChange = (_isOpen: boolean) => undefined;
+    const { instance, root, element } = mount({ isOpen: true, onOpenChange });
+    const result = instance.actions.openForResult();
+    await userEvent.click(element('delete'));
+    expect(root.open).toBe(true);
+    await userEvent.click(element('title'));
+    instance.setProps({ isOpen: false, onOpenChange } as never);
+    instance.sync();
+    await expect(result).resolves.toEqual({
+      reason: 'action',
+      returnValue: '',
+    });
+  });
+
+  it('keeps a close its owner takes later', async () => {
+    const onOpenChange = (_isOpen: boolean) => undefined;
+    const { instance, element } = mount({ isOpen: true, onOpenChange });
+    const result = instance.actions.openForResult();
+    await userEvent.click(element('delete'));
+    // An owner that checks with a server first.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    instance.setProps({ isOpen: false, onOpenChange } as never);
+    instance.sync();
+    await expect(result).resolves.toEqual({
+      reason: 'submit',
+      returnValue: 'delete',
+    });
+  });
+});
+
+describe('Dialog inside another', () => {
+  function bind(
+    host: HTMLElement,
+    parts: Record<string, HTMLElement>,
+    props: Record<string, unknown>,
+  ) {
+    const instance: Instance<typeof dialog> = createInstance(dialog, {
+      props: props as never,
+    });
+    const binder = createBinder(instance, { host });
+    for (const [part, element] of Object.entries(parts)) {
+      binder.attach(part as never, element);
+    }
+    instance.start();
+    binder.start();
+    stops.push(() => {
+      binder.stop();
+      instance.stop();
+    });
+    return instance;
+  }
+
+  it('closes with the dialog it sits in, and focus goes back to the outer trigger', async () => {
+    const outerHost = document.createElement('div');
+    outerHost.innerHTML = `
+      <button type="button" id="page">Page</button>
+      <button type="button" id="outer-trigger">Open</button>
+      <dialog id="outer">
+        <h2 id="outer-title">Outer</h2>
+        <div id="inner-host">
+          <button type="button" id="inner-trigger">More</button>
+          <dialog id="inner">
+            <h2 id="inner-title">Inner</h2>
+            <button type="button">OK</button>
+          </dialog>
+        </div>
+      </dialog>`;
+    document.body.append(outerHost);
+    const byId = (id: string) => document.getElementById(id)!;
+    const outer = bind(
+      outerHost,
+      {
+        trigger: byId('outer-trigger'),
+        root: byId('outer'),
+        title: byId('outer-title'),
+      },
+      {},
+    );
+    const reasons: string[] = [];
+    // Not dismissable, as an alert dialog: nothing the user does would
+    // close it once its parent hid it.
+    const inner = bind(
+      byId('inner-host'),
+      {
+        trigger: byId('inner-trigger'),
+        root: byId('inner'),
+        title: byId('inner-title'),
+      },
+      {
+        isDismissable: false,
+        onDismiss: (event: { reason: string }) => reasons.push(event.reason),
+      },
+    );
+    byId('outer-trigger').focus();
+    outer.actions.open();
+    await expect.poll(() => byId('outer').matches(':modal')).toBe(true);
+    byId('inner-trigger').focus();
+    const result = inner.actions.openForResult();
+    await expect.poll(() => byId('inner').matches(':modal')).toBe(true);
+
+    outer.actions.close();
+    await expect(result).resolves.toEqual({
+      reason: 'parent',
+      returnValue: '',
+    });
+    expect(reasons).toEqual(['parent']);
+    await expect.poll(() => byId('inner').matches(':modal')).toBe(false);
+    await expect
+      .poll(() => (byId('outer') as HTMLDialogElement).open)
+      .toBe(false);
+    await expect.poll(() => document.activeElement).toBe(byId('outer-trigger'));
+    // The page is no longer inert.
+    byId('page').focus();
+    expect(document.activeElement).toBe(byId('page'));
+  });
+
+  it('leaves open a dialog only opened from inside the closing one', async () => {
+    const host = document.createElement('div');
+    host.innerHTML = `
+      <dialog id="outer"><h2 id="outer-title">Menu</h2>
+        <button type="button" id="item">Rename…</button>
+      </dialog>
+      <div id="inner-host">
+        <dialog id="inner"><h2 id="inner-title">Rename</h2>
+          <button type="button">OK</button>
+        </dialog>
+      </div>`;
+    document.body.append(host);
+    const byId = (id: string) => document.getElementById(id)!;
+    const outer = bind(
+      host,
+      { root: byId('outer'), title: byId('outer-title') },
+      { defaultOpen: true },
+    );
+    const inner = bind(
+      byId('inner-host'),
+      { root: byId('inner'), title: byId('inner-title') },
+      {},
+    );
+    await expect.poll(() => byId('outer').matches(':modal')).toBe(true);
+    byId('item').focus();
+    inner.actions.open();
+    outer.actions.close();
+    await expect
+      .poll(() => (byId('outer') as HTMLDialogElement).open)
+      .toBe(false);
+    expect(inner.getState().isOpen).toBe(true);
+    expect(byId('inner').matches(':modal')).toBe(true);
+  });
+});
