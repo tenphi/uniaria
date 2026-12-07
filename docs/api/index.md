@@ -110,7 +110,7 @@ import type { CheckboxProps, CheckboxState } from '@uniaria/core/checkbox';
 | `@uniaria/react`    | `@uniaria/core`                                    | `react` `^18.0.0 \|\| ^19.0.0`                                                                                                   |
 | `@uniaria/vue`      | `@uniaria/core`                                    | `vue` `^3.5.0`                                                                                                                   |
 | `@uniaria/elements` | `@uniaria/core`                                    | None                                                                                                                             |
-| `@uniaria/testing`  | `@uniaria/core`, `@guidepup/virtual-screen-reader` | `vitest` `^5.0.0`; `@vitest/browser-playwright` `^5.0.0` and `@guidepup/guidepup` `^0.35.0` (real screen readers only), optional |
+| `@uniaria/testing`  | `@uniaria/core`, `@guidepup/virtual-screen-reader` | `vitest` `^5.0.0`; `@vitest/browser-playwright` `^5.0.0` and `@guidepup/guidepup` `^0.40.0` (real screen readers only), optional |
 | `@uniaria/styles`   | None                                               | `@tenphi/tasty` `^3.12.0` and `@tenphi/glaze` `^2.0.1 \|\| ^3.0.0`, optional                                                     |
 
 `@uniaria/core/virtual` bundles one pinned version of
