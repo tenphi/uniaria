@@ -20,8 +20,9 @@
  * get, since no WAI-ARIA pattern covers two axes.
  *
  * - **Pointer.** A press on the area moves the thumb under it, and a drag
- *   follows; Escape puts the value back. The y axis runs bottom to top,
- *   like a chart, and x follows the reading direction.
+ *   follows; Escape puts the value back exactly, even off the step grid.
+ *   Stopping the instance ends a press as a release would. The y axis runs
+ *   bottom to top, like a chart, and x follows the reading direction.
  * - **Keyboard** on the thumb's inputs: the arrows step an axis, Shift ten
  *   steps; Page Up and Page Down step y by a tenth of its range; Home and
  *   End take x to its ends (UI SDK, as a native range does).
@@ -198,11 +199,14 @@ export function createArea(
   });
   const isSame = (a: AreaValue, b: AreaValue) => a.x === b.x && a.y === b.y;
 
-  /** Asks for `next`; returns whether it was a change, and not cancelled. */
-  const change = (next: AreaValue, details: ChangeOptions) => {
-    const snapped = snap(next);
-    if (isSame(snapped, options.value())) return false;
-    return requestChange(details, (asked) => options.onChange(snapped, asked));
+  /**
+   * Asks for `next`, snapped unless it is a value put back as it was;
+   * returns whether it was a change, and not cancelled.
+   */
+  const change = (next: AreaValue, details: ChangeOptions, isExact = false) => {
+    const asked = isExact ? next : snap(next);
+    if (isSame(asked, options.value())) return false;
+    return requestChange(details, (each) => options.onChange(asked, each));
   };
   const commit = (start: AreaValue, details: ChangeOptions) => {
     const now = options.value();
@@ -278,7 +282,8 @@ export function createArea(
     current.stop();
     isDragging.set(false);
     if (isCanceled) {
-      change(current.start, changeOf('drag', event));
+      // As it was, even off the step grid, like a color's saturation.
+      change(current.start, changeOf('drag', event), true);
       return;
     }
     commit(current.start, changeOf(current.reason, event));
@@ -334,6 +339,13 @@ export function createArea(
 
   ctx.watch(isDisabled, (disabled) => {
     if (!disabled) return;
+    finish(false);
+    endKeys();
+  });
+  // Stopping ends a press or held keys as finished, as it ends a drag
+  // (`createDrag`): a press that never moved would otherwise keep its
+  // document listeners and commit on a release after the stop.
+  ctx.effect(() => () => {
     finish(false);
     endKeys();
   });

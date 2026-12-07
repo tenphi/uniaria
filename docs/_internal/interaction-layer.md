@@ -562,7 +562,9 @@ from UI SDK as well: `onCommit` reports only a change, once held keys are
 let go (Slider's rule); the position is `--area-x` and `--area-y` in
 percentages, from the inline start and the top, rather than an inline
 `inset-inline-start` and `top`; and the reasons are Slider's (`press`,
-`drag`, `step`, `input`). Cube UI Kit has no color area.
+`drag`, `step`, `input`). Escape puts back the value exactly, even one
+off the step grid, and stopping the instance ends a press or held keys
+as finished, as a stop ends a drag. Cube UI Kit has no color area.
 
 Inline edit (issue #121) is UI SDK's `createInlineEdit` as an interaction:
 Enter or F2 starts with the text selected, a printable key starts over with

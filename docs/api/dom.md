@@ -1424,8 +1424,9 @@ It returns:
   `inset-inline-start: var(--area-x); top: var(--area-y)`.
 - **Pointer.** A press on the area moves the thumb under it (the reason is
   `press`) and focuses an input; a drag follows (`drag`); Escape puts the
-  value back. The area gets `touch-action: none`, so a finger drags
-  rather than scrolls.
+  value back exactly as it was, even one off the step grid. Stopping the
+  instance mid-press ends it as a release would. The area gets
+  `touch-action: none`, so a finger drags rather than scrolls.
 - **Keyboard.** The arrows step an axis, Shift ten steps; Page Up and Page
   Down step y by a tenth of its range; Home and End take x to its ends.
   Left and Right swap right to left. The reason is `step`.
