@@ -163,6 +163,19 @@ decision it implements.
   and functions that return booleans. Names the DOM defines stay as they are
   (`shiftKey`, the `disabled` attribute).
 - **The brand stays out of APIs.** Exports get descriptive names.
+- **Names are chosen as if from scratch,** consistent and standard: for a
+  component and for its parts, props, events and state. Cube UI Kit's names
+  are historical, so they set no precedent. In order:
+  1. UniAria's own patterns: `<Item>Group` for a set of items
+     (CheckboxGroup, RadioGroup), `<Name>Field` and `<Name>Input`, and the
+     names existing components use for the same thing (`selectedKeys`,
+     `isOpen`).
+  2. The WAI-ARIA, APG and HTML names.
+  3. React Aria's names.
+
+  A spec that names something differently from UI Kit mentions UI Kit's
+  name once, for the migration.
+
 - **No near-duplicate components.** Button covers links (link mode with
   `href`). A Field plus a text control is `<Name>Field` (TextField,
   NumberField), and TextField covers `<textarea>` too.
