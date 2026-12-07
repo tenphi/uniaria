@@ -27,6 +27,7 @@ import '@uniaria/elements/slider';
 import '@uniaria/elements/splitter';
 import '@uniaria/elements/switch';
 import '@uniaria/elements/tabs';
+import '@uniaria/elements/tag-group';
 import '@uniaria/elements/text-field';
 import '@uniaria/elements/toggle-button';
 import '@uniaria/elements/toolbar';
@@ -295,6 +296,58 @@ const listbox = (props: PickerProps = {}) => `
       <p data-element="Empty">No fruit</p>
     </div>
   </uni-listbox>`;
+
+interface TagGroupProps {
+  readonly value?: readonly string[];
+  readonly isRemovable?: boolean;
+  readonly isDisabled?: boolean;
+  readonly isInvalid?: boolean;
+  readonly isEmpty?: boolean;
+}
+
+const TAGS = [
+  ['apple', 'Apple'],
+  ['banana', 'Banana'],
+  ['cherry', 'Cherry'],
+  ['lemon', 'Lemon'],
+] as const;
+
+// Tags, selectable with a value, removable with a label and a remove
+// button each; Cherry is disabled.
+const tagGroup = (props: TagGroupProps = {}) => `
+  <uni-tag-group${
+    props.value
+      ? ` selection-mode="multiple" data-value='${JSON.stringify(props.value)}'`
+      : ''
+  } disabled-keys='["cherry"]'${flags({
+    'allows-removing': props.isRemovable,
+    disabled: props.isDisabled,
+    invalid: props.isInvalid,
+  })}>
+    <div data-uni="tag-group" style="inline-size: 320px">
+      <span data-element="Label">Fruit</span>
+      <div data-element="List">${
+        props.isEmpty
+          ? ''
+          : TAGS.map(
+              ([key, text]) => `
+        <div data-element="Tag" data-key="${key}">
+          <div data-element="TagCell" data-key="${key}">${
+            props.isRemovable
+              ? `
+            <span data-element="TagLabel" data-key="${key}">${text}</span>
+            <button data-element="TagRemove" data-key="${key}">×</button>`
+              : text
+          }
+          </div>
+        </div>`,
+            ).join('')
+      }
+      </div>
+      <p data-element="Empty">No fruit</p>
+      <p data-element="Error">Pick at most two.</p>
+    </div>
+  </uni-tag-group>`;
 
 // Menu items: an action with its shortcut, one with a description, a
 // link, a separator (the consumer's `<hr>`) and a disabled item.
@@ -731,6 +784,18 @@ const GALLERIES: readonly Gallery[] = [
       menuList({ isDisabled: true }),
     ].join(''),
     columns: 3,
+    isFocused: true,
+  },
+  {
+    name: 'tag-group',
+    html: [
+      tagGroup({ value: ['banana'] }),
+      tagGroup({ isRemovable: true }),
+      tagGroup({ value: ['apple', 'banana', 'lemon'], isInvalid: true }),
+      tagGroup({ value: ['banana'], isDisabled: true }),
+      tagGroup({ isEmpty: true }),
+    ].join(''),
+    columns: 2,
     isFocused: true,
   },
   {

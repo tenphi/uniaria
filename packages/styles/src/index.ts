@@ -50,4 +50,5 @@ export { sliderStyles } from './components/slider';
 export { splitterStyles } from './components/splitter';
 export { toolbarStyles } from './components/toolbar';
 export { menuListStyles } from './components/menu-list';
+export { tagGroupStyles } from './components/tag-group';
 export { menuStyles } from './components/menu';

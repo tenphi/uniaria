@@ -30,6 +30,7 @@ export default defineConfig({
     toolbar: 'src/components/toolbar.ts',
     'menu-list': 'src/components/menu-list.ts',
     menu: 'src/components/menu.ts',
+    'tag-group': 'src/components/tag-group.ts',
     build: 'src/build.ts',
     palette: 'src/palette/index.ts',
     tasty: 'src/plugin.ts',

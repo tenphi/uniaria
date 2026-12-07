@@ -25,6 +25,7 @@ import { toggleSwitch } from '@uniaria/core/switch';
 import { menu } from '@uniaria/core/menu';
 import { menuList } from '@uniaria/core/menu-list';
 import { tabs } from '@uniaria/core/tabs';
+import { tagGroup } from '@uniaria/core/tag-group';
 import { textField } from '@uniaria/core/text-field';
 import { toggleButton } from '@uniaria/core/toggle-button';
 import { toolbar } from '@uniaria/core/toolbar';
@@ -66,6 +67,7 @@ const DEFINITIONS: Record<
   toolbar,
   'menu-list': menuList,
   menu,
+  'tag-group': tagGroup,
 };
 
 /** Elements of the consumer's own that the styles expect, by component. */
