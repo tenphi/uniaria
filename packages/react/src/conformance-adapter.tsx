@@ -153,6 +153,11 @@ function renderNodes(
       // A consumer's id goes after the spread, where it overrides the
       // part's (root AGENTS.md → DOM, lifecycle and SSR).
       if (node.attrs.id !== undefined) props.id = node.attrs.id;
+      // So does an `aria-haspopup`, which a menu's trigger keeps (Menu
+      // spec, Anatomy) when the consumer writes it there.
+      if (node.attrs['aria-haspopup'] !== undefined) {
+        props['aria-haspopup'] = node.attrs['aria-haspopup'];
+      }
       // So does a consumer's inline style, merged over the part's, as
       // `style={{ ...part.style, ...own }}` writes it.
       if (node.attrs.style !== undefined) {
