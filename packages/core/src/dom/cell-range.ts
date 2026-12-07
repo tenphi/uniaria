@@ -31,6 +31,12 @@
  *   (`createAutoScroll`) and reaches the cells that come into view.
  * - **Announcements.** A range the keyboard changed is announced ("2 rows
  *   by 3 columns selected"), since only the active cell is read.
+ * - **Cells that go.** A range that lost a corner, when the layout changed,
+ *   is no range: Shift grows one from the active cell, and Escape is left
+ *   alone.
+ * - **A short last row.** Shift with Right or End stops at its last cell,
+ *   and Shift+Space there takes it alone; below other rows it is left out
+ *   of whole rows, whole columns and every cell.
  *
  * Not built: ranges in rows that aren't rendered (the layout's keys are the
  * rendered grid's).
@@ -205,7 +211,10 @@ export function createCellRange(
       }
       return undefined;
     };
-    return { keys, columns, rows, placeOf, keyAt };
+    /** A row's last column: a short last row's ends before the grid's. */
+    const lastColumnOf = (row: number): number =>
+      Math.min(columns, keys.length - row * columns) - 1;
+    return { keys, columns, rows, placeOf, keyAt, lastColumnOf };
   };
 
   // The range, worked out again only when its corners or the layout change.
@@ -282,9 +291,16 @@ export function createCellRange(
   };
 
   const rowsBetween = (from: number, to: number): CellRangeValue | null => {
-    const { keyAt, columns } = grid();
-    const anchor = keyAt(Math.min(from, to), 0);
-    const end = keyAt(Math.max(from, to), columns - 1);
+    const { keyAt, columns, rows, lastColumnOf } = grid();
+    const top = Math.max(0, Math.min(rows - 1, Math.min(from, to)));
+    const bottom = Math.max(0, Math.min(rows - 1, Math.max(from, to)));
+    const anchor = keyAt(top, 0);
+    // A short last row on its own ends at its last cell; below other rows
+    // it is left out, as from `selectAll()`.
+    const end = keyAt(
+      bottom,
+      top === bottom ? lastColumnOf(bottom) : columns - 1,
+    );
     return anchor && end ? { anchor, end } : null;
   };
   const columnsBetween = (from: number, to: number): CellRangeValue | null => {
@@ -312,9 +328,10 @@ export function createCellRange(
     event: KeyboardEvent,
   ): CellRangeValue | null | undefined => {
     const isModified = event.ctrlKey || event.metaKey;
-    const value = options.value();
     const active = options.active() ?? key;
-    const { placeOf, keyAt, rows, columns } = grid();
+    const { placeOf, keyAt, rows, columns, lastColumnOf } = grid();
+    // The range on the layout: a value that lost a corner, when cells went,
+    // is the active cell alone.
     const current = range();
     const at = placeOf(active);
     if (!at) return undefined;
@@ -330,9 +347,9 @@ export function createCellRange(
         current?.right ?? at.column,
       );
     }
-    if (event.key === 'Escape' && value) return null;
+    if (event.key === 'Escape' && current) return null;
     if (!event.shiftKey) return undefined;
-    const end = placeOf(value?.end ?? active) ?? at;
+    const end = placeOf(current?.end ?? active) ?? at;
     const last = { row: rows - 1, column: columns - 1 };
     const isReversed = isRtl(element(active));
     const step = (to: number, edge: number) => (isModified ? edge : to);
@@ -347,10 +364,12 @@ export function createCellRange(
       case 'ArrowLeft':
       case 'ArrowRight': {
         const isForward = (event.key === 'ArrowRight') !== isReversed;
+        // Along the row, which a short last row ends early.
+        const rowEnd = lastColumnOf(end.row);
         to = {
           row: end.row,
           column: isForward
-            ? step(end.column + 1, last.column)
+            ? Math.min(step(end.column + 1, rowEnd), rowEnd)
             : step(end.column - 1, 0),
         };
         break;
@@ -359,13 +378,15 @@ export function createCellRange(
         to = isModified ? { row: 0, column: 0 } : { row: end.row, column: 0 };
         break;
       case 'End':
-        to = isModified ? last : { row: end.row, column: last.column };
+        to = isModified
+          ? last
+          : { row: end.row, column: lastColumnOf(end.row) };
         break;
     }
     if (!to) return undefined;
     const toKey = keyAt(to.row, to.column);
     if (toKey === undefined) return undefined;
-    const anchor = value?.anchor ?? active;
+    const anchor = current?.anchor ?? active;
     reveal(toKey);
     return anchor === toKey ? null : { anchor, end: toKey };
   };
@@ -492,7 +513,7 @@ export function createCellRange(
     if (event.shiftKey && active !== null) {
       // Focus stays on the active cell, and no text is selected.
       event.preventDefault();
-      const anchor = options.value()?.anchor ?? active;
+      const anchor = range()?.anchor ?? active;
       select(
         anchor === key ? null : { anchor, end: key },
         changeOf('press', event),
@@ -547,11 +568,9 @@ export function createCellRange(
     },
     text(read) {
       const active = options.active();
-      const value =
-        options.value() ?? (active ? { anchor: active, end: active } : null);
-      const shown = value
-        ? cellRange(options.layout(), value.anchor, value.end)
-        : null;
+      const shown =
+        range() ??
+        (active ? cellRange(options.layout(), active, active) : null);
       if (!shown) return '';
       const { columns } = grid();
       const { keys } = options.layout();
