@@ -8,7 +8,7 @@ Each task in `tasks/<name>/` has a prompt (`task.md`) and a judge (`judge.browse
 | ------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
 | `settings-form`     | A form of custom elements: text field, radio group, switch, select, save | every control by its label, a save an agent makes, radio and switch patterns        |
 | `searchable-select` | A React combobox of fruits                                               | typing and Enter pick one, the combobox pattern, an agent's pick                    |
-| `disclosure`        | A component UniAria doesn't ship, as a custom element                    | closed at first, Enter and Space, the disclosure pattern, an agent opens it         |
+| `disclosure`        | A disclosure written as its own definition, as a custom element          | closed at first, Enter and Space, the disclosure pattern, an agent opens it         |
 | `item-list`         | A menubar, a list of items UniAria doesn't ship, as a custom element     | roles, one Tab stop, arrows that wrap, Home and End, typeahead, the menubar pattern |
 
 ## Run it
