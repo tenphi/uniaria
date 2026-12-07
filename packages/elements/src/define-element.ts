@@ -536,6 +536,9 @@ export function defineElement<D extends AnyDefinition>(
               this.instance.sync();
             },
             id,
+            // Never itself, which may provide the key it takes, as a
+            // toolbar does.
+            this.instance as Instance,
           ),
         );
       }
