@@ -5,7 +5,7 @@ import { createListCollection } from '../collections';
 import { bindable, createInstance, defineBehavior, prop } from '../runtime';
 import { createBinder } from './binder';
 import { createRovingFocus, PENDING_MS } from './roving-focus';
-import type { RovingFocusOptions } from './roving-focus';
+import type { RovingFocusOptions, RovingLayout } from './roving-focus';
 import { mergePartProps } from './types';
 
 interface Tool {
@@ -16,7 +16,10 @@ interface Tool {
 
 /** A toolbar, as the custom components guide builds it. */
 const defineToolbar = (
-  extra: Pick<RovingFocusOptions, 'move' | 'fallback' | 'onMove' | 'root'> = {},
+  extra: Pick<
+    RovingFocusOptions,
+    'move' | 'fallback' | 'onMove' | 'root' | 'layout'
+  > = {},
 ) =>
   defineBehavior({
     name: 'toolbar',
@@ -559,6 +562,63 @@ describe('createRovingFocus: Page keys', () => {
     row.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(false);
     expect(document.activeElement).toBe(row);
+  });
+});
+
+describe('createRovingFocus: a layout', () => {
+  /** A hundred 20-pixel rows a virtualizer lays out, ten rendered. */
+  const rows = Array.from({ length: 100 }, (_, index) => ({
+    key: `row${index}`,
+  }));
+  const scrolled: string[] = [];
+  const layout: RovingLayout = {
+    span: (key) =>
+      key.startsWith('row')
+        ? { start: Number(key.slice(3)) * 20, size: 20 }
+        : undefined,
+    view: 100,
+    content: 2000,
+    scrollTo: (key) => scrolled.push(key),
+  };
+  const virtualized = defineToolbar({ layout: () => layout });
+  const list = () => {
+    scrolled.length = 0;
+    const rendered = render(
+      { orientation: 'vertical', allowsPageKeys: true },
+      rows,
+      'ltr',
+      virtualized,
+    );
+    for (const key of rendered.buttons.keys()) {
+      if (Number(key.slice(3)) >= 10) rendered.removeElement(key);
+    }
+    return rendered;
+  };
+
+  it('pages by the layout, to rows that aren’t rendered', async () => {
+    const { instance, buttons, add } = list();
+    buttons.get('row0')!.focus();
+    await userEvent.keyboard('{PageDown}');
+    expect(document.activeElement).toBe(buttons.get('row4'));
+    // A rendered row scrolls by its position too.
+    expect(scrolled).toEqual(['row4']);
+    await userEvent.keyboard('{PageDown}{PageDown}');
+    // Not rendered: the tab stop, scrolled to, focused once it attaches.
+    expect(instance.api.roving.tabStop()).toBe('row12');
+    expect(scrolled.at(-1)).toBe('row12');
+    add('row12');
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(buttons.get('row12')),
+    );
+  });
+
+  it('scrolls to a row End moves to before it renders', async () => {
+    const { instance, buttons } = list();
+    buttons.get('row0')!.focus();
+    await userEvent.keyboard('{End}');
+    expect(instance.api.roving.tabStop()).toBe('row99');
+    expect(scrolled).toEqual(['row99']);
+    expect(document.activeElement).toBe(buttons.get('row0'));
   });
 });
 

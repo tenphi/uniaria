@@ -46,7 +46,7 @@ the items marked for a real device or screen reader stay open.
 | 19. Context menu       | Built; iOS unverified on a device                     | `dom/context-menu.ts`, `dom/consumed-click.ts`, their tests                     |
 | 20. Mobile viewport    | Built; unverified on a device                         | `dom/viewport.ts`, `dom/input-hints.ts`, their tests                            |
 | 21. Canvas             | Built, with connections; pinch unverified on a device | `dom/canvas.ts`, `dom/connect.ts`, their browser tests                          |
-| 22. Virtualization     | Built; Listbox runs on it                             | `dom/virtualizer.ts`, `dom/virtual.ts`, `virtual/`, their tests                 |
+| 22. Virtualization     | Built; Listbox and Tree run on it                     | `dom/virtualizer.ts`, `dom/virtual.ts`, `virtual/`, their tests                 |
 
 Press is complete. Button's touch scenarios use real touch input, which only
 Chromium takes in the harness (DevTools `Input.dispatchTouchEvent`), so
@@ -285,9 +285,16 @@ right to left, items are measured from the root's right edge; React Aria's
 last item. A grid keeps
 `gridMove`'s `pageRows`, since a page move by key order would change
 column. `treeKeyAction`'s `shouldToggleOnEnter` is React Aria's Enter on a
-tree with no row action. Not built: virtualizing a grid or a tree on roving focus, which also needs the
-focused row kept rendered and scrolled to; it waits for a component that
-virtualizes one.
+tree with no row action. A tree virtualizes on roving focus (the Tree
+spec, step 2): `layout()` tells roving focus where the rows sit, rendered or
+not, so the page keys measure by it rather than by the elements, and a key
+whose target isn't rendered makes it the tab stop, scrolls to it by its
+position (the virtualizer's `scrollTo` after the flush) and focuses it once
+its element attaches, as a pending item does. Tree pins the focused row, the
+tab stop and the row focused last, with the branches around them, so the
+fallback for a branch that closes around focus finds its element. Not
+built: virtualizing a grid on roving focus, which waits for a component
+that virtualizes one.
 
 Panels (issue #118) are `createPresence` plus UI SDK's `bindPanel` ideas:
 `hidden="until-found"` behind detection (`supportsHiddenUntilFound`, not

@@ -51,6 +51,11 @@
  *   when it doesn't scroll. On the horizontal axis right to left, items are
  *   measured from the root's right edge, where React Aria measures from its
  *   left and so jumps to the end.
+ * - With `layout()`, a virtualized list says where its items sit, rendered
+ *   or not: the page keys measure by it, and an item focus moves to scrolls
+ *   into view by its position, before it renders. A move to an item that
+ *   isn't rendered makes it the tab stop, which the list keeps rendered, and
+ *   it takes focus once its element attaches (see above).
  * - With `allowsTypeahead()`, typing moves focus to the next item whose text
  *   starts with what was typed (`createTypeahead`, as Listbox has), in the
  *   root's language. A toolbar has none, as the APG's doesn't.
@@ -145,6 +150,27 @@ function focusPlaceOf(node: Node | null | undefined): FocusPlace {
 /** Typing extends nothing, even with Shift for a capital letter. */
 const TYPED: NavigationIntent = { isExtending: false, isFocusOnly: false };
 
+/** An item's place along the axis, from the start of the items, in px. */
+export interface RovingSpan {
+  readonly start: number;
+  readonly size: number;
+}
+
+/**
+ * Where a virtualized list's items sit, rendered or not (`layout()`): the
+ * page keys measure by it, and focus scrolls to an item by it.
+ */
+export interface RovingLayout {
+  /** An item's place, or `undefined` for one the list doesn't lay out. */
+  span(key: string): RovingSpan | undefined;
+  /** The view's length along the axis; 0 before it has a size. */
+  readonly view: number;
+  /** Every item's length together. */
+  readonly content: number;
+  /** Scrolls an item into view by its position, to the nearest edge. */
+  scrollTo(key: string): void;
+}
+
 /** Where the items come from: `items`, or a `collection` of your own. */
 export type RovingFocusItems =
   | {
@@ -222,6 +248,14 @@ export interface RovingFocusSettings {
    * alone, such as `treeKeyAction`, gets them too.
    */
   readonly allowsPageKeys?: () => boolean;
+  /**
+   * Where the items sit, for a virtualized list that knows it before they
+   * render: the page keys measure by it, and focus moving to an item
+   * scrolls it into view by its position rather than its element's
+   * `scrollIntoView()`. `undefined` measures the elements in the root's
+   * scroll box.
+   */
+  readonly layout?: () => RovingLayout | undefined;
   /**
    * Items hold controls of their own, such as a row's buttons or a cell's
    * links: Left and Right move focus through them before moving on, Tab
@@ -438,13 +472,18 @@ export function createRovingFocus(
     ...(options.fallback ? { fallback: options.fallback } : {}),
   });
 
-  /** Focuses an element, and says whether it took focus. */
-  const focusOn = (element: HTMLElement) => {
+  /**
+   * Focuses an element, and says whether it took focus. An item's scrolls
+   * by its position where the list lays its items out (`layout()`).
+   */
+  const focusOn = (element: HTMLElement, key?: string) => {
     element.focus({ preventScroll: true });
     // `:focus` holds inside a shadow root too, where the document's
     // `activeElement` is the host.
     if (!element.matches(':focus')) return false;
-    element.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    const layout = key === undefined ? undefined : options.layout?.();
+    if (layout?.span(key!)) layout.scrollTo(key!);
+    else element.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     return true;
   };
 
@@ -605,14 +644,18 @@ export function createRovingFocus(
       now.page === null ||
       now.page === doc.body ||
       (now.page === waiting.from.page && now.tree === waiting.from.tree);
-    if (!isUntouched || focusOn(element)) stopWaiting();
+    if (!isUntouched || focusOn(element, waiting.key)) stopWaiting();
   }
 
   const focus = (key: string) => {
     stopWaiting();
     const element = options.element(key);
-    if (element && canFocus(key) && focusOn(element)) return;
+    if (element && canFocus(key) && focusOn(element, key)) return;
     wait(key, element ? focusPlaceOf(element) : focusPlace());
+    // A virtualized list scrolls to an item before it renders, so the
+    // rows around it render with it.
+    const layout = element ? undefined : options.layout?.();
+    if (layout?.span(key)) layout.scrollTo(key);
   };
 
   /** The item the arrows, Home and End move to, or `undefined` for another key. */
@@ -672,6 +715,11 @@ export function createRovingFocus(
       }
       return isForward ? list.last() : list.first();
     };
+    const layout = options.layout?.();
+    if (layout) {
+      const { view, content } = layout;
+      return pageBy(layout.span, { view, content, isForward }, key, step, edge);
+    }
     const root = options.root?.();
     const isHorizontal = (options.axis?.() ?? 'horizontal') === 'horizontal';
     if (!(root instanceof HTMLElement) || !isScrolling(root, isHorizontal)) {
@@ -702,10 +750,25 @@ export function createRovingFocus(
         size: rect.width,
       };
     };
-    let item = span(key);
-    if (!item) return edge();
     const visible = isHorizontal ? root.clientWidth : root.clientHeight;
     const content = isHorizontal ? root.scrollWidth : root.scrollHeight;
+    return pageBy(span, { view: visible, content, isForward }, key, step, edge);
+  };
+
+  /**
+   * From `key`, the first item whose start lies a page past its own, in
+   * items measured by `span`: by their elements, or by a layout.
+   */
+  const pageBy = (
+    span: (key: string) => RovingSpan | null | undefined,
+    box: { view: number; content: number; isForward: boolean },
+    key: string,
+    step: (from: string) => string | null,
+    edge: () => string | null,
+  ): string | null => {
+    const { view: visible, content, isForward } = box;
+    let item = span(key);
+    if (!item || visible <= 0 || content <= visible) return edge();
     const page = isForward
       ? Math.min(content, item.start - item.size + visible)
       : Math.max(0, item.start + item.size - visible);

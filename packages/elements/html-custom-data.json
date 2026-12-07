@@ -2621,6 +2621,35 @@
             "kind": "markdown",
             "value": "Ids of the elements that name the tree. Without it, give the root an `aria-label`."
           }
+        },
+        {
+          "name": "item-size",
+          "description": {
+            "kind": "markdown",
+            "value": "A row's size in pixels, exact unless `shouldMeasureItems`. Unset, rows are measured."
+          }
+        },
+        {
+          "name": "measure-items",
+          "description": {
+            "kind": "markdown",
+            "value": "`itemSize` is an estimate, and each rendered row is measured."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "overscan",
+          "description": {
+            "kind": "markdown",
+            "value": "Rows rendered beyond each edge of the view."
+          }
+        },
+        {
+          "name": "initial-item-count",
+          "description": {
+            "kind": "markdown",
+            "value": "Rows rendered before the scroller has a size."
+          }
         }
       ],
       "references": [
@@ -3306,6 +3335,13 @@
           "description": {
             "kind": "markdown",
             "value": "- `trigger` of `<uni-tooltip>`, outside its root: Optional."
+          }
+        },
+        {
+          "name": "tree-scroller",
+          "description": {
+            "kind": "markdown",
+            "value": "- `scroller` of `<uni-tree>`, outside its root: Only when virtualized: the box that scrolls, around the root."
           }
         }
       ]

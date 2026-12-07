@@ -6584,6 +6584,33 @@
               "description": "Ids of the elements that name the tree. Without it, give the root an `aria-label`.",
               "type": { "text": "string" },
               "fieldName": "labelledBy"
+            },
+            {
+              "name": "item-size",
+              "description": "A row's size in pixels, exact unless `shouldMeasureItems`. Unset, rows are measured.",
+              "type": { "text": "number | ((key: string) => number)" },
+              "fieldName": "itemSize"
+            },
+            {
+              "name": "measure-items",
+              "description": "`itemSize` is an estimate, and each rendered row is measured.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "shouldMeasureItems"
+            },
+            {
+              "name": "overscan",
+              "description": "Rows rendered beyond each edge of the view.",
+              "type": { "text": "number" },
+              "default": "10",
+              "fieldName": "overscan"
+            },
+            {
+              "name": "initial-item-count",
+              "description": "Rows rendered before the scroller has a size.",
+              "type": { "text": "number" },
+              "default": "20",
+              "fieldName": "initialItemCount"
             }
           ],
           "members": [
@@ -6730,6 +6757,43 @@
             },
             {
               "kind": "field",
+              "name": "virtualizer",
+              "type": { "text": "Virtualizer" },
+              "description": "Renders only the rows in and near the view (see Virtualization)."
+            },
+            {
+              "kind": "field",
+              "name": "itemSize",
+              "type": { "text": "number | ((key: string) => number)" },
+              "description": "A row's size in pixels, exact unless `shouldMeasureItems`. Unset, rows are measured.",
+              "attribute": "item-size"
+            },
+            {
+              "kind": "field",
+              "name": "shouldMeasureItems",
+              "type": { "text": "boolean" },
+              "description": "`itemSize` is an estimate, and each rendered row is measured.",
+              "default": "false",
+              "attribute": "measure-items"
+            },
+            {
+              "kind": "field",
+              "name": "overscan",
+              "type": { "text": "number" },
+              "description": "Rows rendered beyond each edge of the view.",
+              "default": "10",
+              "attribute": "overscan"
+            },
+            {
+              "kind": "field",
+              "name": "initialItemCount",
+              "type": { "text": "number" },
+              "description": "Rows rendered before the scroller has a size.",
+              "default": "20",
+              "attribute": "initial-item-count"
+            },
+            {
+              "kind": "field",
               "name": "instance",
               "type": { "text": "Instance" },
               "readonly": true,
@@ -6771,6 +6835,11 @@
               "name": "action",
               "type": { "text": "CustomEvent" },
               "description": "A row was pressed, or Enter or Space reached it, after any other change. Not for a link, which navigates, a disabled row, or the toggle part."
+            },
+            {
+              "name": "renderedkeyschange",
+              "type": { "text": "CustomEvent" },
+              "description": "The rows to render changed. Only virtualized trees need it."
             }
           ]
         }
