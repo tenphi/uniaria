@@ -1,7 +1,7 @@
 import type { Styles } from '@tenphi/tasty';
 
 import { fieldStackStyles } from '../shared/field';
-import { focusRingStyles } from '../shared/focus';
+import { fieldFocusRingStyles } from '../shared/focus';
 import { inputBoxStyles } from '../shared/input';
 import { itemExtrasStyles } from '../shared/item';
 import { chevronStyles } from '../shared/marks';
@@ -38,7 +38,7 @@ export const selectStyles = {
     // eslint-disable-next-line tasty/no-style-spread -- the shared input box
     ...inputBoxStyles,
     // eslint-disable-next-line tasty/no-style-spread -- the shared focus ring, on keyboard focus as a button shows it
-    ...focusRingStyles,
+    ...fieldFocusRingStyles,
     display: 'grid',
     gridColumns: {
       '': '[icon] auto [label] minmax(0, 1fr) [suffix] auto [extras] auto [chevron] auto',

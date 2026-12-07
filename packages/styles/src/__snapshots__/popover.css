@@ -42,7 +42,7 @@
 [data-uni="popover"] [data-element="Arrow"]:where(:not([data-uni="popover"] [data-uni]:not([data-uni="popover"]) *)):where([data-placement="top"]) { rotate: 180deg; inset: auto auto calc(calc(-0.5 * var(--uni-gap)) - var(--uni-border-width)) auto; }
 
 @media (not (forced-colors: active)) {
-  [data-uni="popover"] [data-element="Close"]:where(:not([data-uni="popover"] [data-uni]:not([data-uni="popover"]) *)):where(:not([data-invalid])[data-focus-visible]) { outline: var(--uni-outline-width) solid var(--uni-accent-outline-color); outline-offset: var(--uni-border-width); }
+  [data-uni="popover"] [data-element="Close"]:where(:not([data-uni="popover"] [data-uni]:not([data-uni="popover"]) *)):where([data-focus-visible]) { outline: var(--uni-outline-width) solid var(--uni-accent-outline-color); outline-offset: var(--uni-border-width); }
 }
 
 [data-uni="popover"] [data-element="Close"]:where(:not([data-uni="popover"] [data-uni]:not([data-uni="popover"]) *)):where(:is(:disabled, [data-disabled])) { cursor: default; }
@@ -71,8 +71,8 @@
 
 [data-uni="popover"] [data-element="Arrow"]:where(:not([data-uni="popover"] [data-uni]:not([data-uni="popover"]) *)):where([data-placement="left"]) { rotate: 90deg; inset: auto calc(calc(-0.5 * var(--uni-gap)) - var(--uni-border-width)) auto auto; }
 
-@media (not (forced-colors: active)) {
-  [data-uni="popover"] [data-element="Close"]:where(:not([data-uni="popover"] [data-uni]:not([data-uni="popover"]) *)):where([data-focus-visible][data-invalid]) { outline: var(--uni-outline-width) solid var(--uni-danger-outline-color); outline-offset: var(--uni-border-width); }
+@media (forced-colors: active) {
+  [data-uni="popover"] [data-element="Close"]:where(:not([data-uni="popover"] [data-uni]:not([data-uni="popover"]) *)):where([data-focus-visible]) { outline: var(--uni-outline-width) solid highlight; outline-offset: var(--uni-border-width); }
 }
 
 @media (not (forced-colors: active)) {
@@ -92,10 +92,6 @@
 [data-uni="popover"]:where([data-placement="left"]) { transform-origin: right; }
 
 [data-uni="popover"] [data-element="Arrow"]:where(:not([data-uni="popover"] [data-uni]:not([data-uni="popover"]) *)):where([data-placement="right"]) { rotate: -90deg; inset: auto auto auto calc(calc(-0.5 * var(--uni-gap)) - var(--uni-border-width)); }
-
-@media (forced-colors: active) {
-  [data-uni="popover"] [data-element="Close"]:where(:not([data-uni="popover"] [data-uni]:not([data-uni="popover"]) *)):where([data-focus-visible]) { outline: var(--uni-outline-width) solid highlight; outline-offset: var(--uni-border-width); }
-}
 
 @media (not (forced-colors: active)) {
   [data-uni="popover"] [data-element="Close"]:where(:not([data-uni="popover"] [data-uni]:not([data-uni="popover"]) *)):where([data-variant="quiet"]:is(:disabled, [data-disabled])), [data-uni="popover"] [data-element="Close"]:where(:not([data-uni="popover"] [data-uni]:not([data-uni="popover"]) *)):where(:not([data-hovered]):not([data-pressed]):not(:disabled, [data-disabled])[data-variant="quiet"]) { background-color: transparent; }
@@ -186,7 +182,7 @@
 [data-uni-part="popover-trigger"] > *:where(:not([data-uni-part="popover-trigger-description"]):has(~ [data-uni-part="popover-trigger-label"])), [data-uni-part="popover-trigger"] > *:where(:not([data-uni-part="popover-trigger-description"]):not(:has(~ [data-uni-part="popover-trigger-label"])):is([data-uni-part="popover-trigger-label"] ~ *)) { grid-row: 1 / -1; }
 
 @media (not (forced-colors: active)) {
-  [data-uni-part="popover-trigger"]:where([data-focus-visible]:not([data-invalid])) { outline: var(--uni-outline-width) solid var(--uni-accent-outline-color); outline-offset: var(--uni-border-width); }
+  [data-uni-part="popover-trigger"]:where([data-focus-visible]) { outline: var(--uni-outline-width) solid var(--uni-accent-outline-color); outline-offset: var(--uni-border-width); }
 }
 
 [data-uni-part="popover-trigger"]:where(:has(> [data-uni-part="popover-trigger-label"])) { display: inline-grid; gap: 0px; }
@@ -211,8 +207,8 @@
 
 [data-uni-part="popover-trigger"] > *:where(:not([data-uni-part="popover-trigger-description"]):is([data-uni-part="popover-trigger-label"] ~ *)) { grid-column: suffix; margin-inline: calc(0.5 * var(--uni-gap)) 0; }
 
-@media (not (forced-colors: active)) {
-  [data-uni-part="popover-trigger"]:where([data-focus-visible][data-invalid]) { outline: var(--uni-outline-width) solid var(--uni-danger-outline-color); outline-offset: var(--uni-border-width); }
+@media (forced-colors: active) {
+  [data-uni-part="popover-trigger"]:where([data-focus-visible]) { outline: var(--uni-outline-width) solid highlight; outline-offset: var(--uni-border-width); }
 }
 
 @media (not (forced-colors: active)) {
@@ -230,10 +226,6 @@
 [data-uni-part="popover-trigger"]:where(:has(> [data-uni-part="popover-trigger-label"])):where([data-uni-part$="-frame"] > *) { grid-template-columns: subgrid; }
 
 [data-uni-part="popover-trigger"]:where(:has(> [data-uni-part="popover-trigger-description"]):has(> [data-uni-part="popover-trigger-label"])) { grid-template-rows: auto auto; }
-
-@media (forced-colors: active) {
-  [data-uni-part="popover-trigger"]:where([data-focus-visible]) { outline: var(--uni-outline-width) solid highlight; outline-offset: var(--uni-border-width); }
-}
 
 @media (not (forced-colors: active)) {
   [data-uni-part="popover-trigger"]:where([data-variant="quiet"]:is(:disabled, :not([data-disabled]):not([data-hovered]):not([data-pressed]):not(:disabled), [data-disabled])) { background-color: transparent; }
