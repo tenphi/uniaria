@@ -49,6 +49,7 @@ import { tooltipConformance } from './tooltip/tooltip.conformance';
 import { tooltipItemsConformance } from './tooltip/items.conformance';
 import { toolbarConformance } from './toolbar/toolbar.conformance';
 import { treeConformance } from './tree/tree.conformance';
+import { treeReorderingConformance } from './tree/reordering.conformance';
 import { treeVirtualizationConformance } from './tree/virtualization.conformance';
 
 export {
@@ -92,6 +93,7 @@ export {
   tooltipConformance,
   tooltipItemsConformance,
   treeConformance,
+  treeReorderingConformance,
 };
 export type {
   AutocompleteItem,
@@ -195,6 +197,10 @@ export type {
   TreeCheckStrategy,
   TreeItem,
   TreeProps,
+  TreeReorderDetail,
+  TreeReorderMessage,
+  TreeReorderRow,
+  TreeReorderingProps,
   TreeSelectionMode,
   TreeState,
   TreeVirtualizationProps,
@@ -252,9 +258,11 @@ export const suites = [
   menuConformance,
   menuContextConformance,
   menuSubmenuConformance,
-  // The Tree spec (phase 20), and its virtualization (phase 22).
+  // The Tree spec (phase 20), its virtualization (phase 22) and reordering
+  // (phase 23).
   treeConformance,
   treeVirtualizationConformance,
+  treeReorderingConformance,
   // The TagGroup spec (phase 21).
   tagGroupConformance,
 ];
