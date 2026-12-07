@@ -1,8 +1,8 @@
 /**
  * MenuList's and Menu's props and public state, as the approved spec
- * (`packages/core/src/components/menu/spec.md`) defines them, for step 1
- * of its Phases: MenuList and Menu with a button. Context menus and
- * submenus come in later steps.
+ * (`packages/core/src/components/menu/spec.md`) defines them. Step 1 of
+ * its Phases, MenuList and Menu with a button, uses them all; step 2's
+ * context menus add a `target` part and no props. Submenus come in step 3.
  */
 
 import type { PopoverPositionArea } from '../popover/types';
