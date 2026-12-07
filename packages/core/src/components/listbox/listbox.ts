@@ -57,6 +57,7 @@ import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
 import { collectionItems, listValue, toKeys } from '../agent';
 import { labelControl, labellingProps } from '../field/labelling';
+import { keysOf } from './keys';
 import type { OptionTooltipSource } from '../tooltip/link';
 import { linkOptionTooltip, optionTooltipLink } from '../tooltip/link';
 import {
@@ -285,7 +286,7 @@ export const listbox = defineBehavior({
         return list;
       },
     );
-    const value = () => props.value.get();
+    const value = () => keysOf(props.value.get());
     const selected = ctx.memo(
       () => [value()] as const,
       (keys) => new Set(keys),
@@ -670,7 +671,25 @@ export const listbox = defineBehavior({
             lastFocused.set(key);
           },
           focusout(focusEvent) {
-            if (focusEvent.target !== optionElement(key)) return;
+            const element = optionElement(key);
+            if (!element || focusEvent.target !== element) return;
+            // Chromium reports a focused option's removal as focus leaving
+            // for nowhere while the option is still connected. The
+            // collection watch below, run once the removal is read, must
+            // still find it focused to move focus on, so focus leaving for
+            // nowhere is taken a task later, if the option is still there.
+            if (focusEvent.relatedTarget === null) {
+              element.ownerDocument.defaultView?.setTimeout(() => {
+                if (
+                  focusedKey.get() === key &&
+                  element.isConnected &&
+                  element.ownerDocument.activeElement !== element
+                ) {
+                  ctx.batch(() => focusedKey.set(null));
+                }
+              });
+              return;
+            }
             if (focusedKey.get() === key) focusedKey.set(null);
           },
           keydown: (keyEvent) => onOptionKeyDown(key, keyEvent),
@@ -834,7 +853,7 @@ export const listbox = defineBehavior({
   },
   expose({ props, api }) {
     return {
-      value: props.value.get(),
+      value: keysOf(props.value.get()),
       selectionMode: props.selectionMode(),
       focusedKey: props.shouldUseVirtualFocus()
         ? api.focusedKey()

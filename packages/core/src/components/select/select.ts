@@ -21,9 +21,11 @@ import { createTypeahead, findByText, searchCollator } from '../../collections';
 import {
   changeOf,
   createFocusWithin,
+  firstFocusable,
   focusableWalker,
   isComposing,
   isDevelopment,
+  lastFocusable,
   localeOf,
   mergeHandlers,
   modalityTrackerFor,
@@ -33,6 +35,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomHandlers, DomPartProps, PositionArea } from '../../dom';
+import { containingScopeOf } from '../../dom/focus-scope';
 import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { NO_ITEM_PARTS, button } from '../button/button';
@@ -45,6 +48,7 @@ import {
 } from '../field/labelling';
 import { formLink } from '../form/link';
 import type { Name } from '../form/values';
+import { keyList, keysOf } from '../listbox/keys';
 import { listbox, optionTooltipSource } from '../listbox/listbox';
 import { renderedKeysChange, virtualProps } from '../listbox/virtual-list';
 import { popover } from '../popover/popover';
@@ -177,7 +181,7 @@ export const select = defineBehavior({
   },
   setup(ctx) {
     const { props } = ctx;
-    const value = props.value;
+    const value = keyList(props.value);
     const isOpen = props.isOpen;
     const isMultiple = () => props.selectionMode() === 'multiple';
     const triggerElement = () => partElement(ctx, 'trigger');
@@ -260,6 +264,10 @@ export const select = defineBehavior({
       isOpen.set(false, change);
     };
 
+    // Why the list was last asked to close: a scroll took the trigger out
+    // of view, and focusing it would scroll the page back (Popover spec,
+    // Resolved questions 10).
+    let closeReason: ChangeDetails['reason'] | null = null;
     // Before Popover's, so they run first in a flush: the list's tab stop is
     // set before Popover focuses the list on open, and focus is back on the
     // trigger before Popover hides the list on close.
@@ -276,7 +284,10 @@ export const select = defineBehavior({
         const trigger = triggerElement();
         const active = popup?.ownerDocument.activeElement;
         if (popup && trigger && active && popup.contains(active)) {
-          restoreFocus(trigger);
+          restoreFocus(
+            trigger,
+            closeReason === 'scroll' ? { preventScroll: true } : undefined,
+          );
         }
       },
     );
@@ -285,8 +296,10 @@ export const select = defineBehavior({
       popover,
       () => ({
         isOpen: isOpen.get(),
-        onOpenChange: (next: boolean, details: ChangeDetails) =>
-          isOpen.set(next, details),
+        onOpenChange: (next: boolean, details: ChangeDetails) => {
+          closeReason = next ? null : details.reason;
+          return isOpen.set(next, details);
+        },
         get isDisabled() {
           return isDisabled();
         },
@@ -308,7 +321,7 @@ export const select = defineBehavior({
     // rendered; it is optional.
     const focusWithin = createFocusWithin(ctx, {
       part: ['root', 'trigger', 'popover'],
-      isDisabled: props.isDisabled,
+      isDisabled,
     });
     ctx.watch(focusWithin.isFocusWithin, (isFocusWithin) => {
       ctx.emit('focusChange', isFocusWithin);
@@ -523,14 +536,26 @@ export const select = defineBehavior({
       if (!element || !popup || !isOpen.get()) return;
       keyEvent.preventDefault();
       close(changeOf('blur', keyEvent));
-      const walker = focusableWalker(element.ownerDocument.body, {
+      // Inside an open dialog or a modal popover, Tab wraps within it, as
+      // it would from the closed trigger.
+      const container = containingScopeOf(element);
+      const options = {
         isTabbable: true,
-        accept: (candidate) => !popup.contains(candidate),
-      });
+        accept: (candidate: Element) => !popup.contains(candidate),
+      };
+      const walker = focusableWalker(
+        container ?? element.ownerDocument.body,
+        options,
+      );
       walker.currentNode = element;
-      const next = (
+      let next = (
         keyEvent.shiftKey ? walker.previousNode() : walker.nextNode()
       ) as HTMLElement | null;
+      if (!next && container) {
+        next = keyEvent.shiftKey
+          ? lastFocusable(container, options)
+          : firstFocusable(container, options);
+      }
       (next ?? element).focus();
     };
 
@@ -816,7 +841,7 @@ export const select = defineBehavior({
   expose({ props, api }) {
     const list = api.list.state();
     return {
-      value: props.value.get(),
+      value: keysOf(props.value.get()),
       valueText: api.valueText(),
       isPlaceholder: api.isPlaceholder(),
       selectionMode: props.selectionMode(),

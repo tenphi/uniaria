@@ -2587,13 +2587,13 @@
               "kind": "field",
               "name": "value",
               "type": { "text": "readonly string[]" },
-              "description": "The selected keys, in the order they were selected; at most one in single mode. Changes are reported by `valuechange`. Reads the current value; setting it controls the value, and `undefined` lets it go."
+              "description": "The selected keys, in the order they were selected; at most one in single mode. Changes are reported by `valuechange`. `null` selects nothing. Reads the current value; setting it controls the value, and `undefined` lets it go."
             },
             {
               "kind": "field",
               "name": "defaultValue",
               "type": { "text": "readonly string[]" },
-              "description": "The selected keys, in the order they were selected; at most one in single mode. Changes are reported by `valuechange`.",
+              "description": "The selected keys, in the order they were selected; at most one in single mode. Changes are reported by `valuechange`. `null` selects nothing.",
               "default": "[]"
             },
             {
@@ -2994,13 +2994,13 @@
               "kind": "field",
               "name": "value",
               "type": { "text": "readonly string[]" },
-              "description": "The selected keys; at most one in single mode. Keys with no item stay in it and show nothing. Reads the current value; setting it controls the value, and `undefined` lets it go."
+              "description": "The selected keys; at most one in single mode. Keys with no item stay in it and show nothing. `null` selects nothing. Reads the current value; setting it controls the value, and `undefined` lets it go."
             },
             {
               "kind": "field",
               "name": "defaultValue",
               "type": { "text": "readonly string[]" },
-              "description": "The selected keys; at most one in single mode. Keys with no item stay in it and show nothing.",
+              "description": "The selected keys; at most one in single mode. Keys with no item stay in it and show nothing. `null` selects nothing.",
               "default": "[]"
             },
             {
@@ -4001,13 +4001,13 @@
               "kind": "field",
               "name": "value",
               "type": { "text": "readonly string[]" },
-              "description": "The selected key, or the custom text: at most one. Changes only when the text settles, never per keystroke. Reads the current value; setting it controls the value, and `undefined` lets it go."
+              "description": "The selected key, or the custom text: at most one. Changes only when the text settles, never per keystroke. `null` selects nothing. Reads the current value; setting it controls the value, and `undefined` lets it go."
             },
             {
               "kind": "field",
               "name": "defaultValue",
               "type": { "text": "readonly string[]" },
-              "description": "The selected key, or the custom text: at most one. Changes only when the text settles, never per keystroke.",
+              "description": "The selected key, or the custom text: at most one. Changes only when the text settles, never per keystroke. `null` selects nothing.",
               "default": "[]"
             },
             {

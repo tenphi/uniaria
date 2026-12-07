@@ -18,11 +18,12 @@
  * stack per window, stored under `Symbol.for` so copies of UniAria share it:
  *
  * - Escape, with focus inside, not repeated, not composing, no modifiers,
- *   closes the top layer only. Holding Escape closes one layer. The layer
- *   prevents the default, and a layer below skips an Escape whose default
- *   was prevented, which is how nesting works without `stopPropagation` (a
- *   widget inside that handles Escape itself, such as a combobox closing its
- *   list, prevents it too).
+ *   closes the top layer only. Holding Escape closes one layer. It is read
+ *   on the window, after every listener on the event's path: a widget inside
+ *   that handles Escape itself (a combobox closing its list or putting its
+ *   text back) prevents it first, also when its listener is delegated from
+ *   a React root or the document, and an Escape whose default was prevented
+ *   closes nothing. That is how nesting works without `stopPropagation`.
  * - A press outside closes every layer it is outside of, from the top down,
  *   stopping at a layer that holds it (Popover spec, Resolved questions 9).
  *   A modal layer (a modal dialog) closes only when it is on top and shields
@@ -92,6 +93,8 @@ interface Stack {
   /** The layers the press in progress will close, top down. */
   pressed: Entry[] | null;
   stopListening: (() => void) | null;
+  /** Escape key events already handled (`settleEscape()`). */
+  escapes?: WeakSet<Event>;
 }
 
 const KEY = Symbol.for('@uniaria/layers/v1');
@@ -116,6 +119,29 @@ function isEscape(event: KeyboardEvent): boolean {
     !event.altKey &&
     !event.metaKey
   );
+}
+
+/** Closes the top layer for an Escape inside it, once per event. */
+function onEscape(stack: Stack, event: KeyboardEvent): void {
+  const escapes = (stack.escapes ??= new WeakSet());
+  if (escapes.has(event)) return;
+  escapes.add(event);
+  if (!isEscape(event) || event.defaultPrevented) return;
+  const top = stack.entries[stack.entries.length - 1];
+  if (!top || !event.composedPath().includes(top.element)) return;
+  if (top.options.isKeyboardDismissDisabled?.()) return;
+  event.preventDefault();
+  top.dismiss('escape');
+}
+
+/**
+ * Lets the layers handle an Escape now, if they haven't yet, so a listener
+ * that then prevents it (a modal dialog keeping the browser from closing
+ * it) doesn't hide it from them, whichever runs first.
+ */
+export function settleEscape(event: KeyboardEvent): void {
+  const view = (event.target as Node | null)?.ownerDocument?.defaultView;
+  if (view) onEscape(stackFor(view), event);
 }
 
 /** Whether a press outside on `target` may close the layer. */
@@ -182,14 +208,19 @@ function listen(view: Window, stack: Stack): () => void {
     }
   };
 
+  // Bubbling to the window comes after every other listener on the path.
+  const onKeyDown = (event: KeyboardEvent) => onEscape(stack, event);
+
   document.addEventListener('pointerdown', onPointerDown, true);
   document.addEventListener('pointerup', onPointerUp, true);
   document.addEventListener('click', onClick, true);
+  view.addEventListener('keydown', onKeyDown);
   return () => {
     view.clearTimeout(timeout);
     document.removeEventListener('pointerdown', onPointerDown, true);
     document.removeEventListener('pointerup', onPointerUp, true);
     document.removeEventListener('click', onClick, true);
+    view.removeEventListener('keydown', onKeyDown);
   };
 }
 
@@ -219,14 +250,6 @@ export function createLayer(
     stack.entries.push(entry);
     stack.stopListening ??= listen(view, stack);
     current = { stack, entry };
-    const isTop = () => stack.entries[stack.entries.length - 1] === entry;
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!isEscape(event) || event.defaultPrevented || !isTop()) return;
-      if (options.isKeyboardDismissDisabled?.()) return;
-      event.preventDefault();
-      entry.dismiss('escape');
-    };
 
     const onFocusOut = (event: FocusEvent) => {
       const next = event.relatedTarget as Element | null;
@@ -237,10 +260,8 @@ export function createLayer(
       entry.dismiss('blur');
     };
 
-    element.addEventListener('keydown', onKeyDown);
     element.addEventListener('focusout', onFocusOut);
     return () => {
-      element.removeEventListener('keydown', onKeyDown);
       element.removeEventListener('focusout', onFocusOut);
       current = null;
       const index = stack.entries.indexOf(entry);

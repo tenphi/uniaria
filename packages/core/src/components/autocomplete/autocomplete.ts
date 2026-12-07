@@ -45,6 +45,7 @@ import {
   labellingProps,
   validityProps,
 } from '../field/labelling';
+import { keyList, keysOf } from '../listbox/keys';
 import { listbox, optionTooltipSource } from '../listbox/listbox';
 import { renderedKeysChange, virtualProps } from '../listbox/virtual-list';
 import { textInput } from '../text-input/text-input';
@@ -251,7 +252,7 @@ export const autocomplete = defineBehavior({
   },
   setup(ctx) {
     const { props } = ctx;
-    const value = props.value;
+    const value = keyList(props.value);
     const inputValue = props.inputValue;
     const isPopup = () => props.hasPopup();
     /** The list shows: always inline, while open in popup mode. */
@@ -1078,7 +1079,7 @@ export const autocomplete = defineBehavior({
     const list = api.list.state();
     const isShown = api.isShown();
     return {
-      value: props.value.get(),
+      value: keysOf(props.value.get()),
       inputValue: api.text(),
       isOpen: isShown,
       focusedKey: isShown ? list.focusedKey : null,

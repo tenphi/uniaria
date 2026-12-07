@@ -27,6 +27,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomPartProps, PressEvent } from '../../dom';
+import { settleEscape } from '../../dom/layers';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { NO_ITEM_PARTS, TRIGGER_PARTS, button } from '../button/button';
@@ -325,10 +326,15 @@ export const dialog = defineBehavior({
         const release = hostAnnouncer(element);
 
         // UniAria prevents every Escape that reaches the dialog, so the browser
-        // never closes it on its own (probed). The layer, registered first,
-        // has already handled it.
+        // never closes it on its own (probed): on the window, after a widget
+        // inside that handles Escape (a combobox's, delegated from a React
+        // root or the document), and after the layers have seen it.
+        const view = document.defaultView;
         const onKeyDown = (keyEvent: KeyboardEvent) => {
-          if (keyEvent.key === 'Escape') keyEvent.preventDefault();
+          if (keyEvent.key !== 'Escape') return;
+          if (!keyEvent.composedPath().includes(element)) return;
+          settleEscape(keyEvent);
+          keyEvent.preventDefault();
         };
         // A close request without a keydown here: Android's back gesture, a
         // `requestClose()`. Chromium makes it uncancelable without a recent
@@ -360,7 +366,7 @@ export const dialog = defineBehavior({
           submitEvent.preventDefault();
           requestClose('submit', submitter?.value ?? '', submitEvent);
         };
-        element.addEventListener('keydown', onKeyDown);
+        view?.addEventListener('keydown', onKeyDown);
         // Before the press or key that may ask to close again.
         element.addEventListener('pointerdown', forget, true);
         element.addEventListener('keydown', forget, true);
@@ -370,7 +376,7 @@ export const dialog = defineBehavior({
 
         return () => {
           clearTimeout(nameCheck);
-          element.removeEventListener('keydown', onKeyDown);
+          view?.removeEventListener('keydown', onKeyDown);
           element.removeEventListener('pointerdown', forget, true);
           element.removeEventListener('keydown', forget, true);
           element.removeEventListener('cancel', onCancel);
