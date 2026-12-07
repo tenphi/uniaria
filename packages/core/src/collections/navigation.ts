@@ -73,7 +73,9 @@ export interface NavigationIntentOptions {
  * - Left alone: Alt off Apple devices, where Alt with Left and Right goes
  *   back and forward; Meta with an arrow or a Page key, which goes back or
  *   scrolls on a Mac and is the Windows key elsewhere; Ctrl with an arrow on
- *   a Mac, which switches desktops.
+ *   a Mac, which switches desktops; Ctrl with a Page key everywhere, which
+ *   switches browser tabs (and moves them with Shift) off Apple devices,
+ *   where React Aria takes it to move focus alone.
  *
  * DOM-free: the caller says whether the device is Apple's (`isApple()` in
  * `dom/`).
@@ -85,6 +87,8 @@ export function navigationIntent(
   const isApple = options.isApple ?? false;
   if (input.altKey && !isApple) return undefined;
   const isEnd = input.key === 'Home' || input.key === 'End';
+  const isPage = input.key === 'PageUp' || input.key === 'PageDown';
+  if (isPage && input.ctrlKey) return undefined;
   if (!isEnd && (input.metaKey || (isApple && input.ctrlKey))) {
     return undefined;
   }

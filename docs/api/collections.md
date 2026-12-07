@@ -329,8 +329,9 @@ Aria's collections read them:
 
 It returns `undefined` for the combinations the page keeps: Alt off Apple
 devices (Alt with Left and Right is Back and Forward), Meta with an arrow or
-a Page key (Back or scrolling on a Mac, the Windows key elsewhere), and Ctrl
-with an arrow on a Mac (switching desktops). `gridMove`, `treeKeyAction`,
+a Page key (Back or scrolling on a Mac, the Windows key elsewhere), Ctrl
+with an arrow on a Mac (switching desktops), and Ctrl with a Page key
+(switching browser tabs, or moving them with Shift). `gridMove`, `treeKeyAction`,
 roving focus and `spatialMove` take the keys it accepts and leave the rest
 alone. In the DOM, [`navigationIntentOf(event)`](./dom.md#createrovingfocus)
 reads `isApple` from the event's window.
@@ -645,7 +646,9 @@ matchSegments(text, query, collator, options?): readonly MatchSegment[]
   query, as React Aria does, so letters that expand don't match: `ß` and
   `ss`, `æ` and `ae`.
 - **`startsWith()` and `endsWith()`** compare only the slice at the start
-  or the end, by the same rules (React Aria's `useFilter`).
+  or the end, by the same rules. A query longer than the text never
+  matches, so `'Straße'` doesn't start with `'strasse'` either, and
+  `matchRanges()` highlights every text they keep.
 - **`matchRanges()`** returns where the query matches: `{ start, end }`
   pairs, `end` excluded, in order and never overlapping. The query is
   trimmed first, as Autocomplete filters with it, so the match of `'red '`
