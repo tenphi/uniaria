@@ -19,9 +19,9 @@
  *   and one flat `value` holds the checked keys of every group.
  * - A link is an `<a href role="menuitem">`, never checkable (Links).
  *   Enter stays native, and the click it causes runs the item; a press
- *   clicks it natively and runs it as any press does. Space opens it
- *   through its own click with the modifiers held (`openLink`), then runs
- *   it.
+ *   clicks it natively and runs it as any press does. Space, and Menu's
+ *   press, drag and release, open it through its own click with the
+ *   modifiers held (`openLink`), then run it.
  * - A shortcut shows in `itemShortcut`, hidden from screen readers: the
  *   item takes `aria-keyshortcuts` and the spoken label in a shared hidden
  *   description (Resolved questions 11). MenuList never runs one.
@@ -648,8 +648,20 @@ export const menuList = defineBehavior({
         element.click();
         return true;
       },
-      /** Runs an item as a press does (Menu's press, drag and release). */
-      run: (key: string, runEvent?: unknown) => run(key, 'press', runEvent),
+      /**
+       * Runs an item as a press does (Menu's press, drag and release). The
+       * release's click goes to what holds both the trigger and the item,
+       * never to a link, so a link opens here through its own click, with
+       * the release's modifiers held (Links).
+       */
+      run(key: string, runEvent?: PointerEvent): boolean {
+        if (!isEnabled(key)) return false;
+        const element = itemElement(key);
+        if (kindOf(key) === 'link' && element && isAnchorLink(element)) {
+          openLink(element, runEvent);
+        }
+        return run(key, 'press', runEvent);
+      },
     };
   },
   expose({ props, api }) {
