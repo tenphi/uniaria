@@ -229,7 +229,9 @@ Aria's menu links do (Resolved questions 15):
   prevent it.
 - **A press** opens it through the anchor's native click, so the browser
   handles it as any link click, modifiers included. Press, drag, release
-  from the trigger clicks it the same way.
+  from the trigger opens it as Space does, with the release's modifiers
+  held, since the browser's own click goes to what holds both the trigger
+  and the item (#321).
 - **Space** opens it too, since menu items take Space: UniAria dispatches a
   click on the anchor with the modifiers held (React Aria's `openLink`).
   Browsers don't follow a link on Space by themselves.
