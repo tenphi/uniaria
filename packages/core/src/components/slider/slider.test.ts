@@ -119,6 +119,14 @@ describe('the keys', () => {
     expect(commits).toEqual([[20, 30]]);
   });
 
+  it('step by a step written with an exponent', () => {
+    const { fire, changes } = start({ maxValue: 0.000001, step: 1e-7 });
+    fire('input', 'keydown', key('ArrowUp'));
+    fire('input', 'keydown', key('ArrowUp'));
+    fire('input', 'keydown', key('PageUp'));
+    expect(changes.map(({ value }) => value)).toEqual([1e-7, 2e-7, 3e-7]);
+  });
+
   it('read-only: are prevented, and move nothing', () => {
     const { fire, changes, commits } = start({
       defaultValue: 50,

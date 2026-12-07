@@ -14,8 +14,9 @@
 
 /**
  * How many decimals a step has, exponent form included, so a value on it
- * rounds away float error without losing the step: `createArea`'s steps and
- * Slider's value text read it. Here rather than in a component, since
+ * rounds away float error without losing the step: `createArea`'s steps,
+ * Slider's value text and `addDecimal` (Slider's keys, NumberField's
+ * steppers) read it. Here rather than in a component, since
  * `dom/` can't import components.
  */
 
