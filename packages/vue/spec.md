@@ -173,18 +173,21 @@ Vue's `v-bind` takes DOM names, so the conversion is smaller than React's:
 | An attribute that is `undefined`                                          | Left out                                                                                                                          |
 | Events: `click`, `keydown`, `focusin`, `pointerdown`, `dblclick`, …       | `on` and the name capitalized: `onClick`, `onKeydown`, `onFocusin`, `onPointerdown`. Vue listens to the same lowercase DOM event. |
 | `style`                                                                   | The object as it is: custom properties and kebab-case names                                                                       |
-| `properties.value`, `properties.checked`                                  | `^value`, `^checked` (Vue's attribute-only binding), from the first render only                                                   |
+| `properties.value`, `properties.checked`                                  | `.defaultValue` (`value` on the server), `^checked` (Vue's attribute-only binding), from the first render only                    |
 | (none)                                                                    | `ref`: a stable function that hands the element to UniAria                                                                        |
 
 - **Handlers** are stable wrappers that call the handler from the latest
   `connect()` with the native event Vue passes.
 - **Your own handlers** (`@keydown` next to `v-bind`) run as well as
   UniAria's: Vue merges listeners where React replaces them.
-- **Live values.** `^value` and `^checked` set the attribute (the default
-  value) and never the property, so Vue never controls an input: the server
-  HTML shows the starting value, a re-render leaves what the user typed, and
+- **Live values.** `.defaultValue` and `^checked` set the default and
+  never the live property, so Vue never controls an input: the server HTML
+  shows the starting value, a re-render leaves what the user typed, and
   form reset goes back to it. The binder sets the property after mount, as
-  in React.
+  in React. The server renders `value` instead, since its renderer skips
+  DOM properties: an `<input>`'s attribute, a `<textarea>`'s content
+  (`^value` would set an attribute a textarea ignores). The adapter knows
+  it renders on the server from the SSR context Vue's renderer provides.
 - **A component as a part.** A part may be a component that renders the
   element as its root, like a router link:
   `<RouterLink v-bind="docs.parts.root" to="/docs">`. Vue passes the part
@@ -287,7 +290,9 @@ const group = useBehavior(checkboxGroup, () => ({ defaultValue: ['email'] }));
 `Option` calls `useBehavior(checkbox, …)` and injects the group.
 
 The adapter also answers DOM requests for its owner parts, so a custom
-element inside a Vue group's root finds that group, as with React.
+element inside a Vue group's root finds that group, as with React. It
+answers on whichever element each part has after every patch, so a root
+rendered after mount, or moved to another element, answers too.
 
 **Links** pass the instance in the prop named after the link:
 `useBehavior(button, () => ({ tooltip: hint.instance }))`.
@@ -323,7 +328,7 @@ uses, so an overlay open from the start is `data-entering` as it shows.
 `onMounted` or a watcher, so no listener, focus change or measurement
 happens on the server. The HTML has ids from `useId()`, ARIA and state
 attributes, the part markers, starting values of inputs and checkboxes
-(`^value` and `^checked` render as `value` and `checked`), injected owners'
+(a `<textarea>`'s as its content), injected owners'
 state, and state read with `useBehaviorState`. Hydration calls the refs
 with the server's elements and starts the instance in `onMounted`, without a
 second render. Nuxt is Vue's server renderer with `useId()`, so it needs
@@ -338,7 +343,9 @@ design above rests on:
 - `^value` and `^checked` set only the attribute on the client, render as
   `value` and `checked` on the server, and hydrate without a mismatch
   warning. After the user typed or unchecked, a re-render left the live
-  value alone.
+  value alone. A `<textarea>` ignores the `value` attribute, so the adapter
+  renders `.defaultValue` on the client and `value`, which Vue's server
+  renderer writes as a textarea's content, on the server.
 - An attribute the binder wrote (`aria-pressed`) survived a re-render whose
   part props hadn't changed: Vue patches from the previous vnode, not from
   the element.

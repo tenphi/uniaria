@@ -400,8 +400,9 @@ framework render happens. This is the reason UniAria exists.
    `defaultValue` and `defaultChecked`. React never controls the element, and
    the server HTML shows the starting value.
 4. In a layout effect, starts the instance and the binder, and answers owner
-   requests when its definition can be an owner. Another layout effect after
-   every commit calls `sync()`.
+   requests when its definition can be an owner, on whichever element each
+   part has after every commit. Another layout effect after every commit
+   calls `sync()`.
 5. Gives item parts their props through `getItemProps(part, key)`. Each row's
    `ref` reaches the binder in one batch per commit.
 
@@ -446,8 +447,9 @@ called in `setup()`:
    read subscribes the render to nothing. Attribute names stay DOM names,
    events become `on` + the capitalized DOM name (`onKeydown`, `onFocusin`),
    and handlers are stable.
-3. Renders `value` and `checked` once, from the first render, as `^value`
-   and `^checked`: attributes only, so Vue never controls the element.
+3. Renders `value` and `checked` once, from the first render, as
+   `.defaultValue` (`value` on the server) and `^checked`: defaults only, so
+   Vue never controls the element.
 4. Vue calls a function ref during the patch, and on first mount before the
    element is in the document. Refs only record elements, which reach the
    binder after the patch, in one batch: in `onMounted` before the instance
