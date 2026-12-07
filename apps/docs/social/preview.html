@@ -2,7 +2,8 @@
 <!--
   The site's social preview: the home page's hero as a 1200×630 card.
   `pnpm -C apps/docs social` renders it into `public/social.jpg` with the
-  site's fonts. Change it with the hero, and render it again.
+  site's font, and the hero's blueprint as its picture. Render it again after
+  a change to the card or the hero.
 -->
 <html lang="en">
   <head>
@@ -15,14 +16,8 @@
         --heading: oklch(0.248 0 0);
         --text: oklch(0.201 0 0);
         --text-soft: oklch(0.5167 0.0218 265.84);
-        --border: oklch(0.9079 0.0067 200);
         --accent-text: oklch(0.4578 0.0674 200);
         --accent-surface: oklch(0.5252 0.0772 200);
-        --green-surface: oklch(0.9689 0.0078 150.85);
-        --green-text: oklch(0.4695 0.1265 149.21);
-        --syntax-keyword: oklch(0.5567 0.092 210);
-        --syntax-property: oklch(0.552 0.1188 155);
-        --syntax-string: oklch(0.5833 0.1673 40);
       }
       * {
         box-sizing: border-box;
@@ -98,62 +93,15 @@
         font-weight: 400;
         letter-spacing: 0;
       }
-      figure {
-        margin: 0;
-        overflow: hidden;
-        border: 1px solid var(--border);
-        border-radius: 20px;
-        background: var(--surface);
-        box-shadow: 0 24px 48px -24px
-          color-mix(in oklch, var(--accent-text) 35%, transparent);
-      }
-      .bar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 14px 22px;
-        border-bottom: 1px solid var(--border);
-        color: var(--text-soft);
-        font-size: 19px;
-      }
-      .badge {
-        padding: 2px 12px;
-        border-radius: 999px;
-        background: var(--accent-surface);
-        color: var(--surface);
-        font-weight: 650;
-      }
-      /* A grid of lines: the line breaks between them aren't rendered. */
-      pre {
-        display: grid;
-        margin: 0;
-        padding: 16px 0;
-        font-family: 'JetBrains Mono', monospace;
-        font-size: 19px;
-        line-height: 1.65;
-      }
-      pre > span {
-        padding: 0 22px;
-        white-space: pre;
-      }
-      .add {
-        background: var(--green-surface);
-        color: var(--green-text);
-      }
-      .tag {
-        color: var(--syntax-keyword);
-      }
-      .attr {
-        color: var(--syntax-property);
-      }
-      .value {
-        color: var(--syntax-string);
-      }
-      figcaption {
-        padding: 12px 22px;
-        border-top: 1px solid var(--border);
-        color: var(--text-soft);
-        font-size: 18px;
+      /* The hero's blueprint, screenshot by the script: its corners are
+         transparent, so the shadow follows them. */
+      .blueprint {
+        display: block;
+        width: 100%;
+        height: auto;
+        filter: drop-shadow(
+          0 24px 24px color-mix(in oklch, var(--accent-text) 18%, transparent)
+        );
       }
     </style>
   </head>
@@ -166,27 +114,12 @@
             Accessible UI.<br />Written once.<br /><span>Zero re-renders.</span>
           </h1>
           <p class="tagline">
-            Headless components for React, Vue and plain HTML, ready for AI
+            Headless behaviors for React, Vue and plain HTML, ready for AI
             agents.
           </p>
         </div>
       </div>
-      <figure>
-        <div class="bar">
-          <span>A select, open</span><span class="badge">0 re-renders</span>
-        </div>
-        <pre><span>  &lt;<span class="tag">button</span> <span class="attr">data-element</span>=<span class="value">"Trigger"</span></span>
-<span class="add">+   role="combobox"</span>
-<span class="add">+   aria-haspopup="listbox"</span>
-<span class="add">+   aria-expanded="true"</span>
-<span class="add">+   aria-controls="region-list"</span>
-<span class="add">+   data-open</span>
-<span class="add">+   data-focus-visible</span>
-<span>  &gt;</span>
-<span>    Tokyo</span>
-<span>  &lt;/<span class="tag">button</span>&gt;</span></pre>
-        <figcaption>UniAria writes the + lines.</figcaption>
-      </figure>
+      <img class="blueprint" data-blueprint alt="" />
     </main>
   </body>
 </html>
