@@ -23,11 +23,45 @@
  * Spread `itemProps(key)` into each item's part props: its `focusin` and
  * `focusout` handlers note the item that holds focus, and keep it while its
  * element leaves the page, which some browsers report as a `focusout` too.
+ * Its `focusin` also marks the item's element (`markRecoverable()`), so
+ * focus within doesn't end for the moment focus spends on the page.
  */
 
 import type { ListCollection } from '../collections';
 import { focusedElementIn } from './focusable';
 import type { DomPartProps, InteractionContext } from './types';
+
+const RECOVERABLE = Symbol.for('@uniaria/recoverable-focus/v1');
+
+type RecoverableWindow = Window & { [RECOVERABLE]?: WeakSet<Element> };
+
+/** The marked elements of a window, shared by copies of UniAria. */
+function recoverableIn(view: Window): WeakSet<Element> {
+  return ((view as RecoverableWindow)[RECOVERABLE] ??= new WeakSet());
+}
+
+/**
+ * Marks an item element whose list moves focus back inside when the
+ * element leaves the page while focused: `createFocusRecovery()`'s items,
+ * Listbox's options and Tabs' tabs. Chromium reports that removal as focus
+ * leaving for nowhere while the element is still in the page, so focus
+ * within (`createFocusWithin`) waits for focus to come back before it ends.
+ */
+export function markRecoverable(element: Element): void {
+  const view = element.ownerDocument.defaultView;
+  if (view) recoverableIn(view).add(element);
+}
+
+/** Whether `node` is inside an element `markRecoverable()` marked. */
+export function isRecoverable(node: Node | null): boolean {
+  const view = node?.ownerDocument?.defaultView;
+  if (!view) return false;
+  const marked = recoverableIn(view);
+  for (let current: Node | null = node; current; current = current.parentNode) {
+    if (marked.has(current as Element)) return true;
+  }
+  return false;
+}
 
 /** An item that held focus when it left or stopped taking focus. */
 export interface LostFocus {
@@ -130,6 +164,7 @@ export function createFocusRecovery(
           held = key;
           heldElement =
             options.element(key) ?? (event.target as HTMLElement | null);
+          if (heldElement) markRecoverable(heldElement);
         },
         focusout: () => {
           if (held !== key) return;

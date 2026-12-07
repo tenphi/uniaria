@@ -21,14 +21,21 @@
  *
  * It listens on the part elements themselves rather than through part
  * handlers, so it sees focus on descendants that are parts of their own in
- * both adapters. Browsers fire no `focusout` when the focused element is
- * removed, so while focused within, a document `focusin` outside the parts
- * ends it too. Focus within is visible, as `createFocus`'s is, when the
- * last focus inside came by keyboard or assistive technology. Inside a
- * shadow root, focus is read as the part's own tree sees it: the
- * document's `activeElement` and its events give the host.
+ * both adapters. Firefox and WebKit fire no `focusout` when the focused
+ * element is removed, so while focused within, a document `focusin` outside
+ * the parts ends it too. Chromium fires one, for nowhere, while the element
+ * is still in the page: when that element is an item whose list moves focus
+ * back inside (`markRecoverable()`: a tag deleted, an option filtered out),
+ * focus within waits two tasks, since Tabs moves it a task after the
+ * removal, and ends then only if focus isn't back inside, so it doesn't
+ * end and start again in between. Focus within is visible, as
+ * `createFocus`'s is, when the last focus inside came by keyboard or
+ * assistive technology. Inside a shadow root, focus is read as the part's
+ * own tree sees it: the document's `activeElement` and its events give the
+ * host.
  */
 
+import { isRecoverable } from './focus-recovery';
 import { focusedElementIn } from './focusable';
 import { isFocusVisibleKey, modalityTrackerFor } from './modality';
 import type { InteractionContext } from './types';
@@ -65,6 +72,7 @@ export function createFocusWithin(
     );
 
   let stopListening: (() => void) | undefined;
+  let stopWaiting: (() => void) | undefined;
   const begin = (element: Element) => {
     const document = element.ownerDocument;
     const tracker = modalityTrackerFor(element);
@@ -89,10 +97,30 @@ export function createFocusWithin(
     };
   };
   const end = () => {
+    stopWaiting?.();
     stopListening?.();
     stopListening = undefined;
     isFocusWithin.set(false);
     isFocusVisible.set(false);
+  };
+
+  /**
+   * Focus left a recoverable item for nowhere, which may be the item leaving
+   * the page: ends two tasks later unless focus is back inside by then.
+   * Focus landing outside meanwhile ends it at once (`onDocumentFocusIn`).
+   */
+  const waitForRecovery = (view: Window) => {
+    if (stopWaiting) return;
+    let timer = view.setTimeout(() => {
+      timer = view.setTimeout(() => {
+        stopWaiting = undefined;
+        if (isFocusWithin.get() && !holdsFocus()) ctx.batch(end);
+      });
+    });
+    stopWaiting = () => {
+      view.clearTimeout(timer);
+      stopWaiting = undefined;
+    };
   };
 
   for (const part of parts) {
@@ -113,7 +141,19 @@ export function createFocusWithin(
       };
       const onFocusOut = (event: FocusEvent) => {
         if (!isFocusWithin.get()) return;
-        if (isInside(event.relatedTarget as Node | null)) return;
+        const related = event.relatedTarget as Node | null;
+        if (isInside(related)) return;
+        // A window losing focus keeps the focused element, and ends it now.
+        const view = element.ownerDocument.defaultView;
+        if (
+          related === null &&
+          view &&
+          isRecoverable(event.target as Node) &&
+          !holdsFocus()
+        ) {
+          waitForRecovery(view);
+          return;
+        }
         ctx.batch(end);
       };
       elements.add(element);

@@ -54,6 +54,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
+import { markRecoverable } from '../../dom/focus-recovery';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
 import { collectionItems, listValue, toKeys } from '../agent';
@@ -651,9 +652,12 @@ export const listbox = defineBehavior({
             }
           },
           focusin(focusEvent) {
-            if (focusEvent.target !== optionElement(key)) return;
+            const element = optionElement(key);
+            if (!element || focusEvent.target !== element) return;
             focusedKey.set(key);
             lastFocused.set(key);
+            // Recovery moves focus on from it once it leaves (below).
+            markRecoverable(element);
           },
           focusout(focusEvent) {
             const element = optionElement(key);

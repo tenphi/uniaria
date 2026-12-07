@@ -43,6 +43,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
+import { markRecoverable } from '../../dom/focus-recovery';
 import type { AgentItem, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, itemId, prop } from '../../runtime';
 
@@ -284,7 +285,11 @@ export const tabs = defineBehavior({
             if (!isEnabled(key)) mouseEvent.preventDefault();
           },
           focusin(focusEvent) {
-            if (focusEvent.target === tabElement(key)) focusedKey.set(key);
+            const element = tabElement(key);
+            if (!element || focusEvent.target !== element) return;
+            focusedKey.set(key);
+            // Focus moves to the tab now shown once it leaves (Focus).
+            markRecoverable(element);
           },
           focusout(focusEvent) {
             const element = tabElement(key);

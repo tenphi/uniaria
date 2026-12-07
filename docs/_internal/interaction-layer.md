@@ -938,6 +938,16 @@ These are decided; follow them rather than the catalogue.
 - **Focus-within listens on the part element**, not through part handlers,
   so a component has nothing to merge for it. Several parts can be watched
   as one (Select's trigger and popup), with no element around them.
+- **Focus-within waits out a removed item** (§4 edge cases). Chromium fires a
+  `focusout` for nowhere on a focused element as it is removed, while it
+  is still in the page, and the list then moves focus to another item, so
+  React Aria's `useFocusWithin` reports a blur and a focus. An item whose
+  list moves focus back (`markRecoverable()` in `dom/focus-recovery.ts`:
+  `createFocusRecovery`'s items, Listbox's options, Tabs' tabs) makes
+  focus within wait two tasks on such a `focusout` (Tabs moves focus a
+  task after the removal) and end then only if focus isn't back inside,
+  so it reports nothing when focus comes back. Focus landing outside
+  meanwhile ends it at once.
 - **The custom-element binder delivers a bubbling event to every part on
   its path**, innermost first, as React calls each ancestor part's handler
   (owner decision, 2026-10-14). An event that doesn't bubble reaches only
@@ -1544,7 +1554,7 @@ Disabled elements:
 
 - React does not fire onBlur for disabled elements (facebook/react#9142).
 - Per the code comment, Firefox does not fire focusout when the focused element becomes disabled, while other browsers do. `focusout` fires before the MutationObserver callback, so there is no double blur (`utils.ts:60-63`).
-- Browsers fire no blur when the focused element is removed (`useFocusWithin.ts:106-108`).
+- Browsers fire no blur when the focused element is removed (`useFocusWithin.ts:106-108`). `[Chrome]` Chromium now does: a `focusout` with no `relatedTarget` while the element is still in the page, so a list that moves focus to another item reports a blur and a focus in React Aria. UniAria waits for such an item's focus to come back (Where UniAria differs).
 
 ### Global singletons
 
