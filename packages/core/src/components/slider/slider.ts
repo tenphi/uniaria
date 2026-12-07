@@ -299,14 +299,19 @@ export const slider = defineBehavior({
 
     // Keys: each press moves a thumb, and commits once the key comes up or
     // focus leaves, so a held key commits once (UI SDK).
-    let keys: { start: readonly number[]; thumb: number } | null = null;
+    let keys: {
+      start: readonly number[];
+      thumb: number;
+      /** The last key, for a commit no key event ends. */
+      event: KeyboardEvent;
+    } | null = null;
     const endKeys = (event?: Event) => {
       const held = keys;
       if (!held) return;
       keys = null;
       isDragging.set(false);
       active.set(null);
-      commit(held.start, changeOf('step', event));
+      commit(held.start, changeOf('step', event ?? held.event));
     };
     const onKeyDown = (index: number) => (event: KeyboardEvent) => {
       if (event.defaultPrevented || isDisabled()) return;
@@ -338,10 +343,11 @@ export const slider = defineBehavior({
       if (isReadOnly() || gesture) return;
       if (!keys) {
         pending.clear();
-        keys = { start: current, thumb: index };
+        keys = { start: current, thumb: index, event };
         isDragging.set(true);
         active.set(index);
       }
+      keys.event = event;
       setValues(
         moveThumb(current, index, target, range()),
         changeOf('step', event),
@@ -431,6 +437,8 @@ export const slider = defineBehavior({
       if (isReadOnly()) return false;
       // A press that missed its release, which no drag ends, ends here.
       if (gesture) finish(gesture, false);
+      // A key still held commits what it moved: the pointer takes over.
+      endKeys();
       pending.clear();
       const pressed = valueAt(event.clientX, event.clientY);
       if (pressed === null) return false;
