@@ -404,7 +404,9 @@ rendered, and `valueChange` reports it. A controlled field reports
 `defaultValue`, or without one the value it started with. In a
 [Form](./form.mdx), the form holds the number under the field's `name`,
 checks `minValue`, `maxValue` and `step` when focus leaves the input, and
-writes the `name` on the hidden input. See [Forms](../guide/forms.md).
+writes the `name` on the hidden input. The markup's `value` is the form's
+default as a number, read for the field's locale, and digits typed before
+the page's script ran are the user's change. See [Forms](../guide/forms.md).
 
 ### Other languages
 

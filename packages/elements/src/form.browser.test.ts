@@ -6,6 +6,7 @@ import './checkbox-group';
 import './field';
 import type { UniFieldElement } from './field';
 import './form';
+import './number-field';
 import type { UniFormElement } from './form';
 import './radio';
 import './radio-group';
@@ -138,6 +139,45 @@ describe('a native control in a Field', () => {
     expect(stateOf(container).values).toEqual({ note: 'hello' });
     expect(stateOf(container).defaultValues).toEqual({ note: 'hello' });
     expect(inputNamed(container, 'note').value).toBe('hello');
+  });
+});
+
+const NUMBER = (value: string) => `
+  <uni-form><form data-uni="form" novalidate>
+    <uni-number-field>
+      <div data-uni="number-field">
+        <label data-element="Label">Quantity</label>
+        <div data-element="Wrapper"><input data-element="Input" value="${value}" /></div>
+        <input data-element="HiddenInput" type="hidden" name="quantity" />
+      </div>
+    </uni-number-field>
+  </form></uni-form>`;
+
+describe('a NumberField in a form', () => {
+  const visible = (container: Element) =>
+    container.querySelector<HTMLInputElement>('[data-element="Input"]')!;
+
+  it('gives the form its markup’s number as the default', async () => {
+    const container = parse(NUMBER('42'));
+    document.body.append(container);
+    await settle();
+    const state = stateOf(container);
+    expect(state.values).toEqual({ quantity: 42 });
+    expect(state.defaultValues).toEqual({ quantity: 42 });
+    expect(state.isDirty).toBe(false);
+    expect(visible(container).value).toBe('42');
+  });
+
+  it('takes digits typed before upgrade as the user’s change', async () => {
+    const container = parse(NUMBER(''));
+    visible(container).value = '7';
+    document.body.append(container);
+    await settle();
+    const state = stateOf(container);
+    expect(state.values).toEqual({ quantity: 7 });
+    expect(state.defaultValues).toEqual({ quantity: null });
+    expect(state.isDirty).toBe(true);
+    expect(visible(container).value).toBe('7');
   });
 });
 
