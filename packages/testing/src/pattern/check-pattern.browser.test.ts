@@ -665,6 +665,32 @@ describe('broken widgets fail with every problem in one error', () => {
     );
   });
 
+  it('a listbox whose tab stop is off its selected option', async () => {
+    const root = listbox(`
+      <div role="listbox" aria-label="Fruit">
+        <div role="option" aria-selected="false" tabindex="0">Apple</div>
+        <div role="option" aria-selected="true" tabindex="-1">Banana</div>
+        <div role="option" aria-selected="false" tabindex="-1">Cherry</div>
+      </div>`);
+    expect(await problemsOf(root, 'listbox')).toBe(
+      'checkPattern found 1 problem with the listbox pattern:\n' +
+        '- div[role=option] "Apple": takes focus when the listbox does, but the selected option, div[role=option] "Banana", should (APG listbox).',
+    );
+  });
+
+  it('a listbox with nothing selected whose tab stop is its last option', async () => {
+    const root = listbox(`
+      <div role="listbox" aria-label="Fruit">
+        <div role="option" aria-selected="false" tabindex="-1">Apple</div>
+        <div role="option" aria-selected="false" tabindex="-1">Banana</div>
+        <div role="option" aria-selected="false" tabindex="0">Cherry</div>
+      </div>`);
+    expect(await problemsOf(root, 'listbox')).toBe(
+      'checkPattern found 1 problem with the listbox pattern:\n' +
+        '- div[role=option] "Cherry": takes focus when the listbox does, but with no option selected, the first, div[role=option] "Apple", should (APG listbox).',
+    );
+  });
+
   it("a switch that can't take focus, after one that can", async () => {
     const root = render(`
       <div>

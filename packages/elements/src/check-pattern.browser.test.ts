@@ -71,6 +71,34 @@ describe('checkPattern on UniAria elements', () => {
     await checkPattern(root, 'listbox');
   });
 
+  it('listbox with selected options, where focus enters', async () => {
+    const selections = [
+      ['single', ['banana']],
+      // Focus enters on the first selected in the list, not in the value.
+      ['multiple', ['cherry', 'banana']],
+    ] as const;
+    for (const [mode, value] of selections) {
+      const root = render(`
+        <uni-listbox selection-mode="${mode}">
+          <div data-uni="listbox">
+            <span data-element="Label">Fruit</span>
+            <div data-element="List">
+              <div data-element="Option" data-key="apple">Apple</div>
+              <div data-element="Option" data-key="banana">Banana</div>
+              <div data-element="Option" data-key="cherry">Cherry</div>
+            </div>
+          </div>
+        </uni-listbox>`);
+      root.querySelector('uni-listbox')!.defaultValue = [...value];
+      await settle();
+      expect(root.querySelectorAll('[aria-selected=true]')).toHaveLength(
+        value.length,
+      );
+      await checkPattern(root, 'listbox');
+      root.remove();
+    }
+  });
+
   it('tabs, automatic and manual', async () => {
     for (const activation of ['automatic', 'manual']) {
       const root = render(`

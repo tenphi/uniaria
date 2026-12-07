@@ -80,8 +80,9 @@ const isEditable = (el: Element): boolean =>
 
 /**
  * Listbox: options with `aria-selected` or `aria-checked`, one tab stop,
- * arrows, Home and End, selection and typeahead. A combobox's popup is
- * checked by the combobox's keys instead.
+ * focus entering on the selected option, arrows, Home and End, selection
+ * and typeahead. A combobox's popup is checked by the combobox's keys
+ * instead.
  */
 export async function listbox(context: PatternContext): Promise<void> {
   const box = findWidget(context, ['listbox']);
@@ -134,7 +135,10 @@ export async function listbox(context: PatternContext): Promise<void> {
   if (owner && isPopup && !focusables(box).length) {
     await context.focus(owner);
   } else {
-    await enter(context, composite);
+    const landed = await enter(context, composite);
+    if (!isPopup && landed && tabStops(box).length === 1) {
+      checkFocusOnEntry(context, landed, options, selected, isMultiple);
+    }
   }
   // A combobox's popup takes the combobox's keys (APG combobox): Home and
   // End may move the caret, and past an end, focus may go back to the
@@ -158,6 +162,38 @@ export async function listbox(context: PatternContext): Promise<void> {
     await checkTypeahead(context, { ...composite, source: 'combobox' }, arrows);
   }
   await returnTo(context, composite, start, arrows);
+}
+
+/**
+ * The option that takes focus when a listbox does: the selected one, or in
+ * a multi-select listbox the first selected, else the first option (APG
+ * listbox). A disabled option may give it to the one after.
+ */
+function checkFocusOnEntry(
+  context: PatternContext,
+  landed: Element,
+  options: readonly Element[],
+  selected: readonly Element[],
+  isMultiple: boolean,
+): void {
+  const [first] = selected;
+  if (first) {
+    if (landed === first || isDisabledElement(first)) return;
+    context.problem(
+      landed,
+      `takes focus when the listbox does, but the ${isMultiple ? 'first selected' : 'selected'} option, ${describeElement(first)}, should (APG listbox).`,
+    );
+    return;
+  }
+  const allowed = options.slice(
+    0,
+    options.findIndex((option) => !isDisabledElement(option)) + 1,
+  );
+  if (!allowed.length || allowed.includes(landed)) return;
+  context.problem(
+    landed,
+    `takes focus when the listbox does, but with no option selected, the first, ${describeElement(allowed.at(-1))}, should (APG listbox).`,
+  );
 }
 
 /**
