@@ -77,6 +77,11 @@ const WIDGET_ROLES: ReadonlySet<string> = new Set([
   'treeitem',
 ]);
 
+export interface PressOptions {
+  /** Whether focus may leave the page, as Tab does past its last stop. */
+  readonly canLeavePage?: boolean;
+}
+
 /** What every pattern check receives. */
 export interface PatternContext {
   /** The element `checkPattern` was given. */
@@ -93,9 +98,10 @@ export interface PatternContext {
   active(): Element | null;
   /**
    * Presses a key on the focused element, then checks focus wasn't lost or
-   * hidden.
+   * hidden. With `canLeavePage`, focus may leave the page, as Tab past its
+   * last stop moves it to the browser.
    */
-  press(key: string): Promise<void>;
+  press(key: string, options?: PressOptions): Promise<void>;
   /**
    * Focuses an element, as Tab or a script would, and waits for what that
    * schedules. Stops the check when focus isn't on it or inside it then.
@@ -131,11 +137,16 @@ export function createContext(root: Element): PatternContext {
 
   const active = (): Element | null => activeElementOf(root);
 
-  async function press(key: string): Promise<void> {
+  async function press(
+    key: string,
+    { canLeavePage = false }: PressOptions = {},
+  ): Promise<void> {
     const before = active();
     await pressKey(key);
     const after = active();
     if (!after || after === doc.body || after === doc.documentElement) {
+      // Focus on the body of a page that has lost focus is in the browser.
+      if (canLeavePage && !doc.hasFocus()) return;
       problem(
         before,
         `after ${key}, focus fell to the body; a key never loses focus (APG: keyboard interface).`,

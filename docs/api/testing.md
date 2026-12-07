@@ -382,7 +382,9 @@ It checks, in order:
   typeahead; Escape; Enter and Space.
 - **Focus:** after every key, focus must not fall to `<body>` or land inside
   `inert` or `aria-hidden` content. A key that drops focus to the body stops
-  the check, since every later key would go there.
+  the check, since every later key would go there. Tab may move focus out
+  of a non-modal dialog and out of the page, as it does past the page's
+  last stop.
 
 | Pattern                 | Checks                                                                                                                                                                      |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

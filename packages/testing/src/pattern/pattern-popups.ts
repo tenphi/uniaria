@@ -340,8 +340,8 @@ async function modal(
     return;
   }
   // A modal dialog keeps Tab and Shift+Tab inside, past the last stop and
-  // the first; a non-modal one lets Tab move on, and focus comes back for
-  // Escape.
+  // the first; a non-modal one lets Tab move on, out of the page too when
+  // nothing follows it, and focus comes back for Escape.
   const first = context.active() as HTMLElement | null;
   const isNative = isNativeModal(popup);
   const isPageInert = isNative || isPageBehindInert(popup);
@@ -351,7 +351,7 @@ async function modal(
     const from = context.active();
     let hasMoved = false;
     for (let press = 0; press <= stops && isTrapped; press++) {
-      await context.press(key);
+      await context.press(key, { canLeavePage: true });
       if (!isInside()) isTrapped = false;
       if (context.active() !== from) hasMoved = true;
     }
@@ -364,9 +364,12 @@ async function modal(
   }
   const isModal = isPageInert || popup.getAttribute('aria-modal') === 'true';
   if (isModal && !isTrapped) {
+    const where = context.doc.hasFocus()
+      ? `to ${describeElement(context.active())}`
+      : 'out of the page';
     context.problem(
       popup,
-      `is modal, but Tab moved focus out of it, to ${describeElement(context.active())}; it wraps inside (APG ${source}).`,
+      `is modal, but Tab moved focus out of it, ${where}; it wraps inside (APG ${source}).`,
     );
   }
   if (isModal && popup.getAttribute('aria-modal') !== 'true' && !isNative) {

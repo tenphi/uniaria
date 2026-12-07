@@ -375,6 +375,31 @@ describe('widgets that follow their pattern pass', () => {
     expect(menu.hidden).toBe(true);
   });
 
+  it('a non-modal dialog last in the page, whose Tab leaves the page', async () => {
+    const root = render(`
+      <div>
+        <button type="button" aria-controls="share" aria-expanded="true">Share</button>
+        <div role="dialog" id="share" aria-label="Share">
+          <button type="button">Copy link</button>
+          <button type="button">Email</button>
+        </div>
+      </div>`);
+    const trigger = root.querySelector<HTMLElement>('button')!;
+    const popup = root.querySelector<HTMLElement>('[role=dialog]')!;
+    const setOpen = (isOpen: boolean) => {
+      popup.hidden = !isOpen;
+      trigger.setAttribute('aria-expanded', String(isOpen));
+      (isOpen ? popup.querySelector('button')! : trigger).focus();
+    };
+    trigger.addEventListener('click', () => setOpen(popup.hidden));
+    popup.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') setOpen(false);
+    });
+    setOpen(true);
+    await checkPattern(root, 'dialog');
+    expect(popup.hidden).toBe(false);
+  });
+
   it('a native checkbox and switch, which Space toggles', async () => {
     const root = render(`
       <div>
@@ -428,6 +453,24 @@ describe('broken widgets fail with every problem in one error', () => {
     expect(await problemsOf(root, 'switch')).toBe(
       'checkPattern found 1 problem with the switch pattern:\n' +
         '- div[role=switch] "Bluetooth": can\'t take focus.',
+    );
+  });
+
+  it('a modal dialog whose Tab leaves the page', async () => {
+    const root = render(`
+      <div>
+        <button type="button">Delete file…</button>
+        <dialog aria-label="Delete file">
+          <button type="button">Cancel</button>
+          <button type="button">Delete</button>
+        </dialog>
+      </div>`);
+    // Escape gives focus back to the element that had it.
+    root.querySelector('button')!.focus();
+    root.querySelector('dialog')!.showModal();
+    expect(await problemsOf(root, 'dialog')).toBe(
+      'checkPattern found 1 problem with the dialog pattern:\n' +
+        '- dialog: is modal, but Tab moved focus out of it, out of the page; it wraps inside (APG dialog (modal)).',
     );
   });
 
