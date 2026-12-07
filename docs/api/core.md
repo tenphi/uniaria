@@ -238,25 +238,25 @@ isn't public: consumers read the public state and change it through props
 and the few members the definition lists as [actions](#actions). Everything
 `setup()` needs from the outside comes through `ctx`:
 
-| Member                             | Description                                                                                                                                                     |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `props`                            | One reader per prop: a function for a `prop()`, a [`Bindable`](#bindables-in-setup) for a `bindable()`. Read props here every time; never copy them.            |
-| `ids`                              | Each part's id now: the id its element carries, else its `idOf` prop, else `<instance id>-<part>`. Read it where you use it.                                    |
-| `env`                              | Host objects from the adapter. `env.document` is the element's document in the custom-element adapter; React passes none.                                       |
-| `state(initial)`                   | A `Cell<T>` of internal state: `get()` and `set(value)`. Setting a different value (`Object.is`) notifies.                                                      |
-| `memo(deps, compute)`              | A getter that calls `compute(...deps())` again only when a dependency changes (`Object.is`).                                                                    |
-| `effect(fn)`                       | Runs `fn` when the instance starts, and the cleanup it returns when it stops. Never on the server.                                                              |
-| `watch(read, callback)`            | After each flush, calls `callback(value, previous)` when `read()` changed (`Object.is`). Only while started.                                                    |
-| `emit(name, detail, change?)`      | Reports one of the definition's events: React calls `on<Name>`, the element dispatches the DOM event. `change` makes the details of an event with `hasDetails`. |
-| `element(part)`                    | The element rendered for a part, or `null`. Typed `unknown`: read it with [`partElement`](./dom.md#parts-and-effects).                                          |
-| `itemElement(part, key)`           | The element rendered for an item part and key, or `null`.                                                                                                       |
-| `itemEffect(part, effect)`         | Runs `effect(key, element)` for each element of an item part as it attaches, while started; its cleanup runs when the element detaches or the instance stops.   |
-| `invalidateItems(keys?)`           | Marks the items whose `connectItem()` props changed for a reason other than props, so only they are written again. With no keys, every item.                    |
-| `batch(fn)`                        | Runs `fn` and flushes once at the end. Part handlers are batched already; batch listeners you add to the document yourself.                                     |
-| `afterFlush(fn)`                   | Runs `fn` once the flush under way has called every watcher and the adapter's binder, so the DOM shows the change; at once when nothing is flushing.            |
-| `use(definition, props, options?)` | Composes another definition into this instance. See [composition](#composition).                                                                                |
-| `owner(definition)`                | The owner instance, or `undefined`. See [owners and links](#owners-and-links).                                                                                  |
-| `link(key)`                        | The linked instance, or `undefined`.                                                                                                                            |
+| Member                             | Description                                                                                                                                                   |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `props`                            | One reader per prop: a function for a `prop()`, a [`Bindable`](#bindables-in-setup) for a `bindable()`. Read props here every time; never copy them.          |
+| `ids`                              | Each part's id now: the id its element carries, else its `idOf` prop, else `<instance id>-<part>`. Read it where you use it.                                  |
+| `env`                              | Host objects from the adapter. `env.document` is the element's document in the custom-element adapter; React passes none.                                     |
+| `state(initial)`                   | A `Cell<T>` of internal state: `get()` and `set(value)`. Setting a different value (`Object.is`) notifies.                                                    |
+| `memo(deps, compute)`              | A getter that calls `compute(...deps())` again only when a dependency changes (`Object.is`).                                                                  |
+| `effect(fn)`                       | Runs `fn` when the instance starts, and the cleanup it returns when it stops. Never on the server.                                                            |
+| `watch(read, callback)`            | After each flush, calls `callback(value, previous)` when `read()` changed (`Object.is`). Only while started.                                                  |
+| `emit(name, detail, change?)`      | Reports one of the definition's events: React calls `on<Name>`, the element dispatches the DOM event; `change` gives a `hasDetails` event its details.        |
+| `element(part)`                    | The element rendered for a part, or `null`. Typed `unknown`: read it with [`partElement`](./dom.md#parts-and-effects).                                        |
+| `itemElement(part, key)`           | The element rendered for an item part and key, or `null`.                                                                                                     |
+| `itemEffect(part, effect)`         | Runs `effect(key, element)` for each element of an item part as it attaches, while started; its cleanup runs when the element detaches or the instance stops. |
+| `invalidateItems(keys?)`           | Marks the items whose `connectItem()` props changed for a reason other than props, so only they are written again. With no keys, every item.                  |
+| `batch(fn)`                        | Runs `fn` and flushes once at the end. Part handlers are batched already; batch listeners you add to the document yourself.                                   |
+| `afterFlush(fn)`                   | Runs `fn` once the flush under way has called every watcher and the adapter's binder, so the DOM shows the change; at once when nothing is flushing.          |
+| `use(definition, props, options?)` | Composes another definition into this instance. See [composition](#composition).                                                                              |
+| `owner(definition)`                | The owner instance, or `undefined`. See [owners and links](#owners-and-links).                                                                                |
+| `link(key, select?)`               | The linked instance, or `undefined`. See [owners and links](#owners-and-links).                                                                               |
 
 ### Bindables in setup
 
@@ -760,5 +760,5 @@ The entry also exports what the two adapters are built from:
 `pressstart`), `kebabCase` and `capitalize`, `answers` and
 `isOwnerDefinition`, which tell whether an instance answers an owner or link
 lookup, and `linkTarget`, the instance a link prop holds (the instance, or
-the one a handle carries). See [the adapter pieces](./dom.md#for-adapter-authors) in the DOM
-layer.
+the one a handle carries). See
+[the adapter pieces](./dom.md#for-adapter-authors) in the DOM layer.
