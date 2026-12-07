@@ -60,6 +60,17 @@ export interface ItemsAdoption {
   readonly fields?: Readonly<Record<string, ItemField>>;
   /** `false` leaves out `textValue`, for items with no text (panels). */
   readonly hasText?: boolean;
+  /**
+   * The item part whose text is the item's while it is rendered, such as a
+   * tag's label (TagGroup spec, Adapter surface). `data-text-value` still
+   * comes first.
+   */
+  readonly textPart?: string;
+  /**
+   * Item parts whose text the item's own leaves out, such as a tag's remove
+   * button.
+   */
+  readonly textExcludes?: readonly string[];
 }
 
 /** One field an item reads from an attribute (`ItemsAdoption.fields`). */

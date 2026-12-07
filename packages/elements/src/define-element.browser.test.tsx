@@ -832,6 +832,31 @@ type Rows = UniElement<typeof rows>;
 
 defineElement(rows);
 
+/** Chips whose text is their label's, else theirs without the remove button. */
+const chips = defineBehavior({
+  name: 'test-chips',
+  parts: ['list'],
+  itemParts: ['chip', 'chipLabel', 'chipRemove'],
+  props: {
+    items: prop<readonly unknown[]>([], {
+      attribute: false,
+      adopt: {
+        items: {
+          item: 'chip',
+          textPart: 'chipLabel',
+          textExcludes: ['chipRemove'],
+        },
+      },
+    }),
+  },
+  setup: () => ({}),
+  expose: ({ props }) => ({ items: props.items() }),
+  connect: () => ({ list: { attrs: {} } }),
+  connectItem: () => ({ attrs: {} }),
+});
+
+defineElement(chips);
+
 describe('item parts', () => {
   const ROWS = `
     <uni-test-rows>
@@ -902,6 +927,32 @@ describe('item parts', () => {
     expect(host.instance.itemElement('row', 'pear')).toBe(row('pear'));
     fig.click();
     expect(host.instance.getState().active).toBe('fig');
+  });
+
+  it('reads an item’s text from its text part, else without the parts it excludes', () => {
+    const container = mount(`
+      <uni-test-chips>
+        <div data-element="List">
+          <div data-element="Chip" data-key="apple">
+            <span data-element="ChipLabel" data-key="apple">Apple</span>
+            <small>ripe</small>
+            <button data-element="ChipRemove" data-key="apple">Remove</button>
+          </div>
+          <div data-element="Chip" data-key="kiwi">
+            Kiwi <button data-element="ChipRemove" data-key="kiwi">×</button>
+          </div>
+          <div data-element="Chip" data-key="fig" data-text-value="Figs">
+            <span data-element="ChipLabel" data-key="fig">Fig</span>
+          </div>
+        </div>
+      </uni-test-chips>`);
+    const host =
+      container.querySelector<UniElement<typeof chips>>('uni-test-chips')!;
+    expect(host.instance.getState().items).toEqual([
+      { key: 'apple', textValue: 'Apple' },
+      { key: 'kiwi', textValue: 'Kiwi' },
+      { key: 'fig', textValue: 'Figs' },
+    ]);
   });
 
   it('reads an item’s text again when its text or data-text-value changes', async () => {
