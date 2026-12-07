@@ -357,6 +357,15 @@ function endOf(input: HTMLInputElement, isHighest = false): number {
   return Number(probe.value);
 }
 
+/**
+ * Whether the page runs in WebKit, as Safari and every browser on iOS do:
+ * its user agent names AppleWebKit without Chrome, which Chromium's names
+ * (Chrome on iOS calls itself CriOS).
+ */
+const isWebKit = (): boolean =>
+  /AppleWebKit/.test(navigator.userAgent) &&
+  !/Chrome\//.test(navigator.userAgent);
+
 async function checkSliderKeys(
   context: PatternContext,
   thumb: Element,
@@ -371,11 +380,17 @@ async function checkSliderKeys(
       thumb.getAttribute('aria-valuemax') ?? (input ? endOf(input, true) : 100),
     );
   const isVertical = orientationOf(context, thumb) === 'vertical';
-  const [increase, decrease] = isVertical
-    ? ['ArrowUp', 'ArrowDown']
-    : isRtl(thumb)
-      ? ['ArrowLeft', 'ArrowRight']
-      : ['ArrowRight', 'ArrowLeft'];
+  // WebKit's native range input doesn't swap its arrows right to left:
+  // Right raises the value and Left lowers it, though its thumb moves the
+  // other way (WebKit 26.6). Its Right and Left aren't checked there.
+  const isAcrossUnchecked =
+    !isVertical && !!input && isRtl(thumb) && isWebKit();
+  const [increase, decrease] =
+    isVertical || isAcrossUnchecked
+      ? ['ArrowUp', 'ArrowDown']
+      : isRtl(thumb)
+        ? ['ArrowLeft', 'ArrowRight']
+        : ['ArrowRight', 'ArrowLeft'];
   const expectChange = async (key: string, shouldRaise: boolean) => {
     const before = value();
     await context.press(key);
@@ -400,9 +415,10 @@ async function checkSliderKeys(
     return;
   }
   // Up raises in either orientation. At the maximum, each pair lowers first.
-  const pairs = isVertical
-    ? [[increase, decrease] as const]
-    : [['ArrowUp', 'ArrowDown'] as const, [increase, decrease] as const];
+  const pairs =
+    isVertical || isAcrossUnchecked
+      ? [[increase, decrease] as const]
+      : [['ArrowUp', 'ArrowDown'] as const, [increase, decrease] as const];
   for (const [up, down] of pairs) {
     const isAtMax = value() >= max();
     await expectChange(isAtMax ? down : up, !isAtMax);

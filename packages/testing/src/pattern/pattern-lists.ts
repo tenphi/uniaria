@@ -69,9 +69,20 @@ function missing(context: PatternContext, roles: string, pattern: string) {
   );
 }
 
+/** Whether typing edits the element's text. */
+const isEditable = (el: Element): boolean =>
+  el instanceof HTMLTextAreaElement ||
+  (el instanceof HTMLInputElement &&
+    !/^(button|checkbox|radio|submit|reset|range|color|file|image)$/.test(
+      el.type,
+    )) ||
+  (el as HTMLElement).isContentEditable;
+
 /**
- * Listbox: options with `aria-selected`, one tab stop, arrows, Home and End,
- * selection and typeahead.
+ * Listbox: options with `aria-selected` or `aria-checked`, one tab stop,
+ * focus entering on the selected option, arrows, Home and End, selection
+ * and typeahead. A combobox's popup is checked by the combobox's keys
+ * instead.
  */
 export async function listbox(context: PatternContext): Promise<void> {
   const box = findWidget(context, ['listbox']);
@@ -91,14 +102,15 @@ export async function listbox(context: PatternContext): Promise<void> {
       "owns no option; a listbox's items have role option (APG listbox).",
     );
   }
+  // Either state says an option is selected, in a single-select list too.
   for (const option of options) {
     if (
       !option.hasAttribute('aria-selected') &&
-      !(isMultiple && option.hasAttribute('aria-checked'))
+      !option.hasAttribute('aria-checked')
     ) {
       context.problem(
         option,
-        `has no aria-selected; a selectable option says whether it's selected, "true" or "false" (APG listbox).`,
+        `has no aria-selected or aria-checked; a selectable option says whether it's selected, "true" or "false" (APG listbox).`,
       );
     }
   }
@@ -123,20 +135,65 @@ export async function listbox(context: PatternContext): Promise<void> {
   if (owner && isPopup && !focusables(box).length) {
     await context.focus(owner);
   } else {
-    await enter(context, composite);
+    const landed = await enter(context, composite);
+    if (!isPopup && landed && tabStops(box).length === 1) {
+      checkFocusOnEntry(context, landed, options, selected, isMultiple);
+    }
   }
+  // A combobox's popup takes the combobox's keys (APG combobox): Home and
+  // End may move the caret, and past an end, focus may go back to the
+  // combobox.
   const start = await checkNavigation(context, composite, {
     next: [arrows.next],
     previous: [arrows.previous],
-    hasHomeEnd: true,
+    homeEnd: isPopup ? 'never' : 'always',
+    shouldPassEnds: !isPopup,
   });
   const isFixed =
     box.getAttribute('aria-readonly') === 'true' || isDisabledElement(box);
   if (!isFixed && (isMultiple || !isPopup)) {
     await checkSpaceSelects(context, composite, arrows, isMultiple);
   }
-  await checkTypeahead(context, composite, arrows);
+  // Typing in an editable combobox types in it; in another, it moves to the
+  // option whose name starts with what was typed (APG combobox).
+  if (!isPopup) {
+    await checkTypeahead(context, composite, arrows);
+  } else if (owner && !isEditable(owner)) {
+    await checkTypeahead(context, { ...composite, source: 'combobox' }, arrows);
+  }
   await returnTo(context, composite, start, arrows);
+}
+
+/**
+ * The option that takes focus when a listbox does: the selected one, or in
+ * a multi-select listbox the first selected, else the first option (APG
+ * listbox). A disabled option may give it to the one after.
+ */
+function checkFocusOnEntry(
+  context: PatternContext,
+  landed: Element,
+  options: readonly Element[],
+  selected: readonly Element[],
+  isMultiple: boolean,
+): void {
+  const [first] = selected;
+  if (first) {
+    if (landed === first || isDisabledElement(first)) return;
+    context.problem(
+      landed,
+      `takes focus when the listbox does, but the ${isMultiple ? 'first selected' : 'selected'} option, ${describeElement(first)}, should (APG listbox).`,
+    );
+    return;
+  }
+  const allowed = options.slice(
+    0,
+    options.findIndex((option) => !isDisabledElement(option)) + 1,
+  );
+  if (!allowed.length || allowed.includes(landed)) return;
+  context.problem(
+    landed,
+    `takes focus when the listbox does, but with no option selected, the first, ${describeElement(allowed.at(-1))}, should (APG listbox).`,
+  );
 }
 
 /**
@@ -227,7 +284,7 @@ export async function tabs(context: PatternContext): Promise<void> {
     next: [arrows.next],
     previous: [arrows.previous],
     shouldWrap: true,
-    hasHomeEnd: true,
+    homeEnd: 'always',
   });
   // Automatic tabs activate a tab when it takes focus; manual ones on Enter or
   // Space.
@@ -282,7 +339,7 @@ function checkPanels(context: PatternContext, all: readonly Element[]) {
 
 /**
  * Radio group: radios with `aria-checked`, one tab stop on the checked radio,
- * arrows that move and check.
+ * or the first when none is, and arrows that move and check.
  */
 export async function radioGroup(context: PatternContext): Promise<void> {
   const group = findWidget(context, ['radiogroup']);
@@ -334,6 +391,20 @@ export async function radioGroup(context: PatternContext): Promise<void> {
       `takes Tab, but the checked radio, ${describeElement(firstChecked)}, should (APG radio group).`,
     );
   }
+  // With none checked, the first radio takes Tab, or after disabled ones,
+  // the first that can.
+  const firstEnabled = radios.findIndex((radio) => !isDisabledElement(radio));
+  if (
+    stop &&
+    !firstChecked &&
+    firstEnabled >= 0 &&
+    !radios.slice(0, firstEnabled + 1).includes(stop)
+  ) {
+    context.problem(
+      stop,
+      `takes Tab, but with no radio checked, the first, ${describeElement(radios[firstEnabled])}, should (APG radio group).`,
+    );
+  }
   if (radios.length < 2) return;
   const start = await enter(context, composite);
   // A read-only group moves focus and keeps the radio it has checked.
@@ -374,7 +445,7 @@ export async function radioGroup(context: PatternContext): Promise<void> {
     next: ['ArrowDown', forward],
     previous: ['ArrowUp', back],
     shouldWrap: true,
-    hasHomeEnd: false,
+    homeEnd: 'never',
     onMove: (key, radio) => {
       if (isGroupReadOnly) {
         checkKept(key, radio);
@@ -391,14 +462,6 @@ export async function radioGroup(context: PatternContext): Promise<void> {
     previous: 'ArrowUp',
   });
 }
-
-const isEditable = (el: Element): boolean =>
-  el instanceof HTMLTextAreaElement ||
-  (el instanceof HTMLInputElement &&
-    !/^(button|checkbox|radio|submit|reset|range|color|file|image)$/.test(
-      el.type,
-    )) ||
-  (el as HTMLElement).isContentEditable;
 
 /** Toolbar: one tab stop, arrows along its orientation, Home and End. */
 export async function toolbar(context: PatternContext): Promise<void> {
@@ -424,7 +487,7 @@ export async function toolbar(context: PatternContext): Promise<void> {
   await checkNavigation(context, composite, {
     next: [arrows.next],
     previous: [arrows.previous],
-    hasHomeEnd: true,
+    homeEnd: 'always',
   });
   await returnTo(context, composite, start, arrows);
 }
@@ -446,12 +509,13 @@ export const ownItems = (container: Element): Element[] =>
   );
 
 /**
- * Menubar: one tab stop, wrapping arrows, Home and End, and the arrow across it
- * opening an item's menu.
+ * Menubar: a name, one tab stop, arrows that may wrap, Home and End where
+ * they don't, and the arrow across it opening an item's menu.
  */
 export async function menubar(context: PatternContext): Promise<void> {
   const bar = findWidget(context, ['menubar']);
   if (!bar) return missing(context, 'menubar', 'menubar');
+  requireName(context, bar, 'menubar');
   checkOwned(context, bar, MENU_ITEM_ROLES, 'menubar');
   const items = ownItems(bar);
   if (!items.length) {
@@ -485,8 +549,7 @@ export async function menubar(context: PatternContext): Promise<void> {
   await checkNavigation(context, composite, {
     next: [arrows.next],
     previous: [arrows.previous],
-    shouldWrap: true,
-    hasHomeEnd: true,
+    homeEnd: 'unless-wrapping',
   });
   const opener = composite
     .items()
@@ -605,7 +668,7 @@ export async function tree(context: PatternContext): Promise<void> {
   await checkNavigation(context, composite, {
     next: [arrows.next],
     previous: [arrows.previous],
-    hasHomeEnd: true,
+    homeEnd: 'always',
   });
   await checkBranch(context, composite, isRtl(box));
   await checkTypeahead(context, composite, arrows);

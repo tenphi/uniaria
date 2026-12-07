@@ -379,7 +379,8 @@ It checks, in order:
   one tab stop per composite.
 - **Keys:** the pattern's keys, pressed with real input from the focused
   element: arrows by `aria-orientation`, swapped right to left; Home and End;
-  typeahead; Escape; Enter and Space.
+  typeahead; Escape; Enter and Space. WebKit doesn't swap a native range
+  input's Left and Right, so they aren't checked there right to left.
 - **Focus:** after every key, focus must not fall to `<body>` or land inside
   `inert` or `aria-hidden` content. A key that drops focus to the body stops
   the check, since every later key would go there. Tab may move focus out
@@ -388,11 +389,11 @@ It checks, in order:
 
 | Pattern                 | Checks                                                                                                                                                                      |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `listbox`               | Options with `aria-selected`; arrows, Home and End; Space selects (toggles in a multi-select list); typeahead. A combobox's list needs no tab stop or focus of its own.     |
-| `menu`                  | An open menu and its button (`aria-haspopup`, `aria-expanded`); arrows, Home, End and typeahead; Escape closes it back to the button; Enter opens it and activates an item. |
-| `menubar`               | Wrapping arrows, Home and End; the arrow across the bar opens an item's menu with focus inside, and Escape closes it.                                                       |
+| `listbox`               | Options with `aria-selected` or `aria-checked`; focus enters on the selected one, else the first; arrows, Home and End; Space selects (toggles if multi-select); typeahead. |
+| `menu`                  | An open menu and its button (`aria-haspopup`, `aria-expanded`); arrows, typeahead, Home and End unless arrows wrap; Escape closes it; Enter opens it and activates an item. |
+| `menubar`               | A name; arrows, and Home and End unless they wrap; the arrow across the bar opens an item's menu with focus inside, and Escape closes it.                                   |
 | `tabs`                  | A named tab list, one selected tab on the tab stop, panels labelled by their tabs; wrapping arrows, Home and End; Enter and Space activate.                                 |
-| `radio-group`           | One checked radio on the tab stop; Space checks; every arrow moves, checks and wraps.                                                                                       |
+| `radio-group`           | One checked radio on the tab stop, else the first radio; Space checks; every arrow moves, checks and wraps.                                                                 |
 | `toolbar`               | Arrows along its orientation, Home and End; a name when the page has more than one toolbar.                                                                                 |
 | `tree`                  | Branches with `aria-expanded`; Up, Down, Home and End; Right and Left expand, enter, leave and collapse a branch; typeahead.                                                |
 | `dialog`, `alertdialog` | An open, named dialog with focus inside; Tab and Shift+Tab wrap inside a modal one; Escape closes it and gives focus back. An alert dialog has `aria-describedby`.          |
@@ -403,15 +404,30 @@ It checks, in order:
 | `switch`                | Every switch's name and `aria-checked`, which Space toggles.                                                                                                                |
 | `checkbox`              | Every checkbox's name and checked state, which Space toggles.                                                                                                               |
 
-It holds widgets to more than the APG's letter in three places:
+A listbox that is a combobox's popup follows the combobox's keys instead:
+it needs no name, tab stop or focus of its own, and its arrows are checked
+only between its ends, where they may give focus back to the combobox.
+Home and End may move the caret, so they aren't checked, and typeahead is
+checked only when the combobox isn't editable, since typing in one that is
+types in it.
+
+A dialog that makes the page behind it inert is modal, so it needs
+`aria-modal="true"`, as the APG's modal dialog has, for screen readers to
+know the rest is out of reach. A `<dialog>` opened with `showModal()` is
+modal without it, since the browser says so itself.
+
+It holds widgets to more than the APG's letter in these places:
 
 - **Home and End are required** in a listbox, tabs and a toolbar, where the
   APG makes them optional.
-- **A modal dialog needs `aria-modal="true"`**: one that makes the page
-  behind it inert, so screen readers know the rest is out of reach. A
-  `<dialog>` opened with `showModal()` is modal without it, since the browser
-  says so itself.
-- **A tab list needs a name.**
+- **Typeahead is required** in a listbox, a menu and a tree, where the APG
+  recommends it (listbox, tree) or makes it optional (menu). Every UniAria
+  component with a list of items has it.
+- **Space selects the focused option** in a listbox whose selection doesn't
+  follow focus, where the APG names no key for it in a single-select list.
+  In a multi-select list it toggles the option, as the APG's recommended
+  model does; a list that toggles with Control+Space instead, as its
+  alternative model does, fails.
 
 It puts focus and state back where it can: arrows return to the item that
 had focus, toggles are pressed again, and a popup a key closed is opened

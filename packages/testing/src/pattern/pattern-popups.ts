@@ -111,8 +111,8 @@ async function hasClosedOnEscape(
 }
 
 /**
- * Menu: an open menu and its button, items with their states, arrows, Home and
- * End, typeahead, Escape and Enter.
+ * Menu: an open menu and its button, items with their states, arrows that
+ * may wrap, Home and End where they don't, typeahead, Escape and Enter.
  */
 export async function menu(context: PatternContext): Promise<void> {
   const popup = findWidget(context, ['menu']);
@@ -193,7 +193,7 @@ export async function menu(context: PatternContext): Promise<void> {
   await checkNavigation(context, composite, {
     next: [arrows.next],
     previous: [arrows.previous],
-    hasHomeEnd: true,
+    homeEnd: 'unless-wrapping',
   });
   await checkTypeahead(context, composite, arrows);
   await returnTo(context, composite, start, arrows);
@@ -305,10 +305,9 @@ const isNativeModal = (el: Element): boolean =>
 /**
  * Dialog and alert dialog: a name, focus inside, and Escape. A modal one,
  * one that makes the page behind it inert, also keeps Tab inside and needs
- * `aria-modal="true"`, which goes past the APG's letter: its dialog pattern
- * is modal, and says so only in prose. One that only keeps Tab inside
- * leaves the page usable, so it has no `aria-modal`. A non-modal one, like
- * a popover with role dialog, lets Tab move on.
+ * `aria-modal="true"`, as the APG's modal dialog has. One that only keeps
+ * Tab inside leaves the page usable, so it has no `aria-modal`. A non-modal
+ * one, like a popover with role dialog, lets Tab move on.
  */
 async function modal(
   context: PatternContext,
