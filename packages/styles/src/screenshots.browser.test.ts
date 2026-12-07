@@ -16,6 +16,8 @@ import '@uniaria/elements/combobox';
 import '@uniaria/elements/dialog';
 import '@uniaria/elements/field';
 import '@uniaria/elements/listbox';
+import '@uniaria/elements/menu';
+import '@uniaria/elements/menu-list';
 import '@uniaria/elements/number-field';
 import '@uniaria/elements/popover';
 import '@uniaria/elements/radio';
@@ -292,6 +294,38 @@ const listbox = (props: PickerProps = {}) => `
       <p data-element="Empty">No fruit</p>
     </div>
   </uni-listbox>`;
+
+// Menu items: an action with its shortcut, one with a description, a
+// link, a separator (the consumer's `<hr>`) and a disabled item.
+const MENU_ITEMS = `
+  <div data-element="Item" data-key="rename" data-shortcut="F2">
+    <span data-element="ItemLabel">Rename</span>
+    <kbd data-element="ItemShortcut">F2</kbd>
+  </div>
+  <div data-element="Item" data-key="duplicate">
+    <span data-element="ItemLabel">Duplicate</span>
+    <span data-element="ItemDescription">Makes a copy</span>
+  </div>
+  <a data-element="Item" data-key="docs" data-href="#docs">Docs</a>
+  <hr />
+  <div data-element="Item" data-key="delete">Delete</div>`;
+
+const menuList = (props: { isRadio?: boolean; isDisabled?: boolean } = {}) => `
+  <uni-menu-list${flags({ disabled: props.isDisabled })}${
+    props.isRadio
+      ? ` selection-mode="single" data-value='["date"]'`
+      : ` disabled-keys='["delete"]'`
+  }>
+    <div data-uni="menu-list" aria-label="Actions" style="inline-size: 200px">${
+      props.isRadio
+        ? `
+      <div data-element="Item" data-key="name">Name</div>
+      <div data-element="Item" data-key="date">Date</div>
+      <div data-element="Item" data-key="size">Size</div>`
+        : MENU_ITEMS
+    }
+    </div>
+  </uni-menu-list>`;
 
 const select = (props: PickerProps = {}) => `
   <uni-select placeholder="Pick a fruit"${pickerAttributes(props)}>
@@ -662,6 +696,28 @@ const GALLERIES: readonly Gallery[] = [
   {
     name: 'select-open',
     html: select({ value: ['banana'], isOpen: true }),
+    layout: 'popup',
+  },
+  {
+    name: 'menu-list',
+    html: [
+      menuList(),
+      menuList({ isRadio: true }),
+      menuList({ isDisabled: true }),
+    ].join(''),
+    columns: 3,
+    isFocused: true,
+  },
+  {
+    name: 'menu-open',
+    html: `
+      <uni-menu default-open disabled-keys='["delete"]'>
+        <button data-uni-part="menu-trigger">Actions</button>
+        <div data-uni="menu">
+          <div data-element="List">${MENU_ITEMS}
+          </div>
+        </div>
+      </uni-menu>`,
     layout: 'popup',
   },
   {

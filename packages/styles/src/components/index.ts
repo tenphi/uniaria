@@ -21,6 +21,15 @@ import {
 } from './dialog';
 import { fieldStyles } from './field';
 import { listboxStyles } from './listbox';
+import {
+  menuStyles,
+  menuTriggerDescriptionStyles,
+  menuTriggerExtrasStyles,
+  menuTriggerFrameStyles,
+  menuTriggerLabelStyles,
+  menuTriggerStyles,
+} from './menu';
+import { menuListStyles } from './menu-list';
 import { numberFieldStyles } from './number-field';
 import {
   popoverStyles,
@@ -98,6 +107,17 @@ export const COMPONENTS = {
   tabs: { styles: tabsStyles },
   slider: { styles: sliderStyles },
   splitter: { styles: splitterStyles },
+  'menu-list': { styles: menuListStyles },
+  menu: {
+    styles: menuStyles,
+    outside: {
+      trigger: menuTriggerStyles,
+      'trigger-label': menuTriggerLabelStyles,
+      'trigger-description': menuTriggerDescriptionStyles,
+      'trigger-frame': menuTriggerFrameStyles,
+      'trigger-extras': menuTriggerExtrasStyles,
+    },
+  },
 } as const satisfies Record<string, ComponentStyles>;
 
 export type ComponentName = keyof typeof COMPONENTS;
