@@ -573,8 +573,8 @@ Decided by @tenphi on 2026-10-16, each as recommended; question 13 on
     adds nothing.
 13. **A press outside a modal popover acts no longer** (owner, 2026-12-07).
     Until then one press outside closed the popover and acted on what it
-    hit, which no other serious UI library does: React Aria's underlay,
-    Radix's and Cube UI Kit's modal popups and native menus all swallow it.
+    hit, as in Cube UI Kit (Resolved questions 5). React Aria's underlay,
+    Radix's modal popups and native menus swallow it instead.
     Decided: a press outside that closes a modal popover is blocked by
     default. It reaches nothing else (no handler, no focus, no selection, no
     link, control or native `<select>`), any button closes it and keeps the
