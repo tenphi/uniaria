@@ -32,6 +32,8 @@ import {
 interface TextFieldProps {
   readonly isDisabled?: boolean;
   readonly isInvalid?: boolean;
+  /** Renders no wrapper: the input on its own, under its label. */
+  readonly isBare?: boolean;
 }
 
 interface NumberFieldProps {
@@ -59,6 +61,13 @@ const TEXT_FIELD = `
     <p data-element="Error">Use only letters, digits and underscores.</p>
   </div>`;
 
+// TextField without its wrapper: the input on its own.
+const BARE_TEXT_FIELD = `
+  <div data-uni="text-field">
+    <label data-element="Label">Username</label>
+    <input data-element="Input" />
+  </div>`;
+
 const NUMBER_FIELD = `
   <div data-uni="number-field">
     <label data-element="Label">Quantity</label>
@@ -79,7 +88,7 @@ const elements: Adapter = {
       `<uni-text-field${flags({
         disabled: props.isDisabled,
         invalid: props.isInvalid,
-      })}>${TEXT_FIELD}</uni-text-field>`,
+      })}>${props.isBare ? BARE_TEXT_FIELD : TEXT_FIELD}</uni-text-field>`,
     );
     return rootOf('text-field');
   },
@@ -95,8 +104,16 @@ const elements: Adapter = {
   unmount,
 };
 
-function ReactTextField(props: TextFieldProps) {
+function ReactTextField({ isBare, ...props }: TextFieldProps) {
   const { parts } = useBehavior(textField, props);
+  if (isBare) {
+    return (
+      <div {...parts.root}>
+        <label {...parts.label}>Username</label>
+        <input {...parts.input} />
+      </div>
+    );
+  }
   return (
     <div {...parts.root}>
       <label {...parts.label}>Username</label>
@@ -207,6 +224,16 @@ describe.each([
       expect(ring(part(root, 'Input')).width).toBe(0);
     });
 
+    test('without a wrapper, the input shows the ring itself', async () => {
+      const root = await adapter.textField({ isBare: true });
+      const input = part(root, 'Input');
+      expect(ring(input).width).toBe(0);
+      await tabInto();
+      expect(document.activeElement).toBe(input);
+      expect(ring(input).width).toBeGreaterThanOrEqual(2);
+      expect(ring(input).contrast).toBeGreaterThanOrEqual(3);
+    });
+
     test('invalid, the wrapper takes the danger border and the error shows', async () => {
       expect(style(part(await adapter.textField(), 'Error')).display).toBe(
         'none',
@@ -302,6 +329,20 @@ describe.each([
 
         const number = await adapter.numberField({ defaultValue: 2 });
         expect(style(part(number, 'Increment')).color).not.toBe(page);
+      },
+    );
+
+    test.runIf(isChromium)(
+      'in forced colors, a disabled box takes the disabled label’s color',
+      async () => {
+        await emulateMedia({ forcedColors: 'active' });
+        const enabled = await adapter.textField();
+        const text = style(part(enabled, 'Input')).color;
+        const root = await adapter.textField({ isDisabled: true });
+        const disabled = style(part(root, 'Label')).color;
+        expect(disabled).not.toBe(text);
+        expect(style(part(root, 'Wrapper')).borderTopColor).toBe(disabled);
+        expect(style(part(root, 'Input')).color).toBe(disabled);
       },
     );
   });
