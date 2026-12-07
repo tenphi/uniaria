@@ -33,7 +33,8 @@
  *     it before the touch starts, so it can't be set per touch.
  *   - `focus()` never scrolls the page. Unless called with `preventScroll`,
  *     it scrolls the element into view within its own scroll parents once
- *     the on-screen keyboard has opened or closed (§8.11).
+ *     the on-screen keyboard has opened or closed (§8.11), smoothly unless
+ *     the reader prefers reduced motion (`./motion.ts`).
  *   - Focus moving to a text field goes through `focus()` again, so the
  *     field is scrolled that way rather than by the browser; focus moving
  *     to nothing, as the keyboard's Done button does, goes to the nearest
@@ -49,6 +50,7 @@
  */
 
 import { isFocusable } from './focusable';
+import { scrollBehavior } from './motion';
 import { isIOS } from './platform';
 import type { InteractionContext } from './types';
 import { partEffect } from './types';
@@ -335,7 +337,8 @@ function scrollParent(element: Element, shouldOverflow = false): Element {
 /**
  * Scrolls `target` into view in each scroll parent but the page, centred in
  * the part not covered by the keyboard (React Aria compares the bottom with
- * the target's own height, which reads as a slip).
+ * the target's own height, which reads as a slip), smoothly unless the
+ * reader prefers reduced motion.
  */
 function scrollIntoView(target: Element): void {
   const document = target.ownerDocument;
@@ -363,7 +366,7 @@ function scrollIntoView(target: Element): void {
       const maxTop = scroller.scrollHeight - scroller.clientHeight;
       scroller.scrollTo({
         top: Math.max(0, Math.min(maxTop, scroller.scrollTop + offset)),
-        behavior: 'smooth',
+        behavior: scrollBehavior(scroller, 'smooth'),
       });
     }
     element = scroller.parentElement;

@@ -258,7 +258,11 @@ that a scroller inside takes (a code block that can still go up, or one
 with `overscroll-behavior`) doesn't let go; and a scroll up by the reader
 forgets the position set here last, which a scroll to the end that moved
 nothing left behind, so the scrollbar coming back to the end follows
-again. React Aria
+again. A `smooth` `scrollToBottom()` lands at once while the page's window
+matches `(prefers-reduced-motion: reduce)` (decided 2026-12-07), read at
+the call from the element's window (`dom/motion.ts`); it is the only
+smooth scroll UniAria starts besides scroll lock's iOS scroll into view
+(§8.11), which follows the same rule. React Aria
 anchors through its virtualizer's layout instead and follows the end only
 within `threshold` with no notion of letting go; its chat announces new
 messages only while focus is in the prompt, which is left to the definition.
@@ -1027,7 +1031,8 @@ options)` places a floating part against an anchor while active and
   - Scrolling into view centres the element in the part of each scroll
     parent above the keyboard when it starts above the parent or ends
     below that part. React Aria compares the end with the parent's top
-    plus the element's own height, which reads as a slip.
+    plus the element's own height, which reads as a slip. The scroll is
+    smooth, as React Aria's, but lands at once under reduced motion.
 
 ## Open questions for the owner
 

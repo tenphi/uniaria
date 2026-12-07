@@ -269,7 +269,23 @@ describe('lockScroll on iOS', () => {
 
       await vi.waitFor(() => expect(scrollTo).toHaveBeenCalledTimes(1));
       expect(scrollTo.mock.contexts[0]).toBe(scroller);
+      expect(scrollTo.mock.calls[0]![0]).toMatchObject({ behavior: 'smooth' });
       expect(root.scrollTop).toBe(0);
+    });
+
+    it('scrolls at once when the reader prefers reduced motion', async () => {
+      const matchMedia = window.matchMedia.bind(window);
+      vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+        query === '(prefers-reduced-motion: reduce)'
+          ? ({ matches: true, media: query } as MediaQueryList)
+          : matchMedia(query),
+      );
+      const { scroller, far, scrollTo } = render();
+      lock();
+      far.focus();
+      await vi.waitFor(() => expect(scrollTo).toHaveBeenCalledTimes(1));
+      expect(scrollTo.mock.calls[0]![0]).toMatchObject({ behavior: 'auto' });
+      expect(scroller.scrollTop).toBeGreaterThan(0);
     });
 
     it('only focuses with preventScroll', async () => {

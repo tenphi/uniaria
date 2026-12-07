@@ -2382,7 +2382,9 @@ popover opened from inside a modal needs. Shadow roots aren't supported yet.
 It sets `overflow: hidden` on `<html>`, and keeps the page from shifting when
 a classic scrollbar disappears. On iOS, which scrolls the page anyway, it also
 prevents touches that would scroll the page, contains overscroll, and stops
-`focus()` from scrolling the page. Locks are counted per window: the page
+`focus()` from scrolling the page: the element is scrolled smoothly into view
+within its own scrollers instead, at once when the reader prefers reduced
+motion. Locks are counted per window: the page
 unlocks when the last one is released, in any order, and the inline styles
 that were there come back exactly.
 
@@ -2500,7 +2502,9 @@ It returns three readers, `isFollowing()`, `isAtBottom()` and
 `hasUnseen()` (content arrived below while not following; it clears at the
 bottom), and three actions: `scrollToBottom({ behavior? })` follows again,
 `release()` lets go as if the reader scrolled up, and
-`keepDistanceFromEnd()` is described below.
+`keepDistanceFromEnd()` is described below. A `smooth` scroll to the bottom
+lands at once when the reader prefers reduced motion (the page's window
+matches `(prefers-reduced-motion: reduce)` at the call).
 
 - **Following.** While it follows, any growth scrolls to the end: new rows,
   a row that grows as a reply streams in, the scroller getting smaller.
