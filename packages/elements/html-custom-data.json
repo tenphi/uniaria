@@ -2094,6 +2094,44 @@
       ]
     },
     {
+      "name": "uni-toolbar",
+      "description": {
+        "kind": "markdown",
+        "value": "A row or a column of controls that Tab stops on once, with the arrow keys, Home and End moving between them."
+      },
+      "attributes": [
+        {
+          "name": "orientation",
+          "description": {
+            "kind": "markdown",
+            "value": "Which arrows move between the controls. Anything else is horizontal."
+          },
+          "values": [{ "name": "horizontal" }, { "name": "vertical" }]
+        },
+        {
+          "name": "focus-wrap",
+          "description": {
+            "kind": "markdown",
+            "value": "Moving past the last control goes to the first, and back. `focus-wrap=\"false\"` turns it off."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "toolbar",
+          "description": {
+            "kind": "markdown",
+            "value": "The toolbar this one is a group of. `null`, or an empty attribute, keeps it a toolbar of its own."
+          }
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/toolbar/"
+        }
+      ]
+    },
+    {
       "name": "uni-radio",
       "description": {
         "kind": "markdown",
@@ -2524,6 +2562,13 @@
           "description": {
             "kind": "markdown",
             "value": "- The root of `<uni-toggle-button>`: You own the content, `id`, your classes and labelling (`aria-label`, `aria-labelledby`, `aria-describedby`) unless a label or description part takes it over."
+          }
+        },
+        {
+          "name": "toolbar",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-toolbar>`: Holds the controls, separators and groups."
           }
         },
         {

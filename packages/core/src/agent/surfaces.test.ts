@@ -21,6 +21,7 @@ import { toggleSwitch } from '../components/switch/switch';
 import { tabs } from '../components/tabs/tabs';
 import { textField } from '../components/text-field/text-field';
 import { toggleButton } from '../components/toggle-button/toggle-button';
+import { toolbar } from '../components/toolbar/toolbar';
 import { tooltip } from '../components/tooltip/tooltip';
 import type { AgentSurface, AnyDefinition } from '../runtime';
 import { createInstance } from '../runtime';
@@ -100,6 +101,8 @@ describe('each surface declares the protocol the spec lists', () => {
       ['layout', 'collapsed'],
       ['setLayout', 'collapse', 'expand'],
     ],
+    // `press` and its buttons come from the page, as a dialog's do.
+    [toolbar, 'toolbar', [], []],
     // `value` only while a group is selectable.
     [menuList, 'menu', [], ['activate']],
     [menu, 'menu', ['open'], ['setOpen', 'activate']],

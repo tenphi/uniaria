@@ -1,0 +1,34 @@
+<uni-toolbar id="formatting">
+  <div data-uni="toolbar" aria-label="Text formatting">
+    <uni-toggle-button>
+      <button data-uni="toggle-button" data-style="bold">Bold</button>
+    </uni-toggle-button>
+    <uni-toggle-button>
+      <button data-uni="toggle-button" data-style="italic">Italic</button>
+    </uni-toggle-button>
+    <uni-toggle-button>
+      <button data-uni="toggle-button" data-style="underline">Underline</button>
+    </uni-toggle-button>
+    <div role="separator" aria-orientation="vertical"></div>
+    <uni-toolbar>
+      <div data-uni="toolbar" aria-label="Clipboard">
+        <uni-button>
+          <button data-uni="button" data-variant="quiet">Copy</button>
+        </uni-button>
+        <uni-button disabled focusable-when-disabled>
+          <button data-uni="button" data-variant="quiet">Paste</button>
+        </uni-button>
+      </div>
+    </uni-toolbar>
+    <div role="separator" aria-orientation="vertical"></div>
+    <input type="search" aria-label="Find" placeholder="Find" />
+  </div>
+</uni-toolbar>
+
+<textarea id="note" aria-label="Note" rows="3">
+The quick brown fox jumps over the lazy dog.</textarea>
+
+<output id="log"
+  >Tab into the toolbar, then use the arrow keys, Home and End. Alt+F10 in the
+  note moves to the toolbar.</output
+>

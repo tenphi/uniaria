@@ -174,8 +174,9 @@ enabled until then. As UI SDK's hold does, the window losing focus, Escape
 or a buttonless mouse move stops a repeat whose release the page missed. Neither is on Button yet: its props would
 need a spec change.
 
-Focus scope, not built yet: the focus manager (§5.44-45, until a component
-needs arrow-key focus moves), the cancelable restore event (§5.22-23),
+Focus scope, not built yet: the focus manager (§5.44-45; Toolbar walks
+the tabbable elements in its root with `focusableWalker` itself, as React
+Aria's `useToolbar` does with its own), the cancelable restore event (§5.22-23),
 waiting for CSS transitions before restoring in virtual modality (§5.25),
 the top-layer exception (§5.11) and shadow DOM (§5.49). Focus-within doesn't
 watch for a focused control becoming disabled in Firefox (§4.7).

@@ -34,6 +34,7 @@ const entries = {
   '@uniaria/core/tabs': () => import('./components/tabs/index'),
   '@uniaria/core/slider': () => import('./components/slider/index'),
   '@uniaria/core/splitter': () => import('./components/splitter/index'),
+  '@uniaria/core/toolbar': () => import('./components/toolbar/index'),
   '@uniaria/core/menu-list': () => import('./components/menu-list/index'),
   '@uniaria/core/menu': () => import('./components/menu/index'),
   '@uniaria/core/virtual': () => import('./virtual/index'),

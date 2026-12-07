@@ -1,0 +1,6 @@
+/* toolbar */
+[data-uni="toolbar"] { display: flex; gap: var(--uni-gap); }
+
+[data-uni="toolbar"]:where(:not([data-orientation="vertical"])) { flex-flow: row; align-items: center; }
+
+[data-uni="toolbar"]:where([data-orientation="vertical"]) { flex-flow: column; align-items: stretch; }

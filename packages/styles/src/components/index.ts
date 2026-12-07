@@ -52,6 +52,7 @@ import {
   toggleButtonFrameStyles,
   toggleButtonStyles,
 } from './toggle-button';
+import { toolbarStyles } from './toolbar';
 import { tooltipStyles } from './tooltip';
 
 export interface ComponentStyles {
@@ -107,6 +108,7 @@ export const COMPONENTS = {
   tabs: { styles: tabsStyles },
   slider: { styles: sliderStyles },
   splitter: { styles: splitterStyles },
+  toolbar: { styles: toolbarStyles },
   'menu-list': { styles: menuListStyles },
   menu: {
     styles: menuStyles,

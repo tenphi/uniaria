@@ -284,6 +284,9 @@ export function defineElement<D extends AnyDefinition>(
   }
   const actions: readonly string[] = definition.actions ?? [];
   for (const action of actions) {
+    // A host is never focused itself, so a `focus()` action (Toolbar's)
+    // does what the host's own would mean: it moves focus into it.
+    if (action === 'focus') continue;
     if (action in HTMLElement.prototype || action === 'instance') {
       throw new Error(
         `[uniaria] ${definition.name}: action "${action}" would shadow an element member.`,
@@ -536,6 +539,9 @@ export function defineElement<D extends AnyDefinition>(
               this.instance.sync();
             },
             id,
+            // Never itself, which may provide the key it takes, as a
+            // toolbar does.
+            this.instance as Instance,
           ),
         );
       }

@@ -388,6 +388,7 @@ change it sets off, a press's included, reports the source `agent`.
 | Tabs          | `tabs`                     | `value` ← `selectedKey`                    | `setValue`                                 | its tabs       |
 | Slider        | `slider`                   | `value` (a pair for a range), `min`, `max` | `setValue`                                 | —              |
 | Splitter      | `resizable`                | `layout`, `collapsed` ← `collapsedKeys`    | `setLayout`, `collapse`, `expand`          | its panels     |
+| Toolbar       | `toolbar`                  | `buttons`                                  | `press`                                    | —              |
 | MenuList      | `menu`                     | `value` while any group is selectable      | `activate`                                 | `items`        |
 | Menu          | `menu`                     | `open`, `value` while any is selectable    | `setOpen`, `activate`                      | `items`        |
 

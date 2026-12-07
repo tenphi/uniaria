@@ -18,6 +18,8 @@ import './radio-group';
 import './select';
 import './switch';
 import './tabs';
+import './toggle-button';
+import './toolbar';
 
 afterEach(async () => {
   await releaseInput();
@@ -121,6 +123,28 @@ describe('checkPattern on UniAria elements', () => {
       await checkPattern(root, 'tabs');
       root.remove();
     }
+  });
+
+  it('toolbar, with a separator and a group', async () => {
+    const root = render(`
+      <uni-toolbar>
+        <div data-uni="toolbar" aria-label="Text formatting">
+          <uni-toggle-button>
+            <button data-uni="toggle-button">Bold</button>
+          </uni-toggle-button>
+          <uni-toggle-button>
+            <button data-uni="toggle-button">Italic</button>
+          </uni-toggle-button>
+          <div role="separator" aria-orientation="vertical"></div>
+          <div role="group" aria-label="Alignment">
+            <button type="button">Left</button>
+            <button type="button">Center</button>
+            <button type="button">Right</button>
+          </div>
+        </div>
+      </uni-toolbar>`);
+    await settle();
+    await checkPattern(root, 'toolbar');
   });
 
   it('radio group', async () => {

@@ -120,6 +120,11 @@
       "types": "./dist/splitter/index.d.ts",
       "default": "./dist/splitter/index.js"
     },
+    "./toolbar": {
+      "uniaria-source": "./src/components/toolbar/index.ts",
+      "types": "./dist/toolbar/index.d.ts",
+      "default": "./dist/toolbar/index.js"
+    },
     "./menu-list": {
       "uniaria-source": "./src/components/menu-list/index.ts",
       "types": "./dist/menu-list/index.d.ts",

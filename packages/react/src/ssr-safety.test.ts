@@ -30,6 +30,7 @@ const entries = {
   '@uniaria/react/async-options': () => import('./async-options'),
   '@uniaria/react/slider': () => import('./slider'),
   '@uniaria/react/splitter': () => import('./splitter'),
+  '@uniaria/react/toolbar': () => import('./toolbar'),
   '@uniaria/react/menu-list': () => import('./menu-list'),
   '@uniaria/react/menu': () => import('./menu'),
 };

@@ -596,14 +596,33 @@ describe('defineElement', () => {
       name: 'test-shadowing-action',
       parts: ['root'],
       props: {},
-      actions: ['focus'],
-      setup: () => ({ focus: () => undefined }),
+      actions: ['click'],
+      setup: () => ({ click: () => undefined }),
       expose: () => ({}),
       connect: () => ({ root: { attrs: {} } }),
     });
     expect(() => defineElement(shadowing)).toThrow(
-      'action "focus" would shadow an element member',
+      'action "click" would shadow an element member',
     );
+  });
+
+  it('lets a focus action take the place of the host’s own focus()', () => {
+    const calls: unknown[][] = [];
+    const focusing = defineBehavior({
+      name: 'test-focus-action',
+      parts: ['root'],
+      props: {},
+      actions: ['focus'],
+      setup: () => ({ focus: (...args: unknown[]) => calls.push(args) }),
+      expose: () => ({}),
+      connect: () => ({ root: { attrs: {} } }),
+    });
+    defineElement(focusing);
+    const container = mount(
+      '<uni-test-focus-action><div data-uni="test-focus-action"></div></uni-test-focus-action>',
+    );
+    container.querySelector<HTMLElement>('uni-test-focus-action')!.focus();
+    expect(calls).toEqual([[]]);
   });
 
   it('refuses props that would shadow element properties', () => {

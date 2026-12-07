@@ -29,6 +29,7 @@ export default defineConfig({
     'async-options': 'src/async-options.ts',
     slider: 'src/slider.ts',
     splitter: 'src/splitter.ts',
+    toolbar: 'src/toolbar.ts',
     'menu-list': 'src/menu-list.ts',
     menu: 'src/menu.ts',
   },

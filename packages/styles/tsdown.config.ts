@@ -27,6 +27,7 @@ export default defineConfig({
     tabs: 'src/components/tabs.ts',
     slider: 'src/components/slider.ts',
     splitter: 'src/components/splitter.ts',
+    toolbar: 'src/components/toolbar.ts',
     'menu-list': 'src/components/menu-list.ts',
     menu: 'src/components/menu.ts',
     build: 'src/build.ts',

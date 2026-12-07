@@ -27,6 +27,7 @@ import { menuList } from '@uniaria/core/menu-list';
 import { tabs } from '@uniaria/core/tabs';
 import { textField } from '@uniaria/core/text-field';
 import { toggleButton } from '@uniaria/core/toggle-button';
+import { toolbar } from '@uniaria/core/toolbar';
 import { tooltip } from '@uniaria/core/tooltip';
 import { describe, expect, test } from 'vitest';
 
@@ -62,6 +63,7 @@ const DEFINITIONS: Record<
   tabs,
   slider,
   splitter,
+  toolbar,
   'menu-list': menuList,
   menu,
 };

@@ -37,6 +37,7 @@ import './form';
 import './tabs';
 import './slider';
 import './splitter';
+import './toolbar';
 import './menu-list';
 import './menu';
 import type { UniElement } from './define-element';
