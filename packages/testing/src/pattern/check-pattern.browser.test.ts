@@ -715,6 +715,15 @@ describe('broken widgets fail with every problem in one error', () => {
     );
   });
 
+  it('a menubar without a name', async () => {
+    const root = menubar({});
+    root.removeAttribute('aria-label');
+    expect(await problemsOf(root, 'menubar')).toBe(
+      'checkPattern found 1 problem with the menubar pattern:\n' +
+        '- div[role=menubar]: has no accessible name; give it aria-label or aria-labelledby (APG menubar).',
+    );
+  });
+
   it("a switch that can't take focus, after one that can", async () => {
     const root = render(`
       <div>

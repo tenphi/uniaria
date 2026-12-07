@@ -509,12 +509,13 @@ export const ownItems = (container: Element): Element[] =>
   );
 
 /**
- * Menubar: one tab stop, arrows that may wrap, Home and End where they
- * don't, and the arrow across it opening an item's menu.
+ * Menubar: a name, one tab stop, arrows that may wrap, Home and End where
+ * they don't, and the arrow across it opening an item's menu.
  */
 export async function menubar(context: PatternContext): Promise<void> {
   const bar = findWidget(context, ['menubar']);
   if (!bar) return missing(context, 'menubar', 'menubar');
+  requireName(context, bar, 'menubar');
   checkOwned(context, bar, MENU_ITEM_ROLES, 'menubar');
   const items = ownItems(bar);
   if (!items.length) {

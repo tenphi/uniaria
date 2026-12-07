@@ -391,7 +391,7 @@ It checks, in order:
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `listbox`               | Options with `aria-selected` or `aria-checked`; focus enters on the selected one, else the first; arrows, Home and End; Space selects (toggles if multi-select); typeahead. |
 | `menu`                  | An open menu and its button (`aria-haspopup`, `aria-expanded`); arrows, typeahead, Home and End unless arrows wrap; Escape closes it; Enter opens it and activates an item. |
-| `menubar`               | Arrows, and Home and End unless they wrap; the arrow across the bar opens an item's menu with focus inside, and Escape closes it.                                           |
+| `menubar`               | A name; arrows, and Home and End unless they wrap; the arrow across the bar opens an item's menu with focus inside, and Escape closes it.                                   |
 | `tabs`                  | A named tab list, one selected tab on the tab stop, panels labelled by their tabs; wrapping arrows, Home and End; Enter and Space activate.                                 |
 | `radio-group`           | One checked radio on the tab stop, else the first radio; Space checks; every arrow moves, checks and wraps.                                                                 |
 | `toolbar`               | Arrows along its orientation, Home and End; a name when the page has more than one toolbar.                                                                                 |
