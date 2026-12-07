@@ -552,19 +552,27 @@ nested root apart exactly (`runtime/define.ts`: `partMarker()`):
   available from July 2027), so popovers detect it (`dom/support.ts`) and,
   without it, open in place: `hidden` while closed, `position: fixed` while
   open (Popover spec).
-- One click outside a popover both closes it and acts on what it hit, as in
-  Cube UI Kit (owner decision; React Aria needs a second click). Popovers
-  never make the outside inert or put an underlay over it; they may hide it
-  from assistive technology with `dom/` `hideOutside` (`aria-hidden`). A
-  press on a popover's own trigger closes it without reopening, and
-  `shouldCloseOnInteractOutside` keeps it open for chosen targets. A modal
-  `<dialog>` makes the outside inert natively, so a press outside a dialog
-  only dismisses it.
+- A press outside a modal popup (Popover by default, Select's list) closes
+  it and reaches nothing else, from any button, as in React Aria, Radix and
+  native menus (owner, 2026-12-07; it used to act too). The layer stack in
+  `dom/` stops the press's events at the window and prevents what would
+  move focus, select, follow a link, toggle a control or open a menu. There
+  is no underlay and no `pointer-events: none`: hover and wheel scrolling
+  stay free, and a touch that scrolls closes nothing. Popover's
+  `shouldBlockOutsidePress` (`false`, or a function of the target) lets a
+  press close it and act, from the primary button only; Select passes it
+  on. Non-modal popups (`isNonModal`, Combobox's list) never block. Popovers
+  never make the outside inert; they may hide it from assistive technology
+  with `dom/` `hideOutside` (`aria-hidden`). A press on a popover's own
+  trigger closes it without reopening, and `shouldCloseOnInteractOutside`
+  keeps it open for chosen targets. A modal `<dialog>` makes the outside
+  inert natively, so a press outside a dialog only dismisses it.
 - Nested overlays coordinate through the global layer stack: a press closes
   every layer it is outside of, top down, stopping at one that holds it or a
   modal dialog, and closing a layer closes the layers opened from inside it.
-  Never call `stopPropagation` or `stopImmediatePropagation` in components
-  (ESLint enforces it).
+  A press inside a lower layer that closes a blocking one above is blocked
+  too. Never call `stopPropagation` or `stopImmediatePropagation` in
+  components (ESLint enforces it); only `dom/` may.
 - Positioning goes through one wrapper in `dom/` whose options are CSS
   Anchor Positioning's own (`positionArea`, `positionTryFallbacks`; gaps are
   the consumer's margins), in one of two modes the page picks with

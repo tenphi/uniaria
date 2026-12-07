@@ -62,10 +62,10 @@ end of `<body>`. The overlay's markup stays next to its trigger, so the tab
 order, React context, what Vue provides and CSS inheritance stay intact. See
 [Overlays](./overlays.md).
 
-One behavior differs from React Aria on purpose: a click outside an open
-popover closes it and also acts on what it hit, so a single click on another
-button closes the menu and presses that button. In React Aria the first click
-only closes the popover.
+A click outside an open modal popover only closes it, as in React Aria, but
+without an underlay: the page can still be hovered and scrolled. A popover
+can let chosen clicks act too (`shouldBlockOutsidePress`), so a single click
+on another menu's button closes this menu and opens that one.
 
 ## Custom elements in the light DOM
 

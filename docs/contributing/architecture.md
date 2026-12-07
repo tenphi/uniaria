@@ -666,16 +666,22 @@ collection items.
   holds it or at a modal dialog. Closing a layer closes the layers opened
   from inside it. A layer never closes itself: it calls `onDismiss` with a
   reason, and the component sets its open state.
-- **No stopped propagation.** Nested layers coordinate through the stack and
-  through `defaultPrevented`; components never call `stopPropagation`. So one
-  click outside a popover both closes it and acts on what it hit, as in Cube
-  UI Kit and the browser's own light dismiss (React Aria needs a second
-  click). A press on a popover's own trigger closes it without reopening it,
-  and `shouldCloseOnInteractOutside` keeps it open for chosen targets.
+- **No stopped propagation in components.** Nested layers coordinate through
+  the stack and through `defaultPrevented`; components never call
+  `stopPropagation`. A press on a popover's own trigger closes it without
+  reopening it, and `shouldCloseOnInteractOutside` keeps it open for chosen
+  targets.
+- **Blocked presses** (owner, 2026-12-07). A press outside a modal popup (a
+  modal Popover, Select's list) closes it and reaches nothing else, from any
+  button, as in React Aria and native menus: the layer stack in `dom/` stops
+  its events at the window and prevents what would move focus or act.
+  Popover's `shouldBlockOutsidePress` lets chosen presses close it and act
+  too, as the browser's own light dismiss does; non-modal popups, such as
+  Combobox's list, always do.
 - **Inertness.** Popovers never make the outside inert or put an underlay
-  over it; they may hide it from assistive technology with `hideOutside`
-  (`aria-hidden`). A modal `<dialog>` makes the outside inert natively, so a
-  press outside a dialog only dismisses it.
+  over it, so hover and scrolling stay free; they may hide it from assistive
+  technology with `hideOutside` (`aria-hidden`). A modal `<dialog>` makes the
+  outside inert natively, so a press outside a dialog only dismisses it.
 - **The other overlay pieces in `dom/`:** focus scopes (contain, restore and
   auto-focus), scroll lock, presence (enter and exit phases that wait for the
   stylesheet's running animations), the live announcer (an open modal dialog
