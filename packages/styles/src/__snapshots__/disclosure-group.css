@@ -1,0 +1,2 @@
+/* disclosure-group */
+[data-uni="disclosure-group"] { display: flex; flex-flow: column; inline-size: auto; min-inline-size: 0; max-inline-size: initial; }

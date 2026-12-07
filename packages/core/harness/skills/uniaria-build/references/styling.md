@@ -21,6 +21,7 @@ Style through these, never through ids (they're generated) or element structure.
 | `data-focused`, `data-focus-within`          | it, or something in it, has focus                     |
 | `data-selected`, `data-indeterminate`        | a checkbox, switch, radio, toggle or option is chosen |
 | `data-open`, `data-entering`, `data-exiting` | an overlay is open, opening or closing                |
+| `data-expanded`                              | a disclosure's panel shows                            |
 | `data-disabled`, `data-readonly`             | it can't change                                       |
 | `data-required`, `data-invalid`              | a field is required, or shows an error                |
 | `data-placeholder`, `data-empty`             | a select has no value, a list has no options          |
@@ -29,6 +30,8 @@ Style through these, never through ids (they're generated) or element structure.
 Every part of a component carries its state, so a label or an icon styles from it with no JavaScript. Draw focus rings on `data-focus-visible`, except on text fields, which show focus on `data-focused`. Prefer these to `:hover`, `:active` and `:focus-visible`: they behave the same on touch, keyboard and screen readers.
 
 Overlays get `--anchor-width`, `--available-width` and `--available-height` on their root (a Select's or Combobox's `popover` part): `min-width: var(--anchor-width)`, `max-height: var(--available-height)`. Animate them in with `[data-entering]` or `@starting-style`, and out with `[data-exiting]`: UniAria waits for the animation before it hides them.
+
+A Disclosure's panel gets `--panel-height` and `--panel-width`: `0px` closed, its measured size while it opens or closes, `auto` open. Give it `block-size: var(--panel-height); overflow: clip` and a `height` transition to animate it; the clip also keeps a closed panel's padding off screen, since find in page hides it with `content-visibility`, not `display: none`.
 
 A Slider places nothing itself: it writes `--slider-position` on each thumb, and `--slider-start` and `--slider-end` on its root, as percentages of the track. Give the track `position: relative`, the thumbs `position: absolute; inset-inline-start: var(--slider-position)`, and the fill `inset-inline-start: var(--slider-start); inset-inline-end: calc(100% - var(--slider-end))`.
 

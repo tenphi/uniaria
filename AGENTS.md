@@ -242,10 +242,11 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
   composition spec, `packages/core/src/components/composition.md`).
   Controls are one widget each: Button, ToggleButton, TextInput,
   NumberInput (TextInput and two Buttons; owner, 2026-12-06, #146), Listbox,
-  Autocomplete, Popover, Dialog, Tabs, Splitter, Toolbar, MenuList, Menu
-  (owner, 2026-12-07, the Menu spec). Fields are Field around a
-  control, with a form value: TextField (Field and TextInput), NumberField (Field and
-  NumberInput), Select, Combobox, Slider (Field around its track and
+  Autocomplete, Popover, Dialog, Tabs, Splitter, Toolbar, Disclosure (Button
+  and a panel) and DisclosureGroup (owner, 2026-12-07, #234), MenuList and
+  Menu (owner, 2026-12-07, the Menu spec). Fields are Field around a
+  control, with a form value: TextField (Field and TextInput), NumberField
+  (Field and NumberInput), Select, Combobox, Slider (Field around its track and
   thumbs; owner, 2026-12-06, #123), and the checkbox, switch and radio
   components. One Field per control: TextInput and NumberInput have no
   labelling (NumberInput's `labelledBy` points at a label its consumer
@@ -276,9 +277,10 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
 - `actions` lists the members of `api` consumers may call, each run in a
   batch: `instance.actions`, the React and Vue handles' `actions`, and one method per
   action on the custom element (`element.open()`). Only the overlays,
-  Autocomplete, Form, Field, Splitter and Toolbar have any: `open` and `close` on Dialog,
-  Popover, Tooltip, Select and Combobox (owner, 2026-10-19), and on Menu
-  (owner, 2026-12-07, the Menu spec); `open`, `close`
+  Autocomplete, Form, Field, Splitter, Toolbar and Disclosure have any:
+  `open` and `close` on Dialog, Popover, Tooltip, Select and Combobox
+  (owner, 2026-10-19), and on Menu (owner, 2026-12-07, the Menu spec);
+  `open`, `close`
   and `showAll` on Autocomplete, whose `open` and `close` do nothing inline
   (owner, 2026-10-24, the composition spec); Form's `submit`, `reset`,
   `validate`, `setValue` and the rest, and Field's `setValue` for a custom
@@ -286,7 +288,8 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
   and `expand(key)` (owner, 2026-12-06, the Splitter spec); Toolbar's
   `focus()` (owner, 2026-12-07, the Toolbar spec), which on `<uni-toolbar>`
   takes the place of the element's own `focus()`, since a host never takes
-  focus itself. Dialog also has
+  focus itself; Disclosure's `expand()` and `collapse()` (owner, 2026-12-07,
+  the Disclosure spec). Dialog also has
   `openForResult()`, which opens it and returns a promise that settles with
   why it closed and its return value, which `close(returnValue)` gives
   (#124). `open()` stays synchronous, since awaiting it means "it opened".
@@ -787,11 +790,13 @@ element `<uni-tabs>`. NumberInput joined on 2026-12-06 (owner, #146), with
 NumberField rebuilt on it. From #123 (owner, 2026-12-06): Slider, a field
 with its element `<uni-slider>`, and Splitter, a control with its element
 `<uni-splitter>`. Toolbar joined on 2026-12-07 (owner, the Toolbar spec,
-#240), a control with its element `<uni-toolbar>`. Menu joined on
-2026-12-07 (owner, the Menu spec, #238): MenuList, a control with its
-element `<uni-menu-list>`, and Menu, MenuList in a popover opened from a
-button, with its element `<uni-menu>`, built in the spec's three steps
-(a button, context menus, submenus).
+#240), a control with its element `<uni-toolbar>`. Disclosure and
+DisclosureGroup joined on 2026-12-07 (owner, the Disclosure spec, #234):
+controls with their elements `<uni-disclosure>` and `<uni-disclosure-group>`.
+Menu joined on 2026-12-07 (owner, the Menu spec, #238): MenuList, a control
+with its element `<uni-menu-list>`, and Menu, MenuList in a popover opened
+from a button, with its element `<uni-menu>`, built in the spec's three
+steps (a button, context menus, submenus).
 
 Button also covers navigation (link mode with `href`); there is no separate
 Link component. Field plus a text control is `<Name>Field` (TextField,

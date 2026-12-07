@@ -1,0 +1,50 @@
+<uni-disclosure-group id="faq" default-value='["shipping"]'>
+  <div data-uni="disclosure-group">
+    <uni-disclosure value="shipping">
+      <div data-uni="disclosure">
+        <h3>
+          <button data-element="Trigger">How long does shipping take?</button>
+        </h3>
+        <div data-element="Panel">
+          <p>Orders ship in two working days and arrive in three to five.</p>
+        </div>
+      </div>
+    </uni-disclosure>
+    <uni-disclosure value="returns">
+      <div data-uni="disclosure">
+        <h3>
+          <button data-element="Trigger">Can I return an order?</button>
+        </h3>
+        <div data-element="Panel">
+          <p>Within 30 days, unused and in its box. Returns are free.</p>
+        </div>
+      </div>
+    </uni-disclosure>
+    <uni-disclosure value="billing">
+      <div data-uni="disclosure">
+        <h3>
+          <button data-element="Trigger">When am I charged?</button>
+        </h3>
+        <div data-element="Panel">
+          <p>When the order ships, not when you place it.</p>
+        </div>
+      </div>
+    </uni-disclosure>
+  </div>
+</uni-disclosure-group>
+
+<uni-disclosure id="advanced">
+  <div data-uni="disclosure">
+    <h3>
+      <button data-element="Trigger">Advanced settings</button>
+    </h3>
+    <div data-element="Panel">
+      <p>Find in page reaches this text while the section is closed.</p>
+      <label>Proxy server <input /></label>
+    </div>
+  </div>
+</uni-disclosure>
+
+<output id="log">
+  Open a section with the mouse or the keyboard, or find "proxy" in the page.
+</output>

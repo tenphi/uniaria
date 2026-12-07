@@ -35,6 +35,8 @@ import './autocomplete';
 import './combobox';
 import './form';
 import './tabs';
+import './disclosure';
+import './disclosure-group';
 import './slider';
 import './splitter';
 import './toolbar';
