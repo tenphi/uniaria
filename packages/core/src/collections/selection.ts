@@ -104,7 +104,7 @@ export function createSelection<Change = unknown>(
       setValue(next, change);
     },
     selectAll(change) {
-      if (isReadOnly() || isDisabled()) return;
+      if (!options.isMultiple() || isReadOnly() || isDisabled()) return;
       const current = options.value();
       const has = new Set(current);
       setValue(

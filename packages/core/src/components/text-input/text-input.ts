@@ -18,6 +18,7 @@ import {
   partElement,
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
+import { onFormReset } from '../../dom/form-reset';
 import type { ChangeOptions } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 
@@ -94,10 +95,8 @@ export const textInput = defineBehavior({
       isTyping = false,
     ): boolean => {
       const isControlled = props.value.isControlled();
-      if (isControlled && isTyping) {
-        pending.push(typed);
-        draft.set(typed);
-      }
+      const isDrafted = isControlled && isTyping;
+      if (isDrafted) pending.push(typed);
       // A cancelled edit, here or by a composer the change passed on to,
       // puts the value back in the element. A controlled one the owner
       // doesn't take goes back through the pending drafts.
@@ -111,8 +110,14 @@ export const textInput = defineBehavior({
       if (isCanceled) {
         drop();
         writeAgain();
-      } else if (!isTaken && (!isControlled || !isTyping)) writeAgain();
-      return isTaken && !isCanceled;
+        return false;
+      }
+      // The draft goes on once the owner heard the change, so what reads
+      // the text while it does (the agent bridge's report) reads the text
+      // from before; it flushes with the change all the same.
+      if (isDrafted) draft.set(typed);
+      else if (!isTaken) writeAgain();
+      return isTaken;
     };
     const onInput = (event: Event) => {
       setText(
@@ -135,7 +140,6 @@ export const textInput = defineBehavior({
       if (!form) return;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const onReset = (resetEvent: Event) => {
-        if (resetEvent.defaultPrevented) return;
         ctx.batch(() => {
           drop();
           props.value.reset({
@@ -148,9 +152,9 @@ export const textInput = defineBehavior({
         clearTimeout(timer);
         timer = setTimeout(writeAgain);
       };
-      form.addEventListener('reset', onReset);
+      const stopReset = onFormReset(form, onReset);
       return () => {
-        form.removeEventListener('reset', onReset);
+        stopReset();
         clearTimeout(timer);
       };
     });

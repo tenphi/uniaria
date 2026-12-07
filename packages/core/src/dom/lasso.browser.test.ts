@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { commands } from 'vitest/browser';
 
 import { createInstance, defineBehavior } from '../runtime';
@@ -213,6 +213,28 @@ describe('createLasso', () => {
     surface.scrollTop = 60;
     surface.dispatchEvent(new Event('scroll'));
     // The pointer stayed; the content moved up 60 px under it.
+    expect(touched()).toEqual(['a', 'd']);
+    expect(lasso.style.height).toBe('105px');
+    pointer('pointerup', at(50, 50));
+  });
+
+  it('follows a scroll of what is around the surface, under a pointer at rest', async () => {
+    onTestFinished(() => {
+      document.body.removeAttribute('style');
+      window.scrollTo(0, 0);
+    });
+    // The page scrolls the surface: the wheel, the keyboard or a script.
+    document.body.style.height = '3000px';
+    window.scrollTo(0, 0);
+    const { surface, lasso, at, touched } = mount();
+    pointer('pointerdown', at(5, 5), {}, surface);
+    pointer('pointermove', at(50, 50));
+    expect(touched()).toEqual(['a']);
+    window.scrollTo(0, 60);
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+    // The pointer stayed; the surface moved up 60 px under it.
     expect(touched()).toEqual(['a', 'd']);
     expect(lasso.style.height).toBe('105px');
     pointer('pointerup', at(50, 50));

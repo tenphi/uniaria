@@ -49,7 +49,7 @@
   [data-uni="slider"]:where(:not([data-disabled]):not([data-invalid])) [data-element="Thumb"]:where(:not([data-uni="slider"] [data-uni]:not([data-uni="slider"]) *)):where(:not([data-dragging]):not([data-hovered])), [data-uni="slider"]:where([data-readonly]:not([data-disabled]):not([data-invalid])) [data-element="Thumb"]:where(:not([data-uni="slider"] [data-uni]:not([data-uni="slider"]) *)):where(:not([data-dragging])[data-hovered]) { background-color: var(--uni-accent-fill-color); }
 }
 
-[data-uni="slider"] [data-element="Thumb"]:where(:not([data-uni="slider"] [data-uni]:not([data-uni="slider"]) *)):where(:not([data-focus-visible])) { outline: 0 solid transparent; outline-offset: var(--uni-border-width); }
+[data-uni="slider"] [data-element="Thumb"]:where(:not([data-uni="slider"] [data-uni]:not([data-uni="slider"]) *)):where(:not([data-focus-visible])) { outline: 0 solid transparent; outline-offset: calc(2 * var(--uni-border-width)); }
 
 @media (not (forced-colors: active)) {
   [data-uni="slider"] [data-element="Thumb"]:where(:not([data-uni="slider"] [data-uni]:not([data-uni="slider"]) *)) { forced-color-adjust: auto; }
@@ -69,7 +69,7 @@
   [data-uni="slider"]:where(:not([data-disabled]):not([data-invalid])) [data-element="EndThumb"]:where(:not([data-uni="slider"] [data-uni]:not([data-uni="slider"]) *)):where(:not([data-dragging]):not([data-hovered])), [data-uni="slider"]:where([data-readonly]:not([data-disabled]):not([data-invalid])) [data-element="EndThumb"]:where(:not([data-uni="slider"] [data-uni]:not([data-uni="slider"]) *)):where(:not([data-dragging])[data-hovered]) { background-color: var(--uni-accent-fill-color); }
 }
 
-[data-uni="slider"] [data-element="EndThumb"]:where(:not([data-uni="slider"] [data-uni]:not([data-uni="slider"]) *)):where(:not([data-focus-visible])) { outline: 0 solid transparent; outline-offset: var(--uni-border-width); }
+[data-uni="slider"] [data-element="EndThumb"]:where(:not([data-uni="slider"] [data-uni]:not([data-uni="slider"]) *)):where(:not([data-focus-visible])) { outline: 0 solid transparent; outline-offset: calc(2 * var(--uni-border-width)); }
 
 @media (not (forced-colors: active)) {
   [data-uni="slider"] [data-element="EndThumb"]:where(:not([data-uni="slider"] [data-uni]:not([data-uni="slider"]) *)) { forced-color-adjust: auto; }
@@ -134,7 +134,7 @@
 }
 
 @media (not (forced-colors: active)) {
-  [data-uni="slider"]:where(:not([data-invalid])) [data-element="Thumb"]:where(:not([data-uni="slider"] [data-uni]:not([data-uni="slider"]) *)):where([data-focus-visible]) { outline: var(--uni-outline-width) solid var(--uni-accent-outline-color); outline-offset: var(--uni-border-width); }
+  [data-uni="slider"]:where(:not([data-invalid])) [data-element="Thumb"]:where(:not([data-uni="slider"] [data-uni]:not([data-uni="slider"]) *)):where([data-focus-visible]) { outline: var(--uni-outline-width) solid var(--uni-accent-outline-color); outline-offset: calc(2 * var(--uni-border-width)); }
 }
 
 @media (forced-colors: active) {
@@ -150,7 +150,7 @@
 }
 
 @media (not (forced-colors: active)) {
-  [data-uni="slider"]:where(:not([data-invalid])) [data-element="EndThumb"]:where(:not([data-uni="slider"] [data-uni]:not([data-uni="slider"]) *)):where([data-focus-visible]) { outline: var(--uni-outline-width) solid var(--uni-accent-outline-color); outline-offset: var(--uni-border-width); }
+  [data-uni="slider"]:where(:not([data-invalid])) [data-element="EndThumb"]:where(:not([data-uni="slider"] [data-uni]:not([data-uni="slider"]) *)):where([data-focus-visible]) { outline: var(--uni-outline-width) solid var(--uni-accent-outline-color); outline-offset: calc(2 * var(--uni-border-width)); }
 }
 
 @media (forced-colors: active) {
@@ -184,7 +184,7 @@
 }
 
 @media (not (forced-colors: active)) {
-  [data-uni="slider"]:where([data-invalid]) [data-element="Thumb"]:where(:not([data-uni="slider"] [data-uni]:not([data-uni="slider"]) *)):where([data-focus-visible]) { outline: var(--uni-outline-width) solid var(--uni-danger-outline-color); outline-offset: var(--uni-border-width); }
+  [data-uni="slider"]:where([data-invalid]) [data-element="Thumb"]:where(:not([data-uni="slider"] [data-uni]:not([data-uni="slider"]) *)):where([data-focus-visible]) { outline: var(--uni-outline-width) solid var(--uni-danger-outline-color); outline-offset: calc(2 * var(--uni-border-width)); }
 }
 
 [data-uni="slider"]:where(:is([data-disabled], [data-readonly])) [data-element="Thumb"]:where(:not([data-uni="slider"] [data-uni]:not([data-uni="slider"]) *)) { cursor: default; }
@@ -194,7 +194,7 @@
 }
 
 @media (not (forced-colors: active)) {
-  [data-uni="slider"]:where([data-invalid]) [data-element="EndThumb"]:where(:not([data-uni="slider"] [data-uni]:not([data-uni="slider"]) *)):where([data-focus-visible]) { outline: var(--uni-outline-width) solid var(--uni-danger-outline-color); outline-offset: var(--uni-border-width); }
+  [data-uni="slider"]:where([data-invalid]) [data-element="EndThumb"]:where(:not([data-uni="slider"] [data-uni]:not([data-uni="slider"]) *)):where([data-focus-visible]) { outline: var(--uni-outline-width) solid var(--uni-danger-outline-color); outline-offset: calc(2 * var(--uni-border-width)); }
 }
 
 [data-uni="slider"]:where(:is([data-disabled], [data-readonly])) [data-element="EndThumb"]:where(:not([data-uni="slider"] [data-uni]:not([data-uni="slider"]) *)) { cursor: default; }
@@ -220,7 +220,7 @@
 }
 
 @media (forced-colors: active) {
-  [data-uni="slider"] [data-element="Thumb"]:where(:not([data-uni="slider"] [data-uni]:not([data-uni="slider"]) *)):where([data-focus-visible]) { outline: var(--uni-outline-width) solid canvastext; outline-offset: var(--uni-border-width); }
+  [data-uni="slider"] [data-element="Thumb"]:where(:not([data-uni="slider"] [data-uni]:not([data-uni="slider"]) *)):where([data-focus-visible]) { outline: var(--uni-outline-width) solid highlight; outline-offset: calc(2 * var(--uni-border-width)); }
 }
 
 @media (not (forced-colors: active)) {
@@ -228,7 +228,7 @@
 }
 
 @media (forced-colors: active) {
-  [data-uni="slider"] [data-element="EndThumb"]:where(:not([data-uni="slider"] [data-uni]:not([data-uni="slider"]) *)):where([data-focus-visible]) { outline: var(--uni-outline-width) solid canvastext; outline-offset: var(--uni-border-width); }
+  [data-uni="slider"] [data-element="EndThumb"]:where(:not([data-uni="slider"] [data-uni]:not([data-uni="slider"]) *)):where([data-focus-visible]) { outline: var(--uni-outline-width) solid highlight; outline-offset: calc(2 * var(--uni-border-width)); }
 }
 
 @media (forced-colors: active) {

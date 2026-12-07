@@ -145,6 +145,27 @@ function refOf(instance: Instance, key: string): string {
   return back ?? `c${++mind.count}`;
 }
 
+/**
+ * Takes back the ref of an instance that left the page and came back (a
+ * moved element), so a component mounting with its key doesn't get it
+ * too. If one already did while it was away, it gets a new ref instead.
+ */
+function reclaim(instance: Instance): void {
+  const mind = memory();
+  const known = mind.byInstance.get(instance);
+  if (!known || mind.live.get(known.ref) === known) return;
+  if (mind.live.has(known.ref)) {
+    mind.byInstance.delete(instance);
+    return;
+  }
+  const queue = mind.retired.get(known.key);
+  const at = queue?.indexOf(known.ref) ?? -1;
+  if (at >= 0) queue!.splice(at, 1);
+  if (queue && !queue.length) mind.retired.delete(known.key);
+  mind.offPage.delete(known.ref);
+  mind.live.set(known.ref, known);
+}
+
 /** Keeps what a component that left showed, if it held a value. */
 function keepOffPage(seen: Seen): void {
   const mind = memory();
@@ -410,6 +431,7 @@ export function scanPage(): Page {
   for (const seen of [...memory().live.values()]) {
     if (!instances.has(seen.instance)) retire(seen);
   }
+  for (const instance of instances) reclaim(instance);
   const all = new Map<Instance, Entry>();
   for (const instance of instances) {
     const entry = read(instance);
@@ -624,6 +646,15 @@ export const fieldKey = (keys: readonly string[]): string | undefined =>
 /** The reported keys that are the component's state, not extras. */
 export const stateKeys = (entry: Entry): string[] =>
   Object.keys(entry.reported).filter((key) => !SHOWN.includes(key));
+
+/**
+ * The reported keys a change can move, for `observe`: the state, and an
+ * autocomplete's `query`, which a person types and an agent sets.
+ */
+export const changeKeys = (entry: Entry): string[] =>
+  Object.keys(entry.reported).filter(
+    (key) => key === 'query' || !SHOWN.includes(key),
+  );
 
 /** The text of a field's error, while it shows one. */
 function errorsOf(entry: Entry): string[] {

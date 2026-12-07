@@ -4,7 +4,7 @@ description: An optional look for every component, as prebuilt CSS, as CSS built
 ---
 
 UniAria has no look, and everything in [Styling](./styling.md) works without
-this page. `@uniaria/styles` adds one: a neutral look for all 18 components,
+this page. `@uniaria/styles` adds one: a neutral look for all 20 components,
 accessible in every scheme, which you can keep, retheme
 ([Theming](./theming.mdx)) or replace part by part. The demos on these pages
 use it.
@@ -31,7 +31,7 @@ that need them.
 @import '@uniaria/styles/css';
 ```
 
-That is everything: the tokens and all 18 components. The package has a file
+That is everything: the tokens and all 20 components. The package has a file
 for each part of it too:
 
 | Import                                | Holds                                                                  |
@@ -158,7 +158,7 @@ writeFileSync(
 | ------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `palette`     | The package's          | The colors: a palette from [`createPalette()`](./theming.mdx#your-palette), or `false` to leave them out.                               |
 | `tokens`      | None                   | Tokens over the sizes and the palette, as CSS: one value, or one per scheme ([Theming](./theming.mdx#tokens)).                          |
-| `components`  | All 18                 | The components to style; `[]` writes the tokens only.                                                                                   |
+| `components`  | All 20                 | The components to style; `[]` writes the tokens only.                                                                                   |
 | `overrides`   | None                   | Tasty styles merged into a component's, by its name (`checkbox`), or into a part outside its root, by its marker (`'popover-trigger'`). |
 | `extraThemes` | `['warning', 'note']`  | The status themes to write, which no component uses: they are there for yours.                                                          |
 | `schemes`     | Dark and high contrast | `{ dark: false }` or `{ highContrast: false }` leaves those schemes out.                                                                |
@@ -176,8 +176,13 @@ it returns.
 ## Tasty style objects
 
 In a project that uses Tasty, take the source itself. Each component's object
-is an entry of its own, `@uniaria/styles/<name>`, and the parts outside a
-root have theirs (`dialogTriggerStyles`, `popoverTriggerStyles`):
+is an entry of its own, `@uniaria/styles/<name>`, and `@uniaria/styles` has
+them all. The parts outside a root have theirs, from the same places: Button's
+and ToggleButton's `buttonFrameStyles` and `buttonExtrasStyles`
+(`toggleButtonFrameStyles`, …), and Popover's and Dialog's
+`popoverTriggerStyles` with `popoverTriggerLabelStyles`,
+`popoverTriggerDescriptionStyles`, `popoverTriggerFrameStyles` and
+`popoverTriggerExtrasStyles` (`dialogTriggerStyles`, …):
 
 ```tsx
 import { configure, tasty } from '@tenphi/tasty';
@@ -234,3 +239,7 @@ export default {
   CSS; text takes the page's font, at the sizes of the tokens.
 - **Custom element hosts.** The styles target the parts inside
   `<uni-checkbox>`, never the host, which keeps its default display.
+- **Loading, validating and collapsing.** A list that loads
+  (`data-loading`), a field whose value is being validated
+  (`data-validating`) and a collapsed Splitter panel (`data-collapsed`) look
+  as they do otherwise: a spinner or a pending look is yours to draw.

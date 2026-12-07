@@ -68,14 +68,34 @@ export const buttonLookStyles = {
   },
 } satisfies Styles;
 
+/** A state map with `pressed` read as `pressed`, another state or more. */
+function pressedAs(
+  map: Readonly<Record<string, string>>,
+  pressed: string,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(map).map(([key, value]) => [
+      key.replace(/\bpressed\b/, pressed),
+      value,
+    ]),
+  );
+}
+
 /**
  * Button's look on a root whose label and description are `parts`: its
  * own, or a trigger's outside its component's root
- * (`[data-uni-part="popover-trigger-label"]`).
+ * (`[data-uni-part="popover-trigger-label"]`). `pressed` is the state
+ * that shows the press: a trigger looks pressed while its overlay is open
+ * too (`(pressed | open)`), as UI Kit's popover and menu triggers do.
  */
-export function buttonItemStyles(parts: ItemParts): Styles {
+export function buttonItemStyles(
+  parts: ItemParts,
+  pressed = 'pressed',
+): Styles {
   return {
     ...buttonLookStyles,
+    fill: pressedAs(buttonLookStyles.fill, pressed),
+    border: pressedAs(buttonLookStyles.border, pressed),
     ...itemRootStyles(parts),
   };
 }

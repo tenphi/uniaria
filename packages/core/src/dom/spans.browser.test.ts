@@ -630,7 +630,7 @@ describe('createSpans from code', () => {
     expect(api.spans.update('a', { end: 400 })).toBe(true);
     expect(changes[0]!.spans[0]).toMatchObject({ start: 60, end: 240 });
     expect(changes[0]!.details).toEqual({ id: 'a', action: 'resize' });
-    expect(changes[0]!.change).toEqual({ reason: 'action' });
+    expect(changes[0]!.change).toMatchObject({ reason: 'action' });
     expect(api.spans.update('a', { start: 0, end: 180 })).toBe(true);
     expect(changes[1]!.details.action).toBe('move');
     expect(api.spans.remove('b')).toBe(true);

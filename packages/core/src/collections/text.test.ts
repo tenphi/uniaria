@@ -59,6 +59,16 @@ describe('startsWith and endsWith', () => {
     expect(startsWith('ab', 'abc', collator)).toBe(false);
     expect(endsWith('bc', 'abc', collator)).toBe(false);
   });
+
+  it('never match a query longer than the text, as contains does', () => {
+    // The collator takes ß for ss, so the whole text equals the query.
+    expect(contains('Straße', 'strasse', collator)).toBe(false);
+    expect(startsWith('Straße', 'strasse', collator)).toBe(false);
+    expect(endsWith('Straße', 'strasse', collator)).toBe(false);
+    expect(
+      matchRanges('Straße', 'strasse', collator, { mode: 'startsWith' }),
+    ).toEqual([]);
+  });
 });
 
 describe('contains', () => {

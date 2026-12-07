@@ -36,10 +36,19 @@
  *   release the page missed); `pointercancel` cancels it.
  * - **The click after.** A drag that moved 3 px or more from the press
  *   prevents the click its release causes, so a drag never follows a link
- *   or toggles what it ends on (UI SDK).
+ *   or toggles what it ends on (UI SDK), also when Escape or `cancel()`
+ *   ended it before the release.
  * - **Escape.** With `shouldCancelOnEscape()`, Escape cancels a pointer drag
  *   and its default is prevented, so a layer around skips it (UI SDK, which
  *   also stops it; UniAria never stops propagation).
+ * - **Losing focus.** The window losing focus cancels a pointer drag, so
+ *   none goes on where nobody sees it (dnd-kit cancels when the page is
+ *   hidden; React Aria and UI SDK don't).
+ * - **Why it ended.** `dragend` says what ended it in `cause`, besides
+ *   `isCanceled`, so a definition can treat cancels apart, as Slider and
+ *   Area do: Escape and the window losing focus put back what the drag
+ *   moved, while `pointercancel` (a touch scroll, a system gesture) and a
+ *   stop keep what it reached.
  * - **Keys.** Each arrow is a drag of its own, one step along its axis
  *   (`deltaX` or `deltaY` of ±1), as in React Aria; the definition scales
  *   it. Arrows are physical: Left is -1 in either reading direction.
@@ -60,6 +69,26 @@ import { disableTextSelection, restoreTextSelection } from './text-selection';
 import type { DomPartProps, InteractionContext } from './types';
 import { partEffect, partElement } from './types';
 
+/**
+ * What ended a drag: `release` when it finished (the pointer lifted, a
+ * mouse moved with no button down, as after a release the page missed, or
+ * an arrow key's step), and the rest when it was canceled. `pointercancel`:
+ * the browser canceled the pointer, as when a touch turns into a scroll or
+ * a system gesture takes it. `press`: a new press of the same kind, so the
+ * drag missed its release. `escape`: Escape, with `shouldCancelOnEscape()`.
+ * `blur`: the window lost focus. `cancel`: `cancel()`. `disabled`:
+ * `isDisabled()` turned true. `stop`: the instance stopped.
+ */
+export type DragEndCause =
+  | 'release'
+  | 'pointercancel'
+  | 'press'
+  | 'escape'
+  | 'blur'
+  | 'cancel'
+  | 'disabled'
+  | 'stop';
+
 export interface DragDetail {
   readonly type: 'dragstart' | 'drag' | 'dragend';
   /** `keyboard` for an arrow key. */
@@ -78,8 +107,16 @@ export interface DragDetail {
   /** Where the pointer is, in client coordinates; the part's center for a key. */
   readonly x: number;
   readonly y: number;
-  /** On `dragend`: Escape, `pointercancel`, `cancel()` or a stop ended it. */
+  /**
+   * On `dragend`: Escape, `pointercancel`, the window losing focus,
+   * `cancel()`, disabling or a stop ended it; `cause` says which.
+   */
   readonly isCanceled: boolean;
+  /**
+   * On `dragend`: what ended it; `isCanceled` unless `release`. `undefined`
+   * on `dragstart` and `drag`.
+   */
+  readonly cause?: DragEndCause;
   /**
    * The event behind the report, for `changeOf()`: the last pointer event,
    * or the key's `keydown`.
@@ -120,7 +157,10 @@ export interface DragOptions {
   /** The drag starts; `false` lets the press go, like a drag that can't start. */
   onDragStart?(detail: DragDetail): boolean | void;
   onDrag?(detail: DragDetail): void;
-  /** The drag ends, `isCanceled` when it didn't finish. */
+  /**
+   * The drag ends, `isCanceled` when it didn't finish, and `cause` saying
+   * what ended it.
+   */
   onDragEnd?(detail: DragDetail): void;
 }
 
@@ -129,7 +169,7 @@ export interface Drag {
   isDragging(): boolean;
   /** `pointerdown` and `keydown`, for the part's props (`mergeHandlers()`). */
   readonly handlers: NonNullable<DomPartProps['on']>;
-  /** Ends the drag in progress as canceled. */
+  /** Ends the drag in progress as canceled, with the `cancel` cause. */
   cancel(): void;
 }
 
@@ -186,13 +226,14 @@ export function createDrag(
       x: number;
       y: number;
     },
-    isCanceled = false,
+    cause?: DragEndCause,
   ): DragDetail => ({
     type,
     pointerType,
     target,
     ...moves,
-    isCanceled,
+    isCanceled: cause !== undefined && cause !== 'release',
+    cause,
     event,
     shiftKey: event.shiftKey,
     ctrlKey: event.ctrlKey,
@@ -204,7 +245,7 @@ export function createDrag(
     type: DragDetail['type'],
     drag: Running,
     event: PointerEvent,
-    isCanceled = false,
+    cause?: DragEndCause,
   ) =>
     detail(
       type,
@@ -219,11 +260,11 @@ export function createDrag(
         x: event.clientX,
         y: event.clientY,
       },
-      isCanceled,
+      cause,
     );
 
   /** Ends the drag; `event` is the last pointer event. */
-  const end = (drag: Running, event: PointerEvent, isCanceled: boolean) => {
+  const end = (drag: Running, event: PointerEvent, cause: DragEndCause) => {
     if (running !== drag) return;
     running = null;
     drag.stop();
@@ -231,7 +272,7 @@ export function createDrag(
       isDragging.set(false);
       if (!drag.hasStarted) return;
       options.onDragEnd?.({
-        ...pointerDetail('dragend', drag, event, isCanceled),
+        ...pointerDetail('dragend', drag, event, cause),
         deltaX: 0,
         deltaY: 0,
       });
@@ -256,7 +297,7 @@ export function createDrag(
       // ends before `shouldStart` hears the new press, so a definition
       // that keeps a gesture per press never ends the new one with it.
       if (running.down.pointerType !== event.pointerType) return;
-      end(running, running.last, true);
+      end(running, running.last, 'press');
     }
     if (options.shouldStart?.(event) === false) return;
     // No text selection and no native drag, as in React Aria; focus moves
@@ -282,7 +323,7 @@ export function createDrag(
     const onMove = (move: PointerEvent) => {
       if (move.pointerId !== event.pointerId || running !== drag) return;
       if (move.pointerType === 'mouse' && move.buttons === 0) {
-        return end(drag, move, false);
+        return end(drag, move, 'release');
       }
       drag.last = move;
       const offsetX = move.clientX - event.clientX;
@@ -325,16 +366,24 @@ export function createDrag(
     const onUp = (up: PointerEvent) => {
       if (up.pointerId !== event.pointerId) return;
       if (drag.hasMovedFar) preventNextClick(doc);
-      end(drag, up, false);
+      end(drag, up, 'release');
     };
     const onCancel = (cancel: PointerEvent) => {
-      if (cancel.pointerId === event.pointerId) end(drag, cancel, true);
+      if (cancel.pointerId === event.pointerId) {
+        end(drag, cancel, 'pointercancel');
+      }
     };
     const onKeyDown = (key: KeyboardEvent) => {
       if (key.key !== 'Escape' || !drag.hasStarted) return;
       if (!(options.shouldCancelOnEscape?.() ?? false)) return;
       key.preventDefault();
-      end(drag, drag.last, true);
+      abandon(drag, 'escape');
+    };
+    // The window lost focus (another window, a system dialog): the drag
+    // goes on where nobody sees it, so it ends as canceled.
+    const view = doc.defaultView;
+    const onBlur = (blur: Event) => {
+      if (blur.target === view) abandon(drag, 'blur');
     };
 
     const listeners = [
@@ -346,6 +395,7 @@ export function createDrag(
       doc.addEventListener(type, listener);
     }
     doc.addEventListener('keydown', onKeyDown, true);
+    view?.addEventListener('blur', onBlur);
     if (pointerType === 'touch') disableTextSelection(element);
 
     const drag: Running = {
@@ -362,6 +412,7 @@ export function createDrag(
           doc.removeEventListener(type, listener);
         }
         doc.removeEventListener('keydown', onKeyDown, true);
+        view?.removeEventListener('blur', onBlur);
         if (element.hasPointerCapture?.(event.pointerId)) {
           element.releasePointerCapture(event.pointerId);
         }
@@ -405,25 +456,40 @@ export function createDrag(
       if (options.onDragStart?.(start) === false) return;
       options.onDrag?.(detail('drag', 'keyboard', element, event, moves));
       options.onDragEnd?.(
-        detail('dragend', 'keyboard', element, event, {
-          ...moves,
-          deltaX: 0,
-          deltaY: 0,
-        }),
+        detail(
+          'dragend',
+          'keyboard',
+          element,
+          event,
+          { ...moves, deltaX: 0, deltaY: 0 },
+          'release',
+        ),
       );
     });
   };
 
-  const cancel = () => {
-    if (running) end(running, running.last, true);
+  /**
+   * Cancels a drag whose pointer is still down (Escape, the window losing
+   * focus, `cancel()`, disabled, stopped): the click its release causes is
+   * still the drag's.
+   */
+  const abandon = (drag: Running, cause: DragEndCause) => {
+    if (drag.hasMovedFar) {
+      preventReleaseClick(drag.element.ownerDocument, drag.down.pointerId);
+    }
+    end(drag, drag.last, cause);
+  };
+
+  const cancelWith = (cause: DragEndCause) => {
+    if (running) abandon(running, cause);
   };
 
   ctx.watch(isDisabled, (disabled) => {
-    if (disabled) cancel();
+    if (disabled) cancelWith('disabled');
   });
-  // Stopping mid-drag ends it as canceled, so the definition puts back what
-  // it moved.
-  ctx.effect(() => cancel);
+  // Stopping mid-drag ends it as canceled, with the `stop` cause, so the
+  // definition decides whether to keep or put back what it moved.
+  ctx.effect(() => () => cancelWith('stop'));
 
   const { part } = options;
   if (part !== undefined) {
@@ -445,8 +511,32 @@ export function createDrag(
       pointerdown: onPointerDown,
       keydown: onKeyDown,
     },
-    cancel,
+    cancel: () => cancelWith('cancel'),
   };
+}
+
+/**
+ * Prevents the click that the release of `pointerId` causes, for a drag
+ * that ended before it: the next `pointerup` of that pointer, forgotten on
+ * its `pointercancel` or a new press of it (a release the page missed).
+ */
+function preventReleaseClick(doc: Document, pointerId: number): void {
+  const onUp = (event: PointerEvent) => {
+    if (event.pointerId !== pointerId) return;
+    forget();
+    preventNextClick(doc);
+  };
+  const onEnd = (event: PointerEvent) => {
+    if (event.pointerId === pointerId) forget();
+  };
+  const forget = () => {
+    doc.removeEventListener('pointerup', onUp, true);
+    doc.removeEventListener('pointercancel', onEnd, true);
+    doc.removeEventListener('pointerdown', onEnd, true);
+  };
+  doc.addEventListener('pointerup', onUp, true);
+  doc.addEventListener('pointercancel', onEnd, true);
+  doc.addEventListener('pointerdown', onEnd, true);
 }
 
 /**

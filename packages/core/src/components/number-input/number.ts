@@ -18,6 +18,8 @@
  * counted from the minimum, and adding in decimal, as React Aria's.
  */
 
+import { decimalsOf } from '../../dom/decimals';
+
 export function clamp(value: number, min = -Infinity, max = Infinity): number {
   return Math.min(Math.max(value, min), max);
 }
@@ -70,12 +72,12 @@ export function snapToStep(
   return roundToStepPrecision(snapped, step);
 }
 
-const decimals = (value: number): number =>
-  value.toString().split('.')[1]?.length ?? 0;
-
-/** `a + b` in decimal, so 0.1 + 0.2 is 0.3. */
+/**
+ * `a + b` in decimal, so 0.1 + 0.2 is 0.3, and a step written with an
+ * exponent (`1e-7`) keeps its decimals.
+ */
 export function addDecimal(a: number, b: number): number {
   if (Number.isInteger(a) && Number.isInteger(b)) return a + b;
-  const pow = 10 ** Math.max(decimals(a), decimals(b));
+  const pow = 10 ** Math.max(decimalsOf(a), decimalsOf(b));
   return (Math.round(a * pow) + Math.round(b * pow)) / pow;
 }

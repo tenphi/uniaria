@@ -222,6 +222,47 @@ describe('createBinder', () => {
     expect(instance.element('root')).toBeNull();
   });
 
+  it('claims nothing on its elements while stopped', () => {
+    const { root } = setup();
+    // A host taken off the page stops its binder and keeps its parts.
+    const gone = createBinder(createInstance(toy, { props: { label: 'Old' } }));
+    gone.attach('root', root);
+    gone.start();
+    gone.stop();
+
+    const next = createBinder(createInstance(toy, { props: { label: 'New' } }));
+    next.attach('root', root);
+    next.start();
+    expect(root.getAttribute('aria-label')).toBe('New');
+    next.attach('root', null);
+    expect(root.hasAttribute('aria-label')).toBe(false);
+    next.stop();
+
+    // Started again, it writes what it claims.
+    gone.start();
+    expect(root.getAttribute('aria-label')).toBe('Old');
+    gone.stop();
+  });
+
+  it('dispatches to both elements after two parts swap them', () => {
+    const { host, root, item } = setup();
+    const instance = createInstance(toy);
+    const binder = createBinder(instance, { host });
+    binder.attach('root', root);
+    binder.attach('item', item);
+    binder.start();
+
+    // A re-render that moves each part onto the other's element.
+    binder.attach('root', item);
+    binder.attach('item', root);
+    item.click();
+    expect(instance.getState().on).toBe(true);
+    expect(item.hasAttribute('data-on')).toBe(true);
+    root.click();
+    expect(instance.getState().on).toBe(true);
+    binder.stop();
+  });
+
   describe('part ids', () => {
     /** A trigger that controls a panel, as a disclosure's. */
     const disclosure = defineBehavior({
@@ -908,6 +949,31 @@ describe('createBinder with item parts', () => {
 
     binder.attachItem('row', 'a', null);
     expect(row('b').hasAttribute('data-tone')).toBe(false);
+    binder.stop();
+  });
+
+  it('dispatches to both rows after they swap keys in place', () => {
+    const { host, row } = setupRows(['a', 'b']);
+    const first = row('a');
+    const second = row('b');
+    const instance = createInstance(rows);
+    const binder = createBinder(instance, { host });
+    binder.attachItem('row', 'a', first);
+    binder.attachItem('row', 'b', second);
+    binder.start();
+
+    // An index-keyed list re-rendered as b, a reuses both elements.
+    first.dataset.key = 'b';
+    second.dataset.key = 'a';
+    binder.attachItem('row', 'b', first);
+    binder.attachItem('row', 'a', second);
+    expect(binder.itemOf(first)).toEqual({ part: 'row', key: 'b' });
+    expect(binder.itemOf(second)).toEqual({ part: 'row', key: 'a' });
+    first.click();
+    expect(instance.getState().active).toBe('b');
+    second.click();
+    expect(instance.getState().active).toBe('a');
+    expect(second.hasAttribute('data-active')).toBe(true);
     binder.stop();
   });
 

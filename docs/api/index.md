@@ -27,8 +27,8 @@ Import from these paths, never from files inside a package.
 | `@uniaria/core`                 | `defineBehavior`, `prop`, `bindable`, `event`, `createInstance` and the runtime types                                                                                    | [Runtime](./core.md)                                             |
 | `@uniaria/core/dom`             | `configure` for page-wide settings; interactions, focus, layers, positioning and the announcer for definition authors; the binder and part discovery for adapter authors | [DOM layer](./dom.md)                                            |
 | `@uniaria/core/collections`     | `createListCollection`, `createSelection`, `arrowDirection`, `createTypeahead`, `findByText`                                                                             | [Collections](./collections.md)                                  |
-| `@uniaria/core/virtual`         | `virtualizer`, the engine a virtualized Listbox, Autocomplete, Select or Combobox takes                                                                                  | [Collections](./collections.md#virtualization)                   |
-| `@uniaria/core/agent`           | `createAgent`, `registerTools`, `agentTools` and the protocol types, for an AI agent that operates the page                                                              | [Agent bridge](./agent.md)                                       |
+| `@uniaria/core/virtual`         | `virtualizer`, the engine a virtualized Listbox, Autocomplete, Select, Combobox or `createVirtualizer` takes                                                             | [Collections](./collections.md#virtualization)                   |
+| `@uniaria/core/agent`           | `createAgent`, `registerTools`, `agentTools`, `observe`, `elementOf` and the protocol types, for an AI agent that operates the page                                      | [Agent bridge](./agent.md)                                       |
 | `@uniaria/core/history`         | `createHistory`, `stageChanges` and `describeEntry` on top of the agent bridge, and `createUndoStack`                                                                    | [History](./history.md)                                          |
 | `@uniaria/core/async-options`   | `createAsyncOptions`, options loaded for what the user types                                                                                                             | [Async options](./async-options.md)                              |
 | `@uniaria/core/gesture`         | `createVelocityTracker`, `projectDistance`, `solveSpring`, `rubberBand`, `sectorOf`: the math of throws, springs, stretches and directions                               | [Gestures](./gesture.md)                                         |
@@ -74,6 +74,7 @@ and field layouts that compose them.
 | `radio-group`    | `radioGroup`    | `<uni-radio-group>`    | [RadioGroup](../components/radio-group.mdx)                                          |
 | `radio`          | `radio`         | `<uni-radio>`          | [RadioGroup](../components/radio-group.mdx)                                          |
 | `slider`         | `slider`        | `<uni-slider>`         | [Slider](../components/slider.mdx)                                                   |
+| `splitter`       | `splitter`      | `<uni-splitter>`       | [Splitter](../components/splitter.mdx)                                               |
 | `dialog`         | `dialog`        | `<uni-dialog>`         | [Dialog](../components/dialog.mdx)                                                   |
 | `popover`        | `popover`       | `<uni-popover>`        | [Popover](../components/popover.mdx)                                                 |
 | `tooltip`        | `tooltip`       | `<uni-tooltip>`        | [Tooltip](../components/tooltip.mdx)                                                 |
@@ -85,7 +86,13 @@ and field layouts that compose them.
 
 Switch's definition is `toggleSwitch` because `switch` is a reserved word.
 `@uniaria/core/tooltip` also exports `tooltipLink`, the key other components
-take a tooltip through (see [links](./core.md#owners-and-links)), and
+take a tooltip through (see [links](./core.md#owners-and-links)). A
+definition of your own that takes one calls
+`linkTooltip(ctx, { hover, focus, anchor?, text?, textFallback? })` in
+`setup()`: it hands the tooltip the parts it opens from, is placed against
+and reads its text from (`textFallback`, `focus` by default, while no
+`text` part is rendered; `null` for none), and returns `describedBy()` and `labelledBy()`, the tooltip's id for
+the `focus` part's `aria-describedby` or `aria-labelledby`.
 `@uniaria/core/form` exports `formLink`, the key a field of your own finds
 its form through (see
 [A field of your own](../guide/custom-components.md#a-field-of-your-own)).

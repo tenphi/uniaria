@@ -63,11 +63,11 @@ import {
   spanValueOnGrid,
   stackSpans,
 } from '../collections';
-import type { ChangeOptions } from '../runtime';
+import type { ChangeDetails, ChangeOptions } from '../runtime';
 import { announce } from './announcer';
 import { createAutoScroll } from './auto-scroll';
 import type { AutoScroll, AutoScrollSettings } from './auto-scroll';
-import { changeOf } from './change';
+import { changeOf, requestChange } from './change';
 import { createDrag } from './drag';
 import { isComposing } from './events';
 import { isRtl } from './locale';
@@ -124,14 +124,16 @@ export interface SpansOptions<S extends Span = Span> {
   spans(): readonly S[];
   /**
    * Asks for new spans, once per drop, key or call. Pass `change` on to a
-   * bindable's `set()` and return what it returns. `details` says which
-   * span changed, and how.
+   * bindable's `set()`. `details` says which span changed, and how.
+   * Cancelling it refuses the change: `change.cancel()` here, or the
+   * bindable's owner cancelling the details it got. A controlled value
+   * that arrives on the next render isn't a refusal.
    */
   onSpansChange(
     spans: readonly S[],
-    change: ChangeOptions,
+    change: ChangeDetails,
     details: SpanChange,
-  ): boolean | void;
+  ): void;
   /** Where tracks start, in their units; 0. */
   min?(): number;
   /** Where tracks end; 100. */
@@ -195,7 +197,11 @@ export interface Spans<S extends Span = Span> {
   edgeProps(id: string, edge: SpanEdge): DomPartProps;
   /** The value under a point on a track, on the grid: for a hover line or a "new event at" menu. */
   valueAt(track: string, x: number, y: number): number;
-  /** Changes a span at once, inside the limits; the reason is `action` by default. Returns whether it took. */
+  /**
+   * Changes a span at once, inside the limits; the reason is `action` by
+   * default. Returns `false` when nothing changes or the change is
+   * cancelled.
+   */
   update(
     id: string,
     patch: Partial<Omit<S, 'id'>>,
@@ -451,7 +457,10 @@ export function createSpans<S extends Span = Span>(
     details: SpanChange,
   ) => {
     const span = find(spans, details.id) ?? find(value(), details.id);
-    if (options.onSpansChange(spans, change, details) === false) return false;
+    const isTaken = requestChange(change, (asked) =>
+      options.onSpansChange(spans, asked, details),
+    );
+    if (!isTaken) return false;
     if (span) say(details.action, span);
     return true;
   };

@@ -1,6 +1,6 @@
 import type { Styles } from '@tenphi/tasty';
 
-import { focusRingStyles } from '../shared/focus';
+import { fieldFocusRingStyles } from '../shared/focus';
 import { toggleIndicatorStyles, toggleRowStyles } from '../shared/toggle';
 
 /**
@@ -15,7 +15,7 @@ export const radioStyles = {
 
   Indicator: {
     // eslint-disable-next-line tasty/no-style-spread -- the shared focus ring, the same on every part that shows focus
-    ...focusRingStyles,
+    ...fieldFocusRingStyles,
     // eslint-disable-next-line tasty/no-style-spread -- its place in the row
     ...toggleIndicatorStyles,
     display: 'grid',

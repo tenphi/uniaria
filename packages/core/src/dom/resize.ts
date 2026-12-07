@@ -27,8 +27,8 @@
  *   one on the box itself moves it (`allowsMove()`). Shift on a corner
  *   keeps the ratio the box started with, unless `aspect()` sets one. The
  *   drop asks for the boxes once, through `onResize()`, with the reason
- *   `drag`; Escape puts the box back. `draw()` pulls a new box out of a
- *   press on empty space.
+ *   `drag`, unless `boxes()` lost the box mid-drag; Escape puts the box
+ *   back. `draw()` pulls a new box out of a press on empty space.
  * - **Keyboard.** Arrows on a focused handle move its edges a `step()`,
  *   Shift a `largeStep()`; an edge handle answers along its own axis only.
  *   On an edge handle, Home and End take the box to its smallest and
@@ -50,7 +50,8 @@
  * - **Touch.** Handles, and boxes that move, get `touch-action: none`
  *   inline unless they have an inline value.
  * - **Scrolling.** Near a scroller's edge, a drag scrolls it
- *   (`createAutoScroll`), and the draft follows the content.
+ *   (`createAutoScroll`), and the draft follows the content, a drawing
+ *   surface's own included.
  *
  * Where it differs from UI SDK: the box is placed by custom properties
  * the binder always writes, not an inline `left` and `top`; a drop or a
@@ -61,11 +62,11 @@
  * still resize. React Aria has no box resizing.
  */
 
-import type { ChangeOptions } from '../runtime';
+import type { ChangeDetails, ChangeOptions } from '../runtime';
 import { announce } from './announcer';
 import { createAutoScroll, scrolledAround } from './auto-scroll';
 import type { AutoScroll, AutoScrollSettings } from './auto-scroll';
-import { changeOf } from './change';
+import { changeOf, requestChange } from './change';
 import { createDrag } from './drag';
 import { isComposing } from './events';
 import type { MoveContext, SnapGuide } from './move';
@@ -143,13 +144,15 @@ export interface ResizeOptions {
   boxes(): Readonly<Record<string, ResizeBox>>;
   /**
    * Asks for new boxes, once per drop, key or call. Pass `change` on to a
-   * bindable's `set()` and return what it returns:
-   * `(boxes, change) => ctx.props.boxes.set(boxes, change)`.
+   * bindable's `set()`: `(boxes, change) => ctx.props.boxes.set(boxes, change)`.
+   * Cancelling it refuses the change: `change.cancel()` here, or the
+   * bindable's owner cancelling the details it got. A controlled value
+   * that arrives on the next render isn't a refusal.
    */
   onResize(
     boxes: Readonly<Record<string, ResizeBox>>,
-    change: ChangeOptions,
-  ): boolean | void;
+    change: ChangeDetails,
+  ): void;
   /** A box the user can't resize or move. */
   isDisabled?(key: string): boolean;
   /** Whether a press on the box, or Alt with an arrow, moves it; `true`. */
@@ -232,7 +235,8 @@ export interface Resize {
   /**
    * Sets a box at once, inside the limits; the reason is `action` by
    * default. With `aspect()`, the size that changed more leads and the
-   * other follows the ratio. Returns whether it took.
+   * other follows the ratio. Returns `false` when nothing changes or the
+   * change is cancelled.
    */
   resizeTo(key: string, box: ResizeBox, change?: ChangeOptions): boolean;
   /** Moves a handle's edges by an offset, inside the limits, as a key does but off the grid. */
@@ -435,7 +439,13 @@ export function createResize(
   options: ResizeOptions,
 ): Resize {
   const draft = ctx.state<ResizeDraft | null>(null);
+  /** The press the drag took, on a handle, a box or empty board. */
   let pressed: Pressed | null = null;
+  /**
+   * A press being offered to the drag, until it takes or leaves it: a
+   * second finger, which it leaves, never replaces the first's.
+   */
+  let offered: Pressed | null = null;
   /** The last events a handle took, so the box around it leaves them. */
   let handlePointer: Event | null = null;
   let handleKey: Event | null = null;
@@ -548,7 +558,8 @@ export function createResize(
   ) => {
     const current = options.boxes();
     if (isSameBox(current[key], box)) return false;
-    if (options.onResize({ ...current, [key]: box }, change) === false) {
+    const boxes = { ...current, [key]: box };
+    if (!requestChange(change, (asked) => options.onResize(boxes, asked))) {
       return false;
     }
     if (shouldAnnounce) {
@@ -619,7 +630,7 @@ export function createResize(
   };
 
   const drag = createDrag(ctx, {
-    element: () => pressed?.element ?? null,
+    element: () => (offered ?? pressed)?.element ?? null,
     threshold: 3,
     allowsKeyboard: () => false,
     shouldCancelOnEscape: () => true,
@@ -627,12 +638,15 @@ export function createResize(
     // where it places the caret, stays theirs.
     shouldStart: (event) => {
       const isTaken =
-        pressed !== null &&
+        offered !== null &&
         draft.get() === null &&
-        !isDisabled(pressed.key) &&
+        !isDisabled(offered.key) &&
         !event.defaultPrevented &&
         !isTextEntry(event.composedPath?.()[0] ?? event.target);
-      if (isTaken) taken = event;
+      if (isTaken) {
+        taken = event;
+        pressed = offered;
+      }
       return isTaken;
     },
     onDragStart: (detail) => {
@@ -670,9 +684,16 @@ export function createResize(
                 ignore: () => element(key),
                 onScroll: ({ scrolled }) => {
                   if (!follow) return;
-                  const moved = scrolledAround(element(key) ?? node, scrolled);
-                  follow.scrollX = moved.x;
-                  follow.scrollY = moved.y;
+                  const box = element(key);
+                  const moved = scrolledAround(box ?? node, scrolled);
+                  // A box drawn on a surface that scrolls itself sits in
+                  // its content, so that scroll counts too.
+                  const own =
+                    at && !box
+                      ? scrolled.find((each) => each.scroller === node)
+                      : undefined;
+                  follow.scrollX = moved.x + (own?.x ?? 0);
+                  follow.scrollY = moved.y + (own?.y ?? 0);
                   ctx.batch(update);
                 },
               }),
@@ -698,7 +719,10 @@ export function createResize(
       setDraft(null);
       const { key, from, isDrawing, aspect } = started;
       const { box, handle } = current;
-      if (detail.isCanceled || isSameBox(box, from)) {
+      // A box that went mid-drag, like one another person deleted, stays
+      // gone: asking for it would bring it back.
+      const isGone = !isDrawing && !(key in options.boxes());
+      if (detail.isCanceled || isSameBox(box, from) || isGone) {
         pressed = null;
         return;
       }
@@ -760,8 +784,12 @@ export function createResize(
   );
 
   const press = (next: Pressed, event: PointerEvent) => {
-    pressed = next;
-    drag.handlers.pointerdown?.(event as never);
+    offered = next;
+    try {
+      drag.handlers.pointerdown?.(event as never);
+    } finally {
+      offered = null;
+    }
   };
 
   /** The handle element a press went through: the part with its `data-handle`. */

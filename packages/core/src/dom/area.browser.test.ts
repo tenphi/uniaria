@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindable, createInstance, defineBehavior, prop } from '../runtime';
 import type { ChangeOptions } from '../runtime';
 import { createArea } from './area';
-import type { AreaOptions, AreaValue } from './area';
+import type { Area, AreaOptions, AreaValue } from './area';
 import { createBinder } from './binder';
 
 const stops: (() => void)[] = [];
@@ -199,6 +199,17 @@ describe('createArea with a pointer', () => {
     expect(root.hasAttribute('data-dragging')).toBe(false);
   });
 
+  it('commits a drag on a controlled value with the reason drag', async () => {
+    const { root, at, commits } = mount({ controlled: {} });
+    pointer('pointerdown', at(0.25, 0.25), root);
+    await Promise.resolve();
+    pointer('pointermove', at(0.9, 0.6));
+    await Promise.resolve();
+    pointer('pointerup', at(0.9, 0.6));
+    expect(commits).toHaveLength(1);
+    expect(commits[0]!.change.reason).toBe('drag');
+  });
+
   it('commits a press released without moving, with the reason press', () => {
     const { root, at, commits } = mount();
     pointer('pointerdown', at(0.1, 0.1), root);
@@ -215,6 +226,67 @@ describe('createArea with a pointer', () => {
     expect(value()).toEqual({ x: 0.5, y: 0.5 });
     pointer('pointerup', at(0.2, 0.2));
     expect(commits).toEqual([]);
+  });
+
+  it('puts back a value off the step grid exactly on Escape', () => {
+    // A color's saturation and brightness rarely sit on a step.
+    const { root, xInput, at, value } = mount({
+      value: { x: 0.4273, y: 0.6181 },
+    });
+    pointer('pointerdown', at(0.1, 0.1), root);
+    pointer('pointermove', at(0.2, 0.2));
+    key(xInput, 'Escape');
+    expect(value()).toEqual({ x: 0.4273, y: 0.6181 });
+  });
+
+  it('puts the value back when the window loses focus, without a commit', () => {
+    const { root, at, value, changes, commits } = mount();
+    pointer('pointerdown', at(0.1, 0.1), root);
+    pointer('pointermove', at(0.2, 0.2));
+    expect(value()).toEqual({ x: 0.2, y: 0.8 });
+    window.dispatchEvent(new FocusEvent('blur'));
+    expect(value()).toEqual({ x: 0.5, y: 0.5 });
+    expect(changes.at(-1)!.change).toMatchObject({
+      reason: 'drag',
+      source: 'mouse',
+    });
+    pointer('pointerup', at(0.2, 0.2));
+    expect(commits).toEqual([]);
+  });
+
+  it('puts back a press that never moved when the window loses focus', () => {
+    const { root, at, value, commits } = mount();
+    pointer('pointerdown', at(0.1, 0.1), root);
+    expect(value()).toEqual({ x: 0.1, y: 0.9 });
+    window.dispatchEvent(new FocusEvent('blur'));
+    expect(value()).toEqual({ x: 0.5, y: 0.5 });
+    pointer('pointerup', at(0.1, 0.1));
+    expect(commits).toEqual([]);
+  });
+
+  it('commits what a drag reached when the browser cancels the pointer', () => {
+    const { root, at, value, commits } = mount();
+    pointer('pointerdown', at(0.1, 0.1), root);
+    pointer('pointermove', at(0.2, 0.2));
+    pointer('pointercancel', at(0.2, 0.2));
+    expect(value()).toEqual({ x: 0.2, y: 0.8 });
+    expect(commits).toEqual([
+      { value: { x: 0.2, y: 0.8 }, change: expect.anything() },
+    ]);
+  });
+
+  it('ends a press as the instance stops, so no release after commits', () => {
+    const { root, at, instance, commits } = mount();
+    pointer('pointerdown', at(0.1, 0.1), root);
+    instance.stop();
+    // Finished at the stop, as a drag is.
+    expect(commits).toEqual([
+      { value: { x: 0.1, y: 0.9 }, change: expect.anything() },
+    ]);
+    pointer('pointerup', at(0.1, 0.1));
+    expect(commits).toHaveLength(1);
+    instance.start();
+    expect((instance.api as unknown as Area).isDragging()).toBe(false);
   });
 
   it('runs x from the right in a right-to-left page', () => {
@@ -406,7 +478,9 @@ describe('createArea for screen readers', () => {
     expect(refused.yInput.value).toBe('0.5');
     expect(refused.commits).toEqual([]);
 
-    const refusing = mount({ options: { onChange: () => false } });
+    const refusing = mount({
+      options: { onChange: (_value, change) => change.cancel() },
+    });
     refusing.yInput.value = '0.6';
     refusing.yInput.dispatchEvent(new Event('input', { bubbles: true }));
     await Promise.resolve();

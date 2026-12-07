@@ -31,6 +31,16 @@
  *   an edge, and `onScroll` runs after each frame that moved, with how far
  *   each scroller went since the drag began, so the drag finds its target
  *   again and keeps its item under the pointer.
+ * - **Any scroll.** A scroll it didn't do, of the page or of an element
+ *   that was under the pointer as the drag began (the wheel, the keyboard,
+ *   a script), runs `onScroll` the same way, so content moving under a
+ *   pointer at rest is followed whoever scrolled it.
+ * - **The end stays put.** A scroller never goes past the end it had when
+ *   the drag began scrolling it. An item the consumer translates to follow
+ *   the pointer adds the distance scrolled to the scroll area, which would
+ *   otherwise move the end away every frame and scroll on past the content.
+ *   Content added during the drag (a list that loads more) is reached by
+ *   the next one.
  *
  * React Aria's `useAutoScroll` serves native drag and drop in WebKit on
  * macOS only, the one browser that doesn't scroll for it, from a fixed
@@ -78,7 +88,10 @@ export interface AutoScrollOptions extends AutoScrollSettings {
    * so the scrollers under it are found rather than its own.
    */
   ignore?(): Element | null | undefined;
-  /** Runs after each frame that scrolled. */
+  /**
+   * Runs after each frame that scrolled, and after a scroll of anything
+   * around the pointer that it didn't do.
+   */
   onScroll?(details: { readonly scrolled: readonly AutoScrolled[] }): void;
 }
 
@@ -141,6 +154,8 @@ export function createAutoScroll(options: AutoScrollOptions = {}): AutoScroll {
   let point: { x: number; y: number } | null = null;
   let frame = 0;
   let starts = new Map<Element, { x: number; y: number }>();
+  /** How far each scroller goes, read as the drag first scrolls it. */
+  let ends = new Map<Element, { x: number; y: number }>();
   /** The scroller the pointer was last over, which a pointer past its edge keeps. */
   let last: Element | null = null;
 
@@ -171,9 +186,24 @@ export function createAutoScroll(options: AutoScrollOptions = {}): AutoScroll {
   };
 
   /** Scrolls `element` along `axis`, and says whether it moved. */
-  const scrollBy = (element: Element, axis: 'x' | 'y', by: number) => {
+  const scrollBy = (element: Element, axis: 'x' | 'y', velocity: number) => {
     const before = positionOf(element);
     if (!starts.has(element)) starts.set(element, before);
+    let end = ends.get(element);
+    if (!end) {
+      end = {
+        x: element.scrollWidth - element.clientWidth,
+        y: element.scrollHeight - element.clientHeight,
+      };
+      ends.set(element, end);
+    }
+    // Positions run from 0 to the end, or from minus the end to 0 where the
+    // axis runs right to left; the browser keeps them on the right side.
+    const by =
+      Math.max(-end[axis], Math.min(end[axis], before[axis] + velocity)) -
+      before[axis];
+    // At the end, or past it after a scroll of the user's own.
+    if (Math.sign(by) !== Math.sign(velocity)) return false;
     const d = element.ownerDocument;
     if (element === pageOf(d)) {
       d.defaultView?.scrollBy(axis === 'x' ? by : 0, axis === 'y' ? by : 0);
@@ -256,27 +286,68 @@ export function createAutoScroll(options: AutoScrollOptions = {}): AutoScroll {
       );
       if (velocity && scrollBy(page, 'y', velocity)) hasMoved = true;
     }
-    if (!hasMoved) return;
-    options.onScroll?.({
-      scrolled: [...starts].map(([scroller, start]) => {
-        const at = positionOf(scroller);
-        return { scroller, x: at.x - start.x, y: at.y - start.y };
-      }),
-    });
+    if (hasMoved) report();
     // `onScroll` may have stopped it.
     if (point) frame = view.requestAnimationFrame(tick);
+  };
+
+  /** How far each scroller went, as last reported, so a scroll reports once. */
+  let reported = '';
+  const report = () => {
+    const scrolled = [...starts].map(([scroller, start]) => {
+      const at = positionOf(scroller);
+      return { scroller, x: at.x - start.x, y: at.y - start.y };
+    });
+    const distances = scrolled.map(({ x, y }) => `${x},${y}`).join(';');
+    if (distances === reported) return;
+    reported = distances;
+    options.onScroll?.({
+      scrolled: scrolled.filter(({ x, y }) => x !== 0 || y !== 0),
+    });
+  };
+
+  /** The document whose scrolls are followed, from the drag's first update. */
+  let watched: Document | null = null;
+  // A scroll of the user's own (the wheel, the keyboard, a script) moves
+  // content under a pointer at rest as an auto scroll does.
+  const onAnyScroll = (event: Event) => {
+    const { target } = event;
+    if (target === watched || starts.has(target as Element)) report();
+  };
+  /**
+   * Records where every scroller around the pointer is as the drag begins,
+   * so a scroll that isn't this drag's own reports how far it went too.
+   */
+  const watch = (d: Document, x: number, y: number) => {
+    watched = d;
+    const page = pageOf(d);
+    starts.set(page, positionOf(page));
+    for (const hit of d.elementsFromPoint(x, y)) {
+      for (let node: Element | null = hit; node; node = node.parentElement) {
+        if (starts.has(node)) break;
+        starts.set(node, positionOf(node));
+      }
+    }
+    reported = [...starts].map(() => '0,0').join(';');
+    d.addEventListener('scroll', onAnyScroll, { capture: true, passive: true });
   };
 
   return {
     update(x, y) {
       point = { x, y };
-      const view = doc()?.defaultView;
+      const d = doc();
+      if (d && !watched) watch(d, x, y);
+      const view = d?.defaultView;
       if (!frame && view) frame = view.requestAnimationFrame(tick);
     },
     stop() {
       point = null;
       last = null;
       starts = new Map();
+      ends = new Map();
+      reported = '';
+      watched?.removeEventListener('scroll', onAnyScroll, { capture: true });
+      watched = null;
       if (frame) doc()?.defaultView?.cancelAnimationFrame(frame);
       frame = 0;
     },

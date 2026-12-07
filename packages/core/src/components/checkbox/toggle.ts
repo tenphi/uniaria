@@ -18,6 +18,7 @@ import {
   partElement,
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
+import { onFormReset } from '../../dom/form-reset';
 import type {
   BindableSpec,
   ChangeOptions,
@@ -27,7 +28,7 @@ import type {
   PropsSchema,
   SetupContext,
 } from '../../runtime';
-import { readFormProps } from '../field/binding';
+import { heldReader, readFormProps } from '../field/binding';
 import type { formFieldProps } from '../field/binding';
 import { labelControl } from '../field/labelling';
 import { formLink } from '../form/link';
@@ -91,7 +92,9 @@ export interface ToggleOptions {
 export function createToggle(ctx: ToggleContext, options: ToggleOptions = {}) {
   const { props } = ctx;
   const external = options.external ?? (() => undefined);
-  const isSelected = () => external()?.isSelected() ?? props.isSelected.get();
+  // A controlled `null` is a value, read as not selected.
+  const isSelected = () =>
+    external()?.isSelected() ?? props.isSelected.get() === true;
   const ownDisabled = options.isDisabled ?? props.isDisabled;
   const ownReadOnly = options.isReadOnly ?? props.isReadOnly;
   const ownInvalid = options.isInvalid ?? props.isInvalid;
@@ -151,6 +154,17 @@ export function createToggle(ctx: ToggleContext, options: ToggleOptions = {}) {
     defaultTrigger: 'change',
     isFocusWithin: focus.isFocused,
     ...(options.isBindable ? { isBindable: options.isBindable } : {}),
+    // A click before the element upgraded, a state the browser restored,
+    // or a click before the field found its form.
+    readControl: heldReader(
+      ctx,
+      'input',
+      (element) => {
+        const input = element as HTMLInputElement;
+        return { value: input.checked, ownDefault: input.defaultChecked };
+      },
+      () => props.isSelected.getDefault() ?? false,
+    ),
   });
 
   // Bumped to write the state to the input again when the element and
@@ -229,7 +243,6 @@ export function createToggle(ctx: ToggleContext, options: ToggleOptions = {}) {
     if (!form) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const onReset = (resetEvent: Event) => {
-      if (resetEvent.defaultPrevented) return;
       // External state resets itself; it is written again below.
       if (!external()) {
         ctx.batch(() => {
@@ -260,10 +273,10 @@ export function createToggle(ctx: ToggleContext, options: ToggleOptions = {}) {
         if (at !== index) formData.append(input.name, value);
       });
     };
-    form.addEventListener('reset', onReset);
+    const stopReset = onFormReset(form, onReset);
     form.addEventListener('formdata', onFormData);
     return () => {
-      form.removeEventListener('reset', onReset);
+      stopReset();
       form.removeEventListener('formdata', onFormData);
       clearTimeout(timer);
     };

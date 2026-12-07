@@ -124,6 +124,20 @@ describe('buildCss options', () => {
     );
   });
 
+  test('without a palette, a quiet step keeps its value in any token order', () => {
+    const step = { '$uni-quiet-hover': '.1' };
+    const perScheme = { '#uni-accent-outline': { dark: 'red' } };
+    for (const tokens of [
+      { ...step, ...perScheme },
+      { ...perScheme, ...step },
+    ]) {
+      const css = tokensCss({ palette: false, tokens });
+      // Every scheme block comes after `:root`'s default, and takes yours.
+      const [, ...blocks] = values(css, '--uni-quiet-hover');
+      expect(blocks).toEqual(Array(SCHEME_BLOCKS).fill('.1'));
+    }
+  });
+
   test('without a palette, a role points at a property of yours', () => {
     const css = buildCss({
       palette: false,

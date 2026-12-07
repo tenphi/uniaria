@@ -228,6 +228,49 @@ describe('snapshot', () => {
     expect(byLabel(components, 'Password')?.value).toBe('[redacted]');
   });
 
+  it('keeps text inside a data-agent-secret region out of names and overlay text', () => {
+    render(`
+      ${SWITCH('Card ending <span data-agent-secret>4242</span>')}
+      <uni-dialog default-open>
+        <button data-uni-part="dialog-trigger">Show codes</button>
+        <dialog data-uni="dialog">
+          <h2 data-element="Title">Recovery</h2>
+          <p data-element="Description">Your code is <code data-agent-secret>ABCD-1234</code></p>
+          <button data-element="Close">Done</button>
+        </dialog>
+      </uni-dialog>`);
+    const text = JSON.stringify(createAgent().snapshot());
+    expect(text).toContain('Card ending');
+    expect(text).toContain('Your code is');
+    expect(text).not.toContain('4242');
+    expect(text).not.toContain('ABCD-1234');
+  });
+
+  it('gives a component a ref of its own after another with its name moves back', async () => {
+    const frame = () => new Promise(requestAnimationFrame);
+    const agent = createAgent();
+    const first = render(SWITCH('Wi-Fi'));
+    await frame();
+    expect(agent.snapshot().map((c) => c.ref)).toEqual(['c1']);
+    first.remove();
+    await frame();
+    agent.snapshot();
+    document.body.append(first);
+    await frame();
+    expect(agent.snapshot().map((c) => c.ref)).toEqual(['c1']);
+    const second = render(SWITCH('Wi-Fi'));
+    await frame();
+    const refs = agent.snapshot().map((c) => c.ref);
+    expect(refs).toHaveLength(2);
+    expect(new Set(refs).size).toBe(2);
+    const result = await agent.act({
+      steps: [{ ref: refs[1]!, action: 'setChecked', args: [true] }],
+    });
+    expect(result.ok).toBe(true);
+    expect(first.querySelector('input')!.checked).toBe(false);
+    expect(second.querySelector('input')!.checked).toBe(true);
+  });
+
   it('lists a tooltip with setOpen alone: it holds no buttons', () => {
     render(`
       <uni-tooltip>
@@ -469,5 +512,24 @@ describe('query', () => {
       error:
         'query takes text, within, kind or closed. snapshot lists what is on the page.',
     });
+  });
+
+  it("keeps a private list's item labels out of what it finds and says", async () => {
+    render(`<div data-agent-secret>${REGION}</div>`);
+    const agent = createAgent();
+    const within = await agent.query({ within: 'Region' });
+    expect(Array.isArray(within) && within[0]!.items).toEqual([
+      { value: 'fra', label: '[redacted]' },
+      { value: 'iad', label: '[redacted]' },
+    ]);
+    expect(await agent.query({ text: 'Virginia' })).toEqual([]);
+    expect(await agent.query({ within: 'Region', text: 'Virginia' })).toEqual([
+      expect.objectContaining({ items: [] }),
+    ]);
+    const result = await agent.act({
+      steps: [{ ref: 'Region', action: 'setValue', args: ['Berlin'] }],
+    });
+    expect(result.error?.message).toContain('Its items are private.');
+    expect(JSON.stringify(result)).not.toMatch(/Frankfurt|Virginia/);
   });
 });

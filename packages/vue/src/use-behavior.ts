@@ -19,16 +19,17 @@ import type {
   PropsOf,
 } from '@uniaria/core';
 import { createInstance, isOwnerDefinition } from '@uniaria/core';
-import type { Binder } from '@uniaria/core/dom';
+import type { Binder, PartProvision } from '@uniaria/core/dom';
 import {
   createBinder,
   isDevelopment,
-  provideOwner,
+  provideOnParts,
   requestOwner,
   warn,
 } from '@uniaria/core/dom';
 import type { MaybeRefOrGetter } from 'vue';
 import {
+  inject,
   isProxy,
   isRef,
   markRaw,
@@ -37,6 +38,7 @@ import {
   onDeactivated,
   onMounted,
   queuePostFlushCb,
+  ssrContextKey,
   useId,
   watch,
 } from 'vue';
@@ -109,8 +111,12 @@ interface Internal<D extends AnyDefinition> {
   readonly attached: Map<string, Element | null>;
   /** Hands `attaching` to the binder; stable, so Vue queues it once. */
   readonly flush: () => void;
+  /** The owner provided on its part elements while started. */
+  provision?: PartProvision;
   /** Live values from the first render, kept stable after it. */
   readonly defaults: Map<string, Readonly<Record<string, unknown>>>;
+  /** Rendering on the server: its renderer provides the SSR context. */
+  readonly isServer: boolean;
   /** Elements whose attributes were checked against the render. */
   readonly checked: WeakSet<Element>;
   rendered?: {
@@ -178,7 +184,9 @@ function flushAttaching<D extends AnyDefinition>(internal: Internal<D>): void {
 
 /**
  * Records an element for the binder. Vue calls a ref again on every patch of
- * its element, so the same element again is a no-op.
+ * its element, so the same element again is a no-op. A part that moves to an
+ * earlier sibling gets its new element first, then `null` as Vue unsets the
+ * old one's ref: that `null` doesn't undo the move.
  */
 function queueAttaching<D extends AnyDefinition>(
   internal: Internal<D>,
@@ -187,6 +195,7 @@ function queueAttaching<D extends AnyDefinition>(
 ): void {
   const pending = internal.attaching.get(id);
   if (pending) {
+    if (!entry.element && pending.element) return;
     pending.element = entry.element;
     pending.rendered = entry.rendered;
     return;
@@ -254,14 +263,14 @@ function toVueParts<D extends AnyDefinition>(
   internal: Internal<D>,
   connected: Readonly<Record<string, PartProps>>,
 ): Record<string, VuePartProps> {
-  const { instance, handlers, refs, defaults } = internal;
+  const { instance, handlers, refs, defaults, isServer } = internal;
   const parts: Record<string, VuePartProps> = {};
   for (const [part, props] of Object.entries(connected)) {
     // From the first render only: a later one would reset the value
     // attribute, which a form reset goes back to.
     let initial = defaults.get(part);
     if (!initial) {
-      initial = liveDefaults(props);
+      initial = liveDefaults(props, isServer);
       defaults.set(part, initial);
     }
     const result = toVueAttrs(props, { ...initial });
@@ -336,8 +345,13 @@ export function useBehavior<D extends AnyDefinition>(
     getItemProps: createGetItemProps(() => internal),
     attaching: new Map(),
     attached: new Map(),
-    flush: () => flushAttaching(internal),
+    flush: () => {
+      flushAttaching(internal);
+      // A part rendered after mount, or on another element, answers too.
+      internal.provision?.update();
+    },
     defaults: new Map(),
+    isServer: inject(ssrContextKey, null) !== null,
     checked: new WeakSet(),
   };
   const { binder } = internal;
@@ -454,20 +468,12 @@ export function useBehavior<D extends AnyDefinition>(
       binder.start();
     });
     // Answers owner requests from custom elements and components that find
-    // their owner through the DOM.
-    const unprovide = isOwnerDefinition(definition)
-      ? definition.parts.flatMap((part: string) => {
-          const element = instance.element(part as PartOf<D>);
-          return element
-            ? [
-                provideOwner(
-                  instance as unknown as Instance,
-                  element as Element,
-                ),
-              ]
-            : [];
-        })
-      : [];
+    // their owner through the DOM, on the part elements as they change.
+    const provision = isOwnerDefinition(definition)
+      ? provideOnParts(instance as unknown as Instance)
+      : undefined;
+    provision?.update();
+    internal.provision = provision;
     isRunning = true;
     updateLookup();
     updateKeyLookups();
@@ -477,7 +483,8 @@ export function useBehavior<D extends AnyDefinition>(
       lookup?.();
       lookup = null;
       updateKeyLookups();
-      for (const forget of unprovide) forget();
+      provision?.stop();
+      internal.provision = undefined;
       binder.stop();
       instance.stop();
     };

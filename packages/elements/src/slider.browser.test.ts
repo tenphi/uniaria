@@ -94,6 +94,34 @@ describe('the reasons a change reports', () => {
     expect(commitReasons).toEqual(['drag', 'press', 'step']);
   });
 
+  it('a tap on the track commits with the pointer as its source, as its change', async () => {
+    const { host, at } = render('default-value="50"');
+    const sources: string[] = [];
+    for (const type of ['valuechange', 'valuecommit']) {
+      host.addEventListener(type, (event) =>
+        sources.push(`${type} ${(event as UniChangeEvent).source}`),
+      );
+    }
+    await pointer.click(at(30));
+    expect(sources).toEqual(['valuechange mouse', 'valuecommit mouse']);
+  });
+
+  it('a key still held when a press comes commits its own move, and the press its own', async () => {
+    const { host, at } = render('default-value="50"');
+    const { commits, commitReasons } = record(host);
+    input(host).focus();
+    await keyboard.down('ArrowRight');
+    await keyboard.down('ArrowRight');
+    await pointer.down(at(30));
+    expect(commits).toEqual([52]);
+    await keyboard.up('ArrowRight');
+    // The press is still dragging.
+    expect(host.instance.getState().isDragging).toBe(true);
+    await pointer.up();
+    expect(commits).toEqual([52, 30]);
+    expect(commitReasons).toEqual(['step', 'press']);
+  });
+
   it('drag for Escape, back to where the drag started, with no commit', async () => {
     const { host, at } = render('default-value="50"');
     const { changes, commits } = record(host);
@@ -107,6 +135,87 @@ describe('the reasons a change reports', () => {
       { value: 50, reason: 'drag' },
     ]);
     expect(commits).toEqual([]);
+  });
+
+  it('drag for the window losing focus, back to where the drag started, with no commit', async () => {
+    const { host, at } = render('default-value="50"');
+    const { changes, commits } = record(host);
+    await pointer.down(host.querySelector('.thumb')!);
+    await pointer.move(at(70));
+    window.dispatchEvent(new FocusEvent('blur'));
+    await pointer.up();
+    expect(changes).toEqual([
+      { value: 60, reason: 'drag' },
+      { value: 70, reason: 'drag' },
+      { value: 50, reason: 'drag' },
+    ]);
+    expect(commits).toEqual([]);
+  });
+
+  it('puts back a track press that never moved when the window loses focus', async () => {
+    const { host, at } = render('default-value="50"');
+    const { changes, commits } = record(host);
+    await pointer.down(at(30));
+    window.dispatchEvent(new FocusEvent('blur'));
+    await pointer.up();
+    expect(changes).toEqual([
+      { value: 30, reason: 'press' },
+      { value: 50, reason: 'drag' },
+    ]);
+    expect(commits).toEqual([]);
+  });
+
+  it('commits what a drag reached when the browser cancels the pointer', () => {
+    const { host, at } = render('default-value="50"');
+    const { changes, commits } = record(host);
+    const send = (type: string, target: Element, on: EventTarget = target) => {
+      const box = target.getBoundingClientRect();
+      on.dispatchEvent(
+        new PointerEvent(type, {
+          pointerId: 9,
+          pointerType: 'touch',
+          isPrimary: true,
+          button: 0,
+          buttons: 1,
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          clientX: box.left + box.width / 2,
+          clientY: box.top + box.height / 2,
+        }),
+      );
+    };
+    send('pointerdown', host.querySelector('.thumb')!);
+    send('pointermove', at(70), document);
+    send('pointercancel', at(70), document);
+    expect(changes).toEqual([{ value: 70, reason: 'drag' }]);
+    expect(commits).toEqual([70]);
+  });
+
+  it('commits a track press that never moved when the element goes, and no release after', async () => {
+    const { host, at } = render('default-value="50"');
+    const { commits, commitReasons } = record(host);
+    await pointer.down(at(30));
+    host.remove();
+    expect(commits).toEqual([30]);
+    expect(commitReasons).toEqual(['press']);
+    await pointer.up();
+    expect(commits).toEqual([30]);
+  });
+
+  it('commits what a held key moved when it stops', async () => {
+    const { host } = render('default-value="50"');
+    const { commits, commitReasons } = record(host);
+    input(host).focus();
+    await keyboard.down('ArrowRight');
+    await keyboard.down('ArrowRight');
+    // Stopped with focus still on the input, as an adapter may stop it
+    // first: removing the element commits as focus leaves in Chromium.
+    host.instance.stop();
+    expect(commits).toEqual([52]);
+    expect(commitReasons).toEqual(['step']);
+    await keyboard.up('ArrowRight');
+    expect(commits).toEqual([52]);
   });
 
   it("input for a screen reader's adjustment, which commits at once", () => {

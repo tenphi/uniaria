@@ -1,8 +1,15 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { commands } from 'vitest/browser';
 
 import { createInstance, defineBehavior } from '../runtime';
 import { createBinder } from './binder';
 import { createStickToBottom } from './stick-to-bottom';
+
+/** Real mouse input, from the commands `@uniaria/testing` registers. */
+const mouse = commands as unknown as {
+  uniPointerMove(selector: string, where: 'center'): Promise<void>;
+  uniWheel(deltaX: number, deltaY: number): Promise<void>;
+};
 
 /** A log whose scroller is its root. */
 const log = defineBehavior({
@@ -23,8 +30,22 @@ const log = defineBehavior({
 const stops: (() => void)[] = [];
 afterEach(() => {
   for (const stop of stops.splice(0)) stop();
+  vi.restoreAllMocks();
   document.body.replaceChildren();
 });
+
+/**
+ * Sets whether the window matches `(prefers-reduced-motion: reduce)`, which
+ * some engines in CI report on their own.
+ */
+function prefersReducedMotion(isReduced: boolean) {
+  const matchMedia = window.matchMedia.bind(window);
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+    query === '(prefers-reduced-motion: reduce)'
+      ? ({ matches: isReduced, media: query } as MediaQueryList)
+      : matchMedia(query),
+  );
+}
 
 /** A 100px log of `count` 30px rows. */
 function render(count = 10, style = '') {
@@ -117,6 +138,49 @@ describe('createStickToBottom', () => {
     await expect.poll(() => state().isFollowing).toBe(false);
   });
 
+  it('follows again when the scrollbar comes back to the end', async () => {
+    const { scroller, state, end } = render();
+    await expect.poll(() => scroller.scrollTop).toBe(end());
+    // Following measured the end again once the rows were seen, which
+    // scrolled nothing.
+    await frame();
+    await frame();
+    scroller.scrollTop = 50;
+    await expect.poll(() => state().isFollowing).toBe(false);
+    scroller.scrollTop = end();
+    await expect.poll(() => state().isFollowing).toBe(true);
+    scroller.append(row(10));
+    await expect.poll(() => scroller.scrollTop).toBe(end());
+    expect(state()).toEqual({
+      isFollowing: true,
+      isAtBottom: true,
+      hasUnseen: false,
+    });
+  });
+
+  it('keeps following when a wheel scrolls a scroller inside a row', async () => {
+    const { scroller, state, end } = render();
+    const code = document.createElement('pre');
+    code.id = 'code';
+    code.style.cssText = 'height: 60px; margin: 0; overflow-y: auto';
+    code.textContent = Array.from({ length: 20 }, (_, i) => `${i}`).join('\n');
+    scroller.append(code);
+    await expect.poll(() => scroller.scrollTop).toBe(end());
+    code.scrollTop = code.scrollHeight;
+    const codeTop = code.scrollTop;
+    await mouse.uniPointerMove('#code', 'center');
+    await mouse.uniWheel(0, -40);
+    await expect.poll(() => code.scrollTop).toBeLessThan(codeTop);
+    expect(state().isFollowing).toBe(true);
+    scroller.append(row(10));
+    await expect.poll(() => scroller.scrollTop).toBe(end());
+    // At its top, the wheel goes on to the log, which lets go.
+    code.scrollTop = 0;
+    await mouse.uniPointerMove('#code', 'center');
+    await mouse.uniWheel(0, -40);
+    await expect.poll(() => state().isFollowing).toBe(false);
+  });
+
   it('keeps the rows in view still when rows go in above', async () => {
     const { scroller, state, topOf } = render();
     scroller.dispatchEvent(new WheelEvent('wheel', { deltaY: -50 }));
@@ -186,6 +250,29 @@ describe('createStickToBottom', () => {
     await expect.poll(() => scroller.scrollTop).toBe(end());
     scroller.append(row(10));
     await expect.poll(() => scroller.scrollTop).toBe(end());
+  });
+
+  it('scrolls smoothly when asked, but at once under reduced motion', async () => {
+    const { instance, scroller, state, end } = render();
+    instance.api.release();
+    scroller.scrollTop = 0;
+    await expect.poll(() => state().isFollowing).toBe(false);
+    prefersReducedMotion(false);
+    // Recorded, not run: the animation would race the rest of the test.
+    const scrollTo = vi
+      .spyOn(scroller, 'scrollTo')
+      .mockImplementation(() => undefined);
+    instance.api.scrollToBottom({ behavior: 'smooth' });
+    expect(scrollTo).toHaveBeenCalledWith({ top: end(), behavior: 'smooth' });
+
+    scrollTo.mockClear();
+    instance.api.release();
+    vi.mocked(window.matchMedia).mockRestore();
+    prefersReducedMotion(true);
+    instance.api.scrollToBottom({ behavior: 'smooth' });
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(scroller.scrollTop).toBe(end());
+    expect(state().isFollowing).toBe(true);
   });
 
   it('lets go on an up key, but not one a field inside takes', async () => {

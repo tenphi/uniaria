@@ -1,11 +1,21 @@
 /**
- * `@uniaria/styles` — every component's Tasty style object. Each is also
- * its own entry (`@uniaria/styles/checkbox`); the prebuilt CSS is under
- * `@uniaria/styles/css`, and `@uniaria/styles/build` builds it in Node.
+ * `@uniaria/styles` — every component's Tasty style object, and one for
+ * each part outside a root (`buttonFrameStyles`, `popoverTriggerStyles`).
+ * Each component is also its own entry (`@uniaria/styles/checkbox`); the
+ * prebuilt CSS is under `@uniaria/styles/css`, and `@uniaria/styles/build`
+ * builds it in Node.
  */
 
-export { buttonStyles } from './components/button';
-export { toggleButtonStyles } from './components/toggle-button';
+export {
+  buttonExtrasStyles,
+  buttonFrameStyles,
+  buttonStyles,
+} from './components/button';
+export {
+  toggleButtonExtrasStyles,
+  toggleButtonFrameStyles,
+  toggleButtonStyles,
+} from './components/toggle-button';
 export { checkboxStyles } from './components/checkbox';
 export { switchStyles } from './components/switch';
 export { radioStyles } from './components/radio';
@@ -18,8 +28,22 @@ export { listboxStyles } from './components/listbox';
 export { selectStyles } from './components/select';
 export { autocompleteStyles } from './components/autocomplete';
 export { comboboxStyles } from './components/combobox';
-export { dialogStyles, dialogTriggerStyles } from './components/dialog';
-export { popoverStyles, popoverTriggerStyles } from './components/popover';
+export {
+  dialogStyles,
+  dialogTriggerDescriptionStyles,
+  dialogTriggerExtrasStyles,
+  dialogTriggerFrameStyles,
+  dialogTriggerLabelStyles,
+  dialogTriggerStyles,
+} from './components/dialog';
+export {
+  popoverStyles,
+  popoverTriggerDescriptionStyles,
+  popoverTriggerExtrasStyles,
+  popoverTriggerFrameStyles,
+  popoverTriggerLabelStyles,
+  popoverTriggerStyles,
+} from './components/popover';
 export { tooltipStyles } from './components/tooltip';
 export { tabsStyles } from './components/tabs';
 export { sliderStyles } from './components/slider';

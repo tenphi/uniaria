@@ -273,7 +273,7 @@ so they are marked with `data-uni-part` instead of `data-element`.
 
 | Prop                        | Attribute                 | Type      | Default    | Description                                                                                                           |
 | --------------------------- | ------------------------- | --------- | ---------- | --------------------------------------------------------------------------------------------------------------------- |
-| `isSelected`                | — (property)              | `boolean` | —          | The state, controlled. Pair it with `onSelectedChange`.                                                               |
+| `isSelected`                | — (property)              | `boolean` | —          | The state, controlled. Pair it with `onSelectedChange`. `null` reads as `false`.                                      |
 | `defaultSelected`           | `default-selected`        | `boolean` | `false`    | The starting state, uncontrolled.                                                                                     |
 | `isDisabled`                | `disabled`                | `boolean` | `false`    | Native `disabled` on a `button`; `aria-disabled="true"` and no tab stop elsewhere. Keeps its state and never toggles. |
 | `isFocusableWhenDisabled`   | `focusable-when-disabled` | `boolean` | `false`    | While disabled, keeps the root focusable with `aria-disabled` instead of `disabled`. It still never toggles.          |

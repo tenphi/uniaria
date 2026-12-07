@@ -54,7 +54,8 @@ imports only its own definition, so an app bundles only the components it
 uses.
 
 The hooks of the collection components (`useListbox`, `useSelect`,
-`useCombobox`, `useAutocomplete`) take the item's type from `items`, so
+`useCombobox`, `useAutocomplete`, `useTabs`) take the item's type from
+`items`, so
 `getKey`, `getTextValue`, `isItemDisabled`, `getChildren` and `filter` know
 it without an annotation:
 
@@ -88,6 +89,9 @@ const fruit = useSelect({
 | `@uniaria/react/autocomplete`   | `useAutocomplete`, `useAutocompleteState`   | `autocomplete`  |
 | `@uniaria/react/combobox`       | `useCombobox`, `useComboboxState`           | `combobox`      |
 | `@uniaria/react/form`           | `useForm`, `useFormState`                   | `form`          |
+| `@uniaria/react/tabs`           | `useTabs`, `useTabsState`                   | `tabs`          |
+| `@uniaria/react/slider`         | `useSlider`, `useSliderState`               | `slider`        |
+| `@uniaria/react/splitter`       | `useSplitter`, `useSplitterState`           | `splitter`      |
 
 Each entry also exports the handle's type, `<Name>Handle` (`SwitchHandle`).
 For a definition of your own, use `useBehavior` (see
@@ -178,6 +182,7 @@ async function save(draft: string) {
 | `aria-*`, `data-*`, `id`, `role`, `type`                                                               | Unchanged, as strings                                                                                          |
 | `focusin`, `focusout`                                                                                  | `onFocus`, `onBlur` (React's bubble, like `focusin` and `focusout`)                                            |
 | `input`                                                                                                | `onInput`                                                                                                      |
+| `change`                                                                                               | A listener on the element: React's `onChange` fires on every keystroke, and on a checkbox's cancelled click    |
 | `dblclick`                                                                                             | `onDoubleClick`                                                                                                |
 | Other events: `click`, `keydown`, `pointerdown`, …                                                     | `onClick`, `onKeyDown`, `onPointerDown`, …                                                                     |
 | `style` custom properties (`--anchor-width`)                                                           | Kept as they are in `style`                                                                                    |

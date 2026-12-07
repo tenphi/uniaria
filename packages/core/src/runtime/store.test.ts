@@ -108,6 +108,27 @@ describe('createStore', () => {
     error.mockRestore();
   });
 
+  it('calls every listener when one throws, then throws its error once settled', () => {
+    const store = createStore();
+    const calls: string[] = [];
+    store.subscribe(() => {
+      calls.push('first');
+      throw new Error('first failed');
+    });
+    store.subscribe(() => calls.push('binder'));
+    store.subscribe(() => {
+      calls.push('third');
+      store.afterFlush(() => calls.push('settled'));
+    });
+
+    expect(() => store.notify()).toThrow('first failed');
+    expect(calls).toEqual(['first', 'binder', 'third', 'settled']);
+    // The store isn't left flushing: the next change notifies again.
+    calls.length = 0;
+    expect(() => store.notify()).toThrow('first failed');
+    expect(calls).toEqual(['first', 'binder', 'third', 'settled']);
+  });
+
   it('stops calling a listener after it unsubscribes', () => {
     const store = createStore();
     const listener = vi.fn();

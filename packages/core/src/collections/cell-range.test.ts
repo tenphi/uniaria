@@ -53,6 +53,18 @@ describe('cellRange', () => {
     const short = { columns: 3, keys: ['a', 'b', 'c', 'd'] };
     expect(cellRange(short, 'b', 'd')!.keys).toEqual(['a', 'b', 'd']);
   });
+
+  it('puts an edge beside the missing cells of a short last row', () => {
+    // a b c / d e f / g h
+    const short = { columns: 3, keys: [...'abcdefgh'] };
+    const range = cellRange(short, 'f', 'g')!;
+    expect(range.edges('f')).toBe('top right bottom');
+    expect(range.edges('h')).toBe('right bottom');
+    expect(range.edges('e')).toBe('top');
+    expect(range.edges('g')).toBe('bottom left');
+    // The full rows keep theirs.
+    expect(cellRange(short, 'a', 'e')!.edges('e')).toBe('right bottom');
+  });
 });
 
 describe('cellRangeChanges', () => {

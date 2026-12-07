@@ -1,5 +1,88 @@
 # @uniaria/vue
 
+## 0.16.0
+
+### Patch Changes
+
+- Updated dependencies [[`fd34397`](https://github.com/tenphi/uniaria/commit/fd343971e15ec70aa9ab631e4467a44ec26ccd9b)]:
+  - @uniaria/core@0.16.0
+
+## 0.15.9
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @uniaria/core@0.15.9
+
+## 0.15.8
+
+### Patch Changes
+
+- Updated dependencies [[`3560bbc`](https://github.com/tenphi/uniaria/commit/3560bbc5a93b550630f128639687fa14085a5ed0), [`ad74a4e`](https://github.com/tenphi/uniaria/commit/ad74a4ef74d58d5db839ef6fa5a02629822db7e5)]:
+  - @uniaria/core@0.15.8
+
+## 0.15.7
+
+### Patch Changes
+
+- Updated dependencies [[`8eb524a`](https://github.com/tenphi/uniaria/commit/8eb524aeb88ec4ae6bf609e6f0badb45de9a4ac5), [`a118c82`](https://github.com/tenphi/uniaria/commit/a118c823f854bcdc8150102b2759088a3dd1c1d5), [`0c727ad`](https://github.com/tenphi/uniaria/commit/0c727ad84dae202dfe45c2451a39c9b3a699b0d8), [`4caae4f`](https://github.com/tenphi/uniaria/commit/4caae4f2502544c552c1d3ebbd8226e4ff63a276), [`a56ca91`](https://github.com/tenphi/uniaria/commit/a56ca91eb14dd021c0629c18b2c083bb9b18275c), [`02caf35`](https://github.com/tenphi/uniaria/commit/02caf35dfe06b6ba8234f996da8bc7b71485752f), [`8399479`](https://github.com/tenphi/uniaria/commit/8399479d2a7b229b4a84b822863227f7791e33b8), [`54baba6`](https://github.com/tenphi/uniaria/commit/54baba65f1f52926414cd52df6c13736ff081d34), [`ca1d3a8`](https://github.com/tenphi/uniaria/commit/ca1d3a897c209f47a79253c87089b673aecf3b31)]:
+  - @uniaria/core@0.15.7
+
+## 0.15.6
+
+### Patch Changes
+
+- Updated dependencies [[`6464fac`](https://github.com/tenphi/uniaria/commit/6464fac58998a4a9fe1a01e913283dd4d8a468b4), [`2a25a9e`](https://github.com/tenphi/uniaria/commit/2a25a9e1ece1494f54cca90acf6f5ba1b8baa7ac), [`40805d1`](https://github.com/tenphi/uniaria/commit/40805d16efce7e8b714adbada2311174d4851bfc)]:
+  - @uniaria/core@0.15.6
+
+## 0.15.5
+
+### Patch Changes
+
+- Updated dependencies [[`4b59449`](https://github.com/tenphi/uniaria/commit/4b5944923b64bae1770e2fe2472da79e68eda6fa), [`036967a`](https://github.com/tenphi/uniaria/commit/036967aa677b2794f5665a47a4824dbbd7cda7f9), [`1f5c62b`](https://github.com/tenphi/uniaria/commit/1f5c62b31c1827a50ac1012000819c26482f0c3c), [`f003324`](https://github.com/tenphi/uniaria/commit/f003324b5a1e15ce80880a1770c6e280b4640ef2)]:
+  - @uniaria/core@0.15.5
+
+## 0.15.4
+
+### Patch Changes
+
+- [#254](https://github.com/tenphi/uniaria/pull/254) [`9462482`](https://github.com/tenphi/uniaria/commit/94624823a6cbb901bcc5ac0b6052f72024a41b9b) Thanks [@tenphi](https://github.com/tenphi)! - Fix adapter edge cases:
+  
+  - The DOM binder keeps dispatching events to both elements after two parts, or two item rows, swap their elements.
+  - A Vue part that moves to another element and back reaches the binder again, instead of staying on the element it left.
+  - An owner (a radio group, a checkbox group) rendered with React or Vue answers a custom element's request on a root part rendered after mount, or moved to another element.
+  - A Vue `<textarea>` part starts with its value: in server HTML as its content, and on the client as its `defaultValue`, never as an attribute it ignores.
+- Updated dependencies [[`9462482`](https://github.com/tenphi/uniaria/commit/94624823a6cbb901bcc5ac0b6052f72024a41b9b), [`168f31b`](https://github.com/tenphi/uniaria/commit/168f31bfcaee83bb94b62f01968ea5f9d00a1267), [`31225aa`](https://github.com/tenphi/uniaria/commit/31225aa52a71f43791a6d2ac66f58c11dffeb757), [`9ba3230`](https://github.com/tenphi/uniaria/commit/9ba3230de2e4f02698ca623087668b89e7452538)]:
+  - @uniaria/core@0.15.4
+
+## 0.15.3
+
+### Patch Changes
+
+- Updated dependencies [[`19680ce`](https://github.com/tenphi/uniaria/commit/19680cee353d7db9a01bddc28d05af4233196cb8), [`c63b2ab`](https://github.com/tenphi/uniaria/commit/c63b2abf212b22f676f76fa38e0bfccd9f89f7c2)]:
+  - @uniaria/core@0.15.3
+
+## 0.15.2
+
+### Patch Changes
+
+- Updated dependencies [[`3ce56c6`](https://github.com/tenphi/uniaria/commit/3ce56c6f5d33db8fabe42995d7992a3d68bf56c8), [`dab60b4`](https://github.com/tenphi/uniaria/commit/dab60b43d6df57658f215f7e6775ecc0a54f1b6e), [`9ce11a8`](https://github.com/tenphi/uniaria/commit/9ce11a8f98c82676dac044296187d4d192e89533)]:
+  - @uniaria/core@0.15.2
+
+## 0.15.1
+
+### Patch Changes
+
+- Updated dependencies [[`2b1fdc1`](https://github.com/tenphi/uniaria/commit/2b1fdc1292d6a52b59162199362fbe9e6373c366)]:
+  - @uniaria/core@0.15.1
+
+## 0.15.0
+
+### Patch Changes
+
+- Updated dependencies [[`3289f99`](https://github.com/tenphi/uniaria/commit/3289f9904f54d2ded294a9d8d6c7e9e03c8dbc7d), [`fa002c1`](https://github.com/tenphi/uniaria/commit/fa002c1c8a1d66962dde6441ee7c4ad1826cb0b3), [`993aba3`](https://github.com/tenphi/uniaria/commit/993aba38aa71859cacf68ca304d0d6af3aa6646f), [`05e6f97`](https://github.com/tenphi/uniaria/commit/05e6f97d64db4d2d4898125d308290f903f63cf4), [`8da050a`](https://github.com/tenphi/uniaria/commit/8da050a2beabb84e9a8ec4566534a63a71623d11), [`8da050a`](https://github.com/tenphi/uniaria/commit/8da050a2beabb84e9a8ec4566534a63a71623d11), [`8da050a`](https://github.com/tenphi/uniaria/commit/8da050a2beabb84e9a8ec4566534a63a71623d11), [`a397b6e`](https://github.com/tenphi/uniaria/commit/a397b6e920653c003da10b65ee582befdab136d5), [`48283c8`](https://github.com/tenphi/uniaria/commit/48283c84e326421818fbed7307c6563b1d1ab2f0)]:
+  - @uniaria/core@0.15.0
+
 ## 0.14.0
 
 ### Patch Changes

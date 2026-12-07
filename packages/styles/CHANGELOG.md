@@ -1,5 +1,67 @@
 # @uniaria/styles
 
+## 0.16.0
+
+No changes in this release.
+
+## 0.15.9
+
+### Patch Changes
+
+- [#292](https://github.com/tenphi/uniaria/pull/292) [`e8ef2fe`](https://github.com/tenphi/uniaria/commit/e8ef2fe3f4210e4454d9687587a66cec9f949907) Thanks [@tenphi](https://github.com/tenphi)! - Default styles for states they left undrawn:
+  
+  - Slider: a thumb's focus ring sits 2 pixels off it, so the page shows between the ring and the thumb, against which the ring had no contrast; under forced colors the ring is `Highlight`, as every other ring.
+  - Splitter: a disabled handle takes the disabled theme's border (`GrayText` under forced colors) and keeps the default cursor.
+  - Autocomplete and Combobox: the `<mark>`s in an `optionText` are bold (weight 600) while it has `data-matched`, in the option's own colors, and plain text without it, so a selected option's fill and forced colors no longer show the browser's yellow mark.
+  - A read-only TextField, NumberField, Autocomplete or Combobox takes a fill a step off the surface (`#uni-surface-hover`), as UI Kit's read-only fields, unless its placeholder shows. Its border is unchanged. Combobox's button, which still opens the list, steps on to the pressed fill under the pointer.
+  - While its overlay is open, Popover's trigger looks pressed, Combobox's button too, and Select's and Combobox's chevron flips to point up. Dialog's trigger is unchanged.
+  - `@uniaria/styles` exports the style objects of the parts outside a root: `buttonFrameStyles` and `buttonExtrasStyles`, ToggleButton's, and `popoverTriggerStyles` with its label, description, frame and extras (`dialogTriggerStyles`, …).
+  - Loading (`data-loading`), validating (`data-validating`) and a collapsed Splitter panel (`data-collapsed`) stay unstyled, for you to draw.
+
+## 0.15.8
+
+### Patch Changes
+
+- [#283](https://github.com/tenphi/uniaria/pull/283) [`5ff07b6`](https://github.com/tenphi/uniaria/commit/5ff07b6be99dbb34cb827e94698661e34643e64c) Thanks [@tenphi](https://github.com/tenphi)! - Fixes in the default styles:
+  
+  - TextField, NumberField and Combobox rendered without their wrapper part show the focus ring on the input itself. The input used to show no focus at all, since only the wrapper drew the ring.
+  - Under forced colors, a disabled TextField, NumberField, Combobox, Autocomplete, Field control or Select trigger draws its border and text in the system's disabled color, as the other controls do. It used to look enabled except for its label.
+  - Button, ToggleButton and the Dialog and Popover triggers and close buttons no longer carry a focus-ring rule for an invalid state they never have.
+  - Field and Select no longer look for a disabled `Input` part they don't have. That rule could also find a disabled input of another component inside them and make them look disabled.
+  - `buildCss()` with `palette: false` places your tokens the same way whatever their order. A quiet button step such as `$uni-quiet-hover` given before a token with a value per scheme used to lose to the default steps.
+
+## 0.15.7
+
+No changes in this release.
+
+## 0.15.6
+
+No changes in this release.
+
+## 0.15.5
+
+No changes in this release.
+
+## 0.15.4
+
+No changes in this release.
+
+## 0.15.3
+
+No changes in this release.
+
+## 0.15.2
+
+No changes in this release.
+
+## 0.15.1
+
+No changes in this release.
+
+## 0.15.0
+
+No changes in this release.
+
 ## 0.14.0
 
 No changes in this release.

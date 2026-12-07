@@ -26,12 +26,16 @@
  *   and keys already handled are left alone.
  * - **The input** is a part the definition renders only while editing. When
  *   it attaches, it gets the text and focus, with the text selected, or the
- *   caret after a typed character.
+ *   caret after a typed character. An input that stays from one key to the
+ *   next (an editor that moves between cells) is filled again.
  * - **End.** Enter saves (Shift+Enter in a textarea is a new line), Escape
  *   puts the text back, and focus leaving saves (`shouldCommitOnBlur`,
  *   else it puts the text back). Text is trimmed and empty text cancels,
  *   unless asked otherwise (UI Kit). Unchanged text ends without
- *   `onCommit` (UI SDK); `onCommit` returning `false` keeps editing.
+ *   `onCommit` (UI SDK); `onCommit` returning `false` keeps editing. Focus
+ *   lost while `onCommit` runs (it rendered without the input) saves
+ *   nothing more. Starting another key ends this one first, and starts
+ *   unless its save was refused.
  * - **Focus back.** After Enter, Escape or an action, focus goes back to
  *   where editing started, else to the focusable element around the input
  *   (the row), and only when focus was lost with the input: a definition
@@ -130,6 +134,11 @@ export function createInlineEdit(
   /** The focusable element around the input. */
   let holder: HTMLElement | null = null;
   let graceUntil = 0;
+  /** Counts the starts, so an input kept for the next key is filled again. */
+  let session = 0;
+  let prepared: { field: TextField; session: number } | null = null;
+  /** `onCommit` is running: focus it moves away is part of that save. */
+  let isSaving = false;
 
   const input = (): TextField | null => {
     const element = partElement(ctx, options.input);
@@ -186,9 +195,15 @@ export function createInlineEdit(
       return false;
     }
     if (text !== options.value(key)) {
-      const isSaved = ctx.batch(
-        () => options.onCommit(text, { key, reason, event }) !== false,
-      );
+      isSaving = true;
+      let isSaved: boolean;
+      try {
+        isSaved = ctx.batch(
+          () => options.onCommit(text, { key, reason, event }) !== false,
+        );
+      } finally {
+        isSaving = false;
+      }
       if (!isSaved) {
         if (shouldRefocus) input()?.focus();
         return false;
@@ -201,7 +216,9 @@ export function createInlineEdit(
   const start: InlineEdit['start'] = (key = '', { text, event } = {}) => {
     const current = editing.get();
     if (current === key || options.isDisabled?.(key)) return false;
-    if (current !== null && !end('action', event, false)) return false;
+    // Only a save refused keeps the other key editing; empty text ends it.
+    if (current !== null) end('action', event, false);
+    if (editing.get() !== null) return false;
     const target = event?.target as Node | null | undefined;
     const active = target?.ownerDocument?.activeElement;
     origin =
@@ -212,7 +229,21 @@ export function createInlineEdit(
     isTyped = text !== undefined;
     // An action may come from a menu that gives focus back as it closes.
     graceUntil = event ? 0 : Date.now() + GRACE_MS;
+    session++;
     ctx.batch(() => editing.set(key));
+    // One input kept from the key before (an editor that moves, or a switch
+    // inside a batch) is filled again once the change has rendered.
+    ctx.afterFlush(() => {
+      const field = input();
+      if (
+        field &&
+        field === prepared?.field &&
+        prepared.session !== session &&
+        editing.get() === key
+      ) {
+        prepare(field);
+      }
+    });
     return true;
   };
 
@@ -264,6 +295,8 @@ export function createInlineEdit(
     focusout: (event) => {
       const field = input();
       if (editing.get() === null || !field || event.target !== field) return;
+      // `onCommit` rendering without the input: Chromium blurs it at once.
+      if (isSaving) return;
       const doc = field.ownerDocument;
       // The window lost focus: the input keeps it.
       if (doc.activeElement === field) return;
@@ -280,18 +313,21 @@ export function createInlineEdit(
     },
   };
 
+  const prepare = (field: TextField) => {
+    prepared = { field, session };
+    holder = focusableAround(field);
+    field.value = startText;
+    field.focus();
+    const end = field.value.length;
+    if (isTyped) field.setSelectionRange(end, end);
+    else field.select();
+  };
+
   partEffect(
     ctx,
     options.input,
     (element) => {
-      if (!('value' in element)) return;
-      const field = element as TextField;
-      holder = focusableAround(field);
-      field.value = startText;
-      field.focus();
-      const end = field.value.length;
-      if (isTyped) field.setSelectionRange(end, end);
-      else field.select();
+      if ('value' in element) prepare(element as TextField);
     },
     () => editing.get() !== null,
   );

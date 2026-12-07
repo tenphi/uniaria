@@ -83,8 +83,9 @@ const CHECKS: Readonly<
  * Checks a rendered widget against its WAI-ARIA pattern, and throws one
  * error that lists every problem, each with its element and rule, or
  * resolves when there are none. `root` is the widget's element or one
- * around it; a popup's trigger finds a popup rendered elsewhere. Open a
- * menu or a dialog before checking it.
+ * around it, in the page or inside a shadow root, where focus and ids are
+ * read in its tree; a popup's trigger finds a popup rendered elsewhere.
+ * Open a menu or a dialog before checking it.
  *
  * It checks roles, required states, names and id references, one tab stop
  * per composite, then presses the pattern's keys with real input from the
@@ -96,9 +97,12 @@ const CHECKS: Readonly<
  *
  * It holds widgets to more than the APG's letter in three places: Home and
  * End are required in a listbox, tabs and a toolbar, where the APG makes
- * them optional; a modal dialog, one that makes the page behind it inert,
- * needs `aria-modal="true"` (a `<dialog>` opened with `showModal()` is
- * modal without it); and a tablist needs a name.
+ * them optional; typeahead is required in a listbox, a menu and a tree,
+ * where the APG recommends it or makes it optional, since every UniAria
+ * component with a list of items has it; and Space selects the focused
+ * option in a listbox whose selection doesn't follow focus, or toggles it
+ * in a multi-select one, where the APG names no key for a single-select
+ * list and allows Control+Space in a multi-select one.
  *
  * Runs in Vitest browser mode, with `uniCommands` from
  * `@uniaria/testing/commands` registered, as `keyboard` needs.

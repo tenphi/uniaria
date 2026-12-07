@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { dropIndex, gridDropIndex, moveKeys } from './reorder';
+import { dropIndex, gridDropIndex, gridRows, moveKeys } from './reorder';
 
 describe('moveKeys', () => {
   const order = ['a', 'b', 'c', 'd', 'e'];
@@ -79,6 +79,43 @@ describe('gridDropIndex', () => {
 
   it('counts a row the pointer is in the gap below as above it', () => {
     expect(gridDropIndex(rects, { x: 0, y: 25 })).toBe(3);
+  });
+
+  it('counts a short cell by its row, in a row of cells of different heights', () => {
+    const box = (left: number, top: number, height: number) => ({
+      left,
+      top,
+      right: left + 40,
+      bottom: top + height,
+    });
+    // Aligned to the row's top: 40 and 80 px tall, then a row at 90 px.
+    const top = [box(0, 0, 40), box(50, 0, 80), box(0, 90, 40)];
+    // Below the short cell, on its left, still in its row.
+    expect(gridDropIndex(top, { x: 10, y: 60 })).toBe(0);
+    expect(gridDropIndex(top, { x: 30, y: 60 })).toBe(1);
+    expect(gridDropIndex(top, { x: 10, y: 85 })).toBe(2);
+    // Aligned to the row's end: above the short cell, past its middle.
+    const end = [box(0, 40, 40), box(50, 0, 80), box(0, 90, 40)];
+    expect(gridDropIndex(end, { x: 30, y: 20 })).toBe(1);
+    expect(gridDropIndex(end, { x: 10, y: 20 })).toBe(0);
+  });
+
+  it('starts a row beside a cell that spans two', () => {
+    // a spans both rows; b and c fill the first, d the second.
+    const rects = [
+      { left: 0, top: 0, right: 40, bottom: 80 },
+      { left: 40, top: 0, right: 80, bottom: 40 },
+      { left: 80, top: 0, right: 120, bottom: 40 },
+      { left: 40, top: 40, right: 80, bottom: 80 },
+    ];
+    expect(gridRows(rects).map((row) => [row.start, row.end])).toEqual([
+      [0, 3],
+      [3, 4],
+    ]);
+    // On the second row, before d.
+    expect(gridDropIndex(rects, { x: 50, y: 60 })).toBe(3);
+    expect(gridDropIndex(rects, { x: 70, y: 60 })).toBe(4);
+    expect(gridDropIndex(rects, { x: 70, y: 20 })).toBe(2);
   });
 
   it('counts passed cells the other way when reversed', () => {

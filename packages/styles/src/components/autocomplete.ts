@@ -3,7 +3,7 @@ import type { Styles } from '@tenphi/tasty';
 import { fieldStackStyles } from '../shared/field';
 import { inputBoxStyles, inputTextStyles } from '../shared/input';
 import { listBoxStyles, onlyWhen } from '../shared/list';
-import { optionPartStyles } from '../shared/option';
+import { optionMatchStyles, optionPartStyles } from '../shared/option';
 
 /**
  * Listbox's box without its ring: inline, the list is never a tab stop,
@@ -68,6 +68,10 @@ export const autocompleteStyles: Styles = {
   },
 
   ...optionPartStyles,
+  OptionMatch: {
+    // eslint-disable-next-line tasty/no-style-spread -- the shared marks of a match
+    ...optionMatchStyles,
+  },
 
   Empty: {
     // eslint-disable-next-line tasty/no-style-spread -- the shared empty state

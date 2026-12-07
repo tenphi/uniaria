@@ -9,11 +9,13 @@ needs its owner's state (which value is selected, whether the group is
 disabled) from its first render, wherever it sits in your tree. UniAria links
 them for you, in every adapter.
 
-| Child                                                                                  | Owner or link | How the element names it                             |
-| -------------------------------------------------------------------------------------- | ------------- | ---------------------------------------------------- |
-| Radio                                                                                  | RadioGroup    | Inside `<uni-radio-group>`, or `group="<id>"`        |
-| Checkbox                                                                               | CheckboxGroup | Inside `<uni-checkbox-group>`, or `group="<id>"`     |
-| Button, ToggleButton, Checkbox, Switch, Radio, TextField, NumberField, Dialog, Popover | Tooltip       | Inside `<uni-tooltip>` directly, or `tooltip="<id>"` |
+| Child                                                                                          | Owner or link               | How the element names it                                                |
+| ---------------------------------------------------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------- |
+| Radio                                                                                          | RadioGroup                  | Inside `<uni-radio-group>`, or `group="<id>"`                           |
+| Checkbox                                                                                       | CheckboxGroup               | Inside `<uni-checkbox-group>`, or `group="<id>"`                        |
+| Button, ToggleButton, Checkbox, Switch, Radio, TextField, NumberField, Select, Dialog, Popover | Tooltip                     | Inside `<uni-tooltip>` directly, or `tooltip="<id>"`                    |
+| The options of Listbox, Select, Combobox and Autocomplete                                      | Tooltip, as `optionTooltip` | Only `option-tooltip="<id>"`                                            |
+| Field, and every field with a `name`                                                           | Form                        | Inside `<uni-form>`, at any depth, or `form="<id>"` naming the `<form>` |
 
 Composite components, such as Select (a listbox, a popover and a trigger) or
 TextField (Field and TextInput, a native input with its value handling), are

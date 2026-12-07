@@ -122,6 +122,39 @@ describe('createFocusWithin', () => {
     expect(instance.getState().isFocusWithin).toBe(false);
   });
 
+  it('works inside a shadow root, where the document sees the host', () => {
+    const outer = document.createElement('div');
+    document.body.append(outer);
+    const shadow = outer.attachShadow({ mode: 'open' });
+    shadow.innerHTML = `
+      <div><button id="one">One</button><button id="two">Two</button></div>
+      <button id="beside">Beside</button>`;
+    const byId = (id: string) => shadow.querySelector<HTMLElement>(`#${id}`)!;
+    const root = byId('one').parentElement!;
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    const instance = createInstance(group);
+    instance.attach('root', root);
+    instance.start();
+    const changes: boolean[] = [];
+    instance.subscribe(() => changes.push(instance.getState().isFocusWithin));
+
+    byId('one').focus();
+    byId('two').focus();
+    expect(changes).toEqual([true]);
+    byId('beside').focus();
+    byId('one').focus();
+    outside.focus();
+    expect(changes).toEqual([true, false, true, false]);
+
+    // Focus already inside when the part arrives.
+    instance.attach('root', null);
+    byId('two').focus();
+    instance.attach('root', root);
+    expect(instance.getState().isFocusWithin).toBe(true);
+    instance.stop();
+  });
+
   it('counts several parts as one, with nothing around them', () => {
     const pair = defineBehavior({
       name: 'pair',

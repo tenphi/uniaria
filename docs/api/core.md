@@ -94,7 +94,9 @@ export const disclosure = defineBehavior({
   prop, an `on<Event>` callback, `owner`, a link's prop, or an action;
 - `itemParts` is set without `connectItem`, or a name is both a part and an
   item part;
-- an outside part is `root` or not one of `parts`.
+- an outside part is `root` or not one of `parts`;
+- an `idOf` option is on a bindable, names something that isn't one of
+  `parts`, or names a part another prop's `idOf` already names.
 
 The definition it returns is the config, with `events` defaulted to `{}`,
 plus `schema`: every prop resolved to its attribute, type, default prop and
@@ -140,12 +142,21 @@ See [bindables in setup](#bindables-in-setup) for how changes flow, and
 ### event
 
 ```ts
-event<Detail = void>(): EventSpec<Detail>
+event<Detail = void>(options?: { hasDetails: true }): EventSpec<Detail>
 ```
 
 Declares an event the component reports, under `events`, by camelCase name:
 `press: event<PressEvent>()`. `setup()` reports it with
 `ctx.emit('press', detail)`. Change events of bindables are declared for you.
+
+With `{ hasDetails: true }`, the callback also gets the change's details as
+its second argument, as a bindable's change callback does: a commit event,
+such as Slider's `valueCommit: event<SliderValue>({ hasDetails: true })`,
+reported with `ctx.emit('valueCommit', value, changeOf('drag', event))`. On
+a custom element its DOM event carries `reason` and `source` and can't be
+cancelled. A `<key>Commit` event with details also tells the
+[agent bridge](./agent.md#observedchange) that a person's steps on `<key>`
+are committed.
 
 ### Options
 
@@ -236,7 +247,7 @@ and the few members the definition lists as [actions](#actions). Everything
 | `memo(deps, compute)`              | A getter that calls `compute(...deps())` again only when a dependency changes (`Object.is`).                                                                  |
 | `effect(fn)`                       | Runs `fn` when the instance starts, and the cleanup it returns when it stops. Never on the server.                                                            |
 | `watch(read, callback)`            | After each flush, calls `callback(value, previous)` when `read()` changed (`Object.is`). Only while started.                                                  |
-| `emit(name, detail)`               | Reports one of the definition's events: React calls `on<Name>`, the element dispatches the DOM event.                                                         |
+| `emit(name, detail, change?)`      | Reports one of the definition's events: React calls `on<Name>`, the element dispatches the DOM event; `change` gives a `hasDetails` event its details.        |
 | `element(part)`                    | The element rendered for a part, or `null`. Typed `unknown`: read it with [`partElement`](./dom.md#parts-and-effects).                                        |
 | `itemElement(part, key)`           | The element rendered for an item part and key, or `null`.                                                                                                     |
 | `itemEffect(part, effect)`         | Runs `effect(key, element)` for each element of an item part as it attaches, while started; its cleanup runs when the element detaches or the instance stops. |
@@ -245,7 +256,7 @@ and the few members the definition lists as [actions](#actions). Everything
 | `afterFlush(fn)`                   | Runs `fn` once the flush under way has called every watcher and the adapter's binder, so the DOM shows the change; at once when nothing is flushing.          |
 | `use(definition, props, options?)` | Composes another definition into this instance. See [composition](#composition).                                                                              |
 | `owner(definition)`                | The owner instance, or `undefined`. See [owners and links](#owners-and-links).                                                                                |
-| `link(key)`                        | The linked instance, or `undefined`.                                                                                                                          |
+| `link(key, select?)`               | The linked instance, or `undefined`. See [owners and links](#owners-and-links).                                                                               |
 
 ### Bindables in setup
 
@@ -271,6 +282,9 @@ reset(options?), getDefault(), bind(source) }`.
   Checkbox does with its input's `checked`.
 - `withChangeSource(source, run)` makes every change `run` sets off report
   `source`; the agent bridge runs its steps with `agent`.
+- `createChangeDetails(change?, reason?)` makes the details a change
+  callback gets from what `set()` takes, for a callback of your own outside
+  a bindable; the reason defaults to `action`.
 - **Bound**, `bind(() => source | null)` reads and writes the value through
   the `{ get(), set(value) }` the function returns, read on every access:
   the value is controlled, `set()` writes the source and then calls the
@@ -296,8 +310,9 @@ setup(ctx) {
 ### Resetting a bindable
 
 `reset(options?)` puts the value back as a form's reset does a native
-control's, and returns the value it goes back to. Call it from a form's
-`reset` listener.
+control's, and returns the value it goes back to. Call it from
+[`onFormReset`](./dom.md#parts-and-effects), which handles a form's reset
+once no listener can cancel it any more.
 
 - **Uncontrolled**, the value follows `default<Name>` again, as before its
   first change, and goes on following it: a default set after the reset
@@ -319,6 +334,7 @@ control's, and returns the value it goes back to. Call it from a form's
 | `isEqual`      | `(a: T, b: T) => boolean` | Whether the value now and the value it goes back to are the same, so nothing is reported. `Object.is` by default; pass one for arrays.                                |
 | `beforeReport` | `(value: T) => void`      | Runs right before the change callback with the value it gets: write a hidden form field here, so a change listener's `FormData` already holds it.                     |
 | `readDefault`  | `(value: T) => T`         | How the component reads a default, when not as it is: a number field parses text taken from the markup. Applied to the value it goes back to and to an unchanged one. |
+| `change`       | `ChangeOptions`           | The reset's event and source, from `changeOf()`. The reason is always `reset`.                                                                                        |
 
 ```ts
 setup(ctx) {
@@ -327,11 +343,8 @@ setup(ctx) {
   partEffect(ctx, 'input', (input) => {
     mounted ??= value.get();
     const form = (input as HTMLInputElement).form;
-    const onReset = (event: Event) => {
-      if (!event.defaultPrevented) value.reset({ fallback: mounted });
-    };
-    form?.addEventListener('reset', onReset);
-    return () => form?.removeEventListener('reset', onReset);
+    if (!form) return;
+    return onFormReset(form, () => value.reset({ fallback: mounted }));
   });
   // …
 },
@@ -400,6 +413,10 @@ connect: ({ props, api }) => {
   development; map it to `null` to leave it out on purpose. An unmapped
   part whose name this component also has binds to it, wanted or not. A
   mapping to a part this component doesn't have throws.
+- Its `ids` are those of the parts it renders on: the id the element
+  carries, else its own `idOf` prop, else this component's id for the
+  part, its `idOf` props included. Every level of a composition agrees on
+  an element's id.
 - `options.links` hands links this component takes to the composed
   definition, which must take them too: `{ links: [optionTooltipLink] }`.
   Its `ctx.link()` then reads them, and this component's returns
@@ -649,27 +666,27 @@ adapters drive one per rendered component, and tests use it directly.
 
 ### Instance
 
-| Member                                                     | Description                                                                                                                       |
-| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `definition`, `id`, `ids`                                  | The definition, the id base and the id of each part now.                                                                          |
-| `actions`                                                  | The definition's public [actions](#actions), each run in a batch.                                                                 |
-| `api`                                                      | Internal: what `setup()` returned, for adapters, composing definitions and owned components. Consumers call `actions` instead.    |
-| `getState()`                                               | What `expose()` returns, cached until state or props change.                                                                      |
-| `connect()`                                                | Part props for every part, with the part markers, every handler batched; cached until state or props change.                      |
-| `getProps()`                                               | The current props.                                                                                                                |
-| `getValue(key)`                                            | A bindable's current value: the consumer's while controlled, else the instance's own. A custom element's property reads it.       |
-| `setProps(props)`                                          | Replaces the props without notifying. Call `sync()` once they are committed. Changing only callbacks doesn't count as a change.   |
-| `sync()`                                                   | Notifies for props changed since the last sync, so watchers and adapters run.                                                     |
-| `start()`, `stop()`, `isStarted()`                         | The live period: effects and watchers run only between `start()` and `stop()`. Both are idempotent.                               |
-| `subscribe(listener)`, `getSnapshot()`                     | The store: `listener` runs after each flush, and the snapshot is a version number that changes once per flush.                    |
-| `batch(fn)`                                                | Groups changes into one flush.                                                                                                    |
-| `attach(part, element)`, `element(part)`                   | Registers the element of a part (`null` removes it) and reads it back. Adapters call `attach`.                                    |
-| `adoptId(part, id)`                                        | Keeps the id the consumer gave a part's element; `undefined` gives the part its own back. The binder calls it.                    |
-| `connectItem(part, key)`                                   | Part props for one item part of one item, cached.                                                                                 |
-| `attachItem(part, key, element)`, `itemElement(part, key)` | Registers and reads an item part's element.                                                                                       |
-| `subscribeItems(listener)`                                 | Hears which item keys were invalidated (`null` for all), so an adapter rewrites only those.                                       |
-| `link(owner, key?)`                                        | Links the owner the adapter found, or with `key` one of the definition's links; `undefined` unlinks. Silent: call `sync()` after. |
-| `owner()`, `linked(key)`                                   | The owner or linked instance now: the prop wins over the adapter's link.                                                          |
+| Member                                                     | Description                                                                                                                                                                                             |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `definition`, `id`, `ids`                                  | The definition, the id base and the id of each part now.                                                                                                                                                |
+| `actions`                                                  | The definition's public [actions](#actions), each run in a batch.                                                                                                                                       |
+| `api`                                                      | Internal: what `setup()` returned, for adapters, composing definitions and owned components. Consumers call `actions` instead.                                                                          |
+| `getState()`                                               | What `expose()` returns, cached until state or props change.                                                                                                                                            |
+| `connect()`                                                | Part props for every part, with the part markers, every handler batched; cached until state or props change.                                                                                            |
+| `getProps()`                                               | The current props.                                                                                                                                                                                      |
+| `getValue(key)`                                            | A bindable's current value: the consumer's while controlled, else the instance's own. A custom element's property reads it.                                                                             |
+| `setProps(props)`                                          | Replaces the props without notifying. Call `sync()` once they are committed. Changing only callbacks doesn't count as a change.                                                                         |
+| `sync()`                                                   | Notifies for props changed since the last sync, so watchers and adapters run.                                                                                                                           |
+| `start()`, `stop()`, `isStarted()`                         | The live period: effects and watchers run only between `start()` and `stop()`. Both are idempotent.                                                                                                     |
+| `subscribe(listener)`, `getSnapshot()`                     | The store: `listener` runs after each flush, and the snapshot is a version number that changes once per flush. A listener that throws doesn't stop the others; its error is thrown once the flush ends. |
+| `batch(fn)`                                                | Groups changes into one flush.                                                                                                                                                                          |
+| `attach(part, element)`, `element(part)`                   | Registers the element of a part (`null` removes it) and reads it back. Adapters call `attach`.                                                                                                          |
+| `adoptId(part, id)`                                        | Keeps the id the consumer gave a part's element; `undefined` gives the part its own back. The binder calls it.                                                                                          |
+| `connectItem(part, key)`                                   | Part props for one item part of one item, cached.                                                                                                                                                       |
+| `attachItem(part, key, element)`, `itemElement(part, key)` | Registers and reads an item part's element.                                                                                                                                                             |
+| `subscribeItems(listener)`                                 | Hears which item keys were invalidated (`null` for all), so an adapter rewrites only those.                                                                                                             |
+| `link(owner, key?)`                                        | Links the owner the adapter found, or with `key` one of the definition's links; `undefined` unlinks. Silent: call `sync()` after.                                                                       |
+| `owner()`, `linked(key)`                                   | The owner or linked instance now: the prop wins over the adapter's link.                                                                                                                                |
 
 ### Testing a definition in Node
 
@@ -738,7 +755,8 @@ The entry also exports what the two adapters are built from:
 `createStore` (the per-instance store), `partMarker(name, part, isOutside)`
 (the attribute and value that mark a part), the naming helpers `callbackName`
 (`pressStart` → `onPressStart`), `domEventName` (`pressStart` →
-`pressstart`), `kebabCase` and `capitalize`, and `answers` and
+`pressstart`), `kebabCase` and `capitalize`, `answers` and
 `isOwnerDefinition`, which tell whether an instance answers an owner or link
-lookup. See [the adapter pieces](./dom.md#for-adapter-authors) in the DOM
-layer.
+lookup, and `linkTarget`, the instance a link prop holds (the instance, or
+the one a handle carries). See
+[the adapter pieces](./dom.md#for-adapter-authors) in the DOM layer.

@@ -49,9 +49,9 @@ function root(style = ''): HTMLElement {
 
 /** Real mouse input, from the commands `@uniaria/testing` registers. */
 const mouse = commands as unknown as {
-  uniPointerDown(selector: string, button: 'left'): Promise<void>;
+  uniPointerDown(selector: string, button: 'left' | 'right'): Promise<void>;
   uniPointerMove(selector: string, where: 'center' | 'outside'): Promise<void>;
-  uniPointerUp(button: 'left'): Promise<void>;
+  uniPointerUp(button: 'left' | 'right'): Promise<void>;
 };
 /** Keys and touch, from the same commands. */
 const commandInput = commands as unknown as {
@@ -205,6 +205,262 @@ describe('createPress nesting', () => {
     inner.click();
     expect(innerPresses).toEqual(['mouse', 'virtual']);
     expect(outerPresses).toEqual([]);
+  });
+});
+
+/** Logs every press callback. */
+const logging = defineBehavior({
+  name: 'logging',
+  parts: ['root'],
+  props: {},
+  setup(ctx) {
+    const log: string[] = [];
+    const press = createPress(ctx, {
+      part: 'root',
+      isDisabled: () => false,
+      onPressStart: (event) => log.push(`start ${event.pointerType}`),
+      onPressEnd: () => log.push('end'),
+      onPress: (event) => log.push(`press ${event.pointerType}`),
+    });
+    return { ...press, log };
+  },
+  expose: ({ api }) => ({ isPressed: api.isPressed() }),
+  connect: ({ api }) => ({ root: { attrs: {}, on: api.handlers } }),
+});
+
+/**
+ * Starts `logging` on `element`: listeners on the element, as React's are,
+ * or delegated from the root `host` is in, as the element adapter's.
+ */
+function mountLogging(element: HTMLElement, host?: HTMLElement) {
+  const instance = createInstance(logging);
+  if (host) {
+    const binder = createBinder(instance, { host });
+    binder.attach('root', element);
+    instance.start();
+    binder.start();
+  } else {
+    instance.attach('root', element);
+    instance.start();
+    const on = instance.connect().root.on as Handlers;
+    for (const type of Object.keys(on)) {
+      element.addEventListener(type, (event) => on[type]!(event));
+    }
+  }
+  return { instance, log: instance.api.log };
+}
+
+describe('createPress with a native control inside', () => {
+  function render() {
+    const host = document.createElement('div');
+    host.innerHTML = `
+      <div id="card" role="button" tabindex="0">Card
+        <a id="link" href="#pressed-link">Details</a>
+        <input id="check" type="checkbox">
+        <input id="field" type="text">
+      </div>`;
+    document.body.append(host);
+    const part = (id: string) =>
+      host.querySelector<HTMLInputElement>(`#${id}`)!;
+    return {
+      host,
+      card: part('card'),
+      link: part('link'),
+      check: part('check'),
+      field: part('field'),
+    };
+  }
+
+  /**
+   * Records whether each key and click was prevented once every listener
+   * of the part ran, and keeps the link from navigating.
+   */
+  function watchDefaults() {
+    const seen: string[] = [];
+    const record = (event: Event) => {
+      const { id } = event.target as Element;
+      const name = event instanceof KeyboardEvent ? event.key : event.type;
+      seen.push(`${event.type} ${name} ${id} ${event.defaultPrevented}`);
+      if (event.type === 'click' && id === 'link') event.preventDefault();
+    };
+    for (const type of ['keydown', 'keyup', 'click']) {
+      window.addEventListener(type, record);
+    }
+    return {
+      seen,
+      stop() {
+        for (const type of ['keydown', 'keyup', 'click']) {
+          window.removeEventListener(type, record);
+        }
+      },
+    };
+  }
+
+  for (const adapter of ['React', 'the element adapter'] as const) {
+    it(`leaves Enter on a link and Space on a checkbox to them, in ${adapter}`, async () => {
+      const { host, card, link, check } = render();
+      const { log } = mountLogging(
+        card,
+        adapter === 'React' ? undefined : host,
+      );
+      const defaults = watchDefaults();
+      try {
+        link.focus();
+        await input.uniKeyDown('Enter');
+        await input.uniKeyUp('Enter');
+        check.focus();
+        await input.uniKeyDown(' ');
+        await input.uniKeyUp(' ');
+        expect(check.checked).toBe(true);
+        expect(log).toEqual([]);
+        expect(defaults.seen.filter((line) => /link|check/.test(line))).toEqual(
+          [
+            'keydown Enter link false',
+            // Enter's default follows the link, with a click of its own.
+            'click click link false',
+            'keyup Enter link false',
+            'keydown   check false',
+            'keyup   check false',
+            'click click check false',
+          ],
+        );
+
+        // The part itself still presses.
+        card.focus();
+        await input.uniKeyDown('Enter');
+        await input.uniKeyUp('Enter');
+        expect(log).toEqual(['start keyboard', 'end', 'press keyboard']);
+      } finally {
+        defaults.stop();
+      }
+    });
+  }
+
+  it('leaves the keys to a control inside a disabled part too', async () => {
+    const { card, link } = render();
+    const instance = createInstance(pressable, { props: { isDisabled: true } });
+    instance.attach('root', card);
+    instance.start();
+    const on = instance.connect().root.on as Handlers;
+    for (const type of Object.keys(on)) {
+      card.addEventListener(type, (event) => on[type]!(event));
+    }
+    const defaults = watchDefaults();
+    try {
+      link.focus();
+      await input.uniKeyDown('Enter');
+      await input.uniKeyUp('Enter');
+      expect(defaults.seen).toEqual([
+        'keydown Enter link false',
+        'click click link false',
+        'keyup Enter link false',
+      ]);
+    } finally {
+      defaults.stop();
+      instance.stop();
+    }
+  });
+
+  it('lets a text field inside type a space', async () => {
+    const { card, field } = render();
+    const { log } = mountLogging(card);
+    field.focus();
+    await userEvent.keyboard('a b');
+    expect(field.value).toBe('a b');
+    expect(log).toEqual([]);
+  });
+
+  it('still presses for a pointer press on the control', async () => {
+    const { card, check } = render();
+    const { log } = mountLogging(card);
+    await pointer.click(check);
+    await expect.poll(() => log).toEqual(['start mouse', 'end', 'press mouse']);
+  });
+});
+
+describe('createPress in a shadow root', () => {
+  it('presses from a pointer and from a key, which the document hears from the host', async () => {
+    const shadow = root().attachShadow({ mode: 'open' });
+    shadow.innerHTML = '<button id="shadowed" type="button">Go</button>';
+    const element = shadow.querySelector('button')!;
+    const { log } = mountLogging(element);
+
+    await pointer.click(element);
+    await expect.poll(() => log).toEqual(['start mouse', 'end', 'press mouse']);
+
+    log.length = 0;
+    element.focus();
+    await input.uniKeyDown('Enter');
+    await input.uniKeyUp('Enter');
+    expect(log).toEqual(['start keyboard', 'end', 'press keyboard']);
+  });
+});
+
+describe('createPress and a click that never reaches the part', () => {
+  it('ends without press, and clicks no second time, when a child stops the click', async () => {
+    const wrapper = root();
+    wrapper.innerHTML =
+      '<button type="button"><span id="stopper">Go</span></button>';
+    const element = wrapper.querySelector('button')!;
+    const stopper = wrapper.querySelector('span')!;
+    stopper.addEventListener('click', (event) => event.stopPropagation());
+    const clicks: EventTarget[] = [];
+    wrapper.addEventListener('click', (event) => clicks.push(event.target!), {
+      capture: true,
+    });
+    const { instance, log } = mountLogging(element);
+
+    await pointer.click(stopper);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(log).toEqual(['start mouse', 'end']);
+    expect(clicks).toEqual([stopper]);
+    expect(instance.getState().isPressed).toBe(false);
+  });
+
+  it('is not left pressed when an ancestor stops the click before the element adapter hears it', async () => {
+    // The element adapter delegates from the document, past the ancestor.
+    const wrapper = root();
+    wrapper.addEventListener('click', (event) => event.stopPropagation());
+    const host = document.createElement('div');
+    host.innerHTML = '<button id="delegated" type="button">Go</button>';
+    wrapper.append(host);
+    const element = host.querySelector('button')!;
+    const { instance, log } = mountLogging(element, host);
+
+    await pointer.click(element);
+    await expect.poll(() => instance.getState().isPressed).toBe(false);
+    expect(log).toEqual(['start mouse', 'end']);
+
+    element.focus();
+    await input.uniKeyDown('Enter');
+    await input.uniKeyUp('Enter');
+    expect(log).toEqual([
+      'start mouse',
+      'end',
+      'start keyboard',
+      'end',
+      'press keyboard',
+    ]);
+  });
+});
+
+describe('createPress with a chord', () => {
+  it('presses when the left button comes up while the right one is held', async () => {
+    const wrapper = root();
+    wrapper.innerHTML = '<button id="chorded" type="button">Go</button>';
+    const element = wrapper.querySelector('button')!;
+    element.addEventListener('contextmenu', (event) => event.preventDefault());
+    const { instance, log } = mountLogging(element);
+
+    await mouse.uniPointerDown('#chorded', 'left');
+    try {
+      await mouse.uniPointerDown('#chorded', 'right');
+      await mouse.uniPointerUp('left');
+    } finally {
+      await mouse.uniPointerUp('right');
+    }
+    await expect.poll(() => log).toEqual(['start mouse', 'end', 'press mouse']);
+    expect(instance.getState().isPressed).toBe(false);
   });
 });
 
@@ -749,7 +1005,7 @@ const pressableItems = defineBehavior({
   }),
 });
 
-function items(disabledKey?: string) {
+function items(disabledKey?: string, parent: ParentNode = document.body) {
   const host = document.createElement('div');
   host.innerHTML = ['a', 'b']
     .map(
@@ -757,7 +1013,7 @@ function items(disabledKey?: string) {
         `<div id="item-${key}" data-element="Item" data-key="${key}">Item ${key}</div>`,
     )
     .join('');
-  document.body.append(host);
+  parent.append(host);
   const instance = createInstance(pressableItems, {
     props: disabledKey ? { disabledKey } : {},
   });
@@ -805,6 +1061,42 @@ describe('createItemPress', () => {
       'start a mouse',
       'end a',
     ]);
+  });
+
+  it('cancels the press when its item becomes disabled, and presses the others after', async () => {
+    const { instance, item } = items();
+    await pointer.down(item('b'));
+    instance.setProps({ disabledKey: 'b' });
+    instance.sync();
+    expect(item('b').hasAttribute('data-pressed')).toBe(false);
+    await pointer.up();
+    await pointer.click(item('a'));
+    await vi.waitFor(() =>
+      expect(instance.api.log).toEqual([
+        'start b mouse',
+        'end b',
+        'start a mouse',
+        'end a',
+        'press a mouse',
+      ]),
+    );
+  });
+
+  it('presses an item inside a shadow root', async () => {
+    const shadow = document.createElement('div');
+    document.body.append(shadow);
+    const { instance, item } = items(
+      undefined,
+      shadow.attachShadow({ mode: 'open' }),
+    );
+    await pointer.click(item('b'));
+    await vi.waitFor(() =>
+      expect(instance.api.log).toEqual([
+        'start b mouse',
+        'end b',
+        'press b mouse',
+      ]),
+    );
   });
 
   it('activates on a virtual click, and never for a disabled item', async () => {

@@ -25,9 +25,10 @@ function press(
       | 'repeat'
       | 'isComposing'
       | 'keyCode'
-    >
+    > & { altGraph: boolean }
   > = {},
 ): KeyboardEvent {
+  const { altGraph = false, ...rest } = init;
   return {
     key,
     code: '',
@@ -39,7 +40,8 @@ function press(
     isComposing: false,
     keyCode: 0,
     view: null,
-    ...init,
+    getModifierState: (key: string) => key === 'AltGraph' && altGraph,
+    ...rest,
   } as KeyboardEvent;
 }
 
@@ -149,6 +151,34 @@ describe('matchesShortcut', () => {
         OTHER,
       ),
     ).toBe(true);
+  });
+
+  it('never takes what AltGr types for a shortcut with Ctrl and Alt', () => {
+    // On Windows, AltGr reports Control and Alt: German AltGr+E types "€".
+    const euro = press('€', {
+      code: 'KeyE',
+      ctrlKey: true,
+      altKey: true,
+      altGraph: true,
+    });
+    expect(matchesShortcut(euro, 'ctrl+alt+e', OTHER)).toBe(false);
+    expect(
+      matchesShortcut(euro, 'ctrl+alt+e', {
+        ...OTHER,
+        allowsInTextField: 'modifier',
+      }),
+    ).toBe(false);
+    // Ctrl and Alt without AltGr still match by the physical key.
+    const held = press('€', { code: 'KeyE', ctrlKey: true, altKey: true });
+    expect(matchesShortcut(held, 'ctrl+alt+e', OTHER)).toBe(true);
+    // AltGr can't type the letter itself, which still matches.
+    const letter = press('e', {
+      code: 'KeyE',
+      ctrlKey: true,
+      altKey: true,
+      altGraph: true,
+    });
+    expect(matchesShortcut(letter, 'ctrl+alt+e', OTHER)).toBe(true);
   });
 
   it('never takes another Latin letter for the key under it', () => {

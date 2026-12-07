@@ -199,6 +199,8 @@ splitter's content box less the handles and any gap.
 The layout is each panel's size in percent, by key, adding up to 100:
 `{ files: 25, code: 75 }`. It is kept inside every panel's bounds. A layout
 you pass that isn't is shown as it would be kept, and not reported.
+When the minimums add up to more than the space, the last open panel takes
+what's short and goes below its minimum: no panel collapses to make room.
 
 Uncontrolled, `defaultLayout` seeds it, else the panels' `defaultSize`s.
 A saved layout carries over panels that came or went: a panel that is new
@@ -220,9 +222,10 @@ nothing.
 
 Sizes in `px` and `rem` are measured once the root has an element, so a
 layout with them is known only in the browser. Until then, and on the
-server, a panel's flex comes from its `defaultSize`, a pixel size as its
-basis: server HTML and the first paint already show the panels at their
-sizes. The handles carry no value and take no keys until the first measure.
+server, a panel's flex comes from its share of the `layout` or
+`defaultLayout` you pass, and without one from its `defaultSize`, a pixel
+size as its basis: server HTML and the first paint already show the panels
+at their sizes. The handles carry no value and take no keys until the first measure.
 
 ### Saving the layout
 
@@ -246,6 +249,8 @@ A sidebar usually keeps its width when the window resizes. With
 `shouldKeepSizeOnResize`, the panel keeps its pixels when the splitter's
 space changes, and the panels without it share the difference. The layout
 still adds up to 100, reported with the reason `resize` and never committed.
+A splitter hidden with `display: none`, in a closed tab, keeps its layout,
+and a space that changed while it was hidden counts once it shows again.
 
 Without it, every panel keeps its share, and a bound in pixels can still
 move the layout when the space changes.
@@ -337,8 +342,10 @@ twice.
 | `layoutcommit` | `onLayoutCommit` | `Layout` | Once a change is done: a drag ends, a key is released (a held key commits once), a collapse, an action. Not for the space changing.                   |
 
 Both callbacks get `(layout, details)`, with the reason `drag` (a handle
-dragged; Escape puts back the layout the drag started from, without a
-commit), `step` (an arrow, Home or End), `collapse` (Enter or a
+dragged; Escape and the window losing focus put back the layout the drag
+started from, without a commit, while the browser canceling the pointer (a
+touch that turns into a scroll, a system gesture), disabling the splitter or
+unmounting it mid-drag commits the layout the drag reached), `step` (an arrow, Home or End), `collapse` (Enter or a
 double-click that collapses or expands a panel), `reset` (a double-click
 that puts back a panel's default size), `resize` (the space changed, or
 panels came or went) or `action`. See [Why a value
@@ -438,8 +445,9 @@ the border color, the accent's border while the pointer is over it or drags
 it, with the focus ring around it on keyboard focus. Its pointer area is 8
 pixels across, centered on the line, and 24 under a coarse pointer. The
 cursor is the resize one on the handle, and on the whole splitter while a
-drag is on. Panels scroll their content, and ease their size when a key or
-a collapse changes it, never during a drag.
+drag is on. Disabled, the line takes the disabled border color and the
+handle the default cursor. Panels scroll their content, and ease their size
+when a key or a collapse changes it, never during a drag.
 
 ## Keyboard
 
@@ -457,8 +465,10 @@ ArrowRight and ArrowLeft.
 | Enter                 | Collapses the panel before, or puts it back; when only the panel after can collapse, that one.                                           |
 | Escape                | During a drag with the pointer: puts back the layout the drag started from.                                                              |
 
-A held key repeats, reports each move and commits once, when it is released
-or focus leaves. A panel that reaches its minimum passes the rest of a move
+Keys with Alt, Control or Meta are left to the browser and the system, so
+Alt with ArrowLeft still goes back. A held key repeats, reports each move and
+commits once, when it is released, when focus leaves or when the splitter
+unmounts. A panel that reaches its minimum passes the rest of a move
 on to the next panel on that side, so one handle can push several panels.
 
 ## Accessibility

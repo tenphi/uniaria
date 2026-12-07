@@ -21,7 +21,8 @@
  * - **Pointer.** A press on a port that moves drags a loose line out of
  *   it, whose end snaps onto the nearest port that can take it, within
  *   `radius()` screen pixels; letting go there connects (reason `drag`).
- *   Escape lets go.
+ *   Escape lets go. A port gone from the page since takes nothing, and
+ *   nothing connects to or from one.
  * - **Keyboard.** `start(port)`, from a key the definition chooses on the
  *   focused node, begins at a port; while it runs, `keydown()` sends each
  *   arrow to the nearest port that can take it that way, Enter or Space
@@ -43,9 +44,9 @@
  */
 
 import { nearestInDirection, arrowSpatialDirection } from '../collections';
-import type { ChangeOptions } from '../runtime';
+import type { ChangeDetails, ChangeOptions } from '../runtime';
 import { announce } from './announcer';
-import { changeOf } from './change';
+import { changeOf, requestChange } from './change';
 import { createDrag } from './drag';
 import { isComposing } from './events';
 import type { ReorderContext } from './reorder';
@@ -84,8 +85,13 @@ export type ConnectRole = 'source' | 'target' | 'candidate';
 export interface ConnectOptions {
   /** The port part, an item part keyed by port. */
   readonly port: string;
-  /** Makes the connection; return `false` when it didn't go through. */
-  onConnect(from: string, to: string, change: ChangeOptions): boolean | void;
+  /**
+   * Makes the connection, like adding an edge to a bindable with `set()`,
+   * passing `change` on. Cancelling it says the connection didn't go
+   * through: `change.cancel()` here, or the bindable's owner cancelling the
+   * details it got.
+   */
+  onConnect(from: string, to: string, change: ChangeDetails): void;
   /** Whether `from` can connect to `to`; any other port by default. */
   canConnect?(from: string, to: string): boolean;
   /** A point on screen in your units, like a canvas viewport's `toCanvas`; client pixels by default. */
@@ -172,6 +178,8 @@ export function createConnect(
     from !== to && (options.canConnect?.(from, to) ?? true);
   const live = () =>
     [...ports.entries()].filter(([, element]) => element.isConnected);
+  /** Whether a port is on the page, rather than gone with its node. */
+  const isLive = (key: string) => ports.get(key)?.isConnected ?? false;
   const label = (key: string) => {
     if (options.label) return options.label(key);
     const element = portElement(key);
@@ -240,10 +248,12 @@ export function createConnect(
       stopOutside?.();
       if (!current) return false;
       setDraft(null);
-      if (!current.to) return false;
-      const isDone =
-        options.onConnect(current.from, current.to, change) !== false;
-      if (isDone) say('connect', current.from, current.to);
+      const { from, to } = current;
+      if (!to) return false;
+      const isDone = requestChange(change, (asked) =>
+        options.onConnect(from, to, asked),
+      );
+      if (isDone) say('connect', from, to);
       return isDone;
     });
 
@@ -261,6 +271,8 @@ export function createConnect(
     let best: { key: string; x: number; y: number; distance: number } | null =
       null;
     for (const target of targets) {
+      // Measured as the drag started: one that went since takes nothing.
+      if (!isLive(target.key)) continue;
       const distance = Math.hypot(target.x - x, target.y - y);
       if (distance <= radius && (!best || distance < best.distance)) {
         best = { ...target, distance };
@@ -308,7 +320,10 @@ export function createConnect(
       targets = [];
       const current = draft.get();
       if (!current || current.isKeyboard) return;
-      if (detail.isCanceled) setDraft(null);
+      // Either port may have gone since the last move, with its node.
+      const isGone =
+        !isLive(current.from) || (current.to !== null && !isLive(current.to));
+      if (detail.isCanceled || isGone) setDraft(null);
       else commit(changeOf('drag', detail.event));
     },
   });
@@ -349,9 +364,11 @@ export function createConnect(
     }
     if (event.altKey || event.ctrlKey || event.metaKey) return false;
     const direction = arrowSpatialDirection(event.key);
+    // The port it points at, unless that one went with its node.
+    const to = current.to !== null && isLive(current.to) ? current.to : null;
     if (direction) {
       event.preventDefault();
-      const from = portElement(current.to ?? current.from);
+      const from = portElement(to ?? current.from);
       if (!from) return true;
       const candidates = live()
         .filter(([key]) => key !== current.to && can(current.from, key))
@@ -369,7 +386,7 @@ export function createConnect(
     }
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      if (current.to) commit(changeOf('option', event));
+      if (to) commit(changeOf('option', event));
       return true;
     }
     if (event.key === 'Escape' || event.key === 'Tab') {

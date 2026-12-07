@@ -626,6 +626,55 @@ describe('live DOM properties', () => {
   });
 });
 
+describe('change events', () => {
+  /** Field alone around a native control, which it follows by `change`. */
+  function Native(props: {
+    readonly type: string;
+    readonly onValueChange: (value: unknown) => void;
+  }) {
+    const ui = useBehavior(field, { onValueChange: props.onValueChange });
+    return (
+      <div {...ui.parts.root}>
+        <input type={props.type} {...ui.parts.control} />
+        <label {...ui.parts.label}>Agree</label>
+      </div>
+    );
+  }
+
+  // React's onChange fires on a checkbox's click, before a cancelled click
+  // is undone.
+  it("hears the DOM's change, not React's onChange, for a cancelled click", async () => {
+    const changes: unknown[] = [];
+    const container = render(
+      <Native type="checkbox" onValueChange={(value) => changes.push(value)} />,
+    );
+    const input = container.querySelector('input')!;
+    const cancel = (event: Event) => event.preventDefault();
+    input.addEventListener('click', cancel);
+    await pointer.click(input);
+    expect(input.checked).toBe(false);
+    expect(changes).toEqual([]);
+
+    input.removeEventListener('click', cancel);
+    await pointer.click(input);
+    expect(input.checked).toBe(true);
+    expect(changes).toEqual([true]);
+  });
+
+  // React's onChange skips a change its value tracker saw coming, as when a
+  // script sets the value.
+  it('hears a change React would skip', () => {
+    const changes: unknown[] = [];
+    const container = render(
+      <Native type="text" onValueChange={(value) => changes.push(value)} />,
+    );
+    const input = container.querySelector('input')!;
+    input.value = 'jane';
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(changes).toEqual(['jane']);
+  });
+});
+
 /** Rows keyed by item, one active, as a listbox's options are. */
 const rows = defineBehavior({
   name: 'rows',

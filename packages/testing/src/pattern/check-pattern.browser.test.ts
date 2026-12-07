@@ -30,25 +30,41 @@ afterEach(async () => {
   document.body.replaceChildren();
 });
 
-function render(markup: string): HTMLElement {
+function render(
+  markup: string,
+  parent: ParentNode = document.body,
+): HTMLElement {
   const container = document.createElement('div');
   container.innerHTML = markup.trim();
-  document.body.append(container);
+  parent.append(container);
   return container.firstElementChild as HTMLElement;
 }
+
+/** An open shadow root on a new element in the page. */
+function shadowRoot(): ShadowRoot {
+  const host = document.createElement('div');
+  document.body.append(host);
+  return host.attachShadow({ mode: 'open' });
+}
+
+/** The element that has focus in the tree `el` is in. */
+const activeIn = (el: Element): Element | null =>
+  (el.getRootNode() as Document | ShadowRoot).activeElement;
 
 interface RoveOptions {
   readonly next?: string;
   readonly previous?: string;
   /** Whether Home and End move too. */
   readonly hasHomeEnd?: boolean;
+  /** Whether arrows wrap past the ends, else stop there. */
+  readonly shouldWrap?: boolean;
   readonly onMove?: (item: HTMLElement) => void;
 }
 
 /**
  * Roving focus done by hand: arrows, and Home and End unless left out, move
- * focus and the tab stop among `selector`'s items, wrapping, and `onMove`
- * runs on the item they reach.
+ * focus and the tab stop among `selector`'s items, wrapping unless told not
+ * to, and `onMove` runs on the item they reach.
  */
 function rove(
   container: HTMLElement,
@@ -57,12 +73,13 @@ function rove(
     next = 'ArrowDown',
     previous = 'ArrowUp',
     hasHomeEnd = true,
+    shouldWrap = true,
     onMove,
   }: RoveOptions = {},
 ): HTMLElement {
   container.addEventListener('keydown', (event) => {
     const items = [...container.querySelectorAll<HTMLElement>(selector)];
-    const index = items.indexOf(document.activeElement as HTMLElement);
+    const index = items.indexOf(activeIn(container) as HTMLElement);
     const moves: Record<string, number> = {
       [next]: index + 1,
       [previous]: index - 1,
@@ -71,7 +88,9 @@ function rove(
     const move = moves[event.key];
     if (move === undefined) return;
     event.preventDefault();
-    const target = items[(move + items.length) % items.length]!;
+    const target = shouldWrap
+      ? items[(move + items.length) % items.length]!
+      : items[Math.min(Math.max(move, 0), items.length - 1)]!;
     for (const item of items) item.tabIndex = item === target ? 0 : -1;
     target.focus();
     onMove?.(target);
@@ -95,7 +114,7 @@ async function problemsOf(root: Element, pattern: Pattern): Promise<string> {
  */
 function disclosure(markup: string): HTMLElement {
   const root = render(markup);
-  const button = root.querySelector('button')!;
+  const button = root.querySelector('button, input')!;
   const panel = root.querySelector<HTMLElement>('[data-panel]');
   button.addEventListener('click', () => {
     const isExpanded = button.getAttribute('aria-expanded') === 'true';
@@ -109,8 +128,12 @@ function disclosure(markup: string): HTMLElement {
  * Tabs with automatic activation: a tab that takes focus is selected and shows
  * its panel.
  */
-function tabs(listAttributes: string): HTMLElement {
-  const root = render(`
+function tabs(
+  listAttributes: string,
+  parent: ParentNode = document.body,
+): HTMLElement {
+  const root = render(
+    `
     <div>
       <div role="tablist" ${listAttributes}>
         <button role="tab" id="tab-a" aria-selected="true" aria-controls="panel-a" tabindex="0">Account</button>
@@ -120,7 +143,10 @@ function tabs(listAttributes: string): HTMLElement {
       <div role="tabpanel" id="panel-a" aria-labelledby="tab-a">Account panel</div>
       <div role="tabpanel" id="panel-b" aria-labelledby="tab-b" hidden>Password panel</div>
       <div role="tabpanel" id="panel-c" aria-labelledby="tab-c" hidden>Billing panel</div>
-    </div>`);
+    </div>`,
+    parent,
+  );
+  const tree = root.getRootNode() as Document | ShadowRoot;
   rove(root.querySelector('[role=tablist]')!, '[role=tab]', {
     next: 'ArrowRight',
     previous: 'ArrowLeft',
@@ -128,7 +154,7 @@ function tabs(listAttributes: string): HTMLElement {
       for (const other of root.querySelectorAll('[role=tab]')) {
         const isActive = other === tab;
         other.setAttribute('aria-selected', String(isActive));
-        const panel = document.getElementById(
+        const panel = tree.getElementById(
           other.getAttribute('aria-controls')!,
         )!;
         panel.hidden = !isActive;
@@ -151,6 +177,130 @@ function toolbar(hasHomeEnd: boolean): HTMLElement {
   );
 }
 
+/**
+ * A radio group of Small, Medium and Large, whose radios `checked` checks,
+ * with the checked one, else the one at `stop`, taking Tab. Arrows and
+ * Space check the radio they reach.
+ */
+function radioGroup(checked: readonly boolean[], stop = 0): HTMLElement {
+  const tabStop = checked.includes(true) ? checked.indexOf(true) : stop;
+  const radios = ['Small', 'Medium', 'Large'].map(
+    (name, index) =>
+      `<div role="radio" aria-checked="${checked[index] ?? false}" tabindex="${index === tabStop ? 0 : -1}">${name}</div>`,
+  );
+  const root = render(
+    `<div role="radiogroup" aria-label="Size">${radios.join('')}</div>`,
+  );
+  const check = (radio: HTMLElement) => {
+    for (const other of root.querySelectorAll('[role=radio]')) {
+      other.setAttribute('aria-checked', String(other === radio));
+    }
+  };
+  // Right and Left move too, as the pattern's arrows do.
+  rove(root, '[role=radio]', { hasHomeEnd: false, onMove: check });
+  rove(root, '[role=radio]', {
+    next: 'ArrowRight',
+    previous: 'ArrowLeft',
+    hasHomeEnd: false,
+    onMove: check,
+  });
+  root.addEventListener('keydown', (event) => {
+    if (event.key !== ' ') return;
+    event.preventDefault();
+    check(event.target as HTMLElement);
+  });
+  return root;
+}
+
+/** A menubar of three items, which `options` move among. */
+function menubar(options: RoveOptions): HTMLElement {
+  return rove(
+    render(`
+      <div role="menubar" aria-label="Editor">
+        <div role="menuitem" tabindex="0">File</div>
+        <div role="menuitem" tabindex="-1">Edit</div>
+        <div role="menuitem" tabindex="-1">View</div>
+      </div>`),
+    '[role=menuitem]',
+    { next: 'ArrowRight', previous: 'ArrowLeft', ...options },
+  );
+}
+
+/**
+ * An open menu and the button that opens it, whose Enter runs an item's
+ * action into `actions`. `options` move among its items, which typeahead
+ * reaches too.
+ */
+function menuButton(actions: string[], options?: RoveOptions): HTMLElement {
+  const root = render(`
+    <div>
+      <button type="button" id="edit" aria-haspopup="menu" aria-expanded="true" aria-controls="edit-menu">Edit</button>
+      <div role="menu" id="edit-menu" aria-labelledby="edit">
+        <div role="menuitem" tabindex="-1">Cut</div>
+        <div role="menuitem" tabindex="-1">Copy</div>
+        <div role="menuitem" tabindex="-1">Paste</div>
+      </div>
+    </div>`);
+  const trigger = root.querySelector<HTMLElement>('#edit')!;
+  const menu = root.querySelector<HTMLElement>('[role=menu]')!;
+  const items = [...menu.querySelectorAll<HTMLElement>('[role=menuitem]')];
+  const setOpen = (isOpen: boolean) => {
+    menu.hidden = !isOpen;
+    trigger.setAttribute('aria-expanded', String(isOpen));
+    (isOpen ? items[0]! : trigger).focus();
+  };
+  trigger.addEventListener('click', () =>
+    setOpen(trigger.getAttribute('aria-expanded') !== 'true'),
+  );
+  rove(menu, '[role=menuitem]', options);
+  menu.addEventListener('keydown', (event) => {
+    const item = event.target as HTMLElement;
+    const match = items.find((other) =>
+      other.textContent!.toLowerCase().startsWith(event.key),
+    );
+    if (event.key === 'Escape') {
+      setOpen(false);
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      actions.push(item.textContent!);
+      setOpen(false);
+    } else if (event.key.length === 1 && match) {
+      match.focus();
+    }
+  });
+  items[0]!.focus();
+  return root;
+}
+
+/**
+ * A listbox whose selection follows focus, with arrows, Home, End and
+ * typeahead. `state` says which option is selected.
+ */
+function listbox(
+  markup: string,
+  state: 'aria-selected' | 'aria-checked' = 'aria-selected',
+): HTMLElement {
+  const root = render(markup);
+  const select = (option: HTMLElement) => {
+    for (const other of root.querySelectorAll('[role=option]')) {
+      other.setAttribute(state, String(other === option));
+    }
+  };
+  rove(root, '[role=option]', { onMove: select });
+  root.addEventListener('keydown', (event) => {
+    const match = [...root.querySelectorAll<HTMLElement>('[role=option]')].find(
+      (option) => option.textContent!.toLowerCase().startsWith(event.key),
+    );
+    if (event.key.length !== 1 || !match) return;
+    for (const option of root.querySelectorAll<HTMLElement>('[role=option]')) {
+      option.tabIndex = option === match ? 0 : -1;
+    }
+    match.focus();
+    select(match);
+  });
+  return root;
+}
+
 describe('widgets that follow their pattern pass', () => {
   it('a disclosure, whose Enter and Space toggle it', async () => {
     const root = disclosure(`
@@ -164,10 +314,54 @@ describe('widgets that follow their pattern pass', () => {
     );
   });
 
+  it('a disclosure beside a toggle that styles hide', async () => {
+    const root = disclosure(`
+      <div>
+        <button type="button" aria-expanded="false" aria-controls="details">Details</button>
+        <button type="button" aria-expanded="false" style="display: none">Menu</button>
+        <div id="details" data-panel hidden>Ships in two days.</div>
+      </div>`);
+    // The hidden toggle comes first, as a small screen's menu button may.
+    root.prepend(root.querySelector('[style]')!);
+    await checkPattern(root, 'disclosure');
+  });
+
+  it('a disclosure that is a button input, named by its value', async () => {
+    const root = disclosure(`
+      <div>
+        <input type="button" value="Details" aria-expanded="false" aria-controls="details" />
+        <div id="details" data-panel hidden>Ships in two days.</div>
+      </div>`);
+    await checkPattern(root, 'disclosure');
+  });
+
+  it('a disclosure named by an element with an empty aria-label', async () => {
+    const root = disclosure(`
+      <div>
+        <h3 id="shipping" aria-label="">Shipping</h3>
+        <button type="button" aria-labelledby="shipping" aria-expanded="false"></button>
+      </div>`);
+    await checkPattern(root, 'disclosure');
+  });
+
   it('a toolbar, with arrows, Home and End', async () => {
     const root = toolbar(true);
     await checkPattern(root, 'toolbar');
     expect(document.activeElement).toBe(root.querySelectorAll('button')[1]);
+  });
+
+  it('a toolbar with an action shown only on hover, which keys skip', async () => {
+    const root = rove(
+      render(`
+        <div role="toolbar" aria-label="Message">
+          <button type="button" tabindex="0">Reply</button>
+          <button type="button" tabindex="-1">Forward</button>
+          <button type="button" style="visibility: hidden">Delete</button>
+        </div>`),
+      'button:not([style])',
+      { next: 'ArrowRight', previous: 'ArrowLeft' },
+    );
+    await checkPattern(root, 'toolbar');
   });
 
   it('tabs that activate on focus, with the active tab back after', async () => {
@@ -176,6 +370,12 @@ describe('widgets that follow their pattern pass', () => {
     expect(root.querySelector('#tab-a')!.getAttribute('aria-selected')).toBe(
       'true',
     );
+  });
+
+  it('tabs inside a shadow root, where the document sees only the host', async () => {
+    const root = tabs('aria-label="Settings"', shadowRoot());
+    await checkPattern(root, 'tabs');
+    expect(activeIn(root)).toBe(root.querySelector('#tab-a'));
   });
 
   it('tabs right to left, whose arrows swap', async () => {
@@ -206,112 +406,219 @@ describe('widgets that follow their pattern pass', () => {
   });
 
   it('a listbox, with selection that follows focus and typeahead', async () => {
-    const root = render(`
+    const root = listbox(`
       <div role="listbox" aria-label="Fruit">
         <div role="option" aria-selected="false" tabindex="-1">Apple</div>
         <div role="option" aria-selected="true" tabindex="0">Banana</div>
         <div role="option" aria-selected="false" tabindex="-1">Cherry</div>
       </div>`);
-    const select = (option: HTMLElement) => {
-      for (const other of root.querySelectorAll('[role=option]')) {
-        other.setAttribute('aria-selected', String(other === option));
-      }
-    };
-    rove(root, '[role=option]', { onMove: select });
-    root.addEventListener('keydown', (event) => {
-      const match = [
-        ...root.querySelectorAll<HTMLElement>('[role=option]'),
-      ].find((option) =>
-        option.textContent!.toLowerCase().startsWith(event.key),
-      );
-      if (event.key.length !== 1 || !match) return;
-      for (const option of root.querySelectorAll<HTMLElement>(
-        '[role=option]',
-      )) {
-        option.tabIndex = option === match ? 0 : -1;
-      }
-      match.focus();
-      select(match);
-    });
     await checkPattern(root, 'listbox');
     expect(root.querySelector('[aria-selected=true]')!.textContent).toBe(
       'Banana',
     );
   });
 
-  it('a radio group, whose arrows move and check', async () => {
-    const root = render(`
-      <div role="radiogroup" aria-label="Size">
-        <div role="radio" aria-checked="false" tabindex="-1">Small</div>
-        <div role="radio" aria-checked="true" tabindex="0">Medium</div>
-        <div role="radio" aria-checked="false" tabindex="-1">Large</div>
+  it('a single-select listbox whose options say aria-checked', async () => {
+    const root = listbox(
+      `
+      <div role="listbox" aria-label="Size">
+        <div role="option" aria-checked="true" tabindex="0">Small</div>
+        <div role="option" aria-checked="false" tabindex="-1">Medium</div>
+        <div role="option" aria-checked="false" tabindex="-1">Large</div>
+      </div>`,
+      'aria-checked',
+    );
+    await checkPattern(root, 'listbox');
+    expect(root.querySelector('[aria-checked=true]')!.textContent).toBe(
+      'Small',
+    );
+  });
+
+  it('a listbox whose option holds a button that styles hide', async () => {
+    const root = listbox(`
+      <div role="listbox" aria-label="Fruit">
+        <div role="option" aria-selected="true" tabindex="0">Apple <button type="button" style="display: none">Remove</button></div>
+        <div role="option" aria-selected="false" tabindex="-1">Banana</div>
       </div>`);
-    const check = (radio: HTMLElement) => {
-      for (const other of root.querySelectorAll('[role=radio]')) {
-        other.setAttribute('aria-checked', String(other === radio));
-      }
-    };
-    // Right and Left move too, as the pattern's arrows do.
-    rove(root, '[role=radio]', { hasHomeEnd: false, onMove: check });
-    rove(root, '[role=radio]', {
-      next: 'ArrowRight',
-      previous: 'ArrowLeft',
-      hasHomeEnd: false,
-      onMove: check,
-    });
-    root.addEventListener('keydown', (event) => {
-      if (event.key !== ' ') return;
+    await checkPattern(root, 'listbox');
+  });
+
+  it("an open combobox's unnamed listbox, whose keys go to the combobox", async () => {
+    const root = render(`
+      <div>
+        <div role="combobox" tabindex="0" aria-label="Fruit" aria-haspopup="listbox"
+          aria-expanded="true" aria-controls="fruit" aria-activedescendant="apple">Apple</div>
+        <div role="listbox" id="fruit">
+          <div role="option" id="apple" aria-selected="true">Apple</div>
+          <div role="option" id="banana" aria-selected="false">Banana</div>
+          <div role="option" id="cherry" aria-selected="false">Cherry</div>
+        </div>
+      </div>`);
+    const box = root.querySelector<HTMLElement>('[role=combobox]')!;
+    const options = [...root.querySelectorAll('[role=option]')];
+    // Selection follows the active option, as in a select-only combobox.
+    box.addEventListener('keydown', (event) => {
+      const index = options.findIndex(
+        (option) => option.id === box.getAttribute('aria-activedescendant'),
+      );
+      const match = options.findIndex((option) =>
+        option.textContent!.toLowerCase().startsWith(event.key),
+      );
+      const moves: Record<string, number> = {
+        ArrowDown: Math.min(index + 1, options.length - 1),
+        ArrowUp: Math.max(index - 1, 0),
+        Home: 0,
+        End: options.length - 1,
+      };
+      const move =
+        event.key.length === 1 && match >= 0 ? match : moves[event.key];
+      if (move === undefined) return;
       event.preventDefault();
-      check(event.target as HTMLElement);
+      const active = options[move]!;
+      box.setAttribute('aria-activedescendant', active.id);
+      box.textContent = active.textContent;
+      for (const option of options) {
+        option.setAttribute('aria-selected', String(option === active));
+      }
     });
+    await checkPattern(root.querySelector('[role=listbox]')!, 'listbox');
+    expect(box.getAttribute('aria-activedescendant')).toBe('apple');
+  });
+
+  it("an editable combobox's listbox, whose Home, End and letters edit the text", async () => {
+    const root = render(`
+      <div>
+        <input role="combobox" aria-label="Fruit" aria-autocomplete="list"
+          aria-expanded="true" aria-controls="fruit" />
+        <div role="listbox" id="fruit">
+          <div role="option" id="apple" aria-selected="false">Apple</div>
+          <div role="option" id="banana" aria-selected="false">Banana</div>
+          <div role="option" id="cherry" aria-selected="false">Cherry</div>
+        </div>
+      </div>`);
+    const input = root.querySelector('input')!;
+    const options = [...root.querySelectorAll('[role=option]')];
+    // Down and Up move the active option, and past either end give focus
+    // back to the text, as the APG's editable combobox does.
+    input.addEventListener('keydown', (event) => {
+      const steps: Record<string, number> = { ArrowDown: 1, ArrowUp: -1 };
+      const step = steps[event.key];
+      if (!step) return;
+      event.preventDefault();
+      const index = options.findIndex(
+        (option) => option.id === input.getAttribute('aria-activedescendant'),
+      );
+      const active =
+        options[index < 0 ? (step > 0 ? 0 : options.length - 1) : index + step];
+      for (const option of options) {
+        option.setAttribute('aria-selected', String(option === active));
+      }
+      if (active) input.setAttribute('aria-activedescendant', active.id);
+      else input.removeAttribute('aria-activedescendant');
+    });
+    await checkPattern(root.querySelector('[role=listbox]')!, 'listbox');
+    expect(input.value).toBe('');
+  });
+
+  it('a radio group, whose arrows move and check', async () => {
+    const root = radioGroup([false, true, false]);
     await checkPattern(root, 'radio-group');
     expect(root.querySelector('[aria-checked=true]')!.textContent).toBe(
       'Medium',
     );
   });
 
+  it('a radio group with none checked, whose first radio takes Tab', async () => {
+    await checkPattern(radioGroup([false, false, false]), 'radio-group');
+  });
+
   it('a menu button and its open menu, with Escape and Enter', async () => {
-    const root = render(`
-      <div>
-        <button type="button" id="edit" aria-haspopup="menu" aria-expanded="true" aria-controls="edit-menu">Edit</button>
-        <div role="menu" id="edit-menu" aria-labelledby="edit">
-          <div role="menuitem" tabindex="-1">Cut</div>
-          <div role="menuitem" tabindex="-1">Copy</div>
-          <div role="menuitem" tabindex="-1">Paste</div>
-        </div>
-      </div>`);
-    const trigger = root.querySelector<HTMLElement>('#edit')!;
-    const menu = root.querySelector<HTMLElement>('[role=menu]')!;
-    const items = [...menu.querySelectorAll<HTMLElement>('[role=menuitem]')];
-    const setOpen = (isOpen: boolean) => {
-      menu.hidden = !isOpen;
-      trigger.setAttribute('aria-expanded', String(isOpen));
-      (isOpen ? items[0]! : trigger).focus();
-    };
     const actions: string[] = [];
-    trigger.addEventListener('click', () =>
-      setOpen(trigger.getAttribute('aria-expanded') !== 'true'),
-    );
-    rove(menu, '[role=menuitem]');
-    menu.addEventListener('keydown', (event) => {
-      const item = event.target as HTMLElement;
-      const match = items.find((other) =>
-        other.textContent!.toLowerCase().startsWith(event.key),
-      );
-      if (event.key === 'Escape') {
-        setOpen(false);
-      } else if (event.key === 'Enter') {
-        event.preventDefault();
-        actions.push(item.textContent!);
-        setOpen(false);
-      } else if (event.key.length === 1 && match) {
-        match.focus();
-      }
-    });
-    items[0]!.focus();
+    const root = menuButton(actions);
     await checkPattern(root, 'menu');
     expect(actions).toEqual(['Cut']);
-    expect(menu.hidden).toBe(false);
+    expect(root.querySelector<HTMLElement>('[role=menu]')!.hidden).toBe(false);
+  });
+
+  it('a menu whose arrows wrap, without Home and End', async () => {
+    const actions: string[] = [];
+    await checkPattern(menuButton(actions, { hasHomeEnd: false }), 'menu');
+    expect(actions).toEqual(['Cut']);
+  });
+
+  it('a menu whose arrows stop at the ends, with Home and End', async () => {
+    const actions: string[] = [];
+    await checkPattern(menuButton(actions, { shouldWrap: false }), 'menu');
+    expect(actions).toEqual(['Cut']);
+  });
+
+  it("a menubar in the APG's markup, whose items name no menu", async () => {
+    const root = render(`
+      <ul role="menubar" aria-label="Site">
+        <li role="none">
+          <a role="menuitem" href="#about" aria-haspopup="true" aria-expanded="false" tabindex="0">About</a>
+          <ul role="menu" aria-label="About" hidden>
+            <li role="none"><a role="menuitem" href="#overview" tabindex="-1">Overview</a></li>
+            <li role="none"><a role="menuitem" href="#history" tabindex="-1">History</a></li>
+          </ul>
+        </li>
+        <li role="none"><a role="menuitem" href="#blog" tabindex="-1">Blog</a></li>
+        <li role="none"><a role="menuitem" href="#contact" tabindex="-1">Contact</a></li>
+      </ul>`);
+    const about = root.querySelector<HTMLElement>('[aria-haspopup]')!;
+    const menu = root.querySelector<HTMLElement>('[role=menu]')!;
+    const setOpen = (isOpen: boolean) => {
+      menu.hidden = !isOpen;
+      about.setAttribute('aria-expanded', String(isOpen));
+      (isOpen ? menu.querySelector<HTMLElement>('a')! : about).focus();
+    };
+    rove(root, ':scope > li > a', {
+      next: 'ArrowRight',
+      previous: 'ArrowLeft',
+    });
+    root.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowDown' && event.target === about) setOpen(true);
+      if (event.key === 'Escape' && menu.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    });
+    await checkPattern(root, 'menubar');
+    expect(menu.hidden).toBe(true);
+  });
+
+  it('a menubar whose arrows stop at the ends, with Home and End', async () => {
+    const root = menubar({ shouldWrap: false });
+    await checkPattern(root, 'menubar');
+    expect(document.activeElement!.textContent).toBe('File');
+  });
+
+  it('a menubar whose arrows wrap, without Home and End', async () => {
+    await checkPattern(menubar({ hasHomeEnd: false }), 'menubar');
+  });
+
+  it('a non-modal dialog last in the page, whose Tab leaves the page', async () => {
+    const root = render(`
+      <div>
+        <button type="button" aria-controls="share" aria-expanded="true">Share</button>
+        <div role="dialog" id="share" aria-label="Share">
+          <button type="button">Copy link</button>
+          <button type="button">Email</button>
+        </div>
+      </div>`);
+    const trigger = root.querySelector<HTMLElement>('button')!;
+    const popup = root.querySelector<HTMLElement>('[role=dialog]')!;
+    const setOpen = (isOpen: boolean) => {
+      popup.hidden = !isOpen;
+      trigger.setAttribute('aria-expanded', String(isOpen));
+      (isOpen ? popup.querySelector('button')! : trigger).focus();
+    };
+    trigger.addEventListener('click', () => setOpen(!!popup.hidden));
+    popup.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') setOpen(false);
+    });
+    setOpen(true);
+    await checkPattern(root, 'dialog');
+    expect(popup.hidden).toBe(false);
   });
 
   it('a native checkbox and switch, which Space toggles', async () => {
@@ -332,6 +639,20 @@ describe('widgets that follow their pattern pass', () => {
     await checkPattern(root, 'slider');
     expect(root.querySelector('input')!.value).toBe('4');
   });
+
+  it('a native range input right to left', async () => {
+    const root = render(`
+      <label dir="rtl">Volume <input type="range" min="0" max="10" value="4" /></label>`);
+    await checkPattern(root, 'slider');
+    expect(root.querySelector('input')!.value).toBe('4');
+  });
+
+  it('a native range input whose step stops short of its max', async () => {
+    const root = render(`
+      <label>Volume <input type="range" min="0" max="10" step="3" value="3" /></label>`);
+    await checkPattern(root, 'slider');
+    expect(root.querySelector('input')!.value).toBe('3');
+  });
 });
 
 describe('broken widgets fail with every problem in one error', () => {
@@ -347,6 +668,97 @@ describe('broken widgets fail with every problem in one error', () => {
       'checkPattern found 2 problems with the toolbar pattern:\n' +
         '- button "Italic": Home should move focus to the first control, button "Bold", but focus stayed (APG toolbar).\n' +
         '- button "Italic": End should move focus to the last control, button "Underline", but focus stayed (APG toolbar).',
+    );
+  });
+
+  it('a menubar whose arrows stop at the ends, without Home and End', async () => {
+    const root = menubar({ shouldWrap: false, hasHomeEnd: false });
+    const reason = "where arrows don't wrap, Home and End go to the ends";
+    expect(await problemsOf(root, 'menubar')).toBe(
+      'checkPattern found 2 problems with the menubar pattern:\n' +
+        `- div[role=menuitem] "Edit": Home should move focus to the first item, div[role=menuitem] "File", but focus stayed; ${reason} (APG menubar).\n` +
+        `- div[role=menuitem] "Edit": End should move focus to the last item, div[role=menuitem] "View", but focus stayed; ${reason} (APG menubar).`,
+    );
+  });
+
+  it('a listbox whose tab stop is off its selected option', async () => {
+    const root = listbox(`
+      <div role="listbox" aria-label="Fruit">
+        <div role="option" aria-selected="false" tabindex="0">Apple</div>
+        <div role="option" aria-selected="true" tabindex="-1">Banana</div>
+        <div role="option" aria-selected="false" tabindex="-1">Cherry</div>
+      </div>`);
+    expect(await problemsOf(root, 'listbox')).toBe(
+      'checkPattern found 1 problem with the listbox pattern:\n' +
+        '- div[role=option] "Apple": takes focus when the listbox does, but the selected option, div[role=option] "Banana", should (APG listbox).',
+    );
+  });
+
+  it('a listbox with nothing selected whose tab stop is its last option', async () => {
+    const root = listbox(`
+      <div role="listbox" aria-label="Fruit">
+        <div role="option" aria-selected="false" tabindex="-1">Apple</div>
+        <div role="option" aria-selected="false" tabindex="-1">Banana</div>
+        <div role="option" aria-selected="false" tabindex="0">Cherry</div>
+      </div>`);
+    expect(await problemsOf(root, 'listbox')).toBe(
+      'checkPattern found 1 problem with the listbox pattern:\n' +
+        '- div[role=option] "Cherry": takes focus when the listbox does, but with no option selected, the first, div[role=option] "Apple", should (APG listbox).',
+    );
+  });
+
+  it('a radio group with none checked, whose Tab goes to its second radio', async () => {
+    const root = radioGroup([false, false, false], 1);
+    expect(await problemsOf(root, 'radio-group')).toBe(
+      'checkPattern found 1 problem with the radio-group pattern:\n' +
+        '- div[role=radio] "Medium": takes Tab, but with no radio checked, the first, div[role=radio] "Small", should (APG radio group).',
+    );
+  });
+
+  it('a menubar without a name', async () => {
+    const root = menubar({});
+    root.removeAttribute('aria-label');
+    expect(await problemsOf(root, 'menubar')).toBe(
+      'checkPattern found 1 problem with the menubar pattern:\n' +
+        '- div[role=menubar]: has no accessible name; give it aria-label or aria-labelledby (APG menubar).',
+    );
+  });
+
+  it("a switch that can't take focus, after one that can", async () => {
+    const root = render(`
+      <div>
+        <button type="button" role="switch" aria-checked="false">Wi-Fi</button>
+        <div role="switch" aria-checked="false">Bluetooth</div>
+      </div>`);
+    for (const toggle of root.querySelectorAll('[role=switch]')) {
+      toggle.addEventListener('keydown', (event) => {
+        if ((event as KeyboardEvent).key !== ' ') return;
+        event.preventDefault();
+        const isOn = toggle.getAttribute('aria-checked') === 'true';
+        toggle.setAttribute('aria-checked', String(!isOn));
+      });
+    }
+    expect(await problemsOf(root, 'switch')).toBe(
+      'checkPattern found 1 problem with the switch pattern:\n' +
+        '- div[role=switch] "Bluetooth": can\'t take focus.',
+    );
+  });
+
+  it('a modal dialog whose Tab leaves the page', async () => {
+    const root = render(`
+      <div>
+        <button type="button">Delete file…</button>
+        <dialog aria-label="Delete file">
+          <button type="button">Cancel</button>
+          <button type="button">Delete</button>
+        </dialog>
+      </div>`);
+    // Escape gives focus back to the element that had it.
+    root.querySelector('button')!.focus();
+    root.querySelector('dialog')!.showModal();
+    expect(await problemsOf(root, 'dialog')).toBe(
+      'checkPattern found 1 problem with the dialog pattern:\n' +
+        '- dialog: is modal, but Tab moved focus out of it, out of the page; it wraps inside (APG dialog (modal)).',
     );
   });
 

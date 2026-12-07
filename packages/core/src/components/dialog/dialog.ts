@@ -27,14 +27,18 @@ import {
   warn,
 } from '../../dom';
 import type { DomPartProps, PressEvent } from '../../dom';
+import { settleEscape } from '../../dom/layers';
 import type { ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { NO_ITEM_PARTS, TRIGGER_PARTS, button } from '../button/button';
 import { linkTooltip, relationAttributes, tooltipLink } from '../tooltip/link';
 
-/** Why the user closed the dialog (Resolved questions 9). */
+/**
+ * Why the user closed the dialog (Resolved questions 9); `'parent'` when a
+ * dialog or popover it sits in closed.
+ */
 export type DialogDismissReason =
-  'escape' | 'outside' | 'close' | 'submit' | 'browser';
+  'escape' | 'outside' | 'close' | 'submit' | 'browser' | 'parent';
 
 export interface DialogDismissEvent {
   readonly reason: DialogDismissReason;
@@ -137,6 +141,7 @@ export const dialog = defineBehavior({
     const open = (change?: ChangeOptions) => {
       returnValue = '';
       closing = null;
+      isParentClose = false;
       isOpen.set(true, change);
     };
 
@@ -149,6 +154,8 @@ export const dialog = defineBehavior({
       readonly resolve: (result: DialogResult) => void;
     } | null = null;
     let closing: DialogResult | null = null;
+    // The last close request came from the dialog this one sits in.
+    let isParentClose = false;
     const settle = (result: DialogResult) => {
       const current = pending;
       pending = null;
@@ -185,16 +192,37 @@ export const dialog = defineBehavior({
     ) => {
       if (!isOpen.get()) return;
       returnValue = value;
-      closing = { reason, returnValue: value };
-      const change = changeOf(
-        reason === 'submit' ? 'close' : reason,
-        event,
-        partElement(ctx, 'root'),
-      );
+      const request = { reason, returnValue: value };
+      closing = request;
+      isParentClose = reason === 'parent';
+      let isCanceled = false;
+      const change = {
+        ...changeOf(
+          reason === 'submit' ? 'close' : reason,
+          event,
+          partElement(ctx, 'root'),
+        ),
+        cancel: () => {
+          isCanceled = true;
+        },
+      };
       ctx.batch(() => {
         ctx.emit('dismiss', { reason, returnValue: value });
         isOpen.set(false, change);
       });
+      // Refused: no reason for a later close.
+      if (isCanceled && closing === request) forget();
+    };
+    /**
+     * Drops a close request still open: one its change callback refused, or
+     * a controlled owner didn't take before the user went on in the dialog.
+     * A later close is then `close()`'s or the owner's, `'action'`.
+     */
+    const forget = () => {
+      if (!closing || !isOpen.get()) return;
+      closing = null;
+      returnValue = '';
+      isParentClose = false;
     };
     const canEscape = () =>
       props.isDismissable() && !props.isKeyboardDismissDisabled();
@@ -239,6 +267,9 @@ export const dialog = defineBehavior({
     const presence = createPresence(ctx, {
       part: 'root',
       isOpen: () => isOpen.get(),
+      // Closed with the dialog it sits in: it goes at once, so focus comes
+      // back inside that one before it restores focus itself.
+      shouldSkipExit: () => isParentClose,
     });
     const isShown = presence.isShown;
 
@@ -259,9 +290,11 @@ export const dialog = defineBehavior({
       // The inert page takes no press, and a press on the backdrop closes
       // only the top dialog.
       isModal: () => true,
-      // Never 'blur' or 'parent': closing on blur is off, and there is no
-      // source.
-      onDismiss: (reason) => requestClose(reason as 'escape' | 'outside'),
+      // Never 'blur': closing on blur is off. 'parent' when a dialog or
+      // popover it sits in closes, which would hide it while still modal.
+      // There is no source: a dialog a menu item opened outlives the menu.
+      onDismiss: (reason) =>
+        requestClose(reason as 'escape' | 'outside' | 'parent'),
     });
 
     // Set by the last cleanup on `stop()`, which runs before the others.
@@ -293,10 +326,15 @@ export const dialog = defineBehavior({
         const release = hostAnnouncer(element);
 
         // UniAria prevents every Escape that reaches the dialog, so the browser
-        // never closes it on its own (probed). The layer, registered first,
-        // has already handled it.
+        // never closes it on its own (probed): on the window, after a widget
+        // inside that handles Escape (a combobox's, delegated from a React
+        // root or the document), and after the layers have seen it.
+        const view = document.defaultView;
         const onKeyDown = (keyEvent: KeyboardEvent) => {
-          if (keyEvent.key === 'Escape') keyEvent.preventDefault();
+          if (keyEvent.key !== 'Escape') return;
+          if (!keyEvent.composedPath().includes(element)) return;
+          settleEscape(keyEvent);
+          keyEvent.preventDefault();
         };
         // A close request without a keydown here: Android's back gesture, a
         // `requestClose()`. Chromium makes it uncancelable without a recent
@@ -328,14 +366,19 @@ export const dialog = defineBehavior({
           submitEvent.preventDefault();
           requestClose('submit', submitter?.value ?? '', submitEvent);
         };
-        element.addEventListener('keydown', onKeyDown);
+        view?.addEventListener('keydown', onKeyDown);
+        // Before the press or key that may ask to close again.
+        element.addEventListener('pointerdown', forget, true);
+        element.addEventListener('keydown', forget, true);
         element.addEventListener('cancel', onCancel);
         element.addEventListener('close', onClose);
         document.addEventListener('submit', onSubmit);
 
         return () => {
           clearTimeout(nameCheck);
-          element.removeEventListener('keydown', onKeyDown);
+          view?.removeEventListener('keydown', onKeyDown);
+          element.removeEventListener('pointerdown', forget, true);
+          element.removeEventListener('keydown', forget, true);
           element.removeEventListener('cancel', onCancel);
           element.removeEventListener('close', onClose);
           document.removeEventListener('submit', onSubmit);
@@ -453,6 +496,7 @@ export const dialog = defineBehavior({
         if (!isOpen.get()) return;
         returnValue = value;
         closing = { reason: 'action', returnValue: value };
+        isParentClose = false;
         isOpen.set(false);
       },
     };

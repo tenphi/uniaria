@@ -10,6 +10,7 @@ import type {
   TransferMove,
   TransferOptions,
 } from './transfer';
+import type { DomHandlers } from './types';
 
 const stops: (() => void)[] = [];
 afterEach(() => {
@@ -23,8 +24,12 @@ interface MountOptions {
   readonly lists?: TransferLists;
   readonly options?: Partial<TransferOptions>;
   readonly axis?: 'vertical' | 'horizontal';
-  /** Whether `onTransfer` refuses. */
+  /** Whether `onTransfer` cancels the change. */
   readonly isRefused?: boolean;
+  /** Each column's own style, in place of a plain column or row. */
+  readonly columnStyle?: string;
+  /** Other handlers for each card, passed to `itemProps()`. */
+  readonly handlers?: (key: string) => DomHandlers;
 }
 
 /**
@@ -37,6 +42,8 @@ function mount({
   options = {},
   axis = 'vertical',
   isRefused = false,
+  columnStyle,
+  handlers,
 }: MountOptions = {}) {
   let lists: TransferLists = start;
   const changes: {
@@ -58,9 +65,8 @@ function mount({
         lists: () => lists,
         onTransfer: (next, change, move) => {
           changes.push({ lists: next, change, move });
-          if (isRefused) return false;
+          if (isRefused) return change.cancel();
           lists = next;
-          return true;
         },
         axis: () => axis,
         message: (message) => {
@@ -73,7 +79,9 @@ function mount({
     expose: ({ api }) => ({ lists: api.lists() }),
     connect: () => ({ root: { attrs: {} } }),
     connectItem: ({ api }, part, key) =>
-      part === 'card' ? api.itemProps(key) : api.listProps(key),
+      part === 'card'
+        ? api.itemProps(key, handlers?.(key))
+        : api.listProps(key),
   });
   const host = document.createElement('uni-board');
   const root = document.createElement('div');
@@ -88,9 +96,10 @@ function mount({
     column.id = `column-${list}`;
     column.setAttribute(
       'style',
-      axis === 'vertical'
-        ? 'display: flex; flex-direction: column; width: 100px; min-height: 200px'
-        : 'display: flex; flex-direction: row; height: 60px; min-width: 300px',
+      columnStyle ??
+        (axis === 'vertical'
+          ? 'display: flex; flex-direction: column; width: 100px; min-height: 200px'
+          : 'display: flex; flex-direction: row; height: 60px; min-width: 300px'),
     );
     for (const key of keys) {
       const card = document.createElement('div');
@@ -336,7 +345,49 @@ describe('createTransfer with the keyboard', () => {
     expect(instance.getState().lists.todo).toEqual(['b', 'a']);
   });
 
-  it('says a refused drop put the item back', () => {
+  it('reads the reading direction from the list, not from an item with its own', () => {
+    const { instance, cards, columns } = mount();
+    const a = cards.get('a')!;
+    a.dir = 'rtl';
+    a.focus();
+    key(a, 'Enter');
+    key(a, 'ArrowRight');
+    expect(instance.getState().lists).toEqual({
+      todo: ['b'],
+      doing: ['a', 'c'],
+      done: [],
+    });
+    key(a, 'Escape');
+    // A list right to left swaps Left and Right, whatever its item says.
+    a.dir = 'ltr';
+    columns.get('todo')!.dir = 'rtl';
+    key(a, 'Enter');
+    key(a, 'ArrowLeft');
+    expect(instance.getState().lists.doing).toEqual(['a', 'c']);
+    key(a, 'Escape');
+  });
+
+  it('follows the screen along lists laid out in reverse, with isReversed', () => {
+    const { instance, cards } = mount({
+      columnStyle:
+        'display: flex; flex-direction: column-reverse; width: 100px; min-height: 200px',
+      options: { isReversed: () => true },
+    });
+    const a = cards.get('a')!;
+    a.focus();
+    key(a, 'Enter');
+    // Up shows it higher: a later place.
+    key(a, 'ArrowUp');
+    expect(instance.getState().lists.todo).toEqual(['b', 'a']);
+    key(a, 'ArrowDown');
+    expect(instance.getState().lists.todo).toEqual(['a', 'b']);
+    // Across, it still goes to the next list.
+    key(a, 'ArrowRight');
+    expect(instance.getState().lists.doing).toEqual(['a', 'c']);
+    key(a, 'Escape');
+  });
+
+  it('says a cancelled drop put the item back', () => {
     const { instance, cards, changes, messages } = mount({ isRefused: true });
     const a = cards.get('a')!;
     a.focus();
@@ -391,6 +442,29 @@ describe('createTransfer with a pointer', () => {
     expect(document.activeElement).toBe(a);
   });
 
+  it('keeps dragging the first pen’s item when a second presses another', () => {
+    const { instance, cards, columns, changes } = mount();
+    const a = cards.get('a')!;
+    const c = cards.get('c')!;
+    const pen = (pointerId: number, isPrimary: boolean) => ({
+      pointerId,
+      pointerType: 'pen',
+      isPrimary,
+    });
+    const start = centerOf(a);
+    const done = columns.get('done')!.getBoundingClientRect();
+    const target = { x: done.left + 20, y: done.top + 10 };
+    pointer('pointerdown', start, pen(1, true), a);
+    pointer('pointerdown', centerOf(c), pen(2, false), c);
+    pointer('pointermove', { x: start.x + 10, y: start.y }, pen(1, true));
+    pointer('pointermove', target, pen(1, true));
+    expect(instance.api.isDragging('a')).toBe(true);
+    expect(instance.api.isDragging('c')).toBe(false);
+    pointer('pointerup', target, pen(1, true));
+    expect(changes).toHaveLength(1);
+    expect(changes[0]!.move).toMatchObject({ key: 'a', to: 'done' });
+  });
+
   it('places the item among a list’s items by the pointer, and puts it back on Escape', () => {
     const { instance, cards, changes } = mount({
       lists: { todo: ['a'], doing: ['c', 'd', 'e'], done: [] },
@@ -411,6 +485,70 @@ describe('createTransfer with a pointer', () => {
       done: [],
     });
     expect(changes).toHaveLength(0);
+  });
+
+  it('stops mid-drag without a word, leaving nothing picked up', () => {
+    const { instance, cards, columns, changes, messages } = mount();
+    const a = cards.get('a')!;
+    const start = centerOf(a);
+    pointer('pointerdown', start, {}, a);
+    const done = columns.get('done')!.getBoundingClientRect();
+    pointer('pointermove', { x: start.x + 10, y: start.y });
+    pointer('pointermove', { x: done.left + 20, y: done.top + 10 });
+    expect(instance.getState().lists.done).toEqual(['a']);
+    instance.stop();
+    expect(messages.map((message) => message.type)).toEqual(['grab', 'move']);
+    expect(document.querySelector('[data-drag-preview]')).toBeNull();
+    expect(instance.getState().lists).toEqual({
+      todo: ['a', 'b'],
+      doing: ['c'],
+      done: [],
+    });
+    expect(changes).toEqual([]);
+  });
+
+  it('places the item by the screen in lists laid out in reverse', () => {
+    const { instance, cards } = mount({
+      lists: { todo: ['a'], doing: ['c', 'd', 'e'], done: [] },
+      columnStyle:
+        'display: flex; flex-direction: column-reverse; width: 100px; min-height: 200px',
+      options: { isReversed: () => true },
+    });
+    const a = cards.get('a')!;
+    const d = cards.get('d')!;
+    const start = centerOf(a);
+    pointer('pointerdown', start, {}, a);
+    pointer('pointermove', { x: start.x + 10, y: start.y });
+    // Above d's middle: after d, which shows above it.
+    const above = { x: centerOf(d).x, y: centerOf(d).y - 5 };
+    pointer('pointermove', above);
+    expect(instance.getState().lists.doing).toEqual(['c', 'd', 'a', 'e']);
+    pointer('pointerup', above);
+  });
+
+  it('keeps the keys that move focus, select or press from the cards while it drags', () => {
+    const pressed: string[] = [];
+    const { instance, cards, columns } = mount({
+      handlers: (each) =>
+        ({
+          keydown: (event: KeyboardEvent) =>
+            pressed.push(`${each}:${event.key}`),
+        }) as DomHandlers,
+    });
+    const a = cards.get('a')!;
+    const start = centerOf(a);
+    const done = columns.get('done')!.getBoundingClientRect();
+    const target = { x: done.left + 20, y: done.top + 10 };
+    pointer('pointerdown', start, {}, a);
+    pointer('pointermove', { x: start.x + 10, y: start.y });
+    pointer('pointermove', target);
+    for (const name of ['ArrowLeft', 'ArrowDown', 'Home', 'PageDown', ' ']) {
+      expect(key(a, name).defaultPrevented).toBe(true);
+    }
+    expect(key(a, 'x').defaultPrevented).toBe(false);
+    expect(pressed).toEqual(['a:x']);
+    expect(instance.getState().lists.done).toEqual(['a']);
+    pointer('pointerup', target);
   });
 
   it('takes the nearest list when the pointer is between them', () => {
@@ -436,10 +574,26 @@ describe('createTransfer from code and over changes', () => {
       doing: ['c'],
       done: ['b'],
     });
-    expect(changes[0]!.change).toEqual({ reason: 'action' });
+    expect(changes[0]!.change).toMatchObject({ reason: 'action' });
     expect(messages.at(-1)).toMatchObject({ type: 'drop', list: 'done' });
     expect(instance.api.move('b', 'done', 0)).toBe(false);
     expect(instance.api.move('missing', 'done', 0)).toBe(false);
+  });
+
+  it('keeps focus on a button in the item that moves it with move()', async () => {
+    const { instance, cards, shown, rerender } = mount();
+    const button = document.createElement('button');
+    cards.get('a')!.append(button);
+    button.addEventListener('click', () => {
+      instance.api.move('a', 'done', 0);
+      // The owner renders the new lists.
+      rerender();
+    });
+    button.focus();
+    button.click();
+    await nextTask();
+    expect(shown().done).toEqual(['a']);
+    expect(document.activeElement).toBe(button);
   });
 
   it('keeps the moving item’s place as other items change, and ends when it goes', () => {
@@ -465,5 +619,67 @@ describe('createTransfer from code and over changes', () => {
     lists = { todo: ['b'], doing: ['d'], done: [] };
     rerender();
     expect(instance.api.isMoving('a')).toBe(false);
+  });
+
+  it('keeps a moved item after the same item when one comes in before it', () => {
+    let lists: TransferLists = { todo: ['a', 'b', 'c'], doing: [], done: [] };
+    const { instance, cards, rerender } = mount({
+      lists: { todo: ['x', 'a', 'b', 'c'], doing: [], done: [] },
+      options: { lists: () => lists },
+    });
+    const a = cards.get('a')!;
+    a.focus();
+    key(a, 'Enter');
+    key(a, 'ArrowDown');
+    expect(instance.getState().lists.todo).toEqual(['b', 'a', 'c']);
+    lists = { todo: ['x', 'a', 'b', 'c'], doing: [], done: [] };
+    rerender();
+    // Still after b, where it was moved to.
+    expect(instance.getState().lists.todo).toEqual(['x', 'b', 'a', 'c']);
+  });
+
+  it('ends the drag and takes its copy away when the item goes', () => {
+    let lists: TransferLists = { todo: ['a', 'b'], doing: ['c'], done: [] };
+    const { instance, cards, columns, changes, messages, rerender } = mount({
+      lists,
+      options: { lists: () => lists },
+    });
+    const a = cards.get('a')!;
+    const start = centerOf(a);
+    const done = columns.get('done')!.getBoundingClientRect();
+    const target = { x: done.left + 20, y: done.top + 10 };
+    pointer('pointerdown', start, {}, a);
+    pointer('pointermove', { x: start.x + 10, y: start.y });
+    pointer('pointermove', target);
+    expect(document.querySelector('[data-drag-preview]')).not.toBeNull();
+    lists = { todo: ['b'], doing: ['c'], done: [] };
+    rerender();
+    expect(instance.api.isDragging('a')).toBe(false);
+    expect(document.querySelector('[data-drag-preview]')).toBeNull();
+    pointer('pointerup', target);
+    expect(changes).toEqual([]);
+    expect(messages.map((message) => message.type)).not.toContain('cancel');
+  });
+
+  it('ends the drag and takes its copy away when the list it moved to goes', () => {
+    let lists: TransferLists = { todo: ['a', 'b'], doing: ['c'], done: [] };
+    const { instance, cards, columns, changes, rerender } = mount({
+      lists,
+      options: { lists: () => lists },
+    });
+    const a = cards.get('a')!;
+    const start = centerOf(a);
+    const done = columns.get('done')!.getBoundingClientRect();
+    const target = { x: done.left + 20, y: done.top + 10 };
+    pointer('pointerdown', start, {}, a);
+    pointer('pointermove', { x: start.x + 10, y: start.y });
+    pointer('pointermove', target);
+    expect(instance.getState().lists.done).toEqual(['a']);
+    lists = { todo: ['a', 'b'], doing: ['c'] };
+    rerender();
+    expect(instance.api.isDragging('a')).toBe(false);
+    expect(document.querySelector('[data-drag-preview]')).toBeNull();
+    pointer('pointerup', target);
+    expect(changes).toEqual([]);
   });
 });

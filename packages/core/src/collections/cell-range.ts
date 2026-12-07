@@ -41,7 +41,8 @@ export interface CellRange {
   includes(key: string): boolean;
   /**
    * The sides a key inside sits on, in the order top, right, bottom, left,
-   * such as `'top left'`; `undefined` inside or outside the range.
+   * such as `'top left'`; `undefined` inside or outside the range. Beside a
+   * short last row's missing cells, the range ends too.
    */
   edges(key: string): string | undefined;
 }
@@ -105,10 +106,17 @@ export function cellRange(
     edges: (key) => {
       const cell = at(key);
       if (!cell) return undefined;
+      // Beside a short last row's missing cells, the range ends too.
+      const isMissing = (row: number, column: number) =>
+        row * columns + column >= keys.length;
       const sides: CellRangeEdge[] = [];
       if (cell.row === top) sides.push('top');
-      if (cell.column === right) sides.push('right');
-      if (cell.row === bottom) sides.push('bottom');
+      if (cell.column === right || isMissing(cell.row, cell.column + 1)) {
+        sides.push('right');
+      }
+      if (cell.row === bottom || isMissing(cell.row + 1, cell.column)) {
+        sides.push('bottom');
+      }
       if (cell.column === left) sides.push('left');
       return sides.length > 0 ? sides.join(' ') : undefined;
     },

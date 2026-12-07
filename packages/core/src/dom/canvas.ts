@@ -51,8 +51,9 @@
  * and Cube UI Kit have no canvas.
  */
 
-import type { ChangeOptions } from '../runtime';
+import type { ChangeDetails, ChangeOptions } from '../runtime';
 import { announce } from './announcer';
+import { requestChange } from './change';
 import { preventNextClick } from './drag';
 import { isComposing } from './events';
 import { isFocusable } from './focusable';
@@ -110,10 +111,12 @@ export interface ViewportOptions {
   /** The view now; `{ x: 0, y: 0, zoom: 1 }` for none. */
   view(): CanvasView | undefined;
   /**
-   * Asks for a new view. Pass `change` on to a bindable's `set()` and
-   * return what it returns.
+   * Asks for a new view. Pass `change` on to a bindable's `set()`.
+   * Cancelling it refuses the change: `change.cancel()` here, or the
+   * bindable's owner cancelling the details it got. A controlled value
+   * that arrives on the next render isn't a refusal.
    */
-  onViewChange(view: CanvasView, change: ChangeOptions): boolean | void;
+  onViewChange(view: CanvasView, change: ChangeDetails): void;
   /** The smallest zoom; 0.1. */
   minZoom?(): number;
   /** The largest zoom; 4. */
@@ -151,7 +154,10 @@ export interface Viewport {
   visible(): CanvasRect;
   /** Whether a pointer pans or pinches now. */
   isPanning(): boolean;
-  /** Moves to a view, its zoom within bounds. Returns whether it took; the reason is `action` by default. */
+  /**
+   * Moves to a view, its zoom within bounds. Returns `false` when nothing
+   * changes or the change is cancelled; the reason is `action` by default.
+   */
   setView(view: CanvasView, change?: ChangeOptions): boolean;
   /** Pans by screen pixels. */
   panBy(dx: number, dy: number, change?: ChangeOptions): boolean;
@@ -347,7 +353,9 @@ export function createViewport(
       if (value.x === now.x && value.y === now.y && value.zoom === now.zoom) {
         return false;
       }
-      return options.onViewChange(value, change) !== false;
+      return requestChange(change, (asked) =>
+        options.onViewChange(value, asked),
+      );
     });
 
   const panBy = (dx: number, dy: number, change?: ChangeOptions) => {

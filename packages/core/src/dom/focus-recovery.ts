@@ -15,6 +15,9 @@
  * - Focus moves only if it is lost: on the page's body, nowhere, or still in
  *   the item's element (a disabled item keeps it). Focus that went elsewhere
  *   meanwhile, such as into a dialog the removal opened, stays there.
+ *   Whether focus is in the item is read in the item's own tree, so it
+ *   holds in a shadow root, where the document's active element is the
+ *   host.
  * - Focus moves without scrolling, as Listbox's does.
  *
  * Spread `itemProps(key)` into each item's part props: its `focusin` and
@@ -23,6 +26,7 @@
  */
 
 import type { ListCollection } from '../collections';
+import { focusedElementIn } from './focusable';
 import type { DomPartProps, InteractionContext } from './types';
 
 /** An item that held focus when it left or stopped taking focus. */
@@ -103,11 +107,14 @@ export function createFocusRecovery(
     const doc = lost.element?.ownerDocument;
     queueMicrotask(() => {
       const active = doc?.activeElement ?? null;
+      // Still in the item, read in its own tree: in a shadow root the
+      // document's active element is the host.
       const isLost =
         !active ||
         active === doc?.body ||
         !active.isConnected ||
-        !!lost.element?.contains(active);
+        (!!lost.element &&
+          lost.element.contains(focusedElementIn(lost.element)));
       if (!isLost) return;
       const next = target(lost, previous.keys);
       if (next?.isConnected) next.focus({ preventScroll: true });
@@ -130,7 +137,7 @@ export function createFocusRecovery(
           queueMicrotask(() => {
             if (held !== key || heldElement !== element || !element) return;
             if (!element.isConnected) return;
-            if (element.contains(element.ownerDocument.activeElement)) return;
+            if (element.contains(focusedElementIn(element))) return;
             held = null;
             heldElement = null;
           });

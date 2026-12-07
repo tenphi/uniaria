@@ -588,6 +588,16 @@ describe('createResize with a pointer', () => {
     ]);
   });
 
+  it('brings back no box that went mid-drag', () => {
+    const { api, box, changes } = mount();
+    const drag = dragBy(box('a'), [[30, 0]]);
+    expect(api.resize.draft()).toMatchObject({ key: 'a', handle: 'move' });
+    // Another person deletes it.
+    api.setBoxes({ b: api.resize.box('b')! });
+    drag.drop();
+    expect(changes).toEqual([]);
+  });
+
   it('starts nothing on a disabled box', () => {
     const { box, handle, changes } = mount({
       options: { isDisabled: (each) => each === 'a' },
@@ -612,6 +622,32 @@ describe('createResize with a pointer', () => {
     restart();
     expect(placed('a')).toEqual(['20px', '20px', '100px', '60px']);
     expect(box('a').hasAttribute('data-dragging')).toBe(false);
+  });
+});
+
+describe('createResize with two pointers', () => {
+  const touch = (id: number, isPrimary: boolean) => ({
+    pointerId: id,
+    pointerType: 'touch',
+    isPrimary,
+  });
+
+  it('keeps resizing the box the first finger holds when a second lands on another', () => {
+    const { api, handle, changes } = mount();
+    const se = handle('a', 'se');
+    const nw = handle('b', 'nw');
+    const start = centerOf(se);
+    pointer('pointerdown', start, touch(1, true), se);
+    pointer('pointerdown', centerOf(nw), touch(2, false), nw);
+    pointer('pointermove', { x: start.x + 2, y: start.y }, touch(1, true));
+    pointer('pointermove', { x: start.x + 20, y: start.y }, touch(1, true));
+    expect(api.resize.draft()).toMatchObject({ key: 'a', handle: 'se' });
+    pointer('pointerup', { x: start.x + 20, y: start.y }, touch(1, true), se);
+    expect(changes).toHaveLength(1);
+    expect(changes[0]!.boxes).toEqual({
+      a: { x: 20, y: 20, width: 120, height: 60 },
+      b: { x: 200, y: 150, width: 80, height: 80 },
+    });
   });
 });
 
@@ -754,6 +790,31 @@ describe('createResize near a scroller edge', () => {
     pointer('pointerup', { x: start.x, y: bottom }, {}, s);
     expect(changes[0]!.boxes.a!.height).toBe(height);
   });
+
+  it('keeps a box drawn on a surface that scrolls itself under the pointer', async () => {
+    const { api, root, changes } = mount({
+      boxes: {
+        a: { x: 20, y: 20, width: 100, height: 40 },
+        b: { x: 20, y: 600, width: 100, height: 40 },
+      },
+      rootStyle:
+        'position: relative; width: 400px; height: 120px; overflow: auto',
+    });
+    root.scrollTop = 0;
+    const area = root.getBoundingClientRect();
+    const at = { x: area.left + 300, y: area.top + 10 };
+    const bottom = area.bottom - 4;
+    pointer('pointerdown', at, {}, root);
+    pointer('pointermove', { x: at.x + 20, y: at.y + 10 });
+    pointer('pointermove', { x: at.x + 20, y: bottom });
+    await frames(8);
+    const scrolled = root.scrollTop;
+    expect(scrolled).toBeGreaterThan(20);
+    const height = bottom - at.y + scrolled;
+    expect(api.resize.draft()!.box.height).toBe(height);
+    pointer('pointerup', { x: at.x + 20, y: bottom }, {}, root);
+    expect(changes[0]!.boxes.drawn!.height).toBe(height);
+  });
 });
 
 describe('createResize with the keyboard', () => {
@@ -867,7 +928,7 @@ describe('createResize from code', () => {
       api.resize.resizeTo('a', { x: 390, y: -10, width: 500, height: 50 }),
     ).toBe(true);
     expect(changes[0]!.boxes.a).toEqual({ x: 0, y: 0, width: 400, height: 50 });
-    expect(changes[0]!.change).toEqual({ reason: 'action' });
+    expect(changes[0]!.change).toMatchObject({ reason: 'action' });
     expect(api.resize.resizeBy('a', 'e', -15, 0)).toBe(true);
     expect(changes[1]!.boxes.a!.width).toBe(385);
     expect(messages.map((each) => each.box.width)).toEqual([400, 385]);
@@ -910,8 +971,10 @@ describe('createResize from code', () => {
     });
   });
 
-  it('reports a refused change as not taken, and says nothing', () => {
-    const { api, messages } = mount({ options: { onResize: () => false } });
+  it('reports a cancelled change as not taken, and says nothing', () => {
+    const { api, messages } = mount({
+      options: { onResize: (_boxes, change) => change.cancel() },
+    });
     expect(api.resize.resizeBy('a', 'se', 10, 10)).toBe(false);
     expect(messages).toEqual([]);
   });

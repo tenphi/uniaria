@@ -400,8 +400,9 @@ framework render happens. This is the reason UniAria exists.
    `defaultValue` and `defaultChecked`. React never controls the element, and
    the server HTML shows the starting value.
 4. In a layout effect, starts the instance and the binder, and answers owner
-   requests when its definition can be an owner. Another layout effect after
-   every commit calls `sync()`.
+   requests when its definition can be an owner, on whichever element each
+   part has after every commit. Another layout effect after every commit
+   calls `sync()`.
 5. Gives item parts their props through `getItemProps(part, key)`. Each row's
    `ref` reaches the binder in one batch per commit.
 
@@ -446,8 +447,9 @@ called in `setup()`:
    read subscribes the render to nothing. Attribute names stay DOM names,
    events become `on` + the capitalized DOM name (`onKeydown`, `onFocusin`),
    and handlers are stable.
-3. Renders `value` and `checked` once, from the first render, as `^value`
-   and `^checked`: attributes only, so Vue never controls the element.
+3. Renders `value` and `checked` once, from the first render, as
+   `.defaultValue` (`value` on the server) and `^checked`: defaults only, so
+   Vue never controls the element.
 4. Vue calls a function ref during the patch, and on first mount before the
    element is in the document. Refs only record elements, which reach the
    binder after the patch, in one batch: in `onMounted` before the instance
@@ -732,25 +734,25 @@ on the window; the settings, the change observers, the page registry and the
 agent bridge's memory live on `globalThis`, and `@uniaria/host` is a static
 property of each element class:
 
-| Key                                                    | Holds                                                                              | Where                            |
-| ------------------------------------------------------ | ---------------------------------------------------------------------------------- | -------------------------------- |
-| `@uniaria/layers/v1`                                   | The dismissable layer stack and its document listeners                             | `dom/layers.ts`                  |
-| `@uniaria/modality/v1`                                 | The input-modality tracker behind focus-visible                                    | `dom/modality.ts`                |
-| `@uniaria/focus-scopes/v1`                             | The focus scopes and which one is active                                           | `dom/focus-scope.ts`             |
-| `@uniaria/hide-outside/v1`                             | What `hideOutside` hid, with reference counts                                      | `dom/hide-outside.ts`            |
-| `@uniaria/scroll-lock/v1`                              | The scroll locks held                                                              | `dom/scroll-lock.ts`             |
-| `@uniaria/announcer/v1`, `@uniaria/announcer-hosts/v1` | The live announcer and the modal dialogs hosting it                                | `dom/announcer.ts`               |
-| `@uniaria/pressables/v1`                               | Every pressable element, so only the innermost one handles a press                 | `dom/press.ts`                   |
-| `@uniaria/text-selection/v1`                           | Text selection turned off during touch presses                                     | `dom/text-selection.ts`          |
-| `@uniaria/restoring-focus/v1`                          | The element an overlay is giving focus back to                                     | `dom/restore-focus.ts`           |
-| `@uniaria/anchors/v1`                                  | A counter for unique anchor names in CSS mode                                      | `dom/position.ts`                |
-| `@uniaria/settings/v1`                                 | The page-wide settings from `configure()`                                          | `dom/settings.ts`                |
-| `@uniaria/fallbacks/v1`                                | The development switch that forces a fallback: `{ popover: false }`                | `dom/support.ts`                 |
-| `@uniaria/tooltips/v1`                                 | The open tooltip and the warm-up timing                                            | `components/tooltip/registry.ts` |
-| `@uniaria/changes/v1`                                  | Who observes every committed change, for the agent bridge's `subscribe()`          | `runtime/observe.ts`             |
-| `@uniaria/agents/v1`                                   | The page registry: every started instance with an element, which the bridge lists  | `dom/registry.ts`                |
-| `@uniaria/agent-memory/v1`                             | What the agent bridge remembers: each instance's ref, and the components that left | `agent/entries.ts`               |
-| `@uniaria/host`                                        | Marks UniAria element classes, so hosts around them leave their parts alone        | `dom/parts.ts`                   |
+| Key                                                    | Holds                                                                                | Where                            |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------ | -------------------------------- |
+| `@uniaria/layers/v1`                                   | The dismissable layer stack and its document listeners                               | `dom/layers.ts`                  |
+| `@uniaria/modality/v1`                                 | The input-modality tracker behind focus-visible                                      | `dom/modality.ts`                |
+| `@uniaria/focus-scopes/v1`                             | The focus scopes and which one is active                                             | `dom/focus-scope.ts`             |
+| `@uniaria/hide-outside/v1`                             | What `hideOutside` hid, with reference counts                                        | `dom/hide-outside.ts`            |
+| `@uniaria/scroll-lock/v1`                              | The scroll locks held                                                                | `dom/scroll-lock.ts`             |
+| `@uniaria/announcer/v1`, `@uniaria/announcer-hosts/v1` | The live announcer and the modal dialogs hosting it                                  | `dom/announcer.ts`               |
+| `@uniaria/pressables/v1`                               | Every pressable element, so only the innermost one handles a press                   | `dom/press.ts`                   |
+| `@uniaria/text-selection/v1`                           | Text selection turned off during touch presses                                       | `dom/text-selection.ts`          |
+| `@uniaria/restoring-focus/v1`                          | The element an overlay is giving focus back to                                       | `dom/restore-focus.ts`           |
+| `@uniaria/anchors/v1`                                  | A counter for unique anchor names in CSS mode                                        | `dom/position.ts`                |
+| `@uniaria/settings/v1`                                 | The page-wide settings from `configure()`                                            | `dom/settings.ts`                |
+| `@uniaria/fallbacks/v1`                                | The development switch that forces a fallback: `{ popover: false }`                  | `dom/support.ts`                 |
+| `@uniaria/tooltips/v1`                                 | The open tooltip and the warm-up timing                                              | `components/tooltip/registry.ts` |
+| `@uniaria/changes/v1`                                  | Who observes every change and commit, for the bridge's `subscribe()` and `observe()` | `runtime/observe.ts`             |
+| `@uniaria/agents/v1`                                   | The page registry: every started instance with an element, which the bridge lists    | `dom/registry.ts`                |
+| `@uniaria/agent-memory/v1`                             | What the agent bridge remembers: each instance's ref, and the components that left   | `agent/entries.ts`               |
+| `@uniaria/host`                                        | Marks UniAria element classes, so hosts around them leave their parts alone          | `dom/parts.ts`                   |
 
 Two of them patch the platform. The modality tracker wraps
 `HTMLElement.prototype.focus` once per window, as React Aria does, and the
@@ -778,7 +780,10 @@ any framework around it see plain DOM.
 - **Attribute ownership is per part.** UniAria owns ARIA state, `data-state`
   and the other state attributes, and the part markers: `data-uni`,
   `data-uni-part` and `data-element`. The consumer owns content, `class` and
-  every other attribute.
+  every other attribute. In development, the first time an element becomes
+  a part, the host compares its markup with the part props the binder is
+  about to write there and warns about each attribute the binder would
+  change, as React and Vue do (`packages/elements/src/owned.ts`).
 - **Part discovery** (`dom/parts.ts`) finds the root by `data-uni`, an
   outside part by `data-uni-part` and the other parts by `data-element`
   inside the host, minus those

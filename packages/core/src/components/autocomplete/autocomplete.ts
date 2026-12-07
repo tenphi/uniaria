@@ -36,6 +36,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomHandlers, DomPartProps } from '../../dom';
+import { onFormReset } from '../../dom/form-reset';
 import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
 import { NO_ITEM_PARTS, button } from '../button/button';
@@ -45,6 +46,7 @@ import {
   labellingProps,
   validityProps,
 } from '../field/labelling';
+import { keyList, keysOf } from '../listbox/keys';
 import { listbox, optionTooltipSource } from '../listbox/listbox';
 import { renderedKeysChange, virtualProps } from '../listbox/virtual-list';
 import { textInput } from '../text-input/text-input';
@@ -251,7 +253,7 @@ export const autocomplete = defineBehavior({
   },
   setup(ctx) {
     const { props } = ctx;
-    const value = props.value;
+    const value = keyList(props.value);
     const inputValue = props.inputValue;
     const isPopup = () => props.hasPopup();
     /** The list shows: always inline, while open in popup mode. */
@@ -675,8 +677,17 @@ export const autocomplete = defineBehavior({
     // the list opens and when it changes while open; inline whenever it
     // changes while focus is in Autocomplete, never on focus or mount.
     // While loading it waits (`LOADING`), and once the load ends it is
-    // said even unchanged, since it answers what was typed (#126).
+    // said even unchanged, since it answers what was typed (#126). It is
+    // said a task later, and a newer value, loading included, replaces it:
+    // React and Vue pass the `isLoading` that typing starts in a render
+    // after the input event, which has already opened the list, so the
+    // count would be the old items'.
     const LOADING = -2;
+    let countTimer: ReturnType<typeof setTimeout> | undefined;
+    ctx.effect(() => () => {
+      clearTimeout(countTimer);
+      countTimer = undefined;
+    });
     ctx.watch(
       () => {
         if (props.isLoading()) return LOADING;
@@ -685,13 +696,18 @@ export const autocomplete = defineBehavior({
         return focusWithin.isFocusWithin() ? count : -1;
       },
       (count, previous) => {
+        clearTimeout(countTimer);
+        countTimer = undefined;
         const document = inputElement()?.ownerDocument;
         if (count < 0 || !document) return;
         if (!isPopup() && previous === -1) return;
-        clearAnnouncer('polite', document);
-        announce(props.optionCountAnnouncement()(count), {
-          politeness: 'polite',
-          document,
+        countTimer = setTimeout(() => {
+          countTimer = undefined;
+          clearAnnouncer('polite', document);
+          announce(props.optionCountAnnouncement()(count), {
+            politeness: 'polite',
+            document,
+          });
         });
       },
     );
@@ -972,7 +988,6 @@ export const autocomplete = defineBehavior({
       const form = (element as HTMLInputElement).form;
       if (!form) return;
       const onReset = (resetEvent: Event) => {
-        if (resetEvent.defaultPrevented) return;
         ctx.batch(() => {
           filtering.set('auto');
           inputValue.reset({
@@ -981,8 +996,7 @@ export const autocomplete = defineBehavior({
           });
         });
       };
-      form.addEventListener('reset', onReset);
-      return () => form.removeEventListener('reset', onReset);
+      return onFormReset(form, onReset);
     });
 
     if (isDevelopment()) {
@@ -1078,7 +1092,7 @@ export const autocomplete = defineBehavior({
     const list = api.list.state();
     const isShown = api.isShown();
     return {
-      value: props.value.get(),
+      value: keysOf(props.value.get()),
       inputValue: api.text(),
       isOpen: isShown,
       focusedKey: isShown ? list.focusedKey : null,

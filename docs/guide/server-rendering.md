@@ -45,8 +45,9 @@ and the first render.
 - **Ids** come from Vue's `useId`, so they match between the server and the
   client, with the same rule for an id you write after `v-bind` as in React.
   An app's `idPrefix` must be the same on both sides.
-- **Live values** render once as `^value` and `^checked`, attributes only, so
-  the server HTML shows them and Vue never controls the element afterwards.
+- **Live values** render once as defaults (a `<textarea>`'s starting value
+  as its content), so the server HTML shows them and Vue never controls the
+  element afterwards.
 - **Owners** provided by the components around a child resolve during setup,
   so a radio's `checked` from its group's value is in the server HTML.
 - **References to optional parts** and **overlays** work as in React: added

@@ -21,9 +21,11 @@ import { createTypeahead, findByText, searchCollator } from '../../collections';
 import {
   changeOf,
   createFocusWithin,
+  firstFocusable,
   focusableWalker,
   isComposing,
   isDevelopment,
+  lastFocusable,
   localeOf,
   mergeHandlers,
   modalityTrackerFor,
@@ -33,6 +35,8 @@ import {
   warn,
 } from '../../dom';
 import type { DomHandlers, DomPartProps, PositionArea } from '../../dom';
+import { onFormReset } from '../../dom/form-reset';
+import { containingScopeOf } from '../../dom/focus-scope';
 import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { NO_ITEM_PARTS, button } from '../button/button';
@@ -45,6 +49,7 @@ import {
 } from '../field/labelling';
 import { formLink } from '../form/link';
 import type { Name } from '../form/values';
+import { keyList, keysOf } from '../listbox/keys';
 import { listbox, optionTooltipSource } from '../listbox/listbox';
 import { renderedKeysChange, virtualProps } from '../listbox/virtual-list';
 import { popover } from '../popover/popover';
@@ -177,7 +182,7 @@ export const select = defineBehavior({
   },
   setup(ctx) {
     const { props } = ctx;
-    const value = props.value;
+    const value = keyList(props.value);
     const isOpen = props.isOpen;
     const isMultiple = () => props.selectionMode() === 'multiple';
     const triggerElement = () => partElement(ctx, 'trigger');
@@ -260,6 +265,10 @@ export const select = defineBehavior({
       isOpen.set(false, change);
     };
 
+    // Why the list was last asked to close: a scroll took the trigger out
+    // of view, and focusing it would scroll the page back (Popover spec,
+    // Resolved questions 10).
+    let closeReason: ChangeDetails['reason'] | null = null;
     // Before Popover's, so they run first in a flush: the list's tab stop is
     // set before Popover focuses the list on open, and focus is back on the
     // trigger before Popover hides the list on close.
@@ -276,7 +285,10 @@ export const select = defineBehavior({
         const trigger = triggerElement();
         const active = popup?.ownerDocument.activeElement;
         if (popup && trigger && active && popup.contains(active)) {
-          restoreFocus(trigger);
+          restoreFocus(
+            trigger,
+            closeReason === 'scroll' ? { preventScroll: true } : undefined,
+          );
         }
       },
     );
@@ -285,8 +297,10 @@ export const select = defineBehavior({
       popover,
       () => ({
         isOpen: isOpen.get(),
-        onOpenChange: (next: boolean, details: ChangeDetails) =>
-          isOpen.set(next, details),
+        onOpenChange: (next: boolean, details: ChangeDetails) => {
+          closeReason = next ? null : details.reason;
+          return isOpen.set(next, details);
+        },
         get isDisabled() {
           return isDisabled();
         },
@@ -308,7 +322,7 @@ export const select = defineBehavior({
     // rendered; it is optional.
     const focusWithin = createFocusWithin(ctx, {
       part: ['root', 'trigger', 'popover'],
-      isDisabled: props.isDisabled,
+      isDisabled,
     });
     ctx.watch(focusWithin.isFocusWithin, (isFocusWithin) => {
       ctx.emit('focusChange', isFocusWithin);
@@ -523,14 +537,26 @@ export const select = defineBehavior({
       if (!element || !popup || !isOpen.get()) return;
       keyEvent.preventDefault();
       close(changeOf('blur', keyEvent));
-      const walker = focusableWalker(element.ownerDocument.body, {
+      // Inside an open dialog or a modal popover, Tab wraps within it, as
+      // it would from the closed trigger.
+      const container = containingScopeOf(element);
+      const options = {
         isTabbable: true,
-        accept: (candidate) => !popup.contains(candidate),
-      });
+        accept: (candidate: Element) => !popup.contains(candidate),
+      };
+      const walker = focusableWalker(
+        container ?? element.ownerDocument.body,
+        options,
+      );
       walker.currentNode = element;
-      const next = (
+      let next = (
         keyEvent.shiftKey ? walker.previousNode() : walker.nextNode()
       ) as HTMLElement | null;
+      if (!next && container) {
+        next = keyEvent.shiftKey
+          ? lastFocusable(container, options)
+          : firstFocusable(container, options);
+      }
       (next ?? element).focus();
     };
 
@@ -547,22 +573,37 @@ export const select = defineBehavior({
     let initial: readonly string[] | undefined;
     /** The collection's options the hidden <select> was last written from. */
     let written: readonly unknown[] | undefined;
-    /** The placeholder and one option per item, unless they're there. */
+    /** The selected keys with no item it was last written with. */
+    let writtenMissing = '';
+    /**
+     * The placeholder, one option per item and one per selected key with no
+     * item, unless they're there: a key with no item stays in the value
+     * (Value), so the form submits it and `required` sees it.
+     */
     const writeOptions = (
       element: HTMLSelectElement,
       options: ReturnType<typeof collection>['options'],
+      missing: readonly string[],
     ) => {
       // Comparing 10,000 options on each value change costs more than the
       // change itself, so an unchanged collection is checked by count only.
-      if (options === written && element.options.length === options.length + 1)
+      const missingId = missing.join('\n');
+      if (
+        options === written &&
+        missingId === writtenMissing &&
+        element.options.length === options.length + missing.length + 1
+      )
         return;
       written = options;
+      writtenMissing = missingId;
       const wanted: [string, string][] = [
         ['', ''],
         ...options.map((option): [string, string] => [
           option.key,
           option.textValue,
         ]),
+        // Text it doesn't show, as the value part doesn't.
+        ...missing.map((key): [string, string] => [key, '']),
       ];
       const current = Array.from(element.options);
       const isSame =
@@ -593,10 +634,14 @@ export const select = defineBehavior({
       element: HTMLSelectElement,
       selected: readonly string[] = value.get(),
     ) => {
-      const { options } = collection();
+      const all = collection();
       const isMany = isMultiple();
       if (element.multiple !== isMany) element.multiple = isMany;
-      writeOptions(element, options);
+      writeOptions(
+        element,
+        all.options,
+        selected.filter((key) => key !== '' && all.get(key) === undefined),
+      );
       // The attribute too, which a form reset goes back to.
       const keys = new Set(selected);
       for (const option of element.options) {
@@ -725,7 +770,7 @@ export const select = defineBehavior({
       // as `setValue()` does.
       const form = element.form;
       const onReset = (resetEvent: Event) => {
-        if (resetEvent.defaultPrevented || initial === undefined) return;
+        if (initial === undefined) return;
         ctx.batch(() => {
           value.reset({
             change: changeOf('reset', resetEvent),
@@ -740,13 +785,13 @@ export const select = defineBehavior({
       element.addEventListener('input', onChange);
       element.addEventListener('invalid', onInvalid);
       element.addEventListener('focus', onFocus);
-      form?.addEventListener('reset', onReset);
+      const stopReset = form ? onFormReset(form, onReset) : undefined;
       return () => {
         element.removeEventListener('change', onChange);
         element.removeEventListener('input', onChange);
         element.removeEventListener('invalid', onInvalid);
         element.removeEventListener('focus', onFocus);
-        form?.removeEventListener('reset', onReset);
+        stopReset?.();
         clearTimeout(handOff);
         for (const name of Object.keys(VISUALLY_HIDDEN)) {
           style.removeProperty(name);
@@ -816,7 +861,7 @@ export const select = defineBehavior({
   expose({ props, api }) {
     const list = api.list.state();
     return {
-      value: props.value.get(),
+      value: keysOf(props.value.get()),
       valueText: api.valueText(),
       isPlaceholder: api.isPlaceholder(),
       selectionMode: props.selectionMode(),

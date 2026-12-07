@@ -6,6 +6,8 @@ import type { listbox } from '@uniaria/core/listbox';
 import { announce, destroyAnnouncer } from '@uniaria/core/dom';
 import { field } from '@uniaria/core/field';
 import type { popover } from '@uniaria/core/popover';
+import { radio } from '@uniaria/core/radio';
+import { radioGroup } from '@uniaria/core/radio-group';
 import type { select } from '@uniaria/core/select';
 import type { tabs } from '@uniaria/core/tabs';
 import type { tooltip } from '@uniaria/core/tooltip';
@@ -1409,6 +1411,27 @@ describe('<uni-checkbox>', () => {
     expect(label.hasAttribute('for')).toBe(false);
   });
 
+  // Only `undefined` leaves it uncontrolled: `null` is a controlled value.
+  it('reads a controlled null as not selected', () => {
+    const container = mount(`
+      <uni-checkbox>
+        <label data-uni="checkbox">
+          <input data-element="Input" type="checkbox" checked />
+          <span data-element="Label">Accept terms</span>
+        </label>
+      </uni-checkbox>`);
+    const host = container.querySelector('uni-checkbox')!;
+    const input = host.querySelector('input')!;
+    const changes = details(host, 'selectedchange');
+    host.isSelected = null as unknown as boolean;
+    expect(host.instance.getState().isSelected).toBe(false);
+    expect(input.checked).toBe(false);
+    expect(input.closest('label')!.hasAttribute('data-selected')).toBe(false);
+
+    input.click();
+    expect(changes).toEqual([true]);
+  });
+
   it('keeps a click made before upgrade', () => {
     const container = mount(`
       <div>
@@ -1483,10 +1506,10 @@ describe('<uni-checkbox>', () => {
 });
 
 describe('<uni-checkbox-group>', () => {
-  const option = (value: string, extra = '') => `
+  const option = (value: string, extra = '', inputExtra = '') => `
     <uni-checkbox value="${value}" ${extra}>
       <label data-uni="checkbox">
-        <input data-element="Input" type="checkbox" ${value === 'sms' ? 'checked' : ''} />
+        <input data-element="Input" type="checkbox" ${value === 'sms' ? 'checked' : ''} ${inputExtra} />
         <span data-element="Label">${value}</span>
       </label>
     </uni-checkbox>`;
@@ -1588,6 +1611,61 @@ describe('<uni-checkbox-group>', () => {
     expect(group.instance.getState().value).toEqual(['sms']);
     expect(changes).toEqual([[], ['sms']]);
   });
+
+  it('goes back on a reset of the form its checkboxes name in `form`', async () => {
+    const container = mount(`
+      <form id="notify-form"></form>
+      <uni-checkbox-group name="notify">
+        <div data-uni="checkbox-group">
+          ${option('email', '', 'form="notify-form"')}
+          ${option('sms', '', 'form="notify-form"')}
+        </div>
+      </uni-checkbox-group>`);
+    const group = container.querySelector('uni-checkbox-group')!;
+    const [email, sms] = Array.from(container.querySelectorAll('input'));
+    const form = container.querySelector('form')!;
+    const changes = details(group, 'valuechange');
+
+    email!.click();
+    expect(new FormData(form).getAll('notify')).toEqual(['email', 'sms']);
+    await resetForm(form);
+    expect(group.instance.getState().value).toEqual(['sms']);
+    expect([email!.checked, sms!.checked]).toEqual([false, true]);
+    expect(changes).toEqual([['sms', 'email'], ['sms']]);
+  });
+
+  it('keeps the checkboxes checked in the markup when a change is cancelled', async () => {
+    const container = mount(`
+      <uni-checkbox-group>
+        <div data-uni="checkbox-group">${option('email')}${option('sms')}</div>
+      </uni-checkbox-group>`);
+    const group = container.querySelector('uni-checkbox-group')!;
+    const [email, sms] = Array.from(container.querySelectorAll('input'));
+    group.addEventListener('valuechange', (event) => event.preventDefault());
+
+    await userEvent.click(email!);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(group.instance.getState().value).toEqual(['sms']);
+    expect([email!.checked, sms!.checked]).toEqual([false, true]);
+  });
+
+  it('reads a controlled null value as none selected', async () => {
+    const container = mount(`
+      <uni-checkbox-group>
+        <div data-uni="checkbox-group">${option('email')}${option('sms')}</div>
+      </uni-checkbox-group>`);
+    const group = container.querySelector('uni-checkbox-group')!;
+    const [email, sms] = Array.from(container.querySelectorAll('input'));
+    const changes = details(group, 'valuechange');
+    group.value = null as unknown as string[];
+    expect([email!.checked, sms!.checked]).toEqual([false, false]);
+    expect(group.instance.getState().value).toEqual([]);
+
+    await userEvent.click(email!);
+    expect(changes).toEqual([['email']]);
+    await new Promise((resolve) => setTimeout(resolve));
+    expect([email!.checked, sms!.checked]).toEqual([false, false]);
+  });
 });
 
 describe('<uni-switch>', () => {
@@ -1640,13 +1718,121 @@ describe('<uni-switch>', () => {
 });
 
 describe('<uni-radio-group>', () => {
-  const option = (value: string, extra = '') => `
+  const option = (value: string, extra = '', inputExtra = '') => `
     <uni-radio value="${value}" ${extra}>
       <label data-uni="radio">
-        <input data-element="Input" type="radio" ${value === 'pro' ? 'checked' : ''} />
+        <input data-element="Input" type="radio" ${value === 'pro' ? 'checked' : ''} ${inputExtra} />
         <span data-element="Label">${value}</span>
       </label>
     </uni-radio>`;
+
+  // Elements of their own, so the test decides which upgrades first.
+  let prefixes = 0;
+  const definePrefix = () => `early${prefixes++}`;
+
+  it('keeps the radio checked in the markup when the radios upgrade before their group', async () => {
+    const prefix = definePrefix();
+    const container = mount(
+      `<uni-radio-group name="plan">
+        <div data-uni="radio-group">${option('free')}${option('pro')}</div>
+      </uni-radio-group>`.replaceAll('uni-radio', `${prefix}-radio`),
+    );
+    defineElement(radio, { prefix });
+    defineElement(radioGroup, { prefix });
+    await new Promise((resolve) => setTimeout(resolve));
+    const group = container.querySelector<UniElement<typeof radioGroup>>(
+      `${prefix}-radio-group`,
+    )!;
+    const [free, pro] = Array.from(container.querySelectorAll('input'));
+    expect(group.instance.getState().value).toBe('pro');
+    expect([free!.checked, pro!.checked]).toEqual([false, true]);
+  });
+
+  it('keeps a click made before upgrade when the radios upgrade before their group', async () => {
+    const prefix = definePrefix();
+    const container = mount(
+      `<uni-radio-group>
+        <div data-uni="radio-group">
+          ${option('free', '', 'name="plan"')}${option('team', '', 'name="plan"')}
+        </div>
+      </uni-radio-group>`.replaceAll('uni-radio', `${prefix}-radio`),
+    );
+    const [free, team] = Array.from(container.querySelectorAll('input'));
+    await userEvent.click(team!);
+    defineElement(radio, { prefix });
+    await new Promise((resolve) => setTimeout(resolve));
+    defineElement(radioGroup, { prefix });
+    await new Promise((resolve) => setTimeout(resolve));
+    const group = container.querySelector<UniElement<typeof radioGroup>>(
+      `${prefix}-radio-group`,
+    )!;
+    expect(group.instance.getState().value).toBe('team');
+    expect([free!.checked, team!.checked]).toEqual([false, true]);
+  });
+
+  it('keeps the checked state of a radio linked by id that comes before its group', async () => {
+    const container = mount(option('pro', 'group="plan"'));
+    const host = container.querySelector('uni-radio')!;
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(host.querySelector('input')!.checked).toBe(true);
+
+    container.insertAdjacentHTML(
+      'beforeend',
+      `<uni-radio-group id="plan">
+        <div data-uni="radio-group">${option('free')}</div>
+      </uni-radio-group>`,
+    );
+    const group = container.querySelector('uni-radio-group')!;
+    const [pro, free] = Array.from(container.querySelectorAll('input'));
+    expect(host.instance.owner()).toBe(group.instance);
+    expect(group.instance.getState().value).toBe('pro');
+    expect([pro!.checked, free!.checked]).toEqual([true, false]);
+  });
+
+  it.each(['click', 'arrow key'])(
+    'keeps the radio checked in the markup when a change by %s is cancelled',
+    async (input) => {
+      const container = mount(`
+        <uni-radio-group>
+          <div data-uni="radio-group">${option('pro')}${option('free')}</div>
+        </uni-radio-group>`);
+      const group = container.querySelector('uni-radio-group')!;
+      const [pro, free] = Array.from(container.querySelectorAll('input'));
+      group.addEventListener('valuechange', (event) => event.preventDefault());
+
+      if (input === 'click') {
+        await userEvent.click(free!);
+      } else {
+        pro!.focus();
+        await userEvent.keyboard('{ArrowDown}');
+      }
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(group.instance.getState().value).toBe('pro');
+      expect([pro!.checked, free!.checked]).toEqual([true, false]);
+    },
+  );
+
+  it('goes back on a reset of the form its radios name in `form`', async () => {
+    const container = mount(`
+      <form id="plan-form"></form>
+      <uni-radio-group name="plan">
+        <div data-uni="radio-group">
+          ${option('free', '', 'form="plan-form"')}
+          ${option('pro', '', 'form="plan-form"')}
+        </div>
+      </uni-radio-group>`);
+    const group = container.querySelector('uni-radio-group')!;
+    const [free, pro] = Array.from(container.querySelectorAll('input'));
+    const form = container.querySelector('form')!;
+    const changes = details(group, 'valuechange');
+
+    free!.click();
+    expect(new FormData(form).getAll('plan')).toEqual(['free']);
+    await resetForm(form);
+    expect(group.instance.getState().value).toBe('pro');
+    expect([free!.checked, pro!.checked]).toEqual([false, true]);
+    expect(changes).toEqual(['free', 'pro']);
+  });
 
   it('takes the radio checked in the markup as its default and names its radios', () => {
     const container = mount(`
