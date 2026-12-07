@@ -239,3 +239,7 @@ export default {
   CSS; text takes the page's font, at the sizes of the tokens.
 - **Custom element hosts.** The styles target the parts inside
   `<uni-checkbox>`, never the host, which keeps its default display.
+- **Loading, validating and collapsing.** A list that loads
+  (`data-loading`), a field whose value is being validated
+  (`data-validating`) and a collapsed Splitter panel (`data-collapsed`) look
+  as they do otherwise: a spinner or a pending look is yours to draw.

@@ -667,6 +667,10 @@ What the styles cover beyond each component's resting look:
   its border stays at its floor, where UI Kit halves it. Combobox's
   button, which still opens the list, steps on to `#uni-surface-pressed`
   hovered. Checkbox, Switch and Radio, alone or in a group, take no hover.
+- **Left to the consumer** (settled in #266): loading (Autocomplete's and
+  Combobox's `data-loading`), validating (`data-validating`) and a
+  collapsed panel (Splitter's `data-collapsed`) get no look of their own;
+  a spinner or a pending field is the consumer's to draw.
 - **Disabled but focusable** (`isFocusableWhenDisabled`) takes the disabled
   theme and still shows the focus ring; nothing hides the ring.
 - **Invalid and focused:** the ring turns `#uni-danger-outline`, so the
