@@ -107,6 +107,9 @@ reads the key's target too (§1.32-33), so it leaves the default alone, but
 `isValidKeyboardEvent` reads the part, so it still presses it. A pointer
 press on the control still presses the part, as in React Aria, and the part
 being the native element itself is unchanged. `createItemPress` has no keys.
+Its `activeKey()` is the item a press started on while it lasts, the
+pointer over it or not, so MenuList keeps hover off its other items until
+the press ends (Menu, step 1).
 
 Decided on 2026-12-07 (#266): a touch focuses the part only as it is
 released over it, in `createPress` and `createItemPress`, as iOS focuses a
@@ -164,7 +167,9 @@ So `longPressDescription` is React Aria's `accessibilityDescription`
 `dom/description.ts`, React Aria's `useDescription`, but in the part's
 shadow root when it has one) that `descriptionId()` names while long press
 is enabled, left off in keyboard modality as React Aria's preview trigger
-does, unless keys hold too. `createRepeatPress`
+does, unless keys hold too. `createTextDescriptions` holds one per text
+for item parts, as a menu item's spoken shortcut (Menu spec, Resolved
+questions 11). `createRepeatPress`
 (`dom/repeat-press.ts`) is React Aria's `useSpinButton` timing that
 NumberField had inline: a step at once, then every 60 ms after 400 ms; a
 touch repeats after 600 ms and steps once on a release that never repeated.

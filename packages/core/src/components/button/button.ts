@@ -8,6 +8,11 @@
  * `description` that describes it, each while rendered; a `frame` around it
  * and its `extras` beside it, outside the root, which carry its state, with
  * hover counted over the frame.
+ *
+ * A definition that composes Button can give it a long press through its
+ * internal `api.setLongPress()` (Menu's trigger in long press mode, Menu
+ * spec, Pointer and touch): `createPress`'s long press, its description
+ * named by the root while long press is on. Button's own props have none.
  */
 
 import {
@@ -51,6 +56,18 @@ export const TRIGGER_PARTS = {
 /** The parts referenced or hovered only while rendered. */
 const OPTIONAL_PARTS = ['label', 'description', 'frame'] as const;
 type OptionalPart = (typeof OPTIONAL_PARTS)[number];
+
+/**
+ * A long press a composing definition gives Button through
+ * `api.setLongPress()`, read on every press.
+ */
+export interface ButtonLongPress {
+  /** Whether a long press is on now; off, Button presses as usual. */
+  isEnabled(): boolean;
+  onLongPress(event: PressEvent): void;
+  /** The hidden description that tells how to long press, or the way around it. */
+  description(): string | undefined;
+}
 
 function role(isLink: boolean, isNative: boolean, isDisabled: boolean) {
   // An `a` without `href` has no role, so a disabled link needs one.
@@ -100,6 +117,7 @@ export const button = defineBehavior({
     const isRendered = (part: OptionalPart) =>
       rendered.get().split(' ').includes(part);
 
+    let longPress: ButtonLongPress | undefined;
     const press = createPress(ctx, {
       part: 'root',
       isDisabled: ctx.props.isDisabled,
@@ -107,6 +125,12 @@ export const button = defineBehavior({
       onPressStart: (detail) => ctx.emit('pressStart', detail),
       onPressEnd: (detail) => ctx.emit('pressEnd', detail),
       onPress: (detail) => ctx.emit('press', detail),
+      // Read on every press, so a long press comes and goes with the
+      // composing definition's props.
+      get onLongPress() {
+        return longPress?.isEnabled() ? longPress.onLongPress : undefined;
+      },
+      longPressDescription: () => longPress?.description(),
     });
     // Over the frame while one is rendered: the button, an extra or a gap
     // between them.
@@ -149,6 +173,11 @@ export const button = defineBehavior({
         focus.handlers,
       ),
       frameHandlers: hover.handlersFor('frame'),
+      longPressDescriptionId: press.descriptionId,
+      /** For a composing definition only: see the module notes. */
+      setLongPress: (options: ButtonLongPress) => {
+        longPress = options;
+      },
     };
   },
   expose({ props, api }) {
@@ -192,9 +221,13 @@ export const button = defineBehavior({
         // consumer's own stay (items spec, Label and description).
         ...relationAttributes(api.tooltip, {
           labelledBy: api.isRendered('label') ? ids.label : undefined,
-          describedBy: api.isRendered('description')
-            ? ids.description
-            : undefined,
+          describedBy:
+            [
+              api.isRendered('description') ? ids.description : undefined,
+              api.longPressDescriptionId(),
+            ]
+              .filter(Boolean)
+              .join(' ') || undefined,
         }),
       },
       on: api.handlers,

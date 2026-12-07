@@ -11,6 +11,7 @@ import './checkbox';
 import './combobox';
 import './dialog';
 import './listbox';
+import './menu';
 import './popover';
 import './radio';
 import './radio-group';
@@ -369,5 +370,64 @@ describe('checkPattern on UniAria elements', () => {
     await expect(checkPattern(root, 'combobox')).rejects.toThrow(
       /^checkPattern found 1 problem with the combobox pattern:\n- button#\S+\[role=combobox\]: ArrowDown moved DOM focus to div#\S+-banana\[role=option\]; it stays on the combobox/,
     );
+  });
+
+  it('menu button, opened', async () => {
+    const root = render(`
+      <uni-menu>
+        <button data-uni-part="menu-trigger">Actions</button>
+        <div data-uni="menu">
+          <div data-element="List">
+            <div data-element="Item" data-key="rename">Rename</div>
+            <div data-element="Item" data-key="duplicate">Duplicate</div>
+            <div data-element="Item" data-key="move">Move</div>
+            <div data-element="Item" data-key="archive">Archive</div>
+          </div>
+        </div>
+      </uni-menu>`);
+    await settle();
+    root.querySelector('uni-menu')!.open();
+    await settle();
+    await checkPattern(root, 'menu');
+  });
+
+  it('menu with a group of radios and one of checkboxes', async () => {
+    const root = render(`
+      <uni-menu>
+        <button data-uni-part="menu-trigger">View</button>
+        <div data-uni="menu">
+          <div data-element="List">
+            <div data-element="Group" data-key="sort">
+              <span data-element="GroupLabel">Sort by</span>
+              <div data-element="Item" data-key="name">Name</div>
+              <div data-element="Item" data-key="date">Date</div>
+            </div>
+            <div data-element="Group" data-key="show">
+              <span data-element="GroupLabel">Show</span>
+              <div data-element="Item" data-key="hidden">Show hidden files</div>
+            </div>
+          </div>
+        </div>
+      </uni-menu>`);
+    await settle();
+    const element = root.querySelector('uni-menu')!;
+    element.items = [
+      {
+        key: 'sort',
+        selectionMode: 'single',
+        items: [
+          { key: 'name', textValue: 'Name' },
+          { key: 'date', textValue: 'Date' },
+        ],
+      },
+      {
+        key: 'show',
+        selectionMode: 'multiple',
+        items: [{ key: 'hidden', textValue: 'Show hidden files' }],
+      },
+    ];
+    element.open();
+    await settle();
+    await checkPattern(root, 'menu');
   });
 });

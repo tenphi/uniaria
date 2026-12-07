@@ -57,8 +57,9 @@ for internal state". Local rules:
   part's `id` isn't one: the consumer's, after the spread, is kept, and the
   binder points every reference at it (root AGENTS.md → DOM, lifecycle and
   SSR). An item part's is.
-- The conformance adapter renders a template's `id` after the part spread,
-  as a consumer overriding the part's id writes it.
+- The conformance adapter renders a template's `id` and `aria-haspopup`
+  after the part spread, as a consumer overriding the part's id, or a menu
+  trigger's popup kind, writes them.
 - Tests: render counts (zero for internal interactions), StrictMode (double
   mount), SSR + hydration.
 - `src/conformance-adapter.tsx` implements the mount contract (inside

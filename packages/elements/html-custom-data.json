@@ -2132,6 +2132,178 @@
       ]
     },
     {
+      "name": "uni-menu-list",
+      "description": {
+        "kind": "markdown",
+        "value": "A menu's list without a popup, with action, checkbox, radio and link items, shortcuts, groups and typeahead."
+      },
+      "attributes": [
+        {
+          "name": "disabled-keys",
+          "description": {
+            "kind": "markdown",
+            "value": "Disabled items, by key."
+          }
+        },
+        {
+          "name": "selection-mode",
+          "description": {
+            "kind": "markdown",
+            "value": "The mode of items outside groups, and of groups without their own."
+          },
+          "values": [
+            { "name": "none" },
+            { "name": "single" },
+            { "name": "multiple" }
+          ]
+        },
+        {
+          "name": "focus-wrap",
+          "description": {
+            "kind": "markdown",
+            "value": "The arrows go from the last item to the first and back. `focus-wrap=\"false\"` turns it off."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "Every item is disabled, and the list has `aria-disabled`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "labelled-by",
+          "description": {
+            "kind": "markdown",
+            "value": "Ids of the elements that name the list. Without it, give the root an `aria-label`."
+          }
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/menu-list/"
+        }
+      ]
+    },
+    {
+      "name": "uni-menu",
+      "description": {
+        "kind": "markdown",
+        "value": "A button that opens a menu of actions, checkable items and links, with long press, shortcuts shown on items, groups and typeahead."
+      },
+      "attributes": [
+        {
+          "name": "disabled-keys",
+          "description": { "kind": "markdown", "value": "Sets `disabledKeys`." }
+        },
+        {
+          "name": "selection-mode",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `selectionMode`."
+          }
+        },
+        {
+          "name": "focus-wrap",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `shouldFocusWrap`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "The trigger is disabled and every item too."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "labelled-by",
+          "description": { "kind": "markdown", "value": "Sets `labelledBy`." }
+        },
+        {
+          "name": "default-open",
+          "description": {
+            "kind": "markdown",
+            "value": "Whether the menu is open. Changes are reported by `openchange`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "dismissable",
+          "description": {
+            "kind": "markdown",
+            "value": "Escape and a press outside close it. `dismissable=\"false\"` turns both off."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "keyboard-dismiss-disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "Escape alone doesn't close it."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "block-outside-press",
+          "description": {
+            "kind": "markdown",
+            "value": "A press outside that closes the menu reaches nothing else. `false`, or a function that returns `false` for `target`, lets it act too."
+          }
+        },
+        {
+          "name": "restore-focus",
+          "description": {
+            "kind": "markdown",
+            "value": "Focus goes back to the trigger when the menu closes. `restore-focus=\"false\"` turns it off."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "position-area",
+          "description": {
+            "kind": "markdown",
+            "value": "Where the popup goes: below the trigger, from its start edge. See Popover."
+          }
+        },
+        {
+          "name": "position-try-fallbacks",
+          "description": {
+            "kind": "markdown",
+            "value": "Where it goes when that doesn't fit."
+          }
+        },
+        {
+          "name": "trigger-mode",
+          "description": {
+            "kind": "markdown",
+            "value": "`longPress`: a press runs the trigger's `press`, and a long press or Alt with an arrow opens the menu."
+          },
+          "values": [{ "name": "press" }, { "name": "longPress" }]
+        },
+        {
+          "name": "close-on-select",
+          "description": {
+            "kind": "markdown",
+            "value": "Unset, the menu closes by the rules above; `true` closes it after every item, `false` keeps it open."
+          },
+          "valueSet": "v"
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/menu/"
+        }
+      ]
+    },
+    {
       "name": "uni-radio",
       "description": {
         "kind": "markdown",
@@ -2488,6 +2660,20 @@
           }
         },
         {
+          "name": "menu",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-menu>`: The popup, `data-uni=\"menu\"`: Popover's root with `role=\"presentation\"`, since the list inside is the menu."
+          }
+        },
+        {
+          "name": "menu-list",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-menu-list>`: The list: `role=\"menu\"`, `aria-orientation=\"vertical\"` and `tabindex=\"-1\"`."
+          }
+        },
+        {
           "name": "number-field",
           "description": {
             "kind": "markdown",
@@ -2637,6 +2823,48 @@
           }
         },
         {
+          "name": "menu-anchor",
+          "description": {
+            "kind": "markdown",
+            "value": "- `anchor` of `<uni-menu>`, outside its root: Optional, outside the popup."
+          }
+        },
+        {
+          "name": "menu-trigger",
+          "description": {
+            "kind": "markdown",
+            "value": "- `trigger` of `<uni-menu>`, outside its root: Outside the popup: `data-uni-part=\"menu-trigger\"`."
+          }
+        },
+        {
+          "name": "menu-trigger-description",
+          "description": {
+            "kind": "markdown",
+            "value": "- `triggerDescription` of `<uni-menu>`, outside its root: Optional, as on Popover."
+          }
+        },
+        {
+          "name": "menu-trigger-extras",
+          "description": {
+            "kind": "markdown",
+            "value": "- `triggerExtras` of `<uni-menu>`, outside its root: Optional, as on Popover."
+          }
+        },
+        {
+          "name": "menu-trigger-frame",
+          "description": {
+            "kind": "markdown",
+            "value": "- `triggerFrame` of `<uni-menu>`, outside its root: Optional, as on Popover."
+          }
+        },
+        {
+          "name": "menu-trigger-label",
+          "description": {
+            "kind": "markdown",
+            "value": "- `triggerLabel` of `<uni-menu>`, outside its root: Optional, as on Popover."
+          }
+        },
+        {
           "name": "popover-anchor",
           "description": {
             "kind": "markdown",
@@ -2726,7 +2954,7 @@
           "name": "Arrow",
           "description": {
             "kind": "markdown",
-            "value": "- `arrow` of `<uni-popover>`: Optional.\n- `arrow` of `<uni-tooltip>`: Optional.\n- `arrow` of `<uni-select>`: Optional.\n- `arrow` of `<uni-combobox>`: Optional."
+            "value": "- `arrow` of `<uni-popover>`: Optional.\n- `arrow` of `<uni-tooltip>`: Optional.\n- `arrow` of `<uni-select>`: Optional.\n- `arrow` of `<uni-combobox>`: Optional.\n- `arrow` of `<uni-menu>`: Optional, as on Popover."
           }
         },
         {
@@ -2768,7 +2996,7 @@
           "name": "Empty",
           "description": {
             "kind": "markdown",
-            "value": "- `empty` of `<uni-listbox>`: Optional.\n- `empty` of `<uni-select>`: Optional, inside the popover and outside the list: your \"No items\" text, hidden while there are options.\n- `empty` of `<uni-autocomplete>`: Optional.\n- `empty` of `<uni-combobox>`: Optional, inside the popover and outside the list."
+            "value": "- `empty` of `<uni-listbox>`: Optional.\n- `empty` of `<uni-select>`: Optional, inside the popover and outside the list: your \"No items\" text, hidden while there are options.\n- `empty` of `<uni-autocomplete>`: Optional.\n- `empty` of `<uni-combobox>`: Optional, inside the popover and outside the list.\n- `empty` of `<uni-menu-list>`: Optional.\n- `empty` of `<uni-menu>`: Optional, as on MenuList."
           }
         },
         {
@@ -2807,17 +3035,24 @@
           }
         },
         {
+          "name": "Footer",
+          "description": {
+            "kind": "markdown",
+            "value": "- `footer` of `<uni-menu>`: Optional, in the popup around the list."
+          }
+        },
+        {
           "name": "Group",
           "description": {
             "kind": "markdown",
-            "value": "- `group` of `<uni-listbox>`, an item: give it a `data-key`: One per section.\n- `group` of `<uni-select>`, an item: give it a `data-key`.\n- `group` of `<uni-autocomplete>`, an item: give it a `data-key`.\n- `group` of `<uni-combobox>`, an item: give it a `data-key`."
+            "value": "- `group` of `<uni-listbox>`, an item: give it a `data-key`: One per section.\n- `group` of `<uni-select>`, an item: give it a `data-key`.\n- `group` of `<uni-autocomplete>`, an item: give it a `data-key`.\n- `group` of `<uni-combobox>`, an item: give it a `data-key`.\n- `group` of `<uni-menu-list>`, an item: give it a `data-key`: One per item with children: `role=\"group\"`, named by its label.\n- `group` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list."
           }
         },
         {
           "name": "GroupLabel",
           "description": {
             "kind": "markdown",
-            "value": "- `groupLabel` of `<uni-listbox>`, an item: give it a `data-key`: Names the group.\n- `groupLabel` of `<uni-select>`, an item: give it a `data-key`.\n- `groupLabel` of `<uni-autocomplete>`, an item: give it a `data-key`.\n- `groupLabel` of `<uni-combobox>`, an item: give it a `data-key`."
+            "value": "- `groupLabel` of `<uni-listbox>`, an item: give it a `data-key`: Names the group.\n- `groupLabel` of `<uni-select>`, an item: give it a `data-key`.\n- `groupLabel` of `<uni-autocomplete>`, an item: give it a `data-key`.\n- `groupLabel` of `<uni-combobox>`, an item: give it a `data-key`.\n- `groupLabel` of `<uni-menu-list>`, an item: give it a `data-key`: Names the group, with `role=\"presentation\"`, so a screen reader doesn't read it again as text after the group's name.\n- `groupLabel` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list."
           }
         },
         {
@@ -2825,6 +3060,13 @@
           "description": {
             "kind": "markdown",
             "value": "- `handle` of `<uni-splitter>`, an item: give it a `data-key`: Between two panels, keyed by the panel before."
+          }
+        },
+        {
+          "name": "Header",
+          "description": {
+            "kind": "markdown",
+            "value": "- `header` of `<uni-menu>`: Optional, in the popup around the list."
           }
         },
         {
@@ -2863,6 +3105,41 @@
           }
         },
         {
+          "name": "Item",
+          "description": {
+            "kind": "markdown",
+            "value": "- `item` of `<uni-menu-list>`, an item: give it a `data-key`: One per item that isn't a group.\n- `item` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list."
+          }
+        },
+        {
+          "name": "ItemDescription",
+          "description": {
+            "kind": "markdown",
+            "value": "- `itemDescription` of `<uni-menu-list>`, an item: give it a `data-key`: Optional.\n- `itemDescription` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list."
+          }
+        },
+        {
+          "name": "ItemExtras",
+          "description": {
+            "kind": "markdown",
+            "value": "- `itemExtras` of `<uni-menu-list>`, an item: give it a `data-key`: Optional.\n- `itemExtras` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list."
+          }
+        },
+        {
+          "name": "ItemLabel",
+          "description": {
+            "kind": "markdown",
+            "value": "- `itemLabel` of `<uni-menu-list>`, an item: give it a `data-key`: Optional.\n- `itemLabel` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list."
+          }
+        },
+        {
+          "name": "ItemShortcut",
+          "description": {
+            "kind": "markdown",
+            "value": "- `itemShortcut` of `<uni-menu-list>`, an item: give it a `data-key`: Optional.\n- `itemShortcut` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list."
+          }
+        },
+        {
           "name": "Label",
           "description": {
             "kind": "markdown",
@@ -2873,7 +3150,7 @@
           "name": "List",
           "description": {
             "kind": "markdown",
-            "value": "- `list` of `<uni-listbox>`: Holds the options and groups.\n- `list` of `<uni-select>`: Inside the popover.\n- `list` of `<uni-autocomplete>`: Always shown.\n- `list` of `<uni-combobox>`: Inside the popover.\n- `list` of `<uni-tabs>`: Holds the tabs, and nothing else that takes focus."
+            "value": "- `list` of `<uni-listbox>`: Holds the options and groups.\n- `list` of `<uni-select>`: Inside the popover.\n- `list` of `<uni-autocomplete>`: Always shown.\n- `list` of `<uni-combobox>`: Inside the popover.\n- `list` of `<uni-tabs>`: Holds the tabs, and nothing else that takes focus.\n- `list` of `<uni-menu>`: MenuList's root: `role=\"menu\"`, named by the trigger."
           }
         },
         {

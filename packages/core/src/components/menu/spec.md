@@ -117,17 +117,18 @@ them; the arrows and typeahead skip them, since they aren't items.
 Menu: Popover's parts, with MenuList's root as its `list` part and its item
 parts as its own (`data-element="Item"` and the rest).
 
-| Part                             | Element            | Attributes UniAria owns                                                                                                                   | Notes                                                                                                                                                                                                                                     |
-| -------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| trigger                          | `button`           | Button's; `id` (unless it has one), `aria-haspopup="menu"`, `aria-expanded`, `aria-controls` = the list's id while open; state attributes | Outside the root: `data-uni-part="menu-trigger"`. Absent for a context menu and a submenu. `aria-haspopup` the consumer set (`dialog`) is kept (Vaadin #511).                                                                             |
-| target                           | any                | none (Context menus)                                                                                                                      | Outside the root: `data-uni-part="menu-target"`. Phase 2. Its context menu opens the menu at the pointer. No `aria-haspopup`: no ARIA attribute says "has a context menu" (w3c/aria#1971).                                                |
-| anchor                           | any                | none                                                                                                                                      | Outside the root: `data-uni-part="menu-anchor"`. Optional, as Popover's: the menu is placed against it instead of the trigger. For a context menu in CSS mode, UniAria places it at the point (Positioning).                              |
-| root                             | any; usually `div` | Popover's (`id`, `popover="manual"`, `data-placement`, positioning styles); `role="presentation"`, no `tabindex`, no name                 | The popup. The list is the menu, so the popup is a box only: React Spectrum's popover is `presentation`, and a role-less `popover` element is an unnamed `group` in Chromium and Firefox (Vaadin #13239, Resolved questions 13).          |
-| header, footer                   | any                | state attributes                                                                                                                          | Optional, in the root around the list: a title, a search hint, a "Manage…" button. Outside `role="menu"`, as UI Kit's, so the arrows never reach them; Tab does nothing in a menu (Keyboard), so a control there is for the pointer only. |
-| list                             | any; usually `div` | MenuList's root, marked `data-element="List"`; `aria-labelledby` = the trigger (or the parent item, for a submenu)                        |                                                                                                                                                                                                                                           |
-| arrow                            | any                | Popover's                                                                                                                                 | Optional.                                                                                                                                                                                                                                 |
-| triggerLabel, triggerDescription | inside the trigger | Popover's                                                                                                                                 | Optional.                                                                                                                                                                                                                                 |
-| triggerFrame, triggerExtras      | around and beside  | Popover's                                                                                                                                 | Optional.                                                                                                                                                                                                                                 |
+| Part                             | Element               | Attributes UniAria owns                                                                                                                   | Notes                                                                                                                                                                                                                                     |
+| -------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| trigger                          | `button`              | Button's; `id` (unless it has one), `aria-haspopup="menu"`, `aria-expanded`, `aria-controls` = the list's id while open; state attributes | Outside the root: `data-uni-part="menu-trigger"`. Absent for a context menu and a submenu. `aria-haspopup` the consumer set (`dialog`) is kept (Vaadin #511).                                                                             |
+| target                           | any                   | none (Context menus)                                                                                                                      | Outside the root: `data-uni-part="menu-target"`. Phase 2. Its context menu opens the menu at the pointer. No `aria-haspopup`: no ARIA attribute says "has a context menu" (w3c/aria#1971).                                                |
+| anchor                           | any                   | none                                                                                                                                      | Outside the root: `data-uni-part="menu-anchor"`. Optional, as Popover's: the menu is placed against it instead of the trigger. For a context menu in CSS mode, UniAria places it at the point (Positioning).                              |
+| root                             | any; usually `div`    | Popover's (`id`, `popover="manual"`, `data-placement`, positioning styles); `role="presentation"`, no `tabindex`, no name                 | The popup. The list is the menu, so the popup is a box only: React Spectrum's popover is `presentation`, and a role-less `popover` element is an unnamed `group` in Chromium and Firefox (Vaadin #13239, Resolved questions 13).          |
+| header, footer                   | any                   | state attributes                                                                                                                          | Optional, in the root around the list: a title, a search hint, a "Manage…" button. Outside `role="menu"`, as UI Kit's, so the arrows never reach them; Tab does nothing in a menu (Keyboard), so a control there is for the pointer only. |
+| list                             | any; usually `div`    | MenuList's root, marked `data-element="List"`; `aria-labelledby` = the trigger (or the parent item, for a submenu)                        |                                                                                                                                                                                                                                           |
+| empty                            | any; outside the list | MenuList's                                                                                                                                | Optional, in the root: what shows when `items` is empty, and the list's description then (Focus; Resolved questions 19).                                                                                                                  |
+| arrow                            | any                   | Popover's                                                                                                                                 | Optional.                                                                                                                                                                                                                                 |
+| triggerLabel, triggerDescription | inside the trigger    | Popover's                                                                                                                                 | Optional.                                                                                                                                                                                                                                 |
+| triggerFrame, triggerExtras      | around and beside     | Popover's                                                                                                                                 | Optional.                                                                                                                                                                                                                                 |
 
 Popover's `title`, `description` and `close` parts are left out (`null`
 mappings): the list's name is its trigger's, and Escape and a press outside
@@ -140,21 +141,22 @@ State attributes on every Menu part: Popover's `data-open`,
 
 MenuList:
 
-| Prop             | Type                                           | Default                    | Bindable | Change event  | Notes                                                                                                                                   |
-| ---------------- | ---------------------------------------------- | -------------------------- | -------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| items            | `readonly Item[]`                              | `[]`                       | no       | —             | The items and groups, in order. A property on the element; without it, the element reads its items from the markup, as Listbox's.       |
-| getKey           | `(item: Item) => string`                       | `item.key`                 | no       | —             | Unique across the menu, groups included.                                                                                                |
-| getTextValue     | `(item: Item) => string`                       | `item.textValue`           | no       | —             | What typeahead matches.                                                                                                                 |
-| isItemDisabled   | `(item: Item) => boolean`                      | `item.isDisabled === true` | no       | —             | A disabled item still takes focus, so its name and description are read (Resolved questions 4).                                         |
-| getChildren      | `(item: Item) => readonly Item[] \| undefined` | `item.items`               | no       | —             | An item with children is a group.                                                                                                       |
-| getHref          | `(item: Item) => string \| undefined`          | `item.href`                | no       | —             | An item with an `href` is a link: render an `<a>`. It is always a `menuitem`, never checkable, even in a selectable group (UI Kit).     |
-| disabledKeys     | `readonly string[]`                            | `[]`                       | no       | —             | Disabled too, as Listbox's.                                                                                                             |
-| selectionMode    | `'none' \| 'single' \| 'multiple'`             | `'none'`                   | no       | —             | For items outside a group, and groups that don't set their own. `single` items are radios, `multiple` items checkboxes.                 |
-| getSelectionMode | `(group: Item) => SelectionMode \| undefined`  | `group.selectionMode`      | no       | —             | A group's own mode, so "Sort by" is radios and "Show" checkboxes in one menu (Resolved questions 5). `undefined` takes `selectionMode`. |
-| value            | `readonly string[]`                            | `[]`                       | yes      | `valueChange` | The checked keys, across every group. A radio group holds at most one of its keys.                                                      |
-| shouldFocusWrap  | `boolean`                                      | `true`                     | no       | —             | The arrows go from the last item to the first and back (React Aria, UI Kit). Attribute `focus-wrap`; `focus-wrap="false"` turns it off. |
-| isDisabled       | `boolean`                                      | `false`                    | no       | —             | Every item is disabled.                                                                                                                 |
-| labelledBy       | `string \| undefined`                          | —                          | no       | —             | Ids that name the list. Menu passes its trigger's.                                                                                      |
+| Prop             | Type                                           | Default                    | Bindable | Change event  | Notes                                                                                                                                                 |
+| ---------------- | ---------------------------------------------- | -------------------------- | -------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| items            | `readonly Item[]`                              | `[]`                       | no       | —             | The items and groups, in order. A property on the element; without it, the element reads its items from the markup, as Listbox's.                     |
+| getKey           | `(item: Item) => string`                       | `item.key`                 | no       | —             | Unique across the menu, groups included.                                                                                                              |
+| getTextValue     | `(item: Item) => string`                       | `item.textValue`           | no       | —             | What typeahead matches.                                                                                                                               |
+| isItemDisabled   | `(item: Item) => boolean`                      | `item.isDisabled === true` | no       | —             | A disabled item still takes focus, so its name and description are read (Resolved questions 4).                                                       |
+| getChildren      | `(item: Item) => readonly Item[] \| undefined` | `item.items`               | no       | —             | An item with children is a group.                                                                                                                     |
+| getHref          | `(item: Item) => string \| undefined`          | `item.href`                | no       | —             | An item with an `href` is a link: render an `<a>`. It is always a `menuitem`, never checkable, even in a selectable group (UI Kit).                   |
+| getShortcut      | `(item: Item) => string \| undefined`          | `item.shortcut`            | no       | —             | The item's shortcut, in `matchesShortcut()`'s form (`'mod+c'`): its `aria-keyshortcuts` and spoken label (Resolved questions 11). Menu never runs it. |
+| disabledKeys     | `readonly string[]`                            | `[]`                       | no       | —             | Disabled too, as Listbox's.                                                                                                                           |
+| selectionMode    | `'none' \| 'single' \| 'multiple'`             | `'none'`                   | no       | —             | For items outside a group, and groups that don't set their own. `single` items are radios, `multiple` items checkboxes.                               |
+| getSelectionMode | `(group: Item) => SelectionMode \| undefined`  | `group.selectionMode`      | no       | —             | A group's own mode, so "Sort by" is radios and "Show" checkboxes in one menu (Resolved questions 5). `undefined` takes `selectionMode`.               |
+| value            | `readonly string[]`                            | `[]`                       | yes      | `valueChange` | The checked keys, across every group. A radio group holds at most one of its keys.                                                                    |
+| shouldFocusWrap  | `boolean`                                      | `true`                     | no       | —             | The arrows go from the last item to the first and back (React Aria, UI Kit). Attribute `focus-wrap`; `focus-wrap="false"` turns it off.               |
+| isDisabled       | `boolean`                                      | `false`                    | no       | —             | Every item is disabled.                                                                                                                               |
+| labelledBy       | `string \| undefined`                          | —                          | no       | —             | Ids that name the list. Menu passes its trigger's.                                                                                                    |
 
 Menu: MenuList's, Popover's `isOpen` (`defaultOpen`, `openChange`),
 `isDismissable`, `isKeyboardDismissDisabled`,
@@ -162,23 +164,24 @@ Menu: MenuList's, Popover's `isOpen` (`defaultOpen`, `openChange`),
 Pointer and touch, Outside), `isDisabled`, `shouldRestoreFocus`,
 `positionTryFallbacks` and `labelledBy`, and:
 
-| Prop                | Type                     | Default                       | Bindable | Change event | Notes                                                                                                                                                   |
-| ------------------- | ------------------------ | ----------------------------- | -------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| triggerMode         | `'press' \| 'longPress'` | `'press'`                     | no       | —            | `longPress`: a press runs the trigger's own `press`, and a long press (or Alt+ArrowDown) opens the menu (React Aria, UI Kit). Attribute `trigger-mode`. |
-| shouldCloseOnSelect | `boolean \| undefined`   | —                             | no       | —            | `undefined` follows React Aria's rules (Pointer and touch); `true` or `false` overrides them for every item. Attribute `close-on-select`.               |
-| positionArea        | `PositionArea`           | `'block-end span-inline-end'` | no       | —            | Below the trigger, from its start edge (UI Kit's `bottom start`). A submenu takes `'inline-end span-block-end'`: beside its item, from its top.         |
+| Prop                | Type                     | Default                       | Bindable | Change event | Notes                                                                                                                                                                                                             |
+| ------------------- | ------------------------ | ----------------------------- | -------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| triggerMode         | `'press' \| 'longPress'` | `'press'`                     | no       | —            | `longPress`: a press runs the trigger's own `press`, reported as Menu's `press` event (Resolved questions 17), and a long press (or Alt+ArrowDown) opens the menu (React Aria, UI Kit). Attribute `trigger-mode`. |
+| shouldCloseOnSelect | `boolean \| undefined`   | —                             | no       | —            | `undefined` follows React Aria's rules (Pointer and touch); `true` or `false` overrides them for every item. Attribute `close-on-select`.                                                                         |
+| positionArea        | `PositionArea`           | `'block-end span-inline-end'` | no       | —            | Below the trigger, from its start edge (UI Kit's `bottom start`). A submenu takes `'inline-end span-block-end'`: beside its item, from its top.                                                                   |
 
 Popover's `isNonModal` and `shouldFocusOnOpen` aren't Menu's: a menu is
 modal (Resolved questions 7), and focus always moves into it.
 
 ## Events
 
-| Event         | Detail              | When                                                                                                                          |
-| ------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `action`      | `string` (the key)  | An item runs: a press, Enter, or Space on an action item. Not for a link, which navigates, or a disabled item. MenuList's.    |
-| `valueChange` | `readonly string[]` | A checkable item is pressed. MenuList's; with change details (`reason: 'option'`).                                            |
-| `openChange`  | `boolean`           | Popover's: the trigger, an item, a dismissal or a parent menu opens or closes it. Menu's.                                     |
-| `dismiss`     | `{ reason }`        | Popover's. Menu adds no reasons: an item closing the menu reports `openChange(false)` with `reason: 'option'`, not a dismiss. |
+| Event         | Detail              | When                                                                                                                                |
+| ------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `action`      | `string` (the key)  | An item runs: a press, Enter, or Space on an action item. Not for a link, which navigates, or a disabled item. MenuList's.          |
+| `valueChange` | `readonly string[]` | A checkable item is pressed. MenuList's; with change details (`reason: 'option'`).                                                  |
+| `openChange`  | `boolean`           | Popover's: the trigger, an item, a dismissal or a parent menu opens or closes it. Menu's.                                           |
+| `dismiss`     | `{ reason }`        | Popover's. Menu adds no reasons: an item closing the menu reports `openChange(false)` with `reason: 'option'`, not a dismiss.       |
+| `press`       | `PressEvent`        | In `longPress` mode, a press on the trigger that doesn't open the menu, with Button's press detail. Menu's (Resolved questions 17). |
 
 A checkable item reports `action` too, after `valueChange`, so one handler
 can hear every item (React Aria's `onAction` runs for every item).
@@ -302,7 +305,9 @@ so browsers count them (React Aria writes them only while virtualized).
   modal focus handling, with the trigger as the place Tab leaves from.
 - **Hover** moves focus to the item under a mouse or pen, unless focus is
   visible, as React Aria and UI Kit do, so the keyboard and the pointer
-  share one focused item.
+  share one focused item. It does only while focus is in the list, always
+  so in a popup, so hover over a standalone MenuList never takes focus out
+  of a field (Resolved questions 18).
 
 ## Pointer and touch
 
@@ -311,7 +316,8 @@ so browsers count them (React Aria writes them only while virtualized).
 - **Press, drag, release.** A mouse or pen pressing the trigger, moving
   10 px onto an item and releasing there runs it, as Select's (its Resolved
   questions 6).
-- **Long press mode.** A press runs the trigger's own `press`; holding
+- **Long press mode.** A press runs the trigger's own `press`, which Menu
+  reports as its `press` event (Resolved questions 17); holding
   500 ms opens the menu (`createPress`'s long press), and
   `longPressDescription` tells screen readers ("Long press or press Alt +
   ArrowDown to open menu", React Aria's text, through the trigger's
@@ -491,6 +497,10 @@ From `@guidepup/virtual-screen-reader`, on the markup this spec describes
 | A checkbox item            | "menuitemcheckbox, Show hidden files, not checked"     |
 | A submenu trigger          | "menuitem, Share, not expanded, has popup menu, …"     |
 
+The open trigger's phrase isn't checked by the scenarios: while the menu
+is open, the page around it, the trigger included, is hidden from
+assistive technology (Resolved questions 22).
+
 Without the `itemLabel` part, a description inside the item joins its name
 ("DuplicateMakes a copy"), which is why the label part exists. A shortcut
 marked `aria-hidden` stays out of the name ("Rename", not "RenameF2").
@@ -504,7 +514,11 @@ marked `aria-hidden` stays out of the name ("Rename", not "RenameF2").
 `activate` runs through the function a press calls, so it checks a
 checkable item, follows a link (through the item element's `click()`), and
 opens a submenu, which lists itself as its own `menu` entry. A disabled
-item refuses it. Closed menus list their items from `items`.
+item refuses it. Closed menus list their items from `items`, and
+`activate` on a closed menu runs the item without opening it (Resolved
+questions 21). A standalone MenuList lists itself as a `menu` too, with
+its items, `value` and `activate` only: it has no `open` and no `setOpen`,
+since it doesn't open (Resolved questions 20).
 
 ## Differences from Cube UI Kit, React Aria and the APG
 
@@ -576,7 +590,8 @@ handling; reopening during the closing phase keeps focus in the menu.
 ## Resolved questions
 
 Decided by @tenphi on 2026-12-07, each as recommended, with additions to
-questions 7, 12 and 13, and question 15 from #266.
+questions 7, 12 and 13, question 15 from #266, and questions 16 to 22 from
+the conformance scenarios (#307).
 
 1. **Submenu model.** (a) A nested `menu` instance inside its item, linked
    with `ctx.owner(menu)` and naming its trigger item by key, as above.
@@ -655,3 +670,28 @@ questions 7, 12 and 13, and question 15 from #266.
     press only; Space does nothing on a link, as on a link outside a menu.
     Decided: (a) (owner, 2026-12-07), and Button's link mode follows the
     same rule (Links).
+16. **Two suites.** The scenarios are two suites, `menu-list` and `menu`,
+    as Listbox's and Select's are. Decided: as written (owner, 2026-12-07,
+    #307).
+17. **Long press mode's short press.** A press on the trigger that doesn't
+    open the menu is Menu's `press` event, with Button's press detail
+    (`{ type: 'press', pointerType, … }`): Popover's trigger reports no
+    press, so without it nothing could hear one. Decided: as written
+    (owner, 2026-12-07, #307).
+18. **Hover and focus.** Hover moves focus only while focus is already in
+    the list, and isn't visible, as Listbox's `shouldFocusOnHover`. In a
+    popup that always holds; on a standalone MenuList, it keeps hover from
+    taking focus out of a field. Decided: as written (owner, 2026-12-07,
+    #307).
+19. **Menu's `empty` part.** Menu has MenuList's `empty` part, in the
+    popup, since Focus reads it when there are no items. Decided: as
+    written (owner, 2026-12-07, #307).
+20. **A standalone MenuList for agents** is a `menu` with its items, its
+    `value` while an item can be checked, and `activate` only: no `open`
+    state and no `setOpen`, since it doesn't open. Decided: as written
+    (owner, 2026-12-07, #307).
+21. **`activate` on a closed menu** runs the item without opening the
+    menu. Decided: as written (owner, 2026-12-07, #307).
+22. **The open trigger's spoken phrase** isn't checked: while the menu is
+    open, the page, the trigger included, is hidden from assistive
+    technology. Decided: as written (owner, 2026-12-07, #307).

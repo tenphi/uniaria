@@ -218,7 +218,8 @@ export const toggleSwitch = defineBehavior({
 interface AgentSurface<State, Api> {
   /** The kind agents see in `component`. The definition's name by default. */
   readonly kind?: string | ((state: State, api: Api) => string);
-  /** What the snapshot reports, by the protocol's key; `api` reads the rest. */
+  /** What the snapshot reports, by the protocol's key; `api` reads the rest.
+   * A reader that returns `undefined` leaves its key out. */
   readonly state?: Readonly<
     Record<string, (state: State, api: Api) => unknown>
   >;
@@ -388,13 +389,18 @@ change it sets off, a press's included, reports the source `agent`.
 | Slider        | `slider`                   | `value` (a pair for a range), `min`, `max` | `setValue`                                 | —              |
 | Splitter      | `resizable`                | `layout`, `collapsed` ← `collapsedKeys`    | `setLayout`, `collapse`, `expand`          | its panels     |
 | Toolbar       | `toolbar`                  | `buttons`                                  | `press`                                    | —              |
+| MenuList      | `menu`                     | `value` while any group is selectable      | `activate`                                 | `items`        |
+| Menu          | `menu`                     | `open`, `value` while any is selectable    | `setOpen`, `activate`                      | `items`        |
 
 The kinds are UI SDK's names for the same widgets (Resolved questions 1),
 so an agent's step like
 `{ "ref": "dialog", "action": "press", "args": ["Delete"] }` finds a UniAria
 dialog too. A CheckboxGroup reports `checkbox`, as UI SDK's checkbox group
 does, and tells itself apart by its list value and its items. The page
-keeps UniAria's names in its markers (`data-uni="text-field"`).
+keeps UniAria's names in its markers (`data-uni="text-field"`). A menu's
+`activate` takes an item's key and runs it as a press does: it checks a
+checkable item, follows a link through the item's `click()`, and refuses a
+disabled item (the Menu spec, Agent bridge).
 
 Every entry also reports, where it applies, `disabled`, `required`,
 `errors` (the text of its Field's error part), `placeholder`, `step` and

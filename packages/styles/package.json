@@ -117,6 +117,16 @@
       "types": "./dist/toolbar.d.ts",
       "default": "./dist/toolbar.js"
     },
+    "./menu-list": {
+      "uniaria-source": "./src/components/menu-list.ts",
+      "types": "./dist/menu-list.d.ts",
+      "default": "./dist/menu-list.js"
+    },
+    "./menu": {
+      "uniaria-source": "./src/components/menu.ts",
+      "types": "./dist/menu.d.ts",
+      "default": "./dist/menu.js"
+    },
     "./build": {
       "uniaria-source": "./src/build.ts",
       "types": "./dist/build.d.ts",
