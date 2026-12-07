@@ -359,6 +359,17 @@ function listen(view: Window, stack: Stack): () => void {
   return stop;
 }
 
+/**
+ * Whether `element` is an open layer's element in its window, such as a
+ * popover open in place where the Popover API is missing.
+ */
+export function isOpenLayer(element: Element): boolean {
+  const view = element.ownerDocument.defaultView;
+  return view
+    ? stackFor(view).entries.some((entry) => entry.element === element)
+    : false;
+}
+
 /** Whether `element` is the topmost open layer in its window. */
 export function isTopLayer(element: HTMLElement): boolean {
   const view = element.ownerDocument.defaultView;

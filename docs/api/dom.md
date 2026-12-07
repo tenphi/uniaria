@@ -241,8 +241,17 @@ handlers for the part, and the id of the long press description for its
   click with no pointer behind it whose target is such a control (a screen
   reader, `element.click()`, a `<label>`'s) belongs to the control too. A
   pointer press on it still presses the part.
+- **Links.** On an `<a href>` part, Enter keeps its default whatever the
+  part's role, so the browser follows the link, modifiers included. A role
+  that makes Space press it too (`role="button"`, a menu item) opens it as
+  Space comes up, through the anchor's own click (`openLink`, below), since
+  browsers follow a link on Enter alone. Space on a plain link presses
+  nothing, as natively.
 - **Pointers.** A pointer press focuses the part unless
-  `shouldPreventFocusOnPress()`, activates on the click that follows the
+  `shouldPreventFocusOnPress()`: a mouse or pen as it goes down, a touch as
+  it is released over the part, as iOS focuses natively, so a touch that
+  turns into a scroll or is cancelled leaves a focused text field alone. It
+  activates on the click that follows the
   release, and turns off text selection during a touch press. A click that a
   listener stops before it reaches the part ends the press without `press`;
   a release that causes no click at all (iOS and Android after a long touch)
@@ -326,6 +335,24 @@ take `element(key)` and `isDisabled(key)`, its callbacks receive the key
 first, and it returns `{ pressedKey(), handlers(key) }`. It has no keyboard
 press: a collection handles its own keys. The pressed item becoming
 disabled cancels its press.
+
+### openLink
+
+```ts
+openLink(link: Element, modifiers?: LinkModifiers): void
+```
+
+Opens an `<a href>` as a click on it would, for a key other than Enter that
+your component lets activate a link (Space on a link item, say): browsers
+follow a link on Enter alone, so leave Enter's default alone and call this
+for the others. Pass the key event as `modifiers` (`metaKey`, `ctrlKey`,
+`altKey`, `shiftKey`), so a modifier opens a new tab or window as it would.
+It dispatches a `click` on the link (`detail` 1, so not a virtual click):
+the link's own `target`, `download` and `rel` apply, and a click listener's
+`preventDefault()`, such as a client router's, keeps it from opening. Safari
+on a Mac ignores a synthetic click's modifiers, so there, with a modifier
+held, the link gets the `keydown` WebKit opens a link on, as React Aria's
+`openLink` does. Ignore the click in your own press handling.
 
 ### createDescription
 
@@ -2563,12 +2590,15 @@ matches `(prefers-reduced-motion: reduce)` at the call).
 
 - **Following.** While it follows, any growth scrolls to the end: new rows,
   a row that grows as a reply streams in, the scroller getting smaller.
-- **Letting go.** A wheel or touch going up, or ArrowUp, Page Up or Home
-  (not in a text field, and not already handled), lets go at once; so does
-  any other scroll up away from the end, such as the scrollbar's. A wheel
-  or key that scrolls a scroller inside instead, such as a code block in a
-  message, doesn't. Scrolling back to the end, by the scrollbar too,
-  follows again.
+- **Letting go.** A wheel going up, or ArrowUp, Page Up or Home (not in a
+  text field, and not already handled), lets go at once; so does any other
+  scroll up away from the end, such as the scrollbar's. A touch lets go once
+  the finger has clearly moved up the content, 8 pixels down the screen and
+  more than across, so a slow drag lets go even while content grows every
+  frame; while it keeps going that way, staying near the end doesn't follow
+  again. A wheel, key or touch that scrolls a scroller inside instead, such
+  as a code block in a message, doesn't. Scrolling back to the end, by the
+  scrollbar too, follows again.
 - **Keeping the place.** While it doesn't follow, the row nearest the top
   of the view whose top edge is in view keeps its place as rows go in or
   grow above it, so older messages loaded above don't move what the reader
@@ -2903,6 +2933,14 @@ page's viewport meta sets `viewport-fit=cover`).
 - **The keyboard** is how much less of the screen the page gets while a
   field has focus than before it. Pinch-zoom doesn't count, and focus moving
   from one field to the next keeps the keyboard open.
+- **Only on a touch screen.** A keyboard is reported (`keyboardHeight`
+  above 0, `data-keyboard`) only while the primary pointer is coarse
+  (`(pointer: coarse)`): on a desktop, resizing the window or docking the
+  developer tools while a field has focus shrinks the page just as a
+  keyboard would. Android with `interactive-widget=resizes-content` shows
+  its keyboard the same way, by resizing the page, so there a device whose
+  primary pointer is a mouse or a trackpad reports no keyboard either. The
+  variables still follow the viewport.
 - **As focus leaves the fields**, the inset drops to 0 at once, as the
   keyboard starts to close, rather than when iOS reports it closed.
 - Every helper on the page shares one set of listeners per window.
@@ -2917,7 +2955,8 @@ avoidKeyboard(element: HTMLElement): () => void
 ```
 
 Keeps an element above the keyboard, like a chat composer or a toolbar at
-the bottom of the screen: while the keyboard is open, it lifts the element
+the bottom of the screen: while the keyboard is open (measured as for
+`trackViewport`, so only under a coarse pointer), it lifts the element
 by as much of it as the keyboard covers, through its `translate`, and sets
 `data-keyboard` on it. The element's own translate stays, percentages too,
 so a toolbar centered with `translate: -50%` stays centered. A transition

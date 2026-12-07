@@ -536,11 +536,19 @@ export function useBehavior<D extends AnyDefinition>(
       .map((part: string) => instance.element(part as PartOf<D>))
       .find(Boolean) as Element | undefined;
     if (!element) return;
+    // Never this instance itself, which may provide the key it takes, as a
+    // toolbar does.
     const forgets = keysByDom.map((key) =>
-      requestOwner(element, key, (target) => {
-        instance.link(target, key);
-        instance.sync();
-      }),
+      requestOwner(
+        element,
+        key,
+        (target) => {
+          instance.link(target, key);
+          instance.sync();
+        },
+        undefined,
+        instance as unknown as Instance,
+      ),
     );
     return () => {
       for (const forget of forgets) forget();

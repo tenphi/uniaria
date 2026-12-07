@@ -20,7 +20,7 @@ If no `@uniaria` package is installed, install `@uniaria/core` with one adapter:
 ## Pick your path
 
 1. **Build an interface from UniAria's components**, like a settings form or a picker: [references/build-interface.md](references/build-interface.md).
-2. **Build a component UniAria doesn't ship**, like a disclosure, an accordion or a toolbar: [references/create-component.md](references/create-component.md).
+2. **Build a component UniAria doesn't ship**, like a disclosure, an accordion or a menu: [references/create-component.md](references/create-component.md).
 
 Most interfaces need only path 1. Every path then goes on:
 

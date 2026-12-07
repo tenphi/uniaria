@@ -27,6 +27,7 @@ import '@uniaria/elements/switch';
 import '@uniaria/elements/tabs';
 import '@uniaria/elements/text-field';
 import '@uniaria/elements/toggle-button';
+import '@uniaria/elements/toolbar';
 import '@uniaria/elements/tooltip';
 
 import { emulateMedia, pointer } from '@uniaria/testing/browser';
@@ -503,6 +504,30 @@ const splitter = (props: { isVertical?: boolean; isDisabled?: boolean }) => `
     </div>
   </uni-splitter>`;
 
+// Toggle buttons and a quiet button, with a separator across the toolbar
+// and, horizontal, a toolbar inside it, a group of it. The separators are
+// the consumer's markup, with no look of their own here.
+const toolbar = (props: { isVertical?: boolean }) => `
+  <uni-toolbar${props.isVertical ? ' orientation="vertical"' : ''}>
+    <div data-uni="toolbar" aria-label="Text formatting">
+      ${toggleButton('Bold', { isSelected: true })}
+      ${toggleButton('Italic', {})}
+      <div role="separator" aria-orientation="${props.isVertical ? 'horizontal' : 'vertical'}"></div>${
+        props.isVertical
+          ? ''
+          : `
+      <uni-toolbar>
+        <div data-uni="toolbar" aria-label="Alignment">
+          ${toggleButton('Left', { variant: 'quiet', isSelected: true })}
+          ${toggleButton('Center', { variant: 'quiet' })}
+        </div>
+      </uni-toolbar>
+      <div role="separator" aria-orientation="vertical"></div>`
+      }
+      <uni-button><button data-uni="button" data-variant="quiet">Copy</button></uni-button>
+    </div>
+  </uni-toolbar>`;
+
 const tabs = (props: { isVertical?: boolean; isDisabled?: boolean }) => `
   <uni-tabs default-value="pnpm" disabled-keys='["bun"]'${
     props.isVertical ? ' orientation="vertical"' : ''
@@ -760,6 +785,11 @@ const GALLERIES: readonly Gallery[] = [
       tabs({ isDisabled: true }),
     ].join(''),
     columns: 2,
+    isFocused: true,
+  },
+  {
+    name: 'toolbar',
+    html: [toolbar({}), toolbar({ isVertical: true })].join(''),
     isFocused: true,
   },
   {

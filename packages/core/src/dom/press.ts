@@ -21,6 +21,11 @@
  * behavior, `touch-action`, text-selection suppression during touch presses
  * and nested pressables.
  *
+ * Focus (owner, 2026-12-07, #266): a mouse or pen press focuses the part
+ * as it goes down, as a native button does; a touch only as it is
+ * released over the part, as iOS focuses natively, so a touch that turns
+ * into a scroll, or is cancelled, leaves a focused text field alone.
+ *
  * A release activates on the click that follows it. A click stopped before
  * it reaches the part ends the press without `press`, as in React Aria;
  * only a release with no click at all is clicked again (`awaitClick`). The
@@ -43,6 +48,13 @@
  * which has no pointer behind it, doesn't press the part either. React Aria
  * leaves the default alone too but still presses the part. A pointer press
  * on such a control still presses the part.
+ *
+ * Links (owner, 2026-12-07, #266), as in React Aria: Enter on an
+ * `<a href>` part keeps its default, so the browser follows the link,
+ * modifiers included, whatever its role. A role that makes Space press it
+ * too (`role="button"`, a menu item) opens it on Space's release through
+ * the anchor's own click (`openLink`), since browsers follow a link on
+ * Enter alone.
  *
  * Order on activation: `pressstart`, `pressend`, `press`. A cancelled press
  * fires `pressstart` and `pressend` only.
@@ -72,6 +84,7 @@
 import { isConsumedClick } from './consumed-click';
 import { createDescription } from './description';
 import { isFocusable } from './focusable';
+import { isAnchorLink, openLink } from './link';
 import { isMac } from './platform';
 import { disableTextSelection, restoreTextSelection } from './text-selection';
 import type { DomHandlers, InteractionContext } from './types';
@@ -108,7 +121,11 @@ export interface PressOptions {
   /** The pressable part. */
   readonly part: string;
   isDisabled(): boolean;
-  /** A pointer press leaves focus where it was. */
+  /**
+   * A pointer press leaves focus where it was. Otherwise a mouse or pen
+   * press focuses the part as it goes down, and a touch as it is released
+   * over it.
+   */
   shouldPreventFocusOnPress?(): boolean;
   onPressStart?(event: PressEvent): void;
   onPressEnd?(event: PressEvent): void;
@@ -283,6 +300,15 @@ function awaitClick(
   };
 }
 
+/**
+ * A touch focuses only as it is released over the target, as iOS does
+ * natively: focusing as it goes down would blur a focused text field, and
+ * close its keyboard, for a touch that turns into a scroll.
+ */
+function shouldFocusOnRelease(pointerType: string): boolean {
+  return pointerType === 'touch';
+}
+
 function isMacElement(element: Element): boolean {
   const view = element.ownerDocument.defaultView;
   return view !== null && isMac(view);
@@ -348,16 +374,29 @@ function isNestedControl(origin: EventTarget | null, part: Element): boolean {
  * Where the browser's own activation does something UniAria can't do itself
  * (submit, reset, follow a link), keyboard events are left alone and the
  * native click that follows is ignored. Everywhere else the native activation
- * is prevented.
+ * is prevented. An `<a href>` is a link here whatever its role.
  */
 function hasNativeActivation(element: HTMLElement): boolean {
-  if (isLink(element)) return true;
+  if (isLink(element) || isAnchorLink(element)) return true;
   if (element.localName !== 'button' && element.localName !== 'input') {
     return false;
   }
   return ['submit', 'reset', 'image'].includes(
     (element as HTMLButtonElement).type,
   );
+}
+
+/**
+ * The browser acts on this key itself: Enter on a link, and either key on
+ * a submit or reset button. Space on an `<a href>` whose role makes it
+ * press only scrolls the page, so the part takes it.
+ */
+function isNativeActivationKey(
+  event: KeyboardEvent,
+  element: HTMLElement,
+): boolean {
+  if (isAnchorLink(element)) return event.key === 'Enter';
+  return hasNativeActivation(element);
 }
 
 export function createPress(
@@ -395,6 +434,14 @@ export function createPress(
   let forgetControlKey: (() => void) | undefined;
 
   const element = () => partElement(ctx, options.part);
+
+  /** Focuses the part as a pointer press does, unless it leaves focus be. */
+  const focusOnPress = (target: HTMLElement) => {
+    if (options.shouldPreventFocusOnPress?.()) return;
+    if (target.ownerDocument.activeElement !== target) {
+      target.focus({ preventScroll: true });
+    }
+  };
 
   const leaveToControl = (control: EventTarget, key: string, doc: Document) => {
     forgetControlKey?.();
@@ -675,6 +722,12 @@ export function createPress(
     const isOnTarget = isInside(event, target);
     if (isOnTarget) ignoreNextClick();
     finish(isOnTarget, event);
+    // The browser follows a link on Enter alone, as its keydown; another
+    // key a role made a press key opens it here, through its own click,
+    // which `ignoreNextClick` keeps from pressing again.
+    if (isOnTarget && event.key !== 'Enter' && isAnchorLink(target)) {
+      openLink(target, event);
+    }
   };
 
   const onPointerUp = (event: PointerEvent) => {
@@ -683,6 +736,7 @@ export function createPress(
     if (event.button !== 0) return;
     stopLongPress(event);
     if (target && active.isOver && isInside(event, target)) {
+      if (shouldFocusOnRelease(active.pointerType)) focusOnPress(target);
       // Activate on the click that follows, so `press` lines up with native
       // click semantics (`awaitClick`).
       removeListeners();
@@ -775,7 +829,7 @@ export function createPress(
       // its default alone too.
       const isContextMenuKey =
         event.key === 'Enter' && event.ctrlKey && isMacElement(target);
-      if (!hasNativeActivation(target) && !isContextMenuKey) {
+      if (!isNativeActivationKey(event, target) && !isContextMenuKey) {
         event.preventDefault();
       }
       if (event.repeat || active) return;
@@ -801,12 +855,7 @@ export function createPress(
       if (!isOwnEvent(event, target)) return;
       forgetControlKey?.();
       if (options.isDisabled() || active) return;
-      if (
-        !options.shouldPreventFocusOnPress?.() &&
-        target.ownerDocument.activeElement !== target
-      ) {
-        target.focus({ preventScroll: true });
-      }
+      if (!shouldFocusOnRelease(event.pointerType)) focusOnPress(target);
       // Touch pointers are captured by the element they start on; release the
       // capture so leaving the target fires pointerleave.
       const origin = event.target as Element;
@@ -953,7 +1002,8 @@ export interface ItemPress {
  * when that item becomes disabled. The collection
  * handles keys itself, so there is no keyboard press. A pointer press
  * focuses the item, which needs a `tabindex`, unless focus is to stay where
- * it is.
+ * it is: a mouse or pen as it goes down, a touch as it is released over the
+ * item, as in `createPress`.
  */
 export function createItemPress(
   ctx: InteractionContext,
@@ -972,6 +1022,14 @@ export function createItemPress(
     active = null;
     if (unselectable) restoreTextSelection(unselectable);
     unselectable = null;
+  };
+
+  /** Focuses an item as a pointer press does, unless focus is to stay. */
+  const focusItem = (target: HTMLElement) => {
+    if (options.shouldPreventFocusOnPress?.()) return;
+    if (target.ownerDocument.activeElement !== target) {
+      target.focus({ preventScroll: true });
+    }
   };
 
   const listen = <K extends keyof DocumentEventMap>(
@@ -1052,6 +1110,7 @@ export function createItemPress(
     if (event.button !== 0) return;
     const { target } = active;
     if (active.isOver && isInside(event, target)) {
+      if (shouldFocusOnRelease(active.pointerType)) focusItem(target);
       // As `createPress`: activate on the click that follows.
       for (const remove of listeners.splice(0)) remove();
       active.isAwaitingClick = true;
@@ -1095,12 +1154,7 @@ export function createItemPress(
           return;
         }
         if (options.isDisabled(key) || active) return;
-        if (
-          !options.shouldPreventFocusOnPress?.() &&
-          target.ownerDocument.activeElement !== target
-        ) {
-          target.focus({ preventScroll: true });
-        }
+        if (!shouldFocusOnRelease(event.pointerType)) focusItem(target);
         const origin = event.target as Element;
         if (origin.hasPointerCapture?.(event.pointerId)) {
           origin.releasePointerCapture(event.pointerId);

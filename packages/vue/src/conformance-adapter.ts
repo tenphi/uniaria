@@ -27,6 +27,7 @@ import { splitter } from '@uniaria/core/splitter';
 import { tabs } from '@uniaria/core/tabs';
 import { textField } from '@uniaria/core/text-field';
 import { toggleButton } from '@uniaria/core/toggle-button';
+import { toolbar } from '@uniaria/core/toolbar';
 import { tooltip } from '@uniaria/core/tooltip';
 import { virtualizer } from '@uniaria/core/virtual';
 import type {
@@ -75,6 +76,7 @@ const definitions: Readonly<Record<string, AnyDefinition>> = {
   tabs,
   slider,
   splitter,
+  toolbar,
 };
 
 /** Form values a consumer writes as starting values in a Vue template. */

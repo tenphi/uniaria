@@ -483,7 +483,8 @@ TextInput and NumberInput, which only definitions compose, has a registering ent
 - **Props in through properties and attributes.** There is one property per
   prop, plus `default<Name>` for each bindable. A plain prop also has an
   attribute; a bindable's attribute is `default-<name>`, which seeds it, and
-  setting its property makes it controlled (`undefined` uncontrolled again).
+  setting its property makes it controlled (`undefined` uncontrolled again,
+  keeping the value it shows).
   Reading a bindable's property gives the current value as the instance's
   state has it, else through `instance.getValue()`, so `el.value = el.value`
   controls it; other

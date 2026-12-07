@@ -29,6 +29,7 @@ const COMPONENTS = {
   tabs: 'tabs',
   slider: 'slider',
   splitter: 'splitter',
+  toolbar: 'toolbar',
 };
 
 /**
