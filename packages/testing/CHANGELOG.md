@@ -1,5 +1,32 @@
 # @uniaria/testing
 
+## 0.15.8
+
+### Patch Changes
+
+- [#289](https://github.com/tenphi/uniaria/pull/289) [`56de88e`](https://github.com/tenphi/uniaria/commit/56de88e77c7eb839bcfa8c631a2684c3055e8669) Thanks [@tenphi](https://github.com/tenphi)! - `checkPattern` follows the APG more closely:
+  
+  - A menu's and a menubar's arrows may wrap or stop at the ends. Home and End are required only where they stop, and a menubar no longer has to wrap.
+  - A single-select listbox may mark its options with `aria-checked` instead of `aria-selected`.
+  - A listbox that is a combobox's popup is checked by the combobox's keys: Home and End aren't required, an arrow past either end may give focus back to the combobox, and typeahead is required only when the combobox isn't editable.
+  - In WebKit, a native range input's Left and Right aren't checked right to left, since WebKit doesn't swap them.
+  - New checks: focus enters a listbox on its selected option, or its first option when none is selected; Tab enters a radio group on its first radio when none is checked; and a menubar has a name.
+  - The documentation lists where it asks for more than the APG: Home and End, typeahead, and Space in a listbox.
+
+- [#284](https://github.com/tenphi/uniaria/pull/284) [`cc6b925`](https://github.com/tenphi/uniaria/commit/cc6b925b480d7a7df38708d116fe362dbc4debd1) Thanks [@tenphi](https://github.com/tenphi)! - Fixes in `checkPattern` and the real input:
+  
+  - `checkPattern` checks a widget inside a shadow root. It used to read focus from the document, which sees only the host, so every composite failed on its first key, and tabs looked for their panels in the document.
+  - `checkPattern` reports a control that can't take focus. It used to press the next keys on the control focused before it, and blame that.
+  - `checkPattern` finds a menubar item's menu right after the item or inside it, as the APG's menubar has it, when the item names none with `aria-controls`.
+  - `checkPattern` lets Tab move focus out of the page from a non-modal dialog that nothing follows. It used to read that as focus falling to the body. A modal dialog whose Tab leaves the page is now reported as such.
+  - `checkPattern` leaves out what `visibility: hidden` hides, like an action shown on hover, which used to count as a second tab stop of a toolbar, and the disclosure buttons and owned widgets that styles hide.
+  - `checkPattern` reads a button input (`type` button, submit, reset or image) as a button, named by its value, and skips an empty `aria-label` on an element that `aria-labelledby` names.
+  - `checkPattern` drives a combobox's listbox from the combobox when nothing in the list takes focus, and needs no name on that list, as the APG says. It used to fail it as unable to take focus, and as unnamed.
+  - `checkPattern` expects End and Home to give a native range input the highest and lowest values its step allows, like 9 for a max of 10 and a step of 3.
+  - `pointer` and `touch` reach an element inside a shadow root. Their target used to be ambiguous, or another element, when the page held elements like it.
+- Updated dependencies [[`3560bbc`](https://github.com/tenphi/uniaria/commit/3560bbc5a93b550630f128639687fa14085a5ed0), [`ad74a4e`](https://github.com/tenphi/uniaria/commit/ad74a4ef74d58d5db839ef6fa5a02629822db7e5)]:
+  - @uniaria/core@0.15.8
+
 ## 0.15.7
 
 ### Patch Changes
