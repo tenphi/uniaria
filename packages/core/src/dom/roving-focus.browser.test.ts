@@ -6,9 +6,11 @@ import { bindable, createInstance, defineBehavior, prop } from '../runtime';
 import { createBinder } from './binder';
 import { createRovingFocus, PENDING_MS } from './roving-focus';
 import type { RovingFocusOptions } from './roving-focus';
+import { mergePartProps } from './types';
 
 interface Tool {
   key: string;
+  textValue?: string;
   isDisabled?: boolean;
 }
 
@@ -250,6 +252,128 @@ describe('createRovingFocus', () => {
     expect(document.activeElement).toBe(buttons.get('underline'));
     await userEvent.keyboard('{ArrowDown}');
     expect(document.activeElement).toBe(buttons.get('strike'));
+  });
+});
+
+/** The toolbar in the short form: its item part and its items. */
+const shortToolbar = defineBehavior({
+  name: 'toolbar',
+  parts: ['root'],
+  itemParts: ['item'],
+  props: {
+    items: prop<readonly Tool[]>([]),
+    isWrapping: prop(false),
+    allowsTypeahead: prop(false),
+  },
+  setup: (ctx) => ({
+    roving: createRovingFocus(ctx, {
+      part: 'item',
+      items: ctx.props.items,
+      isWrapping: ctx.props.isWrapping,
+      allowsTypeahead: ctx.props.allowsTypeahead,
+    }),
+  }),
+  connect: ({ api }) => ({
+    root: mergePartProps(api.roving.rootProps(), {
+      attrs: { role: 'toolbar' },
+    }),
+  }),
+  connectItem: ({ api }, _part, key) => api.roving.itemProps(key),
+});
+
+describe('createRovingFocus: by part, over items', () => {
+  const renderShort = (
+    props: Record<string, unknown> = {},
+    tools?: readonly Tool[],
+    dir?: string,
+  ) => render(props, tools, dir, shortToolbar as unknown as typeof toolbar);
+
+  it('reads the items with the default accessors and finds them by part', async () => {
+    const { buttons, tabIndexes } = renderShort();
+    // `isDisabled` is read without an accessor.
+    expect(tabIndexes()).toEqual(['0', '-1', '-1', '-1']);
+    buttons.get('bold')!.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(buttons.get('underline'));
+    await userEvent.keyboard('{End}');
+    expect(document.activeElement).toBe(buttons.get('strike'));
+    await vi.waitFor(() =>
+      expect(tabIndexes()).toEqual(['-1', '-1', '-1', '0']),
+    );
+  });
+
+  it('takes the root part as its root: its direction, and focus on it', async () => {
+    const { root, buttons } = renderShort(
+      { isWrapping: true },
+      undefined,
+      'rtl',
+    );
+    expect(root.getAttribute('role')).toBe('toolbar');
+    expect(root.getAttribute('tabindex')).toBe('-1');
+    buttons.get('bold')!.focus();
+    // Right to left, as the root reads, Left moves forward.
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(document.activeElement).toBe(buttons.get('underline'));
+    buttons.get('underline')!.blur();
+    root.focus();
+    expect(document.activeElement).toBe(buttons.get('underline'));
+  });
+
+  it('builds the collection again when the items change', async () => {
+    const { buttons, tabIndexes, setItems, add } = renderShort();
+    buttons.get('bold')!.focus();
+    setItems([{ key: 'bold' }, { key: 'italic' }, { key: 'underline' }]);
+    // Enabled now, so the arrow stops on it.
+    await userEvent.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(buttons.get('italic'));
+    setItems([{ key: 'italic' }, { key: 'code' }]);
+    add('code');
+    await userEvent.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(buttons.get('code'));
+    await vi.waitFor(() => expect(tabIndexes()).toContain('0'));
+  });
+
+  it('matches typeahead against textValue', async () => {
+    const { buttons } = renderShort({ allowsTypeahead: true }, [
+      { key: 'b', textValue: 'Bold' },
+      { key: 'i', textValue: 'Italic' },
+    ]);
+    buttons.get('b')!.focus();
+    await userEvent.keyboard('i');
+    expect(document.activeElement).toBe(buttons.get('i'));
+  });
+
+  it('takes exactly one of items or collection, and of part or element', () => {
+    // Compiled, never run: the type is the check.
+    const check = () =>
+      defineBehavior({
+        name: 'check',
+        parts: ['root'],
+        itemParts: ['item'],
+        props: { items: prop<readonly Tool[]>([]) },
+        setup: (ctx) => ({
+          // @ts-expect-error: both items and a collection.
+          both: createRovingFocus(ctx, {
+            part: 'item',
+            items: ctx.props.items,
+            collection: () => createListCollection(ctx.props.items()),
+          }),
+          // @ts-expect-error: neither a part nor an element.
+          neither: createRovingFocus(ctx, { items: ctx.props.items }),
+          keyless: createRovingFocus(ctx, {
+            part: 'item',
+            // @ts-expect-error: items without a key.
+            items: () => [{ id: 'a' }],
+          }),
+          custom: createRovingFocus(ctx, {
+            items: ctx.props.items,
+            element: (key) => ctx.itemElement('item', key) as HTMLElement,
+          }),
+        }),
+        connect: () => ({ root: { attrs: {} } }),
+        connectItem: () => ({ attrs: {} }),
+      });
+    expect(check).toBeTypeOf('function');
   });
 });
 
