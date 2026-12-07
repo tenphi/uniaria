@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createInstance, defineBehavior, prop } from '../runtime';
-import { createPosition } from './position';
-import type { PositionArea } from './position';
+import { createPosition, pinToPoint } from './position';
+import type { AnchorPoint, PositionArea } from './position';
 import { configure } from './settings';
 import { supportsAnchorPositioning, supportsPopover } from './support';
 import { partElement } from './types';
@@ -422,6 +422,82 @@ describe('createPosition in script mode', () => {
     expect(anchor.style.getPropertyValue('anchor-name')).toBe('');
     expect(root.style.getPropertyValue('position-anchor')).toBe('');
     expect(root.style.getPropertyValue('position-area')).toBe('');
+  });
+});
+
+/** A part placed against a point, as a context menu is. */
+const pointed = defineBehavior({
+  name: 'pointed',
+  parts: ['root'],
+  props: { point: prop<AnchorPoint | null>(null, { attribute: false }) },
+  setup(ctx) {
+    return createPosition(ctx, {
+      part: 'root',
+      isActive: () => true,
+      anchor: ctx.props.point,
+      positionArea: () => 'block-end span-inline-end',
+      positionTryFallbacks: () => 'flip-block, flip-inline',
+    });
+  },
+  expose: ({ api }) => ({ side: api.side() }),
+  connect: () => ({ root: { attrs: {} } }),
+});
+
+/** A shown 160×100 popover with a 4px gap, placed against `point`. */
+function renderAt(point: AnchorPoint) {
+  const root = document.createElement('div');
+  root.popover = 'manual';
+  root.style.cssText =
+    'width: 160px; height: 100px; margin: 4px 0 0; padding: 0; border: 0';
+  document.body.append(root);
+  root.showPopover();
+  const instance = createInstance(pointed, { props: { point } });
+  running.push(instance);
+  instance.attach('root', root);
+  instance.start();
+  const moveTo = (next: AnchorPoint) => {
+    instance.setProps({ point: next });
+    instance.sync();
+  };
+  return { root, moveTo, side: () => instance.getState().side };
+}
+
+describe('createPosition against a point', () => {
+  it('places it against a box with no size there, and again when the point moves', async () => {
+    const { root, moveTo, side } = renderAt({ x: 100, y: 200 });
+    await vi.waitFor(() => expect(side()).toBe('bottom'));
+    expectNear(rect(root).left, 100);
+    expectNear(rect(root).top, 204);
+    const bottom = document.documentElement.clientHeight - 10;
+    moveTo({ x: 120, y: bottom });
+    await vi.waitFor(() => expect(side()).toBe('top'));
+    expectNear(rect(root).bottom, bottom - 4);
+    expectNear(rect(root).left, 120);
+  });
+
+  it('places a point by script in CSS mode too, which needs an element', async () => {
+    configure({ positioning: 'css' });
+    const { root, side } = renderAt({ x: 100, y: 200 });
+    await vi.waitFor(() => expect(side()).toBe('bottom'));
+    expect(root.style.getPropertyValue('position')).toBe('fixed');
+    expect(root.style.getPropertyValue('position-anchor')).toBe('');
+    expectNear(rect(root).top, 204);
+  });
+});
+
+describe('pinToPoint', () => {
+  it('moves an element to a point with no size, and puts its styles back', () => {
+    const element = document.createElement('div');
+    element.style.cssText = 'margin: 10px; width: 50px; color: red';
+    element.textContent = 'Anchor';
+    document.body.append(element);
+    const unpin = pinToPoint(element, { x: 30, y: 40 });
+    const box = rect(element);
+    expect([box.left, box.top, box.width, box.height]).toEqual([30, 40, 0, 0]);
+    unpin();
+    expect(element.style.cssText).toBe(
+      'margin: 10px; width: 50px; color: red;',
+    );
   });
 });
 

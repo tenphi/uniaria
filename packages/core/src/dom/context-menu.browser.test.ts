@@ -168,6 +168,42 @@ describe('createContextMenu', () => {
     expect(menus[0]).toMatchObject({ pointerType: 'keyboard', x: 100, y: 20 });
   });
 
+  it('from a key on an element inside, says its middle, as a row’s', () => {
+    const { element, menus } = mount();
+    element.style.position = 'relative';
+    const row = document.createElement('div');
+    row.tabIndex = -1;
+    row.style.cssText =
+      'position: absolute; left: 20px; top: 10px; width: 60px; height: 20px';
+    element.append(row);
+    row.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true }),
+    );
+    const asked = new MouseEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+    });
+    row.dispatchEvent(asked);
+    expect(menus).toHaveLength(1);
+    expect(menus[0]).toMatchObject({
+      target: element,
+      pointerType: 'keyboard',
+      x: 50,
+      y: 20,
+      event: asked,
+    });
+  });
+
+  it('gives the DOM event that asked', async () => {
+    const { element, menus } = mount();
+    const seen: Event[] = [];
+    element.addEventListener('contextmenu', (event) => seen.push(event));
+    await userEvent.click(element, { button: 'right' });
+    expect(menus).toHaveLength(1);
+    expect(menus[0]!.event).toBe(seen[0]);
+    expect(menus[0]!.event.type).toBe('contextmenu');
+  });
+
   it('opens on Control+Enter on a Mac when the browser sends no contextmenu', async () => {
     platform('MacIntel');
     const { element, menus, presses } = mount();

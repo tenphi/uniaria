@@ -95,6 +95,7 @@ export { createPosition } from './position';
 export { configure, getSettings } from './settings';
 export type { Positioning, Settings } from './settings';
 export type {
+  AnchorPoint,
   PlacementSide,
   Position,
   PositionArea,

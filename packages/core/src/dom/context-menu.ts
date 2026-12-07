@@ -22,9 +22,13 @@
  *   resize handle that took the press).
  *
  * `x` and `y` are where it was asked, from the element's top left corner;
- * from a key, its center. While disabled, nothing is prevented, so the
- * browser's menu opens. `createItemContextMenu` does the same for the items
- * of a collection, one gesture at a time across them.
+ * from a key, the center of what has focus in the element (a row of a tree
+ * whose context menu it is), else its own, as Chromium reports a key's
+ * `contextmenu` (probed in Chromium 158). `event` is the DOM event that
+ * asked, so a consumer can tell which descendant it came from. While
+ * disabled, nothing is prevented, so the browser's menu opens.
+ * `createItemContextMenu` does the same for the items of a collection, one
+ * gesture at a time across them.
  */
 
 import { consumeNextClick } from './consumed-click';
@@ -42,6 +46,11 @@ export interface ContextMenuEvent {
   readonly x: number;
   /** From the target's top edge. */
   readonly y: number;
+  /**
+   * The DOM event that asked: the `contextmenu`, the Control+Enter
+   * `keydown`, or the `pointerdown` of an iOS hold.
+   */
+  readonly event: Event;
 }
 
 export interface ContextMenuOptions {
@@ -99,16 +108,30 @@ function contextMenuHandlers<K>(
 
   const eventAt = (
     element: HTMLElement,
+    event: Event,
     pointerType: ContextMenuEvent['pointerType'],
     clientX?: number,
     clientY?: number,
   ): ContextMenuEvent => {
     const rect = element.getBoundingClientRect();
+    if (clientX === undefined || clientY === undefined) {
+      // From a key: the center of the focused element the event came from.
+      const origin = (event.composedPath?.()[0] ?? event.target) as Node | null;
+      // By node type: an element from another frame isn't this one's Element.
+      const focused =
+        origin?.nodeType === 1 && element.contains(origin)
+          ? (origin as Element)
+          : element;
+      const box = focused.getBoundingClientRect();
+      clientX = box.left + box.width / 2;
+      clientY = box.top + box.height / 2;
+    }
     return {
       target: element,
       pointerType,
-      x: clientX === undefined ? rect.width / 2 : clientX - rect.left,
-      y: clientY === undefined ? rect.height / 2 : clientY - rect.top,
+      x: clientX - rect.left,
+      y: clientY - rect.top,
+      event,
     };
   };
 
@@ -122,7 +145,7 @@ function contextMenuHandlers<K>(
       stop();
       if (event.timeStamp - keyAt < KEY_WINDOW) {
         keyAt = -Infinity;
-        onContextMenu(key, eventAt(element, 'keyboard'));
+        onContextMenu(key, eventAt(element, event, 'keyboard'));
         return;
       }
       const type = (event as Partial<PointerEvent>).pointerType;
@@ -130,6 +153,7 @@ function contextMenuHandlers<K>(
         key,
         eventAt(
           element,
+          event,
           type === 'touch' || type === 'pen' ? type : 'mouse',
           event.clientX,
           event.clientY,
@@ -176,7 +200,7 @@ function contextMenuHandlers<K>(
               return;
             }
             keyAt = -Infinity;
-            onContextMenu(key, eventAt(element, 'keyboard'));
+            onContextMenu(key, eventAt(element, event, 'keyboard'));
           }),
         KEY_EVENT_WAIT,
       );
@@ -223,7 +247,10 @@ function contextMenuHandlers<K>(
                 composed: true,
               }),
             );
-            onContextMenu(key, eventAt(element, 'touch', clientX, clientY));
+            onContextMenu(
+              key,
+              eventAt(element, event, 'touch', clientX, clientY),
+            );
           }),
         HOLD_DELAY,
       );

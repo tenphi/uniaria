@@ -1,10 +1,10 @@
 /**
  * Positioning (Popover spec, Positioning; Tooltip spec, Positioning): places
- * a floating part against an anchor element while active, in the mode the
- * page-wide `positioning` setting names (`./settings.ts`; owner,
- * 2026-10-16). Both follow CSS Anchor Positioning: a `position-area` that
- * puts the part on one side of the anchor, optionally with an alignment
- * span, and a `position-try-fallbacks` list.
+ * a floating part against an anchor element, or a point, while active, in
+ * the mode the page-wide `positioning` setting names (`./settings.ts`;
+ * owner, 2026-10-16). Both follow CSS Anchor Positioning: a `position-area`
+ * that puts the part on one side of the anchor, optionally with an
+ * alignment span, and a `position-try-fallbacks` list.
  *
  * - `'script'` (the default): UniAria places the part itself in every
  *   browser, `position: fixed` with `top` and `left`, from its
@@ -46,6 +46,12 @@
  * In script mode UniAria owns the floating part's `position` and `inset`
  * longhands; in both, `position-anchor`, the variables and the arrow's `left`
  * or `top`. It puts back what was there when it stops.
+ *
+ * A point (Menu spec, Positioning: a context menu) is a zero-size box in the
+ * viewport. Script mode places against it as against an element; CSS mode
+ * needs an element for `position-anchor`, so a point is placed by script in
+ * both. `pinToPoint()` moves an element to a point instead, for CSS mode to
+ * anchor to it.
  */
 
 import { isDevelopment, warn } from './dev';
@@ -78,14 +84,23 @@ export type PositionArea =
       'span-self-block-start' | 'span-self-block-end'
     >;
 
+/** A point in the viewport, in CSS pixels from its top left. */
+export interface AnchorPoint {
+  readonly x: number;
+  readonly y: number;
+}
+
 export interface PositionOptions {
   /** The floating part, such as a popover. */
   readonly part: string;
   /** A part to point at the anchor's centre, such as an arrow. */
   readonly arrowPart?: string;
   isActive(): boolean;
-  /** The element to place against. */
-  anchor(): HTMLElement | null;
+  /**
+   * The element to place against, or a point. Placed again when it returns
+   * another one, so a point that moves is a new object.
+   */
+  anchor(): HTMLElement | AnchorPoint | null;
   /** A CSS `position-area` (`PositionArea`). */
   positionArea(): string;
   /** A CSS `position-try-fallbacks`: try tactics and areas, or `none`. */
@@ -670,9 +685,38 @@ function layoutSize(
   return { width: box.width / scaleX, height: box.height / scaleY };
 }
 
+const isPoint = (anchor: HTMLElement | AnchorPoint): anchor is AnchorPoint =>
+  !('getBoundingClientRect' in anchor);
+
+/** The anchor's box on screen: a point's has no size. */
+const boxOf = (anchor: HTMLElement | AnchorPoint): DOMRect =>
+  isPoint(anchor)
+    ? new DOMRect(anchor.x, anchor.y, 0, 0)
+    : anchor.getBoundingClientRect();
+
+/**
+ * Moves `element` to `point` with no size, `position: fixed`, so CSS anchor
+ * positioning can place against the point (Menu spec, Positioning). Returns
+ * the function that puts its inline styles back. A transformed ancestor
+ * makes `fixed` relative to it instead of the viewport.
+ */
+export function pinToPoint(
+  element: HTMLElement,
+  point: AnchorPoint,
+): () => void {
+  const styles = inlineStyles(element);
+  styles.set('position', 'fixed');
+  setInset(styles, [`${point.y}px`, 'auto', 'auto', `${point.x}px`]);
+  for (const property of ['width', 'height', 'margin', 'padding']) {
+    styles.set(property, '0px');
+  }
+  styles.set('border-width', '0px');
+  return () => styles.restore();
+}
+
 interface Placed {
   readonly floating: HTMLElement;
-  readonly anchor: HTMLElement;
+  readonly anchor: HTMLElement | AnchorPoint;
   update(): void;
   stop(): void;
 }
@@ -692,7 +736,10 @@ export function createPosition(
   const settings = () =>
     `${options.positionArea()} / ${options.positionTryFallbacks()}`;
 
-  function place(floating: HTMLElement, anchor: HTMLElement): Placed | null {
+  function place(
+    floating: HTMLElement,
+    anchor: HTMLElement | AnchorPoint,
+  ): Placed | null {
     const view = floating.ownerDocument.defaultView;
     if (!view) return null;
     const document = floating.ownerDocument;
@@ -734,7 +781,7 @@ export function createPosition(
         arrowStyles = next ? inlineStyles(next) : null;
       }
       if (!arrow || !arrowStyles) return true;
-      const target = anchor.getBoundingClientRect();
+      const target = boxOf(anchor);
       const box = floating.getBoundingClientRect();
       // `left` and `top` work in the part's own pixels, before its transform
       // (a scale animating it in) and `zoom`: its box on screen is scaled
@@ -788,7 +835,7 @@ export function createPosition(
     const follow = (isForced: boolean) => {
       const style = view.getComputedStyle(floating);
       const current = directions();
-      const box = anchor.getBoundingClientRect();
+      const box = boxOf(anchor);
       const part = floating.getBoundingClientRect();
       const area = style.getPropertyValue('position-area');
       const fallbacks = style.getPropertyValue('position-try-fallbacks');
@@ -839,7 +886,7 @@ export function createPosition(
       const zoom = zoomOf(floating, view);
       const margins = scaleBox(own, zoom);
       const current = directions();
-      const box = anchor.getBoundingClientRect();
+      const box = boxOf(anchor);
       const area = viewport(box);
       const list = candidates(
         parseArea(options.positionArea(), current) ?? {
@@ -906,7 +953,7 @@ export function createPosition(
     };
 
     let apply = arrange;
-    if (getSettings().positioning === 'css') {
+    if (getSettings().positioning === 'css' && !isPoint(anchor)) {
       if (!supportsAnchorPositioning(view)) {
         warnOnce(
           "positioning is 'css', but this browser has no CSS anchor " +

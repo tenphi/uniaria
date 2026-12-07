@@ -427,7 +427,9 @@ handlers (`mergeHandlers(menu.handlers, press.handlers)`).
   on a `pointerdown` another handler prevented, such as a resize handle.
 - **Where.** `ContextMenuEvent` has `target`, `pointerType` (`'mouse'`,
   `'pen'`, `'touch'` or `'keyboard'`) and `x` and `y` from the part's top left
-  corner: where the pointer was, or the part's center for a key.
+  corner: where the pointer was, or for a key the center of the element
+  focused inside the part, such as a row, else the part's own center. Its
+  `event` is the DOM event that asked, so `event.target` tells which row.
 - **Nesting.** A `contextmenu` a nested element already prevented is left to
   it, so the innermost menu opens.
 
@@ -2767,7 +2769,7 @@ page's [positioning mode](#positioning-modes).
 | `part`                   | The floating part.                                                                                                                                                          |
 | `arrowPart?`             | A part to point at the anchor's center.                                                                                                                                     |
 | `isActive()`             | The part is shown.                                                                                                                                                          |
-| `anchor()`               | The element to place against.                                                                                                                                               |
+| `anchor()`               | The element to place against, or a point in the viewport (`AnchorPoint`, `{ x, y }`), which is placed by script in both modes. Return a new object when the point moves.    |
 | `positionArea()`         | A CSS `position-area` (`PositionArea`): a side, optionally with `center`, `span-all` or a span (`'top span-right'`). Corners aren't supported, since an arrow needs a side. |
 | `positionTryFallbacks()` | A CSS `position-try-fallbacks`: try tactics (`flip-block`, `flip-inline`, `flip-start`) and areas, or `none`.                                                               |
 
