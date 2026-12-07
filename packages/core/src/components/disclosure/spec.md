@@ -1,6 +1,6 @@
 # Disclosure spec
 
-Status: draft
+Status: approved by @tenphi on 2026-12-07
 
 ## Summary
 
@@ -18,13 +18,13 @@ together. Two definitions, as RadioGroup and Radio:
   of its disclosures are expanded, as a list of their `value`s. A disclosure
   with a `value` finds its group through `ctx.owner()` and takes its
   expanded state from it. A disclosure without a `value` is on its own, even
-  inside a group (Open questions 3).
+  inside a group (Resolved questions 3).
 
 React Aria's `useDisclosure` and `useDisclosureGroupState` are the model,
 with Cube UI Kit's `Disclosure` (built on them) for the real-world cases.
 Where they differ, the difference is in
 [Differences](#differences-from-react-aria-and-cube-ui-kit) and the choice in
-[Open questions](#open-questions).
+[Resolved questions](#resolved-questions).
 
 - **WAI-ARIA pattern:** [Disclosure](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/)
   (`references/aria-practices/content/patterns/disclosure/`) for one, and
@@ -91,15 +91,15 @@ SSR).
 
 Disclosure:
 
-| Prop       | Type                  | Default   | Bindable | Change event     | Notes                                                                                                                                                                           |
-| ---------- | --------------------- | --------- | -------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| isExpanded | `boolean`             | `false`   | yes      | `expandedChange` | Seeded by `defaultExpanded` (attribute `default-expanded`). In a group, read from the group's `value`; a disclosure's own is ignored, and development warns.                    |
-| value      | `string \| undefined` | —         | no       | —                | Its key in a group. Without one, the disclosure is on its own (Open questions 3).                                                                                               |
-| isDisabled | `boolean`             | `false`   | no       | —                | The trigger is natively `disabled`; nothing toggles. The panel stays as it is (Open questions 1). Attribute `disabled`.                                                         |
-| isFindable | `boolean`             | `true`    | no       | —                | A closed panel is `hidden="until-found"` where the browser has it, so find in page reaches its text and opens it (Open questions 2). Attribute `findable="false"` turns it off. |
-| panelRole  | `'group' \| 'region'` | `'group'` | no       | —                | React Aria Components' `role` on its panel. `region` makes the panel a landmark: the APG advises it for panels with headings, and against it past about six panels.             |
-| triggerId  | `string \| undefined` | generated | no       | —                | The trigger's `id` where it has none of its own (`idOf`).                                                                                                                       |
-| panelId    | `string \| undefined` | generated | no       | —                | The panel's `id` where it has none of its own (`idOf`).                                                                                                                         |
+| Prop       | Type                  | Default   | Bindable | Change event     | Notes                                                                                                                                                                               |
+| ---------- | --------------------- | --------- | -------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| isExpanded | `boolean`             | `false`   | yes      | `expandedChange` | Seeded by `defaultExpanded` (attribute `default-expanded`). In a group, read from the group's `value`; a disclosure's own is ignored, and development warns.                        |
+| value      | `string \| undefined` | —         | no       | —                | Its key in a group. Without one, the disclosure is on its own (Resolved questions 3).                                                                                               |
+| isDisabled | `boolean`             | `false`   | no       | —                | The trigger is natively `disabled`; nothing toggles. The panel stays as it is (Resolved questions 1). Attribute `disabled`.                                                         |
+| isFindable | `boolean`             | `true`    | no       | —                | A closed panel is `hidden="until-found"` where the browser has it, so find in page reaches its text and opens it (Resolved questions 2). Attribute `findable="false"` turns it off. |
+| panelRole  | `'group' \| 'region'` | `'group'` | no       | —                | React Aria Components' `role` on its panel. `region` makes the panel a landmark: the APG advises it for panels with headings, and against it past about six panels.                 |
+| triggerId  | `string \| undefined` | generated | no       | —                | The trigger's `id` where it has none of its own (`idOf`).                                                                                                                           |
+| panelId    | `string \| undefined` | generated | no       | —                | The panel's `id` where it has none of its own (`idOf`).                                                                                                                             |
 
 A disclosure in a disabled group is disabled. Button's own props that make
 sense on a trigger pass through (`shouldPreventFocusOnPress`); its link mode
@@ -202,7 +202,7 @@ Button's (`data-hovered`). Nothing else.
 
 ## Find in page
 
-`createPanel`'s, with `isFindable` (Open questions 2). A match in a closed
+`createPanel`'s, with `isFindable` (Resolved questions 2). A match in a closed
 panel opens it, reporting `browser`. In a group, it is a change of the
 group's `value`, so in single mode the open disclosure collapses. A
 controlled disclosure or group that refuses the change stays closed and
@@ -231,10 +231,12 @@ a press would, collapsing the others in single mode.
 | `--panel-height`, `--panel-width`                                             | panel                                | `0px` closed, its measured size while it opens or closes, `auto` open: `height: var(--panel-height)` animates. |
 | `isExpanded`, `isEntering`, `isExiting`, `isDisabled`; a group's `value`      | public state (`useBehaviorState`)    | The same, for a framework's own bindings.                                                                      |
 
-A closed findable panel is hidden by `content-visibility: hidden`, not
-`display: none`, so it keeps its own padding and border on screen unless the
-consumer's CSS sizes it by `--panel-height` and clips it (`overflow: clip`).
-The docs and `@uniaria/styles` do.
+A closed findable panel is hidden by `content-visibility: hidden`, which the
+browser applies to `hidden="until-found"`, not `display: none`, so it keeps
+its own padding and border on screen unless the consumer's CSS sizes it by
+`--panel-height` and clips it (`overflow: clip`). The docs and
+`@uniaria/styles` do. The size variables are there because CSS can't yet
+transition to `height: auto` in every browser (Resolved questions 5).
 
 ## Expected spoken output
 
@@ -261,41 +263,68 @@ Disclosure).
 
 | Where                       | React Aria                               | UI Kit                         | UniAria                                                         |
 | --------------------------- | ---------------------------------------- | ------------------------------ | --------------------------------------------------------------- |
-| A disabled disclosure       | Keeps its state; the trigger is disabled | Shows closed while disabled    | React Aria's (Open questions 1)                                 |
-| Find in page                | Always on                                | Off: the closed panel unmounts | On, with `isFindable` to turn it off (Open questions 2)         |
-| A grouped disclosure's key  | `id`, generated when missing             | `id`, required in a group      | `value`; without one it is on its own (Open questions 3)        |
+| A disabled disclosure       | Keeps its state; the trigger is disabled | Shows closed while disabled    | React Aria's (Resolved questions 1)                             |
+| Find in page                | Always on                                | Off: the closed panel unmounts | On, with `isFindable` to turn it off (Resolved questions 2)     |
+| A grouped disclosure's key  | `id`, generated when missing             | `id`, required in a group      | `value`; without one it is on its own (Resolved questions 3)    |
 | Keyboard toggle             | On keydown (`onPressStart`)              | React Aria's                   | Button's press, on keyup, as every UniAria button (Button spec) |
 | Focus in a collapsing panel | Lost                                     | Lost                           | Moves to the trigger (Focus)                                    |
 | Size variables              | `--disclosure-panel-height`, `-width`    | Its own height transition      | `createPanel`'s `--panel-height`, `--panel-width`               |
 | The closed panel's content  | Mounted, hidden                          | Unmounted after its exit       | Mounted, hidden                                                 |
 
-## Open questions
+## Resolved questions
 
-Each has a recommendation, which the draft already follows.
+Decided by @tenphi on 2026-12-07, each as recommended. Question 5 came with
+the approval.
 
 1. **A disabled disclosure.** (a) React Aria's: it keeps its state, so an
    expanded one stays expanded and only the trigger is disabled. A consumer
    wanting UI Kit's look passes `isExpanded: false` while disabled. (b) UI
    Kit's: it shows collapsed while disabled, without reporting a change, and
-   shows its state again once enabled. **Recommended: (a)**, since a
-   disabled section whose content stays readable is a real case (settings
-   shown read-only), and (b) can be built on (a) but not the other way.
+   shows its state again once enabled. Decided: (a): a disabled section
+   whose content stays readable is a real case (settings shown read-only),
+   and (b) can be built on (a) but not the other way.
 2. **Find in page by default.** (a) On, as React Aria: a closed panel is
    `hidden="until-found"` where the browser supports it (Chromium, Firefox
    148; not Safari, where it is plain `hidden`), and a match opens it. Its
    cost is the styling note above. (b) Off by default, as Tabs decided for
-   its panels. **Recommended: (a)**: a disclosure's content is the page's
-   own text, which find should reach, as with `<details>`; Tabs' panels are
+   its panels. Decided: (a): a disclosure's content is the page's own
+   text, which find should reach, as with `<details>`; Tabs' panels are
    alternatives, a different case.
 3. **How a disclosure joins a group.** (a) Only with a `value`: one without
    stays on its own, so a standalone disclosure inside a grouped one's panel
    isn't taken by the outer group. (b) Every disclosure joins the nearest
    group, with a generated key when it has no `value` (React Aria), and one
-   that should stay on its own sits in a group of its own. **Recommended:
-   (a)**: it needs nothing new from owner lookup, and the nested case is
-   common in FAQs and settings.
+   that should stay on its own sits in a group of its own. Decided: (a): it
+   needs nothing new from owner lookup, and the nested case is common in
+   FAQs and settings.
 4. **Names.** `isExpanded` and `expandedChange` (React Aria, UI Kit); the
    group's `value` and the disclosure's `value` (Radix, Zag, and UniAria's
    CheckboxGroup and RadioGroup) rather than React Aria's `expandedKeys` and
    `id`, since `id` is the element's id in UniAria and `key` is React's.
-   **Recommended: as written.**
+   Decided: as written.
+5. **Modern CSS for the panel's height.** The owner's rule: "If we can
+   simplify implementation by implementing modern widely available CSS
+   features, we should do so." Statuses from `web-features` on 2026-12-07:
+   - `interpolate-size` and `calc-size()`, which let CSS transition to
+     `height: auto`, aren't Baseline (`baseline: false`, Chromium 129 only).
+   - `contain-intrinsic-size` is widely available (`high`, since
+     2026-03-18), but it only sizes an element whose content is skipped
+     (`content-visibility`, which `hidden="until-found"` applies). It
+     doesn't make `height: auto` animatable.
+   - `hidden="until-found"` isn't Baseline (`false`, no Safari).
+     `content-visibility` (`low`, since 2024-09-16), `@starting-style` and
+     `transition-behavior` (both `low`, since 2024-08-06) are newly
+     available, not widely.
+   - `overflow: clip` is widely available (`high`).
+
+   (a) Keep the measured size in `--panel-height` and `--panel-width` for
+   transitions (`createPanel`, #118). Take what's widely available where it
+   simplifies (`overflow: clip` in the docs and `@uniaria/styles`), and
+   nothing newer without detection: `hidden="until-found"` stays detected,
+   with plain `hidden` as its fallback; its `content-visibility: hidden` is
+   the browser's, and UniAria writes none; the opening phase stays
+   `data-entering` rather than `@starting-style`, and the closing phase
+   keeps the panel shown until its animations end, so it needs no
+   `allow-discrete`. (b) Transition `height: auto` with `interpolate-size`
+   and drop the variables. Decided: (a), since (b) isn't Baseline;
+   revisit once `interpolate-size` is widely available.
