@@ -47,6 +47,21 @@ describe('sourceOf', () => {
     expect(sourceOf(new Event('input'), target)).toBe('keyboard');
   });
 
+  it('takes an input event right after a key a busy page dispatched late for one the key set off', () => {
+    const target = radio();
+    // The key's `timeStamp` is when it was made, as the OS's is when the
+    // user pressed it; a busy page dispatches it, and the input event it
+    // sets off, much later.
+    const key = new KeyboardEvent('keyup', { key: ' ', bubbles: true });
+    const made = performance.now();
+    while (performance.now() - made < 80) {
+      // The page is busy.
+    }
+    document.dispatchEvent(key);
+    clickWithoutPointer(target);
+    expect(sourceOf(new Event('input'), target)).toBe('keyboard');
+  });
+
   it('takes an input event a pointer set off for the pointer’s, however soon after a key', () => {
     const target = radio();
     keyUp('ArrowUp');

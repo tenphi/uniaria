@@ -65,9 +65,12 @@ export interface ModalityTracker {
    */
   isRestingMove(event: PointerEvent): boolean;
   /**
-   * The `timeStamp` of the last `keydown` or `keyup`, any key: a click a
-   * key set off (Space on a checkbox) comes right after it, so it isn't
-   * taken for a screen reader's (change details spec, Sources).
+   * When the page handled the last `keydown` or `keyup`, any key, on
+   * `performance.now()`'s clock: a click a key set off (Space on a
+   * checkbox) comes right after it, so it isn't taken for a screen
+   * reader's (change details spec, Sources). Not the key's `timeStamp`,
+   * which can be when the OS made it, long before a busy page handles it
+   * and the events it sets off.
    */
   lastKeyTime(): number;
   /**
@@ -182,7 +185,7 @@ function createTracker(view: Window): ModalityTracker {
 
   const onKey = (event: KeyboardEvent) => {
     hasInputBeforeFocus = true;
-    lastKey = event.timeStamp;
+    lastKey = view.performance.now();
     if (isNavigationKey(event)) notify('keyboard', event);
   };
 
