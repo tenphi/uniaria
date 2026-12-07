@@ -1,0 +1,1083 @@
+/**
+ * Tree, from the approved Tree spec (`./spec.md`), step 1: a
+ * `role="tree"` of flat `treeitem` rows that carry their level, the rows
+ * under a closed branch `hidden` (Resolved questions 2), with expansion,
+ * selection or checkboxes, actions, links, the current row and loading
+ * rows. Virtualization and reordering come in later steps.
+ *
+ * - The rows are a tree collection (`createTreeCollection`); the rows on
+ *   screen are its `visible()` rows for the open branches, which roving
+ *   focus moves through (vertical, no wrapping, typeahead, the page keys,
+ *   disabled rows included: Resolved questions 7). Its `move` is
+ *   `treeKeyAction`, which opens and closes branches with Right, Left and
+ *   `*`, and its `fallback` sends focus, or the tab stop, to the branch
+ *   that closed around the row.
+ * - A press, Enter or Space runs a row (Pressing a row): a link opens, a
+ *   row with a checkbox checks (`toggleTreeChecked`), otherwise a row
+ *   selects by `selectionMode` and a branch opens or closes with
+ *   `shouldExpandOnPress`; then `action`. The toggle part only opens and
+ *   closes, the checkbox part only checks.
+ * - Selection runs on `createSelection` over the rows on screen, links and
+ *   disabled rows left out, so ranges skip them (Selection).
+ * - A link is an `<a href role="treeitem">`: Enter stays native, a press
+ *   clicks it natively, Space clicks it with the modifiers held
+ *   (`openLink`), as Menu's links (Links).
+ *
+ * Item props are cached per key, so every change a row shows that isn't a
+ * prop's is reported with `ctx.invalidateItems()`.
+ */
+
+import {
+  createListCollection,
+  createSelection,
+  createTreeCollection,
+  toggleTreeChecked,
+  treeCheckStates,
+  treeKeyAction,
+} from '../../collections';
+import type {
+  ListCollection,
+  TreeCheckOptions,
+  TreeCheckState,
+  TreeCheckStrategy,
+  TreeCollection,
+  TreeNode,
+} from '../../collections';
+import {
+  changeOf,
+  createFocusWithin,
+  createItemPress,
+  createRovingFocus,
+  holdsFocusable,
+  isApple,
+  isComposing,
+  isDevelopment,
+  isRtl,
+  mergeHandlers,
+  modalityTrackerFor,
+  openLink,
+  partEffect,
+  partElement,
+  warn,
+} from '../../dom';
+import type { DomHandlers, DomPartProps, PressEvent } from '../../dom';
+import { isAnchorLink } from '../../dom/link';
+import type { ChangeOptions, PartProps } from '../../runtime';
+import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
+import { listValue, toKeys } from '../agent';
+import { keysOf } from '../listbox/keys';
+
+export type TreeSelectionMode = 'none' | 'single' | 'multiple';
+
+export type { TreeCheckStrategy };
+
+/** The item shape the accessors read by default. */
+interface DefaultItem {
+  readonly key?: string;
+  readonly textValue?: string;
+  readonly isDisabled?: boolean;
+  readonly href?: string;
+  readonly isCheckable?: boolean;
+  readonly items?: readonly unknown[];
+}
+
+const defaultGetKey = (item: never): string =>
+  String((item as DefaultItem).key);
+const defaultGetTextValue = (item: never): string =>
+  (item as DefaultItem).textValue ?? '';
+const defaultIsItemDisabled = (item: never): boolean =>
+  (item as DefaultItem).isDisabled === true;
+const defaultGetChildren = (item: never): readonly unknown[] | undefined =>
+  (item as DefaultItem).items;
+const defaultGetHref = (item: never): string | undefined =>
+  (item as DefaultItem).href;
+const defaultIsItemCheckable = (item: never): boolean =>
+  (item as DefaultItem).isCheckable !== false;
+
+const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
+
+/** Ids joined for an `aria-*` reference; `undefined` when there are none. */
+const references = (...ids: (string | undefined)[]): string | undefined =>
+  ids.filter(Boolean).join(' ') || undefined;
+
+/** Keys present in one list and not the other. */
+function difference(
+  a: readonly string[],
+  b: readonly string[],
+): readonly string[] {
+  const inA = new Set(a);
+  const inB = new Set(b);
+  return [
+    ...a.filter((key) => !inB.has(key)),
+    ...b.filter((key) => !inA.has(key)),
+  ];
+}
+
+const isSame = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((key, index) => key === b[index]);
+
+export const tree = defineBehavior({
+  name: 'tree',
+  parts: ['root', 'empty'],
+  itemParts: [
+    'item',
+    'itemLabel',
+    'itemDescription',
+    'itemExtras',
+    'itemToggle',
+    'itemCheckbox',
+  ],
+  props: {
+    // The element reads its rows from the markup while the consumer sets
+    // none: flat rows that nest by `data-level` (Resolved questions 13),
+    // and a link's `data-href`, since UniAria writes `href` itself.
+    items: prop<readonly unknown[]>([], {
+      attribute: false,
+      adopt: {
+        items: {
+          item: 'item',
+          level: 'data-level',
+          fields: { 'data-href': { field: 'href', type: 'text' } },
+        },
+      },
+    }),
+    getKey: prop<(item: never) => string>(defaultGetKey, {
+      attribute: false,
+    }),
+    getTextValue: prop<(item: never) => string>(defaultGetTextValue, {
+      attribute: false,
+    }),
+    getChildren: prop<(item: never) => readonly unknown[] | undefined>(
+      defaultGetChildren,
+      { attribute: false },
+    ),
+    isItemDisabled: prop<(item: never) => boolean>(defaultIsItemDisabled, {
+      attribute: false,
+    }),
+    disabledKeys: prop<readonly string[]>([], { type: 'json' }),
+    getHref: prop<(item: never) => string | undefined>(defaultGetHref, {
+      attribute: false,
+    }),
+    selectionMode: prop<TreeSelectionMode>('none'),
+    isCheckable: prop(false),
+    checkStrategy: prop<TreeCheckStrategy>('leaf'),
+    isItemCheckable: prop<(item: never) => boolean>(defaultIsItemCheckable, {
+      attribute: false,
+    }),
+    value: bindable<readonly string[]>([], { attribute: false }),
+    expandedKeys: bindable<readonly string[]>([], { type: 'json' }),
+    shouldExpandOnPress: prop(true),
+    currentKey: prop<string | null>(null, { type: 'string' }),
+    loadingKeys: prop<readonly string[]>([], { type: 'json' }),
+    isDisabled: prop(false),
+    labelledBy: prop<string | undefined>(undefined, { type: 'string' }),
+  },
+  events: {
+    action: event<string>(),
+  },
+  actions: ['expand', 'collapse', 'expandAll', 'collapseAll'],
+  setup(ctx) {
+    const { props } = ctx;
+
+    // Built once per items; the accessors are read with them.
+    const rowsOf = ctx.memo(
+      () => [props.items(), props.disabledKeys()] as const,
+      (items, disabledKeys): TreeCollection<unknown> => {
+        const collection = createTreeCollection<unknown>(
+          items,
+          {
+            getKey: props.getKey() as (item: unknown) => string,
+            getTextValue: props.getTextValue() as (item: unknown) => string,
+            isDisabled: props.isItemDisabled() as (item: unknown) => boolean,
+            getChildren: props.getChildren() as (
+              item: unknown,
+            ) => readonly unknown[] | undefined,
+          },
+          disabledKeys,
+        );
+        if (isDevelopment()) {
+          if (collection.duplicates.length > 0) {
+            warn(
+              `tree: keys ${collection.duplicates.map((key) => `"${key}"`).join(', ')} ` +
+                'appear more than once; only the first of each is a row.',
+            );
+          }
+          const silent = collection.nodes.filter((node) => !node.textValue);
+          if (silent.length > 0) {
+            warn(
+              `tree: rows ${silent.map(({ key }) => `"${key}"`).join(', ')} ` +
+                'have no textValue, so typeahead never finds them.',
+            );
+          }
+        }
+        return collection;
+      },
+    );
+
+    const expandedKeys = () => keysOf(props.expandedKeys.get());
+    const expanded = ctx.memo(
+      () => [expandedKeys()] as const,
+      (keys): ReadonlySet<string> => new Set(keys),
+    );
+    const isExpanded = (key: string) => expanded().has(key);
+    /** The rows on screen: the roots and the children of open branches. */
+    const rows = ctx.memo(
+      () => [rowsOf(), expanded()] as const,
+      (collection, open) => collection.visible(open),
+    );
+
+    // Links (Links): a row with an `href`.
+    const hrefs = ctx.memo(
+      () => [rowsOf(), props.getHref()] as const,
+      (collection, getHref) => {
+        const read = getHref as (item: unknown) => string | undefined;
+        const map = new Map<string, string>();
+        for (const node of collection.nodes) {
+          const href = read(node.item);
+          if (href !== undefined) map.set(node.key, href);
+        }
+        return map;
+      },
+    );
+    const isLink = (key: string) => hrefs().has(key);
+
+    // Checkboxes (Checkboxes): every row the accessor allows, links aside.
+    const checkboxes = ctx.memo(
+      () => [rowsOf(), hrefs(), props.isItemCheckable()] as const,
+      (collection, links, isItemCheckable): ReadonlySet<string> => {
+        const read = isItemCheckable as (item: unknown) => boolean;
+        return new Set(
+          collection.nodes
+            .filter((node) => !links.has(node.key) && read(node.item))
+            .map((node) => node.key),
+        );
+      },
+    );
+    const hasCheckbox = (key: string) =>
+      props.isCheckable() && checkboxes().has(key);
+    const checkOptions = (): TreeCheckOptions => {
+      const boxes = checkboxes();
+      return {
+        strategy: props.checkStrategy(),
+        checkable: (key) => boxes.has(key),
+      };
+    };
+
+    const value = () => keysOf(props.value.get());
+    const selected = ctx.memo(
+      () => [value()] as const,
+      (keys): ReadonlySet<string> => new Set(keys),
+    );
+    const checkStates = ctx.memo(
+      () => [rowsOf(), value(), props.checkStrategy(), checkboxes()] as const,
+      (collection, keys, strategy, boxes) =>
+        treeCheckStates(collection, keys, {
+          strategy,
+          checkable: (key) => boxes.has(key),
+        }),
+    );
+    const checkStateOf = (key: string): TreeCheckState | undefined =>
+      hasCheckbox(key) ? checkStates()(key) : undefined;
+
+    // Checkboxes replace selection (Resolved questions 5).
+    const selectionMode = (): TreeSelectionMode =>
+      props.isCheckable() ? 'none' : props.selectionMode();
+    const isSelecting = () => selectionMode() !== 'none';
+    const isMultiple = () => selectionMode() === 'multiple';
+
+    const isEnabled = (key: string) =>
+      !props.isDisabled() && rowsOf().get(key)?.isDisabled === false;
+    const itemElement = (key: string) =>
+      ctx.itemElement('item', key) as HTMLElement | null;
+    const rootElement = () => partElement(ctx, 'root');
+    const isAppleView = (view: Window | null | undefined) =>
+      view ? isApple(view) : false;
+
+    // Expansion (Expansion): every change is a request through the bindable.
+    const setExpandedKeys = (
+      next: readonly string[],
+      change: ChangeOptions,
+    ): boolean => {
+      if (isSame(next, expandedKeys())) return false;
+      props.expandedKeys.set(next, change);
+      return true;
+    };
+    const open = (keys: readonly string[], change: ChangeOptions) => {
+      const current = expandedKeys();
+      const added = keys.filter(
+        (key, index) => !current.includes(key) && keys.indexOf(key) === index,
+      );
+      return (
+        added.length > 0 && setExpandedKeys([...current, ...added], change)
+      );
+    };
+    const close = (keys: readonly string[], change: ChangeOptions) => {
+      const closing = new Set(keys);
+      return setExpandedKeys(
+        expandedKeys().filter((key) => !closing.has(key)),
+        change,
+      );
+    };
+    const toggleExpanded = (key: string, change: ChangeOptions) =>
+      isExpanded(key) ? close([key], change) : open([key], change);
+
+    // Selection (Selection): over the rows on screen, links and disabled
+    // rows left out, so ranges skip them.
+    const selectable = ctx.memo(
+      () => [rows(), hrefs()] as const,
+      (visible, links): ListCollection<unknown> =>
+        createListCollection<TreeNode<unknown>>(
+          visible.options.map((option) => option.item),
+          {
+            getKey: (node) => node.key,
+            getTextValue: (node) => node.textValue,
+            isDisabled: (node) => node.isDisabled || links.has(node.key),
+            getChildren: () => undefined,
+          },
+        ),
+    );
+    const selection = createSelection<ChangeOptions>({
+      collection: selectable,
+      isMultiple,
+      value,
+      setValue: (next, change) => props.value.set(next, change),
+      isDisabled: props.isDisabled,
+    });
+
+    const setChecked = (next: readonly string[], change: ChangeOptions) => {
+      if (!isSame(next, value())) props.value.set(next, change);
+    };
+
+    /**
+     * A press, Enter or Space on a row (Pressing a row): a check, else a
+     * selection, then a branch opens or closes, then `action`. A link opens
+     * on its own, and a disabled row does nothing.
+     */
+    const activate = (key: string, activation?: unknown): boolean => {
+      if (!isEnabled(key) || isLink(key)) return false;
+      const element = itemElement(key);
+      const isCheckbox = hasCheckbox(key);
+      if (isCheckbox) {
+        setChecked(
+          toggleTreeChecked(rowsOf(), value(), key, checkOptions()),
+          changeOf('press', activation, element),
+        );
+      } else if (isSelecting()) {
+        selection.toggle(key, changeOf('option', activation, element));
+      }
+      if (
+        !isCheckbox &&
+        rowsOf().get(key)?.isBranch &&
+        props.shouldExpandOnPress()
+      ) {
+        toggleExpanded(key, changeOf('trigger', activation, element));
+      }
+      ctx.emit('action', key);
+      return true;
+    };
+
+    // Tab enters at the current row on screen, else the first selected or
+    // checked one, else the first row (Keyboard).
+    const initialKey = (): string | null => {
+      const visible = rows();
+      const current = props.currentKey();
+      if (current !== null && visible.isEnabled(current)) return current;
+      const isMarked = props.isCheckable()
+        ? (key: string) => checkStateOf(key) === 'checked'
+        : isSelecting()
+          ? (key: string) => !isLink(key) && selected().has(key)
+          : () => false;
+      return (
+        visible.keys.find((key) => visible.isEnabled(key) && isMarked(key)) ??
+        null
+      );
+    };
+
+    /** The row a key acted on, for the range a move with Shift extends. */
+    let moveFrom: string | null = null;
+
+    const focusWithin = createFocusWithin(ctx, { part: 'root' });
+    const roving = createRovingFocus(ctx, {
+      collection: rows,
+      element: itemElement,
+      root: rootElement,
+      axis: () => 'vertical',
+      isWrapping: () => false,
+      initialKey,
+      isFocusableWhenDisabled: () => true,
+      allowsTypeahead: () => true,
+      allowsPageKeys: () => true,
+      // Right, Left and `*` open and close branches; the arrows, Home and
+      // End move over the rows on screen (Keyboard).
+      move(key, keyEvent) {
+        if (props.isDisabled()) return undefined;
+        const root = rootElement();
+        const action = treeKeyAction(rowsOf(), key, keyEvent, {
+          rows: rows(),
+          isExpanded,
+          isRtl: isRtl(root ?? itemElement(key)),
+          isFocusableWhenDisabled: true,
+          isApple: isAppleView(keyEvent.view),
+        });
+        if (action === undefined) return undefined;
+        if (action === null) return key;
+        if (action.type === 'focus') return action.key;
+        const change = changeOf('navigation', keyEvent, itemElement(key));
+        if (action.type === 'expand') open(action.keys, change);
+        else close([action.key], change);
+        return key;
+      },
+      // Shift extends the selection to where focus lands; Home and End
+      // only with Ctrl (⌘ on Apple platforms), as Listbox's (Selection).
+      onMove(key, keyEvent, intent) {
+        if (!intent.isExtending || !isMultiple()) return;
+        if (keyEvent.key === 'Home' || keyEvent.key === 'End') {
+          const isMod = isAppleView(keyEvent.view)
+            ? keyEvent.metaKey
+            : keyEvent.ctrlKey;
+          if (!isMod) return;
+        }
+        selection.extendTo(
+          key,
+          moveFrom,
+          changeOf('navigation', keyEvent, itemElement(key)),
+        );
+      },
+      // A branch that closes around the row focus or the tab stop was on
+      // takes it (Focus); a row that went away leaves it to the rule.
+      fallback(lost) {
+        const visible = rows();
+        const branch = rowsOf()
+          .ancestors(lost.key)
+          .find((key) => visible.get(key) !== undefined);
+        return branch ? itemElement(branch) : undefined;
+      },
+    });
+
+    // The row focused last, the anchor of a Shift+click with none yet.
+    let lastFocused: string | null = null;
+    ctx.watch(roving.focusedKey, (key) => {
+      if (key !== null) lastFocused = key;
+    });
+
+    /** Keys a row takes before roving focus does (Keyboard, Links). */
+    const onItemKeyDown = (key: string, keyEvent: KeyboardEvent) => {
+      moveFrom = key;
+      if (keyEvent.defaultPrevented || isComposing(keyEvent)) return;
+      if (props.isDisabled()) return;
+      const isMod = isAppleView(keyEvent.view)
+        ? keyEvent.metaKey
+        : keyEvent.ctrlKey;
+      if (
+        (keyEvent.key === 'a' || keyEvent.key === 'A') &&
+        isMod &&
+        !keyEvent.altKey &&
+        !keyEvent.shiftKey &&
+        isMultiple()
+      ) {
+        keyEvent.preventDefault();
+        selection.selectAll(changeOf('navigation', keyEvent, itemElement(key)));
+        return;
+      }
+      const isEnter = keyEvent.key === 'Enter';
+      if (!isEnter && keyEvent.key !== ' ') return;
+      // Space while a query is in progress joins it (typeahead).
+      if (!isEnter && roving.isSearching(keyEvent.timeStamp)) return;
+      const isLinkRow = isLink(key);
+      // The browser follows a link on Enter, its modifiers held.
+      if (isEnter && isLinkRow) return;
+      if (keyEvent.ctrlKey || keyEvent.altKey || keyEvent.metaKey) return;
+      keyEvent.preventDefault();
+      if (keyEvent.repeat || !isEnabled(key)) return;
+      const element = itemElement(key);
+      if (isLinkRow) {
+        // Space opens a link through its own click, with the modifiers
+        // held; that click is a virtual one, which the row's press ignores.
+        if (element && isAnchorLink(element)) openLink(element, keyEvent);
+        return;
+      }
+      if (!isEnter && keyEvent.shiftKey && isMultiple()) {
+        selection.extendTo(key, key, changeOf('option', keyEvent, element));
+        ctx.emit('action', key);
+        return;
+      }
+      activate(key, keyEvent);
+    };
+
+    /** The row focused before a pointer press moved focus. */
+    let focusBeforePress: string | null = null;
+
+    const press = createItemPress(ctx, {
+      element: itemElement,
+      isDisabled: (key) => !isEnabled(key),
+      onPress(key, pressEvent: PressEvent) {
+        // A link follows its own click (Links).
+        if (isLink(key)) return;
+        if (pressEvent.shiftKey && isMultiple()) {
+          selection.extendTo(
+            key,
+            focusBeforePress,
+            changeOf('option', pressEvent, itemElement(key)),
+          );
+          ctx.emit('action', key);
+          return;
+        }
+        activate(key, pressEvent);
+      },
+    });
+
+    /** Focuses a row, as a press on its toggle or checkbox does (Focus). */
+    const focusRow = (key: string) => {
+      const element = itemElement(key);
+      if (!element || props.isDisabled()) return;
+      if (element.ownerDocument.activeElement !== element) {
+        element.focus({ preventScroll: true });
+      }
+    };
+
+    const toggleElement = (key: string) =>
+      ctx.itemElement('itemToggle', key) as HTMLElement | null;
+    const checkboxElement = (key: string) =>
+      ctx.itemElement('itemCheckbox', key) as HTMLElement | null;
+
+    // The toggle part opens and closes its branch, a disabled one too, and
+    // nothing else (Pressing a row).
+    const togglePress = createItemPress(ctx, {
+      element: toggleElement,
+      isDisabled: (key) =>
+        props.isDisabled() || rowsOf().get(key)?.isBranch !== true,
+      onPress(key, pressEvent: PressEvent) {
+        focusRow(key);
+        toggleExpanded(
+          key,
+          changeOf('trigger', pressEvent, toggleElement(key)),
+        );
+      },
+    });
+
+    // The checkbox part checks its row only, with no action.
+    const checkboxPress = createItemPress(ctx, {
+      element: checkboxElement,
+      isDisabled: (key) => !isEnabled(key) || !hasCheckbox(key),
+      onPress(key, pressEvent: PressEvent) {
+        focusRow(key);
+        setChecked(
+          toggleTreeChecked(rowsOf(), value(), key, checkOptions()),
+          changeOf('press', pressEvent, checkboxElement(key)),
+        );
+      },
+    });
+
+    /** Whether an event comes from inside a row's toggle or checkbox. */
+    const isFromControl = (key: string, domEvent: Event) => {
+      const target = domEvent.target as Node | null;
+      return [toggleElement(key), checkboxElement(key)].some(
+        (element) => !!element && !!target && element.contains(target),
+      );
+    };
+
+    /** The row's press, leaving events to its toggle and checkbox parts. */
+    const rowPressHandlers = (key: string): DomHandlers => {
+      const handlers = press.handlers(key) as Record<
+        string,
+        ((domEvent: Event) => void) | undefined
+      >;
+      const guarded: Record<string, (domEvent: Event) => void> = {};
+      for (const [type, handler] of Object.entries(handlers)) {
+        if (!handler) continue;
+        guarded[type] = (domEvent) => {
+          if (!isFromControl(key, domEvent)) handler(domEvent);
+        };
+      }
+      return guarded as DomHandlers;
+    };
+
+    const hoveredKey = ctx.state<string | null>(null);
+
+    /** A mouse or pen over an enabled row marks it (Pointer and touch). */
+    const onHover = (key: string, pointerEvent: PointerEvent) => {
+      if (pointerEvent.pointerType === 'touch') return;
+      const element = itemElement(key);
+      if (!element || !isEnabled(key)) return;
+      // A press that started on another row holds the pointer until it ends.
+      const pressing = press.activeKey();
+      if (pressing !== null && pressing !== key) return;
+      if (
+        pointerEvent.pointerType === 'mouse' &&
+        modalityTrackerFor(element)?.isEmulatingMouse()
+      ) {
+        return;
+      }
+      hoveredKey.set(key);
+    };
+
+    const itemHandlers = (key: string) =>
+      mergeHandlers(
+        {
+          // Before roving focus, which would take Space for typeahead.
+          keydown: (keyEvent) => onItemKeyDown(key, keyEvent),
+          pointerdown() {
+            focusBeforePress = lastFocused;
+          },
+          mousedown(mouseEvent) {
+            // Shift+click selects no text.
+            if (
+              mouseEvent.shiftKey &&
+              isMultiple() &&
+              !isFromControl(key, mouseEvent)
+            ) {
+              mouseEvent.preventDefault();
+            }
+          },
+        },
+        roving.itemProps(key).on ?? {},
+        rowPressHandlers(key),
+        {
+          pointerenter: (pointerEvent) => onHover(key, pointerEvent),
+          pointerleave() {
+            if (hoveredKey.get() === key) hoveredKey.set(null);
+          },
+        },
+      );
+
+    const toggleHandlers = (key: string) =>
+      mergeHandlers(togglePress.handlers(key), {
+        // The toggle in a link row opens its branch, not the link.
+        click(clickEvent) {
+          if (isLink(key)) clickEvent.preventDefault();
+        },
+      });
+
+    ctx.itemEffect('item', (key) => () => {
+      // A row that unmounts under a resting pointer gets no pointerleave.
+      if (hoveredKey.get() === key) hoveredKey.set(null);
+    });
+    ctx.watch(props.isDisabled, (isDisabled) => {
+      if (isDisabled) hoveredKey.set(null);
+    });
+
+    // Each change a row shows names its keys (see the module notes).
+    const invalidate = (...keys: (string | null)[]) => {
+      ctx.invalidateItems(keys.filter((key): key is string => key !== null));
+    };
+    const follow = (read: () => string | null) =>
+      ctx.watch(read, (key, previous) => invalidate(key, previous));
+    follow(roving.focusedKey);
+    follow(hoveredKey.get);
+    follow(press.pressedKey);
+    follow(togglePress.pressedKey);
+    follow(checkboxPress.pressedKey);
+    ctx.watch(focusWithin.isFocusVisible, () =>
+      invalidate(roving.focusedKey()),
+    );
+    // Opening and closing shows and hides rows.
+    ctx.watch(expanded, () => ctx.invalidateItems());
+    ctx.watch(value, (next, previous) => {
+      // A check cascades to the rows above and under it.
+      if (props.isCheckable()) ctx.invalidateItems();
+      else ctx.invalidateItems(difference(next, previous));
+    });
+
+    // The empty part describes the tree while it is empty, once rendered.
+    const hasEmpty = ctx.state(false);
+    partEffect(ctx, 'empty', () => {
+      hasEmpty.set(true);
+      return () => hasEmpty.set(false);
+    });
+
+    if (isDevelopment()) {
+      // Extras act on nothing: a row holds no controls (Not part of Tree).
+      // Once per tree.
+      let hasWarned = false;
+      ctx.itemEffect('itemExtras', (key, element) => {
+        if (hasWarned || !holdsFocusable(element as Element)) return;
+        hasWarned = true;
+        warn(
+          `tree: the extras of row "${key}" hold a focusable element, ` +
+            'which a treeitem cannot contain. Keep badges, counts and icons ' +
+            'there.',
+        );
+      });
+      ctx.effect(() => {
+        if (props.isCheckable() && props.selectionMode() !== 'none') {
+          warn(
+            'tree: selectionMode is ignored while isCheckable makes the rows ' +
+              'checkboxes.',
+          );
+        }
+      });
+      // A tree needs a name (Props).
+      ctx.effect(() => {
+        const check = () => {
+          const root = rootElement();
+          if (
+            !root ||
+            root.hasAttribute('aria-label') ||
+            root.getAttribute('aria-labelledby')
+          ) {
+            return;
+          }
+          warn(
+            'tree: the tree has no name. Give it labelledBy or an aria-label.',
+          );
+        };
+        const doc = (ctx.env.document ?? globalThis.document) as
+          Document | undefined;
+        if (doc?.readyState === 'loading') {
+          doc.addEventListener('DOMContentLoaded', check, { once: true });
+          return () => doc.removeEventListener('DOMContentLoaded', check);
+        }
+        const timer = setTimeout(check);
+        return () => clearTimeout(timer);
+      });
+    }
+
+    /** A row an agent names, refused when a person couldn't use it. */
+    const usableRow = (key: string, what: string) => {
+      const node = rowsOf().get(key);
+      const name = node?.textValue || key;
+      if (!node) throw new Error(`The tree has no row "${name}".`);
+      if (isLink(key)) {
+        throw new Error(`"${name}" is a link, which is never ${what}.`);
+      }
+      if (!isEnabled(key)) throw new Error(`"${name}" is disabled.`);
+    };
+
+    return {
+      tree: rowsOf,
+      rows,
+      isExpanded,
+      isLink,
+      hrefOf: (key: string) => hrefs().get(key),
+      hasCheckbox,
+      /** Rows are checkboxes: the agent reports `checked` only then. */
+      hasCheckboxes: () => props.isCheckable(),
+      checkStateOf,
+      selected,
+      isSelecting,
+      isMultiple,
+      isEnabled,
+      isLoading: (key: string) => props.loadingKeys().includes(key),
+      roving,
+      hoveredKey: () => hoveredKey.get(),
+      pressedKey: press.pressedKey,
+      togglePressedKey: togglePress.pressedKey,
+      checkboxPressedKey: checkboxPress.pressedKey,
+      isFocusVisible: focusWithin.isFocusVisible,
+      hasEmpty: () => hasEmpty.get(),
+      base: () => ctx.ids.root,
+      itemHandlers,
+      toggleHandlers,
+      checkboxHandlers: (key: string) => checkboxPress.handlers(key),
+      isRendered: (part: string, key: string) =>
+        ctx.itemElement(part, key) !== null,
+      /**
+       * Row extras describe their row while rendered, unless the consumer
+       * hid them: a reference reads hidden content (accname, step 2A).
+       */
+      isDescribedByExtras(key: string) {
+        const extras = ctx.itemElement('itemExtras', key) as Element | null;
+        return extras !== null && extras.getAttribute('aria-hidden') !== 'true';
+      },
+      /**
+       * Runs a row as a press does, with no event (Pressing a row): refused
+       * for a link or a disabled row.
+       */
+      activate: (key: string): boolean => activate(key),
+      /**
+       * Opens the branch `key` and every closed ancestor; for a leaf, its
+       * ancestors only (Actions).
+       */
+      expand(key: string): boolean {
+        const node = rowsOf().get(key);
+        if (!node) return false;
+        return open(
+          [
+            ...rowsOf().ancestors(key).reverse(),
+            ...(node.isBranch ? [key] : []),
+          ],
+          changeOf('action'),
+        );
+      },
+      /** Closes the branch `key`; the branches under it keep their state. */
+      collapse: (key: string): boolean => close([key], changeOf('action')),
+      /** Opens every branch whose children are loaded. */
+      expandAll(): boolean {
+        const collection = rowsOf();
+        return open(
+          collection
+            .branches()
+            .filter((key) => collection.get(key)!.children.length > 0),
+          changeOf('action'),
+        );
+      },
+      /** Closes every branch. */
+      collapseAll: (): boolean => setExpandedKeys([], changeOf('action')),
+      /** The open branches an agent asks for, replacing the others. */
+      setExpanded: (keys: readonly string[]): boolean =>
+        setExpandedKeys(keys, changeOf('action')),
+      /** Selects the rows an agent names, as a press can (Agent bridge). */
+      setValue(keys: readonly string[]): void {
+        if (!isSelecting()) throw new Error('The tree selects no rows.');
+        for (const key of keys) usableRow(key, 'selected');
+        const next = isMultiple() ? keys : keys.slice(0, 1);
+        if (!isSame(next, value())) {
+          props.value.set(next, changeOf('action'));
+        }
+      },
+      /**
+       * Checks exactly the rows an agent names and the rows under them,
+       * cascading as a press does; rows that can't change keep their state
+       * (Agent bridge).
+       */
+      setChecked(keys: readonly string[]): void {
+        if (!props.isCheckable())
+          throw new Error('The tree has no checkboxes.');
+        for (const key of keys) {
+          usableRow(key, 'checked');
+          if (!checkboxes().has(key)) {
+            throw new Error(
+              `"${rowsOf().get(key)!.textValue}" has no checkbox.`,
+            );
+          }
+        }
+        const collection = rowsOf();
+        const options = checkOptions();
+        const isUsable = (key: string) =>
+          isEnabled(key) && checkboxes().has(key);
+        let next: readonly string[] = value();
+        if (options.strategy === 'independent') {
+          next = [
+            ...next.filter((key) => !collection.get(key) || !isUsable(key)),
+            ...keys,
+          ];
+        } else {
+          const asked = new Set(
+            keys.flatMap((key) => [key, ...collection.descendants(key)]),
+          );
+          const stateOf = (key: string) =>
+            treeCheckStates(collection, next, options)(key);
+          // The usable leaves outside what is asked for go, then each row
+          // asked for checks as a press does.
+          for (const node of collection.nodes) {
+            if (node.children.length > 0 || asked.has(node.key)) continue;
+            if (isUsable(node.key) && stateOf(node.key) === 'checked') {
+              next = toggleTreeChecked(collection, next, node.key, options);
+            }
+          }
+          for (const key of keys) {
+            if (stateOf(key) !== 'checked') {
+              next = toggleTreeChecked(collection, next, key, options);
+            }
+          }
+        }
+        setChecked(next, changeOf('action'));
+      },
+    };
+  },
+  expose({ props, api }) {
+    return {
+      value: keysOf(props.value.get()),
+      expandedKeys: keysOf(props.expandedKeys.get()),
+      visibleKeys: api.rows().keys,
+      focusedKey:
+        api.roving.focusedKey() ??
+        (props.isDisabled() ? null : api.roving.tabStop()),
+      isEmpty: api.tree().nodes.length === 0,
+      isDisabled: props.isDisabled(),
+    };
+  },
+  connect({ props, ids, api }) {
+    const isEmpty = api.tree().nodes.length === 0;
+    const isDisabled = props.isDisabled();
+    const isMultiple = api.isMultiple() || props.isCheckable();
+    const rootProps = api.roving.rootProps();
+    const root: DomPartProps = {
+      attrs: {
+        id: ids.root,
+        role: 'tree',
+        'aria-multiselectable': isMultiple ? 'true' : undefined,
+        'aria-labelledby': props.labelledBy(),
+        'aria-describedby': isEmpty && api.hasEmpty() ? ids.empty : undefined,
+        'aria-disabled': isDisabled ? 'true' : undefined,
+        // Focus sits on a row; with none, the tree takes it (Focus). A
+        // disabled tree takes none.
+        tabindex: isDisabled ? undefined : rootProps.attrs.tabindex,
+        'data-multiple': flag(isMultiple),
+        'data-empty': flag(isEmpty),
+        'data-disabled': flag(isDisabled),
+        'data-focus-visible': flag(api.isFocusVisible()),
+      },
+      on: rootProps.on ?? {},
+    };
+    return {
+      root: root as PartProps,
+      empty: {
+        attrs: {
+          id: ids.empty,
+          hidden: flag(!isEmpty),
+          'data-disabled': flag(isDisabled),
+        },
+      },
+    };
+  },
+  connectItem({ props, api }, part, key) {
+    const base = api.base();
+    const node = api.tree().get(key);
+    if (!node) {
+      // A row the data no longer holds shows nothing until it goes.
+      return part === 'item'
+        ? {
+            attrs: {
+              role: 'treeitem',
+              id: itemId(base, part, key),
+              hidden: '',
+            },
+          }
+        : { attrs: {} };
+    }
+    const isTreeDisabled = props.isDisabled();
+    const isDisabled = isTreeDisabled || node.isDisabled;
+    const isLink = api.isLink(key);
+    const isOpen = node.isBranch && api.isExpanded(key);
+    const checkState = api.checkStateOf(key);
+    const isSelectable = api.isSelecting() && !isLink;
+    const isSelected =
+      checkState === undefined
+        ? isSelectable && api.selected().has(key)
+        : checkState === 'checked';
+    const isCurrent = props.currentKey() === key;
+    const isLoading = api.isLoading(key);
+    // The row's state on every item part (Styling tokens).
+    const tokens = {
+      'data-branch': flag(node.isBranch),
+      'data-expanded': flag(isOpen),
+      'data-selected': flag(isSelected),
+      'data-indeterminate': flag(checkState === 'mixed'),
+      'data-checkable': flag(checkState !== undefined),
+      'data-disabled': flag(isDisabled),
+      'data-link': flag(isLink),
+      'data-current': flag(isCurrent),
+      'data-loading': flag(isLoading),
+    };
+    switch (part) {
+      case 'itemLabel':
+      case 'itemDescription':
+      case 'itemExtras':
+        return { attrs: { id: itemId(base, part, key), ...tokens } };
+      case 'itemToggle':
+        return {
+          attrs: {
+            'aria-hidden': 'true',
+            ...tokens,
+            'data-pressed': flag(api.togglePressedKey() === key),
+          },
+          on: api.toggleHandlers(key),
+        } as PartProps;
+      case 'itemCheckbox':
+        return {
+          attrs: {
+            'aria-hidden': 'true',
+            ...tokens,
+            'data-pressed': flag(api.checkboxPressedKey() === key),
+          },
+          on: api.checkboxHandlers(key),
+        } as PartProps;
+    }
+    const roving = api.roving.itemProps(key);
+    const isFocused = api.roving.focusedKey() === key;
+    const result: DomPartProps = {
+      attrs: {
+        role: 'treeitem',
+        id: itemId(base, 'item', key),
+        ...roving.attrs,
+        // A disabled tree has no tab stop (States).
+        tabindex: isTreeDisabled ? undefined : roving.attrs.tabindex,
+        'aria-level': String(node.level),
+        'aria-posinset': String(node.posInSet),
+        'aria-setsize': String(node.setSize),
+        'aria-expanded': node.isBranch ? String(isOpen) : undefined,
+        'aria-selected':
+          checkState === undefined && isSelectable
+            ? String(isSelected)
+            : undefined,
+        'aria-checked':
+          checkState === undefined
+            ? undefined
+            : checkState === 'mixed'
+              ? 'mixed'
+              : String(checkState === 'checked'),
+        'aria-disabled': isDisabled ? 'true' : undefined,
+        'aria-current': isCurrent ? 'page' : undefined,
+        'aria-busy': isLoading ? 'true' : undefined,
+        'aria-labelledby': api.isRendered('itemLabel', key)
+          ? itemId(base, 'itemLabel', key)
+          : undefined,
+        'aria-describedby': references(
+          api.isRendered('itemDescription', key)
+            ? itemId(base, 'itemDescription', key)
+            : undefined,
+          api.isDescribedByExtras(key)
+            ? itemId(base, 'itemExtras', key)
+            : undefined,
+        ),
+        hidden: flag(api.rows().get(key) === undefined),
+        // Only a link's: a disabled link has none, so nothing opens it.
+        ...(isLink ? { href: isDisabled ? undefined : api.hrefOf(key) } : {}),
+        ...tokens,
+        'data-focused': flag(isFocused),
+        'data-focus-visible': flag(isFocused && api.isFocusVisible()),
+        'data-hovered': flag(!isDisabled && api.hoveredKey() === key),
+        'data-pressed': flag(api.pressedKey() === key),
+      },
+      style: { '--tree-level': String(node.level) },
+      on: api.itemHandlers(key),
+    };
+    return result as PartProps;
+  },
+  // The agent bridge's tree (Agent bridge, Resolved questions 14): UI SDK's
+  // kind, state and actions, and every row as an item.
+  agent: {
+    kind: 'tree',
+    state: {
+      expanded: (state) => state.expandedKeys,
+      value: (state, api) =>
+        api.isSelecting()
+          ? listValue(state.value, api.isMultiple())
+          : undefined,
+      multiple: (_state, api) =>
+        api.isSelecting() ? api.isMultiple() : undefined,
+      checked: (state, api) => (api.hasCheckboxes() ? state.value : undefined),
+    },
+    actions: {
+      setExpanded: {
+        args: ['items'],
+        run: (api, [keys]) => api.setExpanded(toKeys(keys)),
+      },
+      expand: {
+        args: ['item'],
+        run: (api, [keys]) => api.expand(toKeys(keys)[0] ?? ''),
+      },
+      collapse: {
+        args: ['item'],
+        run: (api, [keys]) => api.collapse(toKeys(keys)[0] ?? ''),
+      },
+      expandAll: { run: (api) => api.expandAll() },
+      collapseAll: { run: (api) => api.collapseAll() },
+      setValue: {
+        args: ['item'],
+        run: (api, [keys]) => api.setValue(toKeys(keys)),
+      },
+      setChecked: {
+        args: ['items'],
+        run: (api, [keys]) => api.setChecked(toKeys(keys)),
+      },
+    },
+    items: (api) =>
+      api.tree().nodes.map((node) => ({
+        value: node.key,
+        label: node.textValue || node.key,
+      })),
+    isClosed: true,
+  },
+});

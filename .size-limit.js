@@ -32,6 +32,7 @@ const COMPONENTS = {
   toolbar: 'toolbar',
   'menu-list': 'menuList',
   menu: 'menu',
+  tree: 'tree',
 };
 
 /**

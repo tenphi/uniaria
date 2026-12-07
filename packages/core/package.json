@@ -135,6 +135,11 @@
       "types": "./dist/menu/index.d.ts",
       "default": "./dist/menu/index.js"
     },
+    "./tree": {
+      "uniaria-source": "./src/components/tree/index.ts",
+      "types": "./dist/tree/index.d.ts",
+      "default": "./dist/tree/index.js"
+    },
     "./radio": {
       "uniaria-source": "./src/components/radio/index.ts",
       "types": "./dist/radio/index.d.ts",
