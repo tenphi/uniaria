@@ -1,16 +1,32 @@
 /**
  * Whether an element is scrolled out of view, for overlays that close once
  * their anchor is (Popover spec, Resolved questions 10; Tooltip spec,
- * Resolved questions 9).
+ * Resolved questions 9). The boxes that clip an element are found in the
+ * flat tree, so an anchor inside a shadow root, or slotted into one, is
+ * clipped by the scrolling boxes it is drawn in.
  */
 
 import type { InteractionContext } from './types';
 import { elementEffect } from './types';
 
 /**
+ * The box `node` is laid out in: the slot it is assigned to, else its
+ * parent, else, at the top of a shadow root, the host. A shadow root's
+ * content is clipped by the boxes around its host.
+ */
+function layoutParent(node: Element): Element | null {
+  return (
+    node.assignedSlot ??
+    node.parentElement ??
+    (node.parentNode as Partial<ShadowRoot> | null)?.host ??
+    null
+  );
+}
+
+/**
  * Whether any of `element` shows: inside the viewport and every scrolling
- * box around it. An IntersectionObserver reports it only at the next
- * rendering update, after a scroll that already happened.
+ * box around it, across shadow roots. An IntersectionObserver reports it
+ * only at the next rendering update, after a scroll that already happened.
  */
 export function isInView(element: HTMLElement): boolean {
   const view = element.ownerDocument.defaultView;
@@ -28,7 +44,7 @@ export function isInView(element: HTMLElement): boolean {
     right = Math.min(right, rect.right);
     bottom = Math.min(bottom, rect.bottom);
   };
-  for (let node = element.parentElement; node; node = node.parentElement) {
+  for (let node = layoutParent(element); node; node = layoutParent(node)) {
     const style = view.getComputedStyle(node);
     if (style.overflowX !== 'visible' || style.overflowY !== 'visible') {
       clip(node.getBoundingClientRect());

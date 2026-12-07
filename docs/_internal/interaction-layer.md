@@ -151,7 +151,9 @@ Focus recovery (issue #113) follows the data, as Listbox's own does: when
 the focused item leaves the collection or can't take focus anymore, focus
 moves a microtask later to the next item of the old order that can, else the
 previous one, else a container, without scrolling, and only while focus is
-lost (on the body, or still in the item). `createRovingFocus` runs it for
+lost (on the body, or still in the item, read in the item's own tree, since
+in a shadow root the document's `activeElement` is the host; UI SDK reads
+the document's). `createRovingFocus` runs it for
 every composite built on it. Listbox keeps its own code for it, since it
 also moves its virtual focus and pins virtualized rows. Not built: keeping
 focus on an item that renders again as a new element under the same key (UI
@@ -190,10 +192,12 @@ collection like any list. `shouldWrapRows` lets Left and Right go on to the
 next row, as a calendar's days do (React Aria's calendar moves by date).
 An item that isn't rendered yet is remembered and focused once its element
 attaches (UI SDK's pending move): `focus(key)` on an item with no element,
+or one that can't take focus yet (a disabled item, until it is enabled),
 or a `move` to a key the collection lacks, which still reaches `onMove` so
 a calendar turns the month. The attach flushes the store, so a watch hears
 it, and focus moves after the flush, once the binder wrote the `tabindex`;
-only while focus is where it was, on the body or nowhere, and for one
+only while focus is where it was (compared in the composite's own tree, for
+a shadow root), on the body or nowhere, and for one
 second at most (UI SDK waits one task, which a virtualizer's render a frame
 later misses). The item focused last leaving while focus is elsewhere moves
 the tab stop to its neighbour (React Aria's `useListState`), and recovery
@@ -216,7 +220,10 @@ the field's, as the APG toolbar's text inputs keep their arrows.
 `allowsPageKeys()` is React Aria's `getKeyPageBelow` on the DOM: Page keys
 move by the root's visible height in its scroll box, to the first or last
 item when it doesn't scroll, and also when a `move` leaves them alone, so a
-tree on `treeKeyAction` pages through its visible rows (#150). A grid keeps
+tree on `treeKeyAction` pages through its visible rows (#150). Across and
+right to left, items are measured from the root's right edge; React Aria's
+`getItemRect` measures from the left there, so its Page Down goes to the
+last item. A grid keeps
 `gridMove`'s `pageRows`, since a page move by key order would change
 column. `treeKeyAction`'s `shouldToggleOnEnter` is React Aria's Enter on a
 tree with no row action. Not built: virtualizing a grid or a tree on roving focus, which also needs the
@@ -231,7 +238,8 @@ opening is refused, the attribute left for the browser to remove after its
 own `beforematch`, since the HTML spec's ancestor revealing algorithm stops
 before an outer closed panel once the inner one lost it during its event
 (#185), and `--panel-height` and `--panel-width` measured while
-opening and closing (`interpolate-size` isn't Baseline). Not adopted by
+opening and closing (`interpolate-size` isn't Baseline), caught up on start
+after a change made while stopped, as presence does. Not adopted by
 Tabs: its panels are `hidden` by its approved spec, so that waits for the
 owner.
 
@@ -828,6 +836,8 @@ These are decided; follow them rather than the catalogue.
   `watchLeavingView(ctx, read, onLeave)`, an `IntersectionObserver` on the
   element `read()` returns: a popover or tooltip closes once its trigger has
   been scrolled out of view (Popover spec, Resolved questions 10).
+  `isInView` walks the flat tree (assigned slot, parent, shadow host), so
+  the scrolling boxes around a shadow host clip what is inside it.
 - **One click outside a popover closes it and acts on what it hit** (owner
   decision, 2026-10-15, after Cube UI Kit). React Aria stops the outside
   `pointerdown` and `click` of the top layer at the document (§7.12), so the

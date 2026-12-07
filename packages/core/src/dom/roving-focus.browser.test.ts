@@ -81,6 +81,7 @@ function render(
   ],
   dir = 'ltr',
   definition = toolbar,
+  parent: ParentNode = document.body,
 ) {
   let items = tools;
   const instance = createInstance(definition, {
@@ -89,7 +90,7 @@ function render(
   const binder = createBinder(instance);
   const root = document.createElement('div');
   root.dir = dir;
-  document.body.append(root);
+  parent.append(root);
   binder.attach('root', root);
   root.addEventListener('focusin', (event) => {
     const on = instance.connect().root?.on as
@@ -347,6 +348,30 @@ describe('createRovingFocus: Page keys', () => {
     expect(focused()).toBe('row4');
     await userEvent.keyboard('{PageUp}{PageUp}');
     expect(focused()).toBe('row0');
+  });
+
+  it('moves by the visible width across, right to left too', async () => {
+    for (const dir of ['ltr', 'rtl']) {
+      document.body.replaceChildren();
+      const { root, buttons } = render(
+        { orientation: 'horizontal', allowsPageKeys: true },
+        rows,
+        dir,
+      );
+      root.style.cssText =
+        'display: flex; width: 100px; overflow: auto; padding: 0; border: 0';
+      for (const button of buttons.values()) {
+        button.style.cssText =
+          'flex: 0 0 20px; min-width: 0; height: 20px; margin: 0; padding: 0; border: 0; overflow: hidden';
+      }
+      buttons.get('row0')!.focus();
+      await userEvent.keyboard('{PageDown}');
+      expect(focused(), dir).toBe('row4');
+      await userEvent.keyboard('{PageDown}');
+      expect(focused(), dir).toBe('row8');
+      await userEvent.keyboard('{PageUp}');
+      expect(focused(), dir).toBe('row4');
+    }
   });
 
   it('skips disabled rows and stops at the last one', async () => {
@@ -615,6 +640,23 @@ describe('createRovingFocus: focus recovery', () => {
     expect(document.activeElement).toBe(outside);
   });
 
+  it('moves focus off an item disabled while it has it, in a shadow root', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const shadow = host.attachShadow({ mode: 'open' });
+    const { buttons, setItems } = render({}, undefined, 'ltr', toolbar, shadow);
+    buttons.get('underline')!.focus();
+    setItems([
+      { key: 'bold' },
+      { key: 'italic', isDisabled: true },
+      { key: 'underline', isDisabled: true },
+      { key: 'strike' },
+    ]);
+    await settle();
+    // The document's active element is the host there, never the item.
+    expect(shadow.activeElement).toBe(buttons.get('strike'));
+  });
+
   it('sends focus where `fallback` says', async () => {
     const add = document.createElement('button');
     const lost: unknown[] = [];
@@ -680,6 +722,29 @@ describe('createRovingFocus: an item that renders later', () => {
     expect(document.activeElement).toBe(outside);
   });
 
+  it('leaves focus that went elsewhere in the same shadow root', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const shadow = host.attachShadow({ mode: 'open' });
+    const { buttons, setItems, add } = render(
+      {},
+      page('a', 'b'),
+      'ltr',
+      pager,
+      shadow,
+    );
+    const outside = document.createElement('input');
+    shadow.append(outside);
+    buttons.get('b')!.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    // The document's active element is the host before and after.
+    outside.focus();
+    setItems(page('a', 'b', 'c'));
+    add('c');
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(shadow.activeElement).toBe(outside);
+  });
+
   it('focuses an item `focus()` names once its element attaches', async () => {
     const { instance, buttons, add, removeElement } = render(
       {},
@@ -695,6 +760,21 @@ describe('createRovingFocus: an item that renders later', () => {
     add('c');
     await vi.waitFor(() =>
       expect(document.activeElement).toBe(buttons.get('c')),
+    );
+  });
+
+  it('waits for a disabled item `focus()` names to be enabled', async () => {
+    const { instance, buttons, setItems } = render({}, [
+      { key: 'a' },
+      { key: 'b', isDisabled: true },
+      { key: 'c' },
+    ]);
+    buttons.get('a')!.focus();
+    instance.api.roving.focus('b');
+    expect(document.activeElement).toBe(buttons.get('a'));
+    setItems([{ key: 'a' }, { key: 'b' }, { key: 'c' }]);
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(buttons.get('b')),
     );
   });
 
@@ -818,7 +898,11 @@ const fileList = defineBehavior({
 
 describe('createRovingFocus with controls inside items', () => {
   /** Three rows with Edit and Delete each, between two outside buttons. */
-  function mountFiles(props: Record<string, unknown> = {}, dir = 'ltr') {
+  function mountFiles(
+    props: Record<string, unknown> = {},
+    dir = 'ltr',
+    parent: ParentNode = document.body,
+  ) {
     const before = document.createElement('button');
     before.textContent = 'Before';
     const after = document.createElement('button');
@@ -833,11 +917,15 @@ describe('createRovingFocus with controls inside items', () => {
       root.append(row);
       rowsByKey.set(key, row);
     }
-    document.body.append(before, root, after);
+    // The host the binder delegates from, in the root node given.
+    const host = document.createElement('div');
+    host.append(before, root, after);
+    parent.append(host);
+    let items = ['a', 'b', 'c'];
     const instance = createInstance(fileList, {
-      props: { items: ['a', 'b', 'c'], ...props } as never,
+      props: { items, ...props } as never,
     });
-    const binder = createBinder(instance, { host: document.body });
+    const binder = createBinder(instance, { host });
     binder.attach('root', root);
     for (const [key, row] of rowsByKey) binder.attachItem('row', key, row);
     instance.start();
@@ -851,7 +939,15 @@ describe('createRovingFocus with controls inside items', () => {
       [...row(key).querySelectorAll('button')].find(
         (button) => button.textContent === name,
       )!;
-    return { before, after, root, row, control, instance };
+    /** Removes a row: its element first, then the data, as React does. */
+    const remove = (key: string) => {
+      row(key).remove();
+      binder.attachItem('row', key, null);
+      items = items.filter((each) => each !== key);
+      instance.setProps({ items, ...props } as never);
+      instance.sync();
+    };
+    return { before, after, root, row, control, remove, instance };
   }
 
   it('moves through a row’s buttons with Left and Right, and around it', async () => {
@@ -934,6 +1030,22 @@ describe('createRovingFocus with controls inside items', () => {
     expect(document.activeElement).toBe(control('a', 'Edit'));
     await userEvent.keyboard('{ArrowLeft}');
     expect(document.activeElement).toBe(row('a'));
+  });
+
+  it('recovers focus from a button in a row that goes, in a shadow root too', async () => {
+    for (const isInShadow of [false, true]) {
+      document.body.replaceChildren();
+      const host = document.createElement('div');
+      document.body.append(host);
+      const parent = isInShadow ? host.attachShadow({ mode: 'open' }) : host;
+      const { row, control, remove } = mountFiles({}, 'ltr', parent);
+      row('b').focus();
+      await userEvent.keyboard('{ArrowRight}');
+      expect(control('b', 'Edit').matches(':focus')).toBe(true);
+      remove('b');
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(row('c').matches(':focus'), String(isInShadow)).toBe(true);
+    }
   });
 
   it('leaves its keys to a control that takes them', async () => {
