@@ -53,6 +53,7 @@ import {
   toggleButtonStyles,
 } from './toggle-button';
 import { toolbarStyles } from './toolbar';
+import { treeStyles } from './tree';
 import { tooltipStyles } from './tooltip';
 
 export interface ComponentStyles {
@@ -120,6 +121,7 @@ export const COMPONENTS = {
       'trigger-extras': menuTriggerExtrasStyles,
     },
   },
+  tree: { styles: treeStyles },
 } as const satisfies Record<string, ComponentStyles>;
 
 export type ComponentName = keyof typeof COMPONENTS;

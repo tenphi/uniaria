@@ -51,3 +51,4 @@ export { splitterStyles } from './components/splitter';
 export { toolbarStyles } from './components/toolbar';
 export { menuListStyles } from './components/menu-list';
 export { menuStyles } from './components/menu';
+export { treeStyles } from './components/tree';

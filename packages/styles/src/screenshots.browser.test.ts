@@ -31,6 +31,7 @@ import '@uniaria/elements/text-field';
 import '@uniaria/elements/toggle-button';
 import '@uniaria/elements/toolbar';
 import '@uniaria/elements/tooltip';
+import '@uniaria/elements/tree';
 
 import { emulateMedia, pointer } from '@uniaria/testing/browser';
 import type { MediaFeatures } from '@uniaria/testing/browser';
@@ -490,6 +491,93 @@ const itemListbox = (props: PickerProps = {}) => `
     </div>
   </uni-listbox>`;
 
+/**
+ * A tree's row: a branch has a toggle, a checkable tree a checkbox on
+ * every row.
+ */
+const treeRow = (
+  key: string,
+  label: string,
+  level: number,
+  props: {
+    isBranch?: boolean;
+    isCheckable?: boolean;
+    description?: string;
+  } = {},
+) => `
+      <div data-element="Item" data-key="${key}" data-level="${level}">${
+        props.isBranch
+          ? `<span data-element="ItemToggle" data-key="${key}"></span>`
+          : ''
+      }${
+        props.isCheckable
+          ? `<span data-element="ItemCheckbox" data-key="${key}"></span>`
+          : ''
+      }<span data-element="ItemLabel" data-key="${key}">${label}</span>${
+        props.description
+          ? `<span data-element="ItemDescription" data-key="${key}">${props.description}</span>`
+          : ''
+      }</div>`;
+
+const tree = (
+  props: {
+    isCheckable?: boolean;
+    isDisabled?: boolean;
+    isRtl?: boolean;
+    value?: readonly string[];
+  } = {},
+) => {
+  const { isCheckable } = props;
+  return `
+  <uni-tree default-expanded-keys='["docs", "src"]' disabled-keys='["notes"]'${
+    isCheckable ? ' checkable' : ' selection-mode="single"'
+  }${flags({ disabled: props.isDisabled })}${
+    props.value ? ` data-value='${JSON.stringify(props.value)}'` : ''
+  }>
+    <div data-uni="tree" aria-label="Files" style="inline-size: 200px"${
+      props.isRtl ? ' dir="rtl"' : ''
+    }>${[
+      treeRow('docs', 'Docs', 1, { isBranch: true, isCheckable }),
+      treeRow('guide', 'Guide', 2, { isCheckable, description: 'Start here' }),
+      treeRow('src', 'Source', 2, { isBranch: true, isCheckable }),
+      treeRow('index', 'index.ts', 3, { isCheckable }),
+      treeRow('tree', 'A file with a name too long to fit.ts', 3, {
+        isCheckable,
+      }),
+      treeRow('notes', 'Notes', 2, { isCheckable }),
+      treeRow('tests', 'Tests', 1, { isBranch: true, isCheckable }),
+      treeRow('unit', 'unit.test.ts', 2, { isCheckable }),
+      treeRow('readme', 'Readme', 1, { isCheckable }),
+    ].join('')}
+    </div>
+  </uni-tree>`;
+};
+
+// A navigation tree: links, the current page's among them.
+const navigationTree = `
+  <uni-tree default-expanded-keys='["guides"]' current-key="install">
+    <div data-uni="tree" aria-label="Pages" style="inline-size: 200px">${(
+      [
+        ['home', 'Home', 1],
+        ['guides', 'Guides', 1],
+        ['install', 'Installing', 2],
+        ['styling', 'Styling', 2],
+        ['api', 'API', 1],
+        ['core', 'Core', 2],
+      ] as const
+    )
+      .map(
+        ([key, label, level], index, rows) => `
+      <a data-element="Item" data-key="${key}" data-level="${level}" data-href="#${key}">${
+        (rows[index + 1]?.[2] ?? 0) > level
+          ? `<span data-element="ItemToggle" data-key="${key}"></span>`
+          : ''
+      }<span data-element="ItemLabel" data-key="${key}">${label}</span></a>`,
+      )
+      .join('')}
+    </div>
+  </uni-tree>`;
+
 interface SliderProps {
   readonly value: string;
   readonly isRange?: boolean;
@@ -731,6 +819,22 @@ const GALLERIES: readonly Gallery[] = [
       menuList({ isDisabled: true }),
     ].join(''),
     columns: 3,
+    isFocused: true,
+  },
+  {
+    name: 'tree',
+    html: [
+      tree({ value: ['index'] }),
+      tree({ isCheckable: true, value: ['index', 'unit'] }),
+      tree({ value: ['index'], isDisabled: true }),
+    ].join(''),
+    columns: 3,
+    isFocused: true,
+  },
+  {
+    name: 'tree-links',
+    html: [navigationTree, tree({ value: ['guide'], isRtl: true })].join(''),
+    columns: 2,
     isFocused: true,
   },
   {
