@@ -48,3 +48,4 @@ export { tooltipStyles } from './components/tooltip';
 export { tabsStyles } from './components/tabs';
 export { sliderStyles } from './components/slider';
 export { splitterStyles } from './components/splitter';
+export { toolbarStyles } from './components/toolbar';

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { commands } from 'vitest/browser';
+import { cdp, commands, server } from 'vitest/browser';
 
 import { createInstance, defineBehavior } from '../runtime';
 import { createBinder } from './binder';
@@ -80,6 +80,50 @@ function row(index: number, height = 30) {
 const frame = () =>
   new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
 
+/**
+ * A real finger, through DevTools, which only Chromium takes: it scrolls as
+ * a phone's does, after the browser's touch slop. `null` elsewhere.
+ */
+function finger() {
+  if (server.browser !== 'chromium') return null;
+  // Typed by the Playwright provider, which this package doesn't import.
+  const session = cdp() as unknown as {
+    send(method: string, params: object): Promise<unknown>;
+  };
+  // The test's frame, in the page DevTools places touches on.
+  const frameBox = window.frameElement!.getBoundingClientRect();
+  const scale = frameBox.width / window.innerWidth;
+  const point = (x: number, y: number) => ({
+    x: frameBox.left + x * scale,
+    y: frameBox.top + y * scale,
+    id: 0,
+  });
+  let at = { x: 0, y: 0 };
+  return {
+    async down(x: number, y: number) {
+      at = { x, y };
+      await session.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [point(x, y)],
+      });
+    },
+    /** Moves by `dy` pixels: down the screen, which scrolls up. */
+    async move(dy: number, dx = 0) {
+      at = { x: at.x + dx, y: at.y + dy };
+      await session.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [point(at.x, at.y)],
+      });
+    },
+    async up() {
+      await session.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+      });
+    },
+  };
+}
+
 describe('createStickToBottom', () => {
   it('starts at the end and follows rows as they arrive', async () => {
     const { scroller, state, end } = render();
@@ -127,6 +171,85 @@ describe('createStickToBottom', () => {
     await expect.poll(() => state().isFollowing).toBe(true);
     expect(state().hasUnseen).toBe(false);
     scroller.append(row(11));
+    await expect.poll(() => scroller.scrollTop).toBe(end());
+  });
+
+  it('lets go of a slow touch drag up while content grows every frame', async () => {
+    const touch = finger();
+    if (!touch) return;
+    const { scroller, state, end } = render(10, 'height: 200px');
+    const last = scroller.lastElementChild as HTMLElement;
+    await expect.poll(() => scroller.scrollTop).toBe(end());
+    const box = scroller.getBoundingClientRect();
+    await touch.down(box.left + box.width / 2, box.top + 40);
+    // Two pixels a frame, while the last row grows by three: never more
+    // than the threshold from the end on its own.
+    for (let step = 0; step < 30; step++) {
+      last.style.height = `${last.offsetHeight + 3}px`;
+      await touch.move(2);
+      await frame();
+    }
+    const whileHeld = { ...state(), fromEnd: end() - scroller.scrollTop };
+    await touch.up();
+    expect(whileHeld.isFollowing).toBe(false);
+    expect(whileHeld.fromEnd).toBeGreaterThan(24);
+    // Growing further keeps the reader's place. Chromium can still scroll
+    // a pixel or two as it ends the touch scroll, so the place is read once
+    // that has stopped.
+    let top = -1;
+    while (top !== scroller.scrollTop) {
+      top = scroller.scrollTop;
+      await frame();
+      await frame();
+    }
+    last.style.height = `${last.offsetHeight + 50}px`;
+    await frame();
+    await frame();
+    expect(scroller.scrollTop).toBe(top);
+    expect(state().isFollowing).toBe(false);
+  });
+
+  it('keeps following a touch that scrolls down, or moves across', async () => {
+    const touch = finger();
+    if (!touch) return;
+    const { scroller, state, end } = render(10, 'height: 200px');
+    await expect.poll(() => scroller.scrollTop).toBe(end());
+    const box = scroller.getBoundingClientRect();
+    await touch.down(box.left + box.width / 2, box.top + 100);
+    for (let step = 0; step < 10; step++) {
+      await touch.move(-3);
+      await frame();
+    }
+    // Across, drifting down a little less than it goes across.
+    for (let step = 0; step < 10; step++) {
+      await touch.move(1, 3);
+      await frame();
+    }
+    await touch.up();
+    expect(state().isFollowing).toBe(true);
+    scroller.append(row(10));
+    await expect.poll(() => scroller.scrollTop).toBe(end());
+  });
+
+  it('follows again when the finger turns back down to the end', async () => {
+    const touch = finger();
+    if (!touch) return;
+    const { scroller, state, end } = render(10, 'height: 200px');
+    await expect.poll(() => scroller.scrollTop).toBe(end());
+    const box = scroller.getBoundingClientRect();
+    await touch.down(box.left + box.width / 2, box.top + 60);
+    for (let step = 0; step < 15; step++) {
+      await touch.move(3);
+      await frame();
+    }
+    expect(state().isFollowing).toBe(false);
+    for (let step = 0; step < 25; step++) {
+      await touch.move(-3);
+      await frame();
+    }
+    await touch.up();
+    await expect.poll(() => state().isFollowing).toBe(true);
+    scroller.append(row(10));
     await expect.poll(() => scroller.scrollTop).toBe(end());
   });
 

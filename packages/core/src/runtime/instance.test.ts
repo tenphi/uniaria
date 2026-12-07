@@ -384,6 +384,58 @@ describe('createInstance', () => {
         '"isDisabled" is not a bindable',
       );
     });
+
+    it('goes back to its own value when the prop goes, by default', () => {
+      const instance = createInstance(disclosure, {
+        props: { defaultOpen: true },
+      });
+      click(instance);
+      instance.setProps({ defaultOpen: true, isOpen: true });
+      instance.setProps({ defaultOpen: true });
+      expect(instance.getState().isOpen).toBe(false);
+    });
+
+    it('keeps the controlled value as its own with shouldKeepControlledValue', () => {
+      const onOpenChange = vi.fn();
+      const instance = createInstance(disclosure, {
+        props: { isOpen: true, onOpenChange },
+        shouldKeepControlledValue: true,
+      });
+      instance.setProps({ onOpenChange });
+      instance.sync();
+      expect(instance.getState().isOpen).toBe(true);
+      expect(onOpenChange).not.toHaveBeenCalled();
+      // Uncontrolled from now on, from the value it kept.
+      click(instance);
+      expect(instance.getState().isOpen).toBe(false);
+      expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything());
+
+      // Over a value it changed itself before, too.
+      instance.setProps({ isOpen: true, onOpenChange });
+      instance.setProps({ onOpenChange });
+      expect(instance.getState().isOpen).toBe(true);
+    });
+
+    it('still resets a kept value to its default', () => {
+      const onValueChange = vi.fn();
+      const field = defineBehavior({
+        name: 'kept-field',
+        parts: ['root'],
+        props: { value: bindable('') },
+        setup: (ctx) => ({ reset: () => ctx.props.value.reset() }),
+        expose: ({ props }) => ({ value: props.value.get() }),
+        connect: () => ({ root: { attrs: {} } }),
+      });
+      const instance = createInstance(field, {
+        props: { defaultValue: 'a', value: 'b', onValueChange: onValueChange },
+        shouldKeepControlledValue: true,
+      });
+      instance.setProps({ defaultValue: 'a', onValueChange: onValueChange });
+      expect(instance.getState().value).toBe('b');
+      instance.api.reset();
+      expect(instance.getState().value).toBe('a');
+      expect(onValueChange).toHaveBeenCalledWith('a', expect.anything());
+    });
   });
 
   describe('bindable reset', () => {

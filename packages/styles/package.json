@@ -112,6 +112,11 @@
       "types": "./dist/splitter.d.ts",
       "default": "./dist/splitter.js"
     },
+    "./toolbar": {
+      "uniaria-source": "./src/components/toolbar.ts",
+      "types": "./dist/toolbar.d.ts",
+      "default": "./dist/toolbar.js"
+    },
     "./build": {
       "uniaria-source": "./src/build.ts",
       "types": "./dist/build.d.ts",

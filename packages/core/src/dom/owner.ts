@@ -24,6 +24,10 @@
  *   asked for by key as owners are: the nearest provider around the child
  *   answers, across other hosts. One that starts providing later and sits
  *   nearer than the one that answered takes over.
+ * - **Never itself.** A component that provides the key it asks for, as a
+ *   toolbar provides and takes the `toolbar` link (Toolbar spec, Resolved
+ *   questions 7), passes itself as the requester: its own providers let
+ *   the request go on to the one around it.
  * - Ids are read with `getAttribute('id')`: a form's `id` property is a
  *   control named `id`, if it has one.
  */
@@ -60,11 +64,14 @@ type Wanted = AnyDefinition | LinkKey;
 
 interface RequestDetail {
   readonly wanted: Wanted;
+  /** The instance asking, which never answers itself. */
+  readonly requester: Instance | undefined;
   answer(provider: Provider): void;
 }
 
 interface Waiting {
   readonly wanted: Wanted;
+  readonly requester: Instance | undefined;
   /** Whether an owner providing on `element` answers this request. */
   matches(element: Element): boolean;
   ask(): void;
@@ -105,6 +112,7 @@ export function provideOwner(instance: Instance, element: Element): () => void {
   const onRequest = (event: Event) => {
     const detail = (event as CustomEvent<RequestDetail | undefined>).detail;
     if (!detail || !answers(instance.definition, detail.wanted)) return;
+    if (detail.requester === instance) return;
     event.stopImmediatePropagation();
     detail.answer(provider);
   };
@@ -114,6 +122,7 @@ export function provideOwner(instance: Instance, element: Element): () => void {
   providers.set(element, list);
   for (const request of [...waiting]) {
     if (
+      request.requester !== instance &&
       answers(instance.definition, request.wanted) &&
       request.matches(element)
     ) {
@@ -125,6 +134,7 @@ export function provideOwner(instance: Instance, element: Element): () => void {
     if (
       current &&
       current !== element &&
+      request.requester !== instance &&
       isAround(current, element) &&
       answers(instance.definition, request.wanted) &&
       request.matches(element)
@@ -196,14 +206,15 @@ function hostAround(element: Element): Element | null {
  * Keeps `onChange` told of the owner of `wanted` for `element`, an owner's
  * definition or a link's key: the one whose element has the id `ownerId`
  * when given, else the nearest providing ancestor (for a link, only the
- * nearest UniAria host). `undefined` while there is none. Returns the
- * cleanup.
+ * nearest UniAria host), never `requester` itself. `undefined` while there
+ * is none. Returns the cleanup.
  */
 export function requestOwner(
   element: Element,
   wanted: Wanted,
   onChange: (owner: Instance | undefined) => void,
   ownerId?: string,
+  requester?: Instance,
 ): () => void {
   const isLink = !('setup' in wanted);
   // Inherited links are found as owners are; others only on the nearest
@@ -233,7 +244,11 @@ export function requestOwner(
     target
       ? providers
           .get(target)
-          ?.find((provider) => answers(provider.instance.definition, wanted))
+          ?.find(
+            (provider) =>
+              provider.instance !== requester &&
+              answers(provider.instance.definition, wanted),
+          )
       : undefined;
 
   const byId = (): Provider | undefined => {
@@ -295,6 +310,7 @@ export function requestOwner(
     let isAnswered = false;
     const detail: RequestDetail = {
       wanted,
+      requester,
       answer(provider) {
         isAnswered = true;
         accept(provider);
@@ -308,6 +324,7 @@ export function requestOwner(
 
   const request: Inheriting = {
     wanted,
+    requester,
     matches: (owner) =>
       ownerId !== undefined
         ? owner.getAttribute('id') === ownerId &&

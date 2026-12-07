@@ -760,7 +760,8 @@ function Rating(props: { name?: string; isRequired?: boolean }) {
 ## A composite of items
 
 A toolbar, a tab list or a row of chips is one Tab stop with arrow keys
-between its items. The items are data, rendered as item parts, and
+between its items. ([Toolbar](../components/toolbar.mdx) is UniAria's, for
+controls of any kind; this one's items are data.) The items are data, rendered as item parts, and
 `createRovingFocus` from `@uniaria/core/dom` does the focus: one item in the
 Tab order, the arrows (right to left too), Home, End and wrapping.
 

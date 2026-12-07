@@ -333,8 +333,10 @@ on to the tab stop.
 - **Tab in** lands on the tab stop (Keyboard). The list itself takes the tab
   stop only while no option can be focused; focus on it reads its name and,
   when empty, the empty part.
-- **A press** focuses the option on pointer down (it has a `tabindex`), so
-  the tab stop moves there. A press on a disabled option prevents the
+- **A press** focuses the option (it has a `tabindex`), so the tab stop
+  moves there: a mouse or pen on pointer down, a touch on release over the
+  option (owner, 2026-12-07, #266), so a touch that scrolls the list moves
+  no focus. A press on a disabled option prevents the
   `mousedown`, so focus doesn't fall to the body (React Aria).
 - **The focused option goes away** (its item removed, or it becomes disabled):
   focus moves to the next enabled option in the old order, else the previous,

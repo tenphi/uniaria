@@ -42,6 +42,7 @@ import { toggleButtonConformance } from './toggle-button/toggle-button.conforman
 import { toggleButtonItemsConformance } from './toggle-button/items.conformance';
 import { tooltipConformance } from './tooltip/tooltip.conformance';
 import { tooltipItemsConformance } from './tooltip/items.conformance';
+import { toolbarConformance } from './toolbar/toolbar.conformance';
 
 export {
   agentConformance,
@@ -75,6 +76,7 @@ export {
   textFieldConformance,
   toggleButtonConformance,
   toggleButtonItemsConformance,
+  toolbarConformance,
   tooltipConformance,
   tooltipItemsConformance,
 };
@@ -159,6 +161,11 @@ export type {
   ToggleButtonProps,
   ToggleButtonState,
 } from './toggle-button/types';
+export type {
+  ToolbarOrientation,
+  ToolbarProps,
+  ToolbarState,
+} from './toolbar/types';
 export type { TooltipProps, TooltipState } from './tooltip/types';
 
 /** Every suite, in roadmap order. */
@@ -202,6 +209,8 @@ export const suites = [
   sliderConformance,
   // The Splitter spec (phase 11).
   splitterConformance,
+  // The Toolbar spec (phase 16).
+  toolbarConformance,
   // The Menu spec (phase 17).
   menuListConformance,
   menuConformance,

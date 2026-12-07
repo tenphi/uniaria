@@ -21,7 +21,8 @@ Read the root [AGENTS.md](../../AGENTS.md) first, especially "Custom elements
 - Properties in, events out (`openchange` with `detail`). A bindable's
   property reads the current value (the instance's state, else
   `instance.getValue()`); setting it makes
-  the value controlled, `undefined` uncontrolled, so reading and writing back
+  the value controlled, `undefined` uncontrolled from the value it shows
+  (`shouldKeepControlledValue`), so reading and writing back
   the same value (`el.value = el.value`) controls it. Re-apply properties
   set before upgrade. Skip registration when the name is already defined.
 - Each component with an element gets one registering entry

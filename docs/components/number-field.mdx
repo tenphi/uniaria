@@ -609,7 +609,9 @@ sign is allowed, else `decimal` when the format shows fractions, else
   hears "disabled".
 - **Focus.** A mouse press on a button focuses the input. A touch or screen
   reader press focuses the button, so no on-screen keyboard opens and the
-  reading position stays. If the input already has focus, it keeps it.
+  reading position stays; a touch only once it is released, so one that
+  turns into a scroll moves no focus. If the input already has focus, it
+  keeps it.
 - **Errors.** A value out of range is yours to report: set `isInvalid` and
   write an error that says why, which Field announces and links.
 

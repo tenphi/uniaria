@@ -402,10 +402,18 @@ export function useBehavior<D extends AnyDefinition>(
         keyLookups.delete(key);
         continue;
       }
-      const forget = requestOwner(element, key, (target) => {
-        instance.link(target, key);
-        instance.sync();
-      });
+      // Never this instance itself, which may provide the key it takes, as
+      // a toolbar does.
+      const forget = requestOwner(
+        element,
+        key,
+        (target) => {
+          instance.link(target, key);
+          instance.sync();
+        },
+        undefined,
+        instance as unknown as Instance,
+      );
       keyLookups.set(key, () => {
         forget();
         instance.link(undefined, key);

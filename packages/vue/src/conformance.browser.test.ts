@@ -46,6 +46,10 @@ const phases = new Map<(typeof suites)[number], number>([
   // Tooltip's default delay of 500ms (phase 14, #259).
   [tooltipConformance, 14],
 ]);
+// Or by the component, for one whose every suite runs at one phase, so
+// this file doesn't import a suite to name it: Toolbar (phase 16).
+const componentPhases = new Map<string, number>([['toolbar', 16]]);
 for (const suite of suites) {
-  runConformance(vueAdapter, [suite], { phase: phases.get(suite) ?? 7 });
+  const phase = phases.get(suite) ?? componentPhases.get(suite.component) ?? 7;
+  runConformance(vueAdapter, [suite], { phase });
 }

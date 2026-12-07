@@ -389,7 +389,11 @@ framework render happens. This is the reason UniAria exists.
 `useBehavior(definition, props)` in `packages/react/src/use-behavior.ts`:
 
 1. Creates the instance on the first render, with an id from `useId()`. Later
-   renders call `setProps()`, silently.
+   renders call `setProps()`, silently. React may never commit a render (a
+   transition it throws away or keeps suspended, a sibling that suspends), so
+   a microtask at the end of the task gives the instance back the props of
+   its last commit, and the commit gives the render's back. Handlers,
+   flushes, timers and actions read only props the page shows.
 2. Returns `parts`: each part's current props as React props (attribute names
    mapped, such as `tabindex` → `tabIndex`; boolean attributes as `true`),
    stable handlers and a stable `ref`. A handler keeps its identity across
@@ -479,7 +483,8 @@ TextInput and NumberInput, which only definitions compose, has a registering ent
 - **Props in through properties and attributes.** There is one property per
   prop, plus `default<Name>` for each bindable. A plain prop also has an
   attribute; a bindable's attribute is `default-<name>`, which seeds it, and
-  setting its property makes it controlled (`undefined` uncontrolled again).
+  setting its property makes it controlled (`undefined` uncontrolled again,
+  keeping the value it shows).
   Reading a bindable's property gives the current value as the instance's
   state has it, else through `instance.getValue()`, so `el.value = el.value`
   controls it; other

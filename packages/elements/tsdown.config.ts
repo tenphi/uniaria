@@ -26,6 +26,7 @@ export default defineConfig({
     tabs: 'src/tabs.ts',
     slider: 'src/slider.ts',
     splitter: 'src/splitter.ts',
+    toolbar: 'src/toolbar.ts',
   },
   format: 'esm',
   platform: 'neutral',
