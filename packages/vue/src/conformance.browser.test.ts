@@ -49,13 +49,14 @@ const phases = new Map<(typeof suites)[number], number>([
 // Or by the component, for one whose every suite runs at one phase, so
 // this file doesn't import a suite to name it: Disclosure and
 // DisclosureGroup (phase 15), Toolbar (phase 16), MenuList and Menu
-// (phase 17), TagGroup (phase 21).
+// (phase 17), Tree (phase 20), TagGroup (phase 21).
 const componentPhases = new Map<string, number>([
   ['disclosure', 15],
   ['disclosure-group', 15],
   ['toolbar', 16],
   ['menu-list', 17],
   ['menu', 17],
+  ['tree', 20],
   ['tag-group', 21],
 ]);
 for (const suite of suites) {

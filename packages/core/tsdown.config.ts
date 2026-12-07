@@ -57,6 +57,7 @@ export default defineConfig({
     'menu-list/index': 'src/components/menu-list/index.ts',
     'menu/index': 'src/components/menu/index.ts',
     'tag-group/index': 'src/components/tag-group/index.ts',
+    'tree/index': 'src/components/tree/index.ts',
     'virtual/index': 'src/virtual/index.ts',
     'agent/index': 'src/agent/index.ts',
     'history/index': 'src/history/index.ts',

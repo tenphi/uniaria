@@ -31,6 +31,7 @@ import { tagGroup } from '@uniaria/core/tag-group';
 import { textField } from '@uniaria/core/text-field';
 import { toggleButton } from '@uniaria/core/toggle-button';
 import { toolbar } from '@uniaria/core/toolbar';
+import { tree } from '@uniaria/core/tree';
 import { tooltip } from '@uniaria/core/tooltip';
 import { describe, expect, test } from 'vitest';
 
@@ -72,6 +73,7 @@ const DEFINITIONS: Record<
   'menu-list': menuList,
   menu,
   'tag-group': tagGroup,
+  tree,
 };
 
 /** Elements of the consumer's own that the styles expect, by component. */
@@ -104,6 +106,11 @@ const UNIARIA_STATES = new Set([
   'instant',
   'dragging',
   'expanded',
+  // A tree's rows (Tree spec).
+  'branch',
+  'checkable',
+  'current',
+  'loading',
 ]);
 
 /** Attributes the consumer writes, which the styles read. */
@@ -185,12 +192,13 @@ function groupEnd(text: string, start: number): number {
 
 /**
  * A state key without what tests the DOM rather than a state: structural
- * pseudo-classes, `@parent()` and attribute selectors.
+ * pseudo-classes, the reading direction (`:dir()`), `@parent()` and
+ * attribute selectors.
  */
 function withoutStructure(key: string): string {
   let rest = '';
   for (let i = 0; i < key.length;) {
-    const match = /^(?::(?:has|is|not|where)|@parent)\(/.exec(key.slice(i));
+    const match = /^(?::(?:has|is|not|where|dir)|@parent)\(/.exec(key.slice(i));
     if (match) {
       i = groupEnd(key, i + match[0].length - 1) + 1;
       continue;
@@ -332,6 +340,8 @@ describe('the built CSS', () => {
       '--slider-position',
       // A disclosure panel's height, which UniAria measures (Disclosure spec).
       '--panel-height',
+      // A tree row's level, which UniAria writes (Tree spec).
+      '--tree-level',
     ]);
     const used = new Set(
       [...componentsCss(COMPONENT_NAMES).matchAll(/var\((--[\w-]+)/g)].map(

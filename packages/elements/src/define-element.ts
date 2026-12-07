@@ -195,9 +195,16 @@ function textOf(
   return text.replace(/\s+/g, ' ').trim();
 }
 
+/** An item's level from its attribute: a whole number from 1, else 1. */
+function levelOf(element: HTMLElement, attribute: string): number {
+  const level = Math.floor(Number(element.getAttribute(attribute)));
+  return Number.isFinite(level) && level > 1 ? level : 1;
+}
+
 /**
  * The collection an `items` adoption reads (`ItemsAdoption`): items and
- * sections in document order, each item inside the section around it.
+ * sections in document order, each item inside the section around it, and,
+ * with a `level`, inside the shallower item before it.
  */
 function readItems(
   found: ReadonlyMap<string, ReadonlyMap<string, HTMLElement>>,
@@ -220,6 +227,8 @@ function readItems(
   );
   const result: AdoptedItem[] = [];
   const sections: { element: HTMLElement; items: AdoptedItem[] }[] = [];
+  /** The items open for children, by the list they started in. */
+  const open = new Map<AdoptedItem[], { level: number; item: AdoptedItem }[]>();
   for (const { key, element, isSection } of entries) {
     if (isSection) {
       const items: AdoptedItem[] = [];
@@ -251,7 +260,24 @@ function readItems(
       if (value !== null) item[field] = value;
     }
     const section = sections.find((each) => each.element.contains(element));
-    (section?.items ?? result).push(item as AdoptedItem);
+    const list = section?.items ?? result;
+    if (!adoption.level) {
+      list.push(item as AdoptedItem);
+      continue;
+    }
+    // Flat items nest by level: under the nearest shallower one before.
+    const level = levelOf(element, adoption.level);
+    const stack = open.get(list) ?? [];
+    open.set(list, stack);
+    while (stack.length > 0 && stack[stack.length - 1]!.level >= level) {
+      stack.pop();
+    }
+    const parent = stack[stack.length - 1]?.item as
+      Record<string, unknown> | undefined;
+    if (parent) {
+      ((parent.items ??= []) as AdoptedItem[]).push(item as AdoptedItem);
+    } else list.push(item as AdoptedItem);
+    stack.push({ level, item: item as AdoptedItem });
   }
   return result;
 }
@@ -275,7 +301,10 @@ export function defineElement<D extends AnyDefinition>(
   // Attributes items are read from, watched as the markers are.
   const itemAttributes = infos.flatMap((info) =>
     info.adopt && 'items' in info.adopt
-      ? Object.keys(info.adopt.items.fields ?? {})
+      ? [
+          ...Object.keys(info.adopt.items.fields ?? {}),
+          ...(info.adopt.items.level ? [info.adopt.items.level] : []),
+        ]
       : [],
   );
   const byAttribute = new Map<string, PropInfo>();

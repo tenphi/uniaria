@@ -45,7 +45,7 @@ export {
 export type { TreeRow, TreeRowPlace } from './tree-reorder';
 export { createSelection } from './selection';
 export type { Selection, SelectionOptions } from './selection';
-export { createListCollection } from './list';
+export { createListCollection, defaultAccessors } from './list';
 export {
   createTreeCollection,
   toggleTreeChecked,
@@ -64,6 +64,7 @@ export type {
   TreeNode,
 } from './tree';
 export type {
+  DefaultItem,
   ListAccessors,
   ListCollection,
   ListOption,

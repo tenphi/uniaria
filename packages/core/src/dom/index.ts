@@ -287,7 +287,13 @@ export type {
   InputHintOptions,
   InputHints,
 } from './input-hints';
-export { elementEffect, mergeHandlers, partEffect, partElement } from './types';
+export {
+  elementEffect,
+  mergeHandlers,
+  mergePartProps,
+  partEffect,
+  partElement,
+} from './types';
 export type {
   DomHandlers,
   DomPartProps,

@@ -77,7 +77,7 @@ export const disclosure = defineBehavior({
 | `props`        | `Record<string, prop \| bindable>`  | Required. The [props schema](#props-schema): the one source for React props, element attributes and properties.                                                                                                                               |
 | `events`       | `Record<string, event>`             | What the component reports, by camelCase name. See [`event`](#event).                                                                                                                                                                         |
 | `setup`        | `(ctx) => Api`                      | Required. Runs once per instance with the [setup context](#setup-context). Returns the definition's internal API: the functions and readers its `expose()` and `connect()` use.                                                               |
-| `expose`       | `(view) => State`                   | Required. The public state: what selectors and `getState()` read. See [expose and connect](#expose-and-connect).                                                                                                                              |
+| `expose`       | `(view) => State`                   | The public state: what selectors and `getState()` read. Leave it out when there is none. See [expose and connect](#expose-and-connect).                                                                                                       |
 | `connect`      | `(view) => Record<Part, PartProps>` | Required. [Part props](#part-props) for every part, from current state.                                                                                                                                                                       |
 | `actions`      | `readonly string[]`                 | Members of `setup()`'s result that consumers may call, such as an overlay's `open` and `close`. See [actions](#actions).                                                                                                                      |
 | `itemParts`    | `readonly string[]`                 | Parts repeated once per item of a collection, keyed by the item's key (a Listbox's `option`). Needs `connectItem`. See [item parts](#item-parts).                                                                                             |
@@ -508,7 +508,9 @@ Both receive the same view: `{ props, ids, api }`, where `api` is what
 **`expose(view)`** returns the public state, the object consumers read with
 `useBehaviorState` and `instance.getState()`. It is public API, so keep it
 small and stable: `isOpen`, `isPressed`, `value`. The instance caches it
-until state or props change.
+until state or props change. It is optional: a definition without it has
+no public state, and `getState()` returns the same empty object every time
+(typed `NoState`).
 
 **`connect(view)`** returns part props for every part in `parts`. It is a
 pure function of current state, re-run after every flush, so keep it cheap.
@@ -728,7 +730,7 @@ browser. See [Testing](./testing.md).
 | Type                                            | Description                                                                                                |
 | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `PropsOf<D>`                                    | The props an adapter accepts for a definition: values, `default<Name>`, callbacks, `owner` and link props. |
-| `StateOf<D>`                                    | What `expose()` returns.                                                                                   |
+| `StateOf<D>`                                    | What `expose()` returns; `NoState`, an empty object, without `expose()`.                                   |
 | `ApiOf<D>`                                      | What `setup()` returns: the definition's internal API.                                                     |
 | `ActionsOf<D>`                                  | The public [actions](#actions): the members of `ApiOf<D>` listed in `actions`.                             |
 | `PartOf<D>`, `ItemPartOf<D>`                    | The part and item-part names.                                                                              |

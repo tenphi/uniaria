@@ -1,0 +1,23 @@
+/** `@uniaria/react/tree`: Tree's named hooks. */
+
+import { tree } from '@uniaria/core/tree';
+
+import type { NamedCollectionHook, NamedStateHook } from './named-hooks';
+import { namedHook } from './named-hooks';
+import type { BehaviorHandle } from './use-behavior';
+import { useBehaviorState } from './use-behavior';
+
+/** What `useTree` returns. */
+export type TreeHandle = BehaviorHandle<typeof tree>;
+
+/**
+ * `useBehavior(tree, props)`: spread `ui.parts.root` onto the tree and
+ * `ui.getItemProps(part, key)` onto each row and its parts.
+ */
+export const useTree: NamedCollectionHook<typeof tree> = namedHook(
+  'Tree',
+  tree,
+) as NamedCollectionHook<typeof tree>;
+
+/** `useBehaviorState` for Tree: one value of its state. */
+export const useTreeState: NamedStateHook<typeof tree> = useBehaviorState;

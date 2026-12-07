@@ -160,6 +160,11 @@
       "types": "./dist/tag-group.d.ts",
       "default": "./dist/tag-group.js"
     },
+    "./tree": {
+      "uniaria-source": "./src/tree.ts",
+      "types": "./dist/tree.d.ts",
+      "default": "./dist/tree.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [

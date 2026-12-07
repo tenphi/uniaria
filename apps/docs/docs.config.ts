@@ -108,6 +108,7 @@ export default defineDocsConfig({
               '/components/menu',
               '/components/tag-group',
               '/components/tabs',
+              '/components/tree',
             ],
           },
           {

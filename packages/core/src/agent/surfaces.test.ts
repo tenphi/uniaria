@@ -26,6 +26,7 @@ import { textField } from '../components/text-field/text-field';
 import { toggleButton } from '../components/toggle-button/toggle-button';
 import { toolbar } from '../components/toolbar/toolbar';
 import { tooltip } from '../components/tooltip/tooltip';
+import { tree } from '../components/tree/tree';
 import type { AgentSurface, AnyDefinition } from '../runtime';
 import { createInstance } from '../runtime';
 
@@ -113,6 +114,21 @@ describe('each surface declares the protocol the spec lists', () => {
     // `value` and `multiple` only while tags are selectable, and each
     // action only while it applies (`isShown`).
     [tagGroup, 'tag-group', [], ['setValue', 'clear', 'remove']],
+    // `value` and `multiple` while it selects, `checked` while it checks.
+    [
+      tree,
+      'tree',
+      ['expanded'],
+      [
+        'setExpanded',
+        'expand',
+        'collapse',
+        'expandAll',
+        'collapseAll',
+        'setValue',
+        'setChecked',
+      ],
+    ],
   ] as const)('%s', (definition, kind, state, actions) => {
     const {
       reported,

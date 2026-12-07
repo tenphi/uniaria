@@ -31,6 +31,7 @@ const ENTRIES = {
   'menu-list': () => import('./menu-list'),
   menu: () => import('./menu'),
   'tag-group': () => import('./tag-group'),
+  tree: () => import('./tree'),
 };
 
 const pascal = (subpath: string) =>

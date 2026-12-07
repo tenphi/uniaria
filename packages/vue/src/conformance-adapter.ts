@@ -34,6 +34,7 @@ import { textField } from '@uniaria/core/text-field';
 import { toggleButton } from '@uniaria/core/toggle-button';
 import { toolbar } from '@uniaria/core/toolbar';
 import { tooltip } from '@uniaria/core/tooltip';
+import { tree } from '@uniaria/core/tree';
 import { virtualizer } from '@uniaria/core/virtual';
 import type {
   ConformanceAdapter,
@@ -87,6 +88,7 @@ const definitions: Readonly<Record<string, AnyDefinition>> = {
   'menu-list': menuList,
   menu,
   'tag-group': tagGroup,
+  tree,
 };
 
 /** Form values a consumer writes as starting values in a Vue template. */

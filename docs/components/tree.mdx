@@ -1,0 +1,568 @@
+---
+title: Tree
+description: Nested rows that open and close, with selection or checkboxes, links, typeahead and lazy children.
+---
+
+import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
+
+import css from './demos/tree.css?raw';
+import html from './demos/tree.html?raw';
+import javascript from './demos/tree.js?raw';
+
+A tree is a list whose rows nest: a file tree, a tree of pages to navigate,
+a filter tree with checkboxes. A row with children is a branch, which opens
+to show them and closes to hide them. There is no native element underneath.
+
+The tree gets `role="tree"` and each row `role="treeitem"`. UniAria moves
+focus between the rows and handles the arrows, Home and End, the page keys
+and typeahead; Right and Left open and close branches. Rows can be
+selected, checked as checkboxes, or be links, and a row reports `action`
+when it is pressed.
+
+It follows the WAI-ARIA [Tree View pattern](https://www.w3.org/WAI/ARIA/apg/patterns/treeview/).
+
+<Preview
+  title="A file tree"
+  scripts={['/demo/tree.js']}
+  html={html}
+  css={css}
+  javascript={javascript}
+/>
+
+## Usage
+
+<Tabs label="Usage">
+<Tab label="React">
+
+```tsx
+import { useTree } from '@uniaria/react/tree';
+
+interface File {
+  key: string;
+  textValue: string;
+  items?: File[];
+}
+
+const files: File[] = [
+  {
+    key: 'src',
+    textValue: 'src',
+    items: [{ key: 'index', textValue: 'index.ts' }],
+  },
+  { key: 'readme', textValue: 'README.md' },
+];
+
+// Every row, depth first: a branch before its children.
+const flatten = (list: readonly File[]): File[] =>
+  list.flatMap((file) => [file, ...flatten(file.items ?? [])]);
+const rows = flatten(files);
+
+export function Files(props: { onOpen(key: string): void }) {
+  const tree = useTree({
+    items: files,
+    defaultExpandedKeys: ['src'],
+    onAction: props.onOpen,
+  });
+  return (
+    <div {...tree.parts.root} aria-label="Files">
+      {rows.map((file) => (
+        <div key={file.key} {...tree.getItemProps('item', file.key)}>
+          {file.items && (
+            <span {...tree.getItemProps('itemToggle', file.key)} />
+          )}
+          <span {...tree.getItemProps('itemLabel', file.key)}>
+            {file.textValue}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+```
+
+`getItemProps(part, key)` returns the props of one row part. Opening a
+branch, moving focus or selecting a row later doesn't render the tree
+again: UniAria writes the change to the row elements, and hides the rows
+under a closed branch with `hidden`.
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+import { useTree } from '@uniaria/vue/tree';
+
+interface File {
+  key: string;
+  textValue: string;
+  items?: File[];
+}
+
+const files: File[] = [
+  {
+    key: 'src',
+    textValue: 'src',
+    items: [{ key: 'index', textValue: 'index.ts' }],
+  },
+  { key: 'readme', textValue: 'README.md' },
+];
+
+// Every row, depth first: a branch before its children.
+const flatten = (list: readonly File[]): File[] =>
+  list.flatMap((file) => [file, ...flatten(file.items ?? [])]);
+const rows = flatten(files);
+
+const emit = defineEmits<{ open: [key: string] }>();
+
+const tree = useTree({
+  items: files,
+  defaultExpandedKeys: ['src'],
+  onAction: (key) => emit('open', key),
+});
+</script>
+
+<template>
+  <div v-bind="tree.parts.root" aria-label="Files">
+    <div
+      v-for="file in rows"
+      :key="file.key"
+      v-bind="tree.getItemProps('item', file.key)"
+    >
+      <span
+        v-if="file.items"
+        v-bind="tree.getItemProps('itemToggle', file.key)"
+      />
+      <span v-bind="tree.getItemProps('itemLabel', file.key)">
+        {{ file.textValue }}
+      </span>
+    </div>
+  </div>
+</template>
+```
+
+`getItemProps(part, key)` returns the props of one row part. Opening a
+branch, moving focus or selecting a row later doesn't render the tree
+again: UniAria writes the change to the row elements, and hides the rows
+under a closed branch with `hidden`.
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-tree id="files" default-expanded-keys='["src"]'>
+  <div data-uni="tree" aria-label="Files">
+    <div data-element="Item" data-key="src" data-level="1">
+      <span data-element="ItemToggle" data-key="src"></span>
+      <span data-element="ItemLabel" data-key="src">src</span>
+    </div>
+    <div data-element="Item" data-key="index" data-level="2">
+      <span data-element="ItemLabel" data-key="index">index.ts</span>
+    </div>
+    <div data-element="Item" data-key="readme" data-level="1">
+      <span data-element="ItemLabel" data-key="readme">README.md</span>
+    </div>
+  </div>
+</uni-tree>
+
+<script type="module">
+  import '@uniaria/elements/tree';
+
+  document.querySelector('#files').addEventListener('action', (event) => {
+    console.log('Opened', event.detail);
+  });
+</script>
+```
+
+The element reads its rows from the markup, nested by their `data-level`
+(see below).
+
+</Tab>
+</Tabs>
+
+### Items and keys
+
+`items` holds the roots, each with its children. Every item needs a key, a
+string that is unique in the whole tree. Without accessors, an item is read
+as `{ key, textValue, isDisabled?, href?, isCheckable?, items? }`. For other
+data, pass accessors instead of copying it: `getKey`, `getTextValue`,
+`getChildren`, `isItemDisabled`, `getHref` and `isItemCheckable`.
+
+`getChildren` tells a leaf from a branch: `undefined` is a leaf, and an
+array a branch, `[]` included, which is a branch whose children aren't
+loaded yet (see [Loading children](#loading-children)). `getTextValue` is
+what typeahead matches, so give every item one. `disabledKeys` disables
+rows by key, besides `isItemDisabled`, and `isDisabled` disables them all.
+
+### Rendering rows
+
+Render every row as a direct child of the root, in the tree's order: depth
+first, a branch before its children. Rows never go inside other rows, so a
+row's keys and focus never reach another row, and the browser can't count
+levels from the markup: UniAria writes `aria-level`, `aria-posinset` and
+`aria-setsize` on every row, and `--tree-level` for your indentation.
+
+Render every row, and UniAria hides the ones under a closed branch with
+`hidden`, so opening and closing renders nothing. A large tree can render
+only the rows on screen instead: select `visibleKeys`, which changes as
+branches open and close, and render those.
+
+```tsx
+import { useTree, useTreeState } from '@uniaria/react/tree';
+
+const tree = useTree({ items: files });
+const visibleKeys = useTreeState(tree, (state) => state.visibleKeys);
+const byKey = new Map(rows.map((file) => [file.key, file]));
+// …render visibleKeys.map((key) => byKey.get(key)) as above.
+```
+
+### Items from markup
+
+Without an `items` property, `<uni-tree>` reads its rows from the markup:
+
+- Every `item` part, in document order, is a row. Its key is its
+  `data-key`, and its text is its `data-text-value`, else its own text with
+  whitespace collapsed.
+- Its `data-level` places it: a row deeper than the row before it is that
+  row's child, and a row without one is a root (level 1).
+- Its `data-href` makes it a link. UniAria writes the link's `href`
+  itself, so leave it out of the markup.
+- `disabled-keys` (a JSON array) disables rows.
+
+Markup trees are static: a branch whose children load later needs the
+`items` property, which takes over from the markup. Each row still needs
+its element with its `data-key`.
+
+### Expansion
+
+`expandedKeys` holds the open branches, seeded by `defaultExpandedKeys`
+(the `default-expanded-keys` attribute). A branch under a closed one can be
+open: it shows open when its parent opens.
+
+Right and Left open and close the focused branch, `*` opens its closed
+siblings, and a press on a branch's `itemToggle` opens or closes it. A
+press on the row itself does too, and Enter and Space, unless the row has
+a checkbox or `shouldExpandOnPress` is `false` (`expand-on-press="false"`),
+for a tree that opens files on a double click. A disabled branch opens and
+closes too, so its enabled children stay reachable.
+
+The actions open and close branches from code (see
+[Actions](#actions)). `expand(key)` opens the branch's ancestors too, so
+it also shows a row deep in the tree.
+
+### Selection
+
+`selectionMode` is `none` by default: rows run `action` and aren't
+selected. With `single`, a press, Enter or Space selects the row and
+replaces the selection; with `multiple`, it toggles the row, and Shift
+selects ranges (see [Keyboard](#keyboard)). `value` holds the selected
+keys. Selection never follows focus, and closing a branch keeps its rows
+selected.
+
+```html
+<uni-tree id="files" selection-mode="multiple">…</uni-tree>
+<script type="module">
+  document.querySelector('#files').addEventListener('valuechange', (event) => {
+    console.log('Selected', event.detail);
+  });
+</script>
+```
+
+### Checkboxes
+
+With `isCheckable` (the `checkable` attribute), rows are checkboxes instead:
+a press, Enter or Space checks or unchecks the row, `value` holds the
+checked keys, and `selectionMode` is ignored. Render an `itemCheckbox` part
+in each row to draw its box; the row's `aria-checked` says its state to
+screen readers.
+
+Checking a branch checks every row under it, unless they all are, then
+unchecks them. A branch reads `mixed` (`data-indeterminate`) while some of
+its rows are checked. Disabled rows keep their state, and a row whose
+`isItemCheckable` is `false` has no checkbox; neither stops a branch from
+checking the rest. `checkStrategy` says what `value` lists:
+
+- **`leaf`**, the default: the checked leaves.
+- **`trunk`**: the outermost checked rows, so a checked folder stands for
+  everything in it.
+- **`branch`**: every checked row, branches and leaves.
+- **`independent`**: each row alone, never `mixed`.
+
+`treeCheckStates()` from `@uniaria/core/collections` computes each row's
+state from `value`, for a framework that renders it.
+
+### Links
+
+A row with an `href` is a link: render it as an `<a>`, and UniAria writes
+its `href` and `role="treeitem"`. A link is never selected or checked and
+runs no `action`.
+
+- **Enter** is the browser's: it follows the link, so Ctrl or ⌘ opens a new
+  tab and Shift a new window, as on any link.
+- **A press** clicks the link natively, modifiers included.
+- **Space** opens it too, through a click on the link with the modifiers
+  you held.
+- A disabled link has no `href`, so nothing opens it. A branch that is a
+  link opens and closes with Right, Left and its toggle.
+
+`currentKey` marks the row of the page the user is on, with
+`aria-current="page"` and `data-current`, and Tab enters the tree there. Its
+ancestors are yours to open: `defaultExpandedKeys`, or `expand(currentKey)`.
+
+### Loading children
+
+A branch whose `getChildren()` returns `[]` hasn't loaded its children. It
+shows closed and opens like any branch, and you load them:
+
+1. It opens, and `expandedKeysChange` reports its key.
+2. Put its key in `loadingKeys`: the row reads busy (`aria-busy="true"`,
+   `data-loading`).
+3. Pass the new `items` with its children, and take the key out of
+   `loadingKeys`. A branch that turned out empty returns `undefined` from
+   `getChildren()` and becomes a leaf.
+
+```tsx
+const [items, setItems] = useState(roots);
+const [loadingKeys, setLoadingKeys] = useState<string[]>([]);
+const tree = useTree({
+  items,
+  loadingKeys,
+  async onExpandedKeysChange(keys) {
+    const key = keys.find((each) => isNotLoaded(items, each));
+    if (!key) return;
+    setLoadingKeys((now) => [...now, key]);
+    setItems(withChildren(items, key, await fetchChildren(key)));
+    setLoadingKeys((now) => now.filter((each) => each !== key));
+  },
+});
+```
+
+A failed load is yours to show, in the row's description or extras. Focus
+stays on the branch throughout.
+
+### Labels, descriptions and extras
+
+A row is named by its text. Render an `itemLabel` part inside it to name it
+by that part alone, and an `itemDescription` part to describe it, so the
+description stays out of its name. An `itemExtras` part holds what sits at
+its end, a size, a count or a badge, and describes it after its
+description. Nothing inside a row may take focus: the toggle and the
+checkbox are drawings that UniAria hides from screen readers, and they
+take presses only.
+
+In markup, give a row with a description a `data-text-value`, since its
+own text would include the description.
+
+### Disabled rows
+
+A disabled row still takes focus, so a screen reader reads it as disabled,
+with its description saying why, and it opens and closes. A press, Enter or
+Space on it selects, checks and runs nothing.
+
+## Anatomy
+
+| Part              | Element                    | Notes                                                                                                                                                                              |
+| ----------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `root`            | any, usually `div` or `ul` | The tree: `role="tree"`, `aria-multiselectable` while several rows can be selected or checked. Focus sits on a row, never here: focus landing on it moves on.                      |
+| `empty`           | any, outside the root      | Optional. What shows while there are no rows; `hidden` while there are, and the tree's description while there aren't.                                                             |
+| `item`            | any; `a` for a link        | One per row, branches included, each a direct child of the root. Gets its role, the roving `tabindex`, its level and position, `aria-expanded`, `aria-selected` or `aria-checked`. |
+| `itemLabel`       | any, inside the item       | Optional. Names the row (`aria-labelledby`), so the rest of its content stays out of the name.                                                                                     |
+| `itemDescription` | any, inside the item       | Optional. Describes the row (`aria-describedby`).                                                                                                                                  |
+| `itemExtras`      | any, inside the item       | Optional. A size, a count, a badge; describes the row unless it is `aria-hidden`.                                                                                                  |
+| `itemToggle`      | any, inside the item       | Optional. The chevron: `aria-hidden="true"`. A press on it opens or closes the branch and does nothing else.                                                                       |
+| `itemCheckbox`    | any, inside the item       | Optional, with `isCheckable`. The checkbox drawing: `aria-hidden="true"`. A press on it checks or unchecks the row only.                                                           |
+
+Every item part carries the row's key in `data-key` in markup.
+
+## Props
+
+| Prop                                                                                    | Attribute                      | Type                                             | Default  | Description                                                                                                          |
+| --------------------------------------------------------------------------------------- | ------------------------------ | ------------------------------------------------ | -------- | -------------------------------------------------------------------------------------------------------------------- |
+| `items`                                                                                 | — (a property, or markup)      | `readonly Item[]`                                | `[]`     | The roots, each with its children.                                                                                   |
+| `getKey`, `getTextValue`, `getChildren`, `isItemDisabled`, `getHref`, `isItemCheckable` | — (properties)                 | `(item: Item) => …`                              | fields   | How to read an item: `item.key`, `item.textValue`, `item.items`, `item.isDisabled`, `item.href`, `item.isCheckable`. |
+| `disabledKeys`                                                                          | `disabled-keys` (JSON)         | `readonly string[]`                              | `[]`     | Disabled rows, by key.                                                                                               |
+| `selectionMode`                                                                         | `selection-mode`               | `'none' \| 'single' \| 'multiple'`               | `'none'` | How rows are selected. Ignored with `isCheckable`.                                                                   |
+| `isCheckable`                                                                           | `checkable`                    | `boolean`                                        | `false`  | Rows are checkboxes, and `value` holds the checked keys.                                                             |
+| `checkStrategy`                                                                         | `check-strategy`               | `'leaf' \| 'trunk' \| 'branch' \| 'independent'` | `'leaf'` | What `value` lists with `isCheckable`.                                                                               |
+| `value` / `defaultValue`                                                                | — (properties)                 | `readonly string[]`                              | `[]`     | The selected or checked keys. `null` holds none. Keys the tree doesn't hold yet stay in it.                          |
+| `expandedKeys` / `defaultExpandedKeys`                                                  | `default-expanded-keys` (JSON) | `readonly string[]`                              | `[]`     | The open branches.                                                                                                   |
+| `shouldExpandOnPress`                                                                   | `expand-on-press`              | `boolean`                                        | `true`   | A press on a branch row without a checkbox opens or closes it too. `expand-on-press="false"` turns it off.           |
+| `currentKey`                                                                            | `current-key`                  | `string \| null`                                 | `null`   | The row of the page the user is on: `aria-current="page"`, and where Tab enters.                                     |
+| `loadingKeys`                                                                           | `loading-keys` (JSON)          | `readonly string[]`                              | `[]`     | Branches whose children are loading: `aria-busy="true"`.                                                             |
+| `isDisabled`                                                                            | `disabled`                     | `boolean`                                        | `false`  | Every row is disabled, and the tree has no tab stop.                                                                 |
+| `labelledBy`                                                                            | `labelled-by`                  | `string`                                         | —        | Ids of the elements that name the tree. Without it, give the root an `aria-label`.                                   |
+
+## Events
+
+| Event                | Callback prop          | Detail              | When                                                                                                                                          |
+| -------------------- | ---------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `valuechange`        | `onValueChange`        | `readonly string[]` | Rows were selected or checked. Never for a value you set.                                                                                     |
+| `expandedkeyschange` | `onExpandedKeysChange` | `readonly string[]` | A branch opened or closed: a press, a key or an action. Never for keys you set.                                                               |
+| `action`             | `onAction`             | `string` (the key)  | A row was pressed, or Enter or Space reached it, after any other change. Not for a link, which navigates, a disabled row, or the toggle part. |
+
+Both changes carry their details second (see
+[Why a value changed](../guide/state.md#why-a-value-changed)): for `value`,
+`option` for a row that selects, `press` for one that checks and
+`navigation` for Shift with a key and Ctrl+A; for `expandedKeys`,
+`trigger` for a press, Enter or Space, `navigation` for Right, Left and
+`*`, and `action` for an action.
+
+The element dispatches each event on itself, bubbling, with the detail in
+`event.detail`; `valuechange` and `expandedkeyschange` are cancelable and
+carry the same `reason` and `source` as properties, and
+`event.preventDefault()` cancels the change.
+
+## Actions
+
+| Action          | What it does                                                                                      |
+| --------------- | ------------------------------------------------------------------------------------------------- |
+| `expand(key)`   | Opens the branch and every closed ancestor, so its children show; for a leaf, its ancestors only. |
+| `collapse(key)` | Closes the branch. Branches under it keep their own state.                                        |
+| `expandAll()`   | Opens every branch whose children are loaded.                                                     |
+| `collapseAll()` | Closes every branch.                                                                              |
+
+Each reports `expandedKeysChange` with the reason `action`, unless nothing
+changed. Call them as `tree.actions.expand('src')` in React and Vue, and as
+`element.expand('src')` on the element. A branch that closes around the
+focused row moves focus to that branch.
+
+## State
+
+| Field          | Type                | Meaning                                                                    |
+| -------------- | ------------------- | -------------------------------------------------------------------------- |
+| `value`        | `readonly string[]` | The selected or checked keys.                                              |
+| `expandedKeys` | `readonly string[]` | The open branches.                                                         |
+| `visibleKeys`  | `readonly string[]` | The rows on screen, in order: the roots and the children of open branches. |
+| `focusedKey`   | `string \| null`    | The row with focus, or the one Tab will focus; `null` in a disabled tree.  |
+| `isEmpty`      | `boolean`           | There are no rows.                                                         |
+| `isDisabled`   | `boolean`           | The whole tree is disabled.                                                |
+
+Select what you need with `useTreeState`, and the component renders again
+only when it changes: `useTreeState(tree, (s) => s.expandedKeys.includes(key))`
+for one row. On the custom element, read `element.instance.getState()`. See
+[State](../guide/state.md).
+
+## Styling
+
+| Attribute            | On                             | When                                                              |
+| -------------------- | ------------------------------ | ----------------------------------------------------------------- |
+| `data-uni="tree"`    | root                           | Always.                                                           |
+| `data-multiple`      | root                           | Several rows can be selected or checked.                          |
+| `data-empty`         | root                           | There are no rows.                                                |
+| `--tree-level`       | item                           | The row's level, from 1, for its indentation.                     |
+| `data-branch`        | every item part                | The row is a branch, loaded or not.                               |
+| `data-expanded`      | every item part                | The branch is open.                                               |
+| `data-selected`      | every item part                | The row is selected, or checked.                                  |
+| `data-indeterminate` | every item part                | The row's checkbox is `mixed`.                                    |
+| `data-checkable`     | every item part                | The row has a checkbox.                                           |
+| `data-link`          | every item part                | The row is a link.                                                |
+| `data-current`       | every item part                | The row is the current page's.                                    |
+| `data-loading`       | every item part                | Its children are loading.                                         |
+| `data-focused`       | item                           | It has focus.                                                     |
+| `data-focus-visible` | item, root                     | It has focus from the keyboard.                                   |
+| `data-hovered`       | item                           | A mouse or pen is over it, and it isn't disabled.                 |
+| `data-pressed`       | item, itemToggle, itemCheckbox | It is being pressed.                                              |
+| `data-disabled`      | every part                     | The row is disabled, or the whole tree.                           |
+| `hidden`             | item, empty                    | A row under a closed branch; the empty part while there are rows. |
+
+```css
+[data-uni='tree'] [data-element='Item'] {
+  padding-inline-start: calc(var(--tree-level) * 1rem);
+}
+[data-uni='tree'] [data-element='Item'][data-focused] {
+  background: #eef;
+}
+[data-uni='tree'] [data-element='ItemToggle']::before {
+  content: '▸';
+}
+[data-uni='tree'] [data-element='ItemToggle'][data-expanded]::before {
+  content: '▾';
+}
+```
+
+A closed row is `hidden`: a style that sets its `display` hides it no
+more, so set it only on `:not([hidden])` rows.
+
+### Default styles
+
+The optional [`@uniaria/styles`](../guide/default-styles.md) package draws
+the tree as in the demo above: no box of its own, and each row as a
+listbox option's, indented by its level. A leaf keeps the toggle's room,
+so its text lines up with a branch's. A selected row and the current
+page's take the accent fill; a checked row keeps the row's colors and
+shows its checkbox, Checkbox's box with its check or dash. The toggle is a
+chevron that turns down as the branch opens.
+
+## Keyboard
+
+On a row:
+
+| Key                             | Behavior                                                                                                       |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| ArrowDown, ArrowUp              | The next or previous row on screen, disabled ones included. No wrapping.                                       |
+| ArrowRight                      | A closed branch opens. An open branch: its first child. A leaf: nothing. Swapped with ArrowLeft right to left. |
+| ArrowLeft                       | An open branch closes. Otherwise, the parent.                                                                  |
+| Home, End                       | The first or last row on screen.                                                                               |
+| PageDown, PageUp                | By a page of rows.                                                                                             |
+| `*`                             | Opens every closed sibling branch.                                                                             |
+| A printable character           | Typeahead: the next row on screen whose text starts with what was typed.                                       |
+| Enter                           | As a press on the row. On a link, the browser follows it.                                                      |
+| Space                           | As a press on the row. On a link, opens it through a click. During typeahead, it types a space.                |
+| Shift+ArrowDown, Shift+ArrowUp  | `multiple`: moves and selects the range from the anchor. Shift+PageDown and Shift+PageUp too.                  |
+| Ctrl+Shift+Home, Ctrl+Shift+End | `multiple`: selects to the first or last row (⌘ on Apple platforms).                                           |
+| Shift+Space                     | `multiple`: selects the range from the anchor to the row.                                                      |
+| Ctrl+A                          | `multiple`: selects every enabled row on screen (⌘A on Apple platforms).                                       |
+
+A press on a row does what Enter and Space do: a link opens; otherwise the
+row is checked, or selected, a branch without a checkbox opens or closes,
+and `action` reports it. Shift+click selects the range in `multiple`.
+Escape isn't handled, so a popover around the tree closes. Tab moves on
+from the tree: it is one tab stop, on the row focused last, or before any,
+the `currentKey` row, else the first selected or checked row, else the
+first.
+
+## Accessibility
+
+- **A name.** Give the tree an `aria-label`, or name it with `labelledBy`;
+  in development, UniAria warns when it has none.
+- **Flat rows.** Rows are siblings rather than nested `group`s, so every
+  row carries `aria-level`, `aria-posinset` and `aria-setsize`, as the
+  WAI-ARIA pattern requires for that structure.
+- **No controls in rows.** The toggle and the checkbox are drawings hidden
+  from screen readers: the row's `aria-expanded` and `aria-checked` say
+  their state, and presses on them still work.
+- **Disabled rows keep focus** and open and close, so a screen reader
+  hears the row and its description, and a disabled folder's enabled
+  files stay reachable.
+- **Focus** moves to the branch that closes around it, and to a
+  neighboring row when its row is removed.
+- **Hover** marks the row under a mouse or pen; it doesn't move focus.
+- **Spoken output.** An open branch in a selecting tree reads "treeitem,
+  Docs, expanded, level 1, position 1, not selected, set size 2"; a checked
+  leaf "treeitem, Apple, checked, level 2, position 1, set size 2"; a
+  branch with some leaves checked "partially checked"; the current page's
+  link "current page"; a loading branch "busy". Rows under a closed branch
+  aren't read. Without an `itemLabel`, extras join a row's name
+  ("License1 KB"), which is what the label part is for.
+- **Agents.** The [agent bridge](../guide/agents.md) lists a tree as `tree`
+  with every row as an item, closed ones included, and `expanded`, with
+  `value` while it selects or `checked` while it checks. Its actions are
+  `setExpanded`, `expand`, `collapse`, `expandAll`, `collapseAll`, and
+  `setValue` or `setChecked`, which refuse disabled rows and links.
+
+## Compared with other libraries
+
+- **Cube UI Kit's `Tree`** is the model for checkboxes, their strategies
+  and lazy children. It is a `treegrid` whose rows hold controls; this one
+  is a `tree`, the WAI-ARIA pattern's, whose rows hold none, and its
+  checkboxes replace selection instead of joining it, so Space does one
+  thing. Disabled rows open here, so their children stay reachable. Row
+  menus wait for grid mode.
+- **React Aria's `useTree`** is also a `treegrid`, and opens a branch on a
+  press only when the tree has no selection, action or link; here a press
+  opens it unless the row has a checkbox, or `shouldExpandOnPress` is
+  `false`. It skips disabled rows, which stay focusable here.
+- **UI SDK's tree** is the model for the agent bridge's names and the
+  checkbox strategies. It loads children itself; here you load them, with
+  `loadingKeys`.
+- **Virtualization and reordering** aren't here yet. Render only
+  `visibleKeys` for a large tree until then.

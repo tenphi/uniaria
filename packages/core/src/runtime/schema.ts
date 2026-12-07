@@ -52,6 +52,14 @@ export interface ItemsAdoption {
   readonly item: string;
   readonly section?: string;
   /**
+   * The attribute holding each item's level, from 1 (1 when it is missing),
+   * for items written flat that nest (the Tree spec, Resolved questions 13):
+   * an item deeper than the one before it is that item's child, in its
+   * `items`, and one at the same level or shallower closes the items
+   * between.
+   */
+  readonly level?: string;
+  /**
    * More of each item read from its part's attributes, by attribute: the
    * field it sets, and its type, `text` for the attribute's value or
    * `boolean` for whether it is there. Splitter's panels read their sizes

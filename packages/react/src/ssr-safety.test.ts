@@ -36,6 +36,7 @@ const entries = {
   '@uniaria/react/menu-list': () => import('./menu-list'),
   '@uniaria/react/tag-group': () => import('./tag-group'),
   '@uniaria/react/menu': () => import('./menu'),
+  '@uniaria/react/tree': () => import('./tree'),
 };
 
 describe('SSR safety', () => {

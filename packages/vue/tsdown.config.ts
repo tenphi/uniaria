@@ -35,6 +35,7 @@ export default defineConfig({
     'menu-list': 'src/menu-list.ts',
     'tag-group': 'src/tag-group.ts',
     menu: 'src/menu.ts',
+    tree: 'src/tree.ts',
   },
   format: 'esm',
   platform: 'neutral',

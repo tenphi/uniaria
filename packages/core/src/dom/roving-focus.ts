@@ -30,7 +30,7 @@
  *   instead of falling to the page (`createFocusRecovery`). When the item
  *   focused last leaves while focus is elsewhere, the tab stop moves to its
  *   neighbour the same way, as React Aria's lists do, rather than back to
- *   the first item.
+ *   the first item. `fallback()` replaces the rule for both.
  * - An item `focus()` or a move names that isn't rendered yet (next month's
  *   day, a virtualized row) is remembered: it takes the tab stop once it is
  *   an item, and focus once its element attaches, unless focus went
@@ -74,16 +74,21 @@
  *   native range and radio inputs, whose arrows change their value.
  *
  * The items are data (`collection()`), and a definition renders them as item
- * parts: spread `itemProps(key)` into its `connectItem()`.
+ * parts: spread `itemProps(key)` into its `connectItem()`. The short form
+ * names the item part and reads the items: `{ part: 'item', items }` builds
+ * the collection with the default accessors (`DefaultItem`), memoized on the
+ * array, and finds each item's element in the part and the root in `root`.
  */
 
 import type {
   ArrowAxis,
+  DefaultItem,
   ListCollection,
   NavigationIntent,
 } from '../collections';
 import {
   arrowDirection,
+  createListCollection,
   createTypeahead,
   findByText,
   searchCollator,
@@ -140,14 +145,54 @@ function focusPlaceOf(node: Node | null | undefined): FocusPlace {
 /** Typing extends nothing, even with Shift for a capital letter. */
 const TYPED: NavigationIntent = { isExtending: false, isFocusOnly: false };
 
-export interface RovingFocusOptions {
-  readonly collection: () => ListCollection<unknown>;
-  /** The element of an item, from its key: `ctx.itemElement('item', key)`. */
-  element(key: string): HTMLElement | null;
+/** Where the items come from: `items`, or a `collection` of your own. */
+export type RovingFocusItems =
+  | {
+      /**
+       * The items, read with the default accessors (`DefaultItem`: `key`,
+       * `textValue`, `isDisabled`), into a collection built again only when
+       * the array changes: `ctx.props.items`.
+       */
+      readonly items: () => readonly DefaultItem[];
+      readonly collection?: never;
+    }
+  | {
+      /** The items as a collection, for accessors of your own. */
+      readonly collection: () => ListCollection<unknown>;
+      readonly items?: never;
+    };
+
+/** How an item's element is found: by its `part`, or by `element`. */
+export type RovingFocusElements =
+  | {
+      /**
+       * The item part: each item's element is that part's for its key, and
+       * `root()` defaults to the `root` part's element.
+       */
+      readonly part: string;
+      readonly element?: never;
+    }
+  | {
+      readonly part?: never;
+      /** The element of an item, from its key, for a lookup of your own. */
+      readonly element: (key: string) => HTMLElement | null;
+    };
+
+/**
+ * One of `items` or `collection`, and one of `part` or `element`, with the
+ * rest of `RovingFocusSettings`.
+ */
+export type RovingFocusOptions = RovingFocusSettings &
+  RovingFocusItems &
+  RovingFocusElements;
+
+/** The options other than where the items and their elements come from. */
+export interface RovingFocusSettings {
   /**
    * The composite's element: the arrows follow its reading direction
    * (without it, the focused item's), typeahead its language, and recovery
-   * sends focus to it when no item is left.
+   * sends focus to it when no item is left. With `part`, the `root` part's
+   * element.
    */
   readonly root?: () => Element | null;
   /** Which arrows move; horizontal by default. */
@@ -194,7 +239,9 @@ export interface RovingFocusOptions {
    * Where focus goes when the focused item leaves, instead of the next item
    * or the previous one; `null` lets it fall to the page, and `undefined`
    * keeps the rule (a tree focuses the branch that closed around the item,
-   * else the rule).
+   * else the rule). When the item focused last leaves while focus is
+   * elsewhere, the item whose element it names takes the tab stop, and
+   * `null` leaves the tab stop to `initialKey()` or the first item.
    */
   fallback?(lost: LostFocus): HTMLElement | null | undefined;
 }
@@ -236,12 +283,52 @@ export interface RovingFocus {
  */
 export const PENDING_MS = 1000;
 
-export function createRovingFocus(
-  ctx: InteractionContext & {
-    invalidateItems(keys?: Iterable<string>): void;
-  },
+/** The setup context roving focus takes: any `SetupContext` satisfies it. */
+export type RovingFocusContext = InteractionContext & {
+  itemElement(part: string, key: string): unknown;
+  invalidateItems(keys?: Iterable<string>): void;
+};
+
+/** The options with `items` and `part` turned into what they stand for. */
+type ResolvedOptions = RovingFocusSettings & {
+  readonly collection: () => ListCollection<unknown>;
+  element(key: string): HTMLElement | null;
+};
+
+function resolveOptions(
+  ctx: RovingFocusContext,
   options: RovingFocusOptions,
+): ResolvedOptions {
+  const { items, part } = options;
+  let read: readonly DefaultItem[] | undefined;
+  let built: ListCollection<unknown> | undefined;
+  const collection =
+    options.collection ??
+    (() => {
+      const now = items!();
+      if (!built || now !== read) {
+        read = now;
+        built = createListCollection(now);
+      }
+      return built;
+    });
+  const element =
+    options.element ??
+    ((key: string) =>
+      (ctx.itemElement(part!, key) as HTMLElement | null) ?? null);
+  const root =
+    options.root ??
+    (part === undefined
+      ? undefined
+      : () => (ctx.element('root') as Element | null) ?? null);
+  return { ...options, collection, element, root };
+}
+
+export function createRovingFocus(
+  ctx: RovingFocusContext,
+  given: RovingFocusOptions,
 ): RovingFocus {
+  const options = resolveOptions(ctx, given);
   const focused = ctx.state<string | null>(null);
   const last = ctx.state<string | null>(null);
 
@@ -288,14 +375,6 @@ export function createRovingFocus(
     },
   );
 
-  const recovery = createFocusRecovery(ctx, {
-    collection: options.collection,
-    element: (key) => options.element(key),
-    isItemFocusable: canFocus,
-    container: rootElement,
-    ...(options.fallback ? { fallback: options.fallback } : {}),
-  });
-
   /** The nearest key around `index` in `keys` that `isOk`, after it first. */
   const nearest = (
     keys: readonly string[],
@@ -314,16 +393,49 @@ export function createRovingFocus(
   // The item focused last left, or can't take focus anymore, while focus is
   // elsewhere: the tab stop moves to its neighbour in the old order,
   // preferring an enabled one. Recovery moves focus itself off a focused one.
+  // Watched before recovery's own watch, which forgets the item it holds.
   ctx.watch(options.collection, (list, previous) => {
     const remembered = last.get();
     if (remembered === null || focused.get() === remembered) return;
     if (canFocus(remembered)) return;
     const option = previous.get(remembered);
     if (!option) return;
+    // `fallback` picks it as it picks where focus goes: a tree's branch
+    // that closed around the item. Recovery asks it for an item that held
+    // focus, unless focus has gone elsewhere since.
+    const element = options.element(remembered);
+    const { page, tree } = focusPlaceOf(rootElement() ?? element);
+    const isElsewhere =
+      !!page &&
+      page.isConnected &&
+      page !== page.ownerDocument.body &&
+      !(element && tree && element.contains(tree));
+    const chosen =
+      recovery.heldKey() === remembered && !isElsewhere
+        ? undefined
+        : options.fallback?.({ key: remembered, index: option.index, element });
+    if (chosen === null) {
+      last.set(null);
+      return;
+    }
+    const replacement =
+      chosen && list.keys.find((key) => options.element(key) === chosen);
+    if (replacement && canFocus(replacement)) {
+      last.set(replacement);
+      return;
+    }
     last.set(
       nearest(previous.keys, option.index, (key) => list.isEnabled(key)) ??
         nearest(previous.keys, option.index, canFocus),
     );
+  });
+
+  const recovery = createFocusRecovery(ctx, {
+    collection: options.collection,
+    element: (key) => options.element(key),
+    isItemFocusable: canFocus,
+    container: rootElement,
+    ...(options.fallback ? { fallback: options.fallback } : {}),
   });
 
   /** Focuses an element, and says whether it took focus. */
