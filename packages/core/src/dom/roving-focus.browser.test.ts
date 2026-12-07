@@ -14,7 +14,7 @@ interface Tool {
 
 /** A toolbar, as the custom components guide builds it. */
 const defineToolbar = (
-  extra: Pick<RovingFocusOptions, 'move' | 'fallback' | 'onMove'> = {},
+  extra: Pick<RovingFocusOptions, 'move' | 'fallback' | 'onMove' | 'root'> = {},
 ) =>
   defineBehavior({
     name: 'toolbar',
@@ -226,6 +226,17 @@ describe('createRovingFocus', () => {
       'bold',
       'strike',
     ]);
+  });
+
+  it('without a root, follows the reading direction of the items', async () => {
+    const rootless = defineToolbar({ root: undefined });
+    const { buttons } = render({}, undefined, 'rtl', rootless);
+    buttons.get('bold')!.focus();
+    // The items are right to left, so Left moves forward.
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(document.activeElement).toBe(buttons.get('underline'));
+    await userEvent.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(buttons.get('bold'));
   });
 
   it('enters at the initial key and takes the vertical arrows when vertical', async () => {

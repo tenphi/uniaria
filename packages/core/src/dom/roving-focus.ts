@@ -7,7 +7,8 @@
  * - The tab stop is the item focused last, else `initialKey()` (a tab list's
  *   selected tab), else the first enabled item.
  * - The arrows follow `axis()` (horizontal by default) and the reading
- *   direction of `root()`: right to left, Left and Right swap.
+ *   direction of `root()`, else of the focused item: right to left, Left
+ *   and Right swap.
  * - With `isWrapping()`, moving past an end wraps to the other.
  * - `onMove()` runs after a key moved focus: a tab list selects the tab
  *   there (selection follows focus).
@@ -142,9 +143,9 @@ export interface RovingFocusOptions {
   /** The element of an item, from its key: `ctx.itemElement('item', key)`. */
   element(key: string): HTMLElement | null;
   /**
-   * The composite's element: the arrows follow its reading direction,
-   * typeahead its language, and recovery sends focus to it when no item is
-   * left.
+   * The composite's element: the arrows follow its reading direction
+   * (without it, the focused item's), typeahead its language, and recovery
+   * sends focus to it when no item is left.
    */
   readonly root?: () => Element | null;
   /** Which arrows move; horizontal by default. */
@@ -498,9 +499,10 @@ export function createRovingFocus(
   const arrowTarget = (key: string, event: KeyboardEvent) => {
     const list = options.collection();
     const isWrapping = options.isWrapping?.() ?? false;
+    // Without a root, the item's own direction, as for its controls.
     const direction = arrowDirection(event.key, {
       axis: options.axis?.() ?? 'horizontal',
-      isRtl: isRtl(options.root?.()),
+      isRtl: isRtl(options.root?.() ?? options.element(key)),
     });
     if (!isFocusableWhenDisabled()) {
       if (direction !== null) {
