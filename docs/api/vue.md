@@ -48,8 +48,8 @@ definition, and `use<Name>State(ui, selector, isEqual?)` is
 rules, types narrowed to the component. Each entry imports only its own
 definition, so an app bundles only the components it uses. The collection
 components' composables (`useListbox`, `useSelect`, `useCombobox`,
-`useAutocomplete`) take the item's type from `items`, in an object or a
-getter, so `getKey: (item) => item.id` knows the item.
+`useAutocomplete`, `useTabs`) take the item's type from `items`, in an
+object or a getter, so `getKey: (item) => item.id` knows the item.
 
 The entries and names are the same as React's: `@uniaria/vue/<component>`
 exports `use<Component>` and `use<Component>State`, such as
