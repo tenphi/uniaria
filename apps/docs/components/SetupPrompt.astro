@@ -1,0 +1,141 @@
+---
+/**
+ * The Copy prompt dialog and its trigger: pick a framework, a project and
+ * the styles, read the setup prompt, copy it. Built on UniAria's own custom
+ * elements (`<uni-dialog>`, `<uni-radio-group>`, `<uni-button>`), styled in
+ * `setup-prompt.ts` and run by `setup-prompt.client.ts`; the prompts come
+ * from `../lib/setup-prompts`. The server renders the first framework's
+ * first project with the default styles, which the script replaces with
+ * the saved choice.
+ *
+ * Props: `label`, the trigger's text. The slot goes before the trigger.
+ */
+
+import { frameworks, setupPrompt, styleChoices } from '../lib/setup-prompts';
+import {
+  SetupPromptButton,
+  SetupPromptChoice,
+  SetupPromptDialog,
+  SetupPromptOption,
+  SetupPromptRoot,
+} from './setup-prompt';
+
+interface Props {
+  label?: string;
+}
+
+const { label = 'Copy setup prompt' } = Astro.props;
+const [first] = frameworks;
+const prompt = setupPrompt({ frameworkId: first!.id });
+---
+
+<SetupPromptRoot>
+  <slot />
+  <uni-dialog data-setup-prompt="">
+    <SetupPromptButton
+      type="button"
+      data-uni-part="dialog-trigger"
+      data-primary=""
+    >
+      {label}
+    </SetupPromptButton>
+    <SetupPromptDialog data-uni="dialog">
+      <div data-element="Header">
+        <h2 data-element="Title">Copy a setup prompt</h2>
+        <p data-element="Description">
+          Pick your framework, project and styles, then paste the prompt into
+          your coding agent, in an empty folder or your project's.
+        </p>
+      </div>
+      <uni-radio-group name="setup-framework" data-choice="framework">
+        <SetupPromptChoice data-uni="radio-group">
+          <span data-element="Label">Framework</span>
+          <div data-element="Options">
+            {
+              frameworks.map((framework) => (
+                <uni-radio value={framework.id}>
+                  <SetupPromptOption data-uni="radio">
+                    <input
+                      data-element="Input"
+                      type="radio"
+                      checked={framework === first}
+                    />
+                    <span data-element="Label">{framework.name}</span>
+                    <span data-element="Indicator" />
+                  </SetupPromptOption>
+                </uni-radio>
+              ))
+            }
+          </div>
+        </SetupPromptChoice>
+      </uni-radio-group>
+      {
+        frameworks.map((framework) => (
+          <uni-radio-group
+            name={`setup-project-${framework.id}`}
+            data-choice="project"
+            data-framework={framework.id}
+            hidden={framework === first ? undefined : ""}
+          >
+            <SetupPromptChoice data-uni="radio-group">
+              <span data-element="Label">Project</span>
+              <div data-element="Options">
+                {framework.projects.map((project, index) => (
+                  <uni-radio value={project.id}>
+                    <SetupPromptOption data-uni="radio">
+                      <input
+                        data-element="Input"
+                        type="radio"
+                        checked={index === 0}
+                      />
+                      <span data-element="Label">{project.name}</span>
+                      <span data-element="Indicator" />
+                    </SetupPromptOption>
+                  </uni-radio>
+                ))}
+              </div>
+            </SetupPromptChoice>
+          </uni-radio-group>
+        ))
+      }
+      <uni-radio-group name="setup-styles" data-choice="styles">
+        <SetupPromptChoice data-uni="radio-group">
+          <span data-element="Label">Styles</span>
+          <div data-element="Options">
+            {
+              styleChoices.map((styles, index) => (
+                <uni-radio value={styles.id}>
+                  <SetupPromptOption data-uni="radio">
+                    <input
+                      data-element="Input"
+                      type="radio"
+                      checked={index === 0}
+                    />
+                    <span data-element="Label">{styles.name}</span>
+                    <span data-element="Indicator" />
+                  </SetupPromptOption>
+                </uni-radio>
+              ))
+            }
+          </div>
+        </SetupPromptChoice>
+      </uni-radio-group>
+      <pre data-element="Prompt" tabindex="0" aria-label="Prompt">{prompt}</pre>
+      <div data-element="Actions">
+        <SetupPromptButton type="button" data-element="Close">
+          Close
+        </SetupPromptButton>
+        <uni-button data-copy>
+          <SetupPromptButton type="button" data-uni="button" data-primary="">
+            <span data-element="Idle">Copy prompt</span>
+            <span data-element="Done">Copied</span>
+          </SetupPromptButton>
+        </uni-button>
+      </div>
+    </SetupPromptDialog>
+  </uni-dialog>
+</SetupPromptRoot>
+
+<script>
+  import './setup-prompt.client';
+</script>

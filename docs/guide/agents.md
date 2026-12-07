@@ -22,7 +22,7 @@ harness written for UI SDK drives a UniAria page unchanged.
 
 This page is about agents that operate a page. A coding agent that writes
 code with UniAria gets its docs and the `uniaria-build` skill instead: see
-[Coding agents](./getting-started.mdx#coding-agents).
+[Set up with your coding agent](./getting-started.mdx#set-up-with-your-coding-agent).
 
 ## Set it up
 

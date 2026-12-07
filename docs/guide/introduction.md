@@ -102,7 +102,7 @@ The [agent bridge](./agents.md), `@uniaria/core/agent`, lets an AI agent
 read the components on a page and operate them, a whole task in one call,
 through the same definitions a person's input runs. For coding agents,
 `@uniaria/core` ships its docs and a skill for building with UniAria: see
-[Coding agents](./getting-started.mdx#coding-agents).
+[Set up with your coding agent](./getting-started.mdx#set-up-with-your-coding-agent).
 
 ## Status
 
