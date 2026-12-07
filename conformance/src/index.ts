@@ -49,6 +49,7 @@ import { tooltipConformance } from './tooltip/tooltip.conformance';
 import { tooltipItemsConformance } from './tooltip/items.conformance';
 import { toolbarConformance } from './toolbar/toolbar.conformance';
 import { treeConformance } from './tree/tree.conformance';
+import { treeVirtualizationConformance } from './tree/virtualization.conformance';
 
 export {
   agentConformance,
@@ -196,6 +197,7 @@ export type {
   TreeProps,
   TreeSelectionMode,
   TreeState,
+  TreeVirtualizationProps,
 } from './tree/types';
 
 /** Every suite, in roadmap order. */
@@ -250,8 +252,9 @@ export const suites = [
   menuConformance,
   menuContextConformance,
   menuSubmenuConformance,
-  // The Tree spec (phase 20).
+  // The Tree spec (phase 20), and its virtualization (phase 22).
   treeConformance,
+  treeVirtualizationConformance,
   // The TagGroup spec (phase 21).
   tagGroupConformance,
 ];
