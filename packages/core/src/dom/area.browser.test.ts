@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindable, createInstance, defineBehavior, prop } from '../runtime';
 import type { ChangeOptions } from '../runtime';
 import { createArea } from './area';
-import type { AreaOptions, AreaValue } from './area';
+import type { Area, AreaOptions, AreaValue } from './area';
 import { createBinder } from './binder';
 
 const stops: (() => void)[] = [];
@@ -226,6 +226,31 @@ describe('createArea with a pointer', () => {
     expect(value()).toEqual({ x: 0.5, y: 0.5 });
     pointer('pointerup', at(0.2, 0.2));
     expect(commits).toEqual([]);
+  });
+
+  it('puts back a value off the step grid exactly on Escape', () => {
+    // A color's saturation and brightness rarely sit on a step.
+    const { root, xInput, at, value } = mount({
+      value: { x: 0.4273, y: 0.6181 },
+    });
+    pointer('pointerdown', at(0.1, 0.1), root);
+    pointer('pointermove', at(0.2, 0.2));
+    key(xInput, 'Escape');
+    expect(value()).toEqual({ x: 0.4273, y: 0.6181 });
+  });
+
+  it('ends a press as the instance stops, so no release after commits', () => {
+    const { root, at, instance, commits } = mount();
+    pointer('pointerdown', at(0.1, 0.1), root);
+    instance.stop();
+    // Finished at the stop, as a drag is.
+    expect(commits).toEqual([
+      { value: { x: 0.1, y: 0.9 }, change: expect.anything() },
+    ]);
+    pointer('pointerup', at(0.1, 0.1));
+    expect(commits).toHaveLength(1);
+    instance.start();
+    expect((instance.api as unknown as Area).isDragging()).toBe(false);
   });
 
   it('runs x from the right in a right-to-left page', () => {

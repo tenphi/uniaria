@@ -27,8 +27,8 @@
  *   one on the box itself moves it (`allowsMove()`). Shift on a corner
  *   keeps the ratio the box started with, unless `aspect()` sets one. The
  *   drop asks for the boxes once, through `onResize()`, with the reason
- *   `drag`; Escape puts the box back. `draw()` pulls a new box out of a
- *   press on empty space.
+ *   `drag`, unless `boxes()` lost the box mid-drag; Escape puts the box
+ *   back. `draw()` pulls a new box out of a press on empty space.
  * - **Keyboard.** Arrows on a focused handle move its edges a `step()`,
  *   Shift a `largeStep()`; an edge handle answers along its own axis only.
  *   On an edge handle, Home and End take the box to its smallest and
@@ -50,7 +50,8 @@
  * - **Touch.** Handles, and boxes that move, get `touch-action: none`
  *   inline unless they have an inline value.
  * - **Scrolling.** Near a scroller's edge, a drag scrolls it
- *   (`createAutoScroll`), and the draft follows the content.
+ *   (`createAutoScroll`), and the draft follows the content, a drawing
+ *   surface's own included.
  *
  * Where it differs from UI SDK: the box is placed by custom properties
  * the binder always writes, not an inline `left` and `top`; a drop or a
@@ -683,9 +684,16 @@ export function createResize(
                 ignore: () => element(key),
                 onScroll: ({ scrolled }) => {
                   if (!follow) return;
-                  const moved = scrolledAround(element(key) ?? node, scrolled);
-                  follow.scrollX = moved.x;
-                  follow.scrollY = moved.y;
+                  const box = element(key);
+                  const moved = scrolledAround(box ?? node, scrolled);
+                  // A box drawn on a surface that scrolls itself sits in
+                  // its content, so that scroll counts too.
+                  const own =
+                    at && !box
+                      ? scrolled.find((each) => each.scroller === node)
+                      : undefined;
+                  follow.scrollX = moved.x + (own?.x ?? 0);
+                  follow.scrollY = moved.y + (own?.y ?? 0);
                   ctx.batch(update);
                 },
               }),
@@ -711,7 +719,10 @@ export function createResize(
       setDraft(null);
       const { key, from, isDrawing, aspect } = started;
       const { box, handle } = current;
-      if (detail.isCanceled || isSameBox(box, from)) {
+      // A box that went mid-drag, like one another person deleted, stays
+      // gone: asking for it would bring it back.
+      const isGone = !isDrawing && !(key in options.boxes());
+      if (detail.isCanceled || isSameBox(box, from) || isGone) {
         pressed = null;
         return;
       }

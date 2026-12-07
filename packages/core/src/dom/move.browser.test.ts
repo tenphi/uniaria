@@ -391,6 +391,28 @@ describe('createMove near a scroller edge', () => {
     });
   });
 
+  it('scrolls for the item the pointer holds when its group’s first has no element', async () => {
+    const { root, items, offset } = mount({
+      positions: { a: { x: 0, y: 0 }, b: { x: 0, y: 600 } },
+      rootStyle:
+        'position: relative; width: 300px; height: 120px; overflow: auto',
+      // Selected first, but not on the board.
+      options: { group: (key) => ['gone', key] },
+    });
+    root.scrollTop = 0;
+    const a = items.get('a')!;
+    const start = centerOf(a);
+    const bottom = root.getBoundingClientRect().bottom - 4;
+    pointer('pointerdown', start, {}, a);
+    pointer('pointermove', { x: start.x, y: start.y + 10 });
+    pointer('pointermove', { x: start.x, y: bottom });
+    await frames(8);
+    const scrolled = root.scrollTop;
+    expect(scrolled).toBeGreaterThan(20);
+    expect(offset('a')).toEqual(['0px', `${bottom - start.y + scrolled}px`]);
+    pointer('pointerup', { x: start.x, y: bottom }, {}, a);
+  });
+
   it('scrolls nothing with autoScroll: false', async () => {
     const { root, items } = mount({
       positions: { a: { x: 0, y: 0 }, b: { x: 0, y: 600 } },
@@ -465,6 +487,30 @@ describe('createMove with the keyboard', () => {
     });
     expect(messages.at(-1)).toMatchObject({ keys: ['a', 'b'] });
     expect(moveMessage(messages.at(-1)!)).toBe('2 items moved to 1, 0.');
+  });
+
+  it('nudges only the items of a group that have a position', () => {
+    const { items, changes, positions, messages } = mount({
+      // Still selected after it was deleted.
+      options: { group: (key) => ['gone', key] },
+    });
+    key(items.get('a')!, 'ArrowRight', { altKey: true });
+    expect(changes).toHaveLength(1);
+    expect(positions()).toEqual({ a: { x: 1, y: 0 }, b: { x: 100, y: 0 } });
+    expect(messages).toEqual([
+      { keys: ['a'], label: 'Card A', at: { x: 1, y: 0 } },
+    ]);
+  });
+
+  it('lands on whole units with a step of 0, as with none', () => {
+    const { items, changes } = mount({ options: { step: () => 0 } });
+    const a = items.get('a')!;
+    dragBy(a, [23, 17]).drop();
+    key(a, 'ArrowRight', { altKey: true });
+    expect(changes.map((each) => each.positions.a)).toEqual([
+      { x: 23, y: 17 },
+      { x: 24, y: 17 },
+    ]);
   });
 
   it('stops a group nudged into a bound as a whole, keeping its gaps', () => {

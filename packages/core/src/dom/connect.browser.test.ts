@@ -263,6 +263,38 @@ describe('createConnect with a pointer', () => {
     expect(messages).toEqual([]);
   });
 
+  it('connects nothing to a port that went mid-drag', () => {
+    const { api, nodes, ports, connections } = mount();
+    pointer('pointerdown', PORTS['a:out']!, ports.get('a:out'));
+    pointer('pointermove', [150, 150]);
+    // Another person deletes B: its in no longer takes the line.
+    nodes.get('b')!.remove();
+    pointer('pointermove', [248, 22]);
+    expect(api.draft()).toMatchObject({ to: null });
+    pointer('pointerup', [248, 22]);
+    // C goes after the line snapped onto its in, before the release.
+    pointer('pointerdown', PORTS['a:out']!, ports.get('a:out'));
+    pointer('pointermove', [150, 150]);
+    pointer('pointermove', [248, 198]);
+    expect(api.draft()).toMatchObject({ to: 'c:in' });
+    nodes.get('c')!.remove();
+    pointer('pointerup', [248, 198]);
+    expect(api.draft()).toBeNull();
+    expect(connections).toEqual([]);
+  });
+
+  it('connects nothing from a port that went mid-drag', () => {
+    const { api, nodes, ports, connections } = mount();
+    pointer('pointerdown', PORTS['a:out']!, ports.get('a:out'));
+    pointer('pointermove', [150, 150]);
+    pointer('pointermove', [248, 22]);
+    expect(api.draft()).toMatchObject({ to: 'b:in' });
+    nodes.get('a')!.remove();
+    pointer('pointerup', [248, 22]);
+    expect(api.draft()).toBeNull();
+    expect(connections).toEqual([]);
+  });
+
   it('draws nothing for a press that never moves', () => {
     const { api, ports, drafts } = mount();
     pointer('pointerdown', PORTS['a:out']!, ports.get('a:out'));
@@ -393,6 +425,22 @@ describe('createConnect with the keyboard', () => {
     expect(api.target(null)).toBe(true);
     expect(api.commit()).toBe(false);
     expect(api.isActive()).toBe(false);
+  });
+
+  it('connects nothing with Enter to a port that went, and arrows on from the start', () => {
+    const { api, nodes, connections } = mount();
+    api.start('a:out');
+    api.target('b:in');
+    nodes.get('b')!.remove();
+    const enter = new KeyboardEvent('keydown', {
+      key: 'Enter',
+      cancelable: true,
+    });
+    expect(api.keydown(enter)).toBe(true);
+    expect(connections).toEqual([]);
+    expect(api.isActive()).toBe(true);
+    api.keydown(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    expect(api.draft()!.to).toBe('c:in');
   });
 
   it('lets go of a keyboard connection when a press lands anywhere', () => {

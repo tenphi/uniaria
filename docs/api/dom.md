@@ -880,9 +880,9 @@ once. After UI SDK's `createMove`.
 | `handle?`                        | A part inside each item to drag it by, rather than the whole item.                                                                                                         |
 | `positions()`                    | Every item's position now, by key: `{ x, y }` in your units, usually CSS pixels.                                                                                           |
 | `onMove(positions, change)`      | Items moved: set these positions. Pass `change` on to the bindable's `set()`; cancelling it refuses them.                                                                  |
-| `group?(key)`                    | The keys that move with `key`, like the selection; `key` alone by default. Disabled items stay.                                                                            |
+| `group?(key)`                    | The keys that move with `key`, like the selection; `key` alone by default. Disabled items stay, and so do keys `positions()` lacks.                                        |
 | `isDisabled?(key)`               | An item the user can't move.                                                                                                                                               |
-| `step?()`                        | The grid a drop or a nudge lands on, and how far Alt with an arrow moves; 1.                                                                                               |
+| `step?()`                        | The grid a drop or a nudge lands on, and how far Alt with an arrow moves; 1, and 0 counts as 1.                                                                            |
 | `largeStep?()`                   | How far Alt with Shift and an arrow moves; ten steps.                                                                                                                      |
 | `scale?()`                       | Screen pixels per unit of position, like a canvas's zoom, so a drag keeps up with the pointer; 1.                                                                          |
 | `bounds?(key)`                   | The box an item stays inside: `{ minX, minY, maxX, maxY }`, like the board's size less the card's.                                                                         |
@@ -911,8 +911,8 @@ It returns:
   `--move-y`, the draft offset in your units. Use them in your styles:
   `[data-dragging] { translate: var(--move-x) var(--move-y); }`.
 - **Scrolling.** Held near a scroller's edge, a drag scrolls it, and the
-  draft offset grows by how far the content went, so the items stay under
-  the pointer.
+  draft offset grows by how far the content around the pressed item went,
+  so the items stay under the pointer.
 - **Landing.** A drop or a nudge lands on the `step()` grid, inside
   `bounds()`. The draft and a nudge stay inside the bounds for the whole
   group, so nothing jumps as it drops and a group at a bound keeps its
@@ -1009,8 +1009,9 @@ window might have all eight, a dashboard widget only `se`.
 - **Pointer.** A press on a handle that moves 3 pixels drags its edges, and
   one on the box moves it. Shift on a corner keeps the ratio. A press in a
   text field, or one a control inside the box took, is left to it. Escape
-  puts the box back. A drag ends a press you passed to `itemProps()`
-  without pressing, as the browser's own drag does.
+  puts the box back, and a box `boxes()` no longer has at the drop, like
+  one another person deleted, stays gone. A drag ends a press you passed to
+  `itemProps()` without pressing, as the browser's own drag does.
 - **Keyboard.** Arrows on a focused handle move its edges a step, with
   Shift a large step; an edge handle answers along its own axis. On an edge
   handle, Home and End take the box to its smallest and largest size, and
@@ -1036,7 +1037,9 @@ window might have all eight, a dashboard widget only `se`.
 - **Drawing.** `draw()` pulls a corner out of the press once the pointer
   moves 3 pixels, Shift keeps it square, and the drop asks for the new box
   with the reason `drag`. It leaves a press a box or a handle took, or one
-  that was prevented, so the surface can call it for every press. Until then it's only the draft: render it from
+  that was prevented, so the surface can call it for every press. Near a
+  scroller's edge it scrolls, the surface itself included, and the box
+  grows with the content. Until then it's only the draft: render it from
   `draft()`. Drawing needs a pointer, so offer another way to add a box,
   like a button that calls `resizeTo()` with a new key.
 - **The change** comes once per drop, with the reason `drag`, or per key,
@@ -1332,14 +1335,17 @@ It returns:
 - **Pointer.** A press on a port that moves drags a loose line out of it.
   Within `radius()` of a port that can take it, the loose end snaps onto
   that port; letting go there connects, with the reason `drag`. Letting go
-  elsewhere, or Escape, draws nothing. The press is prevented, so a node's
-  own drag ([`createMove`](#createmove)) leaves it.
+  elsewhere, or Escape, draws nothing, and so does letting go once either
+  port has left the page, like one deleted with its node. The press is
+  prevented, so a node's own drag ([`createMove`](#createmove)) leaves it.
 - **Keyboard.** Ports are small dots, often `aria-hidden`, so the keyboard
   works from the node that has focus: give it a key that calls `start()`,
   like C for "connect", and pass its keys to `keydown()` first. The arrows
   go to the nearest port that can take the connection that way, Enter or
   Space connects, with the reason `option`, and Escape or Tab lets go.
-  Focus stays on the node. A press anywhere lets go too.
+  A port that left the page since is passed over: Enter connects nothing
+  to it, and the arrows go on from the start. Focus stays on the node. A
+  press anywhere lets go too.
 - **Screen readers** hear every keyboard step: "Connecting from A out.
   Arrows choose a port, Enter connects, Escape cancels.", "To B in.",
   "Connected A out to B in.", "Canceled.". A pointer's connection is
@@ -1432,8 +1438,9 @@ It returns:
   `inset-inline-start: var(--area-x); top: var(--area-y)`.
 - **Pointer.** A press on the area moves the thumb under it (the reason is
   `press`) and focuses an input; a drag follows (`drag`); Escape puts the
-  value back. The area gets `touch-action: none`, so a finger drags
-  rather than scrolls.
+  value back exactly as it was, even one off the step grid. Stopping the
+  instance mid-press ends it as a release would. The area gets
+  `touch-action: none`, so a finger drags rather than scrolls.
 - **Keyboard.** The arrows step an axis, Shift ten steps; Page Up and Page
   Down step y by a tenth of its range; Home and End take x to its ends.
   Left and Right swap right to left. The reason is `step`.

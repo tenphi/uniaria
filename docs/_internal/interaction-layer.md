@@ -397,7 +397,11 @@ where it asks rather than on whole units; the items, or a `handle`, get
 `touch-action: none`; a press in a text field, or one a control inside the
 item prevented, is left to it, as in `createReorder`; and the offset is
 CSS variables the consumer applies, not an inline `translate`, as
-`createReorder`'s `--drag-x` is. Everything #123 lists is built: `createConnect` is the last.
+`createReorder`'s `--drag-x` is. A nudge leaves out the group's keys
+`positions()` lacks, as a drop does; a `step()` of 0 is whole units, as
+in `createResize`; and a drag scrolls for the item the pointer holds,
+not the group's first, which may have no element. Everything #123 lists
+is built: `createConnect` is the last.
 
 Resizing boxes (issue #123) is UI SDK's `createResize` on `createDrag`: a
 press on a handle (`n` to `sw` by compass point) that moves 3 px drags its
@@ -426,7 +430,9 @@ carry no cursor (`resizeCursors` lists them for the consumer's CSS);
 work, as `moveTo()` does; `resizeTo()` lands inside the limits rather
 than as given, `aspect()` included (the size that changed more leads, as
 on a corner); and a drag ends the press `itemProps()` was given with its
-`dragstart`, as in `createReorder`. React Aria has no box resizing (its
+`dragstart`, as in `createReorder`. A drop asks for no box `boxes()` lost
+mid-drag, like one another person deleted, and a box drawn on a surface
+that scrolls itself grows with that scroll. React Aria has no box resizing (its
 `useMove` is `createDrag`); Cube UI Kit resizes one edge at a time
 (`ResizablePanel`, `ColumnResizer`, with a focusable `separator`), which
 Splitter covers.
@@ -509,8 +515,10 @@ UI SDK only Escape and Tab do; ports get `touch-action: none` from the
 interaction rather than the consumer's markup; a port's default name is
 its `aria-label` or text before its key; messages get both ports' names
 rather than a `label` function; and `onDraftChange()` lets the loose line
-be drawn without a render. React Aria and Cube UI Kit have no
-connections.
+be drawn without a render. A port that left the page since the drag or
+the keyboard began is passed over: nothing snaps to it, and a drop from
+or onto one, or Enter onto one, connects nothing. React Aria and Cube UI
+Kit have no connections.
 
 Virtualization (issue #127) is UI SDK's `createVirtualizer` as
 `dom/virtualizer.ts`, on the `Virtualizer` engine `@uniaria/core/virtual`
@@ -590,7 +598,9 @@ from UI SDK as well: `onCommit` reports only a change, once held keys are
 let go (Slider's rule); the position is `--area-x` and `--area-y` in
 percentages, from the inline start and the top, rather than an inline
 `inset-inline-start` and `top`; and the reasons are Slider's (`press`,
-`drag`, `step`, `input`). Cube UI Kit has no color area.
+`drag`, `step`, `input`). Escape puts back the value exactly, even one
+off the step grid, and stopping the instance ends a press or held keys
+as finished, as a stop ends a drag. Cube UI Kit has no color area.
 
 Inline edit (issue #121) is UI SDK's `createInlineEdit` as an interaction:
 Enter or F2 starts with the text selected, a printable key starts over with

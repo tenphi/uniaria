@@ -27,11 +27,12 @@
  *   `step()`, Shift too a `largeStep()`, with the reason `step`; plain
  *   arrows stay with the roving focus. Arrows are physical, as positions
  *   are. A key pressed in a text field inside the item is left to it.
- * - **Landing.** A drop or a nudge lands on the `step()` grid and inside
- *   `bounds()`. The draft and a nudge stay inside the bounds for the whole
- *   group, so nothing jumps back as it drops and a group at a bound keeps
- *   its gaps. A call from code (`moveBy`, `moveTo`) lands where it asks,
- *   each item inside its bounds.
+ * - **Landing.** A drop or a nudge lands on the `step()` grid (whole units
+ *   for 0, as in `createResize`) and inside `bounds()`. The draft and a
+ *   nudge stay inside the bounds for the whole group, so nothing jumps back
+ *   as it drops and a group at a bound keeps its gaps; both leave out the
+ *   group's keys `positions()` lacks. A call from code (`moveBy`,
+ *   `moveTo`) lands where it asks, each item inside its bounds.
  * - **Snapping.** `snap()` may pull the draft onto something near and say
  *   which guides to draw; the drop still lands on the grid.
  * - **Touch.** Items, or their `handle` parts, get `touch-action: none`
@@ -40,8 +41,8 @@
  * - **Announcements.** Each move is announced (`moveMessage`, English, or
  *   `message()`), since nothing else tells a screen reader where it went.
  * - **Scrolling.** Near a scroller's edge, a drag scrolls it
- *   (`createAutoScroll`), and the draft grows by how far the content went,
- *   so the items stay under a pointer at rest.
+ *   (`createAutoScroll`), and the draft grows by how far the content around
+ *   the pressed item went, so the items stay under a pointer at rest.
  *
  * Resizing boxes is `createResize`. Not built: a floating preview.
  */
@@ -237,7 +238,8 @@ export function createMove(ctx: MoveContext, options: MoveOptions): Move {
   const element = (key: string) =>
     (ctx.itemElement(options.item, key) as HTMLElement | null) ?? null;
   const isDisabled = (key: string) => options.isDisabled?.(key) ?? false;
-  const step = () => options.step?.() ?? 1;
+  // A grid of 0 would put every drop at NaN: it is no grid, as in resize.
+  const step = () => options.step?.() || 1;
   const group = (key: string) =>
     [...(options.group?.(key) ?? [key])].filter((each) => !isDisabled(each));
   const label = (key: string) =>
@@ -381,18 +383,19 @@ export function createMove(ctx: MoveContext, options: MoveOptions): Move {
       return true;
     },
     onDragStart: (detail) => {
-      const keys = pressed === null ? [] : group(pressed);
-      if (!keys.length) return false;
+      // The item the pointer holds, which scrolling follows: the group's
+      // first may have no element, like a selected item off the board.
+      const held = pressed;
+      const keys = held === null ? [] : group(held);
+      if (held === null || !keys.length) return false;
       // A press on the item ends without pressing, as when the browser's
       // own drag takes over.
-      if (pressed !== null) {
-        innerHandlers
-          .get(pressed)
-          ?.dragstart?.(detail.event as unknown as DragEvent);
-      }
+      innerHandlers
+        .get(held)
+        ?.dragstart?.(detail.event as unknown as DragEvent);
       setDraft({ keys, dx: 0, dy: 0 });
       const settings = options.autoScroll;
-      const node = element(keys[0]!);
+      const node = element(held);
       follow = {
         offsetX: 0,
         offsetY: 0,
@@ -405,10 +408,10 @@ export function createMove(ctx: MoveContext, options: MoveOptions): Move {
             : createAutoScroll({
                 ...settings,
                 document: node.ownerDocument,
-                ignore: () => element(keys[0]!),
+                ignore: () => element(held),
                 onScroll: ({ scrolled }) => {
                   if (!follow) return;
-                  const moved = scrolledAround(element(keys[0]!), scrolled);
+                  const moved = scrolledAround(element(held), scrolled);
                   follow.scrollX = moved.x;
                   follow.scrollY = moved.y;
                   ctx.batch(update);
@@ -491,7 +494,11 @@ export function createMove(ctx: MoveContext, options: MoveOptions): Move {
     }
     event.preventDefault();
     const by = event.shiftKey ? (options.largeStep?.() ?? step() * 10) : step();
-    const keys = group(key);
+    // A key the group names that has no position, like one deleted while
+    // selected, stays out, as on a drop, rather than appearing at 0, 0.
+    const positions = options.positions();
+    const keys = group(key).filter((each) => each in positions);
+    if (!keys.length) return;
     // The whole group stops at a bound, as a drag's draft does, rather
     // than each item alone, which would close the gaps between them.
     const { dx, dy } = bounded(keys, direction[0] * by, direction[1] * by);
