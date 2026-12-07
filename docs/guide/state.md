@@ -157,7 +157,7 @@ Each component reports these reasons:
 | Autocomplete                    | `value`         | `option`                                                                                                                     |
 | Autocomplete                    | `inputValue`    | `input`, `clear`, `reset`                                                                                                    |
 | Popover                         | `isOpen`        | `trigger`, `escape`, `outside`, `blur`, `scroll`, `close`, `parent`, `browser`, `action`                                     |
-| Dialog                          | `isOpen`        | `trigger`, `escape`, `outside`, `close` (a `method="dialog"` submit too), `browser`, `action`                                |
+| Dialog                          | `isOpen`        | `trigger`, `escape`, `outside`, `close` (a `method="dialog"` submit too), `parent`, `browser`, `action`                      |
 | Tooltip                         | `isOpen`        | `hover`, `focus`, `trigger`, `escape`, `action`                                                                              |
 | Tabs                            | `value`         | `option` (a press, Enter or Space), `navigation` (arrows, Home and End), `action`                                            |
 | Slider                          | `value`         | `drag` (a thumb, and Escape back), `press` (the track), `step` (a key), `input` (a phone's screen reader), `reset`, `action` |
