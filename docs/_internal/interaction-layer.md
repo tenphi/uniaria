@@ -770,7 +770,10 @@ These are decided; follow them rather than the catalogue.
     Kit's `data-popover-keep`, such as calendar cells). Its spec settles
     where focus lands after such a click.
   - Nested layers resolve Escape through `defaultPrevented` instead of
-    `stopPropagation` (§7.1). The modal, popover and close-on-scroll
+    `stopPropagation` (§7.1). The stack reads Escape on the window, after
+    the bubble phase, so what handles it inside the top layer first (a
+    combo box closing its list or putting its text back) prevents it, and
+    the layer stays open. The modal, popover and close-on-scroll
     compositions (§7.17-24) belong to the Popover component.
 - **A press closes every layer it is outside of** (Popover spec, Resolved
   questions 9), top down, as the native popover and UI Kit's menus do; React

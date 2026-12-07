@@ -230,11 +230,11 @@ In the open list, focus is on an option and Listbox's keys apply: the arrows
 (no wrap unless `shouldFocusWrap`), Home, End, the page keys, typeahead, and
 in multiple mode the range keys. Besides them:
 
-| Key            | Behavior                                                                                                                                                               |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Enter, Space   | Single mode: select and close (Selection). Multiple mode: toggle.                                                                                                      |
-| Escape         | Close without changing the value; focus returns to the trigger. Listbox leaves Escape alone and Popover dismisses. Unless the consumer controls `isOpen` and keeps it. |
-| Tab, Shift+Tab | Close without selecting, and focus moves on from the trigger: to what follows it, or with Shift to what precedes it (Resolved questions 5).                            |
+| Key            | Behavior                                                                                                                                                                                                                          |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Enter, Space   | Single mode: select and close (Selection). Multiple mode: toggle.                                                                                                                                                                 |
+| Escape         | Close without changing the value; focus returns to the trigger. Listbox leaves Escape alone and Popover dismisses. Unless the consumer controls `isOpen` and keeps it.                                                            |
+| Tab, Shift+Tab | Close without selecting, and focus moves on from the trigger: to what follows it, or with Shift to what precedes it (Resolved questions 5). Inside an open dialog or a modal popover, it wraps there, as from the closed trigger. |
 
 ## ARIA and state attributes per state
 
