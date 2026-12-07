@@ -17,6 +17,8 @@ import { checkboxConformance } from './checkbox/checkbox.conformance';
 import { checkboxGroupConformance } from './checkbox-group/checkbox-group.conformance';
 import { dialogConformance } from './dialog/dialog.conformance';
 import { dialogItemsConformance } from './dialog/items.conformance';
+import { disclosureConformance } from './disclosure/disclosure.conformance';
+import { disclosureGroupConformance } from './disclosure-group/disclosure-group.conformance';
 import { fieldConformance } from './field/field.conformance';
 import { formConformance } from './form/form.conformance';
 import { listboxConformance } from './listbox/listbox.conformance';
@@ -51,6 +53,8 @@ export {
   checkboxGroupConformance,
   dialogConformance,
   dialogItemsConformance,
+  disclosureConformance,
+  disclosureGroupConformance,
   fieldConformance,
   formConformance,
   listboxConformance,
@@ -92,6 +96,11 @@ export type {
   DialogProps,
   DialogState,
 } from './dialog/types';
+export type { DisclosureProps, DisclosureState } from './disclosure/types';
+export type {
+  DisclosureGroupProps,
+  DisclosureGroupState,
+} from './disclosure-group/types';
 export type { FieldProps, FieldState } from './field/types';
 export type {
   FormErrors,
@@ -197,6 +206,9 @@ export const suites = [
   sliderConformance,
   // The Splitter spec (phase 11).
   splitterConformance,
+  // The Disclosure spec (phase 15).
+  disclosureConformance,
+  disclosureGroupConformance,
   // The Toolbar spec (phase 16).
   toolbarConformance,
 ];
