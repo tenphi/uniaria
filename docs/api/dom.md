@@ -1321,14 +1321,17 @@ It returns:
 - **Pointer.** A press on a port that moves drags a loose line out of it.
   Within `radius()` of a port that can take it, the loose end snaps onto
   that port; letting go there connects, with the reason `drag`. Letting go
-  elsewhere, or Escape, draws nothing. The press is prevented, so a node's
-  own drag ([`createMove`](#createmove)) leaves it.
+  elsewhere, or Escape, draws nothing, and so does letting go once either
+  port has left the page, like one deleted with its node. The press is
+  prevented, so a node's own drag ([`createMove`](#createmove)) leaves it.
 - **Keyboard.** Ports are small dots, often `aria-hidden`, so the keyboard
   works from the node that has focus: give it a key that calls `start()`,
   like C for "connect", and pass its keys to `keydown()` first. The arrows
   go to the nearest port that can take the connection that way, Enter or
   Space connects, with the reason `option`, and Escape or Tab lets go.
-  Focus stays on the node. A press anywhere lets go too.
+  A port that left the page since is passed over: Enter connects nothing
+  to it, and the arrows go on from the start. Focus stays on the node. A
+  press anywhere lets go too.
 - **Screen readers** hear every keyboard step: "Connecting from A out.
   Arrows choose a port, Enter connects, Escape cancels.", "To B in.",
   "Connected A out to B in.", "Canceled.". A pointer's connection is

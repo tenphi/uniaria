@@ -21,7 +21,8 @@
  * - **Pointer.** A press on a port that moves drags a loose line out of
  *   it, whose end snaps onto the nearest port that can take it, within
  *   `radius()` screen pixels; letting go there connects (reason `drag`).
- *   Escape lets go.
+ *   Escape lets go. A port gone from the page since takes nothing, and
+ *   nothing connects to or from one.
  * - **Keyboard.** `start(port)`, from a key the definition chooses on the
  *   focused node, begins at a port; while it runs, `keydown()` sends each
  *   arrow to the nearest port that can take it that way, Enter or Space
@@ -177,6 +178,8 @@ export function createConnect(
     from !== to && (options.canConnect?.(from, to) ?? true);
   const live = () =>
     [...ports.entries()].filter(([, element]) => element.isConnected);
+  /** Whether a port is on the page, rather than gone with its node. */
+  const isLive = (key: string) => ports.get(key)?.isConnected ?? false;
   const label = (key: string) => {
     if (options.label) return options.label(key);
     const element = portElement(key);
@@ -268,6 +271,8 @@ export function createConnect(
     let best: { key: string; x: number; y: number; distance: number } | null =
       null;
     for (const target of targets) {
+      // Measured as the drag started: one that went since takes nothing.
+      if (!isLive(target.key)) continue;
       const distance = Math.hypot(target.x - x, target.y - y);
       if (distance <= radius && (!best || distance < best.distance)) {
         best = { ...target, distance };
@@ -315,7 +320,10 @@ export function createConnect(
       targets = [];
       const current = draft.get();
       if (!current || current.isKeyboard) return;
-      if (detail.isCanceled) setDraft(null);
+      // Either port may have gone since the last move, with its node.
+      const isGone =
+        !isLive(current.from) || (current.to !== null && !isLive(current.to));
+      if (detail.isCanceled || isGone) setDraft(null);
       else commit(changeOf('drag', detail.event));
     },
   });
@@ -356,9 +364,11 @@ export function createConnect(
     }
     if (event.altKey || event.ctrlKey || event.metaKey) return false;
     const direction = arrowSpatialDirection(event.key);
+    // The port it points at, unless that one went with its node.
+    const to = current.to !== null && isLive(current.to) ? current.to : null;
     if (direction) {
       event.preventDefault();
-      const from = portElement(current.to ?? current.from);
+      const from = portElement(to ?? current.from);
       if (!from) return true;
       const candidates = live()
         .filter(([key]) => key !== current.to && can(current.from, key))
@@ -376,7 +386,7 @@ export function createConnect(
     }
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      if (current.to) commit(changeOf('option', event));
+      if (to) commit(changeOf('option', event));
       return true;
     }
     if (event.key === 'Escape' || event.key === 'Tab') {

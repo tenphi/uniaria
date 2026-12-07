@@ -479,8 +479,10 @@ UI SDK only Escape and Tab do; ports get `touch-action: none` from the
 interaction rather than the consumer's markup; a port's default name is
 its `aria-label` or text before its key; messages get both ports' names
 rather than a `label` function; and `onDraftChange()` lets the loose line
-be drawn without a render. React Aria and Cube UI Kit have no
-connections.
+be drawn without a render. A port that left the page since the drag or
+the keyboard began is passed over: nothing snaps to it, and a drop from
+or onto one, or Enter onto one, connects nothing. React Aria and Cube UI
+Kit have no connections.
 
 Virtualization (issue #127) is UI SDK's `createVirtualizer` as
 `dom/virtualizer.ts`, on the `Virtualizer` engine `@uniaria/core/virtual`
