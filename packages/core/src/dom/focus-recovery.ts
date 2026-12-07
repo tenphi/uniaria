@@ -26,6 +26,7 @@
  */
 
 import type { ListCollection } from '../collections';
+import { focusedElementIn } from './focusable';
 import type { DomPartProps, InteractionContext } from './types';
 
 /** An item that held focus when it left or stopped taking focus. */
@@ -51,16 +52,6 @@ export interface FocusRecoveryOptions {
    * item.
    */
   fallback?(lost: LostFocus): HTMLElement | null | undefined;
-}
-
-/**
- * The element with focus in `node`'s tree: in a shadow root its own, where
- * the document's `activeElement` is only the host. `null` for a node that
- * left the page.
- */
-export function activeElementIn(node: Node | null | undefined): Element | null {
-  const root = node?.getRootNode() as Partial<DocumentOrShadowRoot> | undefined;
-  return root?.activeElement ?? null;
 }
 
 export interface FocusRecovery {
@@ -122,7 +113,8 @@ export function createFocusRecovery(
         !active ||
         active === doc?.body ||
         !active.isConnected ||
-        !!lost.element?.contains(activeElementIn(lost.element));
+        (!!lost.element &&
+          lost.element.contains(focusedElementIn(lost.element)));
       if (!isLost) return;
       const next = target(lost, previous.keys);
       if (next?.isConnected) next.focus({ preventScroll: true });
@@ -145,7 +137,7 @@ export function createFocusRecovery(
           queueMicrotask(() => {
             if (held !== key || heldElement !== element || !element) return;
             if (!element.isConnected) return;
-            if (element.contains(activeElementIn(element))) return;
+            if (element.contains(focusedElementIn(element))) return;
             held = null;
             heldElement = null;
           });

@@ -86,10 +86,11 @@ import {
   searchCollator,
 } from '../collections';
 import { isComposing, navigationIntentOf } from './events';
-import { activeElementIn, createFocusRecovery } from './focus-recovery';
+import { createFocusRecovery } from './focus-recovery';
 import {
   firstFocusable,
   focusableWalker,
+  focusedElementIn,
   isTabbable,
   lastFocusable,
 } from './focusable';
@@ -129,7 +130,7 @@ interface FocusPlace {
 function focusPlaceOf(node: Node | null | undefined): FocusPlace {
   return {
     page: node?.ownerDocument?.activeElement ?? null,
-    tree: activeElementIn(node),
+    tree: node ? focusedElementIn(node) : null,
   };
 }
 
