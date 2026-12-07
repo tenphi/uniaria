@@ -12,8 +12,11 @@ like the built-in components.
 
 This guide builds a disclosure (a button that shows and hides a panel, the
 WAI-ARIA [Disclosure pattern](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/)),
-uses it from every adapter and tests it. The reference for everything used
-here is in [Runtime](../api/core.md) and [DOM layer](../api/dom.md).
+uses it from every adapter and tests it. UniAria ships a fuller one,
+[Disclosure](../components/disclosure.mdx); this small one only shows how a
+definition is made, so use the shipped one in an app. The reference for
+everything used here is in [Runtime](../api/core.md) and
+[DOM layer](../api/dom.md).
 
 ## Plan the component
 

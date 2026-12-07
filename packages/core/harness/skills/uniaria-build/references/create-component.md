@@ -1,6 +1,6 @@
 # Build a component UniAria doesn't ship
 
-A component is one behavior definition, `defineBehavior()` from `@uniaria/core`, which every adapter renders: `useBehavior(definition, props)` in React and Vue, `defineElement(definition)` for a custom element. Read `guide/custom-components.md` first; it builds a disclosure step by step and composes the shipped controls.
+A component is one behavior definition, `defineBehavior()` from `@uniaria/core`, which every adapter renders: `useBehavior(definition, props)` in React and Vue, `defineElement(definition)` for a custom element. Read `guide/custom-components.md` first; it builds a disclosure step by step and composes the shipped controls. UniAria ships Disclosure itself (build-interface.md): the disclosure on this page only shows how a definition is made, so check the shipped components before you write one.
 
 ## 1. Plan it before any code
 
