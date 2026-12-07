@@ -24,6 +24,8 @@ import { formConformance } from './form/form.conformance';
 import { listboxConformance } from './listbox/listbox.conformance';
 import { listboxItemsConformance } from './listbox/items.conformance';
 import { listboxVirtualizationConformance } from './listbox/virtualization.conformance';
+import { menuConformance } from './menu/menu.conformance';
+import { menuListConformance } from './menu-list/menu-list.conformance';
 import { numberFieldConformance } from './number-field/number-field.conformance';
 import { popoverConformance } from './popover/popover.conformance';
 import { popoverInlineConformance } from './popover/inline.conformance';
@@ -60,6 +62,8 @@ export {
   listboxConformance,
   listboxItemsConformance,
   listboxVirtualizationConformance,
+  menuConformance,
+  menuListConformance,
   numberFieldConformance,
   popoverConformance,
   popoverInlineConformance,
@@ -129,6 +133,14 @@ export type {
   VirtualizationProps,
   VirtualizationState,
 } from './listbox/types';
+export type {
+  MenuItem,
+  MenuListProps,
+  MenuListState,
+  MenuProps,
+  MenuSelectionMode,
+  MenuState,
+} from './menu/types';
 export type { NumberFieldProps, NumberFieldState } from './number-field/types';
 export type {
   PopoverDismissEvent,
@@ -211,4 +223,7 @@ export const suites = [
   disclosureGroupConformance,
   // The Toolbar spec (phase 16).
   toolbarConformance,
+  // The Menu spec (phase 17).
+  menuListConformance,
+  menuConformance,
 ];
