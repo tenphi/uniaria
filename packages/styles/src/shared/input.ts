@@ -58,7 +58,7 @@ export const inputTextStyles = {
  * its border and 4 between what it holds, so your prefix or suffix sits
  * beside the input; a press on it focuses the input. The input is bare:
  * without a wrapper there is no box (Field draws one around a native
- * input).
+ * input), but focus still shows, as the box's ring on the input itself.
  */
 export const wrappedInputStyles = {
   Wrapper: {
@@ -82,7 +82,15 @@ export const wrappedInputStyles = {
     radius: 0,
     fill: '#clear',
     color: 'inherit',
-    outline: '0 #clear',
+    // The wrapper shows focus; without one, nothing else would.
+    outline: {
+      '': '0 #clear / 1bw',
+      '!:has(Wrapper) & @own(@uni-focused)': '1ow #uni-accent-outline / 1bw',
+      '!:has(Wrapper) & @own(@uni-focused) & invalid':
+        '1ow #uni-danger-outline / 1bw',
+      '!:has(Wrapper) & @own(@uni-focused) & @uni-forced-colors':
+        '1ow Highlight / 1bw',
+    },
     resize: 'vertical',
   },
 } satisfies Styles;

@@ -33,7 +33,9 @@
 
 [data-uni="text-field"] [data-element="Input"]:where(:not([data-uni="text-field"] [data-uni]:not([data-uni="text-field"]) *))::placeholder { color: var(--uni-text-soft-color); --current-color: var(--uni-text-soft-color); }
 
-[data-uni="text-field"] [data-element="Input"]:where(:not([data-uni="text-field"] [data-uni]:not([data-uni="text-field"]) *)) { margin: 0px; font-size: var(--uni-font-size); line-height: var(--uni-line-height); font-family: inherit; flex-grow: 1; inline-size: auto; min-inline-size: 0px; max-inline-size: initial; padding: calc(calc(var(--uni-control-height) - var(--uni-line-height)) / 2 - var(--uni-border-width)) 0; border: 0 solid transparent; border-radius: 0px; background-color: transparent; color: inherit; --current-color: inherit; outline: 0 solid transparent; resize: vertical; }
+[data-uni="text-field"] [data-element="Input"]:where(:not([data-uni="text-field"] [data-uni]:not([data-uni="text-field"]) *)) { margin: 0px; font-size: var(--uni-font-size); line-height: var(--uni-line-height); font-family: inherit; flex-grow: 1; inline-size: auto; min-inline-size: 0px; max-inline-size: initial; padding: calc(calc(var(--uni-control-height) - var(--uni-line-height)) / 2 - var(--uni-border-width)) 0; border: 0 solid transparent; border-radius: 0px; background-color: transparent; color: inherit; --current-color: inherit; resize: vertical; }
+
+[data-uni="text-field"] [data-element="Input"]:where(:not([data-uni="text-field"] [data-uni]:not([data-uni="text-field"]) *)):where(:not(:focus-within, [data-focused])), [data-uni="text-field"]:where(:has([data-element="Wrapper"])) [data-element="Input"]:where(:not([data-uni="text-field"] [data-uni]:not([data-uni="text-field"]) *)):where(:is(:focus-within, [data-focused])) { outline: 0 solid transparent; outline-offset: var(--uni-border-width); }
 
 [data-uni="text-field"] { display: grid; gap: calc(0.5 * var(--uni-gap)); grid-template-columns: minmax(0, 1fr); }
 
@@ -59,6 +61,10 @@
 
 [data-uni="text-field"]:where(:is(:has([data-element="Input"]:disabled), [data-disabled])) [data-element="Wrapper"]:where(:not([data-uni="text-field"] [data-uni]:not([data-uni="text-field"]) *)) { cursor: default; }
 
+@media (not (forced-colors: active)) {
+  [data-uni="text-field"]:where(:not([data-invalid]):not(:has([data-element="Wrapper"]))) [data-element="Input"]:where(:not([data-uni="text-field"] [data-uni]:not([data-uni="text-field"]) *)):where(:is(:focus-within, [data-focused])) { outline: var(--uni-outline-width) solid var(--uni-accent-outline-color); outline-offset: var(--uni-border-width); }
+}
+
 @media (forced-colors: active) {
   [data-uni="text-field"]:where(:not([data-disabled])) [data-element="Label"]:where(:not([data-uni="text-field"] [data-uni]:not([data-uni="text-field"]) *)) { color: CanvasText; --current-color: CanvasText; }
 }
@@ -71,6 +77,10 @@
   [data-uni="text-field"]:where([data-invalid]) [data-element="Wrapper"]:where(:not([data-uni="text-field"] [data-uni]:not([data-uni="text-field"]) *)):where(:is(:focus-within, [data-focused])) { outline: var(--uni-outline-width) solid var(--uni-danger-outline-color); outline-offset: var(--uni-border-width); }
 }
 
+@media (not (forced-colors: active)) {
+  [data-uni="text-field"]:where([data-invalid]:not(:has([data-element="Wrapper"]))) [data-element="Input"]:where(:not([data-uni="text-field"] [data-uni]:not([data-uni="text-field"]) *)):where(:is(:focus-within, [data-focused])) { outline: var(--uni-outline-width) solid var(--uni-danger-outline-color); outline-offset: var(--uni-border-width); }
+}
+
 @media (forced-colors: active) {
   [data-uni="text-field"]:where([data-disabled]) [data-element="Label"]:where(:not([data-uni="text-field"] [data-uni]:not([data-uni="text-field"]) *)) { color: GrayText; --current-color: GrayText; }
 }
@@ -81,4 +91,8 @@
 
 @media (forced-colors: active) {
   [data-uni="text-field"] [data-element="Wrapper"]:where(:not([data-uni="text-field"] [data-uni]:not([data-uni="text-field"]) *)):where(:is(:focus-within, [data-focused])) { outline: var(--uni-outline-width) solid highlight; outline-offset: var(--uni-border-width); }
+}
+
+@media (forced-colors: active) {
+  [data-uni="text-field"]:where(:not(:has([data-element="Wrapper"]))) [data-element="Input"]:where(:not([data-uni="text-field"] [data-uni]:not([data-uni="text-field"]) *)):where(:is(:focus-within, [data-focused])) { outline: var(--uni-outline-width) solid highlight; outline-offset: var(--uni-border-width); }
 }
