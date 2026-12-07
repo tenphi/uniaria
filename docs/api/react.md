@@ -92,6 +92,7 @@ const fruit = useSelect({
 | `@uniaria/react/tabs`           | `useTabs`, `useTabsState`                   | `tabs`          |
 | `@uniaria/react/slider`         | `useSlider`, `useSliderState`               | `slider`        |
 | `@uniaria/react/splitter`       | `useSplitter`, `useSplitterState`           | `splitter`      |
+| `@uniaria/react/toolbar`        | `useToolbar`, `useToolbarState`             | `toolbar`       |
 
 Each entry also exports the handle's type, `<Name>Handle` (`SwitchHandle`).
 For a definition of your own, use `useBehavior` (see

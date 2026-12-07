@@ -1,0 +1,295 @@
+---
+title: Toolbar
+description: A row or a column of controls that Tab stops on once, with the arrow keys, Home and End moving between them.
+---
+
+import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
+
+import css from './demos/toolbar.css?raw';
+import html from './demos/toolbar.html?raw';
+import javascript from './demos/toolbar.js?raw';
+
+A toolbar groups controls the page shows together: an editor's formatting
+buttons, a table's bulk actions, a canvas's tools. Tab stops on it once, and
+the arrow keys, Home and End move focus between its controls. The controls
+are any you render inside it: Buttons and ToggleButtons, a Select's trigger,
+a NumberField, links and plain `<button>`s.
+
+There is no native element underneath. The root gets `role="toolbar"` and
+`aria-orientation`, and UniAria manages focus from it: it writes nothing on
+the controls, which keep their own `tabindex`, `disabled` and handlers. Tab
+inside the toolbar leaves it from its end, and focus coming back by
+keyboard returns to the control focused last.
+
+It follows the WAI-ARIA [Toolbar pattern](https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/).
+
+<Preview
+  title="Toolbar"
+  scripts={['/demo/toolbar.js']}
+  html={html}
+  css={css}
+  javascript={javascript}
+/>
+
+## Usage
+
+<Tabs label="Usage">
+<Tab label="React">
+
+```tsx
+import { useToolbar } from '@uniaria/react/toolbar';
+
+export function Formatting() {
+  const toolbar = useToolbar({});
+  return (
+    <div {...toolbar.parts.root} aria-label="Text formatting">
+      <ToggleButton>Bold</ToggleButton>
+      <ToggleButton>Italic</ToggleButton>
+      <div role="separator" aria-orientation="vertical" />
+      <Button>Copy</Button>
+      <Button>Paste</Button>
+    </div>
+  );
+}
+```
+
+The controls are your components, rendered as usual. Moving focus between
+them renders nothing.
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+import { useToolbar } from '@uniaria/vue/toolbar';
+
+const toolbar = useToolbar({});
+</script>
+
+<template>
+  <div v-bind="toolbar.parts.root" aria-label="Text formatting">
+    <ToggleButton>Bold</ToggleButton>
+    <ToggleButton>Italic</ToggleButton>
+    <div role="separator" aria-orientation="vertical" />
+    <Button>Copy</Button>
+    <Button>Paste</Button>
+  </div>
+</template>
+```
+
+The controls are your components, rendered as usual. Moving focus between
+them renders nothing.
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-toolbar>
+  <div data-uni="toolbar" aria-label="Text formatting">
+    <uni-toggle-button>
+      <button data-uni="toggle-button">Bold</button>
+    </uni-toggle-button>
+    <uni-toggle-button>
+      <button data-uni="toggle-button">Italic</button>
+    </uni-toggle-button>
+    <div role="separator" aria-orientation="vertical"></div>
+    <uni-button><button data-uni="button">Copy</button></uni-button>
+    <uni-button><button data-uni="button">Paste</button></uni-button>
+  </div>
+</uni-toolbar>
+
+<script type="module">
+  import '@uniaria/elements/toolbar';
+  import '@uniaria/elements/toggle-button';
+  import '@uniaria/elements/button';
+</script>
+```
+
+</Tab>
+</Tabs>
+
+### Separators and groups
+
+Separators and groups are your markup inside the root, as many as you need:
+
+- **A separator** is `<div role="separator">` between controls, running
+  across the toolbar: `aria-orientation="vertical"` in a horizontal
+  toolbar. It takes no focus, and its line is your CSS.
+- **A group** is `<div role="group" aria-label="Alignment">` around related
+  controls. The arrows move through its controls as through the rest.
+
+### A toolbar inside another
+
+A Toolbar rendered inside another becomes a group of it: its root gets
+`role="group"`, and the outer toolbar's keys reach every control, its own
+and the inner one's. The inner toolbar keeps its own orientation and
+`aria-orientation`, for its layout and for screen readers.
+
+It finds the outer one on its own: through
+[`OwnerProvider`](../api/react.md#owners-and-links) in React, the component
+tree in Vue, and the page on custom elements. Pass `toolbar` to link one
+yourself, or `null` (an empty `toolbar` attribute on the element) to keep a
+toolbar inside another one a toolbar.
+
+```tsx
+const outer = useToolbar({});
+return (
+  <OwnerProvider owner={outer}>
+    <div {...outer.parts.root} aria-label="Text formatting">
+      <ToggleButton>Bold</ToggleButton>
+      <Alignment />
+    </div>
+  </OwnerProvider>
+);
+```
+
+### Text fields
+
+A text field in a toolbar keeps the keys that move its caret. Left and Right
+move the caret, and move on to the next control only from the end they point
+at, with nothing selected; the field focus moves into gets its caret at the
+end the move pointed to, so the same arrow moves on again. Home and End, and
+any key with a modifier, stay with the field. Up and Down stay with a
+`textarea`, a number input and a `select`. The WAI-ARIA pattern suggests
+putting such a control last; this lets a search field sit anywhere.
+
+### Orientation
+
+`orientation: 'vertical'` makes Down and Up move between the controls, and
+leaves Left and Right to them. A horizontal toolbar leaves Down and Up to its
+controls, so a Select's trigger or a NumberField inside still uses them.
+
+## Anatomy
+
+| Part   | Element            | Notes                                                                                                                                                                  |
+| ------ | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `root` | any, usually `div` | Holds the controls, separators and groups. Gets `role="toolbar"` (`"group"` inside another toolbar) and `aria-orientation`, never a `tabindex`: it doesn't take focus. |
+
+Name the root with `aria-label` or `aria-labelledby`: UniAria writes neither.
+Everything inside it is yours, and UniAria writes nothing there.
+
+## Props
+
+| Prop              | Attribute     | Type                         | Default        | Description                                                                                       |
+| ----------------- | ------------- | ---------------------------- | -------------- | ------------------------------------------------------------------------------------------------- |
+| `orientation`     | `orientation` | `'horizontal' \| 'vertical'` | `'horizontal'` | Which arrows move between the controls. Anything else is horizontal.                              |
+| `shouldFocusWrap` | `focus-wrap`  | `boolean`                    | `true`         | Moving past the last control goes to the first, and back. `focus-wrap="false"` turns it off.      |
+| `toolbar`         | `toolbar`     | handle, or the element's id  | the one around | The toolbar this one is a group of. `null`, or an empty attribute, keeps it a toolbar of its own. |
+
+## Events
+
+None: a toolbar holds no value, and its controls report their own.
+
+## Actions
+
+| Action    | What it does                                                                                                                             |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `focus()` | Moves focus into the toolbar as Tab does: to the control focused last, else the first enabled control. Focus already on a control stays. |
+
+The WAI-ARIA pattern suggests a shortcut that moves focus from an editor to
+its toolbar (Alt+F10): bind it yourself and call `toolbar.actions.focus()`
+in React and Vue, or `element.focus()` on the element.
+
+## State
+
+| Field         | Type                         | Meaning                                                                             |
+| ------------- | ---------------------------- | ----------------------------------------------------------------------------------- |
+| `orientation` | `'horizontal' \| 'vertical'` | The orientation in effect.                                                          |
+| `isNested`    | `boolean`                    | Inside another toolbar: the root is a `group` and leaves its keys to the outer one. |
+
+Select what you need with `useToolbarState`, and the component renders again
+only when it changes. On the custom element, read
+`element.instance.getState()`. See [State](../guide/state.md).
+
+## Styling
+
+| Attribute                              | On              | When                                        |
+| -------------------------------------- | --------------- | ------------------------------------------- |
+| `data-uni="toolbar"`                   | root            | Always.                                     |
+| `data-orientation`                     | root            | `horizontal` or `vertical`. Always present. |
+| `[role="group"]`                       | root            | Inside another toolbar.                     |
+| `[role="separator"][aria-orientation]` | your separators | The way the line runs, as you set it.       |
+
+The look of the toolbar, its separators and the focus rings is yours: each
+control shows its own focus (`data-focus-visible` on UniAria's components,
+`:focus-visible` on plain ones).
+
+```css
+[data-uni='toolbar'] {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+[data-uni='toolbar'][data-orientation='vertical'] {
+  flex-direction: column;
+}
+[data-uni='toolbar'] [role='separator'][aria-orientation='vertical'] {
+  align-self: stretch;
+  inline-size: 1px;
+  background: gray;
+}
+```
+
+### Default styles
+
+The optional [`@uniaria/styles`](../guide/default-styles.md) package lays
+out the root, as in the demo above, whose CSS tab holds only the page's
+layout and the separators' line. The controls sit in a row 8 pixels apart,
+centered across it; vertical, in a column whose controls take its width. A
+toolbar inside another lays out its own controls the same way. The controls
+keep their own looks, and separators and groups get none.
+
+## Keyboard
+
+On a control inside the toolbar. In a vertical toolbar, Down and Up take the
+place of Right and Left.
+
+| Key                   | Behavior                                                                                                                             |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Tab, Shift+Tab        | Focus leaves the toolbar from its last (first) control. Into the toolbar, it lands on the control focused last.                      |
+| ArrowRight, ArrowLeft | The next or previous control; past the ends, around with `shouldFocusWrap`. In a right-to-left page, ArrowLeft is next.              |
+| ArrowDown, ArrowUp    | Horizontal: left to the control, so a menu trigger opens and a NumberField steps. Vertical: as ArrowRight and ArrowLeft.             |
+| Home, End             | The first or last control.                                                                                                           |
+| Shift or Ctrl + arrow | As the plain arrow. Combinations the browser and the system keep (Alt with an arrow off Apple devices, Command on a Mac) do nothing. |
+
+A key the control handled first stays the control's: a Slider's arrows, a
+menu trigger's Down. So do keys inside an overlay opened from the toolbar,
+such as a Select's list, and keys while an input method composes text.
+
+## Accessibility
+
+- **The controls the arrows reach** are those Tab would reach inside the
+  root, in page order. A natively disabled control is skipped; one disabled
+  with `aria-disabled="true"` stays, as the WAI-ARIA pattern suggests, so a
+  screen reader finds it: set `isFocusableWhenDisabled` on a Button inside.
+  A composite inside, like a RadioGroup, counts once, at its own tab stop,
+  and moves between its items with its own arrows.
+- **Focus.** By keyboard, focus coming in returns to the control focused
+  last, if it can still take focus, else the first enabled one. A pointer, a
+  script or a screen reader's cursor leaves it where it lands. When the
+  focused control leaves the page or stops taking focus, focus moves to the
+  control after it, else the one before.
+- **Scrolling.** A toolbar that scrolls brings the control the keys move to
+  just into view.
+- **A name.** Give the toolbar an `aria-label` or `aria-labelledby`.
+- **Spoken output.** Tab into a toolbar labelled "Text formatting" whose
+  first control is a Bold toggle reads "toolbar, Text formatting, orientated
+  horizontally", then "button, Bold, not pressed". A toolbar inside it reads
+  as a group with its own name.
+- **Agents.** The [agent bridge](../guide/agents.md) lists a toolbar as
+  `toolbar`, with the `buttons` inside it, and the action `press`, which
+  clicks one by its text. Each of UniAria's components inside is also listed
+  on its own.
+
+## Compared with other libraries
+
+- **React Aria's `useToolbar`** is the model: a focus manager on the root
+  that leaves the controls' `tabindex` alone. UniAria adds Home and End,
+  wrapping, the text-field keys and the `focus()` action, as UI SDK's
+  toolbar has; lands Shift+Tab into a toolbar never visited on its first
+  enabled control, as the WAI-ARIA pattern says, where React Aria leaves it
+  on the last; and moves focus on when the focused control goes away, where
+  React Aria lets it fall to the page.
+- **UI SDK's toolbar** renders its separators and groups from slots. Here
+  they are your markup.
+- **A toolbar inside another** becomes a group of it, as in React Aria.

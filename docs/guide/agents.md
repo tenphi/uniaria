@@ -286,6 +286,7 @@ const stop = observe(
 | Tabs          | `tabs`                         | `value`, the tab shown                             | `setValue`, with its tabs as items                          |
 | Slider        | `slider`                       | `value` (a pair for a range), `min`, `max`, `step` | `setValue`                                                  |
 | Splitter      | `resizable`                    | `layout`, `collapsed`                              | `setLayout`, `collapse`, `expand`, with its panels as items |
+| Toolbar       | `toolbar`                      | `buttons`                                          | `press`                                                     |
 | Field         | `field`, while it shows errors | `errors`                                           | —                                                           |
 
 A radio is its group's item, and a checkbox in a group is listed on its own
