@@ -72,7 +72,8 @@ export { interactOutside } from './interact-outside';
 export type { InteractOutsideHandlers } from './interact-outside';
 export { createLayer, isTopLayer } from './layers';
 export type { DismissReason, Layer, LayerOptions } from './layers';
-export { provideOwner, requestOwner } from './owner';
+export { provideOnParts, provideOwner, requestOwner } from './owner';
+export type { PartProvision } from './owner';
 export { isAndroid, isApple, isIOS, isIPhone, isMac } from './platform';
 export {
   ariaKeyshortcuts,

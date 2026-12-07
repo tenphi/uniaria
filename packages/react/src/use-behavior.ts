@@ -19,11 +19,11 @@ import type {
   StateOf,
 } from '@uniaria/core';
 import { createInstance, isOwnerDefinition } from '@uniaria/core';
-import type { Binder } from '@uniaria/core/dom';
+import type { Binder, PartProvision } from '@uniaria/core/dom';
 import {
   createBinder,
   isDevelopment,
-  provideOwner,
+  provideOnParts,
   requestOwner,
   warn,
 } from '@uniaria/core/dom';
@@ -110,6 +110,8 @@ interface Internal<D extends AnyDefinition> {
   isLinkedByContext: boolean;
   /** The inherited links that came from React context. */
   readonly keysLinkedByContext: Set<LinkKey>;
+  /** The owner provided on its part elements while started. */
+  provision?: PartProvision;
   rendered?: {
     readonly connected: unknown;
     readonly parts: Record<string, ReactPartProps>;
@@ -393,22 +395,15 @@ export function useBehavior<D extends AnyDefinition>(
       binder.start();
     });
     // Answers owner requests from custom elements and React components that
-    // find their owner through the DOM.
-    const unprovide = isOwnerDefinition(definition)
-      ? definition.parts.flatMap((part: string) => {
-          const element = instance.element(part as PartOf<D>);
-          return element
-            ? [
-                provideOwner(
-                  instance as unknown as Instance,
-                  element as Element,
-                ),
-              ]
-            : [];
-        })
-      : [];
+    // find their owner through the DOM, on the part elements as they change.
+    const provision = isOwnerDefinition(definition)
+      ? provideOnParts(instance as unknown as Instance)
+      : undefined;
+    provision?.update();
+    internal.provision = provision;
     return () => {
-      for (const stop of unprovide) stop();
+      provision?.stop();
+      internal.provision = undefined;
       binder.stop();
       instance.stop();
     };
@@ -453,6 +448,8 @@ export function useBehavior<D extends AnyDefinition>(
 
   useIsomorphicLayoutEffect(() => {
     flushAttaching(internal);
+    // A part rendered after mount, or on another element, answers too.
+    internal.provision?.update();
     syncing.add(instance);
     try {
       instance.sync();

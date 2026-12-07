@@ -229,7 +229,7 @@ UniAria changes little of its [part props](./core.md#part-props):
 | Attributes: `aria-*`, `data-*`, `id`, `role`, `for`, `tabindex`, `readonly`, … | Unchanged, as strings. Vue turns `''` on a boolean property into `true`. |
 | Events: `click`, `keydown`, `focusin`, `pointerdown`, `dblclick`, …            | `onClick`, `onKeydown`, `onFocusin`, `onPointerdown`, `onDblclick`, …    |
 | `style`, custom properties (`--anchor-width`) and others (`inset-block-start`) | Unchanged in `style`                                                     |
-| `properties.value`, `properties.checked`                                       | `^value`, `^checked`, from the first render only                         |
+| `properties.value`, `properties.checked`                                       | `.defaultValue`, `^checked`, from the first render only                  |
 
 - **Handlers** are stable and call the handler from the latest state with
   the native event.
@@ -241,9 +241,10 @@ UniAria changes little of its [part props](./core.md#part-props):
   well as UniAria's: `@keydown` beside `v-bind` adds a listener, it doesn't
   replace one.
 - **Live values.** An input's `value` and a checkbox's `checked` are never
-  controlled by Vue. `^value` and `^checked` set only the attribute, once,
-  from the first render, so the server HTML shows the starting value and
-  form reset goes back to it, and UniAria sets the DOM property after that.
+  controlled by Vue. They set only the default, once, from the first
+  render (`.defaultValue`, which is a `<textarea>`'s content, and
+  `^checked`), so the server HTML shows the starting value and form reset
+  goes back to it, and UniAria sets the DOM property after that.
   Control the value through the component's props (`value`, `isSelected`),
   not with `v-model` on the element. Other live properties, such as a
   checkbox's `indeterminate`, are set after mount.

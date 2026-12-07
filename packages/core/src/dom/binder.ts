@@ -479,7 +479,16 @@ export function createBinder<D extends AnyDefinition>(
 
   const detachItem = (entry: BoundItem): void => {
     items.delete(itemEntryId(entry.part, entry.key));
-    targets.delete(entry.element);
+    // Two rows that swap keys in place (an index-keyed list) map each
+    // element to the other key first: forget only this key's mapping.
+    const target = targets.get(entry.element);
+    if (
+      typeof target === 'object' &&
+      target.part === entry.part &&
+      target.key === entry.key
+    ) {
+      targets.delete(entry.element);
+    }
     const siblings = itemsByKey.get(entry.key);
     siblings?.delete(entry);
     if (siblings?.size === 0) itemsByKey.delete(entry.key);
@@ -494,7 +503,10 @@ export function createBinder<D extends AnyDefinition>(
       // One flush for the element and its id, which references follow.
       instance.batch(() => {
         if (current) {
-          targets.delete(current.element);
+          // Two elements that swap parts map each to the other part first.
+          if (targets.get(current.element) === part) {
+            targets.delete(current.element);
+          }
           bound.delete(part);
           release(current);
         }

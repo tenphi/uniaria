@@ -4,7 +4,7 @@ import { checkboxGroup } from '@uniaria/core/checkbox-group';
 import { radio } from '@uniaria/core/radio';
 import { radioGroup } from '@uniaria/core/radio-group';
 import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
-import { StrictMode } from 'react';
+import { StrictMode, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
@@ -135,6 +135,33 @@ describe('owners in React', () => {
       false,
       true,
     ]);
+  });
+
+  it('links through the DOM to a root rendered after mount', async () => {
+    let show: (isShown: boolean) => void = () => undefined;
+    function LateGroup(props: { readonly children: ReactNode }) {
+      const [isShown, setShown] = useState(false);
+      show = setShown;
+      const ui = useBehavior(checkboxGroup, { defaultValue: ['sms'] });
+      return isShown ? (
+        <div {...ui.parts.root}>
+          <span {...ui.parts.label}>Notify</span>
+          {props.children}
+        </div>
+      ) : (
+        <p>Loading</p>
+      );
+    }
+    const container = render(
+      <LateGroup>
+        <Option value="email" />
+        <Option value="sms" />
+      </LateGroup>,
+    );
+    flushSync(() => show(true));
+    await expect
+      .poll(() => inputs(container).map((input) => input.checked))
+      .toEqual([false, true]);
   });
 });
 
