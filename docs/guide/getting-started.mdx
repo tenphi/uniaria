@@ -171,7 +171,9 @@ The element has no shadow root and renders nothing: your `<button>` stays the
 button, styled by your CSS. Props become attributes in kebab case, without an
 `is` or `should` prefix (`isDisabled` is `disabled`), and properties with the
 prop's own name (`element.isDisabled`). Events are lowercase DOM events with
-the value in `detail` (`pressstart`, `selectedchange`).
+the value in `detail` (`pressstart`, `selectedchange`). Leave ARIA state and
+the state attributes out of your markup: the element writes them, and warns
+in development when your markup gives one another value.
 
 The element reads its starting state from your markup where HTML has it, such
 as a checkbox's `checked` or a link's `href`, so server-rendered HTML works
