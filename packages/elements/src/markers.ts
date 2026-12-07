@@ -34,13 +34,16 @@ type Markers = Pick<
 /** Every definition defined as an element on this page, by name. */
 const defined = new Map<string, Markers>();
 
-/** The messages already logged, so each shows once per page. */
+/** The messages (or keys) already logged, so each shows once per page. */
 const warned = new Set<string>();
 
-/** Logs `message` once per page. */
-export function warnOnce(message: string): void {
-  if (warned.has(message)) return;
-  warned.add(message);
+/**
+ * Logs `message` once per page, or once per `key` where messages that
+ * differ only in a value would repeat one mistake (an `id` on every option).
+ */
+export function warnOnce(message: string, key = message): void {
+  if (warned.has(key)) return;
+  warned.add(key);
   warn(message);
 }
 

@@ -780,7 +780,10 @@ any framework around it see plain DOM.
 - **Attribute ownership is per part.** UniAria owns ARIA state, `data-state`
   and the other state attributes, and the part markers: `data-uni`,
   `data-uni-part` and `data-element`. The consumer owns content, `class` and
-  every other attribute.
+  every other attribute. In development, the first time an element becomes
+  a part, the host compares its markup with the part props the binder is
+  about to write there and warns about each attribute the binder would
+  change, as React and Vue do (`packages/elements/src/owned.ts`).
 - **Part discovery** (`dom/parts.ts`) finds the root by `data-uni`, an
   outside part by `data-uni-part` and the other parts by `data-element`
   inside the host, minus those

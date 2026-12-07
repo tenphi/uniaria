@@ -30,7 +30,9 @@
  *   that adopts `items` reads its collection from them while the consumer
  *   sets none, again whenever an item's text or `data-text-value` changes.
  *   In development, each scan reports markers that look like mistakes,
- *   once per page (`markers.ts`).
+ *   once per page (`markers.ts`), and the first time an element becomes a
+ *   part, attributes in its markup the binder is about to write over or
+ *   remove (`owned.ts`).
  * - Lifecycle: `connectedCallback` → `start()`, `disconnectedCallback` →
  *   `stop()`, `attributeChangedCallback` → `setProps()` then `sync()`.
  * - Owners (decision 11): every host answers owner requests for its
@@ -57,6 +59,7 @@ import type {
   ItemsAdoption,
   LinkKey,
   OwnerLink,
+  PartProps,
   PropInfo,
   PropsOf,
 } from '@uniaria/core';
@@ -79,6 +82,7 @@ import {
 } from '@uniaria/core/dom';
 
 import { checkMarkers, registerMarkers, warnOnce } from './markers';
+import { checkOwned } from './owned';
 
 export interface DefineElementOptions {
   /** Name prefix: `<prefix>-<definition name>`. Default: `uni`. */
@@ -352,6 +356,14 @@ export function defineElement<D extends AnyDefinition>(
     readonly #items = new Map<string, Map<string, HTMLElement>>();
     /** What each `items` adoption last read, to set it only on a change. */
     readonly #adoptedItems = new Map<string, string>();
+    /** Part elements whose markup was compared with their props. */
+    readonly #checked = new WeakSet<HTMLElement>();
+    /** Part elements attached while stopped, compared as the binder starts. */
+    readonly #unchecked: {
+      part: string;
+      key?: string;
+      element: HTMLElement;
+    }[] = [];
     #unobserve: (() => void) | undefined;
     #unprovide: (() => void) | undefined;
     /** The provider on the root part, and its element. */
@@ -434,6 +446,10 @@ export function defineElement<D extends AnyDefinition>(
       // `data-entering` as it shows.
       this.instance.batch(() => {
         this.instance.start();
+        // Linked and started: the props the binder is about to write.
+        for (const { part, key, element } of this.#unchecked.splice(0)) {
+          this.#checkOwned(part, element, key);
+        }
         this.#binder.start();
       });
     }
@@ -565,6 +581,7 @@ export function defineElement<D extends AnyDefinition>(
           const element = found.get(part);
           if (element && element !== this.#parts.get(part)) {
             this.#adopt(part, element);
+            this.#checkOwned(part, element);
           }
           if (element) this.#parts.set(part, element);
           else this.#parts.delete(part);
@@ -612,11 +629,39 @@ export function defineElement<D extends AnyDefinition>(
         }
         for (const [key, element] of next) {
           if (current.get(key) !== element) {
+            this.#checkOwned(part, element, key);
             this.#binder.attachItem(part, key, element);
           }
         }
         this.#items.set(part, next);
       }
+    }
+
+    /**
+     * In development, compares an element that becomes a part for the first
+     * time with the props the binder writes there first (`owned.ts`): now
+     * while started, else as the binder starts, once linked.
+     */
+    #checkOwned(part: string, element: HTMLElement, key?: string): void {
+      if (!isDevelopment() || this.#checked.has(element)) return;
+      if (!this.instance.isStarted()) {
+        this.#unchecked.push({ part, key, element });
+        return;
+      }
+      this.#checked.add(element);
+      checkOwned({
+        name: definition.name,
+        tag: this.localName,
+        part,
+        isItem: key !== undefined,
+        element,
+        props:
+          key === undefined
+            ? (this.instance.connect() as Readonly<Record<string, PartProps>>)[
+                part
+              ]
+            : this.instance.connectItem(part as never, key),
+      });
     }
 
     /**
