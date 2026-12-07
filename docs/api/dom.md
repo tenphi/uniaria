@@ -484,7 +484,8 @@ behind it, to pass to `changeOf()`. It returns
   passed, so the drag goes on outside the part and the window.
 - **The click after.** A drag that moved 3 pixels or more prevents the
   click its release causes, so it never follows a link or toggles what it
-  ends on. A press that barely moves clicks as usual.
+  ends on, also when Escape or `cancel()` ended it before the release. A
+  press that barely moves clicks as usual.
 - **Keys.** Each arrow is a drag of its own: `dragstart`, one `drag` with a
   delta of 1 or -1 along its axis, and `dragend`. Scale it to your step;
   Shift for a bigger step is yours to read from the detail. Arrows are

@@ -36,7 +36,8 @@
  *   release the page missed); `pointercancel` cancels it.
  * - **The click after.** A drag that moved 3 px or more from the press
  *   prevents the click its release causes, so a drag never follows a link
- *   or toggles what it ends on (UI SDK).
+ *   or toggles what it ends on (UI SDK), also when Escape or `cancel()`
+ *   ended it before the release.
  * - **Escape.** With `shouldCancelOnEscape()`, Escape cancels a pointer drag
  *   and its default is prevented, so a layer around skips it (UI SDK, which
  *   also stops it; UniAria never stops propagation).
@@ -334,7 +335,7 @@ export function createDrag(
       if (key.key !== 'Escape' || !drag.hasStarted) return;
       if (!(options.shouldCancelOnEscape?.() ?? false)) return;
       key.preventDefault();
-      end(drag, drag.last, true);
+      abandon(drag);
     };
 
     const listeners = [
@@ -414,8 +415,19 @@ export function createDrag(
     });
   };
 
+  /**
+   * Cancels a drag whose pointer is still down (Escape, `cancel()`,
+   * disabled, stopped): the click its release causes is still the drag's.
+   */
+  const abandon = (drag: Running) => {
+    if (drag.hasMovedFar) {
+      preventReleaseClick(drag.element.ownerDocument, drag.down.pointerId);
+    }
+    end(drag, drag.last, true);
+  };
+
   const cancel = () => {
-    if (running) end(running, running.last, true);
+    if (running) abandon(running);
   };
 
   ctx.watch(isDisabled, (disabled) => {
@@ -447,6 +459,30 @@ export function createDrag(
     },
     cancel,
   };
+}
+
+/**
+ * Prevents the click that the release of `pointerId` causes, for a drag
+ * that ended before it: the next `pointerup` of that pointer, forgotten on
+ * its `pointercancel` or a new press of it (a release the page missed).
+ */
+function preventReleaseClick(doc: Document, pointerId: number): void {
+  const onUp = (event: PointerEvent) => {
+    if (event.pointerId !== pointerId) return;
+    forget();
+    preventNextClick(doc);
+  };
+  const onEnd = (event: PointerEvent) => {
+    if (event.pointerId === pointerId) forget();
+  };
+  const forget = () => {
+    doc.removeEventListener('pointerup', onUp, true);
+    doc.removeEventListener('pointercancel', onEnd, true);
+    doc.removeEventListener('pointerdown', onEnd, true);
+  };
+  doc.addEventListener('pointerup', onUp, true);
+  doc.addEventListener('pointercancel', onEnd, true);
+  doc.addEventListener('pointerdown', onEnd, true);
 }
 
 /**
