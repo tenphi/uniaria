@@ -11,8 +11,9 @@
  * visible focus and the visible highlight. Phase 5: the adapters reach it
  * with the implementation.
  *
- * Every scenario starts on a cold page and rests the pointer on `#page`, as
- * in the Tooltip suite. A list nested in the tooltip takes it as its
+ * Every scenario starts on a cold page, sets `delay` on each mount and
+ * rests the pointer on `#page`, as in the Tooltip suite, so no scenario
+ * depends on the default delay. A list nested in the tooltip takes it as its
  * `optionTooltip`: on custom elements only the `option-tooltip` attribute
  * links one (items spec, Runtime and harness changes 3), so the elements
  * adapter writes it, as a consumer would.
@@ -42,7 +43,7 @@ const PHASE = { phase: 5 } as const;
 
 const EVENTS = ['openChange'];
 
-/** The spec's default delay (Tooltip spec, Props). */
+/** The delay each mount sets, so no scenario depends on the default. */
 const DELAY = 250;
 
 /** Long enough past the delay that a tooltip that would open has. */
@@ -369,8 +370,9 @@ export const tooltipItemsConformance = defineConformance<
   TooltipState
 >('tooltip', ({ scenario: define, group }) => {
   /**
-   * Every scenario starts on a cold page, and every mount rests the pointer
-   * on `#page` (see the file comment).
+   * Every scenario starts on a cold page, and every mount sets `delay`
+   * unless the scenario sets its own, and rests the pointer on `#page` (see
+   * the file comment).
    */
   const scenario = (
     name: string,
@@ -384,7 +386,10 @@ export const tooltipItemsConformance = defineConformance<
         return run({
           ...context,
           async mount(options: MountOptions<TooltipProps>) {
-            const mounted = await context.mount(options);
+            const mounted = await context.mount({
+              ...options,
+              props: { delay: DELAY, ...options.props },
+            });
             await rest(context, mounted);
             return mounted;
           },
