@@ -1,5 +1,12 @@
 # @uniaria/elements
 
+## 0.15.2
+
+### Patch Changes
+
+- Updated dependencies [[`3ce56c6`](https://github.com/tenphi/uniaria/commit/3ce56c6f5d33db8fabe42995d7992a3d68bf56c8), [`dab60b4`](https://github.com/tenphi/uniaria/commit/dab60b43d6df57658f215f7e6775ecc0a54f1b6e), [`9ce11a8`](https://github.com/tenphi/uniaria/commit/9ce11a8f98c82676dac044296187d4d192e89533)]:
+  - @uniaria/core@0.15.2
+
 ## 0.15.1
 
 ### Patch Changes

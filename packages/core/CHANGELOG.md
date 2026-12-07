@@ -1,5 +1,28 @@
 # @uniaria/core
 
+## 0.15.2
+
+### Patch Changes
+
+- [#249](https://github.com/tenphi/uniaria/pull/249) [`3ce56c6`](https://github.com/tenphi/uniaria/commit/3ce56c6f5d33db8fabe42995d7992a3d68bf56c8) Thanks [@tenphi](https://github.com/tenphi)! - Form checks:
+  
+  - A press on a submit button outside the `<form>` that names it (`form="signup"`) holds the blur's check until the press ends, as one inside does, so its click isn't lost to an error moving the button.
+  - A field whose control the browser bars from validation (a native control's own `disabled` or `readonly`, or a disabled `<fieldset>` around it) isn't checked, so `required` no longer blocks a submit the user can't fix.
+  - A write to a name's parent (`setValues({ address })`) checks `address.city` again, or clears its last result, as a change to it would. Its old errors used to stay.
+
+- [#247](https://github.com/tenphi/uniaria/pull/247) [`dab60b4`](https://github.com/tenphi/uniaria/commit/dab60b43d6df57658f215f7e6775ecc0a54f1b6e) Thanks [@tenphi](https://github.com/tenphi)! - Form, Field and Tabs fixes:
+  
+  - A group's checked radios and checkboxes, and the `value`, `checked` or selected option of a native control in a Field, are the form's default when nothing else gives one, as in a native form. They used to be dropped, leaving every radio unchecked and a select with no option.
+  - A RadioGroup whose value differs from its checked markup checks the right radio: a checked radio joining the group no longer unchecks it.
+  - TextField and Checkbox take text typed or a click made before the page's script ran, or before the form was found, as the user's change, as Field alone did. The default the field wrote itself no longer counts as one.
+  - A native `<select>` in a Field keeps the form's default as it binds, and isn't dirty or touched on mount.
+  - A field that binds again (moved, restarted or renamed) no longer writes its old value over the form's.
+  - A form that restarts keeps the defaults `setDefaultValues()` or `reset({ values })` gave it.
+  - An email input with `multiple` accepts a comma-separated list.
+  - Removing the focused tab moves focus to the tab shown next in Chromium too.
+
+- [#248](https://github.com/tenphi/uniaria/pull/248) [`9ce11a8`](https://github.com/tenphi/uniaria/commit/9ce11a8f98c82676dac044296187d4d192e89533) Thanks [@tenphi](https://github.com/tenphi)! - NumberField in a form: the markup's `value` is the form's default as a number, read for the field's locale. It used to reach the form as text, which left the input empty. Digits typed before the page's script ran, or before the form was found, are the user's change, as in TextField.
+
 ## 0.15.1
 
 ### Patch Changes
