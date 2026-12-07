@@ -1,9 +1,9 @@
 /**
- * A list of selected keys as the collection components read it. Only
- * `undefined` leaves a bindable uncontrolled: `null` is a controlled value
- * that selects nothing (AGENTS.md, Controlled and uncontrolled values), so
- * `value = null` reads as no keys instead of throwing where a list is
- * expected.
+ * A list of selected keys as the collection components and CheckboxGroup
+ * read it. Only `undefined` leaves a bindable uncontrolled: `null` is a
+ * controlled value that selects nothing (AGENTS.md, Controlled and
+ * uncontrolled values), so `value = null` reads as no keys instead of
+ * throwing where a list is expected.
  */
 
 import type { Bindable } from '../../runtime';

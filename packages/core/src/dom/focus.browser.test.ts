@@ -47,6 +47,11 @@ const mouse = commands as unknown as {
   uniPointerMove(selector: string, where: 'center'): Promise<void>;
   uniPointerUp(button: 'left'): Promise<void>;
 };
+/** Touch, which only Chromium takes in the harness. */
+const touch = commands as unknown as {
+  uniTouchSupported(): Promise<boolean>;
+  uniTouch(phase: 'touchStart' | 'touchEnd', selector?: string): Promise<void>;
+};
 let isHeld = false;
 const pointer = {
   async down(element: Element) {
@@ -219,5 +224,22 @@ describe('createPressFocus', () => {
     } finally {
       document.removeEventListener('mousedown', prevent);
     }
+  });
+
+  it('focuses the control once for a touch on its label', async () => {
+    if (!(await touch.uniTouchSupported())) return;
+    const { box } = mountToggle();
+    const log: string[] = [];
+    box.addEventListener('focus', () => log.push('focus'));
+    box.addEventListener('blur', () => log.push('blur'));
+    // The compatibility `mousedown` comes after `pointerup`, on the label.
+    document.addEventListener('mousedown', () => log.push('mousedown'), {
+      once: true,
+    });
+    await touch.uniTouch('touchStart', '#label');
+    await touch.uniTouch('touchEnd');
+    await expect.poll(() => box.checked).toBe(true);
+    expect(document.activeElement).toBe(box);
+    expect(log).toEqual(['mousedown', 'focus']);
   });
 });

@@ -22,11 +22,21 @@ import {
   validityProps,
 } from '../field/labelling';
 import { formLink } from '../form/link';
+import { keysOf } from '../listbox/keys';
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 
-const isSame = (a: readonly string[], b: readonly string[]): boolean =>
-  a.length === b.length && a.every((item, index) => item === b[index]);
+// A controlled `null` reads as none selected (`keysOf`).
+const isSame = (
+  a: readonly string[] | null,
+  b: readonly string[] | null,
+): boolean => {
+  const [first, second] = [keysOf(a), keysOf(b)];
+  return (
+    first.length === second.length &&
+    first.every((item, index) => item === second[index])
+  );
+};
 
 export const checkboxGroup = defineBehavior({
   name: 'checkbox-group',
@@ -87,15 +97,21 @@ export const checkboxGroup = defineBehavior({
     const adopted = ctx.state<readonly string[]>([]);
     let isPristine = true;
     const value = (): readonly string[] => {
-      const current = props.value.get();
+      const current = keysOf(props.value.get());
       return isPristine && !props.value.isControlled() && current.length === 0
         ? adopted.get()
         : current;
     };
-    const setValue = (next: readonly string[], change?: ChangeOptions) => {
-      isPristine = false;
-      return props.value.set(next, change);
-    };
+    // The adopted values are forgotten only once a change takes: a cancelled
+    // or refused one keeps them. Batched, so the flush reads the outcome.
+    const setValue = (next: readonly string[], change?: ChangeOptions) =>
+      ctx.batch(() => {
+        const wasPristine = isPristine;
+        isPristine = false;
+        const isTaken = props.value.set(next, change);
+        if (!isTaken) isPristine = wasPristine;
+        return isTaken;
+      });
 
     // A newly selected value goes last, as in React Aria.
     const setSelected = (
@@ -134,11 +150,21 @@ export const checkboxGroup = defineBehavior({
       adopted.set([...adopted.get(), item]);
       initial = adopted.get();
     };
+    // The form is the checkboxes' own, which their `form` attribute may name
+    // outside the group, and without checkboxes the one around it. It is
+    // read at the reset, on the root node the event bubbles to, since
+    // checkboxes attach and move after the root does.
     partEffect(ctx, 'root', (element) => {
-      const form = (element as HTMLElement).closest('form');
-      if (!form) return;
+      const isOwnForm = (form: EventTarget | null) => {
+        const controls = checkboxes();
+        return controls.length > 0
+          ? controls.some((checkbox) => checkbox.form === form)
+          : element.closest('form') === form;
+      };
+      const root = element.getRootNode();
       const onReset = (resetEvent: Event) => {
         if (resetEvent.defaultPrevented || !initial) return;
+        if (!isOwnForm(resetEvent.target)) return;
         // The checkboxes write their state again after the native reset.
         ctx.batch(() => {
           // Before the report, so its listeners read the adopted values.
@@ -154,8 +180,8 @@ export const checkboxGroup = defineBehavior({
           });
         });
       };
-      form.addEventListener('reset', onReset);
-      return () => form.removeEventListener('reset', onReset);
+      root.addEventListener('reset', onReset);
+      return () => root.removeEventListener('reset', onReset);
     });
 
     return {

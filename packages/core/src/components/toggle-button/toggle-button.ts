@@ -39,6 +39,8 @@ export const toggleButton = defineBehavior({
   },
   setup(ctx) {
     const { props } = ctx;
+    // A controlled `null` is a value, read as not pressed.
+    const isSelected = () => props.isSelected.get() === true;
     /**
      * Presses it in or out: the one path for a person's press and an
      * agent's (agent bridge spec, Runtime changes 3).
@@ -57,7 +59,7 @@ export const toggleButton = defineBehavior({
       // Toggle first, so `press` handlers see the new value (React Aria's
       // order: `selectedChange`, then `press`).
       onPress: (detail) => {
-        select(!props.isSelected.get(), changeOf('press', detail));
+        select(!isSelected(), changeOf('press', detail));
         ctx.emit('press', detail);
       },
     }));
@@ -67,14 +69,14 @@ export const toggleButton = defineBehavior({
       focus: 'root',
       text: ['label', 'description'],
     });
-    return { button: inner, tooltip, select };
+    return { button: inner, tooltip, select, isSelected };
   },
-  expose({ props, api }) {
-    return { ...api.button.state(), isSelected: props.isSelected.get() };
+  expose({ api }) {
+    return { ...api.button.state(), isSelected: api.isSelected() };
   },
-  connect({ props, api }) {
+  connect({ api }) {
     const { root, label, description, frame, extras } = api.button.connect();
-    const isSelected = props.isSelected.get();
+    const isSelected = api.isSelected();
     const selected = { 'data-selected': isSelected ? '' : undefined };
     return {
       root: {

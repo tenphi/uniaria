@@ -83,10 +83,16 @@ export const radioGroup = defineBehavior({
         ? adopted.get()
         : current;
     };
-    const setValue = (next: string | null, change?: ChangeOptions) => {
-      isPristine = false;
-      return props.value.set(next, change);
-    };
+    // The adopted radio is forgotten only once a change takes: a cancelled
+    // or refused one keeps it. Batched, so the flush reads the outcome.
+    const setValue = (next: string | null, change?: ChangeOptions) =>
+      ctx.batch(() => {
+        const wasPristine = isPristine;
+        isPristine = false;
+        const isTaken = props.value.set(next, change);
+        if (!isTaken) isPristine = wasPristine;
+        return isTaken;
+      });
 
     // Bumped to write the value to every radio again: each reads the group,
     // so a change here re-runs their `connect()`.
@@ -190,12 +196,22 @@ export const radioGroup = defineBehavior({
     ctx.effect(() => {
       initial ??= value();
     });
+    // The form is the radios' own, which their `form` attribute may name
+    // outside the group, and without radios the one around it. It is read
+    // at the reset, on the root node the event bubbles to, since radios
+    // attach and move after the root does.
     partEffect(ctx, 'root', (element) => {
-      const form = element.closest('form');
-      if (!form) return;
+      const isOwnForm = (form: EventTarget | null) => {
+        const controls = groupRadios();
+        return controls.length > 0
+          ? controls.some((radio) => radio.form === form)
+          : element.closest('form') === form;
+      };
+      const root = element.getRootNode();
       let timer: ReturnType<typeof setTimeout> | undefined;
       const onReset = (resetEvent: Event) => {
         if (resetEvent.defaultPrevented || initial === undefined) return;
+        if (!isOwnForm(resetEvent.target)) return;
         ctx.batch(() => {
           isRefusing = false;
           // Before the report, so its listeners read the adopted radio.
@@ -212,9 +228,9 @@ export const radioGroup = defineBehavior({
         clearTimeout(timer);
         timer = setTimeout(writeAgain);
       };
-      form.addEventListener('reset', onReset);
+      root.addEventListener('reset', onReset);
       return () => {
-        form.removeEventListener('reset', onReset);
+        root.removeEventListener('reset', onReset);
         clearTimeout(timer);
       };
     });

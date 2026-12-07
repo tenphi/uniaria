@@ -219,7 +219,7 @@
               "kind": "field",
               "name": "isSelected",
               "type": { "text": "boolean" },
-              "description": "The state, controlled. Pair it with `onSelectedChange`. Reads the current value; setting it controls the value, and `undefined` lets it go."
+              "description": "The state, controlled. Pair it with `onSelectedChange`. `null` reads as `false`. Reads the current value; setting it controls the value, and `undefined` lets it go."
             },
             {
               "kind": "field",
@@ -1256,7 +1256,7 @@
               "kind": "field",
               "name": "value",
               "type": { "text": "readonly string[]" },
-              "description": "The selected checkboxes' values, controlled. Pair it with `onValueChange`. Reads the current value; setting it controls the value, and `undefined` lets it go."
+              "description": "The selected checkboxes' values, controlled. Pair it with `onValueChange`. `null` selects nothing. Reads the current value; setting it controls the value, and `undefined` lets it go."
             },
             {
               "kind": "field",

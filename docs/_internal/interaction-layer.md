@@ -58,6 +58,15 @@ for CSS transitions to finish (§1.61). Link opening
 (§1.40-44) waits for a component that needs it: Button's link mode is a native
 `<a href>`.
 
+Press focus (`createPressFocus` in `dom/focus.ts`), which focuses a native
+checkbox or radio a pointer presses, on it or on its `label`, focuses as a
+mouse or pen press ends. A touch focuses as its compatibility `mouseup`
+comes instead: its `mousedown` comes after `pointerup` and, on a label,
+takes focus off the control, which gave a tap a focus, a blur and a second
+focus. A touch whose `pointerdown` is prevented sends no mouse events and
+focuses at `pointerup`; another press gives the wait up. Checked in
+Chromium alone (`focus.browser.test.ts`); iOS needs a device.
+
 Long press and repeat press (issue #116) are built on press. `createPress`
 takes `onLongPress` and `longPressDelay` (500 ms), after React Aria's
 `useLongPress`: a mouse, pen or touch press held over the part ends without
