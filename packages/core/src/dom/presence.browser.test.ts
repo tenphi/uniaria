@@ -178,26 +178,30 @@ describe('createPresence exiting', () => {
   it('waits for a transition the exiting styles start', async () => {
     render(
       `<div id="root"></div>`,
-      `#root { transition: opacity 200ms linear }
+      `#root { transition: opacity 600ms linear }
        #root[data-exiting] { opacity: 0 }`,
     );
     const { set, state } = mount('root', true);
     await rendered();
     set(false);
     byId('root').toggleAttribute('data-exiting', true);
-    await wait(120);
+    // Checked well before the transition ends: a busy runner's timer can
+    // fire late, and a short margin made this fail on CI.
+    await wait(100);
     expect(state().isShown).toBe(true);
     expect(state().isExiting).toBe(true);
-    await vi.waitFor(() => expect(state().isShown).toBe(false));
+    await vi.waitFor(() => expect(state().isShown).toBe(false), {
+      timeout: 2000,
+    });
   });
 
   it('waits for animations in its subtree and on its backdrop', async () => {
     render(
       `<dialog id="root"><p id="child">Child</p></dialog>`,
       `@keyframes fade { to { opacity: 0 } }
-       #root[data-exiting].child #child { animation: fade 200ms linear forwards }
+       #root[data-exiting].child #child { animation: fade 600ms linear forwards }
        #root[data-exiting].backdrop::backdrop {
-         animation: fade 200ms linear forwards
+         animation: fade 600ms linear forwards
        }`,
     );
     const dialog = byId('root') as HTMLDialogElement;
@@ -207,9 +211,11 @@ describe('createPresence exiting', () => {
       const { set, state } = mount('root', true);
       set(false);
       dialog.toggleAttribute('data-exiting', true);
-      await wait(120);
+      await wait(100);
       expect(state().isShown, where).toBe(true);
-      await vi.waitFor(() => expect(state().isShown, where).toBe(false));
+      await vi.waitFor(() => expect(state().isShown, where).toBe(false), {
+        timeout: 2000,
+      });
       dialog.removeAttribute('data-exiting');
     }
     dialog.close();
