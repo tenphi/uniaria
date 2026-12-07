@@ -132,6 +132,16 @@ describe('in a group', () => {
     ]);
   });
 
+  it('reports the disclosure that collapsed before the one that expanded, wherever each sits', () => {
+    const { items, log } = faq({ defaultValue: ['billing'] });
+    items[0]!.actions.expand();
+    expect(log).toEqual([
+      ['group', ['shipping'], 'action'],
+      ['billing', false, 'action'],
+      ['shipping', true, 'action'],
+    ]);
+  });
+
   it('keeps the others expanded with allowsMultipleExpanded', () => {
     const { items, log, expanded } = faq({
       allowsMultipleExpanded: true,
