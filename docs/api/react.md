@@ -138,6 +138,11 @@ attributes and never sets a class.
   after commit in a layout effect, so watchers run once per change and React
   never sees an update during render. Callbacks may be inline: UniAria calls
   the latest ones.
+- **A render React doesn't commit** (a transition that suspends, is
+  interrupted or is superseded by an urgent update, a sibling that
+  suspends) keeps its props only until the end of its task. Until React
+  commits it, handlers, state attributes, callbacks and actions use the
+  props of the render the page shows.
 - **One instance** per component, created on the first render. A different
   `definition` creates a new one, so keep definitions at module scope.
 - **Ids** come from `useId`, so server and client agree. An `id` you write
