@@ -758,6 +758,21 @@ A reserved word gets a descriptive export instead: `toggleSwitch` for
 `name: 'switch'` (owner, 2026-10-16). The brand stays out of APIs: they get
 descriptive names.
 
+Names are chosen as if from scratch, consistent and standard (owner,
+2026-12-07): for a component and for its parts, props, events and state.
+Cube UI Kit's names are historical, so they set no precedent, even where a
+component starts from UI Kit's behavior. In order:
+
+1. UniAria's own patterns: `<Item>Group` for a set of items (CheckboxGroup,
+   RadioGroup), `<Name>Field` and `<Name>Input` (below), and the names its
+   existing components use for the same thing (`selectedKeys`,
+   `selectionMode`, `isOpen`).
+2. The WAI-ARIA, APG and HTML names.
+3. React Aria's names.
+
+A spec that names something differently from UI Kit mentions UI Kit's name
+once, in its comparison with UI Kit, for the migration.
+
 First scope, in roadmap order: Button, ToggleButton, Field, TextField,
 Checkbox, CheckboxGroup, Switch, RadioGroup → Dialog, Popover, Tooltip,
 NumberField → Listbox, Select, Combobox. Dialog and Tooltip joined on
