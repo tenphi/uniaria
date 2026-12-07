@@ -250,6 +250,134 @@ function mountLogging(element: HTMLElement, host?: HTMLElement) {
   return { instance, log: instance.api.log };
 }
 
+describe('createPress with a native control inside', () => {
+  function render() {
+    const host = document.createElement('div');
+    host.innerHTML = `
+      <div id="card" role="button" tabindex="0">Card
+        <a id="link" href="#pressed-link">Details</a>
+        <input id="check" type="checkbox">
+        <input id="field" type="text">
+      </div>`;
+    document.body.append(host);
+    const part = (id: string) =>
+      host.querySelector<HTMLInputElement>(`#${id}`)!;
+    return {
+      host,
+      card: part('card'),
+      link: part('link'),
+      check: part('check'),
+      field: part('field'),
+    };
+  }
+
+  /**
+   * Records whether each key and click was prevented once every listener
+   * of the part ran, and keeps the link from navigating.
+   */
+  function watchDefaults() {
+    const seen: string[] = [];
+    const record = (event: Event) => {
+      const { id } = event.target as Element;
+      const name = event instanceof KeyboardEvent ? event.key : event.type;
+      seen.push(`${event.type} ${name} ${id} ${event.defaultPrevented}`);
+      if (event.type === 'click' && id === 'link') event.preventDefault();
+    };
+    for (const type of ['keydown', 'keyup', 'click']) {
+      window.addEventListener(type, record);
+    }
+    return {
+      seen,
+      stop() {
+        for (const type of ['keydown', 'keyup', 'click']) {
+          window.removeEventListener(type, record);
+        }
+      },
+    };
+  }
+
+  for (const adapter of ['React', 'the element adapter'] as const) {
+    it(`leaves Enter on a link and Space on a checkbox to them, in ${adapter}`, async () => {
+      const { host, card, link, check } = render();
+      const { log } = mountLogging(
+        card,
+        adapter === 'React' ? undefined : host,
+      );
+      const defaults = watchDefaults();
+      try {
+        link.focus();
+        await input.uniKeyDown('Enter');
+        await input.uniKeyUp('Enter');
+        check.focus();
+        await input.uniKeyDown(' ');
+        await input.uniKeyUp(' ');
+        expect(check.checked).toBe(true);
+        expect(log).toEqual([]);
+        expect(defaults.seen.filter((line) => /link|check/.test(line))).toEqual(
+          [
+            'keydown Enter link false',
+            // Enter's default follows the link, with a click of its own.
+            'click click link false',
+            'keyup Enter link false',
+            'keydown   check false',
+            'keyup   check false',
+            'click click check false',
+          ],
+        );
+
+        // The part itself still presses.
+        card.focus();
+        await input.uniKeyDown('Enter');
+        await input.uniKeyUp('Enter');
+        expect(log).toEqual(['start keyboard', 'end', 'press keyboard']);
+      } finally {
+        defaults.stop();
+      }
+    });
+  }
+
+  it('leaves the keys to a control inside a disabled part too', async () => {
+    const { card, link } = render();
+    const instance = createInstance(pressable, { props: { isDisabled: true } });
+    instance.attach('root', card);
+    instance.start();
+    const on = instance.connect().root.on as Handlers;
+    for (const type of Object.keys(on)) {
+      card.addEventListener(type, (event) => on[type]!(event));
+    }
+    const defaults = watchDefaults();
+    try {
+      link.focus();
+      await input.uniKeyDown('Enter');
+      await input.uniKeyUp('Enter');
+      expect(defaults.seen).toEqual([
+        'keydown Enter link false',
+        'click click link false',
+        'keyup Enter link false',
+      ]);
+    } finally {
+      defaults.stop();
+      instance.stop();
+    }
+  });
+
+  it('lets a text field inside type a space', async () => {
+    const { card, field } = render();
+    const { log } = mountLogging(card);
+    field.focus();
+    await userEvent.keyboard('a b');
+    expect(field.value).toBe('a b');
+    expect(log).toEqual([]);
+  });
+
+  it('still presses for a pointer press on the control', async () => {
+    const { card, check } = render();
+    const { log } = mountLogging(card);
+    await pointer.click(check);
+    await expect.poll(() => log).toEqual(['start mouse', 'end', 'press mouse']);
+  });
+});
+
 describe('createPress in a shadow root', () => {
   it('presses from a pointer and from a key, which the document hears from the host', async () => {
     const shadow = root().attachShadow({ mode: 'open' });

@@ -75,6 +75,24 @@ field in a shadow root, since the document sees all of them as the host.
 A pressable in a closed shadow root still can't tell a release on it from
 one elsewhere in that root.
 
+Decided on 2026-12-07: a native control nested in a pressable part (a link,
+a button, any `<input>`, a `<select>`, a `<textarea>`, a `<summary>`,
+editable content) keeps its own Enter and Space. When the key's target
+(`composedPath()[0]`) is such a control and not the part, the part neither
+prevents the key's default nor presses, and the click the control's
+activation causes presses nothing either, a disabled part's included: the
+part remembers the control until just after the key comes up, since
+Firefox gives the click Enter causes on a link a `detail` of 1, which
+`isVirtualClick` doesn't take for a click with no pointer behind it. A
+screen reader activating the control clicks it with no pointer behind it
+(`isVirtualClick`), which can't be told from the click a key causes in
+Chromium and WebKit, so it doesn't press the part either. React Aria's
+`shouldPreventDefaultKeyboard`
+reads the key's target too (§1.32-33), so it leaves the default alone, but
+`isValidKeyboardEvent` reads the part, so it still presses it. A pointer
+press on the control still presses the part, as in React Aria, and the part
+being the native element itself is unchanged. `createItemPress` has no keys.
+
 Press focus (`createPressFocus` in `dom/focus.ts`), which focuses a native
 checkbox or radio a pointer presses, on it or on its `label`, focuses as a
 mouse or pen press ends. A touch focuses as its compatibility `mouseup`

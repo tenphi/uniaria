@@ -227,7 +227,12 @@ handlers for the part, and the id of the long press description for its
 - **Keys.** Enter and Space press a button-like part, links take only Enter,
   and text fields neither. Where the browser's own activation does something
   UniAria can't (submitting a form, following a link), the keyboard events
-  are left alone.
+  are left alone. A native control inside the part (a link, a button, an
+  `<input>`, a `<select>`, a `<textarea>`, a `<summary>`, editable content)
+  keeps its own Enter and Space: the part neither prevents them nor presses,
+  and the click the control's activation causes, which has no pointer
+  behind it, presses nothing either. A pointer press on it still presses the
+  part.
 - **Pointers.** A pointer press focuses the part unless
   `shouldPreventFocusOnPress()`, activates on the click that follows the
   release, and turns off text selection during a touch press. A click that a
