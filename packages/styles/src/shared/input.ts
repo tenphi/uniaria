@@ -7,7 +7,9 @@ import type { Styles } from '@tenphi/tasty';
  * shows focus, in the danger theme's outline while invalid. `disabled` is
  * the state that says the box is disabled.
  */
-function boxStyles(disabled: string): Styles {
+function boxStyles(disabled: string) {
+  // Inferred, not `Styles`: a declaration has to name the object's type,
+  // and `Styles` reaches types the package doesn't export.
   return {
     boxSizing: 'border-box',
     // eslint-disable-next-line tasty/consistent-token-usage -- WCAG 2.5.8 counts CSS pixels, whatever the root font size
@@ -35,7 +37,7 @@ function boxStyles(disabled: string): Styles {
       '': 'border $uni-transition',
       '@uni-reduced-motion': false,
     },
-  };
+  } satisfies Styles;
 }
 
 /**
