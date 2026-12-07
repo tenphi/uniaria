@@ -78,10 +78,10 @@ export function sourceOf(event?: unknown, element?: unknown): ChangeSource {
     target && 'ownerDocument' in target ? modalityTrackerFor(target) : null;
   // A click a key set off (Space on a checkbox) has no pointer behind it,
   // and the tracker takes it for a screen reader's. A pointer pressed since
-  // the key set the change off itself, however soon after the key.
-  const now = isDomEvent(event)
-    ? event.timeStamp
-    : (target?.ownerDocument?.defaultView?.performance.now() ?? -Infinity);
+  // the key set the change off itself, however soon after the key. Both
+  // times are when the page handled the events: a key's `timeStamp` can be
+  // when the OS made it, long before a busy page handles it.
+  const now = target?.ownerDocument?.defaultView?.performance.now() ?? Infinity;
   if (
     tracker &&
     tracker.get() !== 'pointer' &&
