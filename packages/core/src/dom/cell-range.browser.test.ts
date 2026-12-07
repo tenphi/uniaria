@@ -462,6 +462,27 @@ describe('createCellRange in a grid whose last row is short', () => {
     expect(selected()).toEqual(['g', 'h']);
   });
 
+  it('holds the short row in every cell, whole rows and whole columns', () => {
+    const { instance, cells, selected } = mount({ grid: SHORT });
+    const range = instance.api.range;
+    const e = cells.get('e')!;
+    e.focus();
+    key(e, 'a', { ctrlKey: true });
+    expect(selected()).toEqual(SHORT.keys);
+    expect(range.selectRows(1, 2)).toBe(true);
+    expect(selected()).toEqual(['d', 'e', 'f', 'g', 'h']);
+    expect(range.selectColumns(0, 2)).toBe(true);
+    expect(selected()).toEqual(SHORT.keys);
+    expect(range.selectColumns(1)).toBe(true);
+    expect(selected()).toEqual(['b', 'e', 'h']);
+    // The short row has no cell in the last column.
+    expect(range.selectColumns(2)).toBe(true);
+    expect(selected()).toEqual(['c', 'f']);
+    key(e, 'Escape');
+    key(e, ' ', { ctrlKey: true });
+    expect(selected()).toEqual(['b', 'e', 'h']);
+  });
+
   it('outlines the cells beside its missing cells', () => {
     const { instance, cells } = mount({ grid: SHORT });
     instance.api.range.select({ anchor: 'f', end: 'g' });
