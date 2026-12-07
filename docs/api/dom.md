@@ -1098,6 +1098,10 @@ window might have all eight, a dashboard widget only `se`.
   like a button that calls `resizeTo()` with a new key.
 - **The change** comes once per drop, with the reason `drag`, or per key,
   with `step`, and only when a box changed.
+- **The math alone.** `resizeBox(from, handle, dx, dy, limits?)` returns
+  the box a handle makes when its edges move by `dx` and `dy`, inside
+  `{ bounds, min, max, aspect }`, as a drag makes it, off the grid; `move`
+  moves the whole box inside the bounds.
 
 ```ts
 // A dashboard whose widget boxes are a bindable in the props schema.
@@ -2025,7 +2029,8 @@ onMove: (key, event, { isExtending, isFocusOnly }) => {
 
 Typing reports neither, even with Shift for a capital letter. Combinations
 the page keeps move nothing: Alt off Apple devices, where Alt with Left is
-Back, Command with an arrow on a Mac, and Ctrl with an arrow there.
+Back, Command with an arrow on a Mac, Ctrl with an arrow there, and Ctrl
+with Page Up or Page Down, which switches browser tabs.
 `navigationIntentOf(event)` reads the same from any key event, the device
 from its window ([`navigationIntent`](./collections.md#modifiers) is the
 DOM-free rule). A `move` built on `gridMove` or `treeKeyAction` passes
@@ -2294,6 +2299,7 @@ wrappers are never removed.
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `isFocusable(element)`            | Natively focusable or `[tabindex]`, not disabled, not `hidden`, not inside `inert`, and rendered and visible.                        |
 | `isTabbable(element)`             | Focusable without `tabindex="-1"`. Of a radio group, only the checked radio, or the first when none is.                              |
+| `holdsFocusable(element)`         | Whether the element is or holds something that could take focus, shown or not, for development checks on hidden content.             |
 | `firstFocusable(root, options?)`  | The first focusable element inside `root`, or `null`.                                                                                |
 | `lastFocusable(root, options?)`   | The last one.                                                                                                                        |
 | `focusableWalker(root, options?)` | A `TreeWalker` over the focusable elements in document order, starting at `options.from` when given (it never enters `from` itself). |
@@ -2353,7 +2359,11 @@ component sets its own open state.
 | `source?()`                             | The element that opened it, such as a trigger. A layer below that holds it closes this one along with itself. |
 | `onDismiss(reason)`                     | `'escape'`, `'outside'`, `'blur'` or `'parent'`.                                                              |
 
-- **Escape** with focus inside closes the top layer only.
+- **Escape** with focus inside, without a modifier, closes the top layer
+  only; holding it down closes one. It is read after every listener on
+  its path, so a widget inside that handles Escape itself (a combobox
+  closing its list) prevents its default, and an Escape whose default was
+  prevented closes nothing.
 - **A press outside** closes every layer it is outside of, top down, stopping
   at a layer that holds it or a modal one. The press still reaches what it
   hit: one click outside both closes a popover and acts.
@@ -2427,7 +2437,9 @@ isExiting() }`:
   entering, so CSS can transition from them.
 - Closing keeps it shown, marked as exiting, until the finite animations on
   the part and its subtree (`::backdrop` included) finish, read with
-  `getAnimations()`. Durations are your CSS's; with no animation, it hides in
+  `getAnimations()`. Inside the part only those the close started count, so
+  a progress bar already running there isn't waited for, and neither is an
+  infinite one. Durations are your CSS's; with no animation, it hides in
   the next frame.
 - Reopening while exiting cancels the exit. `shouldSkipExit()`, read as it
   closes, hides it at once.
@@ -2584,9 +2596,9 @@ createVirtualizer(ctx, options: VirtualizerOptions): VirtualizerHandle
 
 Renders only the rows of a long list that are in or near the scrolled
 view, so thousands of rows cost a few dozen elements: a server log, a
-table's rows, a strip of days. Listbox, Select and Combobox virtualize
-through it with their `virtualizer` prop; a definition of your own calls it
-directly. The engine comes from `@uniaria/core/virtual`, so only lists that
+table's rows, a strip of days. Listbox, Select, Autocomplete and Combobox
+virtualize through it with their `virtualizer` prop; a definition of your
+own calls it directly. The engine comes from `@uniaria/core/virtual`, so only lists that
 virtualize load it.
 
 | Option                      | Description                                                                                                                                                       |
@@ -2956,19 +2968,20 @@ when they start.
 
 ## For adapter authors
 
-The two adapters share these, so neither diffs attributes or searches the DOM
-itself. You need them only to write another adapter; see
+The adapters share these, so none of them diffs attributes or searches the
+DOM itself. You need them only to write another adapter; see
 [Testing](./testing.md) for the contract it must pass.
 
-| Export                                              | Description                                                                                                                                                                                                                                                                                                                                                                                         |
-| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `createBinder(instance, { host? })`                 | Writes an instance's part props to its elements. `attach(part, element)` and `attachItem(part, key, element)` register elements, `start()` subscribes and writes (call it after the instance's `start()`, in one `instance.batch()`), `stop()` unsubscribes, `itemOf(element)` finds an item's part and key. With `host`, it also delegates part listeners for a custom element from its root node. |
-| `queryParts(host, definition)`                      | The first element for each part of a definition (its `name`, `parts` and `outsideParts`) inside a host, by its marker (the root's `data-uni`, an outside part's `data-uni-part`, any other part's `data-element`), skipping those inside another UniAria host or another host of the same tag.                                                                                                      |
-| `queryItemParts(host, parts, onSkip?)`              | Every element of each item part, by part and `data-key`. Elements without a key, or with a repeated one, are skipped and reported to `onSkip`.                                                                                                                                                                                                                                                      |
-| `observeParts(host, callback)`                      | Calls `callback` when parts may have been added, removed or renamed (a change of `data-uni`, `data-uni-part`, `data-element`, `data-key` or an item's text; never of `class`); returns the stop function.                                                                                                                                                                                           |
-| `UNI_HOST`                                          | The symbol a custom-element class sets to `true` to count as a UniAria host, so hosts around it leave its parts alone.                                                                                                                                                                                                                                                                              |
-| `provideOwner(instance, element)`                   | Answers owner and link requests for `instance` that reach `element`: from inside it, or naming it by id. Returns the cleanup, which releases every child it answered.                                                                                                                                                                                                                               |
-| `requestOwner(element, wanted, onChange, ownerId?)` | Keeps `onChange` told of the owner of `wanted` (a definition, or a link key) for `element`: the element with id `ownerId` when given, else the nearest providing ancestor (for a link, the nearest UniAria host). Waits for an owner that connects later.                                                                                                                                           |
+| Export                                              | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `createBinder(instance, { host? })`                 | Writes an instance's part props to its elements. `attach(part, element)` and `attachItem(part, key, element)` register elements, `start()` subscribes and writes (call it after the instance's `start()`, in one `instance.batch()`), `stop()` unsubscribes and gives up its claim on the part elements, `apply()` writes the current part props again, `itemOf(element)` finds an item's part and key. With `host`, it also delegates part listeners for a custom element from its root node. |
+| `queryParts(host, definition)`                      | The first element for each part of a definition (its `name`, `parts` and `outsideParts`) inside a host, by its marker (the root's `data-uni`, an outside part's `data-uni-part`, any other part's `data-element`), skipping those inside another UniAria host or another host of the same tag.                                                                                                                                                                                                 |
+| `queryItemParts(host, parts, onSkip?)`              | Every element of each item part, by part and `data-key`. Elements without a key, or with a repeated one, are skipped and reported to `onSkip`.                                                                                                                                                                                                                                                                                                                                                 |
+| `observeParts(host, callback)`                      | Calls `callback` when parts may have been added, removed or renamed (a change of `data-uni`, `data-uni-part`, `data-element`, `data-key` or an item's text; never of `class`); returns the stop function.                                                                                                                                                                                                                                                                                      |
+| `UNI_HOST`                                          | The symbol a custom-element class sets to `true` to count as a UniAria host, so hosts around it leave its parts alone.                                                                                                                                                                                                                                                                                                                                                                         |
+| `provideOwner(instance, element)`                   | Answers owner and link requests for `instance` that reach `element`: from inside it, or naming it by id. Returns the cleanup, which releases every child it answered.                                                                                                                                                                                                                                                                                                                          |
+| `provideOnParts(instance)`                          | Provides `instance` on each of its part elements, as `provideOwner()` does, and follows them: call `update()` after handing the binder new elements, so a root rendered after mount or swapped for another answers too, and `stop()` to end. React and Vue use it; a custom element provides on its host and its root.                                                                                                                                                                         |
+| `requestOwner(element, wanted, onChange, ownerId?)` | Keeps `onChange` told of the owner of `wanted` (a definition, or a link key) for `element`: the element with id `ownerId` when given, else the nearest providing ancestor (for a link, the nearest UniAria host). Waits for an owner that connects later.                                                                                                                                                                                                                                      |
 
 The binder writes only what differs from the element: an attribute set to the
 same value, or a live property that already matches, is left alone, so a
@@ -2977,8 +2990,9 @@ its element carries: the binder reads it as the element attaches and when it
 changes, hands it to the instance (`adoptId`), and writes an id only where
 there is none; item parts always take the ids made from their key. When an
 element stops being a part, the binder removes the attributes and styles it
-wrote there, unless another part bound to the element writes them too; what
-it never wrote (your markers, your id, what React rendered) stays. React attaches its
-own listeners; the custom-element adapter lets the binder delegate them from
-the document or shadow root, in the bubble phase for events that bubble and
-the capture phase for those that don't, never on the host.
+wrote there, unless another started part bound to the element writes them
+too; what it never wrote (your markers, your id, what React or Vue
+rendered) stays. React and Vue attach their own listeners; the
+custom-element adapter lets the binder delegate them from the document or
+shadow root, in the bubble phase for events that bubble and the capture
+phase for those that don't, never on the host.

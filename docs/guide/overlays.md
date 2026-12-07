@@ -47,10 +47,11 @@ Each overlay closes:
 
 `isDismissable: false` turns off Escape and outside presses; the trigger, the
 close part and your code still close it. A `dismiss` event before each close
-says why: `'escape'`, `'outside'`, `'trigger'`, `'close'`, `'browser'` (removed
-from the page while open), and for popovers also `'blur'` (focus left a
-non-modal one), `'scroll'` and `'parent'` (the popover it was opened from
-closed).
+says why: `'escape'`, `'outside'`, `'close'`, `'browser'` (removed from the
+page while open) and `'parent'` (the overlay it sits in or was opened from
+closed); for dialogs also `'submit'` (a `<form method="dialog">` inside),
+and for popovers also `'trigger'`, `'blur'` (focus left a non-modal one) and
+`'scroll'` (its trigger scrolled out of view).
 
 ### One click outside does two things
 
@@ -67,7 +68,9 @@ such as a toast or a related panel.
 Overlays form one stack per page. A press closes every overlay it is outside
 of, from the top down, stopping at one that contains it or at a modal dialog.
 Closing an overlay closes the overlays opened from inside it. Escape closes
-only the top one.
+only the top one, and only if nothing inside it handled the key first: in a
+dialog, Escape in an open combobox closes the combobox's list, not the
+dialog.
 
 A dialog opened from inside a popover stacks above it and leaves it open; a
 popover used inside a modal dialog must be inside the dialog's element (it is,

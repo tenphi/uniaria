@@ -146,7 +146,7 @@ Each scenario receives:
 | `events`, `eventNames()`, `clearEvents()` | The recorded events, in order: `{ name, detail }`.                                                                                                                                                                                                              |
 | `state()`                                 | What the definition's `expose()` returns now.                                                                                                                                                                                                                   |
 | `setProps(props)`                         | Merges new props, the way the adapter's consumers pass them; resolves once the DOM shows them.                                                                                                                                                                  |
-| `call(action)`                            | Calls one of the component's public [actions](./core.md#actions), such as `'open'`, the way the adapter's consumers do; resolves once the DOM shows the result.                                                                                                 |
+| `call(action, ...args)`                   | Calls one of the component's public [actions](./core.md#actions), such as `'open'`, with `args`, the way the adapter's consumers do; resolves with what it returned, awaited, once the DOM shows the result.                                                    |
 | `renderCount()`                           | How many times the framework rendered the owning component. `0` for custom elements.                                                                                                                                                                            |
 
 The runner cleans up after every scenario: it releases held buttons, keys and
@@ -175,13 +175,13 @@ interface ConformanceAdapter {
 | `record(event, detail)` | Call it whenever one of `events` fires: the React callback's argument, or the DOM event's `detail`. Record only this component's own events, not a nested component's that bubble up. |
 | `container`             | An empty element attached to `document.body`. Render into it.                                                                                                                         |
 
-| `AdapterMount`    | Description                                                                                                                        |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `setProps(props)` | Merges props as consumers update them. Resolves once the DOM reflects them.                                                        |
-| `call(action)`    | Calls a public action the way consumers do: the React handle's `actions`, the element's method. Resolves once the DOM reflects it. |
-| `state()`         | The object `expose()` returns now: `instance.getState()`.                                                                          |
-| `renderCount()`   | Framework renders of the component that owns the instance, the first included; `0` without renders.                                |
-| `unmount()`       | Removes everything rendered and stops the instance.                                                                                |
+| `AdapterMount`          | Description                                                                                                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `setProps(props)`       | Merges props as consumers update them. Resolves once the DOM reflects them.                                                                                                    |
+| `call(action, ...args)` | Calls a public action with `args` the way consumers do: the React handle's `actions`, the element's method. Resolves with what it returned, awaited, once the DOM reflects it. |
+| `state()`               | The object `expose()` returns now: `instance.getState()`.                                                                                                                      |
+| `renderCount()`         | Framework renders of the component that owns the instance, the first included; `0` without renders.                                                                            |
+| `unmount()`             | Removes everything rendered and stops the instance.                                                                                                                            |
 
 Attribute changes must be visible as soon as the interaction that caused them
 resolves, since scenarios assert right after an awaited input. The shared
@@ -242,9 +242,13 @@ export const acmeElements: ConformanceAdapter = {
       async setProps(next) {
         Object.assign(host, next);
       },
-      async call(action) {
+      async call(action, ...args) {
         // The element's own method, as consumers call it.
-        (host as unknown as Record<string, () => void>)[action]!();
+        const methods = host as unknown as Record<
+          string,
+          (...args: readonly unknown[]) => unknown
+        >;
+        return await methods[action]!(...args);
       },
       state: () => host.instance.getState() as Record<string, unknown>,
       renderCount: () => 0,
@@ -441,8 +445,10 @@ Names and roles are approximations read from the DOM and computed styles
 (`role` and the implicit roles of common elements; `aria-labelledby`,
 `aria-label`, labels, an image's alt or a button input's value, content and
 `title`), since a page can't read the
-browser's accessibility tree. To check what is actually spoken, use
-[spoken output](#spoken-output).
+browser's accessibility tree. An element that `display: none` or
+`visibility: hidden` hides counts for no role, tab stop, item or open popup,
+as browsers and screen readers skip it. To check what is actually spoken,
+use [spoken output](#spoken-output).
 
 It needs Vitest browser mode with `uniCommands` registered, as `keyboard`
 does (see [Running suites](#running-suites)). Call `releaseInput()` after
