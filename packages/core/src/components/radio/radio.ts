@@ -168,6 +168,15 @@ export const radio = defineBehavior({
     ctx.watch(() => partElement(ctx, 'input'), joinChecked);
     ctx.watch(() => group()?.instance, joinChecked);
 
+    // A radio that joins its native group while checked (its markup's)
+    // unchecks the radio the binder checked there before, so once the
+    // binder has written its name, the group writes every radio again.
+    // At start too, once the binder's first write is done.
+    const rejoin = () => ctx.afterFlush(() => group()?.api.writeAgain());
+    partEffect(ctx, 'input', rejoin);
+    // `name` and `form` set the native group.
+    ctx.watch(() => JSON.stringify(group()?.api.submitAttrs() ?? null), rejoin);
+
     // A focusable disabled radio isn't submitted, as a natively disabled one
     // isn't (Checkbox's rule): its entry comes out of the form's data, others
     // of the same name stay.

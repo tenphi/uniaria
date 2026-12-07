@@ -14,8 +14,18 @@ import type { Issue, MessageKey } from './messages';
 /** The kind of control whose empty, required message a field uses. */
 export type ControlKind = 'text' | 'checkbox' | 'select' | 'radio';
 
-/** The constraints a detached copy takes from the control. */
-const CONSTRAINTS = ['type', 'pattern', 'min', 'max', 'step'] as const;
+/**
+ * The constraints a detached copy takes from the control; `multiple`, so an
+ * email field takes a list of addresses.
+ */
+const CONSTRAINTS = [
+  'type',
+  'multiple',
+  'pattern',
+  'min',
+  'max',
+  'step',
+] as const;
 
 /** Failures a detached control can report, in the order checked. */
 const DETACHED: readonly MessageKey[] = [

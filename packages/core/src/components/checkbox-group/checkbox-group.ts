@@ -73,6 +73,9 @@ export const checkboxGroup = defineBehavior({
         checkboxes().find((checkbox) => !checkbox.disabled) ?? null,
       submitControls: checkboxes,
       isControlSubmitted: false,
+      // The checkboxes checked in markup give the form its default.
+      markupDefault: () =>
+        adopted.get().length > 0 ? adopted.get() : undefined,
     });
     ctx.watch(focusWithin.isFocusWithin, (isFocusWithin) => {
       ctx.emit('focusChange', isFocusWithin);
@@ -119,11 +122,12 @@ export const checkboxGroup = defineBehavior({
       initial ??= value();
     });
     const adopt = (item: string) => {
+      if (!isPristine || adopted.get().includes(item)) return;
+      // In a form, the form decides whether they make the default: its
+      // own defaults come first (Field's `markupDefault`).
       if (
-        !isPristine ||
-        props.value.isControlled() ||
-        props.value.get().length > 0 ||
-        adopted.get().includes(item)
+        !labelling.api.isBound() &&
+        (props.value.isControlled() || props.value.get().length > 0)
       ) {
         return;
       }

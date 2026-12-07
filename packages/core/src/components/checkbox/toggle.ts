@@ -27,7 +27,7 @@ import type {
   PropsSchema,
   SetupContext,
 } from '../../runtime';
-import { readFormProps } from '../field/binding';
+import { heldReader, readFormProps } from '../field/binding';
 import type { formFieldProps } from '../field/binding';
 import { labelControl } from '../field/labelling';
 import { formLink } from '../form/link';
@@ -151,6 +151,17 @@ export function createToggle(ctx: ToggleContext, options: ToggleOptions = {}) {
     defaultTrigger: 'change',
     isFocusWithin: focus.isFocused,
     ...(options.isBindable ? { isBindable: options.isBindable } : {}),
+    // A click before the element upgraded, a state the browser restored,
+    // or a click before the field found its form.
+    readControl: heldReader(
+      ctx,
+      'input',
+      (element) => {
+        const input = element as HTMLInputElement;
+        return { value: input.checked, ownDefault: input.defaultChecked };
+      },
+      () => props.isSelected.getDefault() ?? false,
+    ),
   });
 
   // Bumped to write the state to the input again when the element and
