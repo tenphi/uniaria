@@ -22,19 +22,25 @@
  * definition renders, and only the drop asks for the new rows, once.
  *
  * - **Keyboard.** Enter or Space picks the focused row up with everything
- *   under it. Up and Down move it between the rows on screen, skipping a
- *   place where it can't go; Left and Right take it out a level and in one
- *   (swapped right to left); Home and End move it to the first and last
- *   place it fits; Enter or Space drops it, and Escape, Tab or focus going
- *   elsewhere puts it back. Up and Down aim for the level it started at, or
- *   where Left and Right last put it, so passing a deeper branch doesn't
- *   keep it there.
+ *   under it (`grabKeys()`). Up and Down move it between the rows on
+ *   screen, skipping a place where it can't go; Left and Right take it out
+ *   a level and in one (swapped right to left); Home and End move it to the
+ *   first and last place it fits; Enter or Space drops it, whichever keys
+ *   picked it up, and Escape, Tab or focus going elsewhere puts it back. Up
+ *   and Down aim for the level it started at, or where Left and Right last
+ *   put it, so passing a deeper branch doesn't keep it there.
  * - **Pointer.** A mouse or pen press that moves 3 px drags the row (touch
  *   only from a `handle`). Up and down it goes between the rows on screen;
  *   each `indent()` sideways is a level. The row gets `--drag-x` and
  *   `--drag-y` as `createReorder`'s item does, or with `hasPreview()` a
  *   copy follows the pointer (`bindDragPreview`). Near a scroller's edge
- *   the tree scrolls (`createAutoScroll`).
+ *   the tree scrolls (`createAutoScroll`). While it drags, the keys that
+ *   would move focus, select or press are prevented and kept from the
+ *   row's other handlers, as in `createReorder`.
+ * - **Direction.** Left and Right, and a drag sideways, follow the tree's
+ *   reading direction, read from the rows' parent, so a row with a `dir`
+ *   of its own doesn't swap them. A tree runs top to bottom, so there is
+ *   no `isReversed()`.
  * - **No adoption.** A block never takes another item's children: where
  *   the row below is deeper, it goes in as deep (`treeLevelRange`), and
  *   `maxLevel()` keeps its deepest row within the limit. `accepts()` keeps
@@ -74,8 +80,12 @@ import { createDrag } from './drag';
 import { bindDragPreview } from './drag-preview';
 import type { DragPreview } from './drag-preview';
 import { isComposing } from './events';
-import { isRtl } from './locale';
-import { focusIn, keepItemFocus } from './reorder';
+import {
+  focusIn,
+  isParentRtl,
+  keepItemFocus,
+  preventPointerDragKey,
+} from './reorder';
 import type { ReorderContext } from './reorder';
 import { isTextEntry } from './shortcuts';
 import type { DomHandlers, DomPartProps } from './types';
@@ -145,8 +155,9 @@ export interface TreeReorderOptions {
   /** An item that can't be picked up. It still moves aside for others. */
   isDisabled?(key: string): boolean;
   /**
-   * The keys that pick an item up and drop it: `Enter` and `' '` (Space)
-   * by default. Pass `['Enter']` where Space selects.
+   * The keys that pick an item up: `Enter` and `' '` (Space) by default.
+   * Pass `['Enter']` where Space selects. Enter and Space drop it,
+   * whichever keys picked it up.
    */
   grabKeys?(): readonly string[];
   /** The name screen readers hear for an item; its text by default. */
@@ -180,8 +191,9 @@ export interface TreeReorder {
    * A row's `data-moving` and `data-dragging`, and its handlers: its
    * `keydown`, and its `pointerdown` without a handle. Pass the row's
    * other handlers (its press, its roving focus) as `handlers`, and use
-   * what this returns in their place: a key the reorder takes doesn't
-   * reach them, and a drag ends their press without pressing.
+   * what this returns in their place: a key the reorder takes, like an
+   * arrow under a pointer drag, doesn't reach them, and a drag ends their
+   * press without pressing.
    */
   itemProps(key: string, handlers?: DomHandlers): DomPartProps;
   /** A handle's `pointerdown`. */
@@ -595,7 +607,7 @@ export function createTreeReorder(
     });
     const sideways =
       (follow.pointerX - follow.x + follow.scrollX) *
-      (isRtl(element(current.key)) ? -1 : 1);
+      (isParentRtl(element(current.key)) ? -1 : 1);
     place(
       dropIndex(middles, follow.pointerY),
       follow.level + Math.round(sideways / (options.indent?.() ?? 24)),
@@ -836,7 +848,10 @@ export function createTreeReorder(
       if (grab(key, false)) event.preventDefault();
       return;
     }
-    if (current.isPointer) return;
+    if (current.isPointer) {
+      preventPointerDragKey(event, grabKeys());
+      return;
+    }
     if (event.key === 'Tab') {
       cancel(false);
       return;
@@ -861,7 +876,7 @@ export function createTreeReorder(
     } else {
       const direction = arrowDirection(event.key, {
         axis: 'horizontal',
-        isRtl: isRtl(element(current.key)),
+        isRtl: isParentRtl(element(current.key)),
       });
       if (direction !== null && place(slot, level + direction)) {
         aim = slots(draft.get()!).level;

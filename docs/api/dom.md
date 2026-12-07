@@ -554,21 +554,22 @@ While an item moves, it moves through a draft order you render; the drop
 asks for the new order once, with the change reason `drag`. After UI SDK's
 `createReorder`.
 
-| Option                    | Description                                                                                                                                          |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `item`                    | The item part.                                                                                                                                       |
-| `handle?`                 | A part inside each item to drag it by, rather than the whole item. A handle drags with touch too.                                                    |
-| `keys()`                  | The order now, by key.                                                                                                                               |
-| `onReorder(keys, change)` | An item dropped somewhere new: set this order. Pass `change` on to the bindable's `set()`; cancelling it puts the item back.                         |
-| `axis?()`                 | `vertical` (default), `horizontal`, or `grid` for rows that wrap.                                                                                    |
-| `group?(key)`             | The keys that move with `key`, like the selection; `key` alone by default.                                                                           |
-| `isDisabled?(key)`        | An item that can't be picked up. It still moves aside for others.                                                                                    |
-| `grabKeys?()`             | The keys that pick an item up and drop it: `['Enter', ' ']` by default. Pass `['Enter']` where Space selects.                                        |
-| `allowsAltArrows?()`      | Alt with an arrow, Home or End moves the focused item at once; `false`.                                                                              |
-| `label?(key)`             | The name screen readers hear for an item; its text by default.                                                                                       |
-| `message?(message)`       | What screen readers hear for each step, in your language; `reorderMessage`, in English, by default. `''` says nothing.                               |
-| `autoScroll?`             | How a drag scrolls near a scroller's edge: [`createAutoScroll`](#createautoscroll)'s `edge`, `speed` and `inset`. `false` turns it off.              |
-| `hasPreview?()`           | Whether a pointer drags a copy of the item above the page ([`bindDragPreview`](#binddragpreview)) while the item shows where it would drop; `false`. |
+| Option                    | Description                                                                                                                                                                |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `item`                    | The item part.                                                                                                                                                             |
+| `handle?`                 | A part inside each item to drag it by, rather than the whole item. A handle drags with touch too.                                                                          |
+| `keys()`                  | The order now, by key.                                                                                                                                                     |
+| `onReorder(keys, change)` | An item dropped somewhere new: set this order. Pass `change` on to the bindable's `set()`; cancelling it puts the item back.                                               |
+| `axis?()`                 | `vertical` (default), `horizontal`, or `grid` for rows that wrap.                                                                                                          |
+| `isReversed?()`           | Whether the items show in the reverse of their order, as with `flex-direction: column-reverse` or `row-reverse`, so the pointer and the arrows follow the screen; `false`. |
+| `group?(key)`             | The keys that move with `key`, like the selection; `key` alone by default.                                                                                                 |
+| `isDisabled?(key)`        | An item that can't be picked up. It still moves aside for others.                                                                                                          |
+| `grabKeys?()`             | The keys that pick an item up: `['Enter', ' ']` by default. Pass `['Enter']` where Space selects. Enter and Space drop it, whichever keys picked it up.                    |
+| `allowsAltArrows?()`      | Alt with an arrow, Home or End moves the focused item at once; `false`.                                                                                                    |
+| `label?(key)`             | The name screen readers hear for an item; its text by default.                                                                                                             |
+| `message?(message)`       | What screen readers hear for each step, in your language; `reorderMessage`, in English, by default. `''` says nothing.                                                     |
+| `autoScroll?`             | How a drag scrolls near a scroller's edge: [`createAutoScroll`](#createautoscroll)'s `edge`, `speed` and `inset`. `false` turns it off.                                    |
+| `hasPreview?()`           | Whether a pointer drags a copy of the item above the page ([`bindDragPreview`](#binddragpreview)) while the item shows where it would drop; `false`.                       |
 
 It returns:
 
@@ -585,19 +586,34 @@ It returns:
 | `cancel()`                  | Puts them back.                                                                                                                                                |
 | `move(key, index, change?)` | Moves an item at once, like a "Move to top" menu item, and returns `false` when nothing changes or the change is cancelled. The reason is `action` by default. |
 
-- **Keyboard.** Enter or Space picks the focused item up. The arrows, Home
-  and End move it, Enter or Space drops it, and Escape puts it back. Tab,
-  or focus going anywhere else, puts it back too. While an item is up,
-  every other key stays with it, so your roving focus doesn't move focus
-  away; shortcuts with Ctrl, Command or Alt pass. A key pressed in a
-  control inside the item, such as a text field, is left to it.
+- **Keyboard.** Enter or Space picks the focused item up; `grabKeys`
+  changes which. The arrows, Home and End move it, Enter or Space drops
+  it, whichever keys picked it up, and Escape puts it back. Tab, or focus
+  going anywhere else, puts it back too. While an item is up, every other
+  key stays with it, so your roving focus doesn't move focus away;
+  shortcuts with Ctrl, Command or Alt pass. A key pressed in a control
+  inside the item, such as a text field, is left to it.
+- **Direction.** Left and Right swap in a list that runs right to left.
+  The direction is the list's, read from the items' parent element, so an
+  item with a `dir` of its own doesn't swap them.
 - **Grids.** With `axis: 'grid'`, Left and Right move an item one place and
-  Up and Down a row. Left and Right swap right to left. Items in a row may
-  differ in height: a row reaches from its highest item to its lowest.
+  Up and Down a row. Items in a row may differ in height: a row reaches
+  from its highest item to its lowest.
+- **Lists laid out in reverse.** With `isReversed`, for a list you show in
+  reverse with `flex-direction: column-reverse` or `row-reverse`, the
+  pointer and the arrows follow the screen: Up in a `column-reverse` list
+  moves the item to a later place, which shows higher. Home and End still
+  go to the first and last place. In a grid, each row runs the other way,
+  and the rows still run top to bottom. Nothing reads it from your styles,
+  which would mean reading them on every pointer move, so pass it whenever
+  you reverse the list.
 - **Pointer.** A mouse or pen press that moves 3 pixels drags the item, and
   the click after is prevented. Touch drags only from a `handle`, which
   gets `touch-action: none`, since a finger on an item scrolls the list. A
-  press in a text field is left to it. Escape lets go.
+  press in a text field is left to it. Escape lets go. While a pointer
+  drags, the arrows, Home, End, Page Up, Page Down, Enter, Space and the
+  grab keys are prevented and don't reach the item's other handlers, so
+  your roving focus and selection don't act under the drag.
 - **Following the pointer.** The dragged item gets `--drag-x` and
   `--drag-y`: how far to translate it to stay under the pointer while the
   list reorders around it. Use them in your styles, such as
@@ -627,9 +643,9 @@ It returns:
 
 `itemProps(key, handlers)` takes the item's other handlers (its press, its
 roving focus) and returns them merged with its own. Use what it returns in
-their place: a key the reorder takes, like the Enter that drops an item,
-doesn't reach them, and a drag ends a press without pressing, as the
-browser's own drag does.
+their place: a key the reorder takes, like the Enter that drops an item or
+an arrow while a pointer drags, doesn't reach them, and a drag ends a
+press without pressing, as the browser's own drag does.
 
 ```ts
 // A sortable list whose order is a bindable in the props schema.
@@ -668,23 +684,24 @@ every list's order live in a draft you render, and the drop asks for the
 new lists once, with the change reason `drag`. After UI SDK's
 `createTransfer`.
 
-| Option                            | Description                                                                                                                                                       |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `item`                            | The item part.                                                                                                                                                    |
-| `list`                            | The list part, an item part keyed by the list's key.                                                                                                              |
-| `handle?`                         | A part inside each item to drag it by. A handle drags with touch too.                                                                                             |
-| `lists()`                         | Every list now: `{ [list]: keys }`.                                                                                                                               |
-| `onTransfer(lists, change, move)` | Items dropped somewhere new: set these lists. Pass `change` on to the bindable's `set()`; cancelling it puts the items back. `move` says what went where (below). |
-| `order?()`                        | The lists in the order the arrows across go through them; the order of `lists()`.                                                                                 |
-| `axis?()`                         | `vertical` (default): items top to bottom, the lists side by side. `horizontal`: items left to right, the lists stacked.                                          |
-| `accepts?(key, list)`             | Whether a list takes an item, like a column at its limit; every list does.                                                                                        |
-| `group?(key)`                     | The keys that move with `key`, like the selection; `key` alone by default.                                                                                        |
-| `isDisabled?(key)`                | An item that can't be picked up.                                                                                                                                  |
-| `grabKeys?()`                     | The keys that pick an item up and drop it: `['Enter', ' ']` by default.                                                                                           |
-| `label?(key)`                     | The name screen readers hear for an item; its text by default.                                                                                                    |
-| `listLabel?(list)`                | The name screen readers hear for a list; its key by default.                                                                                                      |
-| `message?(message)`               | What screen readers hear for each step; `transferMessage`, in English, by default. `''` says nothing.                                                             |
-| `autoScroll?`                     | How a drag scrolls near a scroller's edge ([`createAutoScroll`](#createautoscroll)); `false` turns it off.                                                        |
+| Option                            | Description                                                                                                                                                                                          |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `item`                            | The item part.                                                                                                                                                                                       |
+| `list`                            | The list part, an item part keyed by the list's key.                                                                                                                                                 |
+| `handle?`                         | A part inside each item to drag it by. A handle drags with touch too.                                                                                                                                |
+| `lists()`                         | Every list now: `{ [list]: keys }`.                                                                                                                                                                  |
+| `onTransfer(lists, change, move)` | Items dropped somewhere new: set these lists. Pass `change` on to the bindable's `set()`; cancelling it puts the items back. `move` says what went where (below).                                    |
+| `order?()`                        | The lists in the order the arrows across go through them; the order of `lists()`.                                                                                                                    |
+| `axis?()`                         | `vertical` (default): items top to bottom, the lists side by side. `horizontal`: items left to right, the lists stacked.                                                                             |
+| `isReversed?()`                   | Whether the items show in the reverse of their order in each list, as with `flex-direction: column-reverse` or `row-reverse`, so the pointer and the arrows along a list follow the screen; `false`. |
+| `accepts?(key, list)`             | Whether a list takes an item, like a column at its limit; every list does.                                                                                                                           |
+| `group?(key)`                     | The keys that move with `key`, like the selection; `key` alone by default.                                                                                                                           |
+| `isDisabled?(key)`                | An item that can't be picked up.                                                                                                                                                                     |
+| `grabKeys?()`                     | The keys that pick an item up: `['Enter', ' ']` by default. Enter and Space drop it, whichever keys picked it up.                                                                                    |
+| `label?(key)`                     | The name screen readers hear for an item; its text by default.                                                                                                                                       |
+| `listLabel?(list)`                | The name screen readers hear for a list; its key by default.                                                                                                                                         |
+| `message?(message)`               | What screen readers hear for each step; `transferMessage`, in English, by default. `''` says nothing.                                                                                                |
+| `autoScroll?`                     | How a drag scrolls near a scroller's edge ([`createAutoScroll`](#createautoscroll)); `false` turns it off.                                                                                           |
 
 `move` is `{ key, from, to, index, moved }`: the picked-up item, the list
 it started in and the one it went to, its place there, and every item that
@@ -707,18 +724,26 @@ It returns:
 | `cancel()`                        | Puts them back.                                                                                 |
 | `move(key, list, index, change?)` | Moves an item at once, like a "Move to Done" menu item. The reason is `action` by default.      |
 
-- **Keyboard.** Enter or Space picks the focused item up. The arrows along
-  its list move it there, Home and End to the list's ends, and the arrows
-  across move it to the next list that takes it, at the same place. Enter
-  or Space drops it, Escape puts it back, and Tab or focus going anywhere
-  else puts it back too. Left and Right swap right to left.
+- **Keyboard.** Enter or Space picks the focused item up; `grabKeys`
+  changes which. The arrows along its list move it there, Home and End to
+  the list's ends, and the arrows across move it to the next list that
+  takes it, at the same place. Enter or Space drops it, whichever keys
+  picked it up, Escape puts it back, and Tab or focus going anywhere else
+  puts it back too. Left and Right swap in a list that runs right to left:
+  the list's direction counts, not one an item has of its own.
+- **Lists laid out in reverse.** With `isReversed`, for lists you show in
+  reverse with `flex-direction: column-reverse` or `row-reverse`, the
+  pointer and the arrows along a list follow the screen, as in
+  [`createReorder`](#createreorder). The arrows across still go to the
+  next list in `order()`.
 - **Pointer.** A mouse or pen press that moves 3 pixels drags the item, and
   the click after is prevented. Touch drags only from a `handle`. A copy of
   the item follows the pointer above the page
   ([`bindDragPreview`](#binddragpreview)), with `data-drag-preview`, while
   the item itself shows where it would drop. The list under the pointer
   takes it, else the nearest one. Near a scroller's edge it scrolls.
-  Escape lets go.
+  Escape lets go. While a pointer drags, the keys that would move focus,
+  select or press are kept from the item, as in `createReorder`.
 - **Lists that refuse.** A list `accepts()` turns down is skipped, as is
   one that doesn't take every item of a group.
 - **Focus.** An item that had focus keeps it in its new list, once your
@@ -781,7 +806,7 @@ inside a collapsed item: only rows with an element on screen take part.
 | `maxLevel?()`                       | The deepest level a row may reach; no limit by default.                                                                                                                                                                                |
 | `accepts?(key, parent)`             | Whether `parent` takes `key` as a child (`null`: the top level), like a folder that holds files while a file holds nothing. A row goes only where its parent takes it, at the nearest level that does; every row takes any by default. |
 | `isDisabled?(key)`                  | A row that can't be picked up. It still moves aside for others.                                                                                                                                                                        |
-| `grabKeys?()`                       | The keys that pick a row up and drop it: `['Enter', ' ']` by default.                                                                                                                                                                  |
+| `grabKeys?()`                       | The keys that pick a row up: `['Enter', ' ']` by default. Enter and Space drop it, whichever keys picked it up.                                                                                                                        |
 | `label?(key)`                       | The name screen readers hear for a row; its text by default. Pass it when a row's element holds others.                                                                                                                                |
 | `message?(message)`                 | What screen readers hear for each step; `treeReorderMessage`, in English, by default. `''` says nothing.                                                                                                                               |
 | `autoScroll?`                       | How a drag scrolls near a scroller's edge ([`createAutoScroll`](#createautoscroll)); `false` turns it off.                                                                                                                             |
@@ -806,11 +831,15 @@ It returns:
 | `move(key, before, level, change?)` | Moves an item at once before the row `before` (`null`: the end), like an "Indent" menu item. The reason is `action` by default. |
 
 - **Keyboard.** Enter or Space picks the focused row up with everything
-  under it. Up and Down move it between the rows on screen, skipping a
-  place where it can't go. Right takes it in a level, under the row above,
-  and Left out a level (swapped right to left). Home and End move it to
-  the first and last place it fits. Enter or Space drops it, Escape puts it
-  back, and Tab or focus going anywhere else puts it back too.
+  under it; `grabKeys` changes which. Up and Down move it between the rows
+  on screen, skipping a place where it can't go. Right takes it in a
+  level, under the row above, and Left out a level. Home and End move it
+  to the first and last place it fits. Enter or Space drops it, whichever
+  keys picked it up, Escape puts it back, and Tab or focus going anywhere
+  else puts it back too.
+- **Direction.** Left and Right, and a drag sideways, swap in a tree that
+  runs right to left. The direction is the tree's, read from the rows'
+  parent element, so a row with a `dir` of its own doesn't swap them.
 - **Levels on the way.** Up and Down aim for the level the row started at,
   or the one Left and Right last gave it, so passing through a deeper
   branch doesn't keep it there.
@@ -820,7 +849,9 @@ It returns:
   is a level. The row gets `--drag-x` and `--drag-y` as in `createReorder`
   (a tree usually applies only `--drag-y`, since its indent shows the
   level), or with `hasPreview()` a copy follows the pointer. Near a
-  scroller's edge the tree scrolls. Escape lets go.
+  scroller's edge the tree scrolls. Escape lets go. While a pointer drags,
+  the keys that would move focus, select or press are kept from the row,
+  as in `createReorder`.
 - **No adoption.** A row never takes another item's children: where the
   row below is deeper, it goes in as deep, as that row's sibling. With
   `maxLevel()`, the deepest row under it stays within the limit too, and

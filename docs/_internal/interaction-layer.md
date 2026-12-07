@@ -297,7 +297,8 @@ focus leaving put it back; `allowsAltArrows` adds the APG rearrangeable
 listbox's Alt+Arrow moves, off by default since Alt+Left is Back off Apple
 platforms. Where it differs from UI SDK: Escape is only prevented, never
 stopped; the keys come from `grabKeys()`, so a list where Space selects
-grabs with Enter alone, as React Aria's keyboard drag starts; a key from a
+grabs with Enter alone, as React Aria's keyboard drag starts (Enter and
+Space still drop, whichever keys grab); a key from a
 control inside the item, or a press in a text field, is left to it; and
 `itemProps(key, handlers)` takes the item's other handlers, keeps the keys
 it takes from them, and ends their press with `dragstart` when a drag
@@ -338,6 +339,25 @@ announces nothing; `createTransfer` and `createTreeReorder` stop the same
 way, and the same happens when the dragged item (or, in a transfer, the
 list it moved to) leaves mid-drag, so its copy, its auto scroll and its
 `--drag-x` go with it rather than staying until the release.
+
+All three read the reading direction from the list: `createTransfer` from
+its list part, `createReorder` and `createTreeReorder` from the moving
+item's parent element, so an item with a `dir` of its own swaps nothing
+(the pointer used to read another item, and the keys the moving one).
+`isReversed()` on `createReorder` and `createTransfer` is for a list laid
+out in reverse (`column-reverse`, `row-reverse`): the drop math counts the
+other way along the axis (`dropIndex` and `gridDropIndex` with
+`isReversed`, which a right-to-left row flips back) and each arrow's step
+flips, so both follow the screen. Home and End keep the first and last
+place, the positions screen readers hear, and a grid's rows still run top
+to bottom. It is an option, not read from computed style, which every
+pointer move would read; a tree has none, since it runs top to bottom.
+During a pointer drag, the arrows, Home, End, Page Up, Page Down, Enter,
+Space and the grab keys are prevented, never stopped, and `itemProps()`
+keeps them from the item's other handlers, so roving focus, which ignores
+a prevented key, and a press or a selection don't act under the pointer;
+before, only Escape, the drag's own, was taken. A key whose target isn't
+an item (focus on a list with `aria-activedescendant`) isn't seen.
 
 Moving between lists (#111) is UI SDK's `createTransfer`: `createReorder`
 across lists, with a draft of every list, one `onTransfer(lists, change,

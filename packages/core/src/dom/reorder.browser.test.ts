@@ -378,6 +378,84 @@ describe('createReorder with the keyboard', () => {
     expect(instance.getState().order).toEqual(['a', 'c', 'b', 'd']);
   });
 
+  it('reads the reading direction from the list, not from an item with its own', () => {
+    const { instance, items } = mount({
+      options: { axis: () => 'horizontal' },
+      rootStyle: 'display: flex; width: 160px',
+    });
+    const b = items.get('b')!;
+    b.dir = 'rtl';
+    b.focus();
+    key(b, 'Enter');
+    key(b, 'ArrowRight');
+    expect(instance.getState().order).toEqual(['a', 'c', 'b', 'd']);
+    key(b, 'ArrowLeft');
+    expect(instance.getState().order).toEqual(['a', 'b', 'c', 'd']);
+    key(b, 'Escape');
+  });
+
+  it('follows the screen in a list laid out in reverse, with isReversed', () => {
+    const column = mount({
+      rootStyle: 'display: flex; flex-direction: column-reverse; width: 120px',
+      options: { isReversed: () => true },
+    });
+    const b = column.items.get('b')!;
+    b.focus();
+    key(b, 'Enter');
+    // Up shows it higher: a later place.
+    key(b, 'ArrowUp');
+    expect(column.instance.getState().order).toEqual(['a', 'c', 'b', 'd']);
+    key(b, 'ArrowDown');
+    key(b, 'ArrowDown');
+    expect(column.instance.getState().order).toEqual(['b', 'a', 'c', 'd']);
+    // Home and End still go to the first and last place.
+    key(b, 'End');
+    expect(column.instance.getState().order).toEqual(['a', 'c', 'd', 'b']);
+    key(b, 'Escape');
+    column.root.parentElement!.remove();
+    // A reversed row right to left shows left to right.
+    const row = mount({
+      dir: 'rtl',
+      rootStyle: 'display: flex; flex-direction: row-reverse; width: 160px',
+      options: { axis: () => 'horizontal', isReversed: () => true },
+    });
+    const rowB = row.items.get('b')!;
+    rowB.focus();
+    key(rowB, 'Enter');
+    key(rowB, 'ArrowRight');
+    expect(row.instance.getState().order).toEqual(['a', 'c', 'b', 'd']);
+    key(rowB, 'Escape');
+    row.root.parentElement!.remove();
+    // A reversed grid runs each row the other way, its rows top to bottom.
+    const grid = mount({
+      keys: ['a', 'b', 'c', 'd', 'e', 'f'],
+      rootStyle:
+        'display: flex; flex-wrap: wrap; flex-direction: row-reverse; width: 120px',
+      options: { axis: () => 'grid', isReversed: () => true },
+    });
+    const gridB = grid.items.get('b')!;
+    gridB.focus();
+    key(gridB, 'Enter');
+    key(gridB, 'ArrowLeft');
+    expect(grid.instance.getState().order).toEqual([
+      'a',
+      'c',
+      'b',
+      'd',
+      'e',
+      'f',
+    ]);
+    key(gridB, 'ArrowDown');
+    expect(grid.instance.getState().order).toEqual([
+      'a',
+      'c',
+      'd',
+      'e',
+      'f',
+      'b',
+    ]);
+  });
+
   it('moves a row at a time in a grid with Up and Down', () => {
     const { instance, items } = mount({
       keys: ['a', 'b', 'c', 'd', 'e', 'f'],
@@ -890,6 +968,86 @@ describe('createReorder with a pointer', () => {
     expect(instance.getState().order).toEqual(['a', 'b', 'c', 'd']);
     pointer('pointerup', { x: start.x, y: start.y + 50 });
     expect(changes).toEqual([]);
+  });
+
+  it('keeps the keys that move focus, select or press from the items while it drags', () => {
+    const pressed: string[] = [];
+    const { instance, items } = mount({
+      options: { grabKeys: () => ['Enter', 'm'] },
+      handlers: (each) =>
+        ({
+          keydown: (event: KeyboardEvent) =>
+            pressed.push(`${each}:${event.key}`),
+        }) as DomHandlers,
+    });
+    const a = items.get('a')!;
+    const c = items.get('c')!;
+    const start = centerOf(a);
+    pointer('pointerdown', start, {}, a);
+    pointer('pointermove', { x: start.x, y: start.y + 50 });
+    expect(instance.api.isDragging('a')).toBe(true);
+    for (const name of [
+      'ArrowDown',
+      'ArrowUp',
+      'ArrowLeft',
+      'ArrowRight',
+      'Home',
+      'End',
+      'PageUp',
+      'PageDown',
+      'Enter',
+      ' ',
+      'm',
+    ]) {
+      expect(key(a, name).defaultPrevented).toBe(true);
+    }
+    expect(key(a, 'ArrowDown', { shiftKey: true }).defaultPrevented).toBe(true);
+    // Focus elsewhere in the list doesn't move either.
+    expect(key(c, 'ArrowDown').defaultPrevented).toBe(true);
+    // Other keys reach them.
+    expect(key(a, 'x').defaultPrevented).toBe(false);
+    expect(pressed).toEqual(['a:x']);
+    // The keys moved nothing: the pointer did.
+    expect(instance.getState().order).toEqual(['b', 'a', 'c', 'd']);
+    pointer('pointerup', { x: start.x, y: start.y + 50 });
+    expect(key(a, 'ArrowDown').defaultPrevented).toBe(false);
+    expect(pressed).toEqual(['a:x', 'a:ArrowDown']);
+  });
+
+  it('drops where the pointer is on screen in a reversed column', () => {
+    const { instance, items } = mount({
+      rootStyle: 'display: flex; flex-direction: column-reverse; width: 120px',
+      options: { isReversed: () => true },
+    });
+    // At the bottom; b shows above it.
+    const a = items.get('a')!;
+    const b = items.get('b')!;
+    const start = centerOf(a);
+    pointer('pointerdown', start, {}, a);
+    pointer('pointermove', { x: start.x, y: start.y - 10 });
+    expect(instance.getState().order).toEqual(['a', 'b', 'c', 'd']);
+    // Above b's middle: after b, which shows above it.
+    const above = { x: start.x, y: centerOf(b).y - 5 };
+    pointer('pointermove', above);
+    expect(instance.getState().order).toEqual(['b', 'a', 'c', 'd']);
+    pointer('pointerup', above);
+  });
+
+  it('reads the reading direction of a drag from the list, not from an item with its own', () => {
+    const { instance, items } = mount({
+      options: { axis: () => 'horizontal' },
+      rootStyle: 'display: flex; width: 160px',
+    });
+    items.get('a')!.dir = 'rtl';
+    const b = items.get('b')!;
+    b.dir = 'rtl';
+    const start = centerOf(b);
+    const past = { x: centerOf(items.get('c')!).x + 5, y: start.y };
+    pointer('pointerdown', start, {}, b);
+    pointer('pointermove', { x: start.x + 4, y: start.y });
+    pointer('pointermove', past);
+    expect(instance.getState().order).toEqual(['a', 'c', 'b', 'd']);
+    pointer('pointerup', past);
   });
 
   it('puts focus back on the item the renders moved, once it drops', async () => {

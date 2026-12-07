@@ -409,13 +409,15 @@ means the same place whichever items are dragged.
 - `dropIndex(middles, position)` is where a dragged item goes in a row or a
   column: after every other item whose middle the pointer has passed.
   `middles` are those items' centers along the axis, in order. Pass
-  `isReversed` for a row read right to left.
+  `isReversed` for a row read right to left, or a list you show in reverse
+  (`column-reverse`, `row-reverse`).
 - `gridDropIndex(rects, point)` is the same for a grid that wraps in rows:
   after every item on a row above the pointer, and each item on its row
   whose middle it has passed. `rects` are the other items' boxes (a
   `DOMRect` fits). A row reaches from its highest item to its lowest, so in
   a row of items of different heights the pointer below a short one is
-  still on its row.
+  still on its row. `isReversed` runs each row right to left; the rows
+  still run top to bottom.
 
 ```ts
 // In onDrag: where the dragged card goes among the others.

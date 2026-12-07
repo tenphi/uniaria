@@ -11,6 +11,7 @@ import type {
   TreeReorderMove,
   TreeReorderOptions,
 } from './tree-reorder';
+import type { DomHandlers } from './types';
 
 const stops: (() => void)[] = [];
 afterEach(() => {
@@ -52,6 +53,8 @@ interface MountOptions {
   readonly hasHandles?: boolean;
   /** The tree's own style, in place of a plain column. */
   readonly rootStyle?: string;
+  /** Other handlers for each row, passed to `itemProps()`. */
+  readonly handlers?: (key: string) => DomHandlers;
 }
 
 /**
@@ -66,6 +69,7 @@ function mount({
   dir = 'ltr',
   hasHandles = false,
   rootStyle = 'display: flex; flex-direction: column; width: 200px',
+  handlers,
 }: MountOptions = {}) {
   let rows = rowsOf(initial);
   const changes: {
@@ -99,7 +103,9 @@ function mount({
     expose: ({ api }) => ({ rows: api.rows() }),
     connect: () => ({ root: { attrs: {} } }),
     connectItem: ({ api }, part, key) =>
-      part === 'item' ? api.itemProps(key) : api.handleProps(key),
+      part === 'item'
+        ? api.itemProps(key, handlers?.(key))
+        : api.handleProps(key),
   });
   const host = document.createElement('uni-tree');
   const root = document.createElement('div');
@@ -279,6 +285,17 @@ describe('createTreeReorder with the keyboard', () => {
     expect(shown()).toBe('a:1 a1:2 a2:2 b:2 c:1 c1:2');
     key(b, 'ArrowRight');
     expect(shown()).toBe(TREE);
+  });
+
+  it('reads the reading direction from the tree, not from a row with its own', () => {
+    const { items, shown } = mount();
+    const b = items.get('b')!;
+    b.dir = 'rtl';
+    b.focus();
+    key(b, 'Enter');
+    key(b, 'ArrowRight');
+    expect(shown()).toBe('a:1 a1:2 a2:2 b:2 c:1 c1:2');
+    key(b, 'Escape');
   });
 
   it('never lets a row adopt the children below it', () => {
@@ -496,6 +513,40 @@ describe('createTreeReorder with a pointer', () => {
     expect(shown()).toBe(TREE);
     pointer('pointerup', { x: start.x - 30, y: start.y });
     expect(changes).toEqual([]);
+  });
+
+  it('reads the reading direction of a drag from the tree, not from a row with its own', () => {
+    const { items, shown } = mount();
+    const b = items.get('b')!;
+    b.dir = 'rtl';
+    const start = centerOf(b);
+    pointer('pointerdown', start, {}, b);
+    pointer('pointermove', { x: start.x + 30, y: start.y });
+    expect(shown()).toBe('a:1 a1:2 a2:2 b:2 c:1 c1:2');
+    pointer('pointerup', { x: start.x + 30, y: start.y });
+  });
+
+  it('keeps the keys that move focus, select or press from the rows while it drags', () => {
+    const pressed: string[] = [];
+    const { instance, items, shown } = mount({
+      handlers: (each) =>
+        ({
+          keydown: (event: KeyboardEvent) =>
+            pressed.push(`${each}:${event.key}`),
+        }) as DomHandlers,
+    });
+    const b = items.get('b')!;
+    const start = centerOf(b);
+    pointer('pointerdown', start, {}, b);
+    pointer('pointermove', { x: start.x + 30, y: start.y });
+    expect(instance.api.isDragging('b')).toBe(true);
+    for (const name of ['ArrowUp', 'ArrowRight', 'End', 'PageUp', 'Enter']) {
+      expect(key(b, name).defaultPrevented).toBe(true);
+    }
+    expect(key(b, 'x').defaultPrevented).toBe(false);
+    expect(pressed).toEqual(['b:x']);
+    expect(shown()).toBe('a:1 a1:2 a2:2 b:2 c:1 c1:2');
+    pointer('pointerup', { x: start.x + 30, y: start.y });
   });
 
   it('drags a copy of a block above the page with hasPreview()', () => {
