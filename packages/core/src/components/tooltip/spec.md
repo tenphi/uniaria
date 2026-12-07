@@ -93,7 +93,7 @@ part that has none (root AGENTS.md → DOM, lifecycle and SSR).
 | --------------------------- | ------------------------------------ | --------------------------- | -------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | isOpen                      | `boolean`                            | `false`                     | yes      | `openChange` |                                                                                                                                                                                                                                               |
 | isDisabled                  | `boolean`                            | `false`                     | no       | —            | Never opens, closes when open, and takes the relation off the trigger. For a tooltip with nothing to say.                                                                                                                                     |
-| delay                       | `number`                             | `250`                       | no       | —            | Milliseconds the pointer rests on the trigger before it opens, while no tooltip is warm (Warm-up).                                                                                                                                            |
+| delay                       | `number`                             | `500`                       | no       | —            | Milliseconds the pointer rests on the trigger before it opens, while no tooltip is warm (Warm-up). 250 until 2026-12-07 (owner, Resolved questions 7).                                                                                        |
 | closeDelay                  | `number`                             | `500`                       | no       | —            | Milliseconds after the pointer leaves the trigger and the tooltip before it closes.                                                                                                                                                           |
 | trigger                     | `'hover' \| 'focus'`                 | `'hover'`                   | no       | —            | `'focus'`: keyboard focus only, as UI Kit and React Aria.                                                                                                                                                                                     |
 | relation                    | `'description' \| 'label' \| 'none'` | `'description'`             | no       | —            | `'label'`: the tooltip names the trigger through `aria-labelledby`, for an icon-only button (Resolved questions 4). `'none'`: no relation, and the root is `aria-hidden`, for text the trigger already holds (changed on 2026-10-22 (owner)). |
@@ -380,7 +380,7 @@ its id, as a checkbox names its group.
 | `FocusableProvider`, function children, deprecated `activeWrap`        | The link, or the trigger part.                                                        |
 | split trigger props (Checkbox: hover on the label, focus on the input) | The linked component routes hover from its visible part and focus from its input.     |
 | `targetRef`                                                            | The anchor part.                                                                      |
-| `delay` 250, `closeDelay` 500                                          | The same.                                                                             |
+| `delay` 250, `closeDelay` 500                                          | `delay` 500 (changed on 2026-12-07 (owner), Resolved questions 7); `closeDelay` 500.  |
 | `trigger="focus"`                                                      | `trigger: 'focus'`.                                                                   |
 | `isDisabled`                                                           | The same; it also takes the relation off the trigger.                                 |
 | `isOpen`, `defaultOpen`, `onOpenChange`                                | The same.                                                                             |
@@ -413,7 +413,7 @@ recommended in the last column.
 | 4   | Tooltip as the name       | Only ItemAction, ItemBadge                     | No                                                 | Floating UI `useRole('label')`, Lion `invokerRelation`, SWC `labeling` | `relation="label"` (Q4)                                   |
 | 5   | Escape                    | `stopPropagation`, from anywhere               | The same                                           | Zag: the same; SWC gen2: `preventDefault`; Lion: on the trigger only   | `preventDefault`, from anywhere (Q5)                      |
 | 6   | Layer stack               | No                                             | No                                                 | SWC 1st-gen: in its overlay stack                                      | No (Q6)                                                   |
-| 7   | Delays                    | 250 / 500                                      | 1500 / 500                                         | Zag 400 / 150; Lion 300 / 300; Floating UI 0 / 0; SWC 1500 / 300       | 250 / 500 (Q7)                                            |
+| 7   | Delays                    | 250 / 500                                      | 1500 / 500                                         | Zag 400 / 150; Lion 300 / 300; Floating UI 0 / 0; SWC 1500 / 300       | 500 / 500 (Q7; 250 / 500 until 2026-12-07)                |
 | 8   | Focus                     | Visible focus; not on restored focus           | Visible focus                                      | Zag, Floating UI: visible; Lion: any focus                             | Visible focus; not on restored focus or window focus (Q8) |
 | 9   | Hover ends, focus remains | Closes                                         | Closes                                             | Lion, the APG: stays                                                   | Stays (Q9)                                                |
 | 10  | Scroll                    | Stays, doesn't follow                          | Closes on any ancestor scroll                      | Zag: closes; native: follows                                           | Follows; closes when the trigger leaves view (Q9)         |
@@ -520,6 +520,26 @@ Decided by @tenphi on 2026-10-16, each as recommended.
    400 / 150, Lion 300 / 300, SWC 1500 / 300. Decided: UI Kit's, with
    React Stately's warm-up (the registry, the cooldown of
    `max(500, closeDelay)`) and `data-instant` while warm.
+
+   Changed on 2026-12-07 (owner, #259): `delay` is 500 ms. What others wait
+   by default, in milliseconds:
+
+   | Library                  | Open delay                                                               | Close delay | Next one at once                               |
+   | ------------------------ | ------------------------------------------------------------------------ | ----------- | ---------------------------------------------- |
+   | React Aria               | 1500                                                                     | 500         | While one is open and for 500 after (warm-up)  |
+   | Radix                    | 700                                                                      | none        | For 300 after one closes (`skipDelayDuration`) |
+   | Base UI, UI SDK          | 600                                                                      | 0           | For a moment after one closes (Base UI: 400)   |
+   | Ariakit                  | 500                                                                      | 0           | For 300 after one closes (`skipTimeout`)       |
+   | Native `title`           | 500 in Firefox, and in Chromium on Windows and Linux                     | —           | —                                              |
+   | Cube UI Kit              | 250                                                                      | 500         | React Aria's warm-up                           |
+   | MUI                      | 100                                                                      | 0           | `enterNextDelay` 0                             |
+   | Floating UI, Headless UI | 0: `useHover` waits only for a `delay` given; Headless UI has no tooltip | 0           | Opt-in (`FloatingDelayGroup`)                  |
+
+   500 ms is what a native `title` waits in Firefox, and in Chromium on
+   Windows and Linux, and sits between UI Kit's 250 and Radix's 700.
+   `closeDelay` (500), the cooldown (`max(500, closeDelay)`) and the rest of
+   warm-up stay as they were.
+
 8. **What focus opens it.** Visible focus only (React Aria, UI Kit, Zag,
    Floating UI); Lion opens on any focus, so a click shows it.
    Decided: visible focus, at once; not for focus a UniAria overlay
