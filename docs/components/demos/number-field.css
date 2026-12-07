@@ -1,7 +1,7 @@
 /* The page's layout. The number fields' look is @uniaria/styles' default. */
 :root {
   font:
-    15px/1.5 system-ui,
+    1rem/1.5 system-ui,
     sans-serif;
 }
 body {
@@ -19,7 +19,7 @@ form {
 .row {
   display: flex;
   flex-wrap: wrap;
-  gap: 1.5rem;
+  gap: 1rem;
 }
 .row > uni-number-field {
   inline-size: 12rem;
