@@ -240,7 +240,9 @@ part's marker, state attributes, the references it needs, and an id where a
 part has none. When an element stops being a part (you rename its
 `data-element`, or a nested element defined later takes it), the element
 removes what it wrote there. It never writes `class`. Content, classes and
-every other attribute stay yours.
+every other attribute stay yours. An attribute it owns that your markup
+sets is written over, with a warning in development (see
+[Attribute warnings](#attribute-warnings)).
 
 Event listeners for parts are delegated from the element's root node (the
 document, or the shadow root it sits in), never added to the host element.
@@ -271,6 +273,29 @@ inside a nested UniAria element, or inside another component's root
 `<uni-checkbox-group>` renders), belong to that component and aren't
 reported against the outer one. "Another component" means one whose
 element is defined on the page. Production builds skip the check.
+
+### Attribute warnings
+
+The element owns every attribute it writes on a part: it writes over the
+value your markup gives one, and removes one the component's state leaves
+out. So `aria-pressed="true"` on an unpressed toggle button becomes
+`"false"`, and `aria-disabled="true"` on an enabled button goes away. In
+development, the first time one of your elements becomes a part, the
+element compares its attributes with what it is about to write there. When
+your markup sets one of them to another value (a `type`, a `data-pressed`,
+an `aria-expanded`), it warns, once per page:
+
+```
+[uniaria] button: "type" on the root part is written by UniAria as "button", but the markup has "submit". Set the matching attribute or property on <uni-button> instead, or drop it from the markup.
+```
+
+Set the value on the host instead (`<uni-button type="submit">`), or drop
+it from the markup: state attributes follow the component's state. The
+markers, `data-key`, `class` and a part's `id`, which you write, aren't
+compared; an option's `id`, made from the list's id and its key, is. Values
+the element reads from your markup (Button's `href`, an input's `name` or
+`value`) match what it writes, so they don't warn. Production builds skip
+the check.
 
 ## Owners and links
 
