@@ -1902,11 +1902,13 @@ export const tagGroupConformance = defineConformance<
           props: { items: FRUIT, selectionMode: 'single' },
           events: EVENTS,
         });
-        expect(listed('Fruit')[0]).toMatchObject({
+        const [entry] = listed('Fruit');
+        expect(entry).toMatchObject({
           value: null,
-          multiple: false,
           actions: ['setValue', 'clear'],
         });
+        // The bridge leaves `multiple` out while it is false.
+        expect(entry).not.toHaveProperty('multiple');
         const result = await createAgent().act({
           steps: [{ ref: 'Fruit', action: 'setValue', args: ['Cherry'] }],
         });
