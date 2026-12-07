@@ -97,6 +97,13 @@ properties, annotate it: `getKey: (fruit: Fruit) => fruit.id`. The props
 read groups and options alike, so when the two have different shapes, name
 both: `useListbox<Shelf | Fruit>({ items: shelves, … })`.
 
+The collection is built once per `items` array and reads these functions as
+it builds, so a new function alone changes nothing: inline functions on
+every render cost nothing. When what one answers changes (a filter flag
+`isItemDisabled` reads), pass a new `items` array too, or use
+`disabledKeys`: a new `disabledKeys` array rebuilds the collection as a new
+`items` array does.
+
 `disabledKeys` disables options by key too. A disabled option can't be
 focused or selected, and the arrow keys skip it.
 

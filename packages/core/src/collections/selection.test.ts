@@ -78,6 +78,15 @@ describe('createSelection', () => {
     expect(value()).toEqual(['b', 'a', 'd', 'e']);
   });
 
+  it('selects all only in multiple mode', () => {
+    const { selection, setValue } = setup();
+    selection.toggle('a');
+    selection.selectAll();
+    selection.extendTo('e', 'a');
+    expect(setValue).toHaveBeenCalledOnce();
+    expect(setValue).toHaveBeenCalledWith(['a'], undefined);
+  });
+
   it('changes nothing for a disabled item or while read-only', () => {
     const disabled = setup();
     expect(disabled.selection.toggle('c')).toBe(false);

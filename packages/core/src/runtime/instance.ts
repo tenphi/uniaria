@@ -304,9 +304,9 @@ export function createInstance<D extends AnyDefinition>(
     return own === null ? undefined : (own ?? linkedByKey.get(key));
   };
   // What a definition follows of each linked instance (`ctx.link(key,
-  // select)`), and what it last selected.
+  // select)`), and what it last selected, from which instance.
   const selectors = new Map<LinkKey, (api: unknown) => unknown>();
-  const selected = new Map<LinkKey, unknown>();
+  const selected = new Map<LinkKey, { target: Instance; value: unknown }>();
   // One handle per owner, so `ctx.owner()` is stable while it is the same.
   const handles = new WeakMap<Instance, Owned<AnyDefinition>>();
   const handleOf = (owner: Instance): Owned<AnyDefinition> => {
@@ -344,8 +344,9 @@ export function createInstance<D extends AnyDefinition>(
         continue;
       }
       const value = select(target.api);
-      if (selected.has(key) && Object.is(selected.get(key), value)) continue;
-      selected.set(key, value);
+      const last = selected.get(key);
+      if (last?.target === target && Object.is(last.value, value)) continue;
+      selected.set(key, { target, value });
       hasChanged = true;
     }
     if (hasChanged) changed();
@@ -373,9 +374,13 @@ export function createInstance<D extends AnyDefinition>(
         );
       }
     }
-    // A new link, or none, is selected afresh.
-    for (const key of Array.from(selected.keys())) {
-      if (!currentLink(key)) selected.delete(key);
+    // A new link, or none, is selected afresh, and so is every link once
+    // stopped: its changes go unseen until the next start, which reads it
+    // anew.
+    for (const [key, last] of Array.from(selected)) {
+      if (!isStarted || currentLink(key) !== last.target) {
+        selected.delete(key);
+      }
     }
   };
   const leftOutParts: LeftOutPart[] = [];
@@ -470,13 +475,16 @@ export function createInstance<D extends AnyDefinition>(
    * Runs one definition's `setup()` against this instance: the component
    * itself, or one it composes with `ctx.use()`. `readProps` returns its
    * props, `partOf` names this instance's part for each of its parts, or
-   * `null` for a part left out, and `links` holds the link keys it reads:
-   * the component's own, or those its composer passed on.
+   * `null` for a part left out, `outerId` gives the id of each part it
+   * renders on, as its composer has it (`ids` for the component itself),
+   * and `links` holds the link keys it reads: the component's own, or those
+   * its composer passed on.
    */
   const scope = (
     scoped: AnyDefinition,
     readProps: () => Readonly<Record<string, unknown>>,
     partOf: (part: string) => string | null,
+    outerId: (part: string) => string,
     links: Set<LinkKey>,
   ): { api: unknown; view: ViewContext<string, PropsSchema, unknown> } => {
     const readers: Record<string, (() => unknown) | Bindable<unknown>> = {};
@@ -611,7 +619,9 @@ export function createInstance<D extends AnyDefinition>(
     }
 
     // A composed definition's ids are its parts' here, its own `idOf`
-    // props coming after the consumer's id and before the outer's.
+    // props coming after the consumer's id and before the outer's: its
+    // composer's, whose own `idOf` props come before its composer's, so
+    // every level agrees on the id of the element they render on.
     const scopedIdProps = idProps(scoped);
     const scopedIds: Record<string, string> = {};
     for (const part of scoped.parts) {
@@ -627,7 +637,7 @@ export function createInstance<D extends AnyDefinition>(
               (scoped === definition
                 ? undefined
                 : idFrom(scopedIdProps, readProps(), part)) ??
-              ids[own]!),
+              outerId(part)),
       });
     }
 
@@ -748,6 +758,7 @@ export function createInstance<D extends AnyDefinition>(
             const own = placed[part];
             return own === null || own === undefined ? null : partOf(own);
           },
+          (part) => scopedIds[placed[part]!]!,
           passed,
         );
         return {
@@ -769,6 +780,7 @@ export function createInstance<D extends AnyDefinition>(
     definition,
     () => props,
     (part) => part,
+    (part) => ids[part]!,
     new Set(definition.links ?? []),
   );
 
@@ -778,6 +790,9 @@ export function createInstance<D extends AnyDefinition>(
     if (!isStarted || watchers.length === 0) return;
     store.batch(() => {
       for (const watcher of watchers) {
+        // A callback can stop the instance: a consumer that removes an
+        // element when it reports an event. Watchers run only while started.
+        if (!isStarted) break;
         const next = watcher.read();
         if (Object.is(next, watcher.value)) continue;
         const previous = watcher.value;

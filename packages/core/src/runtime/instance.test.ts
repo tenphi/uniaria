@@ -705,6 +705,35 @@ describe('createInstance', () => {
       expect(seen.length).toBeGreaterThan(0);
       expect(seen).not.toContain(true);
     });
+
+    it('runs no watcher once a callback stops the instance', () => {
+      const def = defineBehavior({
+        name: 'removed',
+        parts: ['root'],
+        props: { count: prop(0) },
+        events: { countChange: event<number>() },
+        setup(ctx) {
+          const log: string[] = [];
+          // A consumer can remove the element when it hears of a change.
+          ctx.watch(ctx.props.count, (count) => {
+            log.push('first');
+            ctx.emit('countChange', count);
+          });
+          ctx.watch(ctx.props.count, () => log.push('second'));
+          return { log };
+        },
+        expose: () => ({}),
+        connect: () => ({ root: { attrs: {} } }),
+      });
+      const instance = createInstance(def, {
+        props: { onCountChange: () => instance.stop() },
+      });
+      instance.start();
+      instance.setProps({ count: 1, onCountChange: () => instance.stop() });
+      instance.sync();
+      expect(instance.isStarted()).toBe(false);
+      expect(instance.api.log).toEqual(['first']);
+    });
   });
 
   describe('memo', () => {
@@ -1317,6 +1346,51 @@ describe('part ids', () => {
     });
   });
 
+  it('gives each level of a nested composition the id of the element it renders on', () => {
+    /** Writes its root's id, as TextInput on a field's input. */
+    const box = defineBehavior({
+      name: 'box',
+      parts: ['root'],
+      props: {},
+      setup: () => ({}),
+      expose: () => ({}),
+      connect: ({ ids }) => ({ root: { attrs: { id: ids.root } } }),
+    });
+    /** Renders the box on its panel, whose id a prop sets, as NumberField. */
+    const middle = defineBehavior({
+      name: 'middle',
+      parts: ['trigger', 'panel'],
+      props: {
+        panelId: prop<string | undefined>(undefined, { idOf: 'panel' }),
+      },
+      setup: (ctx) => ({
+        box: ctx.use(box, () => ({}), { parts: { root: 'panel' } }),
+      }),
+      expose: () => ({}),
+      connect: ({ ids, api }) => ({
+        trigger: { attrs: { 'aria-controls': ids.panel } },
+        panel: api.box.connect().root,
+      }),
+    });
+    /** Passes the panel's id to the middle without an idOf prop of its own. */
+    const outer = defineBehavior({
+      name: 'outer',
+      parts: ['trigger', 'panel'],
+      props: {},
+      setup: (ctx) => ({
+        middle: ctx.use(middle, () => ({ panelId: 'details' })),
+      }),
+      expose: () => ({}),
+      connect: ({ api }) => api.middle.connect(),
+    });
+    const instance = createInstance(outer, { id: 'o' });
+    expect(instance.connect().panel.attrs.id).toBe('details');
+    expect(instance.connect().trigger.attrs['aria-controls']).toBe('details');
+    instance.adoptId('panel', 'mine');
+    expect(instance.connect().panel.attrs.id).toBe('mine');
+    expect(instance.connect().trigger.attrs['aria-controls']).toBe('mine');
+  });
+
   it("lets an instance that reads another's ids see one adopted before either started", () => {
     const labelled = defineBehavior({
       name: 'labelled',
@@ -1585,6 +1659,44 @@ describe('links', () => {
     child.link(undefined, hintLink);
     child.sync();
     expect(child.api.linked()).toBeUndefined();
+    child.stop();
+  });
+
+  it('compares what a selector follows afresh after a new link or a restart', () => {
+    const follower = defineBehavior({
+      name: 'follower',
+      parts: ['root'],
+      props: {},
+      links: [hintLink],
+      setup: (ctx) => ({
+        text: () => ctx.link(hintLink, (api) => api.text())?.api.text(),
+      }),
+      expose: ({ api }) => ({ text: api.text() }),
+      connect: ({ api }) => ({ root: { attrs: { title: api.text() } } }),
+    });
+    const first = createInstance(hint, { props: { text: 'One' } });
+    const second = createInstance(hint, { props: { text: 'Two' } });
+    const child = createInstance(follower, { props: { hint: first } });
+    child.start();
+    expect(child.connect().root.attrs.title).toBe('One');
+    first.api.setText('Same');
+    expect(child.connect().root.attrs.title).toBe('Same');
+
+    // Another instance selecting what the last one did is still a change.
+    child.setProps({ hint: second });
+    child.sync();
+    expect(child.connect().root.attrs.title).toBe('Two');
+    second.api.setText('Same');
+    expect(child.connect().root.attrs.title).toBe('Same');
+
+    // So is a change back to what it selected before a stop.
+    second.api.setText('Before');
+    child.stop();
+    second.api.setText('While stopped');
+    child.start();
+    expect(child.connect().root.attrs.title).toBe('While stopped');
+    second.api.setText('Before');
+    expect(child.connect().root.attrs.title).toBe('Before');
     child.stop();
   });
 
