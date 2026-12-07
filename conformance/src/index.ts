@@ -26,6 +26,7 @@ import { listboxItemsConformance } from './listbox/items.conformance';
 import { listboxVirtualizationConformance } from './listbox/virtualization.conformance';
 import { menuConformance } from './menu/menu.conformance';
 import { menuContextConformance } from './menu/context.conformance';
+import { menuSubmenuConformance } from './menu/submenu.conformance';
 import { menuListConformance } from './menu-list/menu-list.conformance';
 import { numberFieldConformance } from './number-field/number-field.conformance';
 import { popoverConformance } from './popover/popover.conformance';
@@ -68,6 +69,7 @@ export {
   menuConformance,
   menuContextConformance,
   menuListConformance,
+  menuSubmenuConformance,
   numberFieldConformance,
   popoverConformance,
   popoverInlineConformance,
@@ -242,10 +244,12 @@ export const suites = [
   disclosureGroupConformance,
   // The Toolbar spec (phase 16).
   toolbarConformance,
-  // The Menu spec (phase 17), its context menus (phase 18).
+  // The Menu spec (phase 17), its context menus (phase 18) and submenus
+  // (phase 19).
   menuListConformance,
   menuConformance,
   menuContextConformance,
+  menuSubmenuConformance,
   // The Tree spec (phase 20).
   treeConformance,
   // The TagGroup spec (phase 21).
