@@ -626,7 +626,9 @@ export const combobox = defineBehavior({
         ...popoverRoot,
         attrs: {
           ...popoverRoot.attrs,
-          role: undefined,
+          // The list inside is the popup; without a role, Chromium makes the
+          // box an unnamed group.
+          role: 'presentation',
           tabindex: undefined,
           'aria-labelledby': undefined,
           'aria-describedby': undefined,
