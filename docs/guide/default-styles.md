@@ -31,6 +31,15 @@ that need them.
 @import '@uniaria/styles/css';
 ```
 
+Or from a script, where your bundler loads CSS (Vite, Next.js, webpack):
+
+```ts
+import '@uniaria/styles/css';
+```
+
+Every CSS entry has types, so the import type-checks with TypeScript's
+`noUncheckedSideEffectImports`.
+
 That is everything: the tokens and all 23 components. The package has a file
 for each part of it too:
 
