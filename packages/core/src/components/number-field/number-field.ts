@@ -26,6 +26,7 @@
 
 import { changeOf, partEffect, partElement } from '../../dom';
 import type { DomPartProps } from '../../dom';
+import { onFormReset } from '../../dom/form-reset';
 import type { ChangeDetails, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { formFieldProps, heldReader, readFormProps } from '../field/binding';
@@ -240,7 +241,6 @@ export const numberField = defineBehavior({
       const form = (element as HTMLInputElement).form;
       if (!form) return;
       const onReset = (event: Event) => {
-        if (event.defaultPrevented) return;
         props.value.reset({
           change: changeOf('reset', event),
           fallback: initial,
@@ -248,8 +248,7 @@ export const numberField = defineBehavior({
           beforeReport: writeHidden,
         });
       };
-      form.addEventListener('reset', onReset);
-      return () => form.removeEventListener('reset', onReset);
+      return onFormReset(form, onReset);
     });
 
     return {

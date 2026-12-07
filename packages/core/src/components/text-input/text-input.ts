@@ -18,6 +18,7 @@ import {
   partElement,
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
+import { onFormReset } from '../../dom/form-reset';
 import type { ChangeOptions } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 
@@ -139,7 +140,6 @@ export const textInput = defineBehavior({
       if (!form) return;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const onReset = (resetEvent: Event) => {
-        if (resetEvent.defaultPrevented) return;
         ctx.batch(() => {
           drop();
           props.value.reset({
@@ -152,9 +152,9 @@ export const textInput = defineBehavior({
         clearTimeout(timer);
         timer = setTimeout(writeAgain);
       };
-      form.addEventListener('reset', onReset);
+      const stopReset = onFormReset(form, onReset);
       return () => {
-        form.removeEventListener('reset', onReset);
+        stopReset();
         clearTimeout(timer);
       };
     });

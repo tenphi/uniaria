@@ -46,6 +46,7 @@ import {
 } from '../../dom';
 import { canonicalLocale } from '../../collections';
 import type { DomHandlers, DomPartProps, PressEvent } from '../../dom';
+import { onFormReset } from '../../dom/form-reset';
 import type { ChangeOptions } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { NO_ITEM_PARTS, button } from '../button/button';
@@ -601,7 +602,6 @@ export const numberInput = defineBehavior({
       if (!form) return;
       let resyncTimer: ReturnType<typeof setTimeout> | undefined;
       const onReset = (event: Event) => {
-        if (event.defaultPrevented) return;
         ctx.batch(() => {
           draft.set(undefined);
           props.value.reset({
@@ -616,9 +616,9 @@ export const numberInput = defineBehavior({
         clearTimeout(resyncTimer);
         resyncTimer = setTimeout(writeAgain);
       };
-      form.addEventListener('reset', onReset);
+      const stopReset = onFormReset(form, onReset);
       return () => {
-        form.removeEventListener('reset', onReset);
+        stopReset();
         clearTimeout(resyncTimer);
       };
     });

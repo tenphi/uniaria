@@ -23,6 +23,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomHandlers, DomPartProps, PositionArea } from '../../dom';
+import { onFormReset } from '../../dom/form-reset';
 import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { autocomplete } from '../autocomplete/autocomplete';
@@ -488,7 +489,7 @@ export const combobox = defineBehavior({
       if (!form) return;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const onReset = (resetEvent: Event) => {
-        if (resetEvent.defaultPrevented || initial === undefined) return;
+        if (initial === undefined) return;
         ctx.batch(() => {
           search.api.revertText();
           search.actions.showAll();
@@ -507,9 +508,9 @@ export const combobox = defineBehavior({
         clearTimeout(timer);
         timer = setTimeout(() => resync.set(resync.get() + 1));
       };
-      form.addEventListener('reset', onReset);
+      const stopReset = onFormReset(form, onReset);
       return () => {
-        form.removeEventListener('reset', onReset);
+        stopReset();
         clearTimeout(timer);
       };
     });

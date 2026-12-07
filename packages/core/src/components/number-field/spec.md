@@ -263,7 +263,7 @@ step the value. Each step commits at once: the value, the text and
   number (`1234.5`, `0.25` for 25%), or `''` when empty, and is disabled with
   the field (Resolved questions 4). Enter commits before the form submits; a
   press on a submit button blurs the input first, which commits.
-- **Reset.** On the form's `reset` event (skipped when `defaultPrevented`) the
+- **Reset.** On the form's `reset` event (skipped when any listener cancels it) the
   value goes back to its default as TextField's does: an uncontrolled field
   follows `defaultValue` again (empty without one), and a controlled one asks
   for `defaultValue`, or without one the value it mounted with.

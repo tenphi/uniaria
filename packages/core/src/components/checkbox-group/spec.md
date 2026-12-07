@@ -141,7 +141,7 @@ The group's own error is announced once by its Field when it appears.
 
 ## Form reset
 
-On the `reset` event (skipped when `defaultPrevented`) of the form its
+On the `reset` event (skipped when any listener cancels it) of the form its
 checkboxes belong to, which their `form` attribute may name outside the
 group (without checkboxes, the form around it), the group goes back to its
 default, as TextField does, and its checkboxes follow. An
