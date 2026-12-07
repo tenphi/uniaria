@@ -21,9 +21,11 @@
 
 [data-uni="autocomplete"] [data-element="Input"]:where(:not([data-uni="autocomplete"] [data-uni]:not([data-uni="autocomplete"]) *)) { box-sizing: border-box; block-size: auto; min-block-size: max(24px, var(--uni-control-height)); max-block-size: initial; border-radius: var(--uni-radius); margin: 0px; font-size: var(--uni-font-size); line-height: var(--uni-line-height); font-family: inherit; padding: calc(calc(var(--uni-control-height) - var(--uni-line-height)) / 2 - var(--uni-border-width)) calc(var(--uni-gap) - var(--uni-border-width)); }
 
-[data-uni="autocomplete"]:where(:not([data-disabled]):not(:has([data-element="Input"]:disabled))) [data-element="Input"]:where(:not([data-uni="autocomplete"] [data-uni]:not([data-uni="autocomplete"]) *)):where(:not(:disabled, [data-disabled])) { background-color: var(--uni-surface-color); color: var(--uni-text-color); --current-color: var(--uni-text-color); }
+[data-uni="autocomplete"]:where(:not([data-disabled]):not([data-readonly]):not(:has([data-element="Input"]:disabled))) [data-element="Input"]:where(:not([data-uni="autocomplete"] [data-uni]:not([data-uni="autocomplete"]) *)):where(:not(:disabled, [data-disabled])), [data-uni="autocomplete"]:where([data-readonly]:not([data-disabled]):not(:has([data-element="Input"]:disabled))) [data-element="Input"]:where(:not([data-uni="autocomplete"] [data-uni]:not([data-uni="autocomplete"]) *)):where(:not(:disabled, [data-disabled]):is(:placeholder-shown, :has([data-element="Input"]:placeholder-shown))) { background-color: var(--uni-surface-color); }
 
 [data-uni="autocomplete"]:where(:not([data-disabled]):not([data-invalid]):not(:has([data-element="Input"]:disabled))) [data-element="Input"]:where(:not([data-uni="autocomplete"] [data-uni]:not([data-uni="autocomplete"]) *)):where(:not(:disabled, [data-disabled])) { border: var(--uni-border-width) solid var(--uni-border-color); }
+
+[data-uni="autocomplete"]:where(:not([data-disabled]):not(:has([data-element="Input"]:disabled))) [data-element="Input"]:where(:not([data-uni="autocomplete"] [data-uni]:not([data-uni="autocomplete"]) *)):where(:not(:disabled, [data-disabled])) { color: var(--uni-text-color); --current-color: var(--uni-text-color); }
 
 [data-uni="autocomplete"] [data-element="Input"]:where(:not([data-uni="autocomplete"] [data-uni]:not([data-uni="autocomplete"]) *)):where(:not(:focus-within, [data-focused])) { outline: 0 solid transparent; outline-offset: var(--uni-border-width); }
 
@@ -111,7 +113,7 @@
   [data-uni="autocomplete"] [data-element="Error"]:where(:not([data-uni="autocomplete"] [data-uni]:not([data-uni="autocomplete"]) *)) { color: CanvasText; --current-color: CanvasText; }
 }
 
-[data-uni="autocomplete"]:where(:is(:not([data-disabled]):has([data-element="Input"]:disabled), [data-disabled])) [data-element="Input"]:where(:not([data-uni="autocomplete"] [data-uni]:not([data-uni="autocomplete"]) *)), [data-uni="autocomplete"]:where(:not([data-disabled]):not(:has([data-element="Input"]:disabled))) [data-element="Input"]:where(:not([data-uni="autocomplete"] [data-uni]:not([data-uni="autocomplete"]) *)):where(:is(:disabled, [data-disabled])) { background-color: var(--uni-disabled-surface-color); }
+[data-uni="autocomplete"]:where([data-readonly]:not([data-disabled]):not(:has([data-element="Input"]:disabled))) [data-element="Input"]:where(:not([data-uni="autocomplete"] [data-uni]:not([data-uni="autocomplete"]) *)):where(:not(:disabled, [data-disabled]):not(:is(:placeholder-shown, :has([data-element="Input"]:placeholder-shown)))) { background-color: var(--uni-surface-hover-color); }
 
 [data-uni="autocomplete"]:where([data-invalid]:not([data-disabled]):not(:has([data-element="Input"]:disabled))) [data-element="Input"]:where(:not([data-uni="autocomplete"] [data-uni]:not([data-uni="autocomplete"]) *)):where(:not(:disabled, [data-disabled])) { border: var(--uni-border-width) solid var(--uni-danger-border-color); }
 
@@ -184,6 +186,8 @@
 @media (forced-colors: active) {
   [data-uni="autocomplete"]:where(:not([data-disabled])) [data-element="Description"]:where(:not([data-uni="autocomplete"] [data-uni]:not([data-uni="autocomplete"]) *)) { color: CanvasText; --current-color: CanvasText; }
 }
+
+[data-uni="autocomplete"]:where(:is(:not([data-disabled]):has([data-element="Input"]:disabled), [data-disabled])) [data-element="Input"]:where(:not([data-uni="autocomplete"] [data-uni]:not([data-uni="autocomplete"]) *)), [data-uni="autocomplete"]:where(:not([data-disabled]):not(:has([data-element="Input"]:disabled))) [data-element="Input"]:where(:not([data-uni="autocomplete"] [data-uni]:not([data-uni="autocomplete"]) *)):where(:is(:disabled, [data-disabled])) { background-color: var(--uni-disabled-surface-color); }
 
 @media (forced-colors: active) {
   [data-uni="autocomplete"]:where([data-disabled]) [data-element="Input"]:where(:not([data-uni="autocomplete"] [data-uni]:not([data-uni="autocomplete"]) *)), [data-uni="autocomplete"]:where(:not([data-disabled])) [data-element="Input"]:where(:not([data-uni="autocomplete"] [data-uni]:not([data-uni="autocomplete"]) *)):where(:is(:disabled, [data-disabled])), [data-uni="autocomplete"]:where(:not([data-disabled]):has([data-element="Input"]:disabled)) [data-element="Input"]:where(:not([data-uni="autocomplete"] [data-uni]:not([data-uni="autocomplete"]) *)):where(:not(:disabled, [data-disabled])) { color: GrayText; --current-color: GrayText; border: var(--uni-border-width) solid graytext; }

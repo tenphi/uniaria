@@ -28,6 +28,16 @@ export const comboboxStyles = {
   Button: {
     // eslint-disable-next-line tasty/no-style-spread -- the shared button in the box
     ...boxButtonStyles,
+    // A read-only box takes the hover's fill, so the button, which still
+    // opens the list, steps on to the pressed one under the pointer.
+    fill: {
+      '': '#clear',
+      '@own(hovered)': '#uni-surface-hover',
+      '@own(hovered) & readonly': '#uni-surface-pressed',
+      '@own(pressed)': '#uni-surface-pressed',
+      '@own(disabled)': '#clear',
+      '@uni-forced-colors': 'ButtonFace',
+    },
 
     '&::before': {
       // eslint-disable-next-line tasty/no-style-spread -- the shared chevron

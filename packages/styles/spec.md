@@ -660,7 +660,13 @@ What the styles cover beyond each component's resting look:
   `:active` or `:focus-visible`: `data-hovered` ignores touch, so no hover
   sticks on a phone, and `data-focus-visible` is the same in every browser.
 - **Read-only** (`readonly`) looks enabled, with no hover or press
-  feedback, and stays distinct from disabled.
+  feedback, and stays distinct from disabled. As UI Kit's (settled in
+  #266): a read-only text box (TextField, NumberField, Autocomplete,
+  Combobox) takes `#uni-surface-hover`, its read-only fill, unless its
+  placeholder shows, since the soft text keeps 4.5:1 on the surface only;
+  its border stays at its floor, where UI Kit halves it. Combobox's
+  button, which still opens the list, steps on to `#uni-surface-pressed`
+  hovered. Checkbox, Switch and Radio, alone or in a group, take no hover.
 - **Disabled but focusable** (`isFocusableWhenDisabled`) takes the disabled
   theme and still shows the focus ring; nothing hides the ring.
 - **Invalid and focused:** the ring turns `#uni-danger-outline`, so the

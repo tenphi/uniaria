@@ -30,8 +30,11 @@ import {
 } from './testing/harness';
 
 interface TextFieldProps {
+  readonly defaultValue?: string;
+  readonly placeholder?: string;
   readonly isDisabled?: boolean;
   readonly isInvalid?: boolean;
+  readonly isReadOnly?: boolean;
   /** Renders no wrapper: the input on its own, under its label. */
   readonly isBare?: boolean;
 }
@@ -79,16 +82,20 @@ const NUMBER_FIELD = `
     <p data-element="Description">Up to 10 per order.</p>
   </div>`;
 
-const attribute = (name: string, value: number | undefined) =>
+const attribute = (name: string, value: number | string | undefined) =>
   value === undefined ? '' : ` ${name}="${value}"`;
 
 const elements: Adapter = {
   async textField(props = {}) {
     await mountHtml(
-      `<uni-text-field${flags({
+      `<uni-text-field${attribute('default-value', props.defaultValue)}${flags({
         disabled: props.isDisabled,
         invalid: props.isInvalid,
-      })}>${props.isBare ? BARE_TEXT_FIELD : TEXT_FIELD}</uni-text-field>`,
+        readonly: props.isReadOnly,
+      })}>${(props.isBare ? BARE_TEXT_FIELD : TEXT_FIELD).replace(
+        '<input data-element="Input" />',
+        `<input data-element="Input"${attribute('placeholder', props.placeholder)} />`,
+      )}</uni-text-field>`,
     );
     return rootOf('text-field');
   },
@@ -104,13 +111,13 @@ const elements: Adapter = {
   unmount,
 };
 
-function ReactTextField({ isBare, ...props }: TextFieldProps) {
+function ReactTextField({ isBare, placeholder, ...props }: TextFieldProps) {
   const { parts } = useBehavior(textField, props);
   if (isBare) {
     return (
       <div {...parts.root}>
         <label {...parts.label}>Username</label>
-        <input {...parts.input} />
+        <input {...parts.input} placeholder={placeholder} />
       </div>
     );
   }
@@ -119,7 +126,7 @@ function ReactTextField({ isBare, ...props }: TextFieldProps) {
       <label {...parts.label}>Username</label>
       <div {...parts.wrapper}>
         <span aria-hidden="true">@</span>
-        <input {...parts.input} />
+        <input {...parts.input} placeholder={placeholder} />
       </div>
       <p {...parts.description}>Letters, digits and underscores.</p>
       <p {...parts.error}>Use only letters, digits and underscores.</p>
@@ -243,6 +250,28 @@ describe.each([
         rgba(token('danger-border')),
       );
       expect(style(part(root, 'Error')).display).not.toBe('none');
+    });
+
+    test('read-only, the box takes the hover fill and keeps its border, unless the placeholder shows', async () => {
+      let root = await adapter.textField({
+        isReadOnly: true,
+        defaultValue: 'ana_lee',
+      });
+      const wrapper = () => part(root, 'Wrapper');
+      expect(rgba(style(wrapper()).backgroundColor)).toEqual(
+        rgba(token('surface-hover')),
+      );
+      expect(rgba(style(wrapper()).borderTopColor)).toEqual(
+        rgba(token('border')),
+      );
+      adapter.unmount();
+      root = await adapter.textField({
+        isReadOnly: true,
+        placeholder: 'your_name',
+      });
+      expect(rgba(style(wrapper()).backgroundColor)).toEqual(
+        rgba(token('surface')),
+      );
     });
 
     test('disabled, the box takes the disabled theme', async () => {
