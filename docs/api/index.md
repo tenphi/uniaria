@@ -86,7 +86,12 @@ and field layouts that compose them.
 
 Switch's definition is `toggleSwitch` because `switch` is a reserved word.
 `@uniaria/core/tooltip` also exports `tooltipLink`, the key other components
-take a tooltip through (see [links](./core.md#owners-and-links)), and
+take a tooltip through (see [links](./core.md#owners-and-links)). A
+definition of your own that takes one calls
+`linkTooltip(ctx, { hover, focus, anchor?, text? })` in `setup()`: it hands
+the tooltip the parts it opens from, is placed against and reads its text
+from, and returns `describedBy()` and `labelledBy()`, the tooltip's id for
+the `focus` part's `aria-describedby` or `aria-labelledby`.
 `@uniaria/core/form` exports `formLink`, the key a field of your own finds
 its form through (see
 [A field of your own](../guide/custom-components.md#a-field-of-your-own)).
