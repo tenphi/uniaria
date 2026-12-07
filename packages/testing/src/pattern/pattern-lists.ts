@@ -468,6 +468,10 @@ export async function radioGroup(context: PatternContext): Promise<void> {
  * as a focus manager makes them (React Aria's `useToolbar`, UniAria's
  * Toolbar): the controls keep their own tab order, and Tab moves past them
  * all, which is one tab stop as a person meets it.
+ *
+ * A stop on each side, there only while it checks, gives Tab somewhere to
+ * go: with nothing after the toolbar, headless Firefox keeps focus on the
+ * last control rather than move it out of the page.
  */
 async function isTabLeaving(
   context: PatternContext,
@@ -475,12 +479,23 @@ async function isTabLeaving(
   stops: readonly Element[],
 ): Promise<boolean> {
   const isOutside = () => !bar.contains(context.active());
-  await context.focus(stops[0]!);
-  await context.press('Tab', { canLeavePage: true });
-  if (!isOutside()) return false;
-  await context.focus(stops.at(-1)!);
-  await context.press('Shift+Tab', { canLeavePage: true });
-  return isOutside();
+  const before = context.doc.createElement('span');
+  const after = context.doc.createElement('span');
+  before.tabIndex = 0;
+  after.tabIndex = 0;
+  bar.before(before);
+  bar.after(after);
+  try {
+    await context.focus(stops[0]!);
+    await context.press('Tab', { canLeavePage: true });
+    if (!isOutside()) return false;
+    await context.focus(stops.at(-1)!);
+    await context.press('Shift+Tab', { canLeavePage: true });
+    return isOutside();
+  } finally {
+    before.remove();
+    after.remove();
+  }
 }
 
 /**
