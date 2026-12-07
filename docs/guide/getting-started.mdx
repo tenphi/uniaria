@@ -5,9 +5,87 @@ description: Install UniAria and render your first component in React, in Vue or
 
 import { Callout, Tab, Tabs } from '@tenphi/cookbook/components';
 
+import SetupPrompt from '../../apps/docs/components/SetupPrompt.astro';
+
 <Callout kind="caution" title="Pre-release">
   UniAria is at 0.x on npm: its APIs can change in any 0.x version.
 </Callout>
+
+## Set up with your coding agent
+
+Paste the prompt for your framework into your coding agent, such as Claude
+Code or Codex, in your project's folder. It installs UniAria with its
+[default styles](./default-styles.md) and sets up
+[harnesspm](https://harnesspm.tenphi.me), which gives your project's agents a
+short rule on using UniAria, the docs of the installed version and the
+`uniaria-build` skill, for building interfaces and components with it. Every
+install after that keeps them in step with the installed version.
+
+<Tabs label="Setup prompts">
+<Tab label="React">
+
+```text
+Set up UniAria in this React project. It needs React 18 or newer.
+
+1. Install @uniaria/core, @uniaria/react and @uniaria/styles with the project's package manager. If a release-age policy blocks the install, stop and ask me instead of changing it.
+2. Import UniAria's default styles once, at the top of the app's global stylesheet:
+   @import "@uniaria/styles/css";
+   If the app uses Tailwind CSS, import them in its global stylesheet right after Tailwind instead, in Tailwind's components layer, so its base styles don't reset them and its utilities still win:
+   @import "tailwindcss";
+   @import "@uniaria/styles/css" layer(components);
+3. Run git init if the project isn't in a git repository yet, so harnesspm can keep its per-machine files out of commits. Then run npx -y @harnesspm/cli init. It adds UniAria's rule and the index of its docs, for the installed version, to AGENTS.md, installs the uniaria-build skill, and keeps both current on every install. If it asks a person to trust or approve a package, leave that to me and tell me.
+4. Read the @uniaria/core section that init added to AGENTS.md now, since this session read AGENTS.md before it was there. Before writing code with UniAria, follow the uniaria-build skill if you support skills (init linked it into .claude/skills and .agents/skills), else read the docs index that section names.
+
+When you're done, ask me what I'd like to build.
+```
+
+</Tab>
+<Tab label="Vue">
+
+```text
+Set up UniAria in this Vue project. It needs Vue 3.5 or newer.
+
+1. Install @uniaria/core, @uniaria/vue and @uniaria/styles with the project's package manager. If a release-age policy blocks the install, stop and ask me instead of changing it.
+2. Import UniAria's default styles once, at the top of the app's global stylesheet:
+   @import "@uniaria/styles/css";
+   If the app uses Tailwind CSS, import them in its global stylesheet right after Tailwind instead, in Tailwind's components layer, so its base styles don't reset them and its utilities still win:
+   @import "tailwindcss";
+   @import "@uniaria/styles/css" layer(components);
+3. Run git init if the project isn't in a git repository yet, so harnesspm can keep its per-machine files out of commits. Then run npx -y @harnesspm/cli init. It adds UniAria's rule and the index of its docs, for the installed version, to AGENTS.md, installs the uniaria-build skill, and keeps both current on every install. If it asks a person to trust or approve a package, leave that to me and tell me.
+4. Read the @uniaria/core section that init added to AGENTS.md now, since this session read AGENTS.md before it was there. Before writing code with UniAria, follow the uniaria-build skill if you support skills (init linked it into .claude/skills and .agents/skills), else read the docs index that section names.
+
+When you're done, ask me what I'd like to build.
+```
+
+</Tab>
+<Tab label="Custom elements">
+
+```text
+Set up UniAria's custom elements in this project. Each component registers its element when you import its entry, like @uniaria/elements/button.
+
+1. Install @uniaria/core, @uniaria/elements and @uniaria/styles with the project's package manager. If a release-age policy blocks the install, stop and ask me instead of changing it.
+2. Import UniAria's default styles once, at the top of the app's global stylesheet:
+   @import "@uniaria/styles/css";
+   If the app uses Tailwind CSS, import them in its global stylesheet right after Tailwind instead, in Tailwind's components layer, so its base styles don't reset them and its utilities still win:
+   @import "tailwindcss";
+   @import "@uniaria/styles/css" layer(components);
+3. Run git init if the project isn't in a git repository yet, so harnesspm can keep its per-machine files out of commits. Then run npx -y @harnesspm/cli init. It adds UniAria's rule and the index of its docs, for the installed version, to AGENTS.md, installs the uniaria-build skill, and keeps both current on every install. If it asks a person to trust or approve a package, leave that to me and tell me.
+4. Read the @uniaria/core section that init added to AGENTS.md now, since this session read AGENTS.md before it was there. Before writing code with UniAria, follow the uniaria-build skill if you support skills (init linked it into .claude/skills and .agents/skills), else read the docs index that section names.
+
+When you're done, ask me what I'd like to build.
+```
+
+</Tab>
+</Tabs>
+
+<SetupPrompt label="Copy a prompt made for it">
+  Starting a new project, or styling with your own CSS?
+</SetupPrompt>
+
+To set harnesspm up yourself, run `npx -y @harnesspm/cli init` in your
+project. Without it, point your agent at the docs `@uniaria/core` ships for
+its version, as Markdown with an index at
+`node_modules/@uniaria/core/docs/llms.txt`.
 
 ## Install
 
@@ -210,21 +288,6 @@ lowercase events, and set controlled values as properties:
   </label>
 </uni-switch>
 ```
-
-## Coding agents
-
-`@uniaria/core` ships the docs of its version for coding agents, as Markdown
-with an index at `node_modules/@uniaria/core/docs/llms.txt`. Through
-[harnesspm](https://harnesspm.tenphi.me), it also gives your project's agents
-a short rule on using UniAria and the `uniaria-build` skill, for building
-interfaces and components with it. Set harnesspm up once in your project:
-
-```sh
-npx -y @harnesspm/cli init
-```
-
-It puts UniAria's rule and docs index in your `AGENTS.md`, and every install
-after that keeps them in step with the installed version.
 
 ## Next steps
 
