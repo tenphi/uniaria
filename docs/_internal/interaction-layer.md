@@ -818,15 +818,31 @@ options)` places a floating part against an anchor while active and
     area it names; the last option that fit stays while it fits; try tactics
     swap margins; the margin box is shifted into the viewport. It checks
     every frame while active. `@floating-ui/dom` did this until 2026-10-16;
-    CSS's area rules don't map onto its placements.
+    CSS's area rules don't map onto its placements. It measures the part
+    from the viewport's top left when it first places it and whenever its
+    size changes, so content that grows while it is open widens it as the
+    browsers' areas allow, instead of wrapping in the room right of where it
+    was (fixed 2026-12-07).
+  - Plain logical keywords and try tactics follow the page's direction,
+    which CSS takes from the body (the principal writing mode), and `self-`
+    keywords the part's own (probed in Chromium 158; Firefox 155 and WebKit
+    26.6 apply `flip-start` as if left to right, and WebKit takes the
+    direction from `<html>` when both set one). A CSS `zoom` on the part or
+    around it is followed in both modes: boxes are measured on screen, and
+    insets and variables written in the part's own pixels
+    (`currentCSSZoom`, else the computed `zoom` up the flat tree: WebKit
+    26.6 has no `currentCSSZoom`). Writing modes other than horizontal
+    aren't handled: `block-start` is always the top.
   - CSS mode (opt-in) leaves placing the part to the consumer's CSS. UniAria
     writes inline `position-anchor` (a name unique in the window, added to
-    the anchor's own `anchor-name` list) and, every frame while active, reads
-    the side back from the computed `position-area`, else from where the
-    part is. Engine differences are the consumer's: Firefox 155 doesn't shift
-    an oversized part into the viewport, and misplaces a part whose direction
-    differs from the page's (probed). A browser without anchor positioning
-    gets a development warning.
+    the anchor's `anchor-name` list after the names the consumer's style
+    sheets give it, which an inline value would otherwise replace; when it
+    stops, the property is left to their CSS again) and, every frame while
+    active, reads the side back from the computed `position-area`, else
+    from where the part is. Engine differences are the consumer's: Firefox
+    155 doesn't shift an oversized part into the viewport, and misplaces a
+    part whose direction differs from the page's (probed). A browser
+    without anchor positioning gets a development warning.
   - Both modes write `--anchor-width`, `--available-width` and
     `--available-height` (the most room in any option, so a `max-height`
     never stops a fallback; in CSS mode, from the applied option and the
