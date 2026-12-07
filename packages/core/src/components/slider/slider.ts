@@ -458,7 +458,7 @@ export const slider = defineBehavior({
       const onRelease = (release: PointerEvent) => {
         if (release.pointerId !== event.pointerId || drag.isDragging()) return;
         const current = gesture;
-        if (current) ctx.batch(() => finish(current, false));
+        if (current) ctx.batch(() => finish(current, false, release));
       };
       doc.addEventListener('pointerup', onRelease);
       doc.addEventListener('pointercancel', onRelease);

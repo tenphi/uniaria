@@ -94,6 +94,18 @@ describe('the reasons a change reports', () => {
     expect(commitReasons).toEqual(['drag', 'press', 'step']);
   });
 
+  it('a tap on the track commits with the pointer as its source, as its change', async () => {
+    const { host, at } = render('default-value="50"');
+    const sources: string[] = [];
+    for (const type of ['valuechange', 'valuecommit']) {
+      host.addEventListener(type, (event) =>
+        sources.push(`${type} ${(event as UniChangeEvent).source}`),
+      );
+    }
+    await pointer.click(at(30));
+    expect(sources).toEqual(['valuechange mouse', 'valuecommit mouse']);
+  });
+
   it('drag for Escape, back to where the drag started, with no commit', async () => {
     const { host, at } = render('default-value="50"');
     const { changes, commits } = record(host);
