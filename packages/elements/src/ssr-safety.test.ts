@@ -28,6 +28,8 @@ const entries = {
   '@uniaria/elements/tabs': () => import('./tabs'),
   '@uniaria/elements/slider': () => import('./slider'),
   '@uniaria/elements/splitter': () => import('./splitter'),
+  '@uniaria/elements/menu-list': () => import('./menu-list'),
+  '@uniaria/elements/menu': () => import('./menu'),
 };
 
 describe('SSR safety', () => {
@@ -82,5 +84,9 @@ describe('SSR safety', () => {
     expect(UniSlider).toBeUndefined();
     const { UniSplitter } = await import('./splitter');
     expect(UniSplitter).toBeUndefined();
+    const { UniMenuList } = await import('./menu-list');
+    expect(UniMenuList).toBeUndefined();
+    const { UniMenu } = await import('./menu');
+    expect(UniMenu).toBeUndefined();
   });
 });
