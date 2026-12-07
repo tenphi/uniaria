@@ -8,8 +8,8 @@
  * two keys shows both.
  *
  * A change is one `valueChange` on the group, then an `expandedChange` on
- * each disclosure it expanded or collapsed (spec, Events): the disclosures
- * register while linked, so the group reports to them.
+ * each disclosure it collapsed, then on each it expanded (spec, Events): the
+ * disclosures register while linked, so the group reports to them.
  */
 
 import { isDevelopment, warn } from '../../dom';
@@ -81,11 +81,21 @@ export const disclosureGroup = defineBehavior({
           },
         });
         if (!isCanceled) {
-          for (const member of [...members]) {
+          // Those that collapsed first, then those that expanded, wherever
+          // each sits, so a consumer that follows the open one by these
+          // reports ends on it.
+          const changed = [...members].filter((member) => {
             const key = member.value();
-            if (key === undefined) continue;
-            const isNow = next.includes(key);
-            if (current.includes(key) !== isNow) member.report(isNow, change);
+            return (
+              key !== undefined && current.includes(key) !== next.includes(key)
+            );
+          });
+          for (const isNow of [false, true]) {
+            for (const member of changed) {
+              if (next.includes(member.value()!) === isNow) {
+                member.report(isNow, change);
+              }
+            }
           }
         }
         return isExpanded(item) === isOn;

@@ -961,7 +961,11 @@ These are decided; follow them rather than the catalogue.
   Chromium and WebKit), read a frame after the exiting attribute is written;
   reopening cancels the exit. React Aria reads `getAnimations()` without the
   subtree. `shouldSkipExit()`, read as it closes, hides it at once instead:
-  a tooltip another one replaces (Tooltip spec, Warm-up).
+  a tooltip another one replaces (Tooltip spec, Warm-up). Until it first
+  starts, it follows `isOpen()` rather than the state it set up with, so an
+  owner React's or Vue's context links after setup (a grouped disclosure)
+  renders it open on the first render and the server; panels' size
+  variables do the same.
 - **Restored focus is marked** (`dom/restore-focus.ts`, Tooltip spec, Resolved
   questions 8). An overlay that returns focus as it closes calls
   `restoreFocus(element)`, which holds the element under

@@ -2,6 +2,8 @@ import { button } from '@uniaria/core/button';
 import { checkbox } from '@uniaria/core/checkbox';
 import { combobox } from '@uniaria/core/combobox';
 import { dialog } from '@uniaria/core/dialog';
+import { disclosure } from '@uniaria/core/disclosure';
+import { disclosureGroup } from '@uniaria/core/disclosure-group';
 import { field } from '@uniaria/core/field';
 import { listbox } from '@uniaria/core/listbox';
 import { popover } from '@uniaria/core/popover';
@@ -186,6 +188,42 @@ describe('RadioGroup on the server', () => {
     expect(radios[0]).not.toContain('checked');
     expect(radios[1]).toMatch(/\schecked[\s>]/);
     expect(result).not.toContain('aria-checked');
+  });
+});
+
+const Question = defineComponent({
+  props: { value: { type: String, required: true } },
+  setup(props) {
+    const ui = useBehavior(disclosure, () => ({ value: props.value }));
+    return () =>
+      h('div', ui.parts.root, [
+        h('h3', [h('button', ui.parts.trigger, props.value)]),
+        h('div', ui.parts.panel, `${props.value} answered.`),
+      ]);
+  },
+});
+
+const Faq = defineComponent(() => {
+  const ui = useBehavior(disclosureGroup, { defaultValue: ['shipping'] });
+  return () =>
+    h('div', ui.parts.root, [
+      h(Question, { value: 'shipping' }),
+      h(Question, { value: 'returns' }),
+    ]);
+});
+
+describe('DisclosureGroup on the server', () => {
+  it('renders the panel of the expanded disclosure shown, and the others hidden', async () => {
+    const result = await html(Faq);
+    const [shipping, returns] = result.match(/<button[^>]*>/g)!;
+    expect(shipping).toContain('aria-expanded="true"');
+    expect(returns).toContain('aria-expanded="false"');
+    const [open, closed] = result.match(/<div[^>]*role="group"[^>]*>/g)!;
+    expect(open).not.toMatch(/\shidden[\s=>]/);
+    expect(open).toContain('--panel-height:auto');
+    expect(closed).toMatch(/\shidden[\s=>]/);
+    expect(closed).toContain('aria-hidden="true"');
+    expect(closed).toContain('--panel-height:0px');
   });
 });
 

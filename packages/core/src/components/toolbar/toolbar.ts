@@ -43,6 +43,7 @@
  *   moves to the control after it, else the one before, as
  *   `createRovingFocus` does for its items. The controls are DOM, not data,
  *   so a mutation observer on the root watches while a control has focus.
+ *   Focus that left for the page (a click on its text) stays there.
  * - Moving focus doesn't let the browser scroll, then brings the control
  *   just into view, as `createRovingFocus` does.
  * - Inside another toolbar (the inherited `toolbar` link), the root is a
@@ -446,9 +447,20 @@ export const toolbar = defineBehavior({
       // Focus left the toolbar: from the control focused last, or from an
       // overlay a control opened.
       if (current) remembered = current;
-      // Gone elsewhere: nothing to recover. Gone nowhere, the control may
-      // have left the page, which the observer sees.
-      if (next) stopWatching();
+      // Gone elsewhere: nothing to recover.
+      if (next) return stopWatching();
+      // Gone nowhere, the control may have left the page or stopped taking
+      // focus, which the observer sees. Else focus went to the page (a
+      // click on its text, `blur()`), and a control leaving later mustn't
+      // take it back. A window that loses focus keeps it on the control.
+      const element = target as HTMLElement;
+      queueMicrotask(() => {
+        if (watched !== element) return;
+        if (!element.isConnected || !isFocusable(element)) return;
+        const active = focusedElementIn(root);
+        if (active && root.contains(active)) return;
+        stopWatching();
+      });
     };
 
     const rootHandlers: DomPartProps['on'] = {

@@ -132,6 +132,16 @@ describe('in a group', () => {
     ]);
   });
 
+  it('reports the disclosure that collapsed before the one that expanded, wherever each sits', () => {
+    const { items, log } = faq({ defaultValue: ['billing'] });
+    items[0]!.actions.expand();
+    expect(log).toEqual([
+      ['group', ['shipping'], 'action'],
+      ['billing', false, 'action'],
+      ['shipping', true, 'action'],
+    ]);
+  });
+
   it('keeps the others expanded with allowsMultipleExpanded', () => {
     const { items, log, expanded } = faq({
       allowsMultipleExpanded: true,
@@ -205,6 +215,34 @@ describe('in a group', () => {
 
     group.setProps({ ...group.getProps(), isDisabled: false } as never);
     expect(items[0]!.connect().trigger.attrs.disabled).toBeUndefined();
+  });
+
+  it('shows the panel of an expanded one before it starts: the first render and server HTML', () => {
+    // React's and Vue's context link the group after setup, on the first
+    // render, before anything starts.
+    const group = createInstance(disclosureGroup, {
+      props: { defaultValue: ['shipping'] } as never,
+    });
+    const [shipping, returns] = ['shipping', 'returns'].map((value) => {
+      const item = createInstance(disclosure, { props: { value } as never });
+      item.link(group);
+      return item;
+    });
+    const panel = shipping!.connect().panel;
+    expect(shipping!.connect().trigger.attrs['aria-expanded']).toBe('true');
+    expect(panel.attrs.hidden).toBeUndefined();
+    expect(panel.attrs['aria-hidden']).toBeUndefined();
+    expect(panel.style?.['--panel-height']).toBe('auto');
+    expect(shipping!.getState()).toMatchObject({ isExpanded: true });
+    const closed = returns!.connect().panel;
+    expect(closed.attrs.hidden).toBe('');
+    expect(closed.style?.['--panel-height']).toBe('0px');
+
+    // Started, it stays shown.
+    group.start();
+    shipping!.start();
+    expect(shipping!.connect().panel.attrs.hidden).toBeUndefined();
+    expect(shipping!.connect().panel.style?.['--panel-height']).toBe('auto');
   });
 
   it('warns about isExpanded on a disclosure in a group', () => {
