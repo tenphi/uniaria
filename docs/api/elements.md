@@ -55,6 +55,9 @@ a `<uni-number-field>` without a label part is the number input.
 | `@uniaria/elements/combobox`       | `<uni-combobox>`       | `UniCombobox`      |
 | `@uniaria/elements/autocomplete`   | `<uni-autocomplete>`   | `UniAutocomplete`  |
 | `@uniaria/elements/form`           | `<uni-form>`           | `UniForm`          |
+| `@uniaria/elements/tabs`           | `<uni-tabs>`           | `UniTabs`          |
+| `@uniaria/elements/slider`         | `<uni-slider>`         | `UniSlider`        |
+| `@uniaria/elements/splitter`       | `<uni-splitter>`       | `UniSplitter`      |
 
 Import an entry once, anywhere on the page; importing it again does nothing.
 Each also exports the element's class (`undefined` on the server) and its
@@ -133,7 +136,9 @@ through events:
   cancelable and carry the change's `reason` and `source` as properties:
   `event.preventDefault()` cancels the change, and an uncontrolled value goes
   back. Type a listener's event as `UniChangeEvent<T>`. See
-  [State](../guide/state.md#why-a-value-changed).
+  [State](../guide/state.md#why-a-value-changed). A commit event, such as
+  Slider's `valuecommit`, carries `reason` and `source` too, and can't be
+  cancelled.
 
 ### Controlled and uncontrolled
 
@@ -221,11 +226,12 @@ order.
   element with that `data-element` and a `data-key`, keyed by it. An item
   part without a `data-key`, or with a key an earlier one has, is left alone,
   with a warning in development (see [Marker warnings](#marker-warnings)).
-- **Items from markup.** A Listbox, Select or Combobox without an `items`
-  property reads its items from its option parts: the key from `data-key`,
-  the text from `data-text-value` or the element's own text, and groups from
-  its group parts. It reads them again when the markup changes. Setting
-  `items` stops that.
+- **Items from markup.** A Listbox, Select, Autocomplete or Combobox without
+  an `items` property reads its items from its option parts: the key from
+  `data-key`, the text from `data-text-value` or the element's own text, and
+  groups from its group parts. Tabs reads its tabs the same way from its tab
+  parts. It reads them again when the markup changes. Setting `items` stops
+  that.
 - **Values from markup.** Some props the element reads from a part when you
   haven't set them: Button's `elementType` from the root's tag and `href`
   from the link, an input's `value` or `checked` (including what the user
@@ -365,9 +371,11 @@ upgrade as usual.
 
 - **The element never creates, moves or removes your nodes.** It writes
   attributes, a few inline styles where a behavior needs them, and live
-  properties such as an input's `value`. Select writes content into two
-  parts you leave empty: its `value` part (the text) and its hidden
-  `<select>` (the `<option>`s). The live announcer's region is
+  properties such as an input's `value`. A few parts you leave empty get
+  their content from the component: Select's `value` part (the text) and
+  its hidden `<select>` (the `<option>`s), Tooltip's `text` part, Field's
+  `errorText` part (the first error a form found) and Slider's `output`
+  part (the value text). The live announcer's region is
   created outside your tree, at the start of `<body>`, or inside an open
   modal dialog while one is open.
 - **The host is an ordinary element** with no role, no tab stop and no
