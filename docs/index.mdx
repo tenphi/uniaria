@@ -510,47 +510,37 @@ what they get: every framework, server rendering, no re-renders and the agent
 bridge.
 
 ```ts
-import { createListCollection } from '@uniaria/core/collections';
-import { createRovingFocus } from '@uniaria/core/dom';
 import { defineBehavior, prop } from '@uniaria/core';
+import type { DefaultItem } from '@uniaria/core/collections';
+import { createRovingFocus, mergePartProps } from '@uniaria/core/dom';
 
-export const toolbar = defineBehavior({
-  name: 'toolbar',
+export const menubar = defineBehavior({
+  name: 'menubar',
   parts: ['root'],
   itemParts: ['item'],
   props: {
-    items: prop<readonly { key: string; label: string }[]>([]),
-    label: prop<string | undefined>(undefined, { type: 'string' }),
+    // { key, textValue } each; an element reads them from its markup.
+    items: prop<readonly DefaultItem[]>([], {
+      attribute: false,
+      adopt: { items: { item: 'item' } },
+    }),
   },
-  setup(ctx) {
-    const collection = ctx.memo(
-      () => [ctx.props.items()] as const,
-      (items) =>
-        createListCollection(items, {
-          getKey: (tool) => tool.key,
-          getTextValue: (tool) => tool.label,
-          isDisabled: () => false,
-          getChildren: () => undefined,
-        }),
-    );
-    // One Tab stop, arrow keys between the items, Home, End, right to left.
-    const roving = createRovingFocus(ctx, {
-      collection,
-      element: (key) => ctx.itemElement('item', key) as HTMLElement | null,
-      root: () => ctx.element('root') as Element | null,
-    });
-    return { roving };
-  },
-  expose: () => ({}),
-  connect: ({ props }) => ({
-    root: { attrs: { role: 'toolbar', 'aria-label': props.label() } },
+  // One Tab stop; arrows, Home and End move focus, right to left too.
+  setup: (ctx) => ({
+    roving: createRovingFocus(ctx, { part: 'item', items: ctx.props.items }),
   }),
-  connectItem: ({ api }, _part, key) => api.roving.itemProps(key),
+  connect: ({ api }) => ({
+    root: mergePartProps(api.roving.rootProps(), {
+      attrs: { role: 'menubar' },
+    }),
+  }),
+  connectItem: ({ api }, _part, key) =>
+    mergePartProps(api.roving.itemProps(key), { attrs: { role: 'menuitem' } }),
 });
 ```
 
-`useBehavior(toolbar, props)` in React or Vue, or `<uni-toolbar>` once
-`defineElement(toolbar)` registers it. [Custom components](./guide/custom-components.md).
+`useBehavior(menubar, { items })` in React or Vue, or `<uni-menubar>` once
+`defineElement(menubar)` registers it. [Custom components](./guide/custom-components.md).
 
 ## Behaviors
 

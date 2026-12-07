@@ -3,7 +3,13 @@ import type { AnyDefinition, LinkKey } from '@uniaria/core';
 import type { combobox } from '@uniaria/core/combobox';
 import type { dialog } from '@uniaria/core/dialog';
 import type { listbox } from '@uniaria/core/listbox';
-import { announce, destroyAnnouncer } from '@uniaria/core/dom';
+import type { DefaultItem } from '@uniaria/core/collections';
+import {
+  announce,
+  createRovingFocus,
+  destroyAnnouncer,
+  mergePartProps,
+} from '@uniaria/core/dom';
 import { field } from '@uniaria/core/field';
 import type { popover } from '@uniaria/core/popover';
 import { radio } from '@uniaria/core/radio';
@@ -977,6 +983,53 @@ describe('item parts', () => {
       expect.stringContaining('with data-key "a" repeats an earlier one'),
     ]);
     spy.mockRestore();
+  });
+});
+
+/** Roving focus by part over items read from the markup, and no expose(). */
+const menubar = defineBehavior({
+  name: 'test-menubar',
+  parts: ['root'],
+  itemParts: ['item'],
+  props: {
+    items: prop<readonly DefaultItem[]>([], {
+      attribute: false,
+      adopt: { items: { item: 'item' } },
+    }),
+  },
+  setup: (ctx) => ({
+    roving: createRovingFocus(ctx, { part: 'item', items: ctx.props.items }),
+  }),
+  connect: ({ api }) => ({
+    root: mergePartProps(api.roving.rootProps(), {
+      attrs: { role: 'menubar' },
+    }),
+  }),
+  connectItem: ({ api }, _part, key) =>
+    mergePartProps(api.roving.itemProps(key), { attrs: { role: 'menuitem' } }),
+});
+
+defineElement(menubar);
+
+describe('a definition without expose()', () => {
+  it('runs roving focus over the items its markup holds, with no state', async () => {
+    const container = mount(`
+      <uni-test-menubar>
+        <div data-uni="test-menubar" aria-label="App">
+          <button data-element="Item" data-key="file">File</button>
+          <button data-element="Item" data-key="edit">Edit</button>
+        </div>
+      </uni-test-menubar>`);
+    const host =
+      container.querySelector<UniElement<typeof menubar>>('uni-test-menubar')!;
+    const [file, edit] = container.querySelectorAll('button');
+    await vi.waitFor(() => expect(file!.tabIndex).toBe(0));
+    expect(host.instance.getState()).toEqual({});
+    expect(file!.getAttribute('role')).toBe('menuitem');
+    expect(edit!.tabIndex).toBe(-1);
+    file!.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(edit);
   });
 });
 

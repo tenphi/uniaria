@@ -23,7 +23,11 @@
  * tab stop, focus, hover or press changed.
  */
 
-import { arrowDirection, createListCollection } from '../../collections';
+import {
+  arrowDirection,
+  createListCollection,
+  defaultAccessors,
+} from '../../collections';
 import type { ListCollection } from '../../collections';
 import {
   changeOf,
@@ -51,23 +55,11 @@ const references = (...ids: (string | undefined)[]): string | undefined =>
 type Orientation = 'horizontal' | 'vertical';
 type KeyboardActivation = 'automatic' | 'manual';
 
-/** The item shape the accessors read by default. */
-interface DefaultItem {
-  readonly key?: string;
-  readonly isDisabled?: boolean;
-  /** What an element reads from a tab's text in its markup. */
-  readonly textValue?: string;
-}
-
-const defaultGetKey = (item: never): string =>
-  String((item as DefaultItem).key);
-const defaultIsItemDisabled = (item: never): boolean =>
-  (item as DefaultItem).isDisabled === true;
 // Tabs have no typeahead (Keyboard), so no text accessor: an item read from
 // the markup carries its tab's text, which names it for agents.
 const textValueOf = (item: unknown): string =>
   typeof item === 'object' && item !== null
-    ? ((item as DefaultItem).textValue ?? '')
+    ? defaultAccessors.getTextValue(item)
     : '';
 const noChildren = (): undefined => undefined;
 
@@ -104,10 +96,13 @@ export const tabs = defineBehavior({
       attribute: false,
       adopt: { items: { item: 'tab' } },
     }),
-    getKey: prop<(item: never) => string>(defaultGetKey, { attribute: false }),
-    isItemDisabled: prop<(item: never) => boolean>(defaultIsItemDisabled, {
+    getKey: prop<(item: never) => string>(defaultAccessors.getKey, {
       attribute: false,
     }),
+    isItemDisabled: prop<(item: never) => boolean>(
+      defaultAccessors.isDisabled,
+      { attribute: false },
+    ),
     disabledKeys: prop<readonly string[]>([], { type: 'json' }),
     value: bindable<string | null>(null, { type: 'string' }),
     keyboardActivation: prop<KeyboardActivation>('automatic'),

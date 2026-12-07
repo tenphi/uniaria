@@ -954,6 +954,53 @@ describe('actions', () => {
   });
 });
 
+describe('a definition without expose()', () => {
+  /** A counter with no public state: only its parts show the count. */
+  const counter = defineBehavior({
+    name: 'counter',
+    parts: ['root'],
+    props: { step: prop(1) },
+    setup(ctx) {
+      const count = ctx.state(0);
+      return { count, add: () => count.set(count.get() + ctx.props.step()) };
+    },
+    connect: ({ api }) => ({
+      root: {
+        attrs: { 'data-count': String(api.count.get()) },
+        on: { click: api.add },
+      },
+    }),
+  });
+
+  it('has an empty public state, typed as none, that never changes', () => {
+    const instance = createInstance(counter);
+    const state = instance.getState();
+    expect(state).toEqual({});
+    expectTypeOf<StateOf<typeof counter>>().toEqualTypeOf<
+      Readonly<Record<never, never>>
+    >();
+    instance.connect().root.on!.click!(undefined as never);
+    expect(instance.connect().root.attrs['data-count']).toBe('1');
+    // Selectors comparing by identity see no change.
+    expect(instance.getState()).toBe(state);
+  });
+
+  it('composes with ctx.use(), whose state() is empty too', () => {
+    const outer = defineBehavior({
+      name: 'outer',
+      parts: ['root'],
+      props: {},
+      setup: (ctx) => ({ inner: ctx.use(counter, () => ({ step: 2 })) }),
+      expose: ({ api }) => ({ inner: api.inner.state() }),
+      connect: ({ api }) => api.inner.connect(),
+    });
+    const instance = createInstance(outer);
+    instance.connect().root.on!.click!(undefined as never);
+    expect(instance.connect().root.attrs['data-count']).toBe('2');
+    expect(instance.getState()).toEqual({ inner: {} });
+  });
+});
+
 describe('ctx.use', () => {
   const clickItem = (
     instance: ReturnType<typeof createInstance<typeof accordionItem>>,

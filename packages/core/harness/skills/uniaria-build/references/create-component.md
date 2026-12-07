@@ -63,7 +63,7 @@ export const disclosure = defineBehavior({
 ```
 
 - `setup(ctx)` runs once, on the server too: never touch the DOM there. It returns the definition's internal API.
-- `expose()` is the public state selectors read. Keep it small.
+- `expose()` is the public state selectors read. Keep it small, and leave it out when there is none.
 - `connect()` returns each part's attributes and handlers from current state. It runs after every change and UniAria writes only what differs: keep it pure and cheap. ARIA values are strings, a boolean attribute that is on is `''`, `undefined` removes one.
 - Write `id: ids.<part>` on every part another part points at (`aria-controls`, `aria-labelledby`). A reference to an id nothing carries names nothing.
 - Pass `changeOf(reason, event)` from `@uniaria/core/dom` to every `set()`, so change callbacks get their details.
@@ -71,11 +71,61 @@ export const disclosure = defineBehavior({
 
 ## 3. The behaviors to build on
 
-From `@uniaria/core/dom`: `createPress` (one press for mouse, touch, keyboard and screen readers), `createFocus` with focus-visible, `createHover`, `createFocusWithin`, `createRovingFocus` (one tab stop and arrow keys across items), `partEffect` for anything that needs a part's element, `mergeHandlers` to combine interactions on one part. From `@uniaria/core/collections`: `createSelection` and `arrowDirection`. Their pages are `api/dom.md` and `api/collections.md`.
+From `@uniaria/core/dom`: `createPress` (one press for mouse, touch, keyboard and screen readers), `createFocus` with focus-visible, `createHover`, `createFocusWithin`, `createRovingFocus` (one tab stop and arrow keys across items), `partEffect` for anything that needs a part's element, `mergeHandlers` to combine handlers on one part and `mergePartProps` to combine whole part props. From `@uniaria/core/collections`: `createSelection` and `arrowDirection`. Their pages are `api/dom.md` and `api/collections.md`.
 
 - Never read a prop once and keep it: call the reader where you need the value.
 - Never call `stopPropagation()`: nested overlays and composed parts rely on events reaching them.
 - An overlay of your own builds on Popover or Dialog (`ctx.use(popover, …)`): never a portal of your own.
+
+### A list of items with arrow keys
+
+For a composite pattern UniAria doesn't ship, such as a menubar: one Tab stop, and the arrows, Home and End move focus between the items. Items are data, rendered as an item part.
+
+```ts
+import { defineBehavior, prop } from '@uniaria/core';
+import type { DefaultItem } from '@uniaria/core/collections';
+import { createRovingFocus, mergePartProps } from '@uniaria/core/dom';
+
+export const menubar = defineBehavior({
+  name: 'menubar',
+  parts: ['root'],
+  itemParts: ['item'],
+  props: {
+    items: prop<readonly DefaultItem[]>([], {
+      attribute: false,
+      adopt: { items: { item: 'item' } },
+    }),
+  },
+  setup: (ctx) => ({
+    roving: createRovingFocus(ctx, { part: 'item', items: ctx.props.items }),
+  }),
+  connect: ({ api }) => ({
+    root: mergePartProps(api.roving.rootProps(), {
+      attrs: { role: 'menubar' },
+    }),
+  }),
+  connectItem: ({ api }, _part, key) =>
+    mergePartProps(api.roving.itemProps(key), { attrs: { role: 'menuitem' } }),
+});
+```
+
+- Each item is `{ key, textValue?, isDisabled? }` (`DefaultItem`); disabled ones are skipped. `part: 'item'` finds the items' elements and the root's. Items of another shape: `createListCollection(items, { getKey: (item) => item.id })`, passed as `collection`.
+- Give the root `rootProps()` and each item `itemProps(key)`, merged with the pattern's roles by `mergePartProps`. Never spread two part props into one object: one `keydown` would drop the other.
+- `adopt` lets the custom element read the items from its markup, inside the element, on a root of its own (never the host itself):
+
+  ```html
+  <acme-menubar>
+    <div data-uni="menubar" aria-label="Application">
+      <div data-element="Item" data-key="file">File</div>
+      <div data-element="Item" data-key="edit">Edit</div>
+    </div>
+  </acme-menubar>
+  ```
+
+  Each item gives `{ key: 'file', textValue: 'File' }`. In React and Vue, pass `items`.
+
+- The name is the consumer's: `aria-label` on the root in their markup, not a prop.
+- Options: `axis: () => 'vertical'`, `isWrapping: () => true`, `allowsTypeahead: () => true` (matches `textValue`), `isFocusableWhenDisabled: () => true`, `onMove(key, event)` to select with focus, `move(key, event)` for a grid (`api/dom.md#createrovingfocus`).
 
 ## 4. Render it
 
@@ -89,7 +139,7 @@ const shipping = useBehavior(disclosure, { defaultExpanded: false });
 </div>;
 ```
 
-Vue: `useBehavior(disclosure, () => ({ … }))` from `@uniaria/vue`, with `v-bind`. Elements: `defineElement(disclosure, { prefix: 'acme' })` from `@uniaria/elements` registers `<acme-disclosure>`, whose markup marks the root `data-uni="disclosure"` and the parts `data-element="Trigger"`, `data-element="Panel"`. Read state with `useBehaviorState(handle, selector)`.
+Vue: `useBehavior(disclosure, () => ({ … }))` from `@uniaria/vue`, with `v-bind`. Elements: `defineElement(disclosure, { prefix: 'acme' })` from `@uniaria/elements` registers `<acme-disclosure>`. The markup inside it marks the root `data-uni="disclosure"`, an element of its own inside the host, and the parts `data-element="Trigger"`, `data-element="Panel"`. Read state with `useBehaviorState(handle, selector)`.
 
 ## 5. Make it agent-ready and test it
 
