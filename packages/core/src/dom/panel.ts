@@ -28,7 +28,9 @@
  *   A change made while the instance was stopped (a custom element opened
  *   before it connects) is caught up on start, as presence does; before
  *   the first start the size follows `isOpen()`, so a panel an owner opens
- *   on the first render (a grouped disclosure) renders open.
+ *   on the first render (a grouped disclosure) renders open. A change that
+ *   is the panel's initial state all the same (`shouldSkipEnter()`, and
+ *   `shouldSkipExit()` for closing) takes its size at once.
  * - **`aria-hidden`** from the moment it closes, through its exit, as React
  *   Aria's `useDisclosure` does, so content that is still collapsing isn't
  *   read.
@@ -55,6 +57,11 @@ export interface PanelOptions {
   onReveal?(event: Event): void;
   /** Read as it closes: `true` hides it at once, with no exit phase. */
   shouldSkipExit?(): boolean;
+  /**
+   * Read as it opens: `true` opens it at its full size at once, without
+   * measuring it, as a panel that starts open.
+   */
+  shouldSkipEnter?(): boolean;
 }
 
 export interface Panel extends Presence {
@@ -122,7 +129,9 @@ export function createPanel(
     const current = generation;
     const panel = element();
     if (isOpen) {
-      if (!panel || isRevealing) return size.set(AUTO);
+      if (!panel || isRevealing || options.shouldSkipEnter?.()) {
+        return size.set(AUTO);
+      }
       // After the binder shows the panel at its closed size: reading the
       // content's size lays that out, so a transition starts from it.
       ctx.afterFlush(() => {
