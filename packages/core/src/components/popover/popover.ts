@@ -64,6 +64,12 @@ export interface PopoverPlace {
   readonly source: HTMLElement;
   /** What it is placed against: an element, or a point in the viewport. */
   readonly anchor: HTMLElement | AnchorPoint;
+  /**
+   * It opened from inside another popup, as a submenu from its item (Menu
+   * spec, Submenus): non-modal, and focus going back to the source or a
+   * press on it closes nothing; Tab is the composer's.
+   */
+  readonly isNested?: boolean;
 }
 
 /** Why the user closed the popover (spec, Events). */
@@ -205,7 +211,8 @@ export const popover = defineBehavior({
     // A composer's place, which goes before the parts (`placeAt()`).
     const place = ctx.state<PopoverPlace | null>(null);
     const sourceElement = () => place.get()?.source ?? anchorElement();
-    const isModal = () => !props.isNonModal();
+    const isNested = () => place.get()?.isNested === true;
+    const isModal = () => !props.isNonModal() && !isNested();
 
     const trigger = ctx.use(
       button,
@@ -273,7 +280,7 @@ export const popover = defineBehavior({
       part: 'root',
       isActive: isShown,
       shouldContain: () => isModal() && isOpen.get() && !layer.isClosingPress(),
-      shouldRestoreFocus: () => !isModal() && isOpen.get(),
+      shouldRestoreFocus: () => !isModal() && !isNested() && isOpen.get(),
     });
     // Off the stack while exiting: Escape and presses go to what's below.
     const layer = createLayer(ctx, {
@@ -281,14 +288,18 @@ export const popover = defineBehavior({
       isOpen: () => isOpen.get(),
       isDismissable: props.isDismissable,
       isKeyboardDismissDisabled: () => !canEscape(),
-      // Focus may go back to the trigger of a non-modal popover.
+      // Focus may go back to the trigger of a non-modal popover, or to the
+      // item a nested one opened from.
       shouldCloseOnBlur: (next) =>
         !isModal() &&
         props.isDismissable() &&
-        !triggerElement()?.contains(next),
-      // A press on the trigger toggles it through the trigger instead.
+        !triggerElement()?.contains(next) &&
+        !(isNested() && place.get()?.source.contains(next)),
+      // A press on the trigger toggles it through the trigger instead, and
+      // one on a nested popover's item is the composer's.
       shouldCloseOnInteractOutside: (target) =>
         !triggerElement()?.contains(target) &&
+        !(isNested() && place.get()?.source.contains(target)) &&
         props.shouldCloseOnInteractOutside()?.(target) !== false,
       // A non-modal popover lets the page act (Resolved questions 13).
       shouldBlockOutsidePress: (target) => {

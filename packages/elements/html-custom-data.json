@@ -2395,12 +2395,23 @@
           "values": [{ "name": "press" }, { "name": "longPress" }]
         },
         {
+          "name": "trigger-key",
+          "description": { "kind": "markdown", "value": "Sets `triggerKey`." }
+        },
+        {
           "name": "close-on-select",
           "description": {
             "kind": "markdown",
             "value": "Unset, the menu closes by the rules above; `true` closes it after every item, `false` keeps it open."
           },
           "valueSet": "v"
+        },
+        {
+          "name": "menu",
+          "description": {
+            "kind": "markdown",
+            "value": "The id of the element its `menu` link names; an empty value means none."
+          }
         }
       ],
       "references": [

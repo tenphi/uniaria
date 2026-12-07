@@ -5923,14 +5923,12 @@
               "name": "position-area",
               "description": "Where the popup goes: below the trigger, from its start edge. See Popover.",
               "type": { "text": "PositionArea" },
-              "default": "\"block-end span-inline-end\"",
               "fieldName": "positionArea"
             },
             {
               "name": "position-try-fallbacks",
               "description": "Where it goes when that doesn't fit.",
               "type": { "text": "string" },
-              "default": "\"flip-block, flip-inline\"",
               "fieldName": "positionTryFallbacks"
             },
             {
@@ -5941,10 +5939,21 @@
               "fieldName": "triggerMode"
             },
             {
+              "name": "trigger-key",
+              "description": "Sets `triggerKey`.",
+              "type": { "text": "string" },
+              "fieldName": "triggerKey"
+            },
+            {
               "name": "close-on-select",
               "description": "Unset, the menu closes by the rules above; `true` closes it after every item, `false` keeps it open.",
               "type": { "text": "boolean" },
               "fieldName": "shouldCloseOnSelect"
+            },
+            {
+              "name": "menu",
+              "description": "The id of the element its `menu` link names; an empty value means none.",
+              "type": { "text": "string" }
             }
           ],
           "members": [
@@ -6106,7 +6115,6 @@
               "name": "positionArea",
               "type": { "text": "PositionArea" },
               "description": "Where the popup goes: below the trigger, from its start edge. See Popover.",
-              "default": "\"block-end span-inline-end\"",
               "attribute": "position-area"
             },
             {
@@ -6114,7 +6122,6 @@
               "name": "positionTryFallbacks",
               "type": { "text": "string" },
               "description": "Where it goes when that doesn't fit.",
-              "default": "\"flip-block, flip-inline\"",
               "attribute": "position-try-fallbacks"
             },
             {
@@ -6124,6 +6131,13 @@
               "description": "`longPress`: a press runs the trigger's `press`, and a long press or Alt with an arrow opens the menu.",
               "default": "\"press\"",
               "attribute": "trigger-mode"
+            },
+            {
+              "kind": "field",
+              "name": "triggerKey",
+              "type": { "text": "string" },
+              "description": "The `triggerKey` prop.",
+              "attribute": "trigger-key"
             },
             {
               "kind": "field",

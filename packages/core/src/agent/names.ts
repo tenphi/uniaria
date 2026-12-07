@@ -19,6 +19,16 @@ import {
   UNREAD,
 } from './marks';
 
+/**
+ * Widgets whose text is no part of the text around them, as a submenu's
+ * inside its item (Accessible Name Computation, step 2F: their roles take
+ * no name from content).
+ */
+const NESTED_WIDGETS =
+  '[role="menu"], [role="menubar"], [role="listbox"], [role="tree"], ' +
+  '[role="treegrid"], [role="grid"], [role="tablist"], [role="dialog"], ' +
+  '[role="alertdialog"]';
+
 /** Roles whose name comes from their content (Accessible Name Computation). */
 const NAMED_BY_CONTENT = new Set([
   'button',
@@ -88,8 +98,8 @@ function isApart(element: Element): boolean {
  * An element's text as it reads, with its spaces collapsed and one between
  * its blocks, without what a field holds, what is hidden, what screen
  * readers skip, what `data-agent-hidden` keeps from agents and what a
- * `data-agent-secret` region inside it holds, and without the elements in
- * `skip`.
+ * `data-agent-secret` region inside it holds, without widgets nested in it
+ * (a submenu in its item), and without the elements in `skip`.
  */
 export function textOf(element: Element, skip: readonly Element[] = []) {
   let text = '';
@@ -101,6 +111,7 @@ export function textOf(element: Element, skip: readonly Element[] = []) {
         child.nodeType === 1 &&
         !skip.includes(child as Element) &&
         !(child as Element).matches(UNREAD) &&
+        !(child as Element).matches(NESTED_WIDGETS) &&
         !(child as Element).hasAttribute('data-agent-hidden') &&
         !(child as Element).hasAttribute('data-agent-secret') &&
         (child as Element).getAttribute('aria-hidden') !== 'true'
