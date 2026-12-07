@@ -396,6 +396,110 @@ describe('createPress in a shadow root', () => {
   });
 });
 
+describe('createPress on a link with a role that presses', () => {
+  let count = 0;
+  /** `<a href role="button">`, to a fragment of its own. */
+  function render(role = 'button') {
+    const host = root();
+    const hash = `#opened-${++count}`;
+    host.innerHTML = `<a id="link" href="${hash}" role="${role}">Open</a>`;
+    const link = host.querySelector<HTMLAnchorElement>('#link')!;
+    const clicks: MouseEvent[] = [];
+    link.addEventListener('click', (event) => clicks.push(event));
+    return { host, link, hash, clicks };
+  }
+
+  /** Whether each keydown's default was prevented, once every listener ran. */
+  function keydownsPrevented() {
+    const seen: boolean[] = [];
+    const record = (event: KeyboardEvent) => seen.push(event.defaultPrevented);
+    window.addEventListener('keydown', record);
+    cleanups.push(() => window.removeEventListener('keydown', record));
+    return () => seen;
+  }
+  const cleanups: (() => void)[] = [];
+
+  afterEach(() => {
+    for (const cleanup of cleanups.splice(0)) cleanup();
+    history.replaceState(null, '', location.pathname + location.search);
+  });
+
+  for (const adapter of ['React', 'the element adapter'] as const) {
+    it(`leaves Enter to the browser, which follows it, in ${adapter}`, async () => {
+      const { host, link, hash, clicks } = render();
+      const { log } = mountLogging(
+        link,
+        adapter === 'React' ? undefined : host,
+      );
+      const prevented = keydownsPrevented();
+      link.focus();
+      await input.uniKeyDown('Enter');
+      await input.uniKeyUp('Enter');
+      expect(prevented()).toEqual([false]);
+      expect(location.hash).toBe(hash);
+      expect(clicks).toHaveLength(1);
+      expect(log).toEqual(['start keyboard', 'end', 'press keyboard']);
+    });
+
+    it(`opens it on Space, through its own click, in ${adapter}`, async () => {
+      const { host, link, hash, clicks } = render();
+      const { log } = mountLogging(
+        link,
+        adapter === 'React' ? undefined : host,
+      );
+      const prevented = keydownsPrevented();
+      link.focus();
+      await input.uniKeyDown(' ');
+      const hashWhileHeld = location.hash;
+      await input.uniKeyUp(' ');
+      // Space doesn't scroll the page, and opens nothing until released.
+      expect(prevented()).toEqual([true]);
+      expect(hashWhileHeld).toBe('');
+      expect(location.hash).toBe(hash);
+      expect(clicks).toHaveLength(1);
+      expect(clicks[0]!.detail).toBe(1);
+      expect(log).toEqual(['start keyboard', 'end', 'press keyboard']);
+    });
+  }
+
+  it('opens a menu item link on Space too', async () => {
+    const { link, hash } = render('menuitem');
+    const { log } = mountLogging(link);
+    link.focus();
+    await input.uniKeyDown(' ');
+    await input.uniKeyUp(' ');
+    expect(location.hash).toBe(hash);
+    expect(log).toEqual(['start keyboard', 'end', 'press keyboard']);
+  });
+
+  it('opens it with the modifiers held, and not when a listener prevents its click', async () => {
+    const { link, clicks } = render();
+    mountLogging(link);
+    // A modifier would open a new tab; the listener keeps it here.
+    link.addEventListener('click', (event) => event.preventDefault());
+    link.focus();
+    await input.uniKeyDown('Shift');
+    await input.uniKeyDown(' ');
+    await input.uniKeyUp(' ');
+    await input.uniKeyUp('Shift');
+    expect(clicks).toHaveLength(1);
+    expect(clicks[0]!.shiftKey).toBe(true);
+    expect(location.hash).toBe('');
+  });
+
+  it('opens nothing on Space for a plain link, which Space doesn’t press', async () => {
+    const host = root();
+    host.innerHTML = '<a id="plain" href="#plain-link">Open</a>';
+    const link = host.querySelector<HTMLElement>('#plain')!;
+    const { log } = mountLogging(link);
+    link.focus();
+    await input.uniKeyDown(' ');
+    await input.uniKeyUp(' ');
+    expect(location.hash).toBe('');
+    expect(log).toEqual([]);
+  });
+});
+
 describe('createPress focus on touch', () => {
   /** A focused text field, and a pressable part beside it. */
   function render() {

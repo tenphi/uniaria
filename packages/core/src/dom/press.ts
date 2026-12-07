@@ -49,6 +49,13 @@
  * leaves the default alone too but still presses the part. A pointer press
  * on such a control still presses the part.
  *
+ * Links (owner, 2026-12-07, #266), as in React Aria: Enter on an
+ * `<a href>` part keeps its default, so the browser follows the link,
+ * modifiers included, whatever its role. A role that makes Space press it
+ * too (`role="button"`, a menu item) opens it on Space's release through
+ * the anchor's own click (`openLink`), since browsers follow a link on
+ * Enter alone.
+ *
  * Order on activation: `pressstart`, `pressend`, `press`. A cancelled press
  * fires `pressstart` and `pressend` only.
  *
@@ -77,6 +84,7 @@
 import { isConsumedClick } from './consumed-click';
 import { createDescription } from './description';
 import { isFocusable } from './focusable';
+import { isAnchorLink, openLink } from './link';
 import { isMac } from './platform';
 import { disableTextSelection, restoreTextSelection } from './text-selection';
 import type { DomHandlers, InteractionContext } from './types';
@@ -366,16 +374,29 @@ function isNestedControl(origin: EventTarget | null, part: Element): boolean {
  * Where the browser's own activation does something UniAria can't do itself
  * (submit, reset, follow a link), keyboard events are left alone and the
  * native click that follows is ignored. Everywhere else the native activation
- * is prevented.
+ * is prevented. An `<a href>` is a link here whatever its role.
  */
 function hasNativeActivation(element: HTMLElement): boolean {
-  if (isLink(element)) return true;
+  if (isLink(element) || isAnchorLink(element)) return true;
   if (element.localName !== 'button' && element.localName !== 'input') {
     return false;
   }
   return ['submit', 'reset', 'image'].includes(
     (element as HTMLButtonElement).type,
   );
+}
+
+/**
+ * The browser acts on this key itself: Enter on a link, and either key on
+ * a submit or reset button. Space on an `<a href>` whose role makes it
+ * press only scrolls the page, so the part takes it.
+ */
+function isNativeActivationKey(
+  event: KeyboardEvent,
+  element: HTMLElement,
+): boolean {
+  if (isAnchorLink(element)) return event.key === 'Enter';
+  return hasNativeActivation(element);
 }
 
 export function createPress(
@@ -701,6 +722,12 @@ export function createPress(
     const isOnTarget = isInside(event, target);
     if (isOnTarget) ignoreNextClick();
     finish(isOnTarget, event);
+    // The browser follows a link on Enter alone, as its keydown; another
+    // key a role made a press key opens it here, through its own click,
+    // which `ignoreNextClick` keeps from pressing again.
+    if (isOnTarget && event.key !== 'Enter' && isAnchorLink(target)) {
+      openLink(target, event);
+    }
   };
 
   const onPointerUp = (event: PointerEvent) => {
@@ -802,7 +829,7 @@ export function createPress(
       // its default alone too.
       const isContextMenuKey =
         event.key === 'Enter' && event.ctrlKey && isMacElement(target);
-      if (!hasNativeActivation(target) && !isContextMenuKey) {
+      if (!isNativeActivationKey(event, target) && !isContextMenuKey) {
         event.preventDefault();
       }
       if (event.repeat || active) return;

@@ -407,11 +407,11 @@ is in the button already.
 
 ## Keyboard
 
-| Key   | Behavior                                                                                                      |
-| ----- | ------------------------------------------------------------------------------------------------------------- |
-| Space | Presses on keydown and activates on keyup. The page doesn't scroll. Does nothing on a link, as natively.      |
-| Enter | Presses on keydown and activates on keyup. On a link the browser navigates on keydown, natively.              |
-| Tab   | Moves focus normally. The root is a tab stop unless disabled (without `isFocusableWhenDisabled`) or excluded. |
+| Key   | Behavior                                                                                                                                                                              |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Space | Presses on keydown and activates on keyup. The page doesn't scroll. Does nothing on a link, as natively. On an `<a href>` with `role="button"` it also opens the link as it comes up. |
+| Enter | Presses on keydown and activates on keyup. On a link, or any `<a href>`, the browser navigates on keydown, natively.                                                                  |
+| Tab   | Moves focus normally. The root is a tab stop unless disabled (without `isFocusableWhenDisabled`) or excluded.                                                                         |
 
 Holding a key down never presses again, and a keyup that lands elsewhere
 because focus moved ends the press without activating.

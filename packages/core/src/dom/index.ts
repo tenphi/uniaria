@@ -4,7 +4,7 @@
  * re-rendering, part discovery for custom elements, and interactions.
  *
  * Built: the binder, part discovery, press (with long press and repeat
- * press), context menus, focus and focus-visible, hover,
+ * press), link opening, context menus, focus and focus-visible, hover,
  * the shared input-modality tracker, focus-within, focus scopes, the
  * focusable/tabbable rules, the live announcer, outside interaction, the
  * dismissable layer stack, hiding everything outside a modal, scroll lock,
@@ -72,6 +72,8 @@ export type { Modality, ModalityEvent, ModalityTracker } from './modality';
 export { interactOutside } from './interact-outside';
 export type { InteractOutsideHandlers } from './interact-outside';
 export { createLayer, isTopLayer } from './layers';
+export { openLink } from './link';
+export type { LinkModifiers } from './link';
 export type { DismissReason, Layer, LayerOptions } from './layers';
 export { provideOnParts, provideOwner, requestOwner } from './owner';
 export type { PartProvision } from './owner';

@@ -241,6 +241,12 @@ handlers for the part, and the id of the long press description for its
   click with no pointer behind it whose target is such a control (a screen
   reader, `element.click()`, a `<label>`'s) belongs to the control too. A
   pointer press on it still presses the part.
+- **Links.** On an `<a href>` part, Enter keeps its default whatever the
+  part's role, so the browser follows the link, modifiers included. A role
+  that makes Space press it too (`role="button"`, a menu item) opens it as
+  Space comes up, through the anchor's own click (`openLink`, below), since
+  browsers follow a link on Enter alone. Space on a plain link presses
+  nothing, as natively.
 - **Pointers.** A pointer press focuses the part unless
   `shouldPreventFocusOnPress()`: a mouse or pen as it goes down, a touch as
   it is released over the part, as iOS focuses natively, so a touch that
@@ -329,6 +335,24 @@ take `element(key)` and `isDisabled(key)`, its callbacks receive the key
 first, and it returns `{ pressedKey(), handlers(key) }`. It has no keyboard
 press: a collection handles its own keys. The pressed item becoming
 disabled cancels its press.
+
+### openLink
+
+```ts
+openLink(link: Element, modifiers?: LinkModifiers): void
+```
+
+Opens an `<a href>` as a click on it would, for a key other than Enter that
+your component lets activate a link (Space on a link item, say): browsers
+follow a link on Enter alone, so leave Enter's default alone and call this
+for the others. Pass the key event as `modifiers` (`metaKey`, `ctrlKey`,
+`altKey`, `shiftKey`), so a modifier opens a new tab or window as it would.
+It dispatches a `click` on the link (`detail` 1, so not a virtual click):
+the link's own `target`, `download` and `rel` apply, and a click listener's
+`preventDefault()`, such as a client router's, keeps it from opening. Safari
+on a Mac ignores a synthetic click's modifiers, so there, with a modifier
+held, the link gets the `keydown` WebKit opens a link on, as React Aria's
+`openLink` does. Ignore the click in your own press handling.
 
 ### createDescription
 

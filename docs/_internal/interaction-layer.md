@@ -54,9 +54,24 @@ touch runs in Chromium alone; iOS and Android specifics (§1.23, 1.26, 1.62)
 still need a device. Text-selection suppression (`dom/text-selection.ts`,
 §1.58-63) applies to touch presses only, as Button's spec says (React Aria now
 applies it to every pointer press), and restores after 300 ms without waiting
-for CSS transitions to finish (§1.61). Link opening
-(§1.40-44) waits for a component that needs it: Button's link mode is a native
-`<a href>`.
+for CSS transitions to finish (§1.61).
+
+Decided on 2026-12-07 (#266), link opening (§1.38-44), as in React Aria: on
+an `<a href>` part, Enter keeps its default whatever the part's role, so the
+browser follows the link with the modifiers held; it used to be prevented
+on `<a href role="button">`, which then never navigated. A role that makes
+Space press it (`role="button"`, a menu item) opens it as Space comes up
+through `openLink` (`dom/link.ts`, exported for Menu's link items): a
+`click` on the anchor with the key's modifiers and a `detail` of 1, which
+`createPress` ignores as the click its keyup causes (`ignoreNextClick`), as
+React Aria's `isOpening` does. Safari on a Mac gets WebKit's `keydown` with
+`keyIdentifier: 'Enter'` instead, but only with a modifier held (React Aria
+always sends it there), so a plain Space stays a click every listener hears;
+that path is untested, since the harness has no macOS WebKit. Not built:
+client-side routing (§1.43), which stays the consumer's, through a click
+listener that prevents the default, and links on non-anchor elements
+(`data-href`, §1.44). Space doesn't scroll the page there, as on a button;
+React Aria leaves Space's default alone on any `<a href>`.
 
 Fixed on 2026-12-07 (press review): a click stopped before it reaches the
 part (a child's `stopPropagation`, or an ancestor's before the element
