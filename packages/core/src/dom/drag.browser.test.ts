@@ -390,4 +390,57 @@ describe('createDrag', () => {
     await expect.poll(() => clicks).toEqual([true, false, false]);
     expect(element).toBeTruthy();
   });
+
+  it('prevents the click of a release that comes after Escape canceled the drag', async () => {
+    const { target, log } = mount({ shouldCancelOnEscape: () => true });
+    const clicks: boolean[] = [];
+    const listener = (event: MouseEvent) => {
+      clicks.push(event.defaultPrevented);
+    };
+    document.addEventListener('click', listener);
+    try {
+      await mouse.uniPointerDown('#handle', 'left');
+      isHeld = true;
+      await mouse.uniPointerMove('#target', 'center');
+      await expect.poll(() => log.at(-1)).toMatch(/^drag mouse/);
+      document.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      expect(log.at(-1)).toBe('dragend mouse 0,0 canceled');
+      await mouse.uniPointerUp('left');
+      isHeld = false;
+      await expect.poll(() => clicks).toEqual([true]);
+      // Only that release's: the next click goes through.
+      target.click();
+      expect(clicks).toEqual([true, false]);
+    } finally {
+      document.removeEventListener('click', listener);
+    }
+  });
+
+  it('prevents the click of a release that comes after cancel()', async () => {
+    const { instance, log } = mount();
+    const clicks: boolean[] = [];
+    const listener = (event: MouseEvent) => {
+      clicks.push(event.defaultPrevented);
+    };
+    document.addEventListener('click', listener);
+    try {
+      await mouse.uniPointerDown('#handle', 'left');
+      isHeld = true;
+      await mouse.uniPointerMove('#target', 'center');
+      await expect.poll(() => log.at(-1)).toMatch(/^drag mouse/);
+      (instance.api as { cancel(): void }).cancel();
+      expect(log.at(-1)).toBe('dragend mouse 0,0 canceled');
+      await mouse.uniPointerUp('left');
+      isHeld = false;
+      await expect.poll(() => clicks).toEqual([true]);
+    } finally {
+      document.removeEventListener('click', listener);
+    }
+  });
 });
