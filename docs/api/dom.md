@@ -242,7 +242,10 @@ handlers for the part, and the id of the long press description for its
   reader, `element.click()`, a `<label>`'s) belongs to the control too. A
   pointer press on it still presses the part.
 - **Pointers.** A pointer press focuses the part unless
-  `shouldPreventFocusOnPress()`, activates on the click that follows the
+  `shouldPreventFocusOnPress()`: a mouse or pen as it goes down, a touch as
+  it is released over the part, as iOS focuses natively, so a touch that
+  turns into a scroll or is cancelled leaves a focused text field alone. It
+  activates on the click that follows the
   release, and turns off text selection during a touch press. A click that a
   listener stops before it reaches the part ends the press without `press`;
   a release that causes no click at all (iOS and Android after a long touch)

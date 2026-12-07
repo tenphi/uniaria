@@ -173,6 +173,10 @@ button on click only when it has one. React Aria does the same.
   leaves it on the button.
 - A pointer press focuses the root in every browser, without scrolling,
   unless `shouldPreventFocusOnPress` is set. In that case focus stays where it was.
+  A mouse or pen focuses it as it goes down; a touch only as it is released
+  over the root (owner, 2026-12-07, #266), as iOS focuses natively, so a
+  touch that turns into a scroll, or is cancelled, leaves focus where it was
+  (a text field keeps it, and its keyboard stays open).
 - `isFocusVisible` comes from the shared modality tracker: keyboard and
   virtual interaction make focus visible, pointer interaction does not.
 - Disabling a focused button with native `disabled` drops focus to the body.

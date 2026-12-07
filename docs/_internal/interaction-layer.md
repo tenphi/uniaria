@@ -93,6 +93,20 @@ reads the key's target too (§1.32-33), so it leaves the default alone, but
 press on the control still presses the part, as in React Aria, and the part
 being the native element itself is unchanged. `createItemPress` has no keys.
 
+Decided on 2026-12-07 (#266): a touch focuses the part only as it is
+released over it, in `createPress` and `createItemPress`, as iOS focuses a
+tapped control natively; a mouse or pen still focuses on `pointerdown`.
+Focusing as the finger went down blurred a focused text field, and closed
+its keyboard, for a touch that turned into a scroll; a scroll's or a
+cancel's `pointercancel`, or a release elsewhere, now moves no focus.
+React Aria leaves a touch's focus to the browser's compatibility
+`mousedown`, after `pointerup` too (§1.20). NumberInput's steppers, which
+focus themselves, focus the button for a touch as it presses. Drags
+(`createDrag`, under Slider and Splitter, and `createArea`) still focus on
+`pointerdown`: their `touch-action: none` means a touch there never turns
+into a scroll. Select and Combobox already opened, and focused their
+trigger, on a touch's release.
+
 Press focus (`createPressFocus` in `dom/focus.ts`), which focuses a native
 checkbox or radio a pointer presses, on it or on its `label`, focuses as a
 mouse or pen press ends. A touch focuses as its compatibility `mouseup`

@@ -433,7 +433,9 @@ what it does.
 - **Focus.** Pressing never moves focus on its own: the action decides, as the
   APG describes. Opening a dialog moves focus into it; a plain action leaves it
   on the button. A pointer press focuses the button in every browser, Safari
-  included, unless `shouldPreventFocusOnPress` is set.
+  included, unless `shouldPreventFocusOnPress` is set: a mouse or pen as it
+  goes down, a touch as it is released over the button, so a touch that
+  turns into a scroll leaves focus where it was.
 - **Disabling while busy.** Natively disabling a focused button drops focus to
   the page. While an action runs, use `isDisabled` with
   `isFocusableWhenDisabled`, so focus stays and screen readers say "disabled".

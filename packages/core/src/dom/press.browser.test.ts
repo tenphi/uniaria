@@ -59,9 +59,9 @@ const commandInput = commands as unknown as {
   uniKeyUp(key: string): Promise<void>;
   uniTouchSupported(): Promise<boolean>;
   uniTouch(
-    phase: 'touchStart' | 'touchEnd',
+    phase: 'touchStart' | 'touchMove' | 'touchEnd',
     selector?: string,
-    where?: 'center',
+    where?: 'center' | 'outside',
   ): Promise<void>;
 };
 /**
@@ -393,6 +393,50 @@ describe('createPress in a shadow root', () => {
     await input.uniKeyDown('Enter');
     await input.uniKeyUp('Enter');
     expect(log).toEqual(['start keyboard', 'end', 'press keyboard']);
+  });
+});
+
+describe('createPress focus on touch', () => {
+  /** A focused text field, and a pressable part beside it. */
+  function render() {
+    const host = root();
+    host.innerHTML = `
+      <input id="field" type="text" aria-label="Name">
+      <div id="part" role="button" tabindex="0">Go</div>`;
+    const field = host.querySelector<HTMLElement>('#field')!;
+    const part = host.querySelector<HTMLElement>('#part')!;
+    field.focus();
+    return { field, part, ...mountLogging(part) };
+  }
+
+  it('focuses the part as a touch is released over it, not as it goes down', async () => {
+    if (!(await input.uniTouchSupported())) return;
+    const { field, part, log } = render();
+    await input.uniTouch('touchStart', '#part', 'center');
+    expect(log).toEqual(['start touch']);
+    expect(document.activeElement).toBe(field);
+    await input.uniTouch('touchEnd');
+    expect(document.activeElement).toBe(part);
+    await expect.poll(() => log).toEqual(['start touch', 'end', 'press touch']);
+  });
+
+  it('leaves focus alone for a touch that turns into a scroll', async () => {
+    if (!(await input.uniTouchSupported())) return;
+    const { field, log } = render();
+    await input.uniTouch('touchStart', '#part', 'center');
+    await input.uniTouch('touchMove', '#part', 'outside');
+    await input.uniTouch('touchEnd');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(document.activeElement).toBe(field);
+    expect(log).not.toContain('press touch');
+  });
+
+  it('still focuses as a mouse goes down', async () => {
+    const { part, log } = render();
+    await pointer.down(part);
+    expect(document.activeElement).toBe(part);
+    await pointer.up();
+    await expect.poll(() => log).toEqual(['start mouse', 'end', 'press mouse']);
   });
 });
 
@@ -1080,6 +1124,35 @@ describe('createItemPress', () => {
         'press a mouse',
       ]),
     );
+  });
+
+  it('focuses an item as a touch is released over it, and not for a scroll', async () => {
+    if (!(await input.uniTouchSupported())) return;
+    const field = root();
+    field.innerHTML = '<input id="field" type="text" aria-label="Name">';
+    const text = field.querySelector('input')!;
+    const { instance, item } = items();
+    text.focus();
+    await input.uniTouch('touchStart', '#item-b', 'center');
+    expect(document.activeElement).toBe(text);
+    await input.uniTouch('touchEnd');
+    expect(document.activeElement).toBe(item('b'));
+    await vi.waitFor(() =>
+      expect(instance.api.log).toEqual([
+        'start b touch',
+        'end b',
+        'press b touch',
+      ]),
+    );
+
+    text.focus();
+    instance.api.log.length = 0;
+    await input.uniTouch('touchStart', '#item-a', 'center');
+    await input.uniTouch('touchMove', '#item-a', 'outside');
+    await input.uniTouch('touchEnd');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(document.activeElement).toBe(text);
+    expect(instance.api.log).not.toContain('press a touch');
   });
 
   it('presses an item inside a shadow root', async () => {

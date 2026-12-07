@@ -210,7 +210,9 @@ Roving tabindex, as Listbox: DOM focus moves to the tab, never
   another tab while in the list; once focus leaves, the tab stop goes back to
   the shown tab.
 - **With every tab disabled** (or Tabs disabled) the list has no tab stop.
-- **A press** focuses the tab on pointer down. A press on a disabled tab
+- **A press** focuses the tab: a mouse or pen on pointer down, a touch on
+  release over the tab (owner, 2026-12-07, #266), so a touch that scrolls
+  the list moves no focus. A press on a disabled tab
   prevents the `mousedown`, so focus doesn't fall to the body.
 - **The focused tab goes away** or becomes disabled: focus moves to the tab
   now shown, only when focus was on it.

@@ -21,6 +21,11 @@
  * behavior, `touch-action`, text-selection suppression during touch presses
  * and nested pressables.
  *
+ * Focus (owner, 2026-12-07, #266): a mouse or pen press focuses the part
+ * as it goes down, as a native button does; a touch only as it is
+ * released over the part, as iOS focuses natively, so a touch that turns
+ * into a scroll, or is cancelled, leaves a focused text field alone.
+ *
  * A release activates on the click that follows it. A click stopped before
  * it reaches the part ends the press without `press`, as in React Aria;
  * only a release with no click at all is clicked again (`awaitClick`). The
@@ -108,7 +113,11 @@ export interface PressOptions {
   /** The pressable part. */
   readonly part: string;
   isDisabled(): boolean;
-  /** A pointer press leaves focus where it was. */
+  /**
+   * A pointer press leaves focus where it was. Otherwise a mouse or pen
+   * press focuses the part as it goes down, and a touch as it is released
+   * over it.
+   */
   shouldPreventFocusOnPress?(): boolean;
   onPressStart?(event: PressEvent): void;
   onPressEnd?(event: PressEvent): void;
@@ -283,6 +292,15 @@ function awaitClick(
   };
 }
 
+/**
+ * A touch focuses only as it is released over the target, as iOS does
+ * natively: focusing as it goes down would blur a focused text field, and
+ * close its keyboard, for a touch that turns into a scroll.
+ */
+function shouldFocusOnRelease(pointerType: string): boolean {
+  return pointerType === 'touch';
+}
+
 function isMacElement(element: Element): boolean {
   const view = element.ownerDocument.defaultView;
   return view !== null && isMac(view);
@@ -395,6 +413,14 @@ export function createPress(
   let forgetControlKey: (() => void) | undefined;
 
   const element = () => partElement(ctx, options.part);
+
+  /** Focuses the part as a pointer press does, unless it leaves focus be. */
+  const focusOnPress = (target: HTMLElement) => {
+    if (options.shouldPreventFocusOnPress?.()) return;
+    if (target.ownerDocument.activeElement !== target) {
+      target.focus({ preventScroll: true });
+    }
+  };
 
   const leaveToControl = (control: EventTarget, key: string, doc: Document) => {
     forgetControlKey?.();
@@ -683,6 +709,7 @@ export function createPress(
     if (event.button !== 0) return;
     stopLongPress(event);
     if (target && active.isOver && isInside(event, target)) {
+      if (shouldFocusOnRelease(active.pointerType)) focusOnPress(target);
       // Activate on the click that follows, so `press` lines up with native
       // click semantics (`awaitClick`).
       removeListeners();
@@ -801,12 +828,7 @@ export function createPress(
       if (!isOwnEvent(event, target)) return;
       forgetControlKey?.();
       if (options.isDisabled() || active) return;
-      if (
-        !options.shouldPreventFocusOnPress?.() &&
-        target.ownerDocument.activeElement !== target
-      ) {
-        target.focus({ preventScroll: true });
-      }
+      if (!shouldFocusOnRelease(event.pointerType)) focusOnPress(target);
       // Touch pointers are captured by the element they start on; release the
       // capture so leaving the target fires pointerleave.
       const origin = event.target as Element;
@@ -953,7 +975,8 @@ export interface ItemPress {
  * when that item becomes disabled. The collection
  * handles keys itself, so there is no keyboard press. A pointer press
  * focuses the item, which needs a `tabindex`, unless focus is to stay where
- * it is.
+ * it is: a mouse or pen as it goes down, a touch as it is released over the
+ * item, as in `createPress`.
  */
 export function createItemPress(
   ctx: InteractionContext,
@@ -972,6 +995,14 @@ export function createItemPress(
     active = null;
     if (unselectable) restoreTextSelection(unselectable);
     unselectable = null;
+  };
+
+  /** Focuses an item as a pointer press does, unless focus is to stay. */
+  const focusItem = (target: HTMLElement) => {
+    if (options.shouldPreventFocusOnPress?.()) return;
+    if (target.ownerDocument.activeElement !== target) {
+      target.focus({ preventScroll: true });
+    }
   };
 
   const listen = <K extends keyof DocumentEventMap>(
@@ -1052,6 +1083,7 @@ export function createItemPress(
     if (event.button !== 0) return;
     const { target } = active;
     if (active.isOver && isInside(event, target)) {
+      if (shouldFocusOnRelease(active.pointerType)) focusItem(target);
       // As `createPress`: activate on the click that follows.
       for (const remove of listeners.splice(0)) remove();
       active.isAwaitingClick = true;
@@ -1095,12 +1127,7 @@ export function createItemPress(
           return;
         }
         if (options.isDisabled(key) || active) return;
-        if (
-          !options.shouldPreventFocusOnPress?.() &&
-          target.ownerDocument.activeElement !== target
-        ) {
-          target.focus({ preventScroll: true });
-        }
+        if (!shouldFocusOnRelease(event.pointerType)) focusItem(target);
         const origin = event.target as Element;
         if (origin.hasPointerCapture?.(event.pointerId)) {
           origin.releasePointerCapture(event.pointerId);

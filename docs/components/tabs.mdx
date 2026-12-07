@@ -382,8 +382,9 @@ a press nothing scrolls.
 - **Focus.** DOM focus moves to the tab itself (a roving `tabindex`), so
   `:focus-visible` works and mobile screen readers follow it. The list is one
   tab stop, entered at the tab shown; with every tab disabled it has none. A
-  press focuses the tab on pointer down and selects it on release over it, so
-  a touch that scrolls the list selects nothing. When the focused tab is
+  mouse or pen press focuses the tab on pointer down, a touch on release, and
+  either selects it on release over it, so a touch that scrolls the list
+  neither focuses nor selects anything. When the focused tab is
   removed or disabled, focus moves to the tab now shown.
 - **A value you set** shows its tab and never moves focus. While focus is in
   the list, the focused tab keeps the tab stop until focus leaves, so Tab
