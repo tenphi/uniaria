@@ -24,6 +24,7 @@ import { radio } from '@uniaria/core/radio';
 import { radioGroup } from '@uniaria/core/radio-group';
 import { select } from '@uniaria/core/select';
 import { slider } from '@uniaria/core/slider';
+import { tagGroup } from '@uniaria/core/tag-group';
 import { toggleSwitch } from '@uniaria/core/switch';
 import { splitter } from '@uniaria/core/splitter';
 import { tabs } from '@uniaria/core/tabs';
@@ -81,6 +82,7 @@ const definitions: Readonly<Record<string, AnyDefinition>> = {
   toolbar,
   'menu-list': menuList,
   menu,
+  'tag-group': tagGroup,
 };
 
 /** Form values a consumer writes as starting values in a Vue template. */

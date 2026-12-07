@@ -30,6 +30,7 @@ const entries = {
   '@uniaria/elements/splitter': () => import('./splitter'),
   '@uniaria/elements/toolbar': () => import('./toolbar'),
   '@uniaria/elements/menu-list': () => import('./menu-list'),
+  '@uniaria/elements/tag-group': () => import('./tag-group'),
   '@uniaria/elements/menu': () => import('./menu'),
 };
 
@@ -91,5 +92,7 @@ describe('SSR safety', () => {
     expect(UniMenuList).toBeUndefined();
     const { UniMenu } = await import('./menu');
     expect(UniMenu).toBeUndefined();
+    const { UniTagGroup } = await import('./tag-group');
+    expect(UniTagGroup).toBeUndefined();
   });
 });

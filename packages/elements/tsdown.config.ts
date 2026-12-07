@@ -28,6 +28,7 @@ export default defineConfig({
     splitter: 'src/splitter.ts',
     toolbar: 'src/toolbar.ts',
     'menu-list': 'src/menu-list.ts',
+    'tag-group': 'src/tag-group.ts',
     menu: 'src/menu.ts',
   },
   format: 'esm',

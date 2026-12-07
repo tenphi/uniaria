@@ -27,6 +27,7 @@ import { menuList } from '@uniaria/core/menu-list';
 import { numberField } from '@uniaria/core/number-field';
 import { select } from '@uniaria/core/select';
 import { slider } from '@uniaria/core/slider';
+import { tagGroup } from '@uniaria/core/tag-group';
 import { textField } from '@uniaria/core/text-field';
 import { toggleButton } from '@uniaria/core/toggle-button';
 import { toolbar } from '@uniaria/core/toolbar';
@@ -76,6 +77,7 @@ const definitions: Readonly<Record<string, AnyDefinition>> = {
   toolbar,
   'menu-list': menuList,
   menu,
+  'tag-group': tagGroup,
 };
 
 /** Form values a consumer would pass as defaults in React. */

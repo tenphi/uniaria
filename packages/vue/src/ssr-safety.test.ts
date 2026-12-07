@@ -32,6 +32,7 @@ const entries = {
   '@uniaria/vue/splitter': () => import('./splitter'),
   '@uniaria/vue/toolbar': () => import('./toolbar'),
   '@uniaria/vue/menu-list': () => import('./menu-list'),
+  '@uniaria/vue/tag-group': () => import('./tag-group'),
   '@uniaria/vue/menu': () => import('./menu'),
 };
 

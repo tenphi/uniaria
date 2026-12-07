@@ -28,6 +28,7 @@ const ENTRIES = {
   toolbar: () => import('./toolbar'),
   'menu-list': () => import('./menu-list'),
   menu: () => import('./menu'),
+  'tag-group': () => import('./tag-group'),
 };
 
 const pascal = (subpath: string) =>
