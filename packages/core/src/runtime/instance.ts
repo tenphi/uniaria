@@ -45,6 +45,14 @@ export interface InstanceOptions<D extends AnyDefinition> {
   /** Base for part ids. Adapters pass a stable one (`useId` in React). */
   readonly id?: string;
   readonly env?: Env;
+  /**
+   * A bindable whose prop goes from a value to `undefined` keeps that
+   * value as its own, rather than going back to the uncontrolled value it
+   * had before (owner, 2026-12-07, #266). The custom element passes it,
+   * where `el.value = undefined` reads as "stop controlling, keep what's
+   * shown"; React and Vue keep the default, `false`.
+   */
+  readonly shouldKeepControlledValue?: boolean;
 }
 
 export interface Instance<D extends AnyDefinition = AnyDefinition> {
@@ -283,6 +291,11 @@ export function createInstance<D extends AnyDefinition>(
     store.notify();
   };
   let props = (options.props ?? {}) as Readonly<Record<string, unknown>>;
+  /**
+   * The component's own bindables, each taking the value its prop held as
+   * its uncontrolled one (`shouldKeepControlledValue`).
+   */
+  const keepers = new Map<string, (value: unknown) => void>();
   let propsVersion = 0;
   let hasUnsyncedProps = false;
   let isStarted = false;
@@ -533,6 +546,18 @@ export function createInstance<D extends AnyDefinition>(
         if (isDirty) return inner;
         return readProps()[defaultKey] ?? defaultValue;
       };
+      if (scoped === definition && options.shouldKeepControlledValue) {
+        keepers.set(key, (value) => {
+          // A bound value stays its source's.
+          if (bound() !== null) return;
+          const own = isDirty
+            ? inner
+            : (readProps()[defaultKey] ?? defaultValue);
+          if (Object.is(own, value)) return;
+          inner = value;
+          isDirty = true;
+        });
+      }
       readers[key] = {
         get,
         isControlled,
@@ -885,6 +910,11 @@ export function createInstance<D extends AnyDefinition>(
     setProps(next) {
       const previous = props;
       props = next as Readonly<Record<string, unknown>>;
+      for (const [key, keep] of keepers) {
+        if (previous[key] !== undefined && props[key] === undefined) {
+          keep(previous[key]);
+        }
+      }
       if (havePropsChanged(previous, props)) {
         propsVersion++;
         hasUnsyncedProps = true;

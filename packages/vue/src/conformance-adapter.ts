@@ -29,6 +29,7 @@ import { disclosure } from '@uniaria/core/disclosure';
 import { disclosureGroup } from '@uniaria/core/disclosure-group';
 import { textField } from '@uniaria/core/text-field';
 import { toggleButton } from '@uniaria/core/toggle-button';
+import { toolbar } from '@uniaria/core/toolbar';
 import { tooltip } from '@uniaria/core/tooltip';
 import { virtualizer } from '@uniaria/core/virtual';
 import type {
@@ -79,6 +80,7 @@ const definitions: Readonly<Record<string, AnyDefinition>> = {
   'disclosure-group': disclosureGroup,
   slider,
   splitter,
+  toolbar,
 };
 
 /** Form values a consumer writes as starting values in a Vue template. */

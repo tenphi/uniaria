@@ -140,6 +140,11 @@
       "types": "./dist/splitter.d.ts",
       "default": "./dist/splitter.js"
     },
+    "./toolbar": {
+      "uniaria-source": "./src/toolbar.ts",
+      "types": "./dist/toolbar.d.ts",
+      "default": "./dist/toolbar.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [

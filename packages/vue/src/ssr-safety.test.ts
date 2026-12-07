@@ -32,6 +32,7 @@ const entries = {
   '@uniaria/vue/async-options': () => import('./async-options'),
   '@uniaria/vue/slider': () => import('./slider'),
   '@uniaria/vue/splitter': () => import('./splitter'),
+  '@uniaria/vue/toolbar': () => import('./toolbar'),
 };
 
 describe('SSR safety', () => {

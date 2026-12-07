@@ -306,7 +306,9 @@ for the phone after hydration.
 - **Focus on a button press.** If the input has focus, it keeps it, so a
   phone's keyboard stays open. Otherwise a mouse press focuses the input, and a
   touch or screen-reader press focuses the button, so no keyboard opens and the
-  reading position stays, as React Aria does.
+  reading position stays, as React Aria does. A touch focuses it only once it
+  presses, on release (owner, 2026-12-07, #266), so one that turns into a
+  scroll moves no focus.
 - **A press on the wrapper** outside any control focuses the input, as
   TextField's.
 - **Wheel**, while focus is in the field and the pointer over the input, unless

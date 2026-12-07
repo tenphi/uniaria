@@ -75,6 +75,7 @@ and field layouts that compose them.
 | `radio`            | `radio`           | `<uni-radio>`            | [RadioGroup](../components/radio-group.mdx)                                          |
 | `slider`           | `slider`          | `<uni-slider>`           | [Slider](../components/slider.mdx)                                                   |
 | `splitter`         | `splitter`        | `<uni-splitter>`         | [Splitter](../components/splitter.mdx)                                               |
+| `toolbar`          | `toolbar`         | `<uni-toolbar>`          | [Toolbar](../components/toolbar.mdx)                                                 |
 | `disclosure`       | `disclosure`      | `<uni-disclosure>`       | [Disclosure](../components/disclosure.mdx)                                           |
 | `disclosure-group` | `disclosureGroup` | `<uni-disclosure-group>` | [Disclosure](../components/disclosure.mdx)                                           |
 | `dialog`           | `dialog`          | `<uni-dialog>`           | [Dialog](../components/dialog.mdx)                                                   |

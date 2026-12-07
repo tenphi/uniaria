@@ -39,6 +39,7 @@ import './disclosure';
 import './disclosure-group';
 import './slider';
 import './splitter';
+import './toolbar';
 import type { UniElement } from './define-element';
 
 /**

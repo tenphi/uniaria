@@ -31,6 +31,7 @@ const COMPONENTS = {
   'disclosure-group': 'disclosureGroup',
   slider: 'slider',
   splitter: 'splitter',
+  toolbar: 'toolbar',
 };
 
 /**

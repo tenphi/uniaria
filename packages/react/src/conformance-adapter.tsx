@@ -29,6 +29,7 @@ import { select } from '@uniaria/core/select';
 import { slider } from '@uniaria/core/slider';
 import { textField } from '@uniaria/core/text-field';
 import { toggleButton } from '@uniaria/core/toggle-button';
+import { toolbar } from '@uniaria/core/toolbar';
 import { tooltip } from '@uniaria/core/tooltip';
 import { virtualizer } from '@uniaria/core/virtual';
 import type {
@@ -74,6 +75,7 @@ const definitions: Readonly<Record<string, AnyDefinition>> = {
   'disclosure-group': disclosureGroup,
   slider,
   splitter,
+  toolbar,
 };
 
 /** Form values a consumer would pass as defaults in React. */

@@ -30,6 +30,14 @@
  *   message); any other scroll up away from the end stops it too.
  *   Scrolling back to within `threshold()` of the end follows again, by the
  *   scrollbar too.
+ * - **A slow touch** (owner, 2026-12-07, #266). A touch may still turn down,
+ *   so its scroll decides, but a finger dragged slowly while content grows
+ *   every frame never gets `threshold()` from the end before following
+ *   snaps it back. So a finger that has clearly moved up the content,
+ *   `TOUCH_UP` pixels down the screen from its highest point since it
+ *   touched, more than across, lets go too, and while it keeps going that
+ *   way, being within `threshold()` of the end follows nothing. Moving back
+ *   up the screen as far ends that.
  * - **Keeping the place.** While not following, the row nearest the top of
  *   the view whose top edge is in view (else the least clipped one, React
  *   Aria's rule) keeps its place as content is added or resized above it,
@@ -84,6 +92,22 @@ export interface StickToBottom {
 
 const ANCHOR = 'overflow-anchor';
 const UP_KEYS = new Set(['ArrowUp', 'PageUp', 'Home']);
+/**
+ * How far, in pixels, a finger moves down the screen, scrolling up, before
+ * it counts as going up: past a tremble, short of a browser's touch slop.
+ */
+const TOUCH_UP = 8;
+
+/** The one finger on the scroller, and how it has moved. */
+interface Finger {
+  readonly id: number;
+  readonly startX: number;
+  /** Its highest and lowest points since it last turned. */
+  top: number;
+  bottom: number;
+  /** It has clearly moved up the content, and hasn't turned back since. */
+  isGoingUp: boolean;
+}
 
 /** A row and its top in content coordinates. */
 interface Pinned {
@@ -108,6 +132,7 @@ export function createStickToBottom(
   /** The distance from the end `keepDistanceFromEnd()` saved. */
   let fromEnd: number | null = null;
   let pinned: Pinned | undefined;
+  let finger: Finger | null = null;
 
   const threshold = () => options.threshold?.() ?? 24;
   const distance = (el: HTMLElement) =>
@@ -255,7 +280,7 @@ export function createStickToBottom(
       // back to it.
       ours = null;
       set({ isFollowing: false });
-    } else if (isAtEnd) {
+    } else if (isAtEnd && !finger?.isGoingUp) {
       set({ isFollowing: true });
     }
     lastTop = top;
@@ -310,12 +335,65 @@ export function createStickToBottom(
             : true;
       if (!isUp || el.scrollHeight <= el.clientHeight) return;
       ours = null;
-      // A touch may still go down: its scroll decides.
+      // A touch may still go down: its scroll decides, unless the finger
+      // clearly goes up.
       if (event.type !== 'touchmove') set({ isFollowing: false });
+      else if (isFingerGoingUp(event as TouchEvent)) {
+        set({ isFollowing: false });
+        pin(el);
+      }
+    };
+    /** Follows the finger; whether it just turned to go up the content. */
+    const isFingerGoingUp = (event: TouchEvent): boolean => {
+      const current = finger;
+      const touch = current
+        ? Array.from(event.changedTouches).find(
+            (each) => each.identifier === current.id,
+          )
+        : undefined;
+      if (!current || !touch) return false;
+      const y = touch.clientY;
+      current.top = Math.min(current.top, y);
+      current.bottom = Math.max(current.bottom, y);
+      if (current.isGoingUp) {
+        // Back up the screen as far: it scrolls down now.
+        if (current.bottom - y >= TOUCH_UP) {
+          current.isGoingUp = false;
+          current.top = y;
+        }
+        return false;
+      }
+      const down = y - current.top;
+      const across = Math.abs(touch.clientX - current.startX);
+      if (down < TOUCH_UP || down <= across) return false;
+      // A scroller inside takes it (a code block in a message).
+      if (scrollsInside(event.target, el)) return false;
+      current.isGoingUp = true;
+      current.bottom = y;
+      return true;
+    };
+    const onTouchStart = (event: TouchEvent) => {
+      const touch = event.touches.length === 1 ? event.touches[0] : undefined;
+      // A second finger pinches; neither counts.
+      finger = touch
+        ? {
+            id: touch.identifier,
+            startX: touch.clientX,
+            top: touch.clientY,
+            bottom: touch.clientY,
+            isGoingUp: false,
+          }
+        : null;
+    };
+    const onTouchEnd = (event: TouchEvent) => {
+      if (event.touches.length === 0) finger = null;
     };
     el.addEventListener('scroll', scrolled, { passive: true });
     el.addEventListener('wheel', onIntent, { passive: true });
+    el.addEventListener('touchstart', onTouchStart, { passive: true });
     el.addEventListener('touchmove', onIntent, { passive: true });
+    el.addEventListener('touchend', onTouchEnd, { passive: true });
+    el.addEventListener('touchcancel', onTouchEnd, { passive: true });
     el.addEventListener('keydown', onIntent);
     lastHeight = el.scrollHeight;
     if (following.get()) toEnd(el);
@@ -327,8 +405,12 @@ export function createStickToBottom(
       children?.disconnect();
       el.removeEventListener('scroll', scrolled);
       el.removeEventListener('wheel', onIntent);
+      el.removeEventListener('touchstart', onTouchStart);
       el.removeEventListener('touchmove', onIntent);
+      el.removeEventListener('touchend', onTouchEnd);
+      el.removeEventListener('touchcancel', onTouchEnd);
       el.removeEventListener('keydown', onIntent);
+      finger = null;
       if (!hasOwnAnchor && el.style.getPropertyValue(ANCHOR) === 'none') {
         el.style.removeProperty(ANCHOR);
       }

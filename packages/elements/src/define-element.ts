@@ -6,7 +6,8 @@
  * - Props: one property per prop, plus `default<Key>` for bindables. Plain
  *   props also have a kebab-case attribute; a bindable's attribute is
  *   `default-<key>` (uncontrolled), and setting its property makes it
- *   controlled, `undefined` uncontrolled again. The last write wins. A
+ *   controlled, `undefined` uncontrolled again, keeping the value it had
+ *   (owner, 2026-12-07, #266). The last write wins. A
  *   boolean attribute is true when present, except `"false"` on a prop that
  *   defaults to true (`dismissable="false"`).
  * - A bindable's property reads the current value, controlled or not, like a
@@ -283,6 +284,9 @@ export function defineElement<D extends AnyDefinition>(
   }
   const actions: readonly string[] = definition.actions ?? [];
   for (const action of actions) {
+    // A host is never focused itself, so a `focus()` action (Toolbar's)
+    // does what the host's own would mean: it moves focus into it.
+    if (action === 'focus') continue;
     if (action in HTMLElement.prototype || action === 'instance') {
       throw new Error(
         `[uniaria] ${definition.name}: action "${action}" would shadow an element member.`,
@@ -416,6 +420,8 @@ export function defineElement<D extends AnyDefinition>(
       this.instance = createInstance(definition, {
         props: this.#props(),
         env: { document: this.ownerDocument },
+        // `el.value = undefined` stops controlling and keeps what's shown.
+        shouldKeepControlledValue: true,
       });
       this.#binder = createBinder(this.instance, { host: this });
       // Properties a framework set before the element was defined shadow the
@@ -533,6 +539,9 @@ export function defineElement<D extends AnyDefinition>(
               this.instance.sync();
             },
             id,
+            // Never itself, which may provide the key it takes, as a
+            // toolbar does.
+            this.instance as Instance,
           ),
         );
       }

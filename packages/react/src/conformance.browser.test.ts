@@ -7,8 +7,6 @@ import {
   autocompleteConformance,
   comboboxConformance,
   comboboxItemsConformance,
-  disclosureConformance,
-  disclosureGroupConformance,
   popoverConformance,
   popoverItemsConformance,
   selectConformance,
@@ -26,9 +24,8 @@ import { reactAdapter } from './conformance-adapter';
 // The phase each suite runs at. Tabs (phase 9), the filter state in
 // Autocomplete's and Combobox's public state (phase 10), the Combobox
 // wrapper (phase 11, #192), loading (phase 12, #126), Slider and Splitter
-// (phase 11), a press outside a modal popup that only closes it, with the
-// popovers' presentation role (phase 13, owner, 2026-12-07), and Disclosure
-// and DisclosureGroup (phase 15) run ahead
+// (phase 11), and a press outside a modal popup that only closes it, with
+// the popovers' presentation role (phase 13, owner, 2026-12-07), run ahead
 // of the inline popover (phase 8), which isn't built yet: the
 // other suites stay at phase 7 until it is. A phase per
 // suite lets work on different suites raise its own without the others.
@@ -48,9 +45,11 @@ const phases = new Map<(typeof suites)[number], number>([
   [sliderConformance, 11],
   // Tooltip's default delay of 500ms (phase 14, #259).
   [tooltipConformance, 14],
-  [disclosureConformance, 15],
-  [disclosureGroupConformance, 15],
 ]);
+// Or by the component, for one whose every suite runs at one phase, so
+// this file doesn't import a suite to name it: Toolbar (phase 16).
+const componentPhases = new Map<string, number>([['toolbar', 16]]);
 for (const suite of suites) {
-  runConformance(reactAdapter, [suite], { phase: phases.get(suite) ?? 7 });
+  const phase = phases.get(suite) ?? componentPhases.get(suite.component) ?? 7;
+  runConformance(reactAdapter, [suite], { phase });
 }

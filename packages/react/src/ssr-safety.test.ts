@@ -32,6 +32,7 @@ const entries = {
   '@uniaria/react/async-options': () => import('./async-options'),
   '@uniaria/react/slider': () => import('./slider'),
   '@uniaria/react/splitter': () => import('./splitter'),
+  '@uniaria/react/toolbar': () => import('./toolbar'),
 };
 
 describe('SSR safety', () => {

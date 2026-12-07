@@ -22,6 +22,7 @@
 | A short hint on hover and focus               | Tooltip         | `tooltip`          | `<uni-tooltip>`                              |
 | One panel at a time, chosen from tabs         | Tabs            | `tabs`             | `<uni-tabs>`                                 |
 | Panels resized with handles between them      | Splitter        | `splitter`         | `<uni-splitter>`                             |
+| Controls in one tab stop, arrows between them | Toolbar         | `toolbar`          | `<uni-toolbar>`                              |
 | A section shown and hidden by a button        | Disclosure      | `disclosure`       | `<uni-disclosure>`                           |
 | An accordion of such sections                 | DisclosureGroup | `disclosure-group` | `<uni-disclosure-group>`, `<uni-disclosure>` |
 | A label, description and error for a control  | Field           | `field`            | `<uni-field>`                                |
@@ -29,7 +30,7 @@
 
 The hook is `use` and the name in PascalCase: `useSelect` from `@uniaria/react/select` or `@uniaria/vue/select`, with `useSelectState` beside it. Read the component's page for its parts, props and state attributes before you render it: `components/<entry name>.md` in the docs index (DisclosureGroup's is `components/disclosure.md`).
 
-Nothing here? A menu or toolbar isn't shipped yet: follow create-component.md for that part.
+Nothing here? A menu isn't shipped yet: follow create-component.md for that part.
 
 ## 2. Render the parts
 

@@ -69,7 +69,11 @@ export default defineDocsConfig({
           '/components',
           {
             label: 'Buttons',
-            items: ['/components/button', '/components/toggle-button'],
+            items: [
+              '/components/button',
+              '/components/toggle-button',
+              '/components/toolbar',
+            ],
           },
           {
             label: 'Forms',

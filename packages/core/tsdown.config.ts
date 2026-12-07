@@ -53,6 +53,7 @@ export default defineConfig({
     'disclosure-group/index': 'src/components/disclosure-group/index.ts',
     'slider/index': 'src/components/slider/index.ts',
     'splitter/index': 'src/components/splitter/index.ts',
+    'toolbar/index': 'src/components/toolbar/index.ts',
     'virtual/index': 'src/virtual/index.ts',
     'agent/index': 'src/agent/index.ts',
     'history/index': 'src/history/index.ts',

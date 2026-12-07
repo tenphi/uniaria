@@ -364,6 +364,25 @@ describe('widgets that follow their pattern pass', () => {
     await checkPattern(root, 'toolbar');
   });
 
+  it('a toolbar that leaves its controls in the tab order and moves Tab past them', async () => {
+    const root = render(`
+      <div role="toolbar" aria-label="Format">
+        <button type="button">Bold</button>
+        <div role="separator" aria-orientation="vertical"></div>
+        <button type="button">Italic</button>
+        <button type="button">Underline</button>
+      </div>`);
+    rove(root, 'button', { next: 'ArrowRight', previous: 'ArrowLeft' });
+    for (const button of root.querySelectorAll('button')) button.tabIndex = 0;
+    // A focus manager: Tab goes to the edge first, then on from there.
+    root.addEventListener('keydown', (event) => {
+      if (event.key !== 'Tab') return;
+      const buttons = root.querySelectorAll('button');
+      buttons[event.shiftKey ? 0 : buttons.length - 1]!.focus();
+    });
+    await checkPattern(root, 'toolbar');
+  });
+
   it('tabs that activate on focus, with the active tab back after', async () => {
     const root = tabs('aria-label="Settings"');
     await checkPattern(root, 'tabs');
@@ -668,6 +687,26 @@ describe('broken widgets fail with every problem in one error', () => {
       'checkPattern found 2 problems with the toolbar pattern:\n' +
         '- button "Italic": Home should move focus to the first control, button "Bold", but focus stayed (APG toolbar).\n' +
         '- button "Italic": End should move focus to the last control, button "Underline", but focus stayed (APG toolbar).',
+    );
+  });
+
+  it('a toolbar without a name, a separator along it and every control a tab stop', async () => {
+    const root = render(`
+      <div role="toolbar">
+        <button type="button">Bold</button>
+        <div role="separator"></div>
+        <button type="button">Italic</button>
+        <hr />
+        <button type="button">Underline</button>
+      </div>`);
+    rove(root, 'button', { next: 'ArrowRight', previous: 'ArrowLeft' });
+    for (const button of root.querySelectorAll('button')) button.tabIndex = 0;
+    expect(await problemsOf(root, 'toolbar')).toBe(
+      'checkPattern found 4 problems with the toolbar pattern:\n' +
+        '- div[role=toolbar]: has no accessible name; give it aria-label or aria-labelledby (APG toolbar).\n' +
+        '- div[role=separator]: is horizontal in a horizontal toolbar; a separator between its controls runs across them, aria-orientation="vertical" (ARIA: aria-orientation).\n' +
+        '- hr: is horizontal in a horizontal toolbar; a separator between its controls runs across them, aria-orientation="vertical" (ARIA: aria-orientation).\n' +
+        '- div[role=toolbar]: has 3 tab stops (button "Bold", button "Italic", button "Underline"); a composite has one, and arrows move within it (APG toolbar).',
     );
   });
 

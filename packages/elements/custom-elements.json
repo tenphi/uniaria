@@ -5572,6 +5572,84 @@
     },
     {
       "kind": "javascript-module",
+      "path": "dist/toolbar.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "UniToolbar",
+          "description": "A row or a column of controls that Tab stops on once, with the arrow keys, Home and End moving between them.",
+          "customElement": true,
+          "tagName": "uni-toolbar",
+          "superclass": { "name": "HTMLElement" },
+          "attributes": [
+            {
+              "name": "orientation",
+              "description": "Which arrows move between the controls. Anything else is horizontal.",
+              "type": { "text": "'horizontal' | 'vertical'" },
+              "default": "\"horizontal\"",
+              "fieldName": "orientation"
+            },
+            {
+              "name": "focus-wrap",
+              "description": "Moving past the last control goes to the first, and back. `focus-wrap=\"false\"` turns it off.",
+              "type": { "text": "boolean" },
+              "default": "true",
+              "fieldName": "shouldFocusWrap"
+            },
+            {
+              "name": "toolbar",
+              "description": "The toolbar this one is a group of. `null`, or an empty attribute, keeps it a toolbar of its own.",
+              "type": { "text": "string" }
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "orientation",
+              "type": { "text": "'horizontal' | 'vertical'" },
+              "description": "Which arrows move between the controls. Anything else is horizontal.",
+              "default": "\"horizontal\"",
+              "attribute": "orientation"
+            },
+            {
+              "kind": "field",
+              "name": "shouldFocusWrap",
+              "type": { "text": "boolean" },
+              "description": "Moving past the last control goes to the first, and back. `focus-wrap=\"false\"` turns it off.",
+              "default": "true",
+              "attribute": "focus-wrap"
+            },
+            {
+              "kind": "field",
+              "name": "instance",
+              "type": { "text": "Instance" },
+              "readonly": true,
+              "description": "The behavior instance the element drives."
+            },
+            {
+              "kind": "method",
+              "name": "focus",
+              "description": "The `focus` action, as `instance.actions.focus()`."
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "UniToolbar",
+          "declaration": { "name": "UniToolbar", "module": "dist/toolbar.js" }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "uni-toolbar",
+          "declaration": { "name": "UniToolbar", "module": "dist/toolbar.js" }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "dist/radio.js",
       "declarations": [
         {

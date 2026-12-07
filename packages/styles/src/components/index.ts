@@ -45,6 +45,7 @@ import {
   toggleButtonFrameStyles,
   toggleButtonStyles,
 } from './toggle-button';
+import { toolbarStyles } from './toolbar';
 import { tooltipStyles } from './tooltip';
 
 export interface ComponentStyles {
@@ -100,6 +101,7 @@ export const COMPONENTS = {
   tabs: { styles: tabsStyles },
   slider: { styles: sliderStyles },
   splitter: { styles: splitterStyles },
+  toolbar: { styles: toolbarStyles },
   disclosure: { styles: disclosureStyles },
   'disclosure-group': { styles: disclosureGroupStyles },
 } as const satisfies Record<string, ComponentStyles>;

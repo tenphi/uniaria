@@ -390,6 +390,7 @@ change it sets off, a press's included, reports the source `agent`.
 | Tabs          | `tabs`                     | `value` ← `selectedKey`                    | `setValue`                                 | its tabs       |
 | Slider        | `slider`                   | `value` (a pair for a range), `min`, `max` | `setValue`                                 | —              |
 | Splitter      | `resizable`                | `layout`, `collapsed` ← `collapsedKeys`    | `setLayout`, `collapse`, `expand`          | its panels     |
+| Toolbar       | `toolbar`                  | `buttons`                                  | `press`                                    | —              |
 | Disclosure    | `collapsible`              | `open` ← `isExpanded`                      | `setOpen`                                  | —              |
 
 The kinds are UI SDK's names for the same widgets (Resolved questions 1),

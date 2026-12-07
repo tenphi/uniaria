@@ -30,6 +30,7 @@ const entries = {
   '@uniaria/elements/disclosure-group': () => import('./disclosure-group'),
   '@uniaria/elements/slider': () => import('./slider'),
   '@uniaria/elements/splitter': () => import('./splitter'),
+  '@uniaria/elements/toolbar': () => import('./toolbar'),
 };
 
 describe('SSR safety', () => {
@@ -88,5 +89,7 @@ describe('SSR safety', () => {
     expect(UniSlider).toBeUndefined();
     const { UniSplitter } = await import('./splitter');
     expect(UniSplitter).toBeUndefined();
+    const { UniToolbar } = await import('./toolbar');
+    expect(UniToolbar).toBeUndefined();
   });
 });

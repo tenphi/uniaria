@@ -27,6 +27,7 @@ const ENTRIES = {
   'disclosure-group': () => import('./disclosure-group'),
   slider: () => import('./slider'),
   splitter: () => import('./splitter'),
+  toolbar: () => import('./toolbar'),
 };
 
 const pascal = (subpath: string) =>

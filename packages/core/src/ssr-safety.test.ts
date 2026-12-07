@@ -37,6 +37,7 @@ const entries = {
     import('./components/disclosure-group/index'),
   '@uniaria/core/slider': () => import('./components/slider/index'),
   '@uniaria/core/splitter': () => import('./components/splitter/index'),
+  '@uniaria/core/toolbar': () => import('./components/toolbar/index'),
   '@uniaria/core/virtual': () => import('./virtual/index'),
   '@uniaria/core/agent': () => import('./agent/index'),
   '@uniaria/core/history': () => import('./history/index'),

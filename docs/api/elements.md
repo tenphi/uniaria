@@ -58,6 +58,7 @@ a `<uni-number-field>` without a label part is the number input.
 | `@uniaria/elements/tabs`           | `<uni-tabs>`           | `UniTabs`          |
 | `@uniaria/elements/slider`         | `<uni-slider>`         | `UniSlider`        |
 | `@uniaria/elements/splitter`       | `<uni-splitter>`       | `UniSplitter`      |
+| `@uniaria/elements/toolbar`        | `<uni-toolbar>`        | `UniToolbar`       |
 
 Import an entry once, anywhere on the page; importing it again does nothing.
 Each also exports the element's class (`undefined` on the server) and its
@@ -152,7 +153,8 @@ its property:
 - **Controlled.** Setting `element.isOpen` makes the element only request
   changes: it dispatches `openchange` with the requested value and keeps the
   old one until you set the property again. Setting it to `undefined`
-  returns to uncontrolled.
+  returns to uncontrolled, keeping the value it shows: the element goes on
+  from the last value you set.
 
 ```js
 const dialog = document.querySelector('uni-dialog');
