@@ -7,6 +7,10 @@ import {
   autocompleteConformance,
   comboboxConformance,
   comboboxItemsConformance,
+  popoverConformance,
+  popoverItemsConformance,
+  selectConformance,
+  selectItemsConformance,
   sliderConformance,
   splitterConformance,
   suites,
@@ -19,8 +23,10 @@ import { vueAdapter } from './conformance-adapter';
 
 // The phase each suite runs at. Tabs (phase 9), the filter state in
 // Autocomplete's and Combobox's public state (phase 10), the Combobox
-// wrapper (phase 11, #192), loading (phase 12, #126), Slider and Splitter (phase 11)
-// run ahead of the inline popover (phase 8), which isn't built yet: the
+// wrapper (phase 11, #192), loading (phase 12, #126), Slider and Splitter
+// (phase 11), and a press outside a modal popup that only closes it, with
+// the popovers' presentation role (phase 13, owner, 2026-12-07), run ahead
+// of the inline popover (phase 8), which isn't built yet: the
 // other suites stay at phase 7 until it is. A phase per
 // suite lets work on different suites raise its own without the others.
 // One run per suite keeps the roadmap order: a scenario can leave the
@@ -28,8 +34,12 @@ import { vueAdapter } from './conformance-adapter';
 // bubble after Select's required submit, #189).
 const phases = new Map<(typeof suites)[number], number>([
   [autocompleteConformance, 12],
-  [comboboxConformance, 12],
+  [comboboxConformance, 13],
   [comboboxItemsConformance, 11],
+  [popoverConformance, 13],
+  [popoverItemsConformance, 13],
+  [selectConformance, 13],
+  [selectItemsConformance, 13],
   [splitterConformance, 11],
   [tabsConformance, 9],
   [sliderConformance, 11],
