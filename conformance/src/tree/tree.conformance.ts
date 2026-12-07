@@ -1839,7 +1839,8 @@ export const treeConformance = defineConformance<TreeProps, TreeState>(
             },
           });
           // API is under a closed branch, so the first row is the tab stop.
-          expect(mounted.state()).toEqual({
+          // Step 2's suite checks the state virtualization adds.
+          expect(mounted.state()).toMatchObject({
             value: ['api'],
             expandedKeys: [],
             visibleKeys: ['docs', 'src', 'readme'],
