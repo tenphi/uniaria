@@ -5372,6 +5372,550 @@
     },
     {
       "kind": "javascript-module",
+      "path": "dist/menu-list.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "UniMenuList",
+          "description": "A menu's list without a popup, with action, checkbox, radio and link items, shortcuts, groups and typeahead.",
+          "customElement": true,
+          "tagName": "uni-menu-list",
+          "superclass": { "name": "HTMLElement" },
+          "attributes": [
+            {
+              "name": "disabled-keys",
+              "description": "Disabled items, by key.",
+              "type": { "text": "readonly string[]" },
+              "default": "[]",
+              "fieldName": "disabledKeys"
+            },
+            {
+              "name": "selection-mode",
+              "description": "The mode of items outside groups, and of groups without their own.",
+              "type": { "text": "'none' | 'single' | 'multiple'" },
+              "default": "\"none\"",
+              "fieldName": "selectionMode"
+            },
+            {
+              "name": "focus-wrap",
+              "description": "The arrows go from the last item to the first and back. `focus-wrap=\"false\"` turns it off.",
+              "type": { "text": "boolean" },
+              "default": "true",
+              "fieldName": "shouldFocusWrap"
+            },
+            {
+              "name": "disabled",
+              "description": "Every item is disabled, and the list has `aria-disabled`.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isDisabled"
+            },
+            {
+              "name": "labelled-by",
+              "description": "Ids of the elements that name the list. Without it, give the root an `aria-label`.",
+              "type": { "text": "string" },
+              "fieldName": "labelledBy"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "items",
+              "type": { "text": "readonly Item[]" },
+              "description": "The items and groups, in order.",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "getKey",
+              "type": { "text": "(item: Item) => …" },
+              "description": "How to read an item: `item.key`, `item.textValue`, `item.isDisabled`, `item.items`, `item.href`, `item.shortcut`."
+            },
+            {
+              "kind": "field",
+              "name": "getTextValue",
+              "type": { "text": "(item: Item) => …" },
+              "description": "How to read an item: `item.key`, `item.textValue`, `item.isDisabled`, `item.items`, `item.href`, `item.shortcut`."
+            },
+            {
+              "kind": "field",
+              "name": "isItemDisabled",
+              "type": { "text": "(item: Item) => …" },
+              "description": "How to read an item: `item.key`, `item.textValue`, `item.isDisabled`, `item.items`, `item.href`, `item.shortcut`."
+            },
+            {
+              "kind": "field",
+              "name": "getChildren",
+              "type": { "text": "(item: Item) => …" },
+              "description": "How to read an item: `item.key`, `item.textValue`, `item.isDisabled`, `item.items`, `item.href`, `item.shortcut`."
+            },
+            {
+              "kind": "field",
+              "name": "getHref",
+              "type": { "text": "(item: Item) => …" },
+              "description": "How to read an item: `item.key`, `item.textValue`, `item.isDisabled`, `item.items`, `item.href`, `item.shortcut`."
+            },
+            {
+              "kind": "field",
+              "name": "getShortcut",
+              "type": { "text": "(item: Item) => …" },
+              "description": "How to read an item: `item.key`, `item.textValue`, `item.isDisabled`, `item.items`, `item.href`, `item.shortcut`."
+            },
+            {
+              "kind": "field",
+              "name": "getSelectionMode",
+              "type": { "text": "(group: Item) => SelectionMode" },
+              "description": "A group's own mode, `group.selectionMode` by default; `undefined` takes `selectionMode`."
+            },
+            {
+              "kind": "field",
+              "name": "disabledKeys",
+              "type": { "text": "readonly string[]" },
+              "description": "Disabled items, by key.",
+              "default": "[]",
+              "attribute": "disabled-keys"
+            },
+            {
+              "kind": "field",
+              "name": "selectionMode",
+              "type": { "text": "'none' | 'single' | 'multiple'" },
+              "description": "The mode of items outside groups, and of groups without their own.",
+              "default": "\"none\"",
+              "attribute": "selection-mode"
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": { "text": "readonly string[]" },
+              "description": "The checked keys, across every group. `null` checks nothing. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": { "text": "readonly string[]" },
+              "description": "The checked keys, across every group. `null` checks nothing.",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "shouldFocusWrap",
+              "type": { "text": "boolean" },
+              "description": "The arrows go from the last item to the first and back. `focus-wrap=\"false\"` turns it off.",
+              "default": "true",
+              "attribute": "focus-wrap"
+            },
+            {
+              "kind": "field",
+              "name": "isDisabled",
+              "type": { "text": "boolean" },
+              "description": "Every item is disabled, and the list has `aria-disabled`.",
+              "default": "false",
+              "attribute": "disabled"
+            },
+            {
+              "kind": "field",
+              "name": "labelledBy",
+              "type": { "text": "string" },
+              "description": "Ids of the elements that name the list. Without it, give the root an `aria-label`.",
+              "attribute": "labelled-by"
+            },
+            {
+              "kind": "field",
+              "name": "instance",
+              "type": { "text": "Instance" },
+              "readonly": true,
+              "description": "The behavior instance the element drives."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": { "text": "CustomEvent<readonly string[]>" },
+              "description": "A checkable item was pressed, or Enter or Space ran it. Never for a value you set. `detail` is the new `value`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+            },
+            {
+              "name": "action",
+              "type": { "text": "CustomEvent" },
+              "description": "An item ran: a press, Enter or Space. Not for a link, which navigates, nor a disabled item. After `valuechange`."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "UniMenuList",
+          "declaration": {
+            "name": "UniMenuList",
+            "module": "dist/menu-list.js"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "uni-menu-list",
+          "declaration": {
+            "name": "UniMenuList",
+            "module": "dist/menu-list.js"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "dist/menu.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "UniMenu",
+          "description": "A button that opens a menu of actions, checkable items and links, with long press, shortcuts shown on items, groups and typeahead.",
+          "customElement": true,
+          "tagName": "uni-menu",
+          "superclass": { "name": "HTMLElement" },
+          "attributes": [
+            {
+              "name": "disabled-keys",
+              "description": "Sets `disabledKeys`.",
+              "type": { "text": "unknown[]" },
+              "default": "[]",
+              "fieldName": "disabledKeys"
+            },
+            {
+              "name": "selection-mode",
+              "description": "Sets `selectionMode`.",
+              "type": { "text": "string" },
+              "default": "\"none\"",
+              "fieldName": "selectionMode"
+            },
+            {
+              "name": "focus-wrap",
+              "description": "Sets `shouldFocusWrap`.",
+              "type": { "text": "boolean" },
+              "default": "true",
+              "fieldName": "shouldFocusWrap"
+            },
+            {
+              "name": "disabled",
+              "description": "The trigger is disabled and every item too.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isDisabled"
+            },
+            {
+              "name": "labelled-by",
+              "description": "Sets `labelledBy`.",
+              "type": { "text": "string" },
+              "fieldName": "labelledBy"
+            },
+            {
+              "name": "default-open",
+              "description": "Whether the menu is open. Changes are reported by `openchange`.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "defaultOpen"
+            },
+            {
+              "name": "dismissable",
+              "description": "Escape and a press outside close it. `dismissable=\"false\"` turns both off.",
+              "type": { "text": "boolean" },
+              "default": "true",
+              "fieldName": "isDismissable"
+            },
+            {
+              "name": "keyboard-dismiss-disabled",
+              "description": "Escape alone doesn't close it.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isKeyboardDismissDisabled"
+            },
+            {
+              "name": "block-outside-press",
+              "description": "A press outside that closes the menu reaches nothing else. `false`, or a function that returns `false` for `target`, lets it act too.",
+              "type": { "text": "boolean | ((target: Element) => boolean)" },
+              "default": "true",
+              "fieldName": "shouldBlockOutsidePress"
+            },
+            {
+              "name": "restore-focus",
+              "description": "Focus goes back to the trigger when the menu closes. `restore-focus=\"false\"` turns it off.",
+              "type": { "text": "boolean" },
+              "default": "true",
+              "fieldName": "shouldRestoreFocus"
+            },
+            {
+              "name": "position-area",
+              "description": "Where the popup goes: below the trigger, from its start edge. See Popover.",
+              "type": { "text": "PositionArea" },
+              "default": "\"block-end span-inline-end\"",
+              "fieldName": "positionArea"
+            },
+            {
+              "name": "position-try-fallbacks",
+              "description": "Where it goes when that doesn't fit.",
+              "type": { "text": "string" },
+              "default": "\"flip-block, flip-inline\"",
+              "fieldName": "positionTryFallbacks"
+            },
+            {
+              "name": "trigger-mode",
+              "description": "`longPress`: a press runs the trigger's `press`, and a long press or Alt with an arrow opens the menu.",
+              "type": { "text": "'press' | 'longPress'" },
+              "default": "\"press\"",
+              "fieldName": "triggerMode"
+            },
+            {
+              "name": "close-on-select",
+              "description": "Unset, the menu closes by the rules above; `true` closes it after every item, `false` keeps it open.",
+              "type": { "text": "boolean" },
+              "fieldName": "shouldCloseOnSelect"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "items",
+              "type": { "text": "unknown[]" },
+              "description": "The `items` prop.",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "getKey",
+              "type": { "text": "string" },
+              "description": "The `getKey` prop."
+            },
+            {
+              "kind": "field",
+              "name": "getTextValue",
+              "type": { "text": "string" },
+              "description": "The `getTextValue` prop."
+            },
+            {
+              "kind": "field",
+              "name": "isItemDisabled",
+              "type": { "text": "string" },
+              "description": "The `isItemDisabled` prop."
+            },
+            {
+              "kind": "field",
+              "name": "getChildren",
+              "type": { "text": "string" },
+              "description": "The `getChildren` prop."
+            },
+            {
+              "kind": "field",
+              "name": "getHref",
+              "type": { "text": "string" },
+              "description": "The `getHref` prop."
+            },
+            {
+              "kind": "field",
+              "name": "getShortcut",
+              "type": { "text": "string" },
+              "description": "The `getShortcut` prop."
+            },
+            {
+              "kind": "field",
+              "name": "getSelectionMode",
+              "type": { "text": "string" },
+              "description": "The `getSelectionMode` prop."
+            },
+            {
+              "kind": "field",
+              "name": "disabledKeys",
+              "type": { "text": "unknown[]" },
+              "description": "The `disabledKeys` prop.",
+              "default": "[]",
+              "attribute": "disabled-keys"
+            },
+            {
+              "kind": "field",
+              "name": "selectionMode",
+              "type": { "text": "string" },
+              "description": "The `selectionMode` prop.",
+              "default": "\"none\"",
+              "attribute": "selection-mode"
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": { "text": "unknown[]" },
+              "description": "The current `value`. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": { "text": "unknown[]" },
+              "description": "The starting `value`, while `value` is unset.",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "shouldFocusWrap",
+              "type": { "text": "boolean" },
+              "description": "The `shouldFocusWrap` prop.",
+              "default": "true",
+              "attribute": "focus-wrap"
+            },
+            {
+              "kind": "field",
+              "name": "isDisabled",
+              "type": { "text": "boolean" },
+              "description": "The trigger is disabled and every item too.",
+              "default": "false",
+              "attribute": "disabled"
+            },
+            {
+              "kind": "field",
+              "name": "labelledBy",
+              "type": { "text": "string" },
+              "description": "The `labelledBy` prop.",
+              "attribute": "labelled-by"
+            },
+            {
+              "kind": "field",
+              "name": "isOpen",
+              "type": { "text": "boolean" },
+              "description": "Whether the menu is open. Changes are reported by `openchange`. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultOpen",
+              "type": { "text": "boolean" },
+              "description": "Whether the menu is open. Changes are reported by `openchange`.",
+              "default": "false",
+              "attribute": "default-open"
+            },
+            {
+              "kind": "field",
+              "name": "isDismissable",
+              "type": { "text": "boolean" },
+              "description": "Escape and a press outside close it. `dismissable=\"false\"` turns both off.",
+              "default": "true",
+              "attribute": "dismissable"
+            },
+            {
+              "kind": "field",
+              "name": "isKeyboardDismissDisabled",
+              "type": { "text": "boolean" },
+              "description": "Escape alone doesn't close it.",
+              "default": "false",
+              "attribute": "keyboard-dismiss-disabled"
+            },
+            {
+              "kind": "field",
+              "name": "shouldCloseOnInteractOutside",
+              "type": { "text": "(target: Element) => boolean" },
+              "description": "Return `false` to keep it open for a press on `target`."
+            },
+            {
+              "kind": "field",
+              "name": "shouldBlockOutsidePress",
+              "type": { "text": "boolean | ((target: Element) => boolean)" },
+              "description": "A press outside that closes the menu reaches nothing else. `false`, or a function that returns `false` for `target`, lets it act too.",
+              "default": "true",
+              "attribute": "block-outside-press"
+            },
+            {
+              "kind": "field",
+              "name": "shouldRestoreFocus",
+              "type": { "text": "boolean" },
+              "description": "Focus goes back to the trigger when the menu closes. `restore-focus=\"false\"` turns it off.",
+              "default": "true",
+              "attribute": "restore-focus"
+            },
+            {
+              "kind": "field",
+              "name": "positionArea",
+              "type": { "text": "PositionArea" },
+              "description": "Where the popup goes: below the trigger, from its start edge. See Popover.",
+              "default": "\"block-end span-inline-end\"",
+              "attribute": "position-area"
+            },
+            {
+              "kind": "field",
+              "name": "positionTryFallbacks",
+              "type": { "text": "string" },
+              "description": "Where it goes when that doesn't fit.",
+              "default": "\"flip-block, flip-inline\"",
+              "attribute": "position-try-fallbacks"
+            },
+            {
+              "kind": "field",
+              "name": "triggerMode",
+              "type": { "text": "'press' | 'longPress'" },
+              "description": "`longPress`: a press runs the trigger's `press`, and a long press or Alt with an arrow opens the menu.",
+              "default": "\"press\"",
+              "attribute": "trigger-mode"
+            },
+            {
+              "kind": "field",
+              "name": "shouldCloseOnSelect",
+              "type": { "text": "boolean" },
+              "description": "Unset, the menu closes by the rules above; `true` closes it after every item, `false` keeps it open.",
+              "attribute": "close-on-select"
+            },
+            {
+              "kind": "field",
+              "name": "instance",
+              "type": { "text": "Instance" },
+              "readonly": true,
+              "description": "The behavior instance the element drives."
+            },
+            {
+              "kind": "method",
+              "name": "open",
+              "description": "The `open` action, as `instance.actions.open()`."
+            },
+            {
+              "kind": "method",
+              "name": "close",
+              "description": "The `close` action, as `instance.actions.close()`."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": { "text": "CustomEvent<unknown[]>" },
+              "description": "A checkable item changed `value`, as on MenuList. `detail` is the new `value`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+            },
+            {
+              "name": "openchange",
+              "type": { "text": "CustomEvent<boolean>" },
+              "description": "The trigger, an item, a dismissal or Tab opened or closed the menu. Never for an `isOpen` you set. `detail` is the new `isOpen`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+            },
+            {
+              "name": "action",
+              "type": { "text": "CustomEvent" },
+              "description": "An item ran, as on MenuList: not a link, nor a disabled item. After the menu closed."
+            },
+            {
+              "name": "dismiss",
+              "type": { "text": "CustomEvent" },
+              "description": "Popover's: Escape, a press outside or a scroll closed the menu, just before `openchange` with `false`."
+            },
+            {
+              "name": "press",
+              "type": { "text": "CustomEvent" },
+              "description": "In long press mode, a press on the trigger that didn't open the menu."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "UniMenu",
+          "declaration": { "name": "UniMenu", "module": "dist/menu.js" }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "uni-menu",
+          "declaration": { "name": "UniMenu", "module": "dist/menu.js" }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "dist/radio.js",
       "declarations": [
         {

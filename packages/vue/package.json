@@ -135,6 +135,16 @@
       "types": "./dist/toolbar.d.ts",
       "default": "./dist/toolbar.js"
     },
+    "./menu-list": {
+      "uniaria-source": "./src/menu-list.ts",
+      "types": "./dist/menu-list.d.ts",
+      "default": "./dist/menu-list.js"
+    },
+    "./menu": {
+      "uniaria-source": "./src/menu.ts",
+      "types": "./dist/menu.d.ts",
+      "default": "./dist/menu.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [

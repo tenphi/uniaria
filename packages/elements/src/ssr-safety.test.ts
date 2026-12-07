@@ -29,6 +29,8 @@ const entries = {
   '@uniaria/elements/slider': () => import('./slider'),
   '@uniaria/elements/splitter': () => import('./splitter'),
   '@uniaria/elements/toolbar': () => import('./toolbar'),
+  '@uniaria/elements/menu-list': () => import('./menu-list'),
+  '@uniaria/elements/menu': () => import('./menu'),
 };
 
 describe('SSR safety', () => {
@@ -85,5 +87,9 @@ describe('SSR safety', () => {
     expect(UniSplitter).toBeUndefined();
     const { UniToolbar } = await import('./toolbar');
     expect(UniToolbar).toBeUndefined();
+    const { UniMenuList } = await import('./menu-list');
+    expect(UniMenuList).toBeUndefined();
+    const { UniMenu } = await import('./menu');
+    expect(UniMenu).toBeUndefined();
   });
 });

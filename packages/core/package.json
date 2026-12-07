@@ -125,6 +125,16 @@
       "types": "./dist/toolbar/index.d.ts",
       "default": "./dist/toolbar/index.js"
     },
+    "./menu-list": {
+      "uniaria-source": "./src/components/menu-list/index.ts",
+      "types": "./dist/menu-list/index.d.ts",
+      "default": "./dist/menu-list/index.js"
+    },
+    "./menu": {
+      "uniaria-source": "./src/components/menu/index.ts",
+      "types": "./dist/menu/index.d.ts",
+      "default": "./dist/menu/index.js"
+    },
     "./radio": {
       "uniaria-source": "./src/components/radio/index.ts",
       "types": "./dist/radio/index.d.ts",

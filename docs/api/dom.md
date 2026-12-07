@@ -332,9 +332,12 @@ center when there are no coordinates).
 `createItemPress(ctx, options)` is the same for the items of a collection:
 one press at a time across all items, keyed by the item's key. Its options
 take `element(key)` and `isDisabled(key)`, its callbacks receive the key
-first, and it returns `{ pressedKey(), handlers(key) }`. It has no keyboard
-press: a collection handles its own keys. The pressed item becoming
-disabled cancels its press.
+first, and it returns `{ pressedKey(), activeKey(), handlers(key) }`:
+`pressedKey()` is the item pressed while the pointer is over it, and
+`activeKey()` the item the press started on, the pointer over it or not, so
+a menu can keep hover off its other items while it lasts. It has no
+keyboard press: a collection handles its own keys. The pressed item
+becoming disabled cancels its press.
 
 ### openLink
 
@@ -380,6 +383,15 @@ It returns `{ id() }`: the id for the part's `aria-describedby`, or
   shadow boundary. It is `hidden`; a description reference still reads it.
 - **Started only.** There is no id on the server or before the instance
   starts, so server HTML has no reference to a missing element.
+
+`createTextDescriptions(ctx, options)` holds one for each of several texts
+at once, for item parts that each name one, as a menu item names its
+shortcut's spoken form ("Command C") while the shortcut itself is hidden.
+Its options are `part`, the part whose root node holds the elements, and
+`texts()`, every text the items need now; it returns `{ id(text) }`, the id
+for an item's `aria-describedby`, or `undefined` until the element is
+there. Items with the same text share one element, and a text no longer
+listed loses its element.
 
 ### createContextMenu
 
@@ -2026,7 +2038,8 @@ parts: spread `itemProps(key)` into `connectItem()`.
 | `onMove(key, event, intent)` | After a key, typeahead included, moved focus: a tab list selects the tab there. `intent` is what the modifiers ask (see below).                                                                                                                        |
 | `fallback(lost)`             | Where focus goes when the focused item leaves, instead of the next or the previous item (see [createFocusRecovery](#createfocusrecovery)); `null` lets it fall, `undefined` keeps the rule.                                                            |
 
-It returns `tabStop()`, `focusedKey()`, `focus(key)`, `itemProps(key)`
+It returns `tabStop()`, `focusedKey()`, `focus(key)`, `setTabStop(key)`,
+`itemProps(key)`
 (the item's `tabindex` and its `focusin`, `focusout` and `keydown`
 handlers), `rootProps()` and `isSearching(timeStamp)`. Spread `rootProps()`
 into the root's part props: it gives the root `tabindex="-1"`, so Firefox
@@ -2034,7 +2047,10 @@ doesn't make a list that scrolls a Tab stop of its own, and `"0"` while no
 item can take focus, so an empty list can still be reached; focus landing
 on the root itself moves on to the tab stop. `isSearching(timeStamp)` says
 whether a typeahead query is in progress, so Space types a space: an item's
-own Space handler that runs first leaves the key alone. A new tab stop rewrites only the two items it changes. When the
+own Space handler that runs first leaves the key alone. `setTabStop(key)`
+makes an item the tab stop without focusing it, so focus landing on the
+root goes there next, as when a menu opens on its last item; `null`
+forgets the item focused last. A new tab stop rewrites only the two items it changes. When the
 focused item is removed or disabled, focus moves to the next item that can
 take it, else the previous one, instead of falling to the page. When the
 item focused last goes while focus is elsewhere, the tab stop moves to its

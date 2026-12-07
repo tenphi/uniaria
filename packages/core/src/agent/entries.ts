@@ -330,7 +330,11 @@ function partsOf(instance: Instance): Map<string, Element> {
   return parts;
 }
 
-/** The state a surface reports, by the protocol's key. */
+/**
+ * The state a surface reports, by the protocol's key. A reader that returns
+ * `undefined` leaves its key out, as a menu with nothing to check has no
+ * `value`.
+ */
 function reportedOf(
   surface: Surface | undefined,
   state: unknown,
@@ -338,7 +342,8 @@ function reportedOf(
 ): Record<string, unknown> {
   const reported: Record<string, unknown> = {};
   for (const [key, read] of Object.entries(surface?.state ?? {})) {
-    reported[key] = read(state, api);
+    const value = read(state, api);
+    if (value !== undefined) reported[key] = value;
   }
   return reported;
 }

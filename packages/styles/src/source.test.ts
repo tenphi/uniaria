@@ -22,6 +22,8 @@ import { select } from '@uniaria/core/select';
 import { slider } from '@uniaria/core/slider';
 import { splitter } from '@uniaria/core/splitter';
 import { toggleSwitch } from '@uniaria/core/switch';
+import { menu } from '@uniaria/core/menu';
+import { menuList } from '@uniaria/core/menu-list';
 import { tabs } from '@uniaria/core/tabs';
 import { textField } from '@uniaria/core/text-field';
 import { toggleButton } from '@uniaria/core/toggle-button';
@@ -62,6 +64,8 @@ const DEFINITIONS: Record<
   slider,
   splitter,
   toolbar,
+  'menu-list': menuList,
+  menu,
 };
 
 /** Elements of the consumer's own that the styles expect, by component. */

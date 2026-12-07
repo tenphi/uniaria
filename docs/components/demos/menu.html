@@ -1,0 +1,58 @@
+<div class="row">
+  <uni-menu id="actions" disabled-keys='["delete"]'>
+    <button data-uni-part="menu-trigger">Actions</button>
+    <div data-uni="menu">
+      <div data-element="List">
+        <div data-element="Item" data-key="rename" data-shortcut="F2">
+          <span data-element="ItemLabel">Rename</span>
+          <kbd data-element="ItemShortcut"></kbd>
+        </div>
+        <div data-element="Item" data-key="duplicate" data-shortcut="mod+d">
+          <span data-element="ItemLabel">Duplicate</span>
+          <span data-element="ItemDescription">Makes a copy</span>
+          <kbd data-element="ItemShortcut"></kbd>
+        </div>
+        <a data-element="Item" data-key="help" data-href="#menu-help">Help</a>
+        <hr />
+        <div data-element="Item" data-key="delete">
+          <span data-element="ItemLabel">Delete</span>
+          <span data-element="ItemDescription">The file is locked</span>
+        </div>
+      </div>
+    </div>
+  </uni-menu>
+
+  <uni-menu id="view">
+    <button data-uni-part="menu-trigger">View</button>
+    <div data-uni="menu">
+      <div data-element="List">
+        <div data-element="Group" data-key="sort">
+          <span data-element="GroupLabel" data-key="sort">Sort by</span>
+          <div data-element="Item" data-key="name">Name</div>
+          <div data-element="Item" data-key="date">Date modified</div>
+        </div>
+        <hr />
+        <div data-element="Group" data-key="show">
+          <span data-element="GroupLabel" data-key="show">Show</span>
+          <div data-element="Item" data-key="hidden">Hidden files</div>
+          <div data-element="Item" data-key="extensions">File extensions</div>
+        </div>
+      </div>
+    </div>
+  </uni-menu>
+
+  <uni-menu id="save" trigger-mode="longPress">
+    <button data-uni-part="menu-trigger" data-variant="primary">Save</button>
+    <div data-uni="menu">
+      <div data-element="List">
+        <div data-element="Item" data-key="save-as">Save as…</div>
+        <div data-element="Item" data-key="save-copy">Save a copy</div>
+      </div>
+    </div>
+  </uni-menu>
+</div>
+
+<output id="log"
+  >Open a menu with a click or the arrow keys. Hold Save, or press Alt+Down on
+  it, for its menu.</output
+>

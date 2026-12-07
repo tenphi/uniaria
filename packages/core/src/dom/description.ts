@@ -14,6 +14,10 @@
  * - With `isHiddenFromKeyboard()`, the part names it only while the last
  *   input wasn't a keyboard, as React Aria's preview trigger does: "long
  *   press" means nothing to someone on a keyboard.
+ * - `createTextDescriptions()` holds one for each of several texts at
+ *   once, for item parts that each name one: a menu item's shortcut,
+ *   spoken ("Command C"), while the shortcut itself is hidden (Menu spec,
+ *   Resolved questions 11).
  */
 
 import { modalityTrackerFor } from './modality';
@@ -152,4 +156,82 @@ export function createDescription(
         ? undefined
         : id.get(),
   };
+}
+
+export interface TextDescriptionsOptions {
+  /** The part whose root node holds the descriptions, such as a list. */
+  readonly part: string;
+  /** Every text to describe with, each once; empty ones are skipped. */
+  texts(): readonly string[];
+}
+
+export interface TextDescriptions {
+  /**
+   * The id of the description for `text`, for an item's
+   * `aria-describedby`, or `undefined` until it is there.
+   */
+  id(text: string): string | undefined;
+}
+
+/**
+ * Hidden descriptions for several texts, shared as `createDescription`'s
+ * are, in the root node of `part`: item parts name the one for their text.
+ * Each is there while `texts()` lists it and the part is rendered.
+ */
+export function createTextDescriptions(
+  ctx: InteractionContext,
+  options: TextDescriptionsOptions,
+): TextDescriptions {
+  const ids = ctx.state<ReadonlyMap<string, string>>(new Map());
+  const held = new Map<string, { readonly id: string; release(): void }>();
+  let heldRoot: Node | null = null;
+  let isLive = false;
+
+  const sync = () => {
+    const element = isLive ? partElement(ctx, options.part) : null;
+    const node = element?.getRootNode() ?? null;
+    const root = node && isRoot(node) ? node : null;
+    let isChanged = false;
+    if (root !== heldRoot) {
+      for (const each of held.values()) each.release();
+      isChanged = held.size > 0;
+      held.clear();
+      heldRoot = root;
+    }
+    const wanted = new Set(root ? options.texts().filter(Boolean) : []);
+    for (const [text, each] of held) {
+      if (wanted.has(text)) continue;
+      each.release();
+      held.delete(text);
+      isChanged = true;
+    }
+    for (const text of wanted) {
+      if (held.has(text) || !root) continue;
+      const taken = acquire(root, text);
+      if (!taken) continue;
+      held.set(text, taken);
+      isChanged = true;
+    }
+    if (!isChanged) return;
+    const next = new Map([...held].map(([text, each]) => [text, each.id]));
+    ctx.batch(() => ids.set(next));
+  };
+  ctx.effect(() => {
+    isLive = true;
+    ctx.afterFlush(sync);
+    return () => {
+      isLive = false;
+      sync();
+    };
+  });
+  ctx.watch(
+    () => partElement(ctx, options.part),
+    () => ctx.afterFlush(sync),
+  );
+  ctx.watch(
+    () => options.texts().join('\n'),
+    () => ctx.afterFlush(sync),
+  );
+
+  return { id: (text) => ids.get().get(text) };
 }

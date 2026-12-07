@@ -59,6 +59,8 @@ a `<uni-number-field>` without a label part is the number input.
 | `@uniaria/elements/slider`         | `<uni-slider>`         | `UniSlider`        |
 | `@uniaria/elements/splitter`       | `<uni-splitter>`       | `UniSplitter`      |
 | `@uniaria/elements/toolbar`        | `<uni-toolbar>`        | `UniToolbar`       |
+| `@uniaria/elements/menu-list`      | `<uni-menu-list>`      | `UniMenuList`      |
+| `@uniaria/elements/menu`           | `<uni-menu>`           | `UniMenu`          |
 
 Import an entry once, anywhere on the page; importing it again does nothing.
 Each also exports the element's class (`undefined` on the server) and its
