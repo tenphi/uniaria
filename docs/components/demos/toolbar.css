@@ -1,0 +1,36 @@
+/* The page's layout and the separators' line. The toolbar's and the
+   controls' look is @uniaria/styles' default. */
+:root {
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+}
+body {
+  display: grid;
+  gap: 1rem;
+  margin: 1.5rem;
+  background: var(--uni-surface-color);
+  color: var(--uni-text-color);
+}
+[role='separator'][aria-orientation='vertical'] {
+  align-self: stretch;
+  inline-size: 1px;
+  background: var(--uni-border-color);
+}
+input[type='search'] {
+  inline-size: 8rem;
+  font: inherit;
+}
+#note {
+  font: inherit;
+  font-size: 1.125rem;
+}
+.bold {
+  font-weight: 700;
+}
+.italic {
+  font-style: italic;
+}
+.underline {
+  text-decoration: underline;
+}

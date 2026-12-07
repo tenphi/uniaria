@@ -739,7 +739,9 @@ export function describe(page: Page, entry: Entry): AgentComponent {
   if (text.length) out.text = text;
   const confirm = confirmOf(entry.elements);
   if (confirm) out.confirm = confirm;
-  const buttons = isOpen ? buttonsOf(entry).map(textOrName) : [];
+  // A toolbar's buttons are always on the page, as UI SDK lists them.
+  const buttons =
+    isOpen || entry.kind === 'toolbar' ? buttonsOf(entry).map(textOrName) : [];
   if (buttons.length) out.buttons = buttons;
   if (isDisabled(page, entry)) {
     out.disabled = true;

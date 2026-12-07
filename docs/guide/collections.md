@@ -212,9 +212,10 @@ On a custom element, set `items` and `virtualizer` as properties and render
 the rows yourself on each `renderedkeyschange` event. The
 [Listbox page](../components/listbox.mdx) covers the details.
 
-## Your own toolbar or toggle group
+## Your own toggle group
 
-A toolbar or a toggle group isn't a listbox, but it is built
+A toolbar of controls is [Toolbar](../components/toolbar.mdx). A toggle
+group, or a toolbar whose items are data, isn't a listbox, but it is built
 from the same pieces: `createRovingFocus` from `@uniaria/core/dom` for one
 Tab stop with the arrow keys between the items, and `createSelection` from
 `@uniaria/core/collections` for what a press selects. See

@@ -25,6 +25,7 @@ import { toggleSwitch } from '@uniaria/core/switch';
 import { tabs } from '@uniaria/core/tabs';
 import { textField } from '@uniaria/core/text-field';
 import { toggleButton } from '@uniaria/core/toggle-button';
+import { toolbar } from '@uniaria/core/toolbar';
 import { tooltip } from '@uniaria/core/tooltip';
 import { describe, expect, test } from 'vitest';
 
@@ -60,6 +61,7 @@ const DEFINITIONS: Record<
   tabs,
   slider,
   splitter,
+  toolbar,
 };
 
 /** Elements of the consumer's own that the styles expect, by component. */

@@ -463,14 +463,88 @@ export async function radioGroup(context: PatternContext): Promise<void> {
   });
 }
 
-/** Toolbar: one tab stop, arrows along its orientation, Home and End. */
+/**
+ * Whether Tab and Shift+Tab leave the toolbar from its first and last stop,
+ * as a focus manager makes them (React Aria's `useToolbar`, UniAria's
+ * Toolbar): the controls keep their own tab order, and Tab moves past them
+ * all, which is one tab stop as a person meets it.
+ *
+ * A stop on each side, there only while it checks, gives Tab somewhere to
+ * go: with nothing after the toolbar, headless Firefox keeps focus on the
+ * last control rather than move it out of the page.
+ */
+async function isTabLeaving(
+  context: PatternContext,
+  bar: Element,
+  stops: readonly Element[],
+): Promise<boolean> {
+  const isOutside = () => !bar.contains(context.active());
+  const before = context.doc.createElement('span');
+  const after = context.doc.createElement('span');
+  before.tabIndex = 0;
+  after.tabIndex = 0;
+  bar.before(before);
+  bar.after(after);
+  try {
+    await context.focus(stops[0]!);
+    await context.press('Tab', { canLeavePage: true });
+    if (!isOutside()) return false;
+    await context.focus(stops.at(-1)!);
+    await context.press('Shift+Tab', { canLeavePage: true });
+    return isOutside();
+  } finally {
+    before.remove();
+    after.remove();
+  }
+}
+
+/**
+ * A separator between the controls runs across them: in a horizontal
+ * toolbar it is vertical, which `aria-orientation` says, since a
+ * separator is horizontal by default. A group of the toolbar with an
+ * orientation of its own, like a toolbar inside another, sets the
+ * direction of the separators in it.
+ */
+function checkSeparators(context: PatternContext, bar: Element): void {
+  const separators = [
+    ...withRole(bar, ['separator']),
+    ...[...bar.querySelectorAll('hr:not([role])')].filter(
+      (el) => !isUnreachable(el),
+    ),
+  ];
+  for (const separator of separators) {
+    // A focusable separator is a splitter's handle, a widget of its own.
+    if (separator.hasAttribute('tabindex')) continue;
+    const holder = separator.parentElement?.closest(
+      '[role="toolbar"], [role="group"][aria-orientation]',
+    );
+    if (!holder || !bar.contains(holder)) continue;
+    const along =
+      holder.getAttribute('aria-orientation') === 'vertical'
+        ? 'vertical'
+        : 'horizontal';
+    const runs =
+      separator.getAttribute('aria-orientation') === 'vertical'
+        ? 'vertical'
+        : 'horizontal';
+    if (runs !== along) continue;
+    const across = along === 'vertical' ? 'horizontal' : 'vertical';
+    context.problem(
+      separator,
+      `is ${runs} in a ${along} ${roleOf(holder)}; a separator between its controls runs across them, aria-orientation="${across}" (ARIA: aria-orientation).`,
+    );
+  }
+}
+
+/**
+ * Toolbar: a name, one tab stop, arrows along its orientation, Home and
+ * End, and separators across it.
+ */
 export async function toolbar(context: PatternContext): Promise<void> {
   const bar = findWidget(context, ['toolbar']);
   if (!bar) return missing(context, 'toolbar', 'toolbar');
-  // A toolbar needs a name when the page has more than one.
-  if (withRole(context.doc.body, ['toolbar']).length > 1) {
-    requireName(context, bar, 'toolbar');
-  }
+  requireName(context, bar, 'toolbar');
+  checkSeparators(context, bar);
   const composite: Composite = {
     container: bar,
     items: () => focusables(bar).filter((el) => !isUnreachable(el)),
@@ -478,7 +552,10 @@ export async function toolbar(context: PatternContext): Promise<void> {
     source: 'toolbar',
   };
   const arrows = arrowsFor(orientationOf(context, bar), isRtl(bar));
-  checkTabStop(context, composite);
+  const stops = tabStops(bar);
+  if (stops.length < 2 || !(await isTabLeaving(context, bar, stops))) {
+    checkTabStop(context, composite);
+  }
   const items = composite.items();
   // Arrows edit text in a text field, so the toolbar's own arrows can't be
   // checked past one.
