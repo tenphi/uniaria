@@ -1,0 +1,235 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import type { ChangeDetails } from '../../runtime';
+import { createInstance } from '../../runtime';
+import { disclosureGroup } from '../disclosure-group/disclosure-group';
+import { disclosure } from './disclosure';
+
+type Change = readonly [string, unknown, string];
+
+/** A group and a disclosure per value, linked, with every change recorded. */
+function faq(
+  groupProps: Record<string, unknown> = {},
+  values: readonly string[] = ['shipping', 'returns', 'billing'],
+) {
+  const log: Change[] = [];
+  const group = createInstance(disclosureGroup, {
+    props: {
+      ...groupProps,
+      onValueChange: (value: unknown, change: ChangeDetails) =>
+        log.push(['group', value, change.reason]),
+    } as never,
+  });
+  group.start();
+  const items = values.map((value) => {
+    const item = createInstance(disclosure, {
+      props: {
+        value,
+        onExpandedChange: (isExpanded: boolean, change: ChangeDetails) =>
+          log.push([value, isExpanded, change.reason]),
+      } as never,
+    });
+    item.link(group);
+    item.sync();
+    item.start();
+    return item;
+  });
+  const expanded = () =>
+    items
+      .filter((item) => item.getState().isExpanded)
+      .map((item) => item.getState().value);
+  return { group, items, log, expanded };
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('on its own', () => {
+  it('expands and collapses through its actions, reporting each', () => {
+    const changes: unknown[] = [];
+    const instance = createInstance(disclosure, {
+      props: {
+        onExpandedChange: (isExpanded: boolean, change: ChangeDetails) =>
+          changes.push([isExpanded, change.reason]),
+      } as never,
+    });
+    instance.actions.expand();
+    expect(instance.getState().isExpanded).toBe(true);
+    instance.actions.expand();
+    instance.actions.collapse();
+    expect(instance.getState().isExpanded).toBe(false);
+    expect(changes).toEqual([
+      [true, 'action'],
+      [false, 'action'],
+    ]);
+  });
+
+  it('only requests a controlled change, and nothing while disabled', () => {
+    const changes: unknown[] = [];
+    const onExpandedChange = (isExpanded: boolean) => changes.push(isExpanded);
+    const controlled = createInstance(disclosure, {
+      props: { isExpanded: false, onExpandedChange } as never,
+    });
+    controlled.actions.expand();
+    expect(controlled.getState().isExpanded).toBe(false);
+    expect(changes).toEqual([true]);
+
+    const disabled = createInstance(disclosure, {
+      props: {
+        defaultExpanded: true,
+        isDisabled: true,
+        onExpandedChange,
+      } as never,
+    });
+    disabled.actions.collapse();
+    expect(disabled.getState()).toMatchObject({
+      isExpanded: true,
+      isDisabled: true,
+    });
+    expect(changes).toEqual([true]);
+  });
+
+  it('points the trigger and the panel at each other', () => {
+    const instance = createInstance(disclosure, {
+      props: { triggerId: 'shipping', panelRole: 'region' } as never,
+    });
+    const { trigger, panel } = instance.connect();
+    expect(trigger.attrs).toMatchObject({
+      id: 'shipping',
+      'aria-expanded': 'false',
+      'aria-controls': instance.ids.panel,
+    });
+    expect(panel.attrs).toMatchObject({
+      id: instance.ids.panel,
+      role: 'region',
+      'aria-labelledby': 'shipping',
+    });
+  });
+
+  it('is on its own without a value, even linked to a group', () => {
+    const group = createInstance(disclosureGroup);
+    const item = createInstance(disclosure);
+    item.link(group);
+    item.sync();
+    item.actions.expand();
+    expect(item.getState().isExpanded).toBe(true);
+    expect(group.getState().value).toEqual([]);
+  });
+});
+
+describe('in a group', () => {
+  it('reports the group’s change, then each disclosure it changed', () => {
+    const { items, log, expanded, group } = faq({ defaultValue: ['shipping'] });
+    expect(expanded()).toEqual(['shipping']);
+    items[1]!.actions.expand();
+    expect(expanded()).toEqual(['returns']);
+    expect(group.getState().value).toEqual(['returns']);
+    expect(log).toEqual([
+      ['group', ['returns'], 'action'],
+      ['shipping', false, 'action'],
+      ['returns', true, 'action'],
+    ]);
+  });
+
+  it('keeps the others expanded with allowsMultipleExpanded', () => {
+    const { items, log, expanded } = faq({
+      allowsMultipleExpanded: true,
+      defaultValue: ['shipping'],
+    });
+    items[2]!.actions.expand();
+    expect(expanded()).toEqual(['shipping', 'billing']);
+    items[0]!.actions.collapse();
+    expect(expanded()).toEqual(['billing']);
+    expect(log).toEqual([
+      ['group', ['shipping', 'billing'], 'action'],
+      ['billing', true, 'action'],
+      ['group', ['billing'], 'action'],
+      ['shipping', false, 'action'],
+    ]);
+  });
+
+  it('only requests a controlled value, and nothing reports the value set', () => {
+    const { group, items, log, expanded } = faq({ value: ['shipping'] });
+    items[1]!.actions.expand();
+    expect(expanded()).toEqual(['shipping']);
+    // Each disclosure reports what it asks for, as a controlled one does.
+    const requested = [
+      ['group', ['returns'], 'action'],
+      ['shipping', false, 'action'],
+      ['returns', true, 'action'],
+    ];
+    expect(log).toEqual(requested);
+
+    group.setProps({ ...group.getProps(), value: ['returns'] } as never);
+    group.sync();
+    expect(expanded()).toEqual(['returns']);
+    expect(log).toEqual(requested);
+  });
+
+  it('reports no disclosure when the group’s change is cancelled', () => {
+    const log: unknown[] = [];
+    const group = createInstance(disclosureGroup, {
+      props: {
+        onValueChange: (_value: unknown, change: ChangeDetails) =>
+          change.cancel(),
+      } as never,
+    });
+    const item = createInstance(disclosure, {
+      props: {
+        value: 'shipping',
+        onExpandedChange: (isExpanded: boolean) => log.push(isExpanded),
+      } as never,
+    });
+    item.link(group);
+    item.sync();
+    item.start();
+    item.actions.expand();
+    expect(item.getState().isExpanded).toBe(false);
+    expect(log).toEqual([]);
+  });
+
+  it('disables every disclosure while the group is disabled', () => {
+    const { group, items, log } = faq({
+      isDisabled: true,
+      defaultValue: ['shipping'],
+    });
+    expect(items.map((item) => item.getState().isDisabled)).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(items[0]!.connect().trigger.attrs.disabled).toBe('');
+    items[1]!.actions.expand();
+    expect(log).toEqual([]);
+
+    group.setProps({ ...group.getProps(), isDisabled: false } as never);
+    expect(items[0]!.connect().trigger.attrs.disabled).toBeUndefined();
+  });
+
+  it('warns about isExpanded on a disclosure in a group', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const group = createInstance(disclosureGroup);
+    const item = createInstance(disclosure, {
+      props: { value: 'shipping', defaultExpanded: true } as never,
+    });
+    item.link(group);
+    item.sync();
+    item.start();
+    expect(item.getState().isExpanded).toBe(false);
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('isExpanded is unused in a group'),
+    );
+  });
+
+  it('warns about a controlled value with several keys in single mode', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const group = createInstance(disclosureGroup, {
+      props: { value: ['shipping', 'returns'] } as never,
+    });
+    group.start();
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('allowsMultipleExpanded'),
+    );
+  });
+});

@@ -47,9 +47,12 @@ const phases = new Map<(typeof suites)[number], number>([
   [tooltipConformance, 14],
 ]);
 // Or by the component, for one whose every suite runs at one phase, so
-// this file doesn't import a suite to name it: Toolbar (phase 16),
-// MenuList and Menu (phase 17).
+// this file doesn't import a suite to name it: Disclosure and
+// DisclosureGroup (phase 15), Toolbar (phase 16), MenuList and Menu
+// (phase 17).
 const componentPhases = new Map<string, number>([
+  ['disclosure', 15],
+  ['disclosure-group', 15],
   ['toolbar', 16],
   ['menu-list', 17],
   ['menu', 17],

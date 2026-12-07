@@ -7,7 +7,8 @@
  * project that installs the package, for the installed version.
  *
  * MDX turns into Markdown outside code blocks: imports go, a live demo
- * becomes its HTML in a code block, a tab becomes a bold heading, and
+ * becomes its HTML in a code block, a tab becomes a bold heading, the
+ * site's own components (`.astro`, such as the Copy prompt dialog) go, and
  * links to `.mdx` pages point at the `.md` copies. Pages for contributors
  * (`docs/contributing/`, `docs/_internal/`) stay out.
  *
@@ -65,9 +66,17 @@ function toMarkdown(body, file) {
   )) {
     imports.set(match[1], path.resolve(path.dirname(file), match[2]));
   }
+  const siteComponents = [
+    ...body.matchAll(/^import (\w+) from '[^']+\.astro';$/gm),
+  ].map((match) => match[1]);
+  const siteComponent = siteComponents.length
+    ? new RegExp(`^\\s*<(${siteComponents.join('|')})\\b`)
+    : null;
   const out = [];
   let fence = null;
   let tag = null;
+  // A site component's lines so far, up to its end.
+  let site = null;
   for (const line of body.split('\n')) {
     if (fence) {
       out.push(line);
@@ -85,6 +94,13 @@ function toMarkdown(body, file) {
       if (!line.trimEnd().endsWith('/>')) continue;
       out.push(...demo(tag, imports));
       tag = null;
+      continue;
+    }
+    if (site !== null || siteComponent?.test(line)) {
+      site = site === null ? line : `${site}\n${line}`;
+      const [, name] = siteComponent.exec(site);
+      const end = new RegExp(`^\\s*<${name}\\b[^>]*/>|</${name}>`);
+      if (end.test(site)) site = null;
       continue;
     }
     if (/^import .* from '.*';$/.test(line)) continue;

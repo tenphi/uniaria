@@ -174,6 +174,9 @@ One registered instance is one entry, with these exceptions:
 - **Form** isn't listed. Its fields are, and its submit button is a Button.
   A Field is listed only while it shows errors, as UI SDK's is
   (`ui-sdk:components/field/field.ts:646`).
+- **DisclosureGroup** isn't listed. Its disclosures are, each a
+  `collapsible` whose `setOpen` goes through the group (the Disclosure
+  spec, Agent bridge).
 
 ### Refs and order
 
@@ -389,6 +392,7 @@ change it sets off, a press's included, reports the source `agent`.
 | Slider        | `slider`                   | `value` (a pair for a range), `min`, `max` | `setValue`                                 | —              |
 | Splitter      | `resizable`                | `layout`, `collapsed` ← `collapsedKeys`    | `setLayout`, `collapse`, `expand`          | its panels     |
 | Toolbar       | `toolbar`                  | `buttons`                                  | `press`                                    | —              |
+| Disclosure    | `collapsible`              | `open` ← `isExpanded`                      | `setOpen`                                  | —              |
 | MenuList      | `menu`                     | `value` while any group is selectable      | `activate`                                 | `items`        |
 | Menu          | `menu`                     | `open`, `value` while any is selectable    | `setOpen`, `activate`                      | `items`        |
 

@@ -48,8 +48,11 @@ function entryFile(specifier) {
     return undefined;
   }
   const target = manifest.exports?.[subpath ? `./${subpath}` : '.'];
+  // An object's source, else its file (the CSS entries have no source).
   const source =
-    typeof target === 'string' ? target : target?.['uniaria-source'];
+    typeof target === 'string'
+      ? target
+      : (target?.['uniaria-source'] ?? target?.default);
   return source && path.join(root, folder, source);
 }
 

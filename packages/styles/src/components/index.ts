@@ -19,6 +19,8 @@ import {
   dialogTriggerLabelStyles,
   dialogTriggerStyles,
 } from './dialog';
+import { disclosureStyles } from './disclosure';
+import { disclosureGroupStyles } from './disclosure-group';
 import { fieldStyles } from './field';
 import { listboxStyles } from './listbox';
 import {
@@ -109,6 +111,8 @@ export const COMPONENTS = {
   slider: { styles: sliderStyles },
   splitter: { styles: splitterStyles },
   toolbar: { styles: toolbarStyles },
+  disclosure: { styles: disclosureStyles },
+  'disclosure-group': { styles: disclosureGroupStyles },
   'menu-list': { styles: menuListStyles },
   menu: {
     styles: menuStyles,

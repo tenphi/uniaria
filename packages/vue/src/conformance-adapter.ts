@@ -27,6 +27,8 @@ import { slider } from '@uniaria/core/slider';
 import { toggleSwitch } from '@uniaria/core/switch';
 import { splitter } from '@uniaria/core/splitter';
 import { tabs } from '@uniaria/core/tabs';
+import { disclosure } from '@uniaria/core/disclosure';
+import { disclosureGroup } from '@uniaria/core/disclosure-group';
 import { textField } from '@uniaria/core/text-field';
 import { toggleButton } from '@uniaria/core/toggle-button';
 import { toolbar } from '@uniaria/core/toolbar';
@@ -76,6 +78,8 @@ const definitions: Readonly<Record<string, AnyDefinition>> = {
   combobox,
   form,
   tabs,
+  disclosure,
+  'disclosure-group': disclosureGroup,
   slider,
   splitter,
   toolbar,

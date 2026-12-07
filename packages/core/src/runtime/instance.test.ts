@@ -1625,6 +1625,24 @@ describe('owner', () => {
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
+  it('reads the owner’s new props before it syncs, as a render does', () => {
+    const owner = createInstance(group, { props: { value: ['a'] } });
+    const child = createInstance(item, { props: { value: 'a' } });
+    child.link(owner);
+    child.sync();
+    child.start();
+    expect(child.connect().root.attrs['data-selected']).toBe('');
+    expect(child.getState().isSelected).toBe(true);
+
+    // A parent's render sets the owner's props, then renders the child,
+    // before either syncs.
+    owner.setProps({ value: [] });
+    expect(child.connect().root.attrs['data-selected']).toBeUndefined();
+    expect(child.getState().isSelected).toBe(false);
+    const cached = child.connect();
+    expect(child.connect()).toBe(cached);
+  });
+
   it('prefers the owner prop to the link, and unlinks', () => {
     const linked = createInstance(group);
     const explicit = createInstance(group, { props: { defaultValue: ['a'] } });
