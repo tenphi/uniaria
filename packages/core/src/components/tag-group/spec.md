@@ -1,6 +1,6 @@
 # TagGroup spec
 
-Status: draft
+Status: approved by @tenphi on 2026-12-07
 
 ## Summary
 
@@ -20,7 +20,7 @@ parts as Listbox's options are. TagGroup never removes a tag itself: it asks
 The structure is the APG's layout grid, as in its pill list example and
 React Aria's `useTagGroup`: the list is a `grid`, each tag a `row` with one
 `gridcell`, which may hold a remove button. A `listbox` can't hold
-a button (Open questions 1).
+a button (Resolved questions 1).
 
 React Aria's `useTagGroup` and `useTag` are the model for most behavior.
 Cube UI Kit has no tag group of its own: its field for entering tags
@@ -29,7 +29,7 @@ chips stay focusable, a held key doesn't clear the list), which TagGroup
 keeps. UI SDK has chips only inside its combobox. Where they differ, the
 difference is in
 [Differences](#differences-from-cube-ui-kit-react-aria-the-apg-and-ui-sdk)
-and the choice in [Open questions](#open-questions).
+and the choice in [Resolved questions](#resolved-questions).
 
 - **WAI-ARIA pattern:** [Grid, layout grids](https://www.w3.org/WAI/ARIA/apg/patterns/grid/)
   (`references/aria-practices/content/patterns/grid/`, Example 2 of
@@ -54,27 +54,27 @@ Aria's name too.
 
 Not part of TagGroup:
 
-- **TagField**, a text input that adds tags, with suggestions (Open
+- **TagField**, a text input that adds tags, with suggestions (Resolved
   questions 12). It is a field, since it has a label: `<Name>Field`, as
-  TextField; `<Name>Input` is for a control without labelling. TagGroup
-  gives it what it needs through `ctx.use()`: focus that falls back to the
-  input, no tab stop while empty, no typeahead.
+  TextField; `<Name>Input` is for a control without labelling. TagGroup gives
+  it what it needs through `ctx.use()`: focus that falls back to the input, no
+  tab stop while empty, no typeahead.
 - **Adding tags.** The consumer adds items.
-- **Links.** A tag that is a link (React Aria's `href`) waits (Open
+- **Links.** A tag that is a link (React Aria's `href`) waits (Resolved
   questions 7). `action` reports a press, for a router.
 - **Editing and reordering.** Editing a tag in place and dragging tags are
   later additions, on `createInlineEdit` and `createReorder`.
-- **Overflow** ("+N more", UI SDK's chips overflow). It is layout the
-  consumer measures. A tag the consumer hides leaves `items`, and the "+N
-  more" control is the consumer's button outside the list: Vaadin #5412,
-  where tags hidden behind an overflow couldn't be removed by keyboard.
+- **Overflow** ("+N more", UI SDK's chips overflow). It is layout the consumer
+  measures. A tag the consumer hides leaves `items`, and the "+N more" control
+  is the consumer's button outside the list: Vaadin #5412, where tags hidden
+  behind an overflow couldn't be removed by keyboard.
 - **Per-tag validation** (UI Kit's invalid chips). TagField's; a tag's
   `tagDescription` part can carry the message.
 - **Virtualization.** A tag group is short.
 - **A chip on its own.** One tag outside a group is plain markup, with a
   Button to remove it.
-- **Looks.** Shapes, colors, the remove icon and its hit area are the
-  design system's.
+- **Looks.** Shapes, colors, the remove icon and its hit area are the design
+  system's.
 
 ## Anatomy
 
@@ -84,7 +84,7 @@ Named parts, one element each:
 | ----------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | root        | any; usually `div`                                        | as Field: state attributes                                                                                                                                                                                                               | Optional wrapper around label, list, description, error and empty.                                                             |
 | label       | `span` by default; any element through `labelElementType` | as Field: `id` (unless it has one), state attributes                                                                                                                                                                                     | No `for`: a grid is not labelable.                                                                                             |
-| list        | `div`                                                     | `role="grid"` (`group` while empty), `aria-multiselectable`, `aria-disabled`, `aria-readonly`, `tabindex` (`0` while no tag takes focus, else `-1`); as Field's control: `id` (unless it has one), `aria-labelledby`, `aria-describedby` | Holds the tags. Not a `ul`, which can't take `role="grid"`. No `aria-invalid` or `aria-required` (Open questions 11).          |
+| list        | `div`                                                     | `role="grid"` (`group` while empty), `aria-multiselectable`, `aria-disabled`, `aria-readonly`, `tabindex` (`0` while no tag takes focus, else `-1`); as Field's control: `id` (unless it has one), `aria-labelledby`, `aria-describedby` | Holds the tags. Not a `ul`, which can't take `role="grid"`. No `aria-invalid` or `aria-required` (Resolved questions 11).      |
 | description | any                                                       | as Field                                                                                                                                                                                                                                 | Read with the list's name.                                                                                                     |
 | error       | any                                                       | as Field                                                                                                                                                                                                                                 | Announced by Field when it appears; describes the list while shown.                                                            |
 | empty       | any; outside the list                                     | `id` (unless it has one), `hidden` while there are tags                                                                                                                                                                                  | The consumer's "No tags" text. While the list is empty it describes it, as Listbox's. Outside the list, which holds rows only. |
@@ -92,13 +92,13 @@ Named parts, one element each:
 Item parts, one element per item and part, keyed by the item's key (in
 custom elements, the consumer's `data-key` on the element):
 
-| Part           | Element               | Attributes UniAria owns                                                                                                                                                                                                               | Notes                                                                                                                                                                    |
-| -------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| tag            | any; usually `div`    | `role="row"`, `id`, `tabindex`, `aria-selected` (when selectable), `aria-disabled`, `aria-label` (its text value) or `aria-labelledby` (its `tagLabel`), `aria-describedby`, state attributes                                         | One per item. Named by `aria-label` because a name from its content would take the remove part's in: `row, Apple Remove` (probed).                                       |
-| tagCell        | any, the tag's child  | `role="gridcell"`                                                                                                                                                                                                                     | Required: a row holds cells. Everything the tag shows goes in it. Development warns when a tag has none (Open questions 2).                                              |
-| tagLabel       | any, inside the cell  | `id`                                                                                                                                                                                                                                  | Optional. When rendered, the tag is named by it instead of `aria-label`, so the name is the text shown.                                                                  |
-| tagDescription | any, inside the cell  | `id`                                                                                                                                                                                                                                  | Optional. When rendered, it describes the tag: `row, Apple, Picked today`.                                                                                               |
-| tagRemove      | `button`, in the cell | `type="button"` on a `button`, `role="button"` on any other element; `id`, `tabindex="-1"`, `aria-label` (`removeLabel`), `aria-labelledby` (itself, then the tag's label), `hidden` while the tag can't be removed, state attributes | Optional. Removes its tag on a press (Removal). Out of the Tab order and out of the arrows' reach (Open questions 5). Development warns when it holds focusable content. |
+| Part           | Element               | Attributes UniAria owns                                                                                                                                                                                                               | Notes                                                                                                                                                                        |
+| -------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| tag            | any; usually `div`    | `role="row"`, `id`, `tabindex`, `aria-selected` (when selectable), `aria-disabled`, `aria-label` (its text value) or `aria-labelledby` (its `tagLabel`), `aria-describedby`, state attributes                                         | One per item. Named by `aria-label` because a name from its content would take the remove part's in: `row, Apple Remove` (probed).                                           |
+| tagCell        | any, the tag's child  | `role="gridcell"`                                                                                                                                                                                                                     | Required: a row holds cells. Everything the tag shows goes in it. Development warns when a tag has none (Resolved questions 2).                                              |
+| tagLabel       | any, inside the cell  | `id`                                                                                                                                                                                                                                  | Optional. When rendered, the tag is named by it instead of `aria-label`, so the name is the text shown.                                                                      |
+| tagDescription | any, inside the cell  | `id`                                                                                                                                                                                                                                  | Optional. When rendered, it describes the tag: `row, Apple, Picked today`.                                                                                                   |
+| tagRemove      | `button`, in the cell | `type="button"` on a `button`, `role="button"` on any other element; `id`, `tabindex="-1"`, `aria-label` (`removeLabel`), `aria-labelledby` (itself, then the tag's label), `hidden` while the tag can't be removed, state attributes | Optional. Removes its tag on a press (Removal). Out of the Tab order and out of the arrows' reach (Resolved questions 5). Development warns when it holds focusable content. |
 
 The root carries `data-uni="tag-group"`; every other part, item parts
 included, carries `data-element`, the part name capitalized (`List`,
@@ -123,12 +123,12 @@ Boolean props read as predicates. Keys are strings.
 | disabledKeys         | `readonly string[]`                     | `[]`                                         | no       | —             | As Listbox's; attribute `disabled-keys`, JSON.                                                                                                                                                  |
 | value                | `readonly string[]`                     | `[]`                                         | yes      | `valueChange` | The selected keys, in the order they were selected; at most one in single mode. Listbox's name and type; keys with no item stay in it, as there. Unused while `selectionMode` is `'none'`.      |
 | selectionMode        | `'none' \| 'single' \| 'multiple'`      | `'none'`                                     | no       | —             | React Aria's values and default. Listbox has no `'none'`, since an option is for selecting; a tag often isn't.                                                                                  |
-| allowsEmptySelection | `boolean`                               | `true`                                       | no       | —             | The user may deselect the last selected tag. With `false`, single mode doesn't deselect, as Listbox's, and multiple mode keeps the last one (Open questions 3).                                 |
+| allowsEmptySelection | `boolean`                               | `true`                                       | no       | —             | The user may deselect the last selected tag. With `false`, single mode doesn't deselect, as Listbox's, and multiple mode keeps the last one (Resolved questions 3).                             |
 | allowsRemoving       | `boolean`                               | `false`                                      | no       | —             | Delete, Backspace and the `tagRemove` part ask to remove a tag (Removal). React Aria's name, which it reads from whether `onRemove` is passed; an element can't tell whether it has a listener. |
 | isDisabled           | `boolean`                               | `false`                                      | no       | —             | `aria-disabled="true"` on the list and every tag; no tab stop; nothing is selected or removed.                                                                                                  |
 | isReadOnly           | `boolean`                               | `false`                                      | no       | —             | `aria-readonly="true"` on the list; focus moves, nothing is selected or removed, the remove parts are hidden. Attribute `readonly`. As Listbox's; React Aria's TagGroup has none.               |
-| isInvalid            | `boolean`                               | `false`                                      | no       | —             | Field's: shows and announces the error, which describes the list. No `aria-invalid` (Open questions 11).                                                                                        |
-| shouldFocusWrap      | `boolean`                               | `true`                                       | no       | —             | The arrows go from the last tag to the first and back. Home and End never wrap. Attribute `focus-wrap`; `focus-wrap="false"` turns it off (Open questions 10).                                  |
+| isInvalid            | `boolean`                               | `false`                                      | no       | —             | Field's: shows and announces the error, which describes the list. No `aria-invalid` (Resolved questions 11).                                                                                    |
+| shouldFocusWrap      | `boolean`                               | `true`                                       | no       | —             | The arrows go from the last tag to the first and back. Home and End never wrap. Attribute `focus-wrap`; `focus-wrap="false"` turns it off (Resolved questions 10).                              |
 | removeLabel          | `string`                                | `'Remove'`                                   | no       | —             | The `tagRemove` part's own name, read with the tag's: "Remove Apple". English, replaced whole by a translation, as Combobox's `buttonLabel`.                                                    |
 | removeDescription    | `string`                                | `'Press Delete to remove tag.'`              | no       | —             | Describes a removable tag while the last input was a keyboard or a desktop screen reader (Removal). React Aria's text. English; `''` for none.                                                  |
 | removeAnnouncement   | `(labels: readonly string[]) => string` | `'Removed Apple'`, `'Removed Apple, Banana'` | no       | —             | What screen readers hear once removed tags leave `items` (Removal). English, replaced whole by a translation, as Combobox's `optionCountAnnouncement`; `''` says nothing. Property only.        |
@@ -142,7 +142,7 @@ Boolean props read as predicates. Keys are strings.
 
 A tag is disabled when `isItemDisabled` or `disabledKeys` says so, or the
 group is disabled. A disabled tag in an enabled group stays focusable and is
-read as disabled, but it is never selected or removed by the user (Open
+read as disabled, but it is never selected or removed by the user (Resolved
 questions 9): UI Kit's locked chips.
 
 A tag can be removed when `allowsRemoving` is set, the tag is enabled, and
@@ -189,18 +189,17 @@ tag's state attributes.
   `aria-selected`. A press, Enter or Space reports `action` only.
 - **Single mode.** A press, Enter or Space selects the tag, replacing the
   selection. On the selected tag it deselects it, as React Aria does; with
-  `allowsEmptySelection: false` it changes nothing, as Listbox's single
-  mode.
+  `allowsEmptySelection: false` it changes nothing, as Listbox's single mode.
 - **Multiple mode.** A press, Enter or Space toggles the tag. With
   `allowsEmptySelection: false`, the last selected tag stays selected.
-- **No ranges, no select all.** Shift and Ctrl with an arrow, Home or End
-  move focus as the plain key does and select nothing; Ctrl+A passes (Open
+- **No ranges, no select all.** Shift and Ctrl with an arrow, Home or End move
+  focus as the plain key does and select nothing; Ctrl+A passes (Resolved
   questions 3).
 - **Selection doesn't follow focus**, as in Listbox.
-- **Read-only and disabled.** Focus moves (read-only); nothing is selected.
-  A disabled tag is never selected by the user.
-- **Removing** a selected tag leaves `value` alone, as Listbox's keys with
-  no item: the consumer drops the key with the item if it wants to.
+- **Read-only and disabled.** Focus moves (read-only); nothing is selected. A
+  disabled tag is never selected by the user.
+- **Removing** a selected tag leaves `value` alone, as Listbox's keys with no
+  item: the consumer drops the key with the item if it wants to.
 
 ## Removal
 
@@ -209,7 +208,7 @@ tag's state attributes.
 - **How.** Delete or Backspace on the focused tag; a press on its
   `tagRemove` part; the agent bridge's `remove`. One tag at a time: the
   focused one, or the one whose part was pressed, even when other tags are
-  selected (Open questions 4).
+  selected (Resolved questions 4).
 - **Held keys.** A repeated `keydown` removes nothing, as in UI Kit: a key
   held down would empty the group (`matchesShortcut` ignores repeats). Delete
   and Backspace with Ctrl, Alt or Meta pass. A key typed in a text field
@@ -226,7 +225,7 @@ tag's state attributes.
   `items` at its next change, TagGroup announces
   `removeAnnouncement(labels)` with `announce()`, `polite`, so it comes
   after the name of the tag that took focus: "Removed Apple" (the APG's pill
-  list, UI Kit; Open questions 6). The request is forgotten at
+  list, UI Kit; Resolved questions 6). The request is forgotten at
   that change either way, so a refused request says nothing, and a removal
   the consumer makes on its own isn't announced.
 - **Hint.** A removable tag is described by `removeDescription` ("Press
@@ -251,7 +250,7 @@ the page's, Escape and Tab among them.
 | Space                                  | Selects or toggles the focused tag when it is selectable (Selection), then reports `action`. Joins a typeahead query instead within a second of the last typed key.                                                            |
 | Enter                                  | The same as Space, never joining a query.                                                                                                                                                                                      |
 | Delete, Backspace                      | Asks to remove the focused tag (Removal). Repeats and Ctrl, Alt or Meta pass.                                                                                                                                                  |
-| Printable characters                   | Typeahead (`createRovingFocus`, `allowsTypeahead`): focuses the next tag whose text starts with what was typed; selects nothing (Open questions 14).                                                                           |
+| Printable characters                   | Typeahead (`createRovingFocus`, `allowsTypeahead`): focuses the next tag whose text starts with what was typed; selects nothing (Resolved questions 14).                                                                       |
 | Shift or Ctrl with an arrow, Home, End | As the plain key; selects nothing.                                                                                                                                                                                             |
 | Ctrl+A, Cmd+A                          | Not handled.                                                                                                                                                                                                                   |
 | Escape                                 | Not handled, so a popover or dialog around the group closes. React Aria clears the selection.                                                                                                                                  |
@@ -348,7 +347,7 @@ a script, goes on to the tab stop.
 | `tag-group` | `value` and `multiple` when tags are selectable | `setValue` and `clear` when selectable; `remove` (`items`) when `allowsRemoving` | its tags |
 
 UI SDK has no kind for it, so the kind is the definition's name (agent
-bridge spec, What a definition declares; Open questions 13). `setValue` and
+bridge spec, What a definition declares; Resolved questions 13). `setValue` and
 `clear` change the selection, as Listbox's. `remove` runs through the
 function Delete calls, so it reports `remove` with reason `action` and
 source `agent`, and the consumer removes the items. A disabled tag, a
@@ -402,12 +401,12 @@ specified.
 Focus entering the list reads the tag only in the virtual screen reader;
 the grid's name and role are read in browse mode.
 
-Probed for the open questions: a tag named from its content reads
+Probed for the questions decided below: a tag named from its content reads
 `row, Apple Remove` (Anatomy); a row without a cell reads `row, Apple`,
 but breaks ARIA's required cells; an empty list left as a grid reads
-`grid, Fruit, No fruit` (Open questions 8); the same tags as a listbox
+`grid, Fruit, No fruit` (Resolved questions 8); the same tags as a listbox
 read `listbox, Status, orientated horizontally, multi-selectable` and
-`option, Open, selected, position 1, set size 2` (Open questions 1).
+`option, Open, selected, position 1, set size 2` (Resolved questions 1).
 
 ## Adapter surface
 
@@ -478,7 +477,7 @@ the same subpath of `@uniaria/elements`. Attributes: `selection-mode`,
 
 UI Kit has no tag group of its own. Its field for entering tags has a text
 input, chips and suggestions; its chips are an internal list on React
-Aria's `useTagGroup`. TagGroup backs the chips; TagField (Open questions 12)
+Aria's `useTagGroup`. TagGroup backs the chips; TagField (Resolved questions 12)
 will back the field. UI Kit's names that differ are listed here once, for
 the migration:
 
@@ -504,25 +503,25 @@ the migration:
 
 ## Differences from Cube UI Kit, React Aria, the APG and UI SDK
 
-| #   | Topic                     | Cube UI Kit (its tag field)   | React Aria (`useTagGroup`)                                                      | The APG (pill list) and UI SDK (combobox chips)                          | UniAria                                                                  |
-| --- | ------------------------- | ----------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
-| 1   | Roles                     | React Aria's                  | `grid`, `row`, `gridcell`                                                       | APG: the same, two cells per row; UI SDK: a `toolbar` of `group`s        | React Aria's, one cell per row (Open questions 1)                        |
-| 2   | Empty                     | No tab stop                   | `role="group"`, a tab stop, the consumer's empty content                        | —                                                                        | `group`, a tab stop, an `empty` part describing it (Open questions 8)    |
-| 3   | Removal keys              | Delete, Backspace, no repeats | Delete, Backspace, repeats; every selected tag when the focused one is selected | APG: none, the arrows reach the remove button; UI SDK: Delete, Backspace | UI Kit's: the focused tag, no repeats (Open questions 4)                 |
-| 4   | Remove button and focus   | Out of the Tab order          | Tab moves from the row to it                                                    | APG: the arrows reach it; UI SDK: out of the Tab order                   | Out of the Tab order and the arrows' reach (Open questions 5)            |
-| 5   | Focus after removal       | A neighbour, or the input     | Next, else previous, else the list                                              | APG: next, else previous; UI SDK: previous, else next, else the input    | Next, else previous, else the list; `fallback` for TagField              |
-| 6   | Removal announced         | "Removed …", live region      | No; the grid is a polite live region for additions while focus is in it         | APG: polite, "<name> removed. N recipients total."                       | Polite "Removed Apple" once it's gone; no live region (Open questions 6) |
-| 7   | Disabled tags             | Focusable, can't be removed   | Skipped                                                                         | —                                                                        | Focusable (Open questions 9)                                             |
-| 8   | Wrapping                  | Yes                           | Yes, always                                                                     | APG: focus doesn't move at the grid's ends                               | Yes, `shouldFocusWrap` (Open questions 10)                               |
-| 9   | Home, End                 | React Aria's                  | First and last tag                                                              | APG: first and last cell of the row                                      | First and last tag                                                       |
-| 10  | Escape                    | Back to the input             | Clears the selection                                                            | UI SDK: back to the input                                                | Not handled                                                              |
-| 11  | Selection                 | None                          | `none`, `single`, `multiple`; Shift ranges                                      | —                                                                        | `none`, `single`, `multiple`; toggle only (Open questions 3)             |
-| 12  | Single mode, selected tag | —                             | Deselects, unless `disallowEmptySelection`                                      | —                                                                        | Deselects, unless `allowsEmptySelection` is off                          |
-| 13  | Links                     | —                             | `href` on a tag (a synthetic link)                                              | APG: a link in the first cell                                            | Not yet; `action` (Open questions 7)                                     |
-| 14  | Removal hint              | React Aria's                  | "Press Delete to remove tag.", keyboard and desktop screen readers only         | —                                                                        | React Aria's, `removeDescription`                                        |
-| 15  | Who removes               | The field, from its value     | The consumer, in `onRemove`                                                     | UI SDK: the combobox, from its value                                     | The consumer, in `onRemove`                                              |
-| 16  | Typeahead                 | Typing goes to the input      | Yes                                                                             | APG: none                                                                | Yes (Open questions 14)                                                  |
-| 17  | Invalid                   | Per chip                      | An `errorMessage` describes the grid; no `aria-invalid`                         | —                                                                        | The error describes the list; no `aria-invalid` (Open questions 11)      |
+| #   | Topic                     | Cube UI Kit (its tag field)   | React Aria (`useTagGroup`)                                                      | The APG (pill list) and UI SDK (combobox chips)                          | UniAria                                                                      |
+| --- | ------------------------- | ----------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| 1   | Roles                     | React Aria's                  | `grid`, `row`, `gridcell`                                                       | APG: the same, two cells per row; UI SDK: a `toolbar` of `group`s        | React Aria's, one cell per row (Resolved questions 1)                        |
+| 2   | Empty                     | No tab stop                   | `role="group"`, a tab stop, the consumer's empty content                        | —                                                                        | `group`, a tab stop, an `empty` part describing it (Resolved questions 8)    |
+| 3   | Removal keys              | Delete, Backspace, no repeats | Delete, Backspace, repeats; every selected tag when the focused one is selected | APG: none, the arrows reach the remove button; UI SDK: Delete, Backspace | UI Kit's: the focused tag, no repeats (Resolved questions 4)                 |
+| 4   | Remove button and focus   | Out of the Tab order          | Tab moves from the row to it                                                    | APG: the arrows reach it; UI SDK: out of the Tab order                   | Out of the Tab order and the arrows' reach (Resolved questions 5)            |
+| 5   | Focus after removal       | A neighbour, or the input     | Next, else previous, else the list                                              | APG: next, else previous; UI SDK: previous, else next, else the input    | Next, else previous, else the list; `fallback` for TagField                  |
+| 6   | Removal announced         | "Removed …", live region      | No; the grid is a polite live region for additions while focus is in it         | APG: polite, "<name> removed. N recipients total."                       | Polite "Removed Apple" once it's gone; no live region (Resolved questions 6) |
+| 7   | Disabled tags             | Focusable, can't be removed   | Skipped                                                                         | —                                                                        | Focusable (Resolved questions 9)                                             |
+| 8   | Wrapping                  | Yes                           | Yes, always                                                                     | APG: focus doesn't move at the grid's ends                               | Yes, `shouldFocusWrap` (Resolved questions 10)                               |
+| 9   | Home, End                 | React Aria's                  | First and last tag                                                              | APG: first and last cell of the row                                      | First and last tag                                                           |
+| 10  | Escape                    | Back to the input             | Clears the selection                                                            | UI SDK: back to the input                                                | Not handled                                                                  |
+| 11  | Selection                 | None                          | `none`, `single`, `multiple`; Shift ranges                                      | —                                                                        | `none`, `single`, `multiple`; toggle only (Resolved questions 3)             |
+| 12  | Single mode, selected tag | —                             | Deselects, unless `disallowEmptySelection`                                      | —                                                                        | Deselects, unless `allowsEmptySelection` is off                              |
+| 13  | Links                     | —                             | `href` on a tag (a synthetic link)                                              | APG: a link in the first cell                                            | Not yet; `action` (Resolved questions 7)                                     |
+| 14  | Removal hint              | React Aria's                  | "Press Delete to remove tag.", keyboard and desktop screen readers only         | —                                                                        | React Aria's, `removeDescription`                                            |
+| 15  | Who removes               | The field, from its value     | The consumer, in `onRemove`                                                     | UI SDK: the combobox, from its value                                     | The consumer, in `onRemove`                                                  |
+| 16  | Typeahead                 | Typing goes to the input      | Yes                                                                             | APG: none                                                                | Yes (Resolved questions 14)                                                  |
+| 17  | Invalid                   | Per chip                      | An `errorMessage` describes the grid; no `aria-invalid`                         | —                                                                        | The error describes the list; no `aria-invalid` (Resolved questions 11)      |
 
 Vaadin's accessibility issues that apply: #5412 (tags hidden behind an
 overflow couldn't be removed by keyboard: Not part of TagGroup, Overflow)
@@ -563,94 +562,99 @@ on a combobox's input, is TagField's.
 - **Selection** (`collections/selection.ts`): `createSelection` never
   deselects in single mode and can't keep the last selected item. It needs
   `allowsEmptySelection()`, with single mode toggling.
+- **Field** (`labelControl()`): an option to leave out `aria-invalid` and
+  `aria-required` on a control whose role doesn't take them, such as a
+  `grid` (Resolved questions 11).
 - **`checkPattern`:** a tag group pattern: the list is named, every row is
   named and holds a `gridcell`, and every shown remove part is named.
 
-## Open questions
+## Resolved questions
 
-1. **Roles.** (a) `grid`, `row` and `gridcell` (React Aria, UI Kit through
-   it, the APG's pill list): one structure for static, selectable and
-   removable tags, and a remove button may sit in the cell. Rows read no
-   position or set size. (b) `listbox` and `option`: better spoken output
+Decided by @tenphi on 2026-12-07, each as recommended.
+
+1. **Roles.** (a) `grid`, `row` and `gridcell` (React Aria, UI Kit through it,
+   the APG's pill list): one structure for static, selectable and removable
+   tags, and a remove button may sit in the cell. Rows read no position or set
+   size. (b) `listbox` and `option`: better spoken output
    (`position 1, set size 2`), and TagGroup could compose Listbox. But an
-   option can't hold a button, so a pointer user would have no remove
-   button. (c) UI SDK's `toolbar` of `group`s: no selection state at all.
-   **Recommended: (a)**, the only one that holds a remove button.
-2. **The cell.** (a) A required `tagCell` part, as above, with a
-   development warning. (b) `role="gridcell"` on the tag's only child,
-   found by TagGroup without a part. (c) No cell: screen readers read the
-   row the same, but ARIA requires cells in a row. **Recommended: (a)**:
-   UniAria writes only on parts, and the warning makes the omission
-   visible.
+   option can't hold a button, so a pointer user would have no remove button.
+   (c) UI SDK's `toolbar` of `group`s: no selection state at all. Decided
+   (owner, 2026-12-07): (a), the only one that holds a remove button.
+2. **The cell.** (a) A required `tagCell` part, as above, with a development
+   warning. (b) `role="gridcell"` on the tag's only child, found by TagGroup
+   without a part. (c) No cell: screen readers read the row the same, but ARIA
+   requires cells in a row. Decided (owner, 2026-12-07): (a): UniAria writes
+   only on parts, and the warning makes the omission visible.
 3. **Selection.** (a) `'none'` (the default), `'single'` and `'multiple'`,
-   press, Enter or Space toggling, `allowsEmptySelection` (default `true`)
-   for single mode deselecting and for keeping the last selected tag; no
-   ranges, no select all. (b) Listbox's model whole: single mode never
-   deselects, Shift ranges and Ctrl+A. **Recommended: (a)**: a filter chip
+   press, Enter or Space toggling, `allowsEmptySelection` (default `true`) for
+   single mode deselecting and for keeping the last selected tag; no ranges,
+   no select all. (b) Listbox's model whole: single mode never deselects,
+   Shift ranges and Ctrl+A. Decided (owner, 2026-12-07): (a): a filter chip
    toggles off, and ranges over a row of chips are rare. Ranges can come
    later, since `createSelection` has them.
-4. **Removal.** (a) Delete or Backspace removes the focused tag only, never
-   on a repeat, through a `remove` event the consumer acts on, gated by
+4. **Removal.** (a) Delete or Backspace removes the focused tag only, never on
+   a repeat, through a `remove` event the consumer acts on, gated by
    `allowsRemoving` (UI Kit). (b) React Aria's: every selected tag when the
    focused one is selected, repeats allowed, enabled by passing `onRemove`.
-   **Recommended: (a)**: one key removes the one tag the screen reader just
-   read, a held key can't empty the group, and an element can't know
-   whether it has a listener.
-5. **The remove button's reach.** (a) `tabindex="-1"` and out of the
-   arrows' reach (UI Kit, UI SDK). (b) Tab from the tag reaches it (React
-   Aria). (c) The arrows reach it as a second cell (the APG). **Recommended:
-   (a)**: Delete covers the keyboard, one stop per tag keeps the arrows
-   simple, and a virtual cursor and a pointer still reach it.
-6. **Announcing removal.** (a) A polite "Removed Apple" once the tag has
-   left `items` (the APG, UI Kit). (b) Nothing: focus moving to
-   the next tag says enough (React Aria). (c) Assertive, as soon as it's
-   asked (`createSpans`). **Recommended: (a)**: the tag that vanished is
-   otherwise never named, and a request the consumer refuses says nothing.
-   React Aria's polite live region on the grid, for tags added while focus
-   is in it, isn't kept: TagField announces what it adds.
-7. **Links and actions.** (a) No links yet; `action` reports a press,
-   Enter or Space on a tag, as Listbox's, so a router can navigate. (b) A
-   `tagLink` part, an `<a>` in the cell that a press or Enter on the tag
-   clicks, as Menu's link items. (c) React Aria's `href` on the tag, a
-   synthetic link (`data-href`, not built: interaction layer §1.44).
-   **Recommended: (a)**, with (b) when a consumer needs it: a row can't be
-   an `<a>`, and a list of topic links is a plain list of links.
-8. **The empty state.** (a) The list becomes a `group`, keeps a tab stop
-   and is described by the `empty` part (React Aria's role, Listbox's part
-   and tab stop). (b) It stays a `grid`, as Listbox stays a `listbox`. (c)
-   No tab stop while empty (UI Kit). **Recommended: (a)**: a `grid` needs
-   rows (ARIA's required owned elements), and focus has somewhere to go
-   when the last tag is removed. TagField takes the tab stop away, since its
-   input is next to it.
+   Decided (owner, 2026-12-07): (a): one key removes the one tag the screen
+   reader just read, a held key can't empty the group, and an element can't
+   know whether it has a listener.
+5. **The remove button's reach.** (a) `tabindex="-1"` and out of the arrows'
+   reach (UI Kit, UI SDK). (b) Tab from the tag reaches it (React Aria). (c)
+   The arrows reach it as a second cell (the APG). Decided (owner,
+   2026-12-07): (a): Delete covers the keyboard, one stop per tag keeps the
+   arrows simple, and a virtual cursor and a pointer still reach it.
+6. **Announcing removal.** (a) A polite "Removed Apple" once the tag has left
+   `items` (the APG, UI Kit). (b) Nothing: focus moving to the next tag says
+   enough (React Aria). (c) Assertive, as soon as it's asked (`createSpans`).
+   Decided (owner, 2026-12-07): (a): the tag that vanished is otherwise never
+   named, and a request the consumer refuses says nothing. React Aria's polite
+   live region on the grid, for tags added while focus is in it, isn't kept:
+   TagField announces what it adds.
+7. **Links and actions.** (a) No links yet; `action` reports a press, Enter or
+   Space on a tag, as Listbox's, so a router can navigate. (b) A `tagLink`
+   part, an `<a>` in the cell that a press or Enter on the tag clicks, as
+   Menu's link items. (c) React Aria's `href` on the tag, a synthetic link
+   (`data-href`, not built: interaction layer §1.44). Decided (owner,
+   2026-12-07): (a), with (b) when a consumer needs it: a row can't be an
+   `<a>`, and a list of topic links is a plain list of links.
+8. **The empty state.** (a) The list becomes a `group`, keeps a tab stop and
+   is described by the `empty` part (React Aria's role, Listbox's part and tab
+   stop). (b) It stays a `grid`, as Listbox stays a `listbox`. (c) No tab stop
+   while empty (UI Kit). Decided (owner, 2026-12-07): (a): a `grid` needs rows
+   (ARIA's required owned elements), and focus has somewhere to go when the
+   last tag is removed. TagField takes the tab stop away, since its input is
+   next to it.
 9. **Disabled tags.** (a) Focusable, read as disabled, never selected or
-   removed (UI Kit's locked chips; Menu's decision). (b) Skipped (React
-   Aria, Listbox). **Recommended: (a)**: a locked value is still a value,
-   and a screen reader user should hear it.
+   removed (UI Kit's locked chips; Menu's decision). (b) Skipped (React Aria,
+   Listbox). Decided (owner, 2026-12-07): (a): a locked value is still a
+   value, and a screen reader user should hear it.
 10. **Wrapping.** (a) `shouldFocusWrap`, default `true` (React Aria, UI Kit,
     UniAria's Toolbar and Tabs). (b) Default `false` (the APG, Listbox).
-    **Recommended: (a)**: a tag group is a short row, like a tab list.
+    Decided (owner, 2026-12-07): (a): a tag group is a short row, like a tab
+    list.
 11. **Labelling and validity.** (a) Field's label, description and error;
-    `isInvalid` shows the error, which describes the list; no
-    `aria-invalid`, no `aria-required`, no `isRequired`: ARIA 1.2
-    deprecates `aria-invalid` on a `grid` and doesn't support
-    `aria-required` there. (b) Write `aria-invalid` anyway, as Listbox
-    does on its `listbox`. **Recommended: (a)**: the error is read either
-    way, and a required set of tags is TagField's, which has a form value.
-12. **TagField, the text input with tags.** (a) A later spec, after
-    TagGroup: Field around a text input (or Autocomplete, for suggestions)
-    and a TagGroup, with a form value, named TagField because it has a
-    label (`<Name>Field`); `TagInput` stays free for that control without
-    labelling, if the composition needs one (as TextInput and NumberInput).
-    UI Kit's field maps to it (Mapping from Cube UI Kit). (b) In this
-    spec. **Recommended: (a)**: it needs its own decisions (adding on Enter
-    or a delimiter, Backspace in an empty input, the arrows between the
-    input and the tags, validation), and TagGroup ships useful without it.
-13. **The agent bridge.** (a) Kind `tag-group`, with `value` and
-    `multiple`, `setValue` and `clear` when selectable, and `remove`
-    (`items`) when removable. (b) Kind `listbox` while selectable, so agents
-    treat it as one. **Recommended: (a)**: an agent needs `remove`, which a
-    listbox doesn't have, and one kind for every mode is easier to target.
-14. **Typeahead.** (a) On, as React Aria's grid lists and Listbox. (b) Off,
-    as the APG's grids. **Recommended: (a)**: typing a tag's first letters
-    is cheap to keep. TagField turns it off, since typing belongs to its
-    input.
+    `isInvalid` shows the error, which describes the list; no `aria-invalid`,
+    no `aria-required`, no `isRequired`: ARIA 1.2 deprecates `aria-invalid` on
+    a `grid` and doesn't support `aria-required` there. (b) Write
+    `aria-invalid` anyway, as Listbox does on its `listbox`. Decided (owner,
+    2026-12-07): (a): the error is read either way, and a required set of tags
+    is TagField's, which has a form value.
+12. **TagField, the text input with tags.** (a) A later spec, after TagGroup:
+    Field around a text input (or Autocomplete, for suggestions) and a
+    TagGroup, with a form value, named TagField because it has a label
+    (`<Name>Field`); `TagInput` stays free for that control without labelling,
+    if the composition needs one (as TextInput and NumberInput). UI Kit's
+    field maps to it (Mapping from Cube UI Kit). (b) In this spec. Decided
+    (owner, 2026-12-07): (a): it needs its own decisions (adding on Enter or a
+    delimiter, Backspace in an empty input, the arrows between the input and
+    the tags, validation), and TagGroup ships useful without it.
+13. **The agent bridge.** (a) Kind `tag-group`, with `value` and `multiple`,
+    `setValue` and `clear` when selectable, and `remove` (`items`) when
+    removable. (b) Kind `listbox` while selectable, so agents treat it as one.
+    Decided (owner, 2026-12-07): (a): an agent needs `remove`, which a listbox
+    doesn't have, and one kind for every mode is easier to target.
+14. **Typeahead.** (a) On, as React Aria's grid lists and Listbox. (b) Off, as
+    the APG's grids. Decided (owner, 2026-12-07): (a): typing a tag's first
+    letters is cheap to keep. TagField turns it off, since typing belongs to
+    its input.
