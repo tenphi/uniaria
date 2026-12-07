@@ -16,7 +16,9 @@
  *   (Button's long press, which Menu gives it).
  * - Press, drag and release from the trigger runs the item released over,
  *   once the pointer moved 10 px, as Select's. The release's click goes to
- *   what holds both, so a link opens through its own click (#321).
+ *   what holds both, so a link opens through its own click (#321). A
+ *   submenu that hover opened during the drag hands its release to the
+ *   root, whose trigger the press went down on, so its item runs too.
  * - Closing after an item runs follows React Aria's rules, unless
  *   `shouldCloseOnSelect` says otherwise (Pointer and touch, Closing).
  * - Focus (Focus): opening focuses the first or last enabled item, else the
@@ -772,15 +774,26 @@ export const menu = defineBehavior({
     };
     ctx.effect(() => () => endDrag?.());
 
-    const onItemPointerUp = (key: string, pointerEvent: PointerEvent) => {
+    /**
+     * Ends the press, drag and release that `pointerEvent` releases, and
+     * says whether it moved far enough to run an item. A submenu's is the
+     * root's, whose trigger the press went down on, so a release over an
+     * item of a submenu that opened during the drag runs it too.
+     */
+    const releaseDrag = (pointerEvent: PointerEvent): boolean => {
+      const nested = submenuAt();
+      if (nested) return nested.parent.releaseDrag(pointerEvent);
       const from = drag;
-      if (!from || pointerEvent.pointerId !== from.pointerId) return;
+      if (!from || pointerEvent.pointerId !== from.pointerId) return false;
       endDrag?.();
       const distance = Math.hypot(
         pointerEvent.clientX - from.x,
         pointerEvent.clientY - from.y,
       );
-      if (distance >= DRAG_DISTANCE) list.api.run(key, pointerEvent);
+      return distance >= DRAG_DISTANCE;
+    };
+    const onItemPointerUp = (key: string, pointerEvent: PointerEvent) => {
+      if (releaseDrag(pointerEvent)) list.api.run(key, pointerEvent);
     };
 
     // Its submenus (Submenus): one registered per item that opens one.
@@ -1105,6 +1118,7 @@ export const menu = defineBehavior({
         });
       },
       closeTree,
+      releaseDrag,
       hasFocus: () => list.api.isFocusWithin(),
       isFocusVisible: () => list.api.isFocusVisible(),
     };

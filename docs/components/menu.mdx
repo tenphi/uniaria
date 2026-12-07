@@ -160,7 +160,9 @@ item parts and events.
 - **Press, drag and release.** With a mouse or pen, press the trigger, move
   onto an item and release there: once the pointer has moved 10 pixels, the
   item runs, as in a native menu. A link opens through its own click, with
-  the modifiers you hold as you release.
+  the modifiers you hold as you release. Resting on an item with a
+  [submenu](#submenus) opens it as you drag, and a release on one of its
+  items runs that one and closes every level.
 - **Focus** goes to the first enabled item for every way of opening,
   `open()` included; `data-focus-visible` shows only after a key. With no
   enabled item, the first item takes it; with none at all, the list does,

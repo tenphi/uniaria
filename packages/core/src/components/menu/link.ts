@@ -45,6 +45,12 @@ export interface MenuLinkApi {
   submenuOpenChange(key: string, isOpen: boolean): void;
   /** Closes this menu and every menu it opened from (an item ran). */
   closeTree(change?: ChangeOptions): void;
+  /**
+   * A release over a submenu's item: ends the press, drag and release
+   * from the trigger of the menu the tree opened from, if `event` releases
+   * it, and says whether it moved far enough to run the item.
+   */
+  releaseDrag(event: PointerEvent): boolean;
   /** Tab from inside a submenu: closes every level and moves on. */
   onPopupKeyDown(event: KeyboardEvent): void;
   /** Focus is in the menu or a submenu, and whether it is visible. */
