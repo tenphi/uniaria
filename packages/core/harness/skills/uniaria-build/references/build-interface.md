@@ -91,7 +91,7 @@ const wifi = useSwitch(() => ({
 </template>
 ```
 
-**Custom elements**: import the registering entry once, and mark the parts in your markup: the root with `data-uni="<name>"`, every other part with `data-element` and its name capitalized, items with `data-key`.
+**Custom elements**: import the registering entry once, and mark the parts in your markup inside it: the root with `data-uni="<name>"` (an element of its own, never the custom element itself), every other part with `data-element` and its name capitalized, items with `data-key`.
 
 ```html
 <uni-switch>
