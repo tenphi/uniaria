@@ -56,13 +56,15 @@ interface RoveOptions {
   readonly previous?: string;
   /** Whether Home and End move too. */
   readonly hasHomeEnd?: boolean;
+  /** Whether arrows wrap past the ends, else stop there. */
+  readonly shouldWrap?: boolean;
   readonly onMove?: (item: HTMLElement) => void;
 }
 
 /**
  * Roving focus done by hand: arrows, and Home and End unless left out, move
- * focus and the tab stop among `selector`'s items, wrapping, and `onMove`
- * runs on the item they reach.
+ * focus and the tab stop among `selector`'s items, wrapping unless told not
+ * to, and `onMove` runs on the item they reach.
  */
 function rove(
   container: HTMLElement,
@@ -71,6 +73,7 @@ function rove(
     next = 'ArrowDown',
     previous = 'ArrowUp',
     hasHomeEnd = true,
+    shouldWrap = true,
     onMove,
   }: RoveOptions = {},
 ): HTMLElement {
@@ -85,7 +88,9 @@ function rove(
     const move = moves[event.key];
     if (move === undefined) return;
     event.preventDefault();
-    const target = items[(move + items.length) % items.length]!;
+    const target = shouldWrap
+      ? items[(move + items.length) % items.length]!
+      : items[Math.min(Math.max(move, 0), items.length - 1)]!;
     for (const item of items) item.tabIndex = item === target ? 0 : -1;
     target.focus();
     onMove?.(target);
@@ -170,6 +175,66 @@ function toolbar(hasHomeEnd: boolean): HTMLElement {
     'button',
     { next: 'ArrowRight', previous: 'ArrowLeft', hasHomeEnd },
   );
+}
+
+/** A menubar of three items, which `options` move among. */
+function menubar(options: RoveOptions): HTMLElement {
+  return rove(
+    render(`
+      <div role="menubar" aria-label="Editor">
+        <div role="menuitem" tabindex="0">File</div>
+        <div role="menuitem" tabindex="-1">Edit</div>
+        <div role="menuitem" tabindex="-1">View</div>
+      </div>`),
+    '[role=menuitem]',
+    { next: 'ArrowRight', previous: 'ArrowLeft', ...options },
+  );
+}
+
+/**
+ * An open menu and the button that opens it, whose Enter runs an item's
+ * action into `actions`. `options` move among its items, which typeahead
+ * reaches too.
+ */
+function menuButton(actions: string[], options?: RoveOptions): HTMLElement {
+  const root = render(`
+    <div>
+      <button type="button" id="edit" aria-haspopup="menu" aria-expanded="true" aria-controls="edit-menu">Edit</button>
+      <div role="menu" id="edit-menu" aria-labelledby="edit">
+        <div role="menuitem" tabindex="-1">Cut</div>
+        <div role="menuitem" tabindex="-1">Copy</div>
+        <div role="menuitem" tabindex="-1">Paste</div>
+      </div>
+    </div>`);
+  const trigger = root.querySelector<HTMLElement>('#edit')!;
+  const menu = root.querySelector<HTMLElement>('[role=menu]')!;
+  const items = [...menu.querySelectorAll<HTMLElement>('[role=menuitem]')];
+  const setOpen = (isOpen: boolean) => {
+    menu.hidden = !isOpen;
+    trigger.setAttribute('aria-expanded', String(isOpen));
+    (isOpen ? items[0]! : trigger).focus();
+  };
+  trigger.addEventListener('click', () =>
+    setOpen(trigger.getAttribute('aria-expanded') !== 'true'),
+  );
+  rove(menu, '[role=menuitem]', options);
+  menu.addEventListener('keydown', (event) => {
+    const item = event.target as HTMLElement;
+    const match = items.find((other) =>
+      other.textContent!.toLowerCase().startsWith(event.key),
+    );
+    if (event.key === 'Escape') {
+      setOpen(false);
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      actions.push(item.textContent!);
+      setOpen(false);
+    } else if (event.key.length === 1 && match) {
+      match.focus();
+    }
+  });
+  items[0]!.focus();
+  return root;
 }
 
 /**
@@ -398,47 +463,23 @@ describe('widgets that follow their pattern pass', () => {
   });
 
   it('a menu button and its open menu, with Escape and Enter', async () => {
-    const root = render(`
-      <div>
-        <button type="button" id="edit" aria-haspopup="menu" aria-expanded="true" aria-controls="edit-menu">Edit</button>
-        <div role="menu" id="edit-menu" aria-labelledby="edit">
-          <div role="menuitem" tabindex="-1">Cut</div>
-          <div role="menuitem" tabindex="-1">Copy</div>
-          <div role="menuitem" tabindex="-1">Paste</div>
-        </div>
-      </div>`);
-    const trigger = root.querySelector<HTMLElement>('#edit')!;
-    const menu = root.querySelector<HTMLElement>('[role=menu]')!;
-    const items = [...menu.querySelectorAll<HTMLElement>('[role=menuitem]')];
-    const setOpen = (isOpen: boolean) => {
-      menu.hidden = !isOpen;
-      trigger.setAttribute('aria-expanded', String(isOpen));
-      (isOpen ? items[0]! : trigger).focus();
-    };
     const actions: string[] = [];
-    trigger.addEventListener('click', () =>
-      setOpen(trigger.getAttribute('aria-expanded') !== 'true'),
-    );
-    rove(menu, '[role=menuitem]');
-    menu.addEventListener('keydown', (event) => {
-      const item = event.target as HTMLElement;
-      const match = items.find((other) =>
-        other.textContent!.toLowerCase().startsWith(event.key),
-      );
-      if (event.key === 'Escape') {
-        setOpen(false);
-      } else if (event.key === 'Enter') {
-        event.preventDefault();
-        actions.push(item.textContent!);
-        setOpen(false);
-      } else if (event.key.length === 1 && match) {
-        match.focus();
-      }
-    });
-    items[0]!.focus();
+    const root = menuButton(actions);
     await checkPattern(root, 'menu');
     expect(actions).toEqual(['Cut']);
-    expect(menu.hidden).toBe(false);
+    expect(root.querySelector<HTMLElement>('[role=menu]')!.hidden).toBe(false);
+  });
+
+  it('a menu whose arrows wrap, without Home and End', async () => {
+    const actions: string[] = [];
+    await checkPattern(menuButton(actions, { hasHomeEnd: false }), 'menu');
+    expect(actions).toEqual(['Cut']);
+  });
+
+  it('a menu whose arrows stop at the ends, with Home and End', async () => {
+    const actions: string[] = [];
+    await checkPattern(menuButton(actions, { shouldWrap: false }), 'menu');
+    expect(actions).toEqual(['Cut']);
   });
 
   it("a menubar in the APG's markup, whose items name no menu", async () => {
@@ -473,6 +514,16 @@ describe('widgets that follow their pattern pass', () => {
     });
     await checkPattern(root, 'menubar');
     expect(menu.hidden).toBe(true);
+  });
+
+  it('a menubar whose arrows stop at the ends, with Home and End', async () => {
+    const root = menubar({ shouldWrap: false });
+    await checkPattern(root, 'menubar');
+    expect(document.activeElement!.textContent).toBe('File');
+  });
+
+  it('a menubar whose arrows wrap, without Home and End', async () => {
+    await checkPattern(menubar({ hasHomeEnd: false }), 'menubar');
   });
 
   it('a non-modal dialog last in the page, whose Tab leaves the page', async () => {
@@ -540,6 +591,16 @@ describe('broken widgets fail with every problem in one error', () => {
       'checkPattern found 2 problems with the toolbar pattern:\n' +
         '- button "Italic": Home should move focus to the first control, button "Bold", but focus stayed (APG toolbar).\n' +
         '- button "Italic": End should move focus to the last control, button "Underline", but focus stayed (APG toolbar).',
+    );
+  });
+
+  it('a menubar whose arrows stop at the ends, without Home and End', async () => {
+    const root = menubar({ shouldWrap: false, hasHomeEnd: false });
+    const reason = "where arrows don't wrap, Home and End go to the ends";
+    expect(await problemsOf(root, 'menubar')).toBe(
+      'checkPattern found 2 problems with the menubar pattern:\n' +
+        `- div[role=menuitem] "Edit": Home should move focus to the first item, div[role=menuitem] "File", but focus stayed; ${reason} (APG menubar).\n` +
+        `- div[role=menuitem] "Edit": End should move focus to the last item, div[role=menuitem] "View", but focus stayed; ${reason} (APG menubar).`,
     );
   });
 

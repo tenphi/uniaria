@@ -128,7 +128,7 @@ export async function listbox(context: PatternContext): Promise<void> {
   const start = await checkNavigation(context, composite, {
     next: [arrows.next],
     previous: [arrows.previous],
-    hasHomeEnd: true,
+    homeEnd: 'always',
   });
   const isFixed =
     box.getAttribute('aria-readonly') === 'true' || isDisabledElement(box);
@@ -227,7 +227,7 @@ export async function tabs(context: PatternContext): Promise<void> {
     next: [arrows.next],
     previous: [arrows.previous],
     shouldWrap: true,
-    hasHomeEnd: true,
+    homeEnd: 'always',
   });
   // Automatic tabs activate a tab when it takes focus; manual ones on Enter or
   // Space.
@@ -374,7 +374,7 @@ export async function radioGroup(context: PatternContext): Promise<void> {
     next: ['ArrowDown', forward],
     previous: ['ArrowUp', back],
     shouldWrap: true,
-    hasHomeEnd: false,
+    homeEnd: 'never',
     onMove: (key, radio) => {
       if (isGroupReadOnly) {
         checkKept(key, radio);
@@ -424,7 +424,7 @@ export async function toolbar(context: PatternContext): Promise<void> {
   await checkNavigation(context, composite, {
     next: [arrows.next],
     previous: [arrows.previous],
-    hasHomeEnd: true,
+    homeEnd: 'always',
   });
   await returnTo(context, composite, start, arrows);
 }
@@ -446,8 +446,8 @@ export const ownItems = (container: Element): Element[] =>
   );
 
 /**
- * Menubar: one tab stop, wrapping arrows, Home and End, and the arrow across it
- * opening an item's menu.
+ * Menubar: one tab stop, arrows that may wrap, Home and End where they
+ * don't, and the arrow across it opening an item's menu.
  */
 export async function menubar(context: PatternContext): Promise<void> {
   const bar = findWidget(context, ['menubar']);
@@ -485,8 +485,7 @@ export async function menubar(context: PatternContext): Promise<void> {
   await checkNavigation(context, composite, {
     next: [arrows.next],
     previous: [arrows.previous],
-    shouldWrap: true,
-    hasHomeEnd: true,
+    homeEnd: 'unless-wrapping',
   });
   const opener = composite
     .items()
@@ -605,7 +604,7 @@ export async function tree(context: PatternContext): Promise<void> {
   await checkNavigation(context, composite, {
     next: [arrows.next],
     previous: [arrows.previous],
-    hasHomeEnd: true,
+    homeEnd: 'always',
   });
   await checkBranch(context, composite, isRtl(box));
   await checkTypeahead(context, composite, arrows);

@@ -389,8 +389,8 @@ It checks, in order:
 | Pattern                 | Checks                                                                                                                                                                      |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `listbox`               | Options with `aria-selected`; arrows, Home and End; Space selects (toggles in a multi-select list); typeahead. A combobox's list needs no tab stop or focus of its own.     |
-| `menu`                  | An open menu and its button (`aria-haspopup`, `aria-expanded`); arrows, Home, End and typeahead; Escape closes it back to the button; Enter opens it and activates an item. |
-| `menubar`               | Wrapping arrows, Home and End; the arrow across the bar opens an item's menu with focus inside, and Escape closes it.                                                       |
+| `menu`                  | An open menu and its button (`aria-haspopup`, `aria-expanded`); arrows, typeahead, Home and End unless arrows wrap; Escape closes it; Enter opens it and activates an item. |
+| `menubar`               | Arrows, and Home and End unless they wrap; the arrow across the bar opens an item's menu with focus inside, and Escape closes it.                                           |
 | `tabs`                  | A named tab list, one selected tab on the tab stop, panels labelled by their tabs; wrapping arrows, Home and End; Enter and Space activate.                                 |
 | `radio-group`           | One checked radio on the tab stop; Space checks; every arrow moves, checks and wraps.                                                                                       |
 | `toolbar`               | Arrows along its orientation, Home and End; a name when the page has more than one toolbar.                                                                                 |

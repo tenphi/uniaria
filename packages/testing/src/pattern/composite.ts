@@ -158,6 +158,7 @@ async function expectMove(
   key: string,
   allowed: readonly Element[],
   expected: string,
+  reason?: string,
 ): Promise<Element> {
   const from = currentItem(context, composite);
   await context.press(key);
@@ -170,7 +171,7 @@ async function expectMove(
       : `focus went to ${describeElement(to)}`;
   context.problem(
     from ?? composite.container,
-    `${key} should move focus to ${expected}, ${describeElement(allowed[0])}, but ${outcome} (APG ${composite.source}).`,
+    `${key} should move focus to ${expected}, ${describeElement(allowed[0])}, but ${outcome}${reason ? `; ${reason}` : ''} (APG ${composite.source}).`,
   );
   // Every later key would start from outside the composite.
   if (!to) throw STOPPED;
@@ -212,7 +213,11 @@ export interface NavigationMoves {
   readonly previous: readonly string[];
   /** Whether arrows wrap past the ends: required, forbidden, or left open. */
   readonly shouldWrap?: boolean;
-  readonly hasHomeEnd: boolean;
+  /**
+   * Whether Home and End move to the first and last item: always, never,
+   * or only where the arrows don't wrap, as in a menu.
+   */
+  readonly homeEnd: 'always' | 'never' | 'unless-wrapping';
   /**
    * Runs after every move, for what a move also changes, like checking a radio.
    */
@@ -221,8 +226,9 @@ export interface NavigationMoves {
 
 /**
  * Checks the arrows, and Home and End where the pattern has them: from the
- * item that has focus, forward and back, then past both ends. Returns the
- * item focus started on, for `returnTo`.
+ * item that has focus, forward and back, then past both ends. Where Home and
+ * End depend on wrapping, they are checked when the arrow past the end
+ * doesn't wrap. Returns the item focus started on, for `returnTo`.
  */
 export async function checkNavigation(
   context: PatternContext,
@@ -244,7 +250,7 @@ export async function checkNavigation(
     );
     moves.onMove?.(key, to);
   };
-  const jump = async (key: 'Home' | 'End') => {
+  const jump = async (key: 'Home' | 'End', reason?: string) => {
     const all = composite.items();
     const allowed =
       key === 'Home'
@@ -256,13 +262,14 @@ export async function checkNavigation(
       key,
       allowed,
       `the ${key === 'Home' ? 'first' : 'last'} ${composite.noun}`,
+      reason,
     );
     moves.onMove?.(key, to);
   };
-  if (moves.hasHomeEnd) await jump('Home');
+  if (moves.homeEnd === 'always') await jump('Home');
   for (const key of moves.next) await step(key, true);
   for (const key of moves.previous) await step(key, false);
-  if (moves.hasHomeEnd) {
+  if (moves.homeEnd === 'always') {
     await jump('End');
   } else {
     // Walks to the last item, a step at a time.
@@ -275,8 +282,15 @@ export async function checkNavigation(
     }
   }
   // Past the end, then back.
+  const last = currentItem(context, composite);
   await step(nextKey, true);
+  const hasWrapped = currentItem(context, composite) !== last;
   await step(previousKey, false);
+  if (moves.homeEnd === 'unless-wrapping' && !hasWrapped) {
+    const reason = "where arrows don't wrap, Home and End go to the ends";
+    await jump('Home', reason);
+    await jump('End', reason);
+  }
   return start;
 }
 

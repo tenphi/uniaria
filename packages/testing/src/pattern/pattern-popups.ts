@@ -111,8 +111,8 @@ async function hasClosedOnEscape(
 }
 
 /**
- * Menu: an open menu and its button, items with their states, arrows, Home and
- * End, typeahead, Escape and Enter.
+ * Menu: an open menu and its button, items with their states, arrows that
+ * may wrap, Home and End where they don't, typeahead, Escape and Enter.
  */
 export async function menu(context: PatternContext): Promise<void> {
   const popup = findWidget(context, ['menu']);
@@ -193,7 +193,7 @@ export async function menu(context: PatternContext): Promise<void> {
   await checkNavigation(context, composite, {
     next: [arrows.next],
     previous: [arrows.previous],
-    hasHomeEnd: true,
+    homeEnd: 'unless-wrapping',
   });
   await checkTypeahead(context, composite, arrows);
   await returnTo(context, composite, start, arrows);
