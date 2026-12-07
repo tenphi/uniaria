@@ -302,13 +302,27 @@ const select = (props: PickerProps = {}) => `
     </div>
   </uni-select>`;
 
+/**
+ * The options, each text an `optionText` part with the letters that match
+ * `text` marked, as `matchSegments()` cuts them.
+ */
+const markedOptions = (text: string) =>
+  OPTIONS.replaceAll(
+    /(<div data-element="Option" data-key="(\w+)">)(\w+)</g,
+    (_, open: string, key: string, label: string) =>
+      `${open}<span data-element="OptionText" data-key="${key}">${label.replaceAll(
+        new RegExp(`(${text})`, 'gi'),
+        '<mark>$1</mark>',
+      )}</span><`,
+  );
+
 // The input's `value` seeds the text, which filters the list from the start.
 const autocomplete = (props: PickerProps & { readonly text?: string } = {}) => `
   <uni-autocomplete${pickerAttributes(props)}>
     <div data-uni="autocomplete" style="inline-size: 140px">
       <label data-element="Label">Fruit</label>
       <input data-element="Input" type="search" placeholder="Search" value="${props.text ?? ''}" />
-      <div data-element="List">${OPTIONS}</div>
+      <div data-element="List">${props.text ? markedOptions(props.text) : OPTIONS}</div>
       <p data-element="Empty">No fruit matches.</p>
     </div>
   </uni-autocomplete>`;

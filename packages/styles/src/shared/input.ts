@@ -5,17 +5,25 @@ import type { Styles } from '@tenphi/tasty';
  * border, in the danger border while invalid and the disabled theme while
  * disabled. Its focus ring shows on any focus within it, as a text control
  * shows focus, in the danger theme's outline while invalid. `disabled` is
- * the state that says the box is disabled.
+ * the state that says the box is disabled, and `readOnly`, if any, the one
+ * that gives it UI Kit's read-only fill, a step off the surface; UI Kit
+ * also halves its border then, which the border's floor rules out.
  */
-function boxStyles(disabled: string) {
+function boxStyles(disabled: string, readOnly?: string) {
   // Inferred, not `Styles`: a declaration has to name the object's type,
   // and `Styles` reaches types the package doesn't export.
   return {
     boxSizing: 'border-box',
-    // eslint-disable-next-line tasty/consistent-token-usage -- WCAG 2.5.8 counts CSS pixels, whatever the root font size
+    // WCAG 2.5.8 counts CSS pixels, whatever the root font size.
     blockSize: 'min max(24px, $uni-control-height)',
     radius: '1r',
-    fill: { '': '#uni-surface', [disabled]: '#uni-disabled-surface' },
+    fill: readOnly
+      ? {
+          '': '#uni-surface',
+          [readOnly]: '#uni-surface-hover',
+          [disabled]: '#uni-disabled-surface',
+        }
+      : { '': '#uni-surface', [disabled]: '#uni-disabled-surface' },
     border: {
       '': '1bw #uni-border',
       invalid: '1bw #uni-danger-border',
@@ -44,9 +52,13 @@ function boxStyles(disabled: string) {
  * The box of a component with an `Input` part: TextField's and
  * NumberField's wrapper, an input without a wrapper. Disabled with its
  * root, its native input before a custom element upgrades, or itself.
+ * Read-only with its root, unless it shows a placeholder: the soft text
+ * keeps 4.5:1 on the surface only (4.20:1 on the read-only fill in the
+ * dark scheme).
  */
 export const inputBoxStyles = boxStyles(
   '(@uni-input-disabled | @own(@uni-disabled))',
+  '(readonly & !@own(:is(:placeholder-shown, :has(Input:placeholder-shown))))',
 );
 
 /**
@@ -64,7 +76,6 @@ export const inputTextStyles = {
   fontFamily: 'inherit',
   // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
   fontSize: '$uni-font-size',
-  // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
   lineHeight: '$uni-line-height',
 
   '&::placeholder': { color: '#uni-text-soft' },
@@ -164,7 +175,6 @@ export const boxButtonStyles = {
   fontFamily: 'inherit',
   // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
   fontSize: '$uni-font-size',
-  // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
   lineHeight: 1,
   transition: {
     '': 'fill $uni-transition',

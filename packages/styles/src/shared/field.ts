@@ -18,7 +18,6 @@ export const fieldLabelStyles = {
   fontSize: '$uni-font-size',
   // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
   fontWeight: '500',
-  // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
   lineHeight: '$uni-line-height',
 } satisfies Styles;
 
@@ -41,7 +40,6 @@ export const fieldDescriptionStyles = {
   fontSize: '$uni-font-size-small',
   // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
   fontWeight: '500',
-  // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
   lineHeight: '$uni-line-height-small',
 } satisfies Styles;
 
@@ -55,7 +53,6 @@ export const fieldErrorStyles = {
   fontSize: '$uni-font-size-small',
   // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
   fontWeight: '500',
-  // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
   lineHeight: '$uni-line-height-small',
 } satisfies Styles;
 

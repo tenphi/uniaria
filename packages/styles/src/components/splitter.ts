@@ -5,7 +5,9 @@ import type { Styles } from '@tenphi/tasty';
  * panels in the border color, the accent's border while the pointer is
  * over it or drags it, and the focus ring around it on keyboard focus.
  * The line is the handle's border on a box of no size, so forced colors
- * keep it; there it turns `Highlight` in use.
+ * keep it; there it turns `Highlight` in use. Disabled, it takes the
+ * disabled theme's border (`GrayText` under forced colors) and the default
+ * cursor, as other controls show disabled.
  *
  * The handle is what the pointer presses, so a `::before` widens it to 8
  * pixels across, centered on the line, and to 24 under a coarse pointer
@@ -48,9 +50,11 @@ export const splitterStyles = {
     inlineBorder: {
       '': '1bw #uni-border start',
       '@own(hovered) | @own(dragging)': '1bw #uni-accent-border start',
+      '@own(disabled)': '1bw #uni-disabled-border start',
       '@uni-forced-colors': '1bw CanvasText start',
       '@uni-forced-colors & (@own(hovered) | @own(dragging))':
         '1bw Highlight start',
+      '@uni-forced-colors & @own(disabled)': '1bw GrayText start',
       '@own(orientation=vertical)': false,
     },
     blockBorder: {
@@ -58,9 +62,13 @@ export const splitterStyles = {
       '@own(orientation=vertical)': '1bw #uni-border start',
       '@own(orientation=vertical) & (@own(hovered) | @own(dragging))':
         '1bw #uni-accent-border start',
+      '@own(orientation=vertical) & @own(disabled)':
+        '1bw #uni-disabled-border start',
       '@own(orientation=vertical) & @uni-forced-colors': '1bw CanvasText start',
       '@own(orientation=vertical) & @uni-forced-colors & (@own(hovered) | @own(dragging))':
         '1bw Highlight start',
+      '@own(orientation=vertical) & @uni-forced-colors & @own(disabled)':
+        '1bw GrayText start',
     },
     outline: {
       '': '0 #clear',

@@ -22,6 +22,10 @@ export const checkMarkStyles = {
  * A chevron pointing down, the sign that a picker opens: two borders of a
  * 6-pixel square turned 45 degrees, raised by the half of the square the
  * borders leave empty. It doesn't mirror in right-to-left text either.
+ * While its picker is `open` it points up, flipped about its box as UI
+ * Kit's direction icon flips, linearly. The flip comes first in
+ * `transform`, so it turns the chevron and its offset over whole, which
+ * `scale` beside `rotate` can't: it would flip the square before the turn.
  */
 export const chevronStyles = {
   content: '""',
@@ -30,6 +34,12 @@ export const chevronStyles = {
   inlineSize: 'fixed .375rem',
   blockSize: 'fixed .375rem',
   border: '1.5bw #current right bottom',
-  rotate: '45deg',
-  translate: '0 -.125rem',
+  transform: {
+    '': 'scaleY(1) translateY(-.125rem) rotate(45deg)',
+    open: 'scaleY(-1) translateY(-.125rem) rotate(45deg)',
+  },
+  transition: {
+    '': 'transform $uni-transition linear',
+    '@uni-reduced-motion': false,
+  },
 } satisfies Styles;
