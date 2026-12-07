@@ -524,7 +524,9 @@ of them. It has:
 - `keys`: every key inside, row by row.
 - `includes(key)`: whether a key is inside, for `aria-selected`.
 - `edges(key)`: the sides a cell inside sits on, such as `'top left'`, to
-  outline the range with `[data-range-edge~="top"]`.
+  outline the range with `[data-range-edge~="top"]`. Beside the missing
+  cells of a short last row, the range ends too: a cell with none below it
+  has `bottom`, and the row's last cell has `right`.
 
 `cellRangeChanges(before, after)` is the cells whose state differs between
 two ranges: those that joined or left, and those whose edges moved. Pass

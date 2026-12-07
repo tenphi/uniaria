@@ -21,12 +21,17 @@ afterEach(() => {
 // e f g h
 // i j k l
 const KEYS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l'];
-const COLUMNS = 4;
 
 function mount(
-  options: Partial<CellRangeOptions> & { dir?: 'ltr' | 'rtl' } = {},
+  options: Partial<CellRangeOptions> & {
+    dir?: 'ltr' | 'rtl';
+    /** Another grid's cells and columns. */
+    grid?: { keys: string[]; columns: number };
+  } = {},
 ) {
-  const { dir = 'ltr', ...rest } = options;
+  const { dir = 'ltr', grid = { keys: KEYS, columns: 4 }, ...rest } = options;
+  /** The grid the range reads, which `relayout()` changes. */
+  let layout = grid;
   const changes: { value: CellRangeValue | null; reason?: string }[] = [];
   const messages: string[] = [];
   const presses: string[] = [];
@@ -40,7 +45,7 @@ function mount(
     setup(ctx) {
       const collection = () =>
         createListCollection(
-          KEYS.map((key) => ({ key })),
+          grid.keys.map((key) => ({ key })),
           {
             getKey: (item) => item.key,
             getTextValue: (item) => item.key,
@@ -51,7 +56,6 @@ function mount(
       const list = collection();
       const element = (key: string) =>
         ctx.itemElement('cell', key) as HTMLElement | null;
-      const layout = { keys: KEYS, columns: COLUMNS };
       const roving = createRovingFocus(ctx, {
         collection: () => list,
         element,
@@ -104,10 +108,10 @@ function mount(
   root.dir = dir;
   root.setAttribute(
     'style',
-    `display: grid; grid-template-columns: repeat(${COLUMNS}, 40px); grid-auto-rows: 30px`,
+    `display: grid; grid-template-columns: repeat(${grid.columns}, 40px); grid-auto-rows: 30px`,
   );
   const cells = new Map<string, HTMLElement>();
-  for (const key of KEYS) {
+  for (const key of grid.keys) {
     const cell = document.createElement('div');
     cell.id = `cell-${key}`;
     cell.textContent = key.toUpperCase();
@@ -127,10 +131,23 @@ function mount(
     instance.stop();
   });
   const selected = () =>
-    KEYS.filter(
+    grid.keys.filter(
       (key) => cells.get(key)!.getAttribute('aria-selected') === 'true',
     );
-  return { instance, root, cells, changes, messages, presses, selected };
+  /** Gives the range another layout, as cells come and go. */
+  const relayout = (next: { keys: string[]; columns: number }) => {
+    layout = next;
+  };
+  return {
+    instance,
+    root,
+    cells,
+    changes,
+    messages,
+    presses,
+    selected,
+    relayout,
+  };
 }
 
 function key(target: Element, name: string, init: KeyboardEventInit = {}) {
@@ -406,5 +423,100 @@ describe('createCellRange actions', () => {
       reason: 'navigation',
       source: 'keyboard',
     });
+  });
+});
+
+// a b c
+// d e f
+// g h
+const SHORT = { keys: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], columns: 3 };
+
+describe('createCellRange in a grid whose last row is short', () => {
+  it('grows along the short row without jumping to the row above', () => {
+    const { cells, selected } = mount({ grid: SHORT });
+    const g = cells.get('g')!;
+    g.focus();
+    key(g, 'ArrowRight', { shiftKey: true });
+    expect(selected()).toEqual(['g', 'h']);
+    // h ends the row: there is no further to go.
+    expect(key(g, 'ArrowRight', { shiftKey: true }).defaultPrevented).toBe(
+      true,
+    );
+    expect(selected()).toEqual(['g', 'h']);
+    key(g, 'Escape');
+    key(g, 'End', { shiftKey: true });
+    expect(selected()).toEqual(['g', 'h']);
+    key(g, 'Escape');
+    key(g, 'ArrowRight', { shiftKey: true, ctrlKey: true });
+    expect(selected()).toEqual(['g', 'h']);
+  });
+
+  it('takes the short row alone with Shift+Space and selectRows()', () => {
+    const { instance, cells, selected } = mount({ grid: SHORT });
+    const h = cells.get('h')!;
+    h.focus();
+    key(h, ' ', { shiftKey: true });
+    expect(selected()).toEqual(['g', 'h']);
+    key(h, 'Escape');
+    expect(instance.api.range.selectRows(2)).toBe(true);
+    expect(selected()).toEqual(['g', 'h']);
+  });
+
+  it('outlines the cells beside its missing cells', () => {
+    const { instance, cells } = mount({ grid: SHORT });
+    instance.api.range.select({ anchor: 'f', end: 'g' });
+    // Nothing is below f or right of h.
+    expect(cells.get('f')!.getAttribute('data-range-edge')).toBe(
+      'top right bottom',
+    );
+    expect(cells.get('h')!.getAttribute('data-range-edge')).toBe(
+      'right bottom',
+    );
+    expect(cells.get('e')!.getAttribute('data-range-edge')).toBe('top');
+  });
+});
+
+describe('createCellRange when cells go', () => {
+  // The first row goes, with the range's corners in it.
+  const LATER = { keys: KEYS.slice(4), columns: 4 };
+
+  it('grows from the active cell once the range has lost a corner', () => {
+    const { instance, cells, selected, relayout } = mount();
+    const g = cells.get('g')!;
+    g.focus();
+    instance.api.range.select({ anchor: 'b', end: 'c' });
+    relayout(LATER);
+    expect(instance.api.range.range()).toBe(null);
+    key(g, 'ArrowRight', { shiftKey: true });
+    expect(selected()).toEqual(['g', 'h']);
+  });
+
+  it('stretches from the active cell with Shift and a press', () => {
+    const { instance, cells, selected, relayout } = mount();
+    const g = cells.get('g')!;
+    g.focus();
+    instance.api.range.select({ anchor: 'b', end: 'c' });
+    relayout(LATER);
+    const k = cells.get('k')!;
+    pointer('pointerdown', centerOf(k), { shiftKey: true }, k);
+    pointer('pointerup', centerOf(k), { shiftKey: true }, k);
+    expect(selected()).toEqual(['g', 'k']);
+  });
+
+  it('leaves Escape alone, since no range is left', () => {
+    const { instance, cells, relayout } = mount();
+    const g = cells.get('g')!;
+    g.focus();
+    instance.api.range.select({ anchor: 'b', end: 'c' });
+    relayout(LATER);
+    expect(key(g, 'Escape').defaultPrevented).toBe(false);
+  });
+
+  it('copies the active cell once the range has lost a corner', () => {
+    const { instance, cells, relayout } = mount();
+    cells.get('g')!.focus();
+    instance.api.range.select({ anchor: 'b', end: 'c' });
+    relayout(LATER);
+    expect(instance.api.range.text((each) => each.toUpperCase())).toBe('G');
   });
 });

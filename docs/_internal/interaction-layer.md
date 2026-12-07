@@ -598,8 +598,13 @@ mouse or pen drag paints and Shift with a press stretches. Where it differs
 from UI SDK: touch doesn't paint, so a finger scrolls; a key from a control
 inside a cell is left to it; `cellProps(key, handlers)` wraps the cell's
 other handlers and ends their press when a paint starts; the reasons are
-UniAria's (`navigation`, `press`, `drag`, `action`). Not built: ranges over
-rows that aren't rendered.
+UniAria's (`navigation`, `press`, `drag`, `action`); a range that lost a
+corner when cells went is no range, so Shift grows one from the active cell
+and Escape is left alone (UI SDK's cells are row and column numbers, which
+can't go); and a short last row, which UI SDK's grids never have, stops
+Shift with Right and End at its last cell, is taken alone by Shift+Space,
+and puts an edge beside its missing cells. Not built: ranges over rows that
+aren't rendered.
 
 Auto scroll (#111, #123) is UI SDK's `createAutoScroll`, which
 `createReorder`, `createMove`, `createLasso` and `createCellRange` run
