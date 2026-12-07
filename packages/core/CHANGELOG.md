@@ -1,5 +1,31 @@
 # @uniaria/core
 
+## 0.15.5
+
+### Patch Changes
+
+- [#264](https://github.com/tenphi/uniaria/pull/264) [`4b59449`](https://github.com/tenphi/uniaria/commit/4b5944923b64bae1770e2fe2472da79e68eda6fa) Thanks [@tenphi](https://github.com/tenphi)! - Fix interaction bugs in `@uniaria/core/dom`. `createInlineEdit` fills
+  an input that stays from one key to the next with the new key's text
+  instead of saving the old text under the new key, starts the next key when
+  the one being edited ends empty, and calls `onCommit` once when it renders
+  without the input. `createStickToBottom` follows again when the scrollbar
+  comes back to the end, and keeps following when a wheel or key scrolls a
+  scroller inside a row. `createContextMenu` no longer opens on a Mac's
+  Control+Enter that a handler prevented. `avoidKeyboard` lifts the element
+  again when bound again while a transition takes it back down.
+
+- [#265](https://github.com/tenphi/uniaria/pull/265) [`036967a`](https://github.com/tenphi/uniaria/commit/036967aa677b2794f5665a47a4824dbbd7cda7f9) Thanks [@tenphi](https://github.com/tenphi)! - Autocomplete and Combobox no longer announce the old option count when typing opens the list in React or Vue while the next options load. React and Vue pass the `isLoading` that typing starts in a render after the input event, which had already opened the list and announced the count of the items still in it. A count is now announced a task after it changes, and loading that starts before then drops it.
+
+- [#262](https://github.com/tenphi/uniaria/pull/262) [`1f5c62b`](https://github.com/tenphi/uniaria/commit/1f5c62b31c1827a50ac1012000819c26482f0c3c) Thanks [@tenphi](https://github.com/tenphi)! - Positioning fixes for popovers, tooltips and the lists of Select and Combobox:
+  
+  - Under a CSS `zoom` on the part or around it (`body { zoom: 0.8 }`), script mode places the part next to its anchor. It used to place it at the zoomed distance from the viewport's corner, and both modes wrote `--anchor-width` and `--available-*` in screen pixels, which the zoom scaled again.
+  - A part whose content grows while it is open next to the viewport's edge widens and moves over, as CSS anchor positioning does. It used to wrap its content in the room left of where it was.
+  - Logical areas (`block-end span-inline-end`, Select's and Combobox's default) follow the page's direction when only `<body>` sets `dir`, as CSS does.
+  - `flip-start` swaps sides in the page's direction, as CSS does, not in the part's own.
+  - In CSS mode, the anchor keeps the `anchor-name` values its style sheets give it while the part is open. The inline name UniAria adds used to replace them.
+
+- [#263](https://github.com/tenphi/uniaria/pull/263) [`f003324`](https://github.com/tenphi/uniaria/commit/f003324b5a1e15ce80880a1770c6e280b4640ef2) Thanks [@tenphi](https://github.com/tenphi)! - Fix cell ranges in a grid whose last row is short, and ranges that lost a corner. `createCellRange`: Shift with Right, End or Ctrl+Right on a short last row stops at its last cell instead of jumping the range to the row above; Shift+Space and `selectRows()` on that row take it alone instead of two rows. A range whose corner left the layout counts as none: Shift with an arrow or a press grows one from the active cell again, `text()` copies the active cell, and Escape is left alone. `cellRange().edges()` puts `bottom` and `right` beside a short last row's missing cells, so the outline closes.
+
 ## 0.15.4
 
 ### Patch Changes

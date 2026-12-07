@@ -1,5 +1,12 @@
 # @uniaria/react
 
+## 0.15.5
+
+### Patch Changes
+
+- Updated dependencies [[`4b59449`](https://github.com/tenphi/uniaria/commit/4b5944923b64bae1770e2fe2472da79e68eda6fa), [`036967a`](https://github.com/tenphi/uniaria/commit/036967aa677b2794f5665a47a4824dbbd7cda7f9), [`1f5c62b`](https://github.com/tenphi/uniaria/commit/1f5c62b31c1827a50ac1012000819c26482f0c3c), [`f003324`](https://github.com/tenphi/uniaria/commit/f003324b5a1e15ce80880a1770c6e280b4640ef2)]:
+  - @uniaria/core@0.15.5
+
 ## 0.15.4
 
 ### Patch Changes
