@@ -72,12 +72,17 @@ export const popoverStyles: Styles = {
 
 /**
  * The trigger and its parts, outside the popover: a Button, with the item
- * look while it has a `triggerLabel` (`../shared/item.ts`).
+ * look while it has a `triggerLabel` (`../shared/item.ts`), pressed while
+ * the popover is open, as UI Kit's popover triggers are. Dialog's trigger
+ * isn't: the modal dialog covers it.
  */
-export const popoverTriggerStyles = buttonItemStyles({
-  label: '[data-uni-part="popover-trigger-label"]',
-  description: '[data-uni-part="popover-trigger-description"]',
-});
+export const popoverTriggerStyles = buttonItemStyles(
+  {
+    label: '[data-uni-part="popover-trigger-label"]',
+    description: '[data-uni-part="popover-trigger-description"]',
+  },
+  '(pressed | open)',
+);
 export const popoverTriggerLabelStyles = itemLabelStyles;
 export const popoverTriggerDescriptionStyles = itemDescriptionStyles;
 export const popoverTriggerFrameStyles = buttonFrameStyles;

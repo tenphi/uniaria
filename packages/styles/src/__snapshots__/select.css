@@ -21,7 +21,13 @@
 
 [data-uni="select"]:where(:not([data-disabled])) [data-element="TriggerFrame"]:where(:not([data-uni="select"] [data-uni]:not([data-uni="select"]) *)):where(:not(:disabled, [data-disabled])) { color: var(--uni-text-color); --current-color: var(--uni-text-color); }
 
-[data-uni="select"] [data-element="Trigger"]:where(:not([data-uni="select"] [data-uni]:not([data-uni="select"]) *))::after { content: ""; flex-shrink: 0; box-sizing: border-box; inline-size: .375rem; min-inline-size: .375rem; max-inline-size: .375rem; block-size: .375rem; min-block-size: .375rem; max-block-size: .375rem; border-top: 0 solid currentcolor; border-right: calc(1.5 * var(--uni-border-width)) solid currentcolor; border-bottom: calc(1.5 * var(--uni-border-width)) solid currentcolor; border-left: 0 solid currentcolor; rotate: 45deg; translate: 0 -.125rem; grid-column: chevron; grid-row: 1; margin-inline: calc(calc(0.5 * var(--uni-gap)) + .25rem) .25rem; }
+[data-uni="select"] [data-element="Trigger"]:where(:not([data-uni="select"] [data-uni]:not([data-uni="select"]) *))::after { content: ""; flex-shrink: 0; box-sizing: border-box; inline-size: .375rem; min-inline-size: .375rem; max-inline-size: .375rem; block-size: .375rem; min-block-size: .375rem; max-block-size: .375rem; border-top: 0 solid currentcolor; border-right: calc(1.5 * var(--uni-border-width)) solid currentcolor; border-bottom: calc(1.5 * var(--uni-border-width)) solid currentcolor; border-left: 0 solid currentcolor; grid-column: chevron; grid-row: 1; margin-inline: calc(calc(0.5 * var(--uni-gap)) + .25rem) .25rem; }
+
+[data-uni="select"]:where(:not([data-open])) [data-element="Trigger"]:where(:not([data-uni="select"] [data-uni]:not([data-uni="select"]) *))::after { transform: scaleY(1) translateY(-.125rem) rotate(45deg); }
+
+@media (not (prefers-reduced-motion: reduce)) {
+  [data-uni="select"] [data-element="Trigger"]:where(:not([data-uni="select"] [data-uni]:not([data-uni="select"]) *))::after { transition: transform var(--uni-transition) linear; }
+}
 
 [data-uni="select"] [data-element="Trigger"]:where(:not([data-uni="select"] [data-uni]:not([data-uni="select"]) *)) { box-sizing: border-box; block-size: auto; min-block-size: max(24px, var(--uni-control-height)); max-block-size: initial; border-radius: var(--uni-radius); display: grid; align-items: center; margin: 0px; padding: 0 calc(var(--uni-gap) - var(--uni-border-width)); font-size: var(--uni-font-size); line-height: var(--uni-line-height); font-family: inherit; text-align: start; }
 
@@ -134,6 +140,8 @@
 }
 
 [data-uni="select"]:where([data-disabled]) [data-element="TriggerFrame"]:where(:not([data-uni="select"] [data-uni]:not([data-uni="select"]) *)), [data-uni="select"]:where(:not([data-disabled])) [data-element="TriggerFrame"]:where(:not([data-uni="select"] [data-uni]:not([data-uni="select"]) *)):where(:is(:disabled, [data-disabled])) { color: var(--uni-disabled-text-color); --current-color: var(--uni-disabled-text-color); }
+
+[data-uni="select"]:where([data-open]) [data-element="Trigger"]:where(:not([data-uni="select"] [data-uni]:not([data-uni="select"]) *))::after { transform: scaleY(-1) translateY(-.125rem) rotate(45deg); }
 
 [data-uni="select"]:where(:not([data-disabled]):not([data-readonly])) [data-element="Trigger"]:where(:not([data-uni="select"] [data-uni]:not([data-uni="select"]) *)):where(:not([data-pressed]):not(:disabled, [data-disabled])[data-hovered]) { background-color: var(--uni-surface-hover-color); }
 

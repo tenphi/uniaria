@@ -328,6 +328,13 @@ function ring(element: Element): {
   };
 }
 
+/**
+ * Which way a chevron points: 1 down, -1 up, the sign of its transform's
+ * vertical scale, turned 45 degrees.
+ */
+const flip = (chevron: CSSStyleDeclaration): number =>
+  Math.sign(new DOMMatrix(chevron.transform).d);
+
 /** Opens a select from its trigger and lets the popup settle. */
 async function open(root: Element): Promise<HTMLElement> {
   await pointer.click(part(root, 'Trigger'));
@@ -535,6 +542,16 @@ describe.each([
       expect(ring(part(root, 'Trigger')).width).toBe(2);
       expect(ring(part(root, 'Trigger')).contrast).toBeGreaterThanOrEqual(3);
     });
+
+    test('the chevron points up while the popup is open', async () => {
+      await emulateMedia({ reducedMotion: 'reduce' });
+      const root = await adapter.select();
+      const chevron = () => style(part(root, 'Trigger'), '::after');
+      expect(flip(chevron())).toBe(1);
+      await open(root);
+      expect(flip(chevron())).toBe(-1);
+      await emulateMedia({ reducedMotion: null });
+    });
   });
 
   describe('Autocomplete', () => {
@@ -646,6 +663,21 @@ describe.each([
       expect(highlighted).not.toBeNull();
       expect(ring(highlighted!).width).toBe(2);
       expect(ring(part(root, 'Wrapper')).width).toBe(2);
+    });
+
+    test('while the list is open, the button looks pressed, its chevron up', async () => {
+      await emulateMedia({ reducedMotion: 'reduce' });
+      const root = await adapter.combobox();
+      const button = part(root, 'Button');
+      expect(flip(style(button, '::before'))).toBe(1);
+      await pointer.click(part(root, 'Input'));
+      await type('b');
+      expect(style(part(root, 'Popover')).display).toBe('flex');
+      expect(rgba(style(button).backgroundColor)).toEqual(
+        rgba(token('surface-pressed')),
+      );
+      expect(flip(style(button, '::before'))).toBe(-1);
+      await emulateMedia({ reducedMotion: null });
     });
   });
 
