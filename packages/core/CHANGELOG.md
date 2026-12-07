@@ -1,5 +1,71 @@
 # @uniaria/core
 
+## 0.15.7
+
+### Patch Changes
+
+- [#281](https://github.com/tenphi/uniaria/pull/281) [`8eb524a`](https://github.com/tenphi/uniaria/commit/8eb524aeb88ec4ae6bf609e6f0badb45de9a4ac5) Thanks [@tenphi](https://github.com/tenphi)! - `createCellRange`: a short last row is now part of every cell (Ctrl+A or Command+A, `selectAll()`), whole rows (Shift+Space, `selectRows()`) and whole columns (Ctrl+Space, `selectColumns()`). Their range runs from the top right corner to the bottom left one, the rectangle that holds every cell.
+
+- [#274](https://github.com/tenphi/uniaria/pull/274) [`a118c82`](https://github.com/tenphi/uniaria/commit/a118c823f854bcdc8150102b2759088a3dd1c1d5) Thanks [@tenphi](https://github.com/tenphi)! - Focus and navigation fixes:
+  
+  - `createRovingFocus`: with `allowsPageKeys()` on a horizontal list that reads right to left, Page Down and Page Up move by the root's visible width, as they do left to right. They used to jump to the last or first item.
+  - `createRovingFocus`: `focus(key)` on an item that can't take focus yet, such as a disabled one, waits until it can, as documented. It used to focus the disabled item at once.
+  - `createRovingFocus` and `createFocusRecovery` in a shadow root: focus moves on when the focused item is disabled, or when the item holding focus in one of its controls goes. It used to stay on the disabled item, or fall to the page. A move that waits for an item to render no longer takes focus back from another element in the same shadow root.
+  - `createPanel`: a panel opened or closed while its instance was stopped, such as a custom element opened before it is on the page, starts with `--panel-height` and `--panel-width` at `auto` or `0px`. An open panel used to keep `0px` until it closed and opened again.
+  - `isInView`: the scrolling boxes around a shadow host, and the slot an element shows in, clip it. An element inside a shadow root used to read as in view while scrolled out of a box around its host.
+
+- [#277](https://github.com/tenphi/uniaria/pull/277) [`0c727ad`](https://github.com/tenphi/uniaria/commit/0c727ad84dae202dfe45c2451a39c9b3a699b0d8) Thanks [@tenphi](https://github.com/tenphi)! - Fixes in the direct-manipulation interactions:
+  
+  - `createMove`: a `step()` of 0 lands on whole units, as `createResize` and `createSpans` do. It used to put every dropped or nudged item at `NaN`.
+  - `createMove`: Alt with an arrow nudges only the group's keys that `positions()` has, as a drop does. A key the group still named after it was deleted, like a selected one, used to come back at 0, 0.
+  - `createMove`: a drag near a scroller's edge scrolls the scroller around the item the pointer holds. When the first key of its `group()` had no element, such as a selected item off the board, the drag used not to scroll at all, and when that item sat in another scroller, it used to scroll and follow that one.
+  - `createResize`: a drop no longer brings back a box that `boxes()` lost during the drag, like one another person deleted.
+  - `createResize`: a box drawn with `draw()` on a surface that scrolls itself grows with that scroll, so its corner stays under the pointer. It used to fall behind by how far the surface scrolled.
+  - `createConnect`: a port that left the page during a connection, with its node, takes nothing. A drop onto it or from it, or Enter onto it, used to connect it anyway; now nothing connects, and the arrows go on from the start.
+  - `createArea`: Escape puts back a value that was off the step grid exactly, such as a color's saturation, rather than snapped to the grid.
+  - `createArea`: stopping the instance during a press ends it as a release would. The press used to keep its document listeners and commit on a release after the stop.
+
+- [#276](https://github.com/tenphi/uniaria/pull/276) [`4caae4f`](https://github.com/tenphi/uniaria/commit/4caae4f2502544c552c1d3ebbd8226e4ff63a276) Thanks [@tenphi](https://github.com/tenphi)! - Text matching, shortcuts and navigation keys:
+  
+  - `startsWith()` and `endsWith()` never match a query longer than the text. A letter the collator expands made the whole text equal the query (`'Straße'` started with `'strasse'`), so a `startsWith` filter kept an item `matchRanges()` couldn't highlight, and `contains()` didn't match it.
+  - `matchesShortcut()` no longer takes a character typed with AltGr for a shortcut with Ctrl and Alt off Apple platforms. Windows reports AltGr as Control and Alt, so a German keyboard typing "€" (AltGr+E) fired `"ctrl+alt+e"`, in a text field too under `allowsInTextField: 'modifier'`.
+  - `navigationIntent()` leaves Ctrl with Page Up or Page Down to the browser, which switches tabs with them (and moves tabs with Shift). Roving focus, `gridMove` and `treeKeyAction` used to take them.
+
+- [#272](https://github.com/tenphi/uniaria/pull/272) [`a56ca91`](https://github.com/tenphi/uniaria/commit/a56ca91eb14dd021c0629c18b2c083bb9b18275c) Thanks [@tenphi](https://github.com/tenphi)! - Press, focus and focus-within fixes, which every pressable component (Button and the components built on it, Listbox's options, Tabs) and focusable component shares:
+  
+  - Components inside a shadow root work. A pointer or key press on a part there ended without `press`, focus within never started, a part already focused when it attached read as unfocused, and typing into a text field there showed its focus ring, since the document sees all of them as the shadow root's host.
+  - A click that a listener stops before it reaches the pressable part ends the press without `press`. It used to click the part again 80 ms later, which pressed anyway and repeated the native activation (a second form submission). When the element adapter never hears the click because an ancestor stops it, the part also stayed pressed, and keys and pointers did nothing on it from then on.
+  - Releasing the left mouse button while the right one is held presses, as on a native button. The part used to stay pressed until the next release, and keys did nothing on it meanwhile.
+  - `createItemPress` cancels a press whose item becomes disabled. The item used to stay pressed, and no other item could be pressed after it.
+
+- [#278](https://github.com/tenphi/uniaria/pull/278) [`02caf35`](https://github.com/tenphi/uniaria/commit/02caf35dfe06b6ba8234f996da8bc7b71485752f) Thanks [@tenphi](https://github.com/tenphi)! - Direction and keys in `createReorder`, `createTransfer` and `createTreeReorder`:
+  
+  - New `isReversed` option on `createReorder` and `createTransfer`, for a list you lay out in reverse with `flex-direction: column-reverse` or `row-reverse`. The drop under the pointer and the arrow keys then follow the screen: Up in a `column-reverse` list moves an item up on screen. Home and End still go to the first and last place. Without it, both followed the order of the elements, so a drag dropped on the wrong side and the arrows moved the other way.
+  - Left and Right follow the list's reading direction, from the list in `createTransfer` and from the items' parent in the others. An item or row with a `dir` of its own used to swap them, and a drag could read another item's direction.
+  - While a pointer drags an item, the arrows, Home, End, Page Up, Page Down, Enter, Space and the keys from `grabKeys` are prevented and no longer reach the item's other handlers, so roving focus and selection don't move or change under the drag.
+  - The docs now say what `grabKeys` does: it sets the keys that pick an item up. Enter and Space drop it, whichever keys picked it up.
+
+- [#275](https://github.com/tenphi/uniaria/pull/275) [`8399479`](https://github.com/tenphi/uniaria/commit/8399479d2a7b229b4a84b822863227f7791e33b8) Thanks [@tenphi](https://github.com/tenphi)! - Reordering fixes in `createReorder`, `createTreeReorder`, `createTransfer` and `bindDragPreview`:
+  
+  - A pointer drag ends when the dragged item leaves the list mid-drag (or, in a transfer, the list it moved to goes). Its copy, its auto scroll and its `--drag-x` and `--drag-y` used to stay until the pointer was released.
+  - Focus goes back to the item after a pointer drop, as it does after a key. A framework that moved the item's node during the drag left focus on the page.
+  - Focus goes back to the handle or button in the item that had it, not the item itself. A list whose handle is a button on an item that takes no focus lost focus on the first keyboard move, so the keys stopped, and `move()` called from a "Move up" button in the item lost focus too.
+  - An item that was moved keeps its place after the same item when items come in before it, and one picked up but not moved yet follows the owner's order, so dropping it without a move no longer undoes a change someone else made meanwhile.
+  - In a grid, items of different heights in one row count as one row, for where a dragged item drops and for how far Up and Down move. A pointer below a short item, still in its row, used to drop the dragged item after it even on its left, and Up and Down moved one place instead of a row when the row's items weren't aligned to its top.
+  - A drag preview keeps a list item's marker hidden when its list hides it, and keeps the wrapping. Fields in the copy no longer join the form they name with a `form` attribute, where they submitted and validated twice.
+
+- [#279](https://github.com/tenphi/uniaria/pull/279) [`54baba6`](https://github.com/tenphi/uniaria/commit/54baba65f1f52926414cd52df6c13736ff081d34) Thanks [@tenphi](https://github.com/tenphi)! - `createRovingFocus` without `root()` follows the focused item's reading direction, so Left and Right swap between right-to-left items, as they already did between controls inside an item.
+
+- [#273](https://github.com/tenphi/uniaria/pull/273) [`ca1d3a8`](https://github.com/tenphi/uniaria/commit/ca1d3a897c209f47a79253c87089b673aecf3b31) Thanks [@tenphi](https://github.com/tenphi)! - Slider and Splitter fixes from a review:
+  
+  - Splitter: a handle leaves keys with Alt, Control or Meta to the browser, so Alt with ArrowLeft goes back instead of resizing the panels. Shift still takes a page step.
+  - Splitter: hidden with `display: none` (a closed tab), it keeps its layout. A panel collapsed below a pixel minimum no longer reads as open while hidden, the handles keep their place in the tab order, `collapse()` and `expand()` still work, and a panel with `shouldKeepSizeOnResize` keeps its pixels when the space changed while it was hidden.
+  - Splitter: with sizes in `px` or `rem`, server HTML and the first paint show the `layout` or `defaultLayout` you pass, such as one saved in a cookie, rather than the panels' default sizes.
+  - Slider: compact notation (`formatOptions: { notation: 'compact' }`) reads "1.5M" rather than "2M".
+  - Slider: a tap on the track commits with the pointer as its source, as its change reports, rather than `programmatic`.
+  - Slider: a press while an arrow key is held commits the key's move first; the key no longer commits the pointer's value as a step, twice, and `isDragging` stays on while the pointer drags.
+  - Slider and NumberField: a step written with an exponent, 1e-7 or smaller, moves the value with the arrow keys and the steppers.
+
 ## 0.15.6
 
 ### Patch Changes
