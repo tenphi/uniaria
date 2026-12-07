@@ -348,11 +348,31 @@ function reportedOf(
   return reported;
 }
 
+/**
+ * The surface with only the actions it takes now: an action whose
+ * `isShown()` says no is neither listed nor run.
+ */
+function takenNow(
+  surface: Surface | undefined,
+  api: unknown,
+): Surface | undefined {
+  const actions = surface?.actions;
+  if (!actions || !Object.values(actions).some((spec) => spec.isShown)) {
+    return surface;
+  }
+  return {
+    ...surface,
+    actions: Object.fromEntries(
+      Object.entries(actions).filter(([, spec]) => spec.isShown?.(api) ?? true),
+    ),
+  };
+}
+
 /** Reads every instance on the registry once. */
 function read(instance: Instance): Entry | undefined {
   const parts = partsOf(instance);
   if (parts.size === 0) return undefined;
-  const surface = surfaceOf(instance.definition);
+  const surface = takenNow(surfaceOf(instance.definition), instance.api);
   const state = instance.getState() as Readonly<Record<string, unknown>>;
   const elements = [...new Set(parts.values())];
   const shown = elements.filter(isShown);

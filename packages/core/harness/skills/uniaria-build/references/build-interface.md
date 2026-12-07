@@ -19,6 +19,7 @@
 | A text box that filters a list shown under it | Autocomplete    | `autocomplete`     | `<uni-autocomplete>`                         |
 | A button or a context menu with actions       | Menu            | `menu`             | `<uni-menu>`                                 |
 | A menu's list on its own, without a popup     | MenuList        | `menu-list`        | `<uni-menu-list>`                            |
+| Tags or chips to select or remove             | TagGroup        | `tag-group`        | `<uni-tag-group>`                            |
 | A modal window or a confirmation              | Dialog          | `dialog`           | `<uni-dialog>`                               |
 | A panel anchored to a trigger                 | Popover         | `popover`          | `<uni-popover>`                              |
 | A short hint on hover and focus               | Tooltip         | `tooltip`          | `<uni-tooltip>`                              |
@@ -33,7 +34,7 @@
 
 The hook is `use` and the name in PascalCase: `useSelect` from `@uniaria/react/select` or `@uniaria/vue/select`, with `useSelectState` beside it. Read the component's page for its parts, props and state attributes before you render it: `components/<entry name>.md` in the docs index (DisclosureGroup's is `components/disclosure.md`).
 
-Nothing here? A tree isn't shipped yet: follow create-component.md for that part.
+Nothing here? Follow create-component.md for that part.
 
 ## 2. Render the parts
 

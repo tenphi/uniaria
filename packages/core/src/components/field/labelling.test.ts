@@ -12,6 +12,7 @@ const probe = defineBehavior({
     isGroupDisabled: prop<boolean | undefined>(undefined, { type: 'boolean' }),
     extraId: prop<string | undefined>(undefined, { type: 'string' }),
     inputId: prop<string | undefined>(undefined, { attribute: false }),
+    hasValidityAttributes: prop(true),
     ...validityProps,
     ...labellingProps('label'),
   },
@@ -23,6 +24,7 @@ const probe = defineBehavior({
       isDisabled: () => props.isGroupDisabled() ?? props.isDisabled(),
       labelledBy: () => [props.extraId(), undefined],
       describedBy: () => ['', props.extraId()],
+      hasValidityAttributes: props.hasValidityAttributes(),
     });
     return { labelling };
   },
@@ -65,6 +67,28 @@ describe('labelControl', () => {
     expect(field.getState().isDisabled).toBe(false);
     // A `span` label takes no `for`.
     expect(label.attrs.for).toBeUndefined();
+  });
+
+  it('leaves aria-invalid and aria-required out on a control whose role takes neither', () => {
+    const field = createInstance(probe, {
+      props: {
+        isRequired: true,
+        isInvalid: true,
+        hasValidityAttributes: false,
+      },
+    });
+    const { input, error, root } = field.connect();
+    expect(input.attrs).not.toHaveProperty('aria-invalid');
+    expect(input.attrs).not.toHaveProperty('aria-required');
+    // The error is still shown, and the state attributes stay.
+    expect(error.attrs.hidden).toBeUndefined();
+    expect(input.attrs['data-invalid']).toBe('');
+    expect(input.attrs['data-required']).toBe('');
+    expect(root.attrs['data-invalid']).toBe('');
+    expect(field.getState()).toMatchObject({
+      isInvalid: true,
+      isErrorShown: true,
+    });
   });
 
   it('shares its props: the label tag is read from markup, not an attribute', () => {

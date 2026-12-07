@@ -173,20 +173,29 @@ interface AdoptedItem {
 }
 
 /**
- * An element's text as typeahead reads it: whitespace collapsed, and
- * without what a UniAria host inside it holds, such as a submenu inside
- * its trigger item (Menu spec, Submenus).
+ * An element's text as typeahead reads it: whitespace collapsed, without
+ * the text of the elements in `excluded`, or of a UniAria host inside it,
+ * such as a submenu inside its trigger item (Menu spec, Submenus).
  */
-function textOf(element: HTMLElement): string {
-  return ownText(element).replace(/\s+/g, ' ').trim();
+function textOf(
+  element: HTMLElement,
+  excluded: readonly HTMLElement[] = [],
+): string {
+  return ownText(element, excluded).replace(/\s+/g, ' ').trim();
 }
 
-function ownText(node: Node): string {
+function ownText(node: Node, excluded: readonly HTMLElement[]): string {
   let text = '';
   for (const child of node.childNodes) {
-    if (child.nodeType === Node.TEXT_NODE) text += child.nodeValue ?? '';
-    else if (child.nodeType === Node.ELEMENT_NODE && !isHost(child as Element))
-      text += ownText(child);
+    if (child.nodeType === Node.TEXT_NODE) {
+      text += child.nodeValue ?? '';
+    } else if (
+      child.nodeType === Node.ELEMENT_NODE &&
+      !isHost(child as Element) &&
+      !excluded.includes(child as HTMLElement)
+    ) {
+      text += ownText(child, excluded);
+    }
   }
   return text;
 }
@@ -234,8 +243,16 @@ function readItems(
     }
     const item: Record<string, unknown> = { key };
     if (adoption.hasText !== false) {
+      const label = adoption.textPart
+        ? found.get(adoption.textPart)?.get(key)
+        : undefined;
+      const excluded = (adoption.textExcludes ?? []).flatMap((part) => {
+        const each = found.get(part)?.get(key);
+        return each ? [each] : [];
+      });
       item.textValue =
-        element.getAttribute('data-text-value') ?? textOf(element);
+        element.getAttribute('data-text-value') ??
+        (label ? textOf(label) : textOf(element, excluded));
     }
     for (const [attribute, { field, type }] of Object.entries(
       adoption.fields ?? {},

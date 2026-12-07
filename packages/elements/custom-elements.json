@@ -6208,6 +6208,304 @@
     },
     {
       "kind": "javascript-module",
+      "path": "dist/tag-group.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "UniTagGroup",
+          "description": "A list of tags that the keyboard moves through as one tab stop, which may be selected and removed.",
+          "customElement": true,
+          "tagName": "uni-tag-group",
+          "superclass": { "name": "HTMLElement" },
+          "attributes": [
+            {
+              "name": "disabled-keys",
+              "description": "Disabled tags, by key.",
+              "type": { "text": "readonly string[]" },
+              "default": "[]",
+              "fieldName": "disabledKeys"
+            },
+            {
+              "name": "selection-mode",
+              "description": "Whether tags are selectable, one or many.",
+              "type": { "text": "'none' | 'single' | 'multiple'" },
+              "default": "\"none\"",
+              "fieldName": "selectionMode"
+            },
+            {
+              "name": "allows-empty-selection",
+              "description": "The user may deselect the last selected tag. `allows-empty-selection=\"false\"` turns it off.",
+              "type": { "text": "boolean" },
+              "default": "true",
+              "fieldName": "allowsEmptySelection"
+            },
+            {
+              "name": "allows-removing",
+              "description": "Delete, Backspace and the remove part ask to remove a tag.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "allowsRemoving"
+            },
+            {
+              "name": "disabled",
+              "description": "Every tag is disabled; the group has no tab stop.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isDisabled"
+            },
+            {
+              "name": "readonly",
+              "description": "Focus moves, but nothing is selected or removed.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isReadOnly"
+            },
+            {
+              "name": "invalid",
+              "description": "Shows the `error` part, which describes the list.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isInvalid"
+            },
+            {
+              "name": "focus-wrap",
+              "description": "The arrows go from the last tag to the first and back. `focus-wrap=\"false\"` turns it off.",
+              "type": { "text": "boolean" },
+              "default": "true",
+              "fieldName": "shouldFocusWrap"
+            },
+            {
+              "name": "remove-label",
+              "description": "The remove part's own name, read with its tag's.",
+              "type": { "text": "string" },
+              "default": "\"Remove\"",
+              "fieldName": "removeLabel"
+            },
+            {
+              "name": "remove-description",
+              "description": "Describes a removable tag after keyboard input. `''` for none.",
+              "type": { "text": "string" },
+              "default": "\"Press Delete to remove tag.\"",
+              "fieldName": "removeDescription"
+            },
+            {
+              "name": "labelled-by",
+              "description": "Ids of more elements that name the list.",
+              "type": { "text": "string" },
+              "fieldName": "labelledBy"
+            },
+            {
+              "name": "described-by",
+              "description": "Ids of more elements that describe the list.",
+              "type": { "text": "string" },
+              "fieldName": "describedBy"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "items",
+              "type": { "text": "readonly Item[]" },
+              "description": "The tags, in order.",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "getKey",
+              "type": { "text": "(item: Item) => …" },
+              "description": "How to read an item: `item.key`, `item.textValue`, `item.isDisabled`."
+            },
+            {
+              "kind": "field",
+              "name": "getTextValue",
+              "type": { "text": "(item: Item) => …" },
+              "description": "How to read an item: `item.key`, `item.textValue`, `item.isDisabled`."
+            },
+            {
+              "kind": "field",
+              "name": "isItemDisabled",
+              "type": { "text": "(item: Item) => …" },
+              "description": "How to read an item: `item.key`, `item.textValue`, `item.isDisabled`."
+            },
+            {
+              "kind": "field",
+              "name": "disabledKeys",
+              "type": { "text": "readonly string[]" },
+              "description": "Disabled tags, by key.",
+              "default": "[]",
+              "attribute": "disabled-keys"
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": { "text": "readonly string[]" },
+              "description": "The selected keys. `null` selects nothing. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": { "text": "readonly string[]" },
+              "description": "The selected keys. `null` selects nothing.",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "selectionMode",
+              "type": { "text": "'none' | 'single' | 'multiple'" },
+              "description": "Whether tags are selectable, one or many.",
+              "default": "\"none\"",
+              "attribute": "selection-mode"
+            },
+            {
+              "kind": "field",
+              "name": "allowsEmptySelection",
+              "type": { "text": "boolean" },
+              "description": "The user may deselect the last selected tag. `allows-empty-selection=\"false\"` turns it off.",
+              "default": "true",
+              "attribute": "allows-empty-selection"
+            },
+            {
+              "kind": "field",
+              "name": "allowsRemoving",
+              "type": { "text": "boolean" },
+              "description": "Delete, Backspace and the remove part ask to remove a tag.",
+              "default": "false",
+              "attribute": "allows-removing"
+            },
+            {
+              "kind": "field",
+              "name": "isDisabled",
+              "type": { "text": "boolean" },
+              "description": "Every tag is disabled; the group has no tab stop.",
+              "default": "false",
+              "attribute": "disabled"
+            },
+            {
+              "kind": "field",
+              "name": "isReadOnly",
+              "type": { "text": "boolean" },
+              "description": "Focus moves, but nothing is selected or removed.",
+              "default": "false",
+              "attribute": "readonly"
+            },
+            {
+              "kind": "field",
+              "name": "isInvalid",
+              "type": { "text": "boolean" },
+              "description": "Shows the `error` part, which describes the list.",
+              "default": "false",
+              "attribute": "invalid"
+            },
+            {
+              "kind": "field",
+              "name": "shouldFocusWrap",
+              "type": { "text": "boolean" },
+              "description": "The arrows go from the last tag to the first and back. `focus-wrap=\"false\"` turns it off.",
+              "default": "true",
+              "attribute": "focus-wrap"
+            },
+            {
+              "kind": "field",
+              "name": "removeLabel",
+              "type": { "text": "string" },
+              "description": "The remove part's own name, read with its tag's.",
+              "default": "\"Remove\"",
+              "attribute": "remove-label"
+            },
+            {
+              "kind": "field",
+              "name": "removeDescription",
+              "type": { "text": "string" },
+              "description": "Describes a removable tag after keyboard input. `''` for none.",
+              "default": "\"Press Delete to remove tag.\"",
+              "attribute": "remove-description"
+            },
+            {
+              "kind": "field",
+              "name": "removeAnnouncement",
+              "type": { "text": "(labels: readonly string[]) => string" },
+              "description": "What screen readers hear once removed tags have left `items`. Return `''` to say nothing."
+            },
+            {
+              "kind": "field",
+              "name": "listId",
+              "type": { "text": "string" },
+              "description": "The list's id while it has none of its own. Tag ids are made from the list's id."
+            },
+            {
+              "kind": "field",
+              "name": "labelElementType",
+              "type": { "text": "string" },
+              "description": "The tag you render as the label.",
+              "default": "\"span\""
+            },
+            {
+              "kind": "field",
+              "name": "labelledBy",
+              "type": { "text": "string" },
+              "description": "Ids of more elements that name the list.",
+              "attribute": "labelled-by"
+            },
+            {
+              "kind": "field",
+              "name": "describedBy",
+              "type": { "text": "string" },
+              "description": "Ids of more elements that describe the list.",
+              "attribute": "described-by"
+            },
+            {
+              "kind": "field",
+              "name": "instance",
+              "type": { "text": "Instance" },
+              "readonly": true,
+              "description": "The behavior instance the element drives."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": { "text": "CustomEvent<readonly string[]>" },
+              "description": "A press, Enter or Space changed the selection. Never for a value you set. `detail` is the new `value`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+            },
+            {
+              "name": "remove",
+              "type": { "text": "CustomEvent" },
+              "description": "Delete, Backspace, a press on a remove part or an agent asked to remove tags. Remove the items to agree."
+            },
+            {
+              "name": "action",
+              "type": { "text": "CustomEvent" },
+              "description": "A press, Enter or Space on an enabled tag, after any `valuechange`. Not while read-only."
+            },
+            {
+              "name": "focuschange",
+              "type": { "text": "CustomEvent" },
+              "description": "Focus entered or left the list."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "UniTagGroup",
+          "declaration": {
+            "name": "UniTagGroup",
+            "module": "dist/tag-group.js"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "uni-tag-group",
+          "declaration": {
+            "name": "UniTagGroup",
+            "module": "dist/tag-group.js"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "dist/tree.js",
       "declarations": [
         {

@@ -297,7 +297,12 @@ export {
   partEffect,
   partElement,
 } from './types';
-export type { DomHandlers, DomPartProps, InteractionContext } from './types';
+export type {
+  DomHandlers,
+  DomPartProps,
+  InteractionContext,
+  ItemInteractionContext,
+} from './types';
 export type {
   VirtualAlign,
   VirtualRowRange,

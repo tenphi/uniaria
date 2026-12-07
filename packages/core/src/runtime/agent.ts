@@ -42,6 +42,12 @@ export interface AgentActionSpec<Api> {
    * `false` says the change didn't take.
    */
   run(api: Api, args: readonly unknown[]): unknown;
+  /**
+   * Whether it takes the action now, as TagGroup takes `remove` only while
+   * tags can be removed. Left out, always. An action it doesn't take now is
+   * neither listed nor run.
+   */
+  isShown?(api: Api): boolean;
 }
 
 export interface AgentSurface<State = unknown, Api = unknown> {

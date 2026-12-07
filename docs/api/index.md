@@ -88,6 +88,7 @@ and field layouts that compose them.
 | `tabs`             | `tabs`            | `<uni-tabs>`             | [Tabs](../components/tabs.mdx)                                                       |
 | `menu-list`        | `menuList`        | `<uni-menu-list>`        | [MenuList](../components/menu-list.mdx)                                              |
 | `menu`             | `menu`            | `<uni-menu>`             | [Menu](../components/menu.mdx)                                                       |
+| `tag-group`        | `tagGroup`        | `<uni-tag-group>`        | [TagGroup](../components/tag-group.mdx)                                              |
 | `tree`             | `tree`            | `<uni-tree>`             | [Tree](../components/tree.mdx)                                                       |
 
 Switch's definition is `toggleSwitch` because `switch` is a reserved word.

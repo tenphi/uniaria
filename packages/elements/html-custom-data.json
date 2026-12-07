@@ -2425,6 +2425,116 @@
       ]
     },
     {
+      "name": "uni-tag-group",
+      "description": {
+        "kind": "markdown",
+        "value": "A list of tags that the keyboard moves through as one tab stop, which may be selected and removed."
+      },
+      "attributes": [
+        {
+          "name": "disabled-keys",
+          "description": {
+            "kind": "markdown",
+            "value": "Disabled tags, by key."
+          }
+        },
+        {
+          "name": "selection-mode",
+          "description": {
+            "kind": "markdown",
+            "value": "Whether tags are selectable, one or many."
+          },
+          "values": [
+            { "name": "none" },
+            { "name": "single" },
+            { "name": "multiple" }
+          ]
+        },
+        {
+          "name": "allows-empty-selection",
+          "description": {
+            "kind": "markdown",
+            "value": "The user may deselect the last selected tag. `allows-empty-selection=\"false\"` turns it off."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "allows-removing",
+          "description": {
+            "kind": "markdown",
+            "value": "Delete, Backspace and the remove part ask to remove a tag."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "Every tag is disabled; the group has no tab stop."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "readonly",
+          "description": {
+            "kind": "markdown",
+            "value": "Focus moves, but nothing is selected or removed."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "invalid",
+          "description": {
+            "kind": "markdown",
+            "value": "Shows the `error` part, which describes the list."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "focus-wrap",
+          "description": {
+            "kind": "markdown",
+            "value": "The arrows go from the last tag to the first and back. `focus-wrap=\"false\"` turns it off."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "remove-label",
+          "description": {
+            "kind": "markdown",
+            "value": "The remove part's own name, read with its tag's."
+          }
+        },
+        {
+          "name": "remove-description",
+          "description": {
+            "kind": "markdown",
+            "value": "Describes a removable tag after keyboard input. `''` for none."
+          }
+        },
+        {
+          "name": "labelled-by",
+          "description": {
+            "kind": "markdown",
+            "value": "Ids of more elements that name the list."
+          }
+        },
+        {
+          "name": "described-by",
+          "description": {
+            "kind": "markdown",
+            "value": "Ids of more elements that describe the list."
+          }
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/tag-group/"
+        }
+      ]
+    },
+    {
       "name": "uni-tree",
       "description": {
         "kind": "markdown",
@@ -2980,6 +3090,13 @@
           }
         },
         {
+          "name": "tag-group",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-tag-group>`: Optional wrapper around the label, list and messages."
+          }
+        },
+        {
           "name": "text-field",
           "description": {
             "kind": "markdown",
@@ -3246,14 +3363,14 @@
           "name": "Description",
           "description": {
             "kind": "markdown",
-            "value": "- `description` of `<uni-button>`: Optional.\n- `description` of `<uni-toggle-button>`: Optional.\n- `description` of `<uni-field>`: UniAria writes its `id` (unless it has one).\n- `description` of `<uni-text-field>`: As Field's description.\n- `description` of `<uni-checkbox>`: Optional.\n- `description` of `<uni-checkbox-group>`: Optional.\n- `description` of `<uni-dialog>`: Optional.\n- `description` of `<uni-popover>`: Optional.\n- `description` of `<uni-number-field>`: As Field's description.\n- `description` of `<uni-listbox>`: Optional.\n- `description` of `<uni-select>`: Optional.\n- `description` of `<uni-autocomplete>`: Optional.\n- `description` of `<uni-combobox>`: Optional.\n- `description` of `<uni-slider>`: As Field's description.\n- `description` of `<uni-radio>`: Optional.\n- `description` of `<uni-radio-group>`: Optional.\n- `description` of `<uni-switch>`: Optional."
+            "value": "- `description` of `<uni-button>`: Optional.\n- `description` of `<uni-toggle-button>`: Optional.\n- `description` of `<uni-field>`: UniAria writes its `id` (unless it has one).\n- `description` of `<uni-text-field>`: As Field's description.\n- `description` of `<uni-checkbox>`: Optional.\n- `description` of `<uni-checkbox-group>`: Optional.\n- `description` of `<uni-dialog>`: Optional.\n- `description` of `<uni-popover>`: Optional.\n- `description` of `<uni-number-field>`: As Field's description.\n- `description` of `<uni-listbox>`: Optional.\n- `description` of `<uni-select>`: Optional.\n- `description` of `<uni-autocomplete>`: Optional.\n- `description` of `<uni-combobox>`: Optional.\n- `description` of `<uni-slider>`: As Field's description.\n- `description` of `<uni-tag-group>`: Optional.\n- `description` of `<uni-radio>`: Optional.\n- `description` of `<uni-radio-group>`: Optional.\n- `description` of `<uni-switch>`: Optional."
           }
         },
         {
           "name": "Empty",
           "description": {
             "kind": "markdown",
-            "value": "- `empty` of `<uni-listbox>`: Optional.\n- `empty` of `<uni-select>`: Optional, inside the popover and outside the list: your \"No items\" text, hidden while there are options.\n- `empty` of `<uni-autocomplete>`: Optional.\n- `empty` of `<uni-combobox>`: Optional, inside the popover and outside the list.\n- `empty` of `<uni-menu-list>`: Optional.\n- `empty` of `<uni-menu>`: Optional, as on MenuList.\n- `empty` of `<uni-tree>`: Optional."
+            "value": "- `empty` of `<uni-listbox>`: Optional.\n- `empty` of `<uni-select>`: Optional, inside the popover and outside the list: your \"No items\" text, hidden while there are options.\n- `empty` of `<uni-autocomplete>`: Optional.\n- `empty` of `<uni-combobox>`: Optional, inside the popover and outside the list.\n- `empty` of `<uni-menu-list>`: Optional.\n- `empty` of `<uni-menu>`: Optional, as on MenuList.\n- `empty` of `<uni-tag-group>`: Optional.\n- `empty` of `<uni-tree>`: Optional."
           }
         },
         {
@@ -3274,7 +3391,7 @@
           "name": "Error",
           "description": {
             "kind": "markdown",
-            "value": "- `error` of `<uni-field>`: UniAria writes its `id` (unless it has one), and `hidden` while the error isn't shown.\n- `error` of `<uni-text-field>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-checkbox>`: Optional.\n- `error` of `<uni-checkbox-group>`: Optional.\n- `error` of `<uni-number-field>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-listbox>`: Optional.\n- `error` of `<uni-select>`: Optional.\n- `error` of `<uni-autocomplete>`: Optional.\n- `error` of `<uni-combobox>`: Optional.\n- `error` of `<uni-form>`: Optional.\n- `error` of `<uni-slider>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-radio-group>`: Optional.\n- `error` of `<uni-switch>`: Optional."
+            "value": "- `error` of `<uni-field>`: UniAria writes its `id` (unless it has one), and `hidden` while the error isn't shown.\n- `error` of `<uni-text-field>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-checkbox>`: Optional.\n- `error` of `<uni-checkbox-group>`: Optional.\n- `error` of `<uni-number-field>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-listbox>`: Optional.\n- `error` of `<uni-select>`: Optional.\n- `error` of `<uni-autocomplete>`: Optional.\n- `error` of `<uni-combobox>`: Optional.\n- `error` of `<uni-form>`: Optional.\n- `error` of `<uni-slider>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-tag-group>`: Optional.\n- `error` of `<uni-radio-group>`: Optional.\n- `error` of `<uni-switch>`: Optional."
           }
         },
         {
@@ -3414,14 +3531,14 @@
           "name": "Label",
           "description": {
             "kind": "markdown",
-            "value": "- `label` of `<uni-button>`: Optional.\n- `label` of `<uni-toggle-button>`: Optional.\n- `label` of `<uni-field>`: You own the content.\n- `label` of `<uni-text-field>`: As Field's label.\n- `label` of `<uni-checkbox>`: Names the checkbox.\n- `label` of `<uni-checkbox-group>`: Names the group.\n- `label` of `<uni-number-field>`: As Field's label.\n- `label` of `<uni-listbox>`: Optional.\n- `label` of `<uni-select>`: Names the trigger and the list.\n- `label` of `<uni-autocomplete>`: Names the input and the list.\n- `label` of `<uni-combobox>`: Names the input and the list.\n- `label` of `<uni-tabs>`: Optional.\n- `label` of `<uni-slider>`: Names the group and the thumbs.\n- `label` of `<uni-radio>`: Names the radio.\n- `label` of `<uni-radio-group>`: Names the group.\n- `label` of `<uni-switch>`: Names the switch."
+            "value": "- `label` of `<uni-button>`: Optional.\n- `label` of `<uni-toggle-button>`: Optional.\n- `label` of `<uni-field>`: You own the content.\n- `label` of `<uni-text-field>`: As Field's label.\n- `label` of `<uni-checkbox>`: Names the checkbox.\n- `label` of `<uni-checkbox-group>`: Names the group.\n- `label` of `<uni-number-field>`: As Field's label.\n- `label` of `<uni-listbox>`: Optional.\n- `label` of `<uni-select>`: Names the trigger and the list.\n- `label` of `<uni-autocomplete>`: Names the input and the list.\n- `label` of `<uni-combobox>`: Names the input and the list.\n- `label` of `<uni-tabs>`: Optional.\n- `label` of `<uni-slider>`: Names the group and the thumbs.\n- `label` of `<uni-tag-group>`: Optional.\n- `label` of `<uni-radio>`: Names the radio.\n- `label` of `<uni-radio-group>`: Names the group.\n- `label` of `<uni-switch>`: Names the switch."
           }
         },
         {
           "name": "List",
           "description": {
             "kind": "markdown",
-            "value": "- `list` of `<uni-listbox>`: Holds the options and groups.\n- `list` of `<uni-select>`: Inside the popover.\n- `list` of `<uni-autocomplete>`: Always shown.\n- `list` of `<uni-combobox>`: Inside the popover.\n- `list` of `<uni-tabs>`: Holds the tabs, and nothing else that takes focus.\n- `list` of `<uni-menu>`: MenuList's root: `role=\"menu\"`, named by the trigger."
+            "value": "- `list` of `<uni-listbox>`: Holds the options and groups.\n- `list` of `<uni-select>`: Inside the popover.\n- `list` of `<uni-autocomplete>`: Always shown.\n- `list` of `<uni-combobox>`: Inside the popover.\n- `list` of `<uni-tabs>`: Holds the tabs, and nothing else that takes focus.\n- `list` of `<uni-menu>`: MenuList's root: `role=\"menu\"`, named by the trigger.\n- `list` of `<uni-tag-group>`: Holds the tags: `role=\"grid\"`, or `group` while empty."
           }
         },
         {
@@ -3499,6 +3616,41 @@
           "description": {
             "kind": "markdown",
             "value": "- `tab` of `<uni-tabs>`, an item: give it a `data-key`: Inside the list."
+          }
+        },
+        {
+          "name": "Tag",
+          "description": {
+            "kind": "markdown",
+            "value": "- `tag` of `<uni-tag-group>`, an item: give it a `data-key`: One per item: `role=\"row\"`, the roving `tabindex`, `aria-selected` while tags are selectable, `aria-disabled`, and `aria-label` or its label's id."
+          }
+        },
+        {
+          "name": "TagCell",
+          "description": {
+            "kind": "markdown",
+            "value": "- `tagCell` of `<uni-tag-group>`, an item: give it a `data-key`: Required: `role=\"gridcell\"`."
+          }
+        },
+        {
+          "name": "TagDescription",
+          "description": {
+            "kind": "markdown",
+            "value": "- `tagDescription` of `<uni-tag-group>`, an item: give it a `data-key`: Optional."
+          }
+        },
+        {
+          "name": "TagLabel",
+          "description": {
+            "kind": "markdown",
+            "value": "- `tagLabel` of `<uni-tag-group>`, an item: give it a `data-key`: Optional."
+          }
+        },
+        {
+          "name": "TagRemove",
+          "description": {
+            "kind": "markdown",
+            "value": "- `tagRemove` of `<uni-tag-group>`, an item: give it a `data-key`: Optional."
           }
         },
         {

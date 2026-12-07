@@ -32,6 +32,7 @@ export default defineConfig({
     'disclosure-group': 'src/components/disclosure-group.ts',
     'menu-list': 'src/components/menu-list.ts',
     menu: 'src/components/menu.ts',
+    'tag-group': 'src/components/tag-group.ts',
     tree: 'src/components/tree.ts',
     build: 'src/build.ts',
     palette: 'src/palette/index.ts',

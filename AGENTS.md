@@ -245,17 +245,17 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
   Autocomplete, Popover, Dialog, Tabs, Splitter, Toolbar, Disclosure (Button
   and a panel) and DisclosureGroup (owner, 2026-12-07, #234), MenuList and
   Menu (owner, 2026-12-07, the Menu spec), Tree (owner, 2026-12-07, the
-  Tree spec). Fields are Field around a
-  control, with a form value: TextField (Field and TextInput), NumberField
-  (Field and NumberInput), Select, Combobox, Slider (Field around its track and
+  Tree spec), TagGroup (owner, 2026-12-07, the TagGroup spec, #318).
+  Fields are Field around a control, with a form value: TextField (Field
+  and TextInput), NumberField (Field and NumberInput), Select, Combobox,
+  Slider (Field around its track and
   thumbs; owner, 2026-12-06, #123), and the checkbox, switch and radio
   components. One Field per control: TextInput and NumberInput have no
   labelling (NumberInput's `labelledBy` points at a label its consumer
-  renders), Listbox
-  and Autocomplete keep Field's parts as optional parts, and a composite
-  maps its control's Field instead of adding a second (Select leaves
-  Listbox's out, Autocomplete labels its input and list with its own,
-  Combobox maps Autocomplete's).
+  renders), Listbox, Autocomplete and TagGroup keep Field's parts as
+  optional parts, and a composite maps its control's Field instead of
+  adding a second (Select leaves Listbox's out, Autocomplete labels its
+  input and list with its own, Combobox maps Autocomplete's).
 - A definition outside UniAria that composes a control may rely on its
   props and their `on<Event>` callbacks, `state()`, `connect()` and
   `connectItem()` as its spec documents them, `actions`, its part names
@@ -800,10 +800,12 @@ controls with their elements `<uni-disclosure>` and `<uni-disclosure-group>`.
 Menu joined on 2026-12-07 (owner, the Menu spec, #238): MenuList, a control
 with its element `<uni-menu-list>`, and Menu, MenuList in a popover opened
 from a button, with its element `<uni-menu>`, built in the spec's three
-steps (a button, context menus, submenus).
-Tree joined on 2026-12-07 (owner, the Tree spec), a control and a
-collection with its element `<uni-tree>`, built in the spec's three steps
-(the tree, virtualization, reordering).
+steps (a button, context menus, submenus). Tree joined on 2026-12-07
+(owner, the Tree spec), a control and a collection with its element
+`<uni-tree>`, built in the spec's three steps (the tree, virtualization,
+reordering). TagGroup joined on 2026-12-07 (owner, the TagGroup spec,
+#318), a control and a collection, with its element `<uni-tag-group>`; a
+text input that adds tags is a later field, TagField.
 
 Button also covers navigation (link mode with `href`); there is no separate
 Link component. Field plus a text control is `<Name>Field` (TextField,

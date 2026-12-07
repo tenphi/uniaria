@@ -16,7 +16,13 @@ const items: Item[] = [
   { key: 'e' },
 ];
 
-function setup(options: { isMultiple?: boolean; isReadOnly?: boolean } = {}) {
+function setup(
+  options: {
+    isMultiple?: boolean;
+    isReadOnly?: boolean;
+    allowsEmptySelection?: boolean;
+  } = {},
+) {
   let value: readonly string[] = [];
   const setValue = vi.fn((next: readonly string[]) => {
     value = next;
@@ -33,6 +39,9 @@ function setup(options: { isMultiple?: boolean; isReadOnly?: boolean } = {}) {
     value: () => value,
     setValue,
     isReadOnly: () => options.isReadOnly ?? false,
+    ...('allowsEmptySelection' in options
+      ? { allowsEmptySelection: () => options.allowsEmptySelection! }
+      : {}),
   });
   return { selection, setValue, value: () => value };
 }
@@ -53,6 +62,47 @@ describe('createSelection', () => {
     expect(value()).toEqual(['d', 'a']);
     selection.toggle('d');
     expect(value()).toEqual(['a']);
+  });
+
+  it('deselects in single mode only while empty selection is allowed', () => {
+    const { selection, value, setValue } = setup();
+    selection.toggle('a');
+    expect(selection.toggle('a')).toBe(true);
+    expect(value()).toEqual(['a']);
+
+    const allowing = setup({ allowsEmptySelection: true });
+    allowing.selection.toggle('a');
+    expect(allowing.selection.toggle('a')).toBe(true);
+    expect(allowing.value()).toEqual([]);
+    allowing.selection.toggle('b');
+    allowing.selection.toggle('a');
+    expect(allowing.value()).toEqual(['a']);
+
+    const keeping = setup({ allowsEmptySelection: false });
+    keeping.selection.toggle('a');
+    expect(keeping.selection.toggle('a')).toBe(true);
+    expect(keeping.value()).toEqual(['a']);
+    expect(keeping.setValue).toHaveBeenCalledTimes(1);
+    expect(setValue).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the last selected item in multiple mode while empty selection is not allowed', () => {
+    const { selection, value, setValue } = setup({
+      isMultiple: true,
+      allowsEmptySelection: false,
+    });
+    selection.toggle('a');
+    selection.toggle('b');
+    selection.toggle('a');
+    expect(value()).toEqual(['b']);
+    expect(selection.toggle('b')).toBe(true);
+    expect(value()).toEqual(['b']);
+    expect(setValue).toHaveBeenCalledTimes(3);
+
+    const allowing = setup({ isMultiple: true, allowsEmptySelection: true });
+    allowing.selection.toggle('a');
+    allowing.selection.toggle('a');
+    expect(allowing.value()).toEqual([]);
   });
 
   it('extends a range from the anchor, replacing the last one', () => {
