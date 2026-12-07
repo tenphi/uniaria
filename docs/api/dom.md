@@ -1987,8 +1987,9 @@ const roving = createRovingFocus(ctx, {
 
 An item that isn't rendered yet can still take focus: a virtualized row, or
 next month's day in a calendar. `focus(key)` on an item with no element, or
-one that can't take focus yet, remembers it: it becomes the tab stop once
-it is an item, and takes focus as soon as its element attaches. A `move`
+one that can't take focus yet, such as a disabled one, remembers it: it
+becomes the tab stop once it is an item, and takes focus as soon as its
+element attaches and it can take focus. A `move`
 that names a key the collection lacks does the same and still calls
 `onMove(key, event)`, so the definition can show the page that has it.
 Focus follows only if nothing else took it meanwhile, and the wait ends
@@ -2082,8 +2083,8 @@ use it on its own for items that move focus another way.
 It follows the data: after a change to `collection()` leaves the focused
 item out, or unable to take focus, it moves focus a microtask later, once
 the element is gone. It only moves focus that is lost (on the page's body,
-or still on the item): focus that went elsewhere meanwhile, such as into a
-dialog the removal opened, stays there.
+or still on the item, in a shadow root too): focus that went elsewhere
+meanwhile, such as into a dialog the removal opened, stays there.
 
 | Option                 | Description                                                                                                                                                                                 |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2402,7 +2403,9 @@ It returns `isShown()`, `isEntering()` and `isExiting()`, as
 
   Opening measures the content once the panel shows. Closing starts from
   the height the panel has now, so a panel closed while opening goes back
-  from where it is. The panel hides once its animations finish.
+  from where it is. The panel hides once its animations finish. A panel
+  opened or closed while its instance was stopped, such as a custom
+  element opened before it is on the page, starts at `auto` or `0px`.
 
 ```ts
 const panel = createPanel(ctx, {
@@ -2614,7 +2617,8 @@ modes `position-anchor`, the custom properties and the arrow's `left` or
 `top`. In development it warns once about an invalid area or fallback.
 
 `isInView(element)` tells whether any of an element shows inside the viewport
-and every scrolling box around it, and `watchLeavingView(ctx, read, onLeave)`
+and every scrolling box around it, across shadow roots and through the slot
+it shows in, and `watchLeavingView(ctx, read, onLeave)`
 calls `onLeave` once the element `read()` returns, after being seen, is
 scrolled out of view. Popover and Tooltip close that way when their anchor
 scrolls away.

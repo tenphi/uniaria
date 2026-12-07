@@ -15,6 +15,9 @@
  * - Focus moves only if it is lost: on the page's body, nowhere, or still in
  *   the item's element (a disabled item keeps it). Focus that went elsewhere
  *   meanwhile, such as into a dialog the removal opened, stays there.
+ *   Whether focus is in the item is read in the item's own tree, so it
+ *   holds in a shadow root, where the document's active element is the
+ *   host.
  * - Focus moves without scrolling, as Listbox's does.
  *
  * Spread `itemProps(key)` into each item's part props: its `focusin` and
@@ -48,6 +51,16 @@ export interface FocusRecoveryOptions {
    * item.
    */
   fallback?(lost: LostFocus): HTMLElement | null | undefined;
+}
+
+/**
+ * The element with focus in `node`'s tree: in a shadow root its own, where
+ * the document's `activeElement` is only the host. `null` for a node that
+ * left the page.
+ */
+export function activeElementIn(node: Node | null | undefined): Element | null {
+  const root = node?.getRootNode() as Partial<DocumentOrShadowRoot> | undefined;
+  return root?.activeElement ?? null;
 }
 
 export interface FocusRecovery {
@@ -103,11 +116,13 @@ export function createFocusRecovery(
     const doc = lost.element?.ownerDocument;
     queueMicrotask(() => {
       const active = doc?.activeElement ?? null;
+      // Still in the item, read in its own tree: in a shadow root the
+      // document's active element is the host.
       const isLost =
         !active ||
         active === doc?.body ||
         !active.isConnected ||
-        !!lost.element?.contains(active);
+        !!lost.element?.contains(activeElementIn(lost.element));
       if (!isLost) return;
       const next = target(lost, previous.keys);
       if (next?.isConnected) next.focus({ preventScroll: true });
@@ -130,7 +145,7 @@ export function createFocusRecovery(
           queueMicrotask(() => {
             if (held !== key || heldElement !== element || !element) return;
             if (!element.isConnected) return;
-            if (element.contains(element.ownerDocument.activeElement)) return;
+            if (element.contains(activeElementIn(element))) return;
             held = null;
             heldElement = null;
           });
