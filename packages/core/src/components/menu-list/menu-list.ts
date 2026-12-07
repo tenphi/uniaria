@@ -24,8 +24,10 @@
  * - A shortcut shows in `itemShortcut`, hidden from screen readers: the
  *   item takes `aria-keyshortcuts` and the spoken label in a shared hidden
  *   description (Resolved questions 11). MenuList never runs one.
- * - Hover marks an item under a mouse or pen, and moves focus to it while
- *   focus is in the list and not visible, as React Aria's menus do.
+ * - Hover marks an item under a mouse or pen, and a move over it moves
+ *   focus to it while focus is in the list and not visible, as React
+ *   Aria's menus do. While a press that started on one item lasts, the
+ *   others take no hover.
  *
  * Item props are cached per key, so every change an item shows is reported
  * with `ctx.invalidateItems()`.
@@ -409,6 +411,40 @@ export const menuList = defineBehavior({
       onPress: (key, pressEvent: PressEvent) => run(key, 'press', pressEvent),
     });
 
+    /**
+     * A mouse or pen over an item marks it, and a move over it focuses it
+     * while focus is in the list and not visible (Focus).
+     */
+    const onHover = (
+      key: string,
+      pointerEvent: PointerEvent,
+      shouldFocus: boolean,
+    ) => {
+      if (pointerEvent.pointerType === 'touch') return;
+      const element = itemElement(key);
+      if (!element || !isEnabled(key)) return;
+      // A press that started on another item holds the pointer until it
+      // ends: what it crosses takes no hover (a press from the trigger is
+      // no item's, so press, drag and release still does).
+      const pressing = press.activeKey();
+      if (pressing !== null && pressing !== key) return;
+      if (
+        pointerEvent.pointerType === 'mouse' &&
+        modalityTrackerFor(element)?.isEmulatingMouse()
+      ) {
+        return;
+      }
+      hoveredKey.set(key);
+      if (
+        shouldFocus &&
+        focusWithin.isFocusWithin() &&
+        !focusWithin.isFocusVisible() &&
+        element.ownerDocument.activeElement !== element
+      ) {
+        roving.focus(key);
+      }
+    };
+
     const itemHandlers = (key: string) =>
       mergeHandlers(
         // Before the roving focus, which would take Space for typeahead.
@@ -416,27 +452,10 @@ export const menuList = defineBehavior({
         roving.itemProps(key).on ?? {},
         press.handlers(key),
         {
-          pointerenter(pointerEvent) {
-            if (pointerEvent.pointerType === 'touch') return;
-            const element = itemElement(key);
-            if (!element || !isEnabled(key)) return;
-            if (
-              pointerEvent.pointerType === 'mouse' &&
-              modalityTrackerFor(element)?.isEmulatingMouse()
-            ) {
-              return;
-            }
-            hoveredKey.set(key);
-            // Hover focus stays inside the list, and leaves keyboard focus
-            // where it is (Focus).
-            if (
-              focusWithin.isFocusWithin() &&
-              !focusWithin.isFocusVisible() &&
-              element.ownerDocument.activeElement !== element
-            ) {
-              roving.focus(key);
-            }
-          },
+          pointerenter: (pointerEvent) => onHover(key, pointerEvent, false),
+          // Focus follows a pointer that moves, never one resting where a
+          // list appears: the browser marks what lands under it too.
+          pointermove: (pointerEvent) => onHover(key, pointerEvent, true),
           pointerleave() {
             if (hoveredKey.get() === key) hoveredKey.set(null);
           },

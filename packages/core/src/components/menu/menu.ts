@@ -383,13 +383,11 @@ export const menu = defineBehavior({
     });
 
     // A consumer's own `aria-haspopup` on the trigger stays (Anatomy,
-    // Vaadin #511): read before the binder writes, as the trigger attaches.
-    const ownHasPopup = ctx.state<string | null>(null);
-    const readHasPopup = (element: Element | null) => {
-      ownHasPopup.set(element?.getAttribute('aria-haspopup') || null);
-    };
-    ctx.effect(() => readHasPopup(triggerElement()));
-    ctx.watch(triggerElement, readHasPopup);
+    // Vaadin #511). Read from the element each time connect() runs, which
+    // is before the binder writes to an element that attaches, so what the
+    // element holds is the consumer's, or the `menu` written before.
+    const hasPopup = () =>
+      triggerElement()?.getAttribute('aria-haspopup') || 'menu';
 
     const onTriggerKeyDown = (keyEvent: KeyboardEvent) => {
       if (keyEvent.defaultPrevented || isComposing(keyEvent)) return;
@@ -505,7 +503,7 @@ export const menu = defineBehavior({
       list,
       layer,
       trigger,
-      ownHasPopup: () => ownHasPopup.get(),
+      hasPopup,
       onTriggerKeyDown,
       onTriggerPointerDown,
       onItemPointerUp,
@@ -554,7 +552,7 @@ export const menu = defineBehavior({
       attrs: {
         ...buttonRoot.attrs,
         id: ids.trigger,
-        'aria-haspopup': api.ownHasPopup() ?? 'menu',
+        'aria-haspopup': api.hasPopup(),
         'aria-expanded': String(isOpen),
         'aria-controls': isOpen ? listRoot.attrs.id : undefined,
         ...state,
