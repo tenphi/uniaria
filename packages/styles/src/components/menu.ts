@@ -21,6 +21,15 @@ import { buttonFrameStyles, buttonItemStyles } from './button';
 export const menuStyles: Styles = {
   // eslint-disable-next-line tasty/no-style-spread -- the shared popup, Select's
   ...popupStyles.Popover,
+  // Beside its trigger, as a submenu opens from its item: a gap of the
+  // popup's padding from the item, and its first item level with it, the
+  // padding and the border above it (or its last item, flipped above):
+  // UI Kit's submenu offsets. Above or below, the popup's gap.
+  margin: {
+    '': '1x 0',
+    '@own(placement=right)': '(-.5x - 1bw) top bottom, .5x left',
+    '@own(placement=left)': '(-.5x - 1bw) top bottom, .5x right',
+  },
 
   Arrow: popupStyles.Arrow,
   List: popupStyles.List,
