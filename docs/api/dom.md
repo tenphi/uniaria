@@ -230,9 +230,12 @@ handlers for the part, and the id of the long press description for its
   are left alone.
 - **Pointers.** A pointer press focuses the part unless
   `shouldPreventFocusOnPress()`, activates on the click that follows the
-  release, and turns off text selection during a touch press. A click with no
-  pointer behind it (a screen reader, `element.click()`) presses with
-  `pointerType: 'virtual'`. `isVirtualClick(event)` tells them apart.
+  release, and turns off text selection during a touch press. A click that a
+  listener stops before it reaches the part ends the press without `press`;
+  a release that causes no click at all (iOS and Android after a long touch)
+  clicks the part. A click with no pointer behind it (a screen reader,
+  `element.click()`) presses with `pointerType: 'virtual'`.
+  `isVirtualClick(event)` tells them apart.
 - **Nesting.** Only the innermost pressable handles a press inside nested
   pressable parts.
 - **Style.** It sets `touch-action: pan-x pan-y pinch-zoom` inline on the
@@ -308,7 +311,8 @@ center when there are no coordinates).
 one press at a time across all items, keyed by the item's key. Its options
 take `element(key)` and `isDisabled(key)`, its callbacks receive the key
 first, and it returns `{ pressedKey(), handlers(key) }`. It has no keyboard
-press: a collection handles its own keys.
+press: a collection handles its own keys. The pressed item becoming
+disabled cancels its press.
 
 ### createDescription
 

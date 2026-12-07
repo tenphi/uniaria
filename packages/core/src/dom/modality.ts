@@ -126,7 +126,11 @@ export function isFocusVisibleKey(
   if (!event || (event.type !== 'keydown' && event.type !== 'keyup')) {
     return true;
   }
-  const active = (event.target as Node | null)?.ownerDocument?.activeElement;
+  let active = (event.target as Node | null)?.ownerDocument?.activeElement;
+  // The document's is the host of a shadow root that holds the focus.
+  while (active?.shadowRoot?.activeElement) {
+    active = active.shadowRoot.activeElement;
+  }
   const isTyping = isTextInput || (active != null && isTextField(active));
   return !isTyping || TEXT_INPUT_KEYS.has((event as KeyboardEvent).key);
 }

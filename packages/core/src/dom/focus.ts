@@ -10,6 +10,7 @@
  * pressable.
  */
 
+import { focusedElementIn } from './focusable';
 import { isFocusVisibleKey, modalityTrackerFor } from './modality';
 import type { DomHandlers, InteractionContext } from './types';
 import { partEffect, partElement } from './types';
@@ -61,7 +62,7 @@ export function createFocus(
   // the modality is unknown and focus counts as visible.
   partEffect(ctx, part, (element) => {
     modalityTrackerFor(element);
-    if (element.ownerDocument.activeElement === element) enter(element);
+    if (focusedElementIn(element) === element) enter(element);
     return leave;
   });
 

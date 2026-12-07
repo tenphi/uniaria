@@ -58,6 +58,23 @@ for CSS transitions to finish (§1.61). Link opening
 (§1.40-44) waits for a component that needs it: Button's link mode is a native
 `<a href>`.
 
+Fixed on 2026-12-07 (press review): a click stopped before it reaches the
+part (a child's `stopPropagation`, or an ancestor's before the element
+adapter's delegated listener) ends the press without `press` through a
+document capture sentinel, as React Aria does (§1.11); it used to click the
+part a second time 80 ms later, and stay pressed when that click was
+stopped too. A chord, the primary button coming up while another is held,
+releases the press on its `pointermove`, so the click that follows
+activates, as on a native button; React Aria waits for the `pointerup`,
+which comes with the other button and leaves the press on until the next
+release. `createItemPress` cancels a press whose item becomes disabled, as
+`createPress` does. Inside a shadow root, press reads its document
+`pointerup` and `keyup` by composed path, focus within and `createFocus`
+read focus from the part's own root, and the modality tracker finds a text
+field in a shadow root, since the document sees all of them as the host.
+A pressable in a closed shadow root still can't tell a release on it from
+one elsewhere in that root.
+
 Press focus (`createPressFocus` in `dom/focus.ts`), which focuses a native
 checkbox or radio a pointer presses, on it or on its `label`, focuses as a
 mouse or pen press ends. A touch focuses as its compatibility `mouseup`
