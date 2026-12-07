@@ -97,9 +97,12 @@ const CHECKS: Readonly<
  *
  * It holds widgets to more than the APG's letter in three places: Home and
  * End are required in a listbox, tabs and a toolbar, where the APG makes
- * them optional; a modal dialog, one that makes the page behind it inert,
- * needs `aria-modal="true"` (a `<dialog>` opened with `showModal()` is
- * modal without it); and a tablist needs a name.
+ * them optional; typeahead is required in a listbox, a menu and a tree,
+ * where the APG recommends it or makes it optional, since every UniAria
+ * component with a list of items has it; and Space selects the focused
+ * option in a listbox whose selection doesn't follow focus, or toggles it
+ * in a multi-select one, where the APG names no key for a single-select
+ * list and allows Control+Space in a multi-select one.
  *
  * Runs in Vitest browser mode, with `uniCommands` from
  * `@uniaria/testing/commands` registered, as `keyboard` needs.

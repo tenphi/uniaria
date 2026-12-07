@@ -305,10 +305,9 @@ const isNativeModal = (el: Element): boolean =>
 /**
  * Dialog and alert dialog: a name, focus inside, and Escape. A modal one,
  * one that makes the page behind it inert, also keeps Tab inside and needs
- * `aria-modal="true"`, which goes past the APG's letter: its dialog pattern
- * is modal, and says so only in prose. One that only keeps Tab inside
- * leaves the page usable, so it has no `aria-modal`. A non-modal one, like
- * a popover with role dialog, lets Tab move on.
+ * `aria-modal="true"`, as the APG's modal dialog has. One that only keeps
+ * Tab inside leaves the page usable, so it has no `aria-modal`. A non-modal
+ * one, like a popover with role dialog, lets Tab move on.
  */
 async function modal(
   context: PatternContext,

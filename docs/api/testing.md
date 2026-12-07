@@ -411,15 +411,23 @@ Home and End may move the caret, so they aren't checked, and typeahead is
 checked only when the combobox isn't editable, since typing in one that is
 types in it.
 
-It holds widgets to more than the APG's letter in three places:
+A dialog that makes the page behind it inert is modal, so it needs
+`aria-modal="true"`, as the APG's modal dialog has, for screen readers to
+know the rest is out of reach. A `<dialog>` opened with `showModal()` is
+modal without it, since the browser says so itself.
+
+It holds widgets to more than the APG's letter in these places:
 
 - **Home and End are required** in a listbox, tabs and a toolbar, where the
   APG makes them optional.
-- **A modal dialog needs `aria-modal="true"`**: one that makes the page
-  behind it inert, so screen readers know the rest is out of reach. A
-  `<dialog>` opened with `showModal()` is modal without it, since the browser
-  says so itself.
-- **A tab list needs a name.**
+- **Typeahead is required** in a listbox, a menu and a tree, where the APG
+  recommends it (listbox, tree) or makes it optional (menu). Every UniAria
+  component with a list of items has it.
+- **Space selects the focused option** in a listbox whose selection doesn't
+  follow focus, where the APG names no key for it in a single-select list.
+  In a multi-select list it toggles the option, as the APG's recommended
+  model does; a list that toggles with Control+Space instead, as its
+  alternative model does, fails.
 
 It puts focus and state back where it can: arrows return to the item that
 had focus, toggles are pressed again, and a popup a key closed is opened
