@@ -894,11 +894,21 @@ describe('createPress long press events', () => {
     await input.uniKeyUp('Enter');
     expect(state()).toEqual([false, false]);
 
-    // Released sooner: holding, then neither.
+    // Released sooner: holding until the release, then neither. Down and
+    // up in one command, as the other presses released sooner are: two
+    // round trips can take longer than the delay on a busy runner, and
+    // the press then ends as a long press. The state at the release is
+    // read before the press handles it, from the window's capture phase.
     log.length = 0;
-    await input.uniKeyDown('Enter');
-    expect(state()).toEqual([true, false]);
-    await input.uniKeyUp('Enter');
+    const atRelease: boolean[][] = [];
+    const readAtRelease = () => atRelease.push(state());
+    window.addEventListener('keyup', readAtRelease, true);
+    try {
+      await userEvent.keyboard('{Enter}');
+    } finally {
+      window.removeEventListener('keyup', readAtRelease, true);
+    }
+    expect(atRelease).toEqual([[true, false]]);
     expect(state()).toEqual([false, false]);
     expect(log.at(-1)).toBe('press keyboard');
   });
