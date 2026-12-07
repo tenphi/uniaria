@@ -1,6 +1,6 @@
 # Tree spec
 
-Status: draft
+Status: approved by @tenphi on 2026-12-07
 
 ## Summary
 
@@ -12,7 +12,7 @@ There is no native element underneath. One definition, a control:
 - **Tree** (`tree`, `name: 'tree'`) is a `role="tree"` list of
   `treeitem` rows: expansion, focus, typeahead, selection or checkboxes,
   actions and links. Rows are flat siblings that carry their level, and
-  UniAria hides the rows under a closed branch (Open questions 2).
+  UniAria hides the rows under a closed branch (Resolved questions 2).
 
 Cube UI Kit's `Tree` (React Aria's `useTree`, a `treegrid`, with UI Kit's
 checkboxes, lazy loading, row menus and virtualization) is where the
@@ -22,8 +22,8 @@ it: the tree collection, its keys and its checkboxes. React Aria stays the
 reference for browser and assistive-technology edge cases. Every place they
 differ is in
 [Differences](#differences-from-cube-ui-kit-react-aria-the-apg-and-ui-sdk),
-with the choice made here or asked in
-[Open questions](#open-questions).
+with the choice made here or in
+[Resolved questions](#resolved-questions).
 
 - **WAI-ARIA pattern:** [Tree View](https://www.w3.org/WAI/ARIA/apg/patterns/treeview/)
   (`references/aria-practices/content/patterns/treeview/`, the file
@@ -38,7 +38,7 @@ with the choice made here or asked in
 - **Owner:** none.
 - **Custom element:** yes, `<uni-tree>`, hosting consumer markup. Items come
   from the `items` property, or from flat rows in the markup that carry
-  their level (Open questions 13).
+  their level (Resolved questions 13).
 
 Already decided elsewhere, and kept:
 
@@ -72,16 +72,16 @@ each with its own conformance scenarios and pull requests:
    current row, loading rows, typeahead, page keys, the agent bridge and
    `<uni-tree>`.
 2. **Virtualization:** `virtualizer` and the props Listbox's
-   virtualization spec gives it (Open questions 9).
+   virtualization spec gives it (Resolved questions 9).
 3. **Reordering:** dragging rows, and moving them with the keyboard, with
-   `createTreeReorder` (Open questions 11).
+   `createTreeReorder` (Resolved questions 11).
 
 ### Not part of Tree
 
 - **Controls inside rows** (UI Kit's row menu button, inline actions, a
   real checkbox in the row). They make the tree a `treegrid`, which comes
   in the later spec for grid mode and inline actions (Menu's Resolved
-  questions 12), with `createRovingFocus`'s `hasItemControls()` (Open
+  questions 12), with `createRovingFocus`'s `hasItemControls()` (Resolved
   questions 1).
 - **Row context menus** (UI Kit's `contextMenu`). They wait for Menu's
   context menus (its step 2) and need a target per row.
@@ -94,7 +94,7 @@ each with its own conformance scenarios and pull requests:
 - **A locked checkbox on an enabled row** (UI Kit's `isCheckboxDisabled`).
   A disabled row covers it for now.
 - **Loading children for the consumer** (UI SDK's `loadChildren`, UI Kit's
-  `loadData`). The consumer loads them when a branch opens (Open questions
+  `loadData`). The consumer loads them when a branch opens (Resolved questions
   8).
 - **Expanding everything under a row** (UI SDK's Alt+Right), selection
   that follows focus, Escape clearing the selection (UI Kit), editing a
@@ -107,10 +107,10 @@ each with its own conformance scenarios and pull requests:
 
 ## Anatomy
 
-| Part  | Element                    | Attributes UniAria owns                                                                                                                                             | Notes                                                                                                                           |
-| ----- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| root  | any; usually `div` or `ul` | `data-uni="tree"`, `role="tree"`, `id` (unless it has one), `aria-multiselectable`, `aria-labelledby` (`labelledBy`), `aria-disabled`, `tabindex`; state attributes | The tree itself, holding every row. Focus sits on a row; focus on the root moves to the tab stop. No Field (Open questions 12). |
-| empty | any; outside the root      | `id` (unless it has one), `hidden` while there are items                                                                                                            | Optional, as Listbox's. While the tree is empty it describes the root, so focus on the root reads it.                           |
+| Part  | Element                    | Attributes UniAria owns                                                                                                                                             | Notes                                                                                                                               |
+| ----- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| root  | any; usually `div` or `ul` | `data-uni="tree"`, `role="tree"`, `id` (unless it has one), `aria-multiselectable`, `aria-labelledby` (`labelledBy`), `aria-disabled`, `tabindex`; state attributes | The tree itself, holding every row. Focus sits on a row; focus on the root moves to the tab stop. No Field (Resolved questions 12). |
+| empty | any; outside the root      | `id` (unless it has one), `hidden` while there are items                                                                                                            | Optional, as Listbox's. While the tree is empty it describes the root, so focus on the root reads it.                               |
 
 Item parts, one per row and part, keyed by the row's key (in custom
 elements, the consumer's `data-key`), from `connectItem(part, key)`:
@@ -150,20 +150,20 @@ it is
 
 | Prop                | Type                                             | Default                      | Bindable | Change event         | Notes                                                                                                                                                                                  |
 | ------------------- | ------------------------------------------------ | ---------------------------- | -------- | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| items               | `readonly Item[]`                                | `[]`                         | no       | —                    | The roots, each with its children. A property on the element; without it, the element reads its rows from the markup (Open questions 13).                                              |
+| items               | `readonly Item[]`                                | `[]`                         | no       | —                    | The roots, each with its children. A property on the element; without it, the element reads its rows from the markup (Resolved questions 13).                                          |
 | getKey              | `(item: Item) => string`                         | `item.key`                   | no       | —                    | Unique across the whole tree; development warns about duplicates (the collection's `duplicates`).                                                                                      |
 | getTextValue        | `(item: Item) => string`                         | `item.textValue`             | no       | —                    | What typeahead matches.                                                                                                                                                                |
 | getChildren         | `(item: Item) => readonly Item[] \| undefined`   | `item.items`                 | no       | —                    | `undefined`: a leaf. `[]`: a branch whose children aren't loaded yet (Loading). Listbox's accessor, nesting here.                                                                      |
-| isItemDisabled      | `(item: Item) => boolean`                        | `item.isDisabled === true`   | no       | —                    | A disabled row still takes focus and opens and closes (Open questions 7).                                                                                                              |
+| isItemDisabled      | `(item: Item) => boolean`                        | `item.isDisabled === true`   | no       | —                    | A disabled row still takes focus and opens and closes (Resolved questions 7).                                                                                                          |
 | disabledKeys        | `readonly string[]`                              | `[]`                         | no       | —                    | Disabled too, as Listbox's. Attribute `disabled-keys`, JSON.                                                                                                                           |
 | getHref             | `(item: Item) => string \| undefined`            | `item.href`                  | no       | —                    | A row with an `href` is a link: render an `<a>`. It is never selected or checked (Links).                                                                                              |
-| selectionMode       | `'none' \| 'single' \| 'multiple'`               | `'none'`                     | no       | —                    | MenuList's modes, and `aria-selected` on rows outside `none` (Open questions 3). Ignored with `isCheckable`, and development warns.                                                    |
-| isCheckable         | `boolean`                                        | `false`                      | no       | —                    | Rows are checkboxes: `value` holds the checked keys, rows take `aria-checked` and cascade (Open questions 5). Attribute `checkable`.                                                   |
+| selectionMode       | `'none' \| 'single' \| 'multiple'`               | `'none'`                     | no       | —                    | MenuList's modes, and `aria-selected` on rows outside `none` (Resolved questions 3). Ignored with `isCheckable`, and development warns.                                                |
+| isCheckable         | `boolean`                                        | `false`                      | no       | —                    | Rows are checkboxes: `value` holds the checked keys, rows take `aria-checked` and cascade (Resolved questions 5). Attribute `checkable`.                                               |
 | checkStrategy       | `'leaf' \| 'trunk' \| 'branch' \| 'independent'` | `'leaf'`                     | no       | —                    | `TreeCheckStrategy`: what `value` lists (Checkboxes). Attribute `check-strategy`.                                                                                                      |
 | isItemCheckable     | `(item: Item) => boolean`                        | `item.isCheckable !== false` | no       | —                    | `false`: the row has no checkbox and no `aria-checked`; cascades look through it (`treeCheckStates`'s `checkable`).                                                                    |
 | value               | `readonly string[]`                              | `[]`                         | yes      | `valueChange`        | The selected keys, or the checked keys with `isCheckable`. Keys the tree doesn't hold stay in it (children not loaded yet).                                                            |
 | expandedKeys        | `readonly string[]`                              | `[]`                         | yes      | `expandedKeysChange` | The open branches. A key that isn't a branch, or whose ancestors are closed, shows nothing until they open. Seeded by `defaultExpandedKeys` (attribute `default-expanded-keys`, JSON). |
-| shouldExpandOnPress | `boolean`                                        | `true`                       | no       | —                    | A press on a branch row without a checkbox opens or closes it too (Open questions 4). Attribute `expand-on-press`; `expand-on-press="false"` turns it off.                             |
+| shouldExpandOnPress | `boolean`                                        | `true`                       | no       | —                    | A press on a branch row without a checkbox opens or closes it too (Resolved questions 4). Attribute `expand-on-press`; `expand-on-press="false"` turns it off.                         |
 | currentKey          | `string \| null`                                 | `null`                       | no       | —                    | The row for the page the user is on: `aria-current="page"`, and the tab stop until focus moves (Links). Attribute `current-key`.                                                       |
 | loadingKeys         | `readonly string[]`                              | `[]`                         | no       | —                    | Branches whose children are loading: `aria-busy="true"` and `data-loading` (Loading). Attribute `loading-keys`, JSON.                                                                  |
 | isDisabled          | `boolean`                                        | `false`                      | no       | —                    | Every row is disabled; the tree has no tab stop.                                                                                                                                       |
@@ -223,7 +223,7 @@ changed. `expand(currentKey)` shows the current page's row, which UI Kit's
 ## Pressing a row
 
 A press (mouse, pen, touch, a screen reader's click), and Enter and Space,
-do the same on a row, in this order (Open questions 4):
+do the same on a row, in this order (Resolved questions 4):
 
 1. **A link** opens (Links), and nothing else happens.
 2. **A row with a checkbox** (`isCheckable`, and `isItemCheckable` for the
@@ -267,7 +267,7 @@ either still focuses the row.
   `shouldExpandOnPress`) or on its toggle, and the actions open and close
   branches.
 - A disabled branch opens and closes too, so its enabled children stay
-  reachable (Open questions 7).
+  reachable (Resolved questions 7).
 - A branch whose children aren't loaded opens like any other: it reports
   `expandedKeysChange`, and the consumer loads them (Loading).
 - `*` opens every closed sibling branch of the focused row
@@ -293,7 +293,7 @@ checkbox: `aria-checked` is `true`, `false` or `mixed`, from
 - Keys whose rows aren't loaded stay in `value`, and a branch checked before
   its children load reads the same once they do.
 - Rows have no `aria-selected` and `selectionMode` is ignored: one state
-  per row, as the APG advises (Open questions 5).
+  per row, as the APG advises (Resolved questions 5).
 - The root has `aria-multiselectable="true"`, since several rows can be
   checked (the APG).
 
@@ -399,7 +399,7 @@ and focus on it moves to the tab stop.
 - **A press** focuses the row: a mouse or pen on pointer down, a touch on
   release (#266), so a touch that scrolls moves no focus.
 - **Disabled rows** take focus, so a screen reader reads them and their
-  description (Open questions 7). A disabled tree has no tab stop.
+  description (Resolved questions 7). A disabled tree has no tab stop.
 - **A branch closes around the focused row** (a press on an ancestor's
   toggle, `collapse()`, `collapseAll()`): focus moves to the nearest
   ancestor on screen, the branch that closed (`fallback`, React Aria's
@@ -475,7 +475,7 @@ differently.
 The hidden toggle and checkbox parts stay out of the name. Without the
 `itemLabel` part, extras join the name ("License1 KB"), which is why the
 label part exists. The selection modes add "selected" or "not selected" to
-every row, which is why `none` has no `aria-selected` (Open questions 3).
+every row, which is why `none` has no `aria-selected` (Resolved questions 3).
 
 ## Agent bridge
 
@@ -484,7 +484,7 @@ every row, which is why `none` has no `aria-selected` (Open questions 3).
 | `tree` | `expanded` ← `expandedKeys`; `value` and `multiple` with a selection mode; `checked` ← `value` with `isCheckable` | `setExpanded`, `expand`, `collapse`, `expandAll`, `collapseAll`; `setValue` or `setChecked` | every row, depth first |
 
 UI SDK's kind, state and action names, so an agent's step for a UI SDK
-tree works here (Open questions 14). Each action runs through the function
+tree works here (Resolved questions 14). Each action runs through the function
 a person's input calls: `setValue` and `setChecked` refuse disabled rows
 and links, `setChecked` cascades as a press does, and `expand` opens the
 ancestors too. Items list every row as `{ value, label }` with the row's
@@ -521,7 +521,7 @@ return (
 ```
 
 ```html
-<!-- Custom elements: flat rows with their level (Open questions 13) -->
+<!-- Custom elements: flat rows with their level (Resolved questions 13) -->
 <uni-tree default-expanded-keys='["docs"]' selection-mode="single">
   <div data-uni="tree" aria-label="Files">
     <div data-element="Item" data-key="docs" data-level="1">
@@ -583,36 +583,36 @@ part of Tree). UI Kit's names that differ, for the migration:
 
 ## Differences from Cube UI Kit, React Aria, the APG and UI SDK
 
-| #   | Topic                        | Cube UI Kit                     | React Aria                                   | The APG, UI SDK and Vaadin                                                              | UniAria                                                |
-| --- | ---------------------------- | ------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| 1   | Role                         | `treegrid` (React Aria's)       | `treegrid`: rows hold buttons and checkboxes | APG: `tree`; UI SDK: `tree`; Vaadin #5791: NVDA misses a treegrid row's `aria-expanded` | `tree`, no controls in rows (Q1)                       |
-| 2   | Structure                    | Flat rows, virtualized          | Flat rows                                    | APG: nested `group`s; UI SDK: nested groups, or flat from data                          | Flat rows with `aria-level`, closed ones `hidden` (Q2) |
-| 3   | Default selection            | `single`                        | `none`                                       | UI SDK: `single`                                                                        | `none` (Q3)                                            |
-| 4   | A press on a branch row      | Selects; the chevron opens      | Opens only with no selection, action or link | UI SDK: selects and opens (`expandOnPress`)                                             | Selects or checks, opens unless checkable (Q4)         |
-| 5   | Checkboxes                   | Beside selection; both at once  | None; a checkbox draws the selection         | APG: `aria-checked` or `aria-selected`, not both; UI SDK: both                          | `isCheckable` replaces selection (Q5)                  |
-| 6   | Checked value                | Every checked row (`branch`)    | —                                            | UI SDK: four strategies, `leaf` by default                                              | Four strategies, `leaf` by default                     |
-| 7   | Disabled rows                | Focusable, inert, don't open    | Skipped (`disabledBehavior: 'all'`)          | UI SDK: focusable and open                                                              | Focusable and open (Q7)                                |
-| 8   | Right on an open branch      | React Aria's                    | Into the row's controls                      | APG: first child                                                                        | First child (`treeKeyAction`)                          |
-| 9   | Lazy children                | `loadData`, once per key        | A load-more row                              | UI SDK: `loadChildren` with a signal                                                    | The consumer loads, `loadingKeys` (Q8)                 |
-| 10  | Virtualization               | Always                          | Optional                                     | UI SDK: keys follow data, for a virtualized list                                        | Step 2 (Q9)                                            |
-| 11  | Links                        | —                               | `href` rows, `NavigationTree`                | APG: `<a role="treeitem">`, Enter or Space; UI SDK: `current`                           | `href` rows, Menu's rules, `currentKey` (Q10)          |
-| 12  | Name                         | `aria-label` defaults to "Tree" | Required                                     | APG: required                                                                           | Required, development warns (Q12)                      |
-| 13  | The chevron                  | A button out of the tab order   | A labelled button out of the tab order       | UI SDK: `aria-hidden`; Vaadin #3433: hide toggle icons                                  | `aria-hidden`, pressable (`itemToggle`)                |
-| 14  | Enter                        | React Aria's                    | Toggles a branch with no action              | APG: the default action; UI SDK: a press                                                | A press (Pressing a row)                               |
-| 15  | Space                        | Checks and selects              | Selects                                      | APG: toggles selection; UI SDK: checks, else selects                                    | A press: checks, or selects                            |
-| 16  | Escape                       | Clears the selection            | Clears the selection                         | APG: nothing                                                                            | Not handled                                            |
-| 17  | Ancestors of the current row | `autoExpandParent`              | —                                            | UI SDK: `current` opens them                                                            | The consumer's, `expand()` (Links)                     |
-| 18  | Announcing expansion         | —                               | —                                            | UI SDK: announces on Apple only                                                         | `aria-expanded` only                                   |
+| #   | Topic                        | Cube UI Kit                     | React Aria                                   | The APG, UI SDK and Vaadin                                                              | UniAria                                                                  |
+| --- | ---------------------------- | ------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| 1   | Role                         | `treegrid` (React Aria's)       | `treegrid`: rows hold buttons and checkboxes | APG: `tree`; UI SDK: `tree`; Vaadin #5791: NVDA misses a treegrid row's `aria-expanded` | `tree`, no controls in rows (Resolved questions 1)                       |
+| 2   | Structure                    | Flat rows, virtualized          | Flat rows                                    | APG: nested `group`s; UI SDK: nested groups, or flat from data                          | Flat rows with `aria-level`, closed ones `hidden` (Resolved questions 2) |
+| 3   | Default selection            | `single`                        | `none`                                       | UI SDK: `single`                                                                        | `none` (Resolved questions 3)                                            |
+| 4   | A press on a branch row      | Selects; the chevron opens      | Opens only with no selection, action or link | UI SDK: selects and opens (`expandOnPress`)                                             | Selects or checks, opens unless checkable (Resolved questions 4)         |
+| 5   | Checkboxes                   | Beside selection; both at once  | None; a checkbox draws the selection         | APG: `aria-checked` or `aria-selected`, not both; UI SDK: both                          | `isCheckable` replaces selection (Resolved questions 5)                  |
+| 6   | Checked value                | Every checked row (`branch`)    | —                                            | UI SDK: four strategies, `leaf` by default                                              | Four strategies, `leaf` by default                                       |
+| 7   | Disabled rows                | Focusable, inert, don't open    | Skipped (`disabledBehavior: 'all'`)          | UI SDK: focusable and open                                                              | Focusable and open (Resolved questions 7)                                |
+| 8   | Right on an open branch      | React Aria's                    | Into the row's controls                      | APG: first child                                                                        | First child (`treeKeyAction`)                                            |
+| 9   | Lazy children                | `loadData`, once per key        | A load-more row                              | UI SDK: `loadChildren` with a signal                                                    | The consumer loads, `loadingKeys` (Resolved questions 8)                 |
+| 10  | Virtualization               | Always                          | Optional                                     | UI SDK: keys follow data, for a virtualized list                                        | Step 2 (Resolved questions 9)                                            |
+| 11  | Links                        | —                               | `href` rows, `NavigationTree`                | APG: `<a role="treeitem">`, Enter or Space; UI SDK: `current`                           | `href` rows, Menu's rules, `currentKey` (Resolved questions 10)          |
+| 12  | Name                         | `aria-label` defaults to "Tree" | Required                                     | APG: required                                                                           | Required, development warns (Resolved questions 12)                      |
+| 13  | The chevron                  | A button out of the tab order   | A labelled button out of the tab order       | UI SDK: `aria-hidden`; Vaadin #3433: hide toggle icons                                  | `aria-hidden`, pressable (`itemToggle`)                                  |
+| 14  | Enter                        | React Aria's                    | Toggles a branch with no action              | APG: the default action; UI SDK: a press                                                | A press (Pressing a row)                                                 |
+| 15  | Space                        | Checks and selects              | Selects                                      | APG: toggles selection; UI SDK: checks, else selects                                    | A press: checks, or selects                                              |
+| 16  | Escape                       | Clears the selection            | Clears the selection                         | APG: nothing                                                                            | Not handled                                                              |
+| 17  | Ancestors of the current row | `autoExpandParent`              | —                                            | UI SDK: `current` opens them                                                            | The consumer's, `expand()` (Links)                                       |
+| 18  | Announcing expansion         | —                               | —                                            | UI SDK: announces on Apple only                                                         | `aria-expanded` only                                                     |
 
 ## Deviations from the WAI-ARIA pattern
 
-- **Flat rows** instead of `group`s holding a branch's children (Open
+- **Flat rows** instead of `group`s holding a branch's children (Resolved
   questions 2). The APG allows it: it requires `aria-level`,
   `aria-posinset` and `aria-setsize` when the structure isn't in the DOM,
   and Tree writes them on every row.
 - **Selection doesn't follow focus**, and Space and Enter do the same: the
   APG allows both.
-- **Disabled rows open and close** (Open questions 7); the APG doesn't
+- **Disabled rows open and close** (Resolved questions 7); the APG doesn't
   cover disabled rows.
 
 ## Changes outside this spec
@@ -623,114 +623,119 @@ part of Tree). UI Kit's names that differ, for the migration:
 - **The agent bridge spec:** a Tree row in its Components table.
 - **The change details spec:** Tree's rows in its Components table.
 - **The custom-element contract:** items read from markup nest by a
-  level (`ItemsAdoption` reads one level of sections today; Open questions
+  level (`ItemsAdoption` reads one level of sections today; Resolved questions
   13). It needs the owner's approval.
 - **The interaction layer** (step 2): virtualizing a tree on roving focus,
   which keeps the focused row rendered and pages by data
   (`docs/_internal/interaction-layer.md`, Not built).
 
-## Open questions
+## Resolved questions
 
-Questions for the owner. Each has the options and a recommendation.
+Decided by @tenphi on 2026-12-07, each as recommended.
 
 1. **Tree or treegrid.** (a) `role="tree"`: rows hold no controls, the
    chevron and the checkbox are `aria-hidden` drawings, and the row carries
    `aria-expanded` and `aria-checked`. (b) `role="treegrid"`, as React Aria
    and UI Kit: the chevron, a checkbox and a menu button are real controls
-   in the row. Recommended: (a). It is the APG's tree view, what
-   `treeKeyAction` serves and `checkPattern('tree')` checks, and what UI
-   SDK does.
-   A treegrid's row controls need Left and Right inside the row, which
-   conflict with opening and closing, and NVDA misses a treegrid row's
-   `aria-expanded` in cell focus (Vaadin #5791). A treegrid comes with the
-   grid mode and inline actions spec, for UI Kit's row menus.
+   in the row. Decided: (a) (owner, 2026-12-07). It is the APG's tree view,
+   what `treeKeyAction` serves and `checkPattern('tree')` checks, and what
+   UI SDK does. A treegrid's row controls need Left and Right inside the
+   row, which conflict with opening and closing, and NVDA misses a treegrid
+   row's `aria-expanded` in cell focus (Vaadin #5791). A treegrid comes
+   with the grid mode and inline actions spec, for UI Kit's row menus.
 2. **Structure.** (a) Flat rows in every adapter: every row a child of the
    root, with `aria-level`, `aria-posinset` and `aria-setsize`, closed ones
    `hidden`. (b) The APG's nested structure: a branch's children in a
-   `group` inside its row. Recommended: (a). Opening a branch writes
-   attributes and renders nothing; the rows match `visible()`, roving
-   focus and virtualization; and a row's `keydown` and `focusin` never
-   reach another row, as they would bubble through nested rows. React Aria, UI Kit and VS Code's tree are flat; the APG
-   allows it with the three attributes.
+   `group` inside its row. Decided: (a) (owner, 2026-12-07). Opening a
+   branch writes attributes and renders nothing; the rows match
+   `visible()`, roving focus and virtualization; and a row's `keydown` and
+   `focusin` never reach another row, as they would bubble through nested
+   rows. React Aria, UI Kit and VS Code's tree are flat; the APG allows it
+   with the three attributes.
 3. **Selection modes and the name of the selection.** (a) `selectionMode`
    `'none' | 'single' | 'multiple'`, default `'none'`, and the selected keys
    in `value`, as Listbox and MenuList (Tabs, CheckboxGroup and
-   DisclosureGroup call theirs `value` too).
-   (b) Default `'single'`, as UI Kit and UI SDK. (c) The keys in
-   `selectedKeys`, as React Aria, and the naming rule's example. Recommended:
-   (a). A tree most often opens what a row stands for (a page, a file, a
-   filter), and `aria-selected` on every row adds "not selected" to each
-   (Expected spoken output). `value` is what every UniAria component that
-   selects keys calls them; root AGENTS.md's naming rule cites
-   `selectedKeys`, which no component has, so the rule's example may want
-   fixing.
+   DisclosureGroup call theirs `value` too). (b) Default `'single'`, as UI
+   Kit and UI SDK. (c) The keys in `selectedKeys`, as React Aria, and the
+   naming rule's example. Decided: (a) (owner, 2026-12-07). A tree most
+   often opens what a row stands for (a page, a file, a filter), and
+   `aria-selected` on every row adds "not selected" to each (Expected
+   spoken output). `value` is what every UniAria component that selects
+   keys calls them; root AGENTS.md's naming rule cites `selectedKeys`,
+   which no component has.
 4. **What a press on a row does.** (a) As Pressing a row: a link opens;
-   otherwise the row is checked or selected, a branch that isn't checkable
+   otherwise the row is checked or selected, a branch without a checkbox
    also opens or closes (`shouldExpandOnPress`, default `true`), and
    `action` reports it; the toggle part only opens and closes. Enter and
    Space do what a press does. (b) React Aria's: a press opens a branch
    only when the tree has no selection, no action and no link; otherwise
-   only the chevron and the keys open it. Recommended: (a). UI SDK's
-   `expandOnPress` and VS Code's tree work this way, a navigation tree
-   needs it, and `shouldExpandOnPress: false` gives (b) for a tree that
-   opens files on a double click.
+   only the chevron and the keys open it. Decided: (a) (owner,
+   2026-12-07). UI SDK's `expandOnPress` and VS Code's tree work this way,
+   a navigation tree needs it, and `shouldExpandOnPress: false` gives (b)
+   for a tree that opens files on a double click.
 5. **Checkboxes and selection.** (a) `isCheckable` makes rows checkboxes:
    `value` holds the checked keys, rows take `aria-checked` (with `mixed`)
    and no `aria-selected`, and `selectionMode` is ignored. (b) Two
    bindables, `value` for the selection and `checkedKeys` for the
-   checkboxes, both at once (UI Kit, UI SDK). Recommended: (a). The APG
-   strongly advises one state per row; UI Kit's Space both checks and
-   selects; MenuList's checked items are its `value` too; and the tree
-   checkbox functions already read a `value`. A row that opens details
-   while rows are checked uses `action`. The strategy defaults to `leaf`
-   (UI SDK, the tree collection); UI Kit's `checkedKeys` is `branch`.
+   checkboxes, both at once (UI Kit, UI SDK). Decided: (a) (owner,
+   2026-12-07). The APG strongly advises one state per row; UI Kit's Space
+   both checks and selects; MenuList's checked items are its `value` too;
+   and the tree checkbox functions already read a `value`. A row that
+   opens details while rows are checked uses `action`. The strategy
+   defaults to `leaf` (UI SDK, the tree collection); UI Kit's
+   `checkedKeys` is `branch`.
 6. **Expansion.** `expandedKeys`, `defaultExpandedKeys` and
    `expandedKeysChange`, a bindable of the open branches, with the actions
-   `expand(key)` (opening its ancestors too), `collapse(key)`, `expandAll()`
-   and `collapseAll()`. React Aria's and UI Kit's name. DisclosureGroup
-   calls its open sections `value`, but a tree's `value` is its selection.
-   Recommended: as written.
+   `expand(key)` (opening its ancestors too), `collapse(key)`,
+   `expandAll()` and `collapseAll()`. React Aria's and UI Kit's name.
+   DisclosureGroup calls its open sections `value`, but a tree's `value` is
+   its selection. Decided: as written (owner, 2026-12-07).
 7. **Disabled rows.** (a) Focusable, read as disabled, and they open and
    close, but don't select, check, act or follow a link (UI SDK, and the
    tree collection's `isFocusableWhenDisabled`). (b) Focusable and inert,
-   closed for good (UI Kit). (c) Skipped (React Aria, Listbox).
-   Recommended: (a). A screen reader hears the row and its description, as
-   Menu decided, and a disabled folder's enabled files stay reachable.
+   closed for good (UI Kit). (c) Skipped (React Aria, Listbox). Decided:
+   (a) (owner, 2026-12-07). A screen reader hears the row and its
+   description, as Menu decided, and a disabled folder's enabled files
+   stay reachable.
 8. **Lazy children.** (a) The consumer's: `[]` children mark a branch not
    loaded, opening reports `expandedKeysChange`, and `loadingKeys` marks it
    busy. (b) A `loadChildren(key, { signal })` prop returning a promise, as
-   UI SDK, with UniAria tracking loading and failure. Recommended: (a) for
-   the first version. It needs no promises in the definition and fits any
-   data layer; (b) can come on top.
+   UI SDK, with UniAria tracking loading and failure. Decided: (a) for the
+   first version (owner, 2026-12-07). It needs no promises in the
+   definition and fits any data layer; (b) can come on top.
 9. **Virtualization.** (a) Step 2, with Listbox's props (`virtualizer`,
    `itemSize`, `shouldMeasureItems`, `overscan`, `initialItemCount`) on the
-   rows on screen. (b) In the first version. Recommended: (a). Roving focus
-   doesn't virtualize yet (it must keep the focused row rendered and page
-   by data), and rendering only `visibleKeys` holds large trees until then.
+   rows on screen. (b) In the first version. Decided: (a) (owner,
+   2026-12-07). Roving focus doesn't virtualize yet (it must keep the
+   focused row rendered and page by data), and rendering only
+   `visibleKeys` holds large trees until then.
 10. **Links.** Rows with an `href` in the first version, opening by Menu's
     rules (#266), never selected or checked, with `currentKey` for
-    `aria-current="page"` and the first tab stop. Recommended: as written;
-    a navigation tree is one of the three uses.
+    `aria-current="page"` and the first tab stop. Decided: as written
+    (owner, 2026-12-07); a navigation tree is one of the three uses.
 11. **Reordering.** (a) Step 3, opt in, with `createTreeReorder` and an
     `onTreeReorder` callback. Its keys pick a row up with Enter or Space,
     which a row uses as a press, so step 3 picks up from a handle part or
-    other `grabKeys()`. (b) A separate spec later. Recommended: (a); the
-    building block exists, and UI Kit's tree table needs it.
+    other `grabKeys()`. (b) A separate spec later. Decided: (a) (owner,
+    2026-12-07); the building block exists, and UI Kit's tree table needs
+    it.
 12. **Name.** (a) The root is the tree, named by `aria-label`,
     `aria-labelledby` or `labelledBy`, as MenuList and Toolbar; development
     warns without one. (b) Field around it, with label, description and
-    error parts, as Listbox. Recommended: (a). A tree isn't a form field;
-    a tree that picks a form value is the later tree select, which can
-    compose Field.
+    error parts, as Listbox. Decided: (a) (owner, 2026-12-07). A tree isn't
+    a form field; a tree that picks a form value is the later tree select,
+    which can compose Field.
 13. **Custom element markup.** (a) Flat rows in the markup, each with a
     `data-level` the element reads (1 by default), so the element builds
     nested items from levels: `ItemsAdoption` gains nesting by a level
     attribute. (b) Nested rows, a branch's children in a wrapper inside it.
-    (c) No markup: `items` only. Recommended: (a). It matches the rows
-    every adapter renders (Q2), and a static tree in HTML stays possible.
-    Markup trees are static, so a branch not loaded comes from `items`.
+    (c) No markup: `items` only. Decided: (a) (owner, 2026-12-07). It
+    matches the rows every adapter renders (question 2), and a static tree
+    in HTML stays possible. Markup trees are static, so a branch not loaded
+    comes from `items`.
 14. **The `agent` field.** Kind `tree`; state `expanded`, and `value` with
     `multiple` while it selects or `checked` while it checks; actions
     `setExpanded`, `expand`, `collapse`, `expandAll`, `collapseAll`, and
     `setValue` or `setChecked`; every row as an item, and `isClosed`.
-    Recommended: as written, UI SDK's names, so its agents' steps work.
+    Decided: as written (owner, 2026-12-07), UI SDK's names, so its agents'
+    steps work.
