@@ -24,28 +24,44 @@
  *   let through). Tab closes and moves on from the trigger, as Select's.
  * - The popup is modal: a press outside closes it and reaches nothing else,
  *   unless `shouldBlockOutsidePress` lets it through (Resolved questions 7).
+ *   A right press it lets through closes it too, so the next context menu,
+ *   or the browser's, opens at once (Pointer and touch, Outside).
+ * - Context menus (Context menus): the `target` part's context menu, from
+ *   `createContextMenu`, opens the menu at the point asked, or at the
+ *   center of what has focus in the target from a key. Script mode places
+ *   it against the point; CSS mode moves the `anchor` part there while it
+ *   is shown, else places it against the target (Positioning). Focus goes
+ *   back to where it was when it opened, and Tab moves on from there. One
+ *   asked on the target while the menu is open moves it. The target gets
+ *   no attributes.
  *
- * Context menus (the `target` part) and submenus are later steps of the
- * spec's Phases.
+ * Submenus are step 3 of the spec's Phases.
  */
 
 import {
   changeOf,
+  createContextMenu,
   firstFocusable,
   focusableWalker,
+  getSettings,
   isComposing,
   lastFocusable,
   mergeHandlers,
+  partEffect,
   partElement,
   restoreFocus,
+  warn,
 } from '../../dom';
 import type {
+  AnchorPoint,
+  ContextMenuEvent,
   DomHandlers,
   DomPartProps,
   PositionArea,
   PressEvent,
 } from '../../dom';
 import { containingScopeOf } from '../../dom/focus-scope';
+import { pinToPoint } from '../../dom/position';
 import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { collectionItems, toKeys } from '../agent';
@@ -71,6 +87,18 @@ const LONG_PRESS_DESCRIPTION =
 export type MenuTriggerMode = 'press' | 'longPress';
 
 /**
+ * How a context menu opened (Context menus): the point it is placed at, and
+ * where focus was, which it goes back to.
+ */
+interface ContextOpening {
+  readonly point: AnchorPoint;
+  readonly returnTo: HTMLElement | null;
+}
+
+/** A context menu in CSS mode warns once without an anchor part. */
+let hasWarnedAnchor = false;
+
+/**
  * Whether an item that ran closes the menu, by React Aria's rules
  * (Pointer and touch, Closing): an action or a link closes it, and so does
  * Enter; Space keeps a checkable item's menu open, and a press keeps a
@@ -91,6 +119,7 @@ export const menu = defineBehavior({
     'triggerDescription',
     'triggerFrame',
     'triggerExtras',
+    'target',
     'anchor',
     'root',
     'header',
@@ -106,6 +135,7 @@ export const menu = defineBehavior({
     'triggerDescription',
     'triggerFrame',
     'triggerExtras',
+    'target',
     'anchor',
   ],
   itemParts: [
@@ -198,6 +228,7 @@ export const menu = defineBehavior({
     const isLongPress = () => props.triggerMode() === 'longPress';
     const triggerElement = () => partElement(ctx, 'trigger');
     const popupElement = () => partElement(ctx, 'root');
+    const targetElement = () => partElement(ctx, 'target');
 
     // The list, named by the trigger (ARIA).
     const list = ctx.use(
@@ -243,10 +274,73 @@ export const menu = defineBehavior({
     // Resolved questions 10).
     let closeReason: ChangeDetails['reason'] | null = null;
 
-    const open = (edge: 'first' | 'last', change?: ChangeOptions) => {
+    /** How it last opened: `null` from the trigger (Context menus). */
+    const contextOpening = ctx.state<ContextOpening | null>(null);
+    /** open() placed this opening, which the watch below doesn't redo. */
+    let isPlaced = false;
+
+    /** What has focus, unless that is nothing or inside the popup. */
+    const focusedOutside = (): HTMLElement | null => {
+      const doc = (targetElement() ?? popupElement())?.ownerDocument;
+      const active = doc?.activeElement as HTMLElement | null | undefined;
+      if (!doc || !active || active === doc.body) return null;
+      return popupElement()?.contains(active) ? null : active;
+    };
+
+    /**
+     * Without a trigger, the menu opens as a context menu at the target's
+     * center, as from a key: open(), the agent bridge, a consumer's isOpen.
+     */
+    const defaultOpening = (): ContextOpening | null => {
+      const target = targetElement();
+      if (triggerElement() || !target) return null;
+      const box = target.getBoundingClientRect();
+      return {
+        point: { x: box.left + box.width / 2, y: box.top + box.height / 2 },
+        returnTo: focusedOutside(),
+      };
+    };
+
+    /**
+     * Places the popup for an opening (Positioning): against the trigger,
+     * or a context menu's point. CSS mode anchors to an element, so it
+     * takes the anchor part, which is moved to the point while shown
+     * (below), else the target.
+     */
+    const placeFor = (at: ContextOpening | null) => {
+      contextOpening.set(at);
+      const target = targetElement();
+      if (!at || !target) {
+        layer.api.placeAt(null);
+        return;
+      }
+      if (getSettings().positioning !== 'css') {
+        layer.api.placeAt({ source: target, anchor: at.point });
+        return;
+      }
+      const anchor = partElement(ctx, 'anchor');
+      if (!anchor && !hasWarnedAnchor) {
+        hasWarnedAnchor = true;
+        warn(
+          'menu: in CSS positioning mode, a context menu without an anchor ' +
+            'part opens against its target. Render an anchor part for it ' +
+            'to open at the point.',
+        );
+      }
+      layer.api.placeAt({ source: target, anchor: anchor ?? target });
+    };
+
+    const open = (
+      edge: 'first' | 'last',
+      change?: ChangeOptions,
+      at: ContextOpening | null = defaultOpening(),
+    ) => {
       if (isDisabled()) return;
       openEdge = edge;
       closeReason = null;
+      // Before it opens, so it is placed there from its first frame.
+      placeFor(at);
+      isPlaced = true;
       isOpen.set(true, change);
       // A consumer that keeps it closed leaves nothing for a later open.
       if (!isOpen.get()) openEdge = 'first';
@@ -257,24 +351,33 @@ export const menu = defineBehavior({
     };
 
     /**
-     * Focus goes back to the trigger a task later, unless something else
-     * took it by then: an action that focused a field, a press outside
-     * that the menu let through, Tab (Focus).
+     * Where focus goes back to (Focus): the trigger, or where it was when a
+     * context menu opened.
+     */
+    const returnElement = (): HTMLElement | null => {
+      const at = contextOpening.get();
+      return at ? at.returnTo : triggerElement();
+    };
+
+    /**
+     * Focus goes back a task later, unless something else took it by then:
+     * an action that focused a field, a press outside that the menu let
+     * through, Tab (Focus).
      */
     const restoreLater = () => {
-      const trigger = triggerElement();
+      const returnTo = returnElement();
       const popup = popupElement();
-      if (!trigger || !popup) return;
+      if (!returnTo || !popup) return;
       if (!props.shouldRestoreFocus() || closeReason === 'scroll') return;
-      const doc = trigger.ownerDocument;
+      const doc = returnTo.ownerDocument;
       const isLost = () => {
         const active = doc.activeElement;
         return active === null || active === doc.body || popup.contains(active);
       };
       if (!isLost()) return;
       doc.defaultView?.setTimeout(() => {
-        if (isOpen.get() || !trigger.isConnected || !isLost()) return;
-        restoreFocus(trigger);
+        if (isOpen.get() || !returnTo.isConnected || !isLost()) return;
+        restoreFocus(returnTo);
       });
     };
 
@@ -284,10 +387,14 @@ export const menu = defineBehavior({
       () => isOpen.get(),
       (isNowOpen) => {
         if (isNowOpen) {
+          // Opened by the consumer's isOpen: placed as open() would.
+          if (!isPlaced) placeFor(defaultOpening());
+          isPlaced = false;
           list.api.setTabStop(edgeKey(openEdge));
           openEdge = 'first';
           return;
         }
+        isPlaced = false;
         restoreLater();
       },
     );
@@ -310,6 +417,10 @@ export const menu = defineBehavior({
     const layer = ctx.use(
       popover,
       () => ({
+        // The list names what the popup holds; the popup itself is a box
+        // with no name (connect() drops it), so Popover doesn't warn that a
+        // context menu, which has no trigger, has none.
+        labelledBy: ctx.ids.list,
         isOpen: isOpen.get(),
         onOpenChange: (next: boolean, details: ChangeDetails) => {
           closeReason = next ? null : details.reason;
@@ -336,6 +447,104 @@ export const menu = defineBehavior({
         },
       },
     );
+
+    /**
+     * A context menu asked for on the target (Context menus) opens the menu
+     * at its point, or moves the open menu there, with focus on its first
+     * enabled item again; focus still goes back to where it was when it
+     * opened.
+     */
+    const onContextMenu = (asked: ContextMenuEvent) => {
+      const popup = popupElement();
+      const origin = asked.event.target as Node | null;
+      // One asked inside the open menu, when its popup sits in the target.
+      if (popup && origin && popup.contains(origin)) return;
+      const box = asked.target.getBoundingClientRect();
+      const point = { x: box.left + asked.x, y: box.top + asked.y };
+      if (!isOpen.get()) {
+        open('first', changeOf('trigger', asked.event, asked.target), {
+          point,
+          returnTo: focusedOutside(),
+        });
+        return;
+      }
+      const current = contextOpening.get();
+      placeFor({
+        point,
+        returnTo: current ? current.returnTo : triggerElement(),
+      });
+      const key = edgeKey('first');
+      list.api.setTabStop(key);
+      if (key !== null) list.api.roving.focus(key);
+    };
+    const contextMenu = createContextMenu(ctx, {
+      part: 'target',
+      isDisabled,
+      onContextMenu,
+    });
+
+    // A right press the menu lets through closes it, so the next context
+    // menu, or the browser's, opens at once (Pointer and touch, Outside;
+    // Context menus). The layer stack closes only for the primary button's
+    // press it lets through; one it blocks, it closes itself.
+    partEffect(
+      ctx,
+      'root',
+      (root) => {
+        const view = root.ownerDocument.defaultView;
+        if (!view) return;
+        const onPress = (pressEvent: MouseEvent) => {
+          if (!isOpen.get()) return;
+          if (pressEvent.type === 'pointerdown' && pressEvent.button !== 2) {
+            return;
+          }
+          const origin = (pressEvent.composedPath?.()[0] ??
+            pressEvent.target) as Element | null;
+          if (origin?.nodeType !== 1) return;
+          for (const own of [root, targetElement(), triggerElement()]) {
+            if (own?.contains(origin)) return;
+          }
+          if (!props.isDismissable()) return;
+          const shouldBlock = props.shouldBlockOutsidePress();
+          const isBlocked =
+            typeof shouldBlock === 'function'
+              ? shouldBlock(origin)
+              : shouldBlock;
+          if (isBlocked) return;
+          if (props.shouldCloseOnInteractOutside()?.(origin) === false) return;
+          ctx.batch(() => layer.api.dismiss('outside', pressEvent));
+        };
+        view.addEventListener('pointerdown', onPress, true);
+        view.addEventListener('contextmenu', onPress, true);
+        return () => {
+          view.removeEventListener('pointerdown', onPress, true);
+          view.removeEventListener('contextmenu', onPress, true);
+        };
+      },
+      () => isOpen.get(),
+    );
+
+    // CSS mode: the anchor part sits at a context menu's point while the
+    // popup is shown, for the consumer's anchor positioning (Positioning).
+    let unpin: (() => void) | undefined;
+    ctx.watch(
+      () => {
+        const at = contextOpening.get();
+        return at && layer.api.isShown() && getSettings().positioning === 'css'
+          ? at.point
+          : null;
+      },
+      (point) => {
+        unpin?.();
+        unpin = undefined;
+        const anchor = partElement(ctx, 'anchor');
+        if (point && anchor) unpin = pinToPoint(anchor, point);
+      },
+    );
+    ctx.effect(() => () => {
+      unpin?.();
+      unpin = undefined;
+    });
 
     /** Focuses the trigger without scrolling, unless it has focus. */
     const focusTrigger = () => {
@@ -465,13 +674,15 @@ export const menu = defineBehavior({
     };
 
     /**
-     * Tab closes the menu and moves on from the trigger, past the popup
-     * (Keyboard; Select's Resolved questions 5).
+     * Tab closes the menu and moves on, past the popup, from the trigger or
+     * where a context menu found focus (Keyboard; Select's Resolved
+     * questions 5).
      */
     const onPopupKeyDown = (keyEvent: KeyboardEvent) => {
       if (keyEvent.key !== 'Tab' || keyEvent.defaultPrevented) return;
       if (keyEvent.altKey || keyEvent.ctrlKey || keyEvent.metaKey) return;
-      const element = triggerElement();
+      // From where focus goes back to (Focus), else the target.
+      const element = returnElement() ?? targetElement();
       const popup = popupElement();
       if (!element || !popup || !isOpen.get()) return;
       keyEvent.preventDefault();
@@ -503,6 +714,7 @@ export const menu = defineBehavior({
       list,
       layer,
       trigger,
+      contextMenu,
       hasPopup,
       onTriggerKeyDown,
       onTriggerPointerDown,
@@ -577,6 +789,8 @@ export const menu = defineBehavior({
       triggerDescription: buttonParts.description,
       triggerFrame: withState(buttonParts.frame),
       triggerExtras: withState(buttonParts.extras),
+      // No attributes, ARIA or state (Anatomy; w3c/aria#1971).
+      target: { attrs: {}, on: api.contextMenu.handlers },
       anchor: withState(layerParts.anchor),
       root: {
         ...popupRoot,

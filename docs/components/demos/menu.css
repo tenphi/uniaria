@@ -16,3 +16,12 @@ body {
   flex-wrap: wrap;
   gap: 0.75rem;
 }
+.files {
+  display: grid;
+  place-items: center;
+  min-height: 6rem;
+  padding: 1rem;
+  border: 1px dashed;
+  border-radius: 0.5rem;
+  text-align: center;
+}

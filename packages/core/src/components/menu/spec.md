@@ -362,7 +362,9 @@ Phase 2.
   the Menu key, Control+click on a Mac, a long press on Android and on iOS
   (the 500 ms hold `dom/context-menu.ts` adds).
 - The menu opens at the point asked, from a pointer, or at the target's
-  center from a key (`createContextMenu`'s `x` and `y`).
+  center from a key (`createContextMenu`'s `x` and `y`): the center of the
+  element focused inside the target, such as a row, else of the target
+  itself, as Chromium places a key's `contextmenu`.
 - A right click outside the menu, on its target included, closes it and is
   swallowed (Pointer and touch, Outside): neither the browser's menu nor a
   new context menu opens. React Aria lets the browser's menu show; UniAria
