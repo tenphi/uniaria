@@ -379,7 +379,8 @@ It checks, in order:
   one tab stop per composite.
 - **Keys:** the pattern's keys, pressed with real input from the focused
   element: arrows by `aria-orientation`, swapped right to left; Home and End;
-  typeahead; Escape; Enter and Space.
+  typeahead; Escape; Enter and Space. WebKit doesn't swap a native range
+  input's Left and Right, so they aren't checked there right to left.
 - **Focus:** after every key, focus must not fall to `<body>` or land inside
   `inert` or `aria-hidden` content. A key that drops focus to the body stops
   the check, since every later key would go there. Tab may move focus out

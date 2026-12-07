@@ -624,6 +624,13 @@ describe('widgets that follow their pattern pass', () => {
     expect(root.querySelector('input')!.value).toBe('4');
   });
 
+  it('a native range input right to left', async () => {
+    const root = render(`
+      <label dir="rtl">Volume <input type="range" min="0" max="10" value="4" /></label>`);
+    await checkPattern(root, 'slider');
+    expect(root.querySelector('input')!.value).toBe('4');
+  });
+
   it('a native range input whose step stops short of its max', async () => {
     const root = render(`
       <label>Volume <input type="range" min="0" max="10" step="3" value="3" /></label>`);
