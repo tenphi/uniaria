@@ -34,12 +34,15 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-/** Makes the window match `(prefers-reduced-motion: reduce)`. */
-function reduceMotion() {
+/**
+ * Sets whether the window matches `(prefers-reduced-motion: reduce)`, which
+ * some engines in CI report on their own.
+ */
+function prefersReducedMotion(isReduced: boolean) {
   const matchMedia = window.matchMedia.bind(window);
   vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
     query === '(prefers-reduced-motion: reduce)'
-      ? ({ matches: true, media: query } as MediaQueryList)
+      ? ({ matches: isReduced, media: query } as MediaQueryList)
       : matchMedia(query),
   );
 }
@@ -254,6 +257,7 @@ describe('createStickToBottom', () => {
     instance.api.release();
     scroller.scrollTop = 0;
     await expect.poll(() => state().isFollowing).toBe(false);
+    prefersReducedMotion(false);
     // Recorded, not run: the animation would race the rest of the test.
     const scrollTo = vi
       .spyOn(scroller, 'scrollTo')
@@ -263,7 +267,8 @@ describe('createStickToBottom', () => {
 
     scrollTo.mockClear();
     instance.api.release();
-    reduceMotion();
+    vi.mocked(window.matchMedia).mockRestore();
+    prefersReducedMotion(true);
     instance.api.scrollToBottom({ behavior: 'smooth' });
     expect(scrollTo).not.toHaveBeenCalled();
     expect(scroller.scrollTop).toBe(end());

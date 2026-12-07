@@ -117,6 +117,19 @@ describe('createScrollLock', () => {
   });
 });
 
+/**
+ * Sets whether the window matches `(prefers-reduced-motion: reduce)`, which
+ * some engines in CI report on their own.
+ */
+function prefersReducedMotion(isReduced: boolean) {
+  const matchMedia = window.matchMedia.bind(window);
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+    query === '(prefers-reduced-motion: reduce)'
+      ? ({ matches: isReduced, media: query } as MediaQueryList)
+      : matchMedia(query),
+  );
+}
+
 describe('lockScroll on iOS', () => {
   beforeEach(() => {
     mockPlatform('iPhone');
@@ -260,6 +273,7 @@ describe('lockScroll on iOS', () => {
     }
 
     it('never scrolls the page; scrolls within scroll parents instead', async () => {
+      prefersReducedMotion(false);
       const { scroller, far, scrollTo } = render();
       lock();
       far.focus();
@@ -274,12 +288,7 @@ describe('lockScroll on iOS', () => {
     });
 
     it('scrolls at once when the reader prefers reduced motion', async () => {
-      const matchMedia = window.matchMedia.bind(window);
-      vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
-        query === '(prefers-reduced-motion: reduce)'
-          ? ({ matches: true, media: query } as MediaQueryList)
-          : matchMedia(query),
-      );
+      prefersReducedMotion(true);
       const { scroller, far, scrollTo } = render();
       lock();
       far.focus();
