@@ -222,6 +222,28 @@ describe('createBinder', () => {
     expect(instance.element('root')).toBeNull();
   });
 
+  it('claims nothing on its elements while stopped', () => {
+    const { root } = setup();
+    // A host taken off the page stops its binder and keeps its parts.
+    const gone = createBinder(createInstance(toy, { props: { label: 'Old' } }));
+    gone.attach('root', root);
+    gone.start();
+    gone.stop();
+
+    const next = createBinder(createInstance(toy, { props: { label: 'New' } }));
+    next.attach('root', root);
+    next.start();
+    expect(root.getAttribute('aria-label')).toBe('New');
+    next.attach('root', null);
+    expect(root.hasAttribute('aria-label')).toBe(false);
+    next.stop();
+
+    // Started again, it writes what it claims.
+    gone.start();
+    expect(root.getAttribute('aria-label')).toBe('Old');
+    gone.stop();
+  });
+
   it('dispatches to both elements after two parts swap them', () => {
     const { host, root, item } = setup();
     const instance = createInstance(toy);
