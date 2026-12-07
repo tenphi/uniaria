@@ -592,7 +592,8 @@ It returns:
   away; shortcuts with Ctrl, Command or Alt pass. A key pressed in a
   control inside the item, such as a text field, is left to it.
 - **Grids.** With `axis: 'grid'`, Left and Right move an item one place and
-  Up and Down a row. Left and Right swap right to left.
+  Up and Down a row. Left and Right swap right to left. Items in a row may
+  differ in height: a row reaches from its highest item to its lowest.
 - **Pointer.** A mouse or pen press that moves 3 pixels drags the item, and
   the click after is prevented. Touch drags only from a `handle`, which
   gets `touch-action: none`, since a finger on an item scrolls the list. A
@@ -612,12 +613,15 @@ It returns:
 - **Groups.** With `group`, the items moving with the picked-up item gather
   into one block where it is, and move together.
 - **Focus.** A framework that moves a node to reorder it drops its focus to
-  the page. Focus goes back to the moving item after the render.
+  the page. Focus goes back after the render, after a key, a pointer drop
+  or `move()`: to the handle or the button in the item that had it, else
+  to the item.
 - **Screen readers** hear each step: "Picked up Milk, position 2 of 5.",
   "Milk, position 3 of 5.", "Dropped Milk at position 3 of 5.". Pass
   `message` to say it in your language.
-- **Items that change** while one moves keep its place among those still
-  there. If the item itself goes, the move ends.
+- **Items that change** while one moves: once it has moved, it stays after
+  the same item; until then, it follows the item. If the item itself goes,
+  the move ends, and a pointer drag of it with its copy.
 - **The change** comes once, at the drop, and only when the order changed.
   Its source says how: `keyboard`, or the pointer's type.
 
@@ -718,12 +722,14 @@ It returns:
 - **Lists that refuse.** A list `accepts()` turns down is skipped, as is
   one that doesn't take every item of a group.
 - **Focus.** An item that had focus keeps it in its new list, once your
-  framework rendered it there.
+  framework rendered it there, on the handle or the button in it that had
+  it, else on the item.
 - **Screen readers** hear each step: "Picked up Write docs, To do, position
   2 of 5.", "Write docs, Doing, position 1 of 3.", "Dropped Write docs in
   Doing, position 1 of 3.".
-- **Items that change** while one moves keep its place among those still
-  there. If the item goes, or the list it moved to, the move ends.
+- **Items that change** while one moves: once it has moved, it stays after
+  the same item. If the item goes, or the list it moved to, the move ends,
+  and a pointer drag of it with its copy.
 
 ```ts
 // A board whose columns are a bindable in the props schema.
@@ -827,11 +833,15 @@ It returns:
   it can't be told from an open one, so show the row the keys move into
   it: open an item as it gains its first row. A pointer can still drop a
   row into a collapsed item.
+- **Focus** goes back to the row after a render moved it, as in
+  `createReorder`: to the handle or the button in it that had it, else to
+  the row.
 - **Screen readers** hear each step: "Picked up Notes, level 2 in Work,
   position 1 of 3.", "Notes, level 1, position 2 of 4.", "Dropped Notes at
   level 1, position 2 of 4.".
 - **Rows that change** while one moves keep it under the same parent,
-  after the same sibling. If the row goes, the move ends.
+  after the same sibling. If the row goes, the move ends, and a pointer
+  drag of it with its copy.
 
 ```ts
 // An outline whose rows are a bindable in the props schema.
@@ -1801,10 +1811,11 @@ far as the pointer went from `from`, and `remove()`.
 - **The copy** sits in the top layer where the browser has the Popover
   API, else fixed at the highest `z-index`. It starts at the element's
   place and size, and keeps the styles it would lose away from its
-  ancestors: font, color, padding, border and background. Style it with
-  `[data-drag-preview]`, such as a shadow.
+  ancestors: font, color, wrapping, a list item's marker, padding, border
+  and background. Style it with `[data-drag-preview]`, such as a shadow.
 - **Nothing reacts to it.** It is hidden from screen readers and from hit
-  testing, has no ids, and leaves radio groups and named `<details>`.
+  testing, has no ids, and leaves radio groups, named `<details>` and the
+  forms its fields name with a `form` attribute.
   UniAria elements inside it, like a `<uni-checkbox>` in a row, become
   plain elements with the same attributes and children, so no copy joins
   a group or a form. Other custom elements, like another library's icon,

@@ -529,6 +529,37 @@ describe('createTreeReorder with a pointer', () => {
     expect(changes).toEqual([]);
   });
 
+  it('puts focus back on the row the renders moved, once it drops', async () => {
+    const { items, changes } = mount();
+    const b = items.get('b')!;
+    const start = centerOf(b);
+    pointer('pointerdown', start, {}, b);
+    expect(document.activeElement).toBe(b);
+    pointer('pointermove', { x: start.x, y: start.y + 35 });
+    await nextTask();
+    pointer('pointerup', { x: start.x, y: start.y + 35 });
+    await nextTask();
+    expect(changes).toHaveLength(1);
+    expect(document.activeElement).toBe(b);
+  });
+
+  it('ends the drag and takes its copy away when the row goes', () => {
+    const { instance, items, setRows, changes, messages } = mount({
+      options: { hasPreview: () => true },
+    });
+    const b = items.get('b')!;
+    const start = centerOf(b);
+    pointer('pointerdown', start, {}, b);
+    pointer('pointermove', { x: start.x, y: start.y + 35 });
+    expect(document.querySelector('[data-drag-preview]')).not.toBeNull();
+    setRows('a:1 a1:2 a2:2 c:1 c1:2');
+    expect(instance.api.isDragging('b')).toBe(false);
+    expect(document.querySelector('[data-drag-preview]')).toBeNull();
+    pointer('pointerup', { x: start.x, y: start.y + 35 });
+    expect(changes).toEqual([]);
+    expect(messages.map((message) => message.type)).not.toContain('cancel');
+  });
+
   it('drags touch only from a handle, which gets touch-action', () => {
     const { items, instance } = mount({ hasHandles: true });
     const handle = items.get('b')!.querySelector('span')!;
@@ -632,6 +663,23 @@ describe('createTreeReorder from code and with new rows', () => {
     // The item itself goes: the move ends.
     setRows('b:1 a:1 a1:2 c:1 c1:2');
     expect(shown()).toBe('b:1 a:1 a1:2 c:1 c1:2');
+  });
+
+  it('keeps focus on a handle the row was picked up with', async () => {
+    const { items, changes } = mount({ hasHandles: true });
+    for (const item of items.values()) item.removeAttribute('tabindex');
+    // A handle that takes focus, on a row that doesn't.
+    const handle = items.get('b')!.querySelector('span')!;
+    handle.tabIndex = 0;
+    handle.focus();
+    key(handle, 'Enter');
+    key(handle, 'ArrowDown');
+    await nextTask();
+    expect(document.activeElement).toBe(handle);
+    key(handle, 'Enter');
+    expect(changes[0]!.rows).toBe('a:1 a1:2 a2:2 c:1 b:2 c1:2');
+    await nextTask();
+    expect(document.activeElement).toBe(handle);
   });
 
   it('follows the new rows while the row has not moved yet', () => {

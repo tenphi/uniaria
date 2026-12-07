@@ -37,9 +37,11 @@
  * - **Lists that refuse.** `accepts(key, list)` skips a list, like a column
  *   at its limit, and one that doesn't take every item of a group.
  * - **Focus.** An item that had focus keeps it in its new list, once the
- *   framework rendered it there.
- * - **Items that change** while one moves keep its place among those still
- *   there. If the item itself goes, or its new list goes, the move ends.
+ *   framework rendered it there, on its handle or the control in it that
+ *   had it, else on the item.
+ * - **Items that change** while one moves: a block that moved stays after
+ *   the same item. If the item itself goes, or its new list goes, the move
+ *   ends, with a pointer drag of it.
  *
  * Where it differs from UI SDK: `axis` also takes lists of items that run
  * left to right, stacked; the reason is `drag` as in `createReorder`, with
@@ -58,6 +60,7 @@ import { bindDragPreview } from './drag-preview';
 import type { DragPreview } from './drag-preview';
 import { isComposing } from './events';
 import { isRtl } from './locale';
+import { focusIn, keepItemFocus, placeAfterSame } from './reorder';
 import type { ReorderContext } from './reorder';
 import { isTextEntry } from './shortcuts';
 import type { DomHandlers, DomPartProps } from './types';
@@ -333,8 +336,9 @@ export function createTransfer(
     );
   });
 
-  // Lists that change while an item moves: the draft keeps its place among
-  // the items still there, and ends if the item, or its new list, went.
+  // Lists that change while an item moves: a block that moved stays after
+  // the same item, and the move ends, with the pointer drag moving it, if
+  // the item, or its new list, went.
   ctx.watch(
     () => options.lists(),
     (now) => {
@@ -342,7 +346,7 @@ export function createTransfer(
       if (!current) return;
       const from = listOf(now, current.key);
       if (from === undefined) {
-        endDraft();
+        abandon();
         return;
       }
       const keys = Object.values(now)
@@ -354,15 +358,15 @@ export function createTransfer(
       } else {
         const list = listOf(current.lists, current.key)!;
         if (!takes(now, list, keys)) {
-          endDraft();
+          abandon();
           return;
         }
         const shown = current.lists[list]!;
-        const index = shown
-          .slice(0, shown.indexOf(current.keys[0]!))
-          .filter(
-            (key) => now[list]!.includes(key) && !keys.includes(key),
-          ).length;
+        const index = placeAfterSame(
+          shown,
+          shown.indexOf(current.keys[0]!),
+          now[list]!.filter((key) => !keys.includes(key)),
+        );
         lists = transferred(now, keys, list, index);
       }
       if (
@@ -401,24 +405,12 @@ export function createTransfer(
   };
 
   /**
-   * Puts focus back on `key` when a render that moved it dropped focus to
-   * the body, or rendered it as a new element in another list: after the
-   * flush, and after the framework's render.
+   * Puts focus back where it is in `key`'s item when a render that moved it
+   * dropped focus to the body, or rendered it as a new element in another
+   * list.
    */
-  const keepFocus = (key: string) => {
-    const restore = () => {
-      const node = element(key);
-      if (!node?.isConnected) return;
-      const doc = node.ownerDocument;
-      const active = doc.activeElement;
-      if (active === node) return;
-      if (active !== null && active !== doc.body) return;
-      node.focus({ preventScroll: true });
-      node.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-    };
-    ctx.afterFlush(restore);
-    setTimeout(restore);
-  };
+  const keepFocus = (key: string, focused = focusIn(element(key))) =>
+    keepItemFocus(ctx, key, element, handleOf, focused);
 
   /** Ends the draft without a word: a stop, or the item removed. */
   const endDraft = () => {
@@ -583,7 +575,8 @@ export function createTransfer(
     readonly key: string;
     readonly preview: DragPreview;
     readonly scroll: AutoScroll | null;
-    readonly hadFocus: boolean;
+    /** Where focus was in the item as the drag began, to put it back. */
+    readonly focused: HTMLElement | null;
     x: number;
     y: number;
   } | null = null;
@@ -646,7 +639,7 @@ export function createTransfer(
       follow = {
         key,
         preview,
-        hadFocus: node.contains(node.ownerDocument.activeElement),
+        focused: focusIn(node),
         x: detail.x,
         y: detail.y,
         scroll:
@@ -676,23 +669,29 @@ export function createTransfer(
     },
     onDragEnd: (detail) => {
       const key = follow?.key;
-      const hadFocus = follow?.hadFocus ?? false;
+      const focused = follow?.focused ?? null;
       stopFollowing();
       pressed = null;
       if (detail.isCanceled) cancel();
       else drop(detail.event);
       // The item renders as a new element in its new list; focus follows.
-      if (hadFocus && key !== undefined) keepFocus(key);
+      if (focused && key !== undefined) keepFocus(key, focused);
     },
   });
 
-  // Stopping mid-move puts the items back, without a word: the draft ends
-  // first, so the canceled drag's end finds nothing to put back and say.
-  ctx.effect(() => () => {
+  /**
+   * Ends the move without a word, and the pointer drag moving it: a stop,
+   * or the item or its new list removed. The draft ends first, so the
+   * canceled drag's end finds nothing to put back and say.
+   */
+  const abandon = () => {
     stopFollowing();
     endDraft();
     drag.cancel();
-  });
+  };
+
+  // Stopping mid-move puts the items back, without a word.
+  ctx.effect(() => abandon);
 
   if (options.handle) {
     ctx.itemEffect(options.handle, (_key, node) => {
@@ -719,8 +718,9 @@ export function createTransfer(
     if (from === undefined || !takes(now, list, [key])) return false;
     const next = transferred(now, [key], list, index);
     if (isSameLists(next, now)) return false;
-    const node = element(key);
-    const hadFocus = !!node && node.ownerDocument.activeElement === node;
+    // Read first: the change can move the item. Focus on a control inside
+    // it, like a "Move to Done" button, stays there.
+    const focused = focusIn(element(key));
     const moved = moveOf({ key, keys: [key], from, lists: next }, now);
     if (
       !requestChange(change, (asked) => options.onTransfer(next, asked, moved))
@@ -728,7 +728,7 @@ export function createTransfer(
       return false;
     }
     say('drop', { key, keys: [key] }, next);
-    if (hadFocus) keepFocus(key);
+    if (focused) keepFocus(key, focused);
     return true;
   };
 

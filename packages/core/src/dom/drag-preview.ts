@@ -23,10 +23,12 @@
  * - **The copy** sits in the top layer (a manual popover) where the browser
  *   has one, else fixed at the highest z-index. It starts at the element's
  *   place and size, keeps the styles it would lose away from its ancestors
- *   (font, color, padding, border, background), and has `data-drag-preview`.
+ *   (font, color, wrapping, a list item's marker, padding, border,
+ *   background), and has `data-drag-preview`.
  * - **Inert.** It is hidden from screen readers and from hit testing, has
- *   no ids, and leaves radio groups and named `<details>`, so nothing in the
- *   page reacts to it.
+ *   no ids, and leaves radio groups, named `<details>` and the forms its
+ *   fields name with a `form` attribute, so nothing in the page reacts to
+ *   it.
  * - **UniAria elements inside it** (a `<uni-checkbox>` in a row) become
  *   plain elements with the same attributes and children: a copy upgraded
  *   as a custom element would start an instance that joins its group or its
@@ -55,7 +57,10 @@ const KEPT = [
   'line-height',
   'text-align',
   'text-transform',
+  'white-space',
   'direction',
+  // A list item's marker, which the body's `disc` would show.
+  'list-style-type',
   'background-color',
   ...SIDES.flatMap((side) => [
     `padding-${side}`,
@@ -70,6 +75,8 @@ const KEPT = [
 
 /** Grouped controls a copy would join: a checked radio unchecks the rest. */
 const GROUPED = 'input[type=radio][name], details[name]';
+/** Controls a `form` attribute puts in a form wherever the copy is. */
+const OWNED = '[form]';
 
 export interface DragPreview {
   /** The copy, for styles a drag sets as it goes. */
@@ -125,6 +132,10 @@ export function bindDragPreview(
   }
   for (const node of [copy, ...copy.querySelectorAll(GROUPED)]) {
     if (node.matches(GROUPED)) node.removeAttribute('name');
+  }
+  // A field the copy holds would submit, and validate, with the form twice.
+  for (const node of [copy, ...copy.querySelectorAll(OWNED)]) {
+    node.removeAttribute('form');
   }
   copy.setAttribute('aria-hidden', 'true');
   copy.setAttribute('data-drag-preview', '');

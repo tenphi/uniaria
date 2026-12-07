@@ -396,6 +396,42 @@ describe('createReorder with the keyboard', () => {
     expect(instance.getState().order).toEqual(['a', 'c', 'd', 'e', 'f', 'b']);
   });
 
+  it('moves a row at a time in a grid of items of different heights', () => {
+    const { instance, items } = mount({
+      keys: ['a', 'b', 'c', 'd', 'e', 'f'],
+      rootStyle:
+        'display: flex; flex-wrap: wrap; width: 120px; align-items: center',
+      options: { axis: () => 'grid' },
+    });
+    // Taller than the rest of its row, which sit in its middle.
+    items.get('a')!.style.height = '60px';
+    const b = items.get('b')!;
+    b.focus();
+    key(b, 'Enter');
+    key(b, 'ArrowDown');
+    expect(instance.getState().order).toEqual(['a', 'c', 'd', 'e', 'b', 'f']);
+  });
+
+  it('drops by the row under the pointer in a grid of items of different heights', () => {
+    const { instance, items } = mount({
+      keys: ['a', 'b', 'c', 'd', 'e', 'f'],
+      rootStyle:
+        'display: flex; flex-wrap: wrap; width: 120px; align-items: flex-start',
+      options: { axis: () => 'grid' },
+    });
+    // The first row is as tall as b; a and c are shorter.
+    items.get('b')!.style.height = '80px';
+    const a = items.get('a')!.getBoundingClientRect();
+    const f = items.get('f')!;
+    const start = centerOf(f);
+    pointer('pointerdown', start, {}, f);
+    pointer('pointermove', { x: start.x, y: start.y - 10 });
+    // Left of a, below its bottom, still in the first row.
+    pointer('pointermove', { x: a.left + 5, y: a.bottom + 20 });
+    expect(instance.getState().order).toEqual(['f', 'a', 'b', 'c', 'd', 'e']);
+    pointer('pointerup', { x: a.left + 5, y: a.bottom + 20 });
+  });
+
   it('moves the focused item at once with Alt and an arrow, when allowed', async () => {
     const off = mount();
     const offA = off.items.get('a')!;
@@ -516,6 +552,78 @@ describe('createReorder with the keyboard', () => {
     rerender();
     expect(instance.api.isMoving('c')).toBe(false);
     expect(instance.getState().order).toEqual(['b', 'd']);
+  });
+
+  it('keeps a moved item after the same item when one comes in before it', () => {
+    let order = ['a', 'b', 'c', 'd'];
+    const { instance, items, rerender } = mount({
+      keys: ['x', 'a', 'b', 'c', 'd'],
+      options: { keys: () => order },
+    });
+    const b = items.get('b')!;
+    b.focus();
+    key(b, 'Enter');
+    key(b, 'ArrowDown');
+    expect(instance.getState().order).toEqual(['a', 'c', 'b', 'd']);
+    order = ['x', 'a', 'b', 'c', 'd'];
+    rerender();
+    // Still after c, where it was moved to.
+    expect(instance.getState().order).toEqual(['x', 'a', 'c', 'b', 'd']);
+  });
+
+  it('follows an item that has not moved yet, so a drop changes nothing', () => {
+    let order = ['a', 'b', 'c', 'd'];
+    const { instance, items, changes, rerender } = mount({
+      options: { keys: () => order },
+    });
+    const c = items.get('c')!;
+    c.focus();
+    key(c, 'Enter');
+    // Moved to the top by someone else while it is up.
+    order = ['c', 'a', 'b', 'd'];
+    rerender();
+    expect(instance.getState().order).toEqual(['c', 'a', 'b', 'd']);
+    key(c, 'Enter');
+    expect(changes).toEqual([]);
+  });
+
+  it('keeps focus on a handle the item was picked up with', async () => {
+    const { items, changes } = mount({
+      keys: ['a', 'b', 'c'],
+      hasHandles: true,
+    });
+    for (const item of items.values()) item.removeAttribute('tabindex');
+    // A handle that takes focus, on an item that doesn't.
+    const handle = items.get('a')!.querySelector('span')!;
+    handle.tabIndex = 0;
+    handle.focus();
+    key(handle, 'Enter');
+    key(handle, 'ArrowDown');
+    await nextTask();
+    expect(document.activeElement).toBe(handle);
+    key(handle, 'ArrowDown');
+    await nextTask();
+    expect(document.activeElement).toBe(handle);
+    key(handle, 'Enter');
+    expect(changes.map((change) => change.keys)).toEqual([['b', 'c', 'a']]);
+    await nextTask();
+    expect(document.activeElement).toBe(handle);
+  });
+
+  it('keeps focus on a button in the item that moves it with move()', async () => {
+    const { instance, items, shown, rerender } = mount();
+    const button = document.createElement('button');
+    items.get('a')!.append(button);
+    button.addEventListener('click', () => {
+      instance.api.move('a', 2);
+      // The owner renders the new order.
+      rerender();
+    });
+    button.focus();
+    button.click();
+    await nextTask();
+    expect(shown()).toEqual(['b', 'c', 'a', 'd']);
+    expect(document.activeElement).toBe(button);
   });
 
   it('keeps an item press from pressing on the key that drops', () => {
@@ -782,6 +890,49 @@ describe('createReorder with a pointer', () => {
     expect(instance.getState().order).toEqual(['a', 'b', 'c', 'd']);
     pointer('pointerup', { x: start.x, y: start.y + 50 });
     expect(changes).toEqual([]);
+  });
+
+  it('puts focus back on the item the renders moved, once it drops', async () => {
+    const { items, changes } = mount();
+    const a = items.get('a')!;
+    const start = centerOf(a);
+    pointer('pointerdown', start, {}, a);
+    expect(document.activeElement).toBe(a);
+    pointer('pointermove', { x: start.x, y: start.y + 50 });
+    await nextTask();
+    pointer('pointerup', { x: start.x, y: start.y + 50 });
+    await nextTask();
+    expect(changes).toHaveLength(1);
+    expect(document.activeElement).toBe(a);
+  });
+
+  it('ends the drag, with its copy and its scrolling, when the item goes', async () => {
+    let order = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'];
+    const { instance, root, items, changes, messages, rerender } = mount({
+      keys: order,
+      rootStyle:
+        'display: flex; flex-direction: column; width: 120px; height: 120px; overflow: auto; position: relative',
+      options: { keys: () => order, hasPreview: () => true },
+    });
+    root.scrollTop = 0;
+    const a = items.get('a')!;
+    const start = centerOf(a);
+    const bottom = root.getBoundingClientRect().bottom - 4;
+    pointer('pointerdown', start, {}, a);
+    pointer('pointermove', { x: start.x, y: start.y + 10 });
+    pointer('pointermove', { x: start.x, y: bottom });
+    expect(document.querySelector('[data-drag-preview]')).not.toBeNull();
+    order = order.filter((each) => each !== 'a');
+    rerender();
+    expect(instance.api.isDragging('a')).toBe(false);
+    expect(document.querySelector('[data-drag-preview]')).toBeNull();
+    const scrolled = root.scrollTop;
+    await frames(4);
+    expect(root.scrollTop).toBe(scrolled);
+    pointer('pointermove', { x: start.x, y: bottom - 20 });
+    pointer('pointerup', { x: start.x, y: bottom - 20 });
+    expect(changes).toEqual([]);
+    expect(messages.map((message) => message.type)).not.toContain('cancel');
   });
 
   it('ends an item press without pressing when a drag starts', () => {
