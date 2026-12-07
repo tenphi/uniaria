@@ -59,7 +59,6 @@ export const selectStyles = {
     fontFamily: 'inherit',
     // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
     fontSize: '$uni-font-size',
-    // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
     lineHeight: '$uni-line-height',
     textAlign: 'start',
     cursor: {
@@ -121,7 +120,6 @@ export const selectStyles = {
     fontFamily: 'inherit',
     // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
     fontSize: '$uni-font-size',
-    // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
     lineHeight: '$uni-line-height',
     textAlign: 'start',
     cursor: 'pointer',

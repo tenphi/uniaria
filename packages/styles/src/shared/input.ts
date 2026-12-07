@@ -12,7 +12,7 @@ function boxStyles(disabled: string) {
   // and `Styles` reaches types the package doesn't export.
   return {
     boxSizing: 'border-box',
-    // eslint-disable-next-line tasty/consistent-token-usage -- WCAG 2.5.8 counts CSS pixels, whatever the root font size
+    // WCAG 2.5.8 counts CSS pixels, whatever the root font size.
     blockSize: 'min max(24px, $uni-control-height)',
     radius: '1r',
     fill: { '': '#uni-surface', [disabled]: '#uni-disabled-surface' },
@@ -64,7 +64,6 @@ export const inputTextStyles = {
   fontFamily: 'inherit',
   // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
   fontSize: '$uni-font-size',
-  // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
   lineHeight: '$uni-line-height',
 
   '&::placeholder': { color: '#uni-text-soft' },
@@ -164,7 +163,6 @@ export const boxButtonStyles = {
   fontFamily: 'inherit',
   // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
   fontSize: '$uni-font-size',
-  // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
   lineHeight: 1,
   transition: {
     '': 'fill $uni-transition',

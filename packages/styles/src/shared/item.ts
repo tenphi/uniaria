@@ -38,7 +38,6 @@ export const smallTextStyles = {
   fontSize: '$uni-font-size-small',
   // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
   fontWeight: '500',
-  // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
   lineHeight: '$uni-line-height-small',
 } satisfies Styles;
 

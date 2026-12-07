@@ -66,7 +66,6 @@ export const optionStyles = {
   fontFamily: 'inherit',
   // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
   fontSize: '$uni-font-size',
-  // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
   lineHeight: '$uni-line-height',
   textOverflow: 'ellipsis',
   display: {
@@ -173,7 +172,6 @@ export const optionPartStyles = {
     },
     // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
     fontSize: '$uni-font-size',
-    // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
     lineHeight: '$uni-line-height',
   },
 } satisfies Styles;

@@ -47,7 +47,6 @@ export const popoverStyles: Styles = {
   outline: '0 #clear',
   // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets: the type follows the page
   fontSize: '$uni-font-size',
-  // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
   lineHeight: '$uni-line-height',
   // Above the page without the Popover API; the top layer ignores it.
   zIndex: '$uni-z-overlay',

@@ -32,7 +32,6 @@ export const tooltipStyles = {
   fontSize: '$uni-font-size-small',
   // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
   fontWeight: '500',
-  // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
   lineHeight: '$uni-line-height-small',
   overflowWrap: 'anywhere',
   // Above the page without the Popover API; the top layer ignores it.
