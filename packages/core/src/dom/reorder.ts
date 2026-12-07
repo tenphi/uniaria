@@ -25,7 +25,8 @@
  *   arrows, Home and End move it, Enter or Space drops it, and Escape puts
  *   it back. Tab, or focus going anywhere else, puts it back too. Where
  *   Space selects, `grabKeys()` leaves it out, and Enter alone picks up, as
- *   React Aria's keyboard drag starts.
+ *   React Aria's keyboard drag starts; Enter and Space still drop it,
+ *   whichever keys picked it up.
  * - **Pointer.** A mouse or pen press on an item that moves 3 px drags it;
  *   the click after is prevented. Touch drags only from a `handle` part,
  *   since a finger on an item scrolls the list. The item under the pointer
@@ -35,9 +36,22 @@
  *   stays under the pointer while it does. With `hasPreview()`, a copy of
  *   the item follows the pointer above the page (`bindDragPreview`) and the
  *   item itself shows where it would drop, so a list that scrolls neither
- *   clips it nor grows under it.
+ *   clips it nor grows under it. While it drags, the arrows, Home, End,
+ *   Page Up, Page Down, Enter, Space and the grab keys are prevented and
+ *   kept from the item's other handlers, so roving focus and selection
+ *   don't act under the pointer.
+ * - **Direction.** Left and Right follow the list's reading direction, read
+ *   from the items' parent, so an item with a `dir` of its own doesn't
+ *   swap them. With `isReversed()`, for a list laid out in reverse
+ *   (`column-reverse`, `row-reverse`), the pointer and the arrows follow
+ *   the screen: Up in a `column-reverse` list moves an item to a later
+ *   place, which shows higher. Home and End still go to the first and last
+ *   place. Nothing reads it from the styles, since that would read them on
+ *   every pointer move.
  * - **Grids.** Rows come from the items' boxes (`gridRows`), so items of
- *   different heights share a row, for the drop and for Up and Down.
+ *   different heights share a row, for the drop and for Up and Down. A
+ *   reversed grid runs each row the other way; its rows still run top to
+ *   bottom.
  * - **Groups.** `group(key)` names the keys that move with an item, like
  *   the selection; they gather into one block where the item is.
  * - **Focus.** A framework that moves a focused element's node to reorder
@@ -126,13 +140,21 @@ export interface ReorderOptions {
   onReorder(keys: readonly string[], change: ChangeDetails): void;
   /** `vertical` (default), `horizontal` or `grid`. */
   axis?(): ReorderAxis;
+  /**
+   * Whether the items show in the reverse of their order, as with
+   * `flex-direction: column-reverse` or `row-reverse`, so the pointer and
+   * the arrows follow the screen; `false`. In a grid, each row runs the
+   * other way, and the rows still run top to bottom.
+   */
+  isReversed?(): boolean;
   /** The keys that move with `key`, like the selection; `key` alone by default. */
   group?(key: string): Iterable<string>;
   /** An item that can't be picked up. It still moves aside for others. */
   isDisabled?(key: string): boolean;
   /**
-   * The keys that pick an item up and drop it: `Enter` and `' '` (Space)
-   * by default. Pass `['Enter']` where Space selects.
+   * The keys that pick an item up: `Enter` and `' '` (Space) by default.
+   * Pass `['Enter']` where Space selects. Enter and Space drop it,
+   * whichever keys picked it up.
    */
   grabKeys?(): readonly string[];
   /**
@@ -174,8 +196,9 @@ export interface Reorder {
    * `keydown`, and its `pointerdown` without a handle. Pass the item's
    * other handlers (its press, its roving focus) as `handlers`, and use
    * what this returns in their place: a key the reorder takes, like the
-   * Enter that drops an item, doesn't reach them, and a drag ends their
-   * press without pressing, as the browser's own drag does.
+   * Enter that drops an item or an arrow under a pointer drag, doesn't
+   * reach them, and a drag ends their press without pressing, as the
+   * browser's own drag does.
    */
   itemProps(key: string, handlers?: DomHandlers): DomPartProps;
   /** A handle's `pointerdown`. */
@@ -248,6 +271,43 @@ export function placeAfterSame(
     if (found >= 0) return found + 1;
   }
   return 0;
+}
+
+/**
+ * Whether the list `item` sits in runs right to left: its parent's
+ * direction, so an item with a `dir` of its own doesn't swap the arrows.
+ */
+export function isParentRtl(item: HTMLElement | null): boolean {
+  return isRtl(item?.parentElement ?? item);
+}
+
+/** The keys that move focus, select or press in a list, besides the grab keys. */
+const POINTER_DRAG_KEYS = new Set([
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+  'Enter',
+  ' ',
+]);
+
+/**
+ * Prevents a key that would move focus, select or press under a pointer
+ * drag: roving focus and selection leave a prevented key alone, and
+ * `itemProps()` keeps it from the item's other handlers. Escape is the
+ * drag's own.
+ */
+export function preventPointerDragKey(
+  event: KeyboardEvent,
+  grabKeys: readonly string[],
+): void {
+  if (POINTER_DRAG_KEYS.has(event.key) || grabKeys.includes(event.key)) {
+    event.preventDefault();
+  }
 }
 
 /** The element focus is on in `item`, or `null` when it is elsewhere. */
@@ -326,6 +386,7 @@ export function createReorder(
       ? null
       : ((ctx.itemElement(options.handle, key) as HTMLElement | null) ?? null);
   const axis = () => options.axis?.() ?? 'vertical';
+  const isReversed = () => options.isReversed?.() ?? false;
   const isDisabled = (key: string) => options.isDisabled?.(key) ?? false;
   const grabKeys = () => options.grabKeys?.() ?? ['Enter', ' '];
 
@@ -503,13 +564,19 @@ export function createReorder(
       .filter((node) => node !== null);
     const rects = others.map((node) => node.getBoundingClientRect());
     const kind = axis();
-    const isReversed = kind !== 'vertical' && isRtl(others[0]);
-    if (kind === 'grid') return gridDropIndex(rects, { x, y }, { isReversed });
     const isVertical = kind === 'vertical';
+    // Up a reversed column, or against the reading direction along a row:
+    // right to left, or left to right in a reversed right-to-left row.
+    const isBackward = isVertical
+      ? isReversed()
+      : isReversed() !== isParentRtl(element(current.key));
+    if (kind === 'grid') {
+      return gridDropIndex(rects, { x, y }, { isReversed: isBackward });
+    }
     const middles = rects.map((rect) =>
       isVertical ? rect.top + rect.height / 2 : rect.left + rect.width / 2,
     );
-    return dropIndex(middles, isVertical ? y : x, { isReversed });
+    return dropIndex(middles, isVertical ? y : x, { isReversed: isBackward });
   };
 
   /** Where a pointer drag started, to keep the item under the pointer. */
@@ -763,10 +830,12 @@ export function createReorder(
     }
     const direction = arrowDirection(event.key, {
       axis: kind === 'grid' ? 'horizontal' : kind,
-      isRtl: isRtl(element(current.key)),
+      isRtl: isParentRtl(element(current.key)),
     });
     if (direction === null) return undefined;
-    return Math.max(0, Math.min(last, index + direction));
+    // A reversed list shows a later place up, or the other way along a row.
+    const step = isReversed() ? -direction : direction;
+    return Math.max(0, Math.min(last, index + step));
   };
 
   /** A key pressed on the item itself or its handle, not a control in it. */
@@ -809,7 +878,10 @@ export function createReorder(
       if (grab(key, false)) event.preventDefault();
       return;
     }
-    if (current.isPointer) return;
+    if (current.isPointer) {
+      preventPointerDragKey(event, grabKeys());
+      return;
+    }
     if (event.key === 'Tab') {
       cancel(false);
       return;

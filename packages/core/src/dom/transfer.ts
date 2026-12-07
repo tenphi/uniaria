@@ -21,19 +21,27 @@
  * changes, only the drop asks for the new lists, once, and screen readers
  * hear each step.
  *
- * - **Keyboard.** Enter or Space picks the focused item up. The arrows
- *   along its list move it there, Home and End to the list's ends, the
- *   arrows across move it to the next list that takes it at about the same
- *   place, Enter or Space drops it, and Escape puts it back. Tab, or focus
- *   going anywhere else, puts it back too. While an item is up, every other
- *   key stays with it; shortcuts with Ctrl, Command or Alt pass.
+ * - **Keyboard.** Enter or Space picks the focused item up (`grabKeys()`).
+ *   The arrows along its list move it there, Home and End to the list's
+ *   ends, the arrows across move it to the next list that takes it at
+ *   about the same place, Enter or Space drops it, whichever keys picked
+ *   it up, and Escape puts it back. Tab, or focus going anywhere else, puts
+ *   it back too. While an item is up, every other key stays with it;
+ *   shortcuts with Ctrl, Command or Alt pass.
  * - **Pointer.** A mouse or pen press on an item that moves 3 px drags it,
  *   and the click after is prevented. Touch drags only from a `handle`. A
  *   copy follows the pointer above the page (`bindDragPreview`), since the
  *   item moves into another list's element, while the item itself shows
  *   where it would drop. The list under the pointer, or the nearest one,
  *   takes it. Near a scroller's edge it scrolls (`createAutoScroll`).
- *   Escape lets go.
+ *   Escape lets go. While it drags, the keys that would move focus, select
+ *   or press are prevented and kept from the item's other handlers, as in
+ *   `createReorder`.
+ * - **Direction.** Left and Right follow the reading direction of the list
+ *   the item is in, so an item with a `dir` of its own doesn't swap them.
+ *   With `isReversed()`, for lists laid out in reverse (`column-reverse`,
+ *   `row-reverse`), the pointer and the arrows along a list follow the
+ *   screen, as in `createReorder`.
  * - **Lists that refuse.** `accepts(key, list)` skips a list, like a column
  *   at its limit, and one that doesn't take every item of a group.
  * - **Focus.** An item that had focus keeps it in its new list, once the
@@ -49,7 +57,7 @@
  * and keys, presses and text fields are handled as in `createReorder`.
  */
 
-import { dropIndex } from '../collections';
+import { arrowDirection, dropIndex } from '../collections';
 import type { ChangeDetails, ChangeOptions } from '../runtime';
 import { announce } from './announcer';
 import { createAutoScroll } from './auto-scroll';
@@ -60,7 +68,13 @@ import { bindDragPreview } from './drag-preview';
 import type { DragPreview } from './drag-preview';
 import { isComposing } from './events';
 import { isRtl } from './locale';
-import { focusIn, keepItemFocus, placeAfterSame } from './reorder';
+import {
+  focusIn,
+  isParentRtl,
+  keepItemFocus,
+  placeAfterSame,
+  preventPointerDragKey,
+} from './reorder';
 import type { ReorderContext } from './reorder';
 import { isTextEntry } from './shortcuts';
 import type { DomHandlers, DomPartProps } from './types';
@@ -132,13 +146,22 @@ export interface TransferOptions {
    * by side like a board's columns, or `horizontal`, with the lists stacked.
    */
   axis?(): 'vertical' | 'horizontal';
+  /**
+   * Whether the items show in the reverse of their order in each list, as
+   * with `flex-direction: column-reverse` or `row-reverse`, so the pointer
+   * and the arrows along a list follow the screen; `false`.
+   */
+  isReversed?(): boolean;
   /** Whether `list` takes `key`, like a column at its limit; every list does. */
   accepts?(key: string, list: string): boolean;
   /** The keys that move with `key`, like the selection; `key` alone. */
   group?(key: string): Iterable<string>;
   /** Whether an item can't be picked up. */
   isDisabled?(key: string): boolean;
-  /** The keys that pick an item up and drop it: `['Enter', ' ']`. */
+  /**
+   * The keys that pick an item up: `['Enter', ' ']`. Enter and Space drop
+   * it, whichever keys picked it up.
+   */
   grabKeys?(): readonly string[];
   /** The name screen readers hear for an item; its text by default. */
   label?(key: string): string | undefined;
@@ -304,6 +327,15 @@ export function createTransfer(
   const isDisabled = (key: string) => options.isDisabled?.(key) ?? false;
   const grabKeys = () => options.grabKeys?.() ?? ['Enter', ' '];
   const isVertical = () => (options.axis?.() ?? 'vertical') === 'vertical';
+  const isReversed = () => options.isReversed?.() ?? false;
+  /**
+   * Whether `list` runs right to left: the list's own direction, else, with
+   * no element for it, the direction `key` sits in.
+   */
+  const isListRtl = (list: string, key: string) => {
+    const node = listElement(list);
+    return node ? isRtl(node) : isParentRtl(element(key));
+  };
   const order = () => options.order?.() ?? Object.keys(options.lists());
   const takes = (lists: TransferLists, list: string, keys: readonly string[]) =>
     list in lists &&
@@ -567,8 +599,14 @@ export function createTransfer(
       const rect = node.getBoundingClientRect();
       return vertical ? rect.top + rect.height / 2 : rect.left + rect.width / 2;
     });
-    const isReversed = !vertical && isRtl(listElement(list));
-    moveTo(list, dropIndex(middles, vertical ? y : x, { isReversed }));
+    // Up a reversed column, or against the reading direction along a row.
+    const isBackward = vertical
+      ? isReversed()
+      : isReversed() !== isListRtl(list, current.key);
+    moveTo(
+      list,
+      dropIndex(middles, vertical ? y : x, { isReversed: isBackward }),
+    );
   };
 
   let follow: {
@@ -746,34 +784,25 @@ export function createTransfer(
     const items = current.lists[list]!;
     const index = items.indexOf(current.keys[0]!);
     const vertical = isVertical();
-    const isReversed = isRtl(element(current.key));
-    const forward = vertical
-      ? 'ArrowDown'
-      : isReversed
-        ? 'ArrowLeft'
-        : 'ArrowRight';
-    const backward = vertical
-      ? 'ArrowUp'
-      : isReversed
-        ? 'ArrowRight'
-        : 'ArrowLeft';
-    if (event.key === forward || event.key === backward) {
-      moveTo(list, index + (event.key === forward ? 1 : -1));
+    const isRtlHere = isListRtl(list, current.key);
+    const along = arrowDirection(event.key, {
+      axis: vertical ? 'vertical' : 'horizontal',
+      isRtl: isRtlHere,
+    });
+    if (along !== null) {
+      // A reversed list shows a later place up, or the other way along a row.
+      moveTo(list, index + (isReversed() ? -along : along));
       return;
     }
     if (event.key === 'Home' || event.key === 'End') {
       moveTo(list, event.key === 'Home' ? 0 : items.length);
       return;
     }
-    let across = 0;
-    if (vertical) {
-      if (event.key === 'ArrowRight') across = isReversed ? -1 : 1;
-      if (event.key === 'ArrowLeft') across = isReversed ? 1 : -1;
-    } else {
-      if (event.key === 'ArrowDown') across = 1;
-      if (event.key === 'ArrowUp') across = -1;
-    }
-    if (!across) return;
+    const across = arrowDirection(event.key, {
+      axis: vertical ? 'horizontal' : 'vertical',
+      isRtl: isRtlHere,
+    });
+    if (across === null) return;
     const names = order();
     // The next list that takes it, at about the same place.
     for (
@@ -795,7 +824,10 @@ export function createTransfer(
       if (grab(key, false)) event.preventDefault();
       return;
     }
-    if (current.isPointer) return;
+    if (current.isPointer) {
+      preventPointerDragKey(event, grabKeys());
+      return;
+    }
     if (event.key === 'Tab') {
       cancel(false);
       return;

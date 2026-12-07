@@ -57,7 +57,8 @@ export function moveKeys<Key>(
  * Where a dragged item goes in a row or a column: after every other item
  * whose middle the pointer has passed. `middles` are the other items'
  * centers along the axis, in order; `position` is the pointer's. With
- * `isReversed` (a row right to left), passing means going the other way.
+ * `isReversed` (a row right to left, or a list laid out in reverse, such
+ * as a `column-reverse` column), passing means going the other way.
  */
 export function dropIndex(
   middles: readonly number[],
@@ -118,7 +119,8 @@ export function gridRows(rects: readonly ReorderRect[]): GridRow[] {
  * item on a row above the pointer, and every item on the pointer's row
  * whose middle it has passed. `rects` are the other items' boxes, in order;
  * their rows are `gridRows()`, so a short item in a taller row counts by its
- * row, not by its own box.
+ * row, not by its own box. With `isReversed`, each row runs right to left;
+ * the rows still run top to bottom.
  */
 export function gridDropIndex(
   rects: readonly ReorderRect[],
