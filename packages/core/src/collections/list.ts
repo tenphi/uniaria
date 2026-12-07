@@ -7,6 +7,10 @@
  * An item with children is a section: its children are options, and a
  * section is never an option itself. Sections don't nest.
  *
+ * Every accessor is optional: the defaults read Listbox's item shape
+ * (`DefaultItem`), the one every collection component reads by default, so
+ * items shaped that way need none.
+ *
  * DOM-free, like the rest of `collections/`.
  */
 
@@ -18,6 +22,33 @@ export interface ListAccessors<Item> {
   /** A section's options; `undefined` for an option. */
   getChildren(item: Item): readonly Item[] | undefined;
 }
+
+/**
+ * The item shape the default accessors read, in every collection and every
+ * collection component (Listbox, Select, Combobox, Menu, Tabs, Tree).
+ */
+export interface DefaultItem {
+  readonly key: string;
+  /** What typeahead matches; `''` without it. */
+  readonly textValue?: string;
+  readonly isDisabled?: boolean;
+  /** A section's options in a list, a branch's children in a tree. */
+  readonly items?: readonly DefaultItem[];
+}
+
+/**
+ * The accessors a collection uses for those it isn't given: `item.key`,
+ * `item.textValue` (else `''`), `item.isDisabled === true` and `item.items`.
+ */
+export const defaultAccessors = {
+  getKey: (item: unknown): string => String((item as DefaultItem).key),
+  getTextValue: (item: unknown): string =>
+    (item as DefaultItem).textValue ?? '',
+  isDisabled: (item: unknown): boolean =>
+    (item as DefaultItem).isDisabled === true,
+  getChildren: (item: unknown): readonly unknown[] | undefined =>
+    (item as DefaultItem).items,
+} satisfies ListAccessors<unknown>;
 
 export interface ListOption<Item> {
   readonly key: string;
@@ -66,11 +97,26 @@ export interface ListCollection<Item> {
   enabledKeys(): string[];
 }
 
+/**
+ * Items shaped as `DefaultItem` need no accessors; others need `getKey` at
+ * least. Accessors left out read the default shape.
+ */
+export function createListCollection<Item extends DefaultItem>(
+  items: readonly Item[],
+  accessors?: Partial<ListAccessors<Item>>,
+  disabledKeys?: Iterable<string>,
+): ListCollection<Item>;
 export function createListCollection<Item>(
   items: readonly Item[],
-  accessors: ListAccessors<Item>,
+  accessors: Partial<ListAccessors<Item>> & Pick<ListAccessors<Item>, 'getKey'>,
+  disabledKeys?: Iterable<string>,
+): ListCollection<Item>;
+export function createListCollection<Item>(
+  items: readonly Item[],
+  given: Partial<ListAccessors<Item>> = {},
   disabledKeys: Iterable<string> = [],
 ): ListCollection<Item> {
+  const accessors = withDefaults(given);
   const disabled = new Set(disabledKeys);
   const options: ListOption<Item>[] = [];
   const sections: ListSection<Item>[] = [];
@@ -168,5 +214,18 @@ export function createListCollection<Item>(
     },
     enabledKeys: () =>
       options.filter((option) => !option.isDisabled).map(({ key }) => key),
+  };
+}
+
+/** The accessors given, and the defaults for those left out. */
+export function withDefaults<Item>(
+  given: Partial<ListAccessors<Item>>,
+): ListAccessors<Item> {
+  const defaults = defaultAccessors as ListAccessors<Item>;
+  return {
+    getKey: given.getKey ?? defaults.getKey,
+    getTextValue: given.getTextValue ?? defaults.getTextValue,
+    isDisabled: given.isDisabled ?? defaults.isDisabled,
+    getChildren: given.getChildren ?? defaults.getChildren,
   };
 }
