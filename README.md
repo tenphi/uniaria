@@ -21,9 +21,10 @@ Documentation: [uniaria.tenphi.me](https://uniaria.tenphi.me).
 | `@uniaria/styles`   | Optional default styles: prebuilt CSS and Tasty style objects                                |
 
 The components are Button, ToggleButton, Field, TextField (inputs and
-textareas), Checkbox, CheckboxGroup, Switch, RadioGroup, Dialog, Popover,
-Tooltip, NumberField, Listbox, Select, Autocomplete, Combobox and Form, at
-React Aria-level accessibility.
+textareas), Checkbox, CheckboxGroup, Switch, RadioGroup, Slider, Splitter,
+Disclosure, DisclosureGroup, Dialog, Popover, Tooltip, NumberField, Listbox,
+Select, Autocomplete, Combobox, Tabs and Form, at React Aria-level
+accessibility.
 
 The agent bridge, `@uniaria/core/agent`, lets an AI agent read and operate
 the components on a page, one call per task, through
