@@ -12,9 +12,9 @@
       "integrity": "sha512-1CNTKucxqB51pB58eGtPGyeaHGX/RFKdBqFo/0UXWxiE3Hm+qoA7JsGl7jWdRi21RcKIHfSzoWWVK1BvbJrnMQ=="
     },
     "@tenphi/eslint-plugin-tasty": {
-      "version": "1.21.1",
+      "version": "1.21.3",
       "plugin": "tasty-lint",
-      "integrity": "sha512-2UINvZf6zBotEqBtrogJXBId1CQPvopDAwLGXTcjP2InOm4e1H57cDvB68ycmBrUWY97mAVcAF83t7FMVenGmg=="
+      "integrity": "sha512-LVH2iFapiJSbYHg9TEss2N7ZrEbUhrFHvnCOcNfAj/BD3DSd/W0CXg+jIfbs+4UdAyJw5kQTpiSQTb+LnVqMMQ=="
     },
     "@tenphi/glaze": {
       "version": "3.2.0",
@@ -102,11 +102,11 @@
     },
     "tasty-lint:scripts/check": {
       "kind": "scripts",
-      "hash": "3aea38ccdfbdf22a"
+      "hash": "3eb16188031919f9"
     },
     "tasty-lint:scripts/check-edit": {
       "kind": "scripts",
-      "hash": "81a36c54c1df4f0d"
+      "hash": "2e2b9a26fbbe5ec9"
     },
     "tasty:docs": {
       "kind": "docs",
