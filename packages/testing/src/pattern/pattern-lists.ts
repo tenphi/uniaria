@@ -20,6 +20,7 @@
  */
 
 import {
+  byId,
   checkedOf,
   describeElement,
   focusables,
@@ -76,7 +77,11 @@ export async function listbox(context: PatternContext): Promise<void> {
   const box = findWidget(context, ['listbox']);
   if (!box) return missing(context, 'listbox', 'listbox');
   context.watch(box);
-  requireName(context, box, 'listbox');
+  // A combobox's popup is reached from the combobox, which is the tab stop
+  // and names it, and choosing an option there closes it.
+  const owner = triggerOf(box);
+  const isPopup = !!owner && roleOf(owner) === 'combobox';
+  if (!isPopup) requireName(context, box, 'listbox');
   checkOwned(context, box, ['option'], 'listbox');
   const isMultiple = box.getAttribute('aria-multiselectable') === 'true';
   const options = withRole(box, ['option']);
@@ -111,13 +116,15 @@ export async function listbox(context: PatternContext): Promise<void> {
     source: 'listbox',
   };
   const arrows = arrowsFor(orientationOf(context, box), isRtl(box));
-  // A combobox's popup is reached from the combobox, which is the tab stop,
-  // and choosing an option there closes it.
-  const owner = triggerOf(box);
-  const isPopup = !!owner && roleOf(owner) === 'combobox';
   checkTabStop(context, composite, !isPopup);
   if (options.length < 2) return;
-  await enter(context, composite);
+  // Keys reach a combobox's list from the combobox, unless the list takes
+  // focus itself.
+  if (owner && isPopup && !focusables(box).length) {
+    await context.focus(owner);
+  } else {
+    await enter(context, composite);
+  }
   const start = await checkNavigation(context, composite, {
     next: [arrows.next],
     previous: [arrows.previous],
@@ -247,8 +254,8 @@ export async function tabs(context: PatternContext): Promise<void> {
 function checkPanels(context: PatternContext, all: readonly Element[]) {
   for (const tab of all) {
     const panels = ids(tab, 'aria-controls')
-      .map((id) => context.doc.getElementById(id))
-      .filter((panel): panel is HTMLElement => !!panel);
+      .map((id) => byId(tab, id))
+      .filter((panel): panel is Element => !!panel);
     if (isSelected(tab) && !panels.length) {
       context.problem(
         tab,
@@ -500,6 +507,20 @@ export async function menubar(context: PatternContext): Promise<void> {
 }
 
 /**
+ * The menu a menubar item opens: the one its `aria-controls` names, else
+ * the one right after it or inside it, as in the APG's menubar, whose
+ * items name none.
+ */
+function submenuOf(item: Element): Element | undefined {
+  const next = item.nextElementSibling;
+  return (
+    popupOf(item, ['menu']) ??
+    (next && roleOf(next) === 'menu' ? next : undefined) ??
+    withRole(item, ['menu'])[0]
+  );
+}
+
+/**
  * The arrow across a menubar opens an item's menu with focus inside;
  * Escape closes it with focus back on the item.
  */
@@ -508,9 +529,9 @@ async function checkSubmenu(
   item: Element,
   key: string,
 ): Promise<void> {
-  if (context.doc.activeElement !== item) return;
+  if (context.active() !== item) return;
   await context.press(key);
-  const menu = popupOf(item, ['menu']);
+  const menu = submenuOf(item);
   if (
     !menu ||
     !isShown(menu) ||
@@ -523,19 +544,19 @@ async function checkSubmenu(
     return;
   }
   context.watch(menu);
-  if (!menu.contains(context.doc.activeElement)) {
+  if (!menu.contains(context.active())) {
     context.problem(
       menu,
-      `opened, but focus stayed on ${describeElement(context.doc.activeElement)}; it moves into the menu (APG menubar).`,
+      `opened, but focus stayed on ${describeElement(context.active())}; it moves into the menu (APG menubar).`,
     );
   }
   await context.press('Escape');
   if (isShown(menu)) {
     context.problem(menu, 'Escape should close it (APG menubar).');
-  } else if (context.doc.activeElement !== item) {
+  } else if (context.active() !== item) {
     context.problem(
       item,
-      `Escape closed its menu, but focus went to ${describeElement(context.doc.activeElement)}, not back to it (APG menubar).`,
+      `Escape closed its menu, but focus went to ${describeElement(context.active())}, not back to it (APG menubar).`,
     );
   }
 }

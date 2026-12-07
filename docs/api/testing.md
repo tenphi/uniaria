@@ -366,9 +366,9 @@ when there are none.
 checkPattern(root: Element, pattern: Pattern): Promise<void>
 ```
 
-`root` is the widget's element or one around it; a trigger that names its
-popup with `aria-controls` finds a popup rendered elsewhere. Open a menu or a
-dialog before checking it.
+`root` is the widget's element or one around it, in the page or inside a
+shadow root; a trigger that names its popup with `aria-controls` finds a
+popup rendered elsewhere. Open a menu or a dialog before checking it.
 
 It checks, in order:
 
@@ -382,11 +382,13 @@ It checks, in order:
   typeahead; Escape; Enter and Space.
 - **Focus:** after every key, focus must not fall to `<body>` or land inside
   `inert` or `aria-hidden` content. A key that drops focus to the body stops
-  the check, since every later key would go there.
+  the check, since every later key would go there. Tab may move focus out
+  of a non-modal dialog and out of the page, as it does past the page's
+  last stop.
 
 | Pattern                 | Checks                                                                                                                                                                      |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `listbox`               | Options with `aria-selected`; arrows, Home and End; Space selects (toggles in a multi-select list); typeahead. A combobox's list needs no tab stop of its own.              |
+| `listbox`               | Options with `aria-selected`; arrows, Home and End; Space selects (toggles in a multi-select list); typeahead. A combobox's list needs no tab stop or focus of its own.     |
 | `menu`                  | An open menu and its button (`aria-haspopup`, `aria-expanded`); arrows, Home, End and typeahead; Escape closes it back to the button; Enter opens it and activates an item. |
 | `menubar`               | Wrapping arrows, Home and End; the arrow across the bar opens an item's menu with focus inside, and Escape closes it.                                                       |
 | `tabs`                  | A named tab list, one selected tab on the tab stop, panels labelled by their tabs; wrapping arrows, Home and End; Enter and Space activate.                                 |
@@ -421,7 +423,8 @@ body check, so assert where focus went yourself.
 
 Names and roles are approximations read from the DOM and computed styles
 (`role` and the implicit roles of common elements; `aria-labelledby`,
-`aria-label`, labels, content and `title`), since a page can't read the
+`aria-label`, labels, an image's alt or a button input's value, content and
+`title`), since a page can't read the
 browser's accessibility tree. To check what is actually spoken, use
 [spoken output](#spoken-output).
 
