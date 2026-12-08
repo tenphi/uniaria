@@ -183,6 +183,29 @@ describe('createInputHistory in an input', () => {
     expect(field.value).toBe('');
   });
 
+  it('keeps its place when the owner kept the old value, for the keys after', async () => {
+    const owner = { isRefusing: true };
+    const { field, settle } = mount('input', { controlled: owner });
+    // The owner is busy and keeps '' instead of 'two'.
+    await userEvent.keyboard('{ArrowUp}');
+    await settle();
+    expect(field.value).toBe('');
+    owner.isRefusing = false;
+    await userEvent.keyboard('hi');
+    await settle();
+    expect(field.value).toBe('hi');
+    // 'two' isn't skipped, and 'hi' is the draft, not an edit of 'two'.
+    await userEvent.keyboard('{ArrowUp}');
+    await settle();
+    expect(field.value).toBe('two');
+    await userEvent.keyboard('{ArrowDown}');
+    await settle();
+    expect(field.value).toBe('hi');
+    await userEvent.keyboard('{ArrowDown}');
+    await settle();
+    expect(field.value).toBe('hi');
+  });
+
   it('leaves number, email and password inputs, read-only fields and open popups alone', async () => {
     const cases: readonly Record<string, string>[] = [
       { type: 'number' },

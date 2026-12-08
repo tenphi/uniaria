@@ -42,7 +42,9 @@
  *   for a bindable's `set()`. Cancelling them refuses the value: the place
  *   stays and the key is left to the field. A controlled value that
  *   arrives on the owner's next render isn't a refusal, as with
- *   `requestChange()`.
+ *   `requestChange()`. An owner that keeps the old value instead, without
+ *   cancelling, is noticed on the next key the field gets: the place goes
+ *   back, so the arrows still find the edits and the draft where they were.
  *
  * It takes no setup context, as `createAutoScroll` doesn't: it renders
  * nothing, adds no listener and leaves nothing to clean up, so a component
@@ -89,8 +91,10 @@ export interface InputHistoryOptions<T> {
 export interface InputHistory {
   /**
    * Handles ArrowUp and ArrowDown on the field, and returns whether it
-   * brought back a value (its default is then prevented). Run your own
-   * keys, like Enter to send, when it returns `false`.
+   * brought back a value (its default is then prevented). Hand it every
+   * key the field gets, since a key after a value brought back tells it
+   * whether a controlled owner kept the old one. Run your own keys, like
+   * Enter to send, when it returns `false`.
    */
   keydown(event: KeyboardEvent): boolean;
   /** Starts again from the newest value, and forgets edits and the draft. */
@@ -261,11 +265,33 @@ export function createInputHistory<T>(
   let at = 0;
   /** Edits to values brought back, and the draft, by index. */
   const edits = new Map<number, T>();
+  /**
+   * A write whose value hadn't arrived when `write()` returned, as a
+   * controlled one's doesn't until its owner renders: the place it left,
+   * and the value shown before it.
+   */
+  let pending: { from: number; before: T; value: T } | null = null;
 
   function startOver(entries: readonly T[]) {
     seen = [...entries];
     at = seen.length;
     edits.clear();
+    pending = null;
+  }
+
+  /**
+   * Goes back to the place a write left when its owner kept the value
+   * shown before it, without cancelling. The owner has rendered by the
+   * next key press, typing included, so the field still showing the old
+   * value then means the write changed nothing, and the place mustn't
+   * either.
+   */
+  function settle() {
+    if (!pending) return;
+    const { from, before, value } = pending;
+    pending = null;
+    const shown = options.read();
+    if (Object.is(shown, before) && !Object.is(shown, value)) at = from;
   }
 
   /** Keeps the value shown, and the edits, on their entries' keys. */
@@ -299,12 +325,16 @@ export function createInputHistory<T>(
     }
     const next = at + by;
     if (next < 0 || next > seen.length) return false;
-    edits.set(at, options.read());
+    const before = options.read();
+    edits.set(at, before);
     const value = edits.has(next) ? (edits.get(next) as T) : (seen[next] as T);
     const isTaken = requestChange(changeOf('navigation', event), (change) =>
       options.write(value, change),
     );
     if (!isTaken) return false;
+    if (!Object.is(options.read(), value)) {
+      pending = { from: at, before, value };
+    }
     at = next;
     // Writing a different value puts the caret at its end; this covers the
     // same text, and a field the value reached already.
@@ -319,6 +349,7 @@ export function createInputHistory<T>(
 
   return {
     keydown(event) {
+      settle();
       const direction: InputHistoryDirection | null =
         event.key === 'ArrowUp'
           ? 'up'

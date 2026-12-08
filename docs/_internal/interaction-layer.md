@@ -788,7 +788,9 @@ number, email and password inputs are left alone. React Aria and Cube UI
 Kit have none. Where it differs from UI SDK: `write` gets the change's
 details (reason `navigation`) and a value is refused only when they are
 cancelled, as with `requestChange()`, since a controlled bindable's
-`set()` returns `false` until the owner renders; the edge is `isAtEdge`;
+`set()` returns `false` until the owner renders, and an owner that keeps
+the old value without cancelling is noticed on the next key the field
+gets, which puts the place back; the edge is `isAtEdge`;
 the wrapped rows are measured with a range over a hidden copy's text
 rather than a zero-width space, which would add a place to wrap, and
 without Chromium's non-standard `createValueRange`; and setting the caret
