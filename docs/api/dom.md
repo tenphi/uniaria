@@ -2996,6 +2996,88 @@ document.addEventListener('keydown', (event) => {
   `aria-describedby`, as React Aria's menu item does with its shortcut:
   the screen reader then says "Command S", not the glyphs.
 
+### registerShortcut
+
+```ts
+registerShortcut(keys: ShortcutKeys, handler: (event: KeyboardEvent) => void, options?: RegisterShortcutOptions): () => void
+```
+
+The page's shortcuts in one registry, with one key listener, for your app
+and your components alike. It returns the function that removes the
+shortcut.
+
+```ts
+import { registerShortcut, setShortcutScope } from '@uniaria/core/dom';
+
+const stop = registerShortcut('mod+k', openSearch, {
+  description: 'Search',
+});
+// A sequence: G, then I within a second.
+registerShortcut(['g', 'i'], openInbox, { description: 'Go to the inbox' });
+// Only while the editor's scope is on, and only for keys pressed inside it.
+registerShortcut('mod+b', toggleBold, { scope: 'editor', within: editor });
+setShortcutScope('editor', true);
+```
+
+| Option                 | Description                                                                                                                                          |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scope`                | A named scope, like `'editor'`: the shortcut runs only while `setShortcutScope(scope, true)` holds. Scopes start off.                                |
+| `within`               | An element, or a function that returns one: the shortcut runs only for keys pressed inside it, where focus is.                                       |
+| `isEnabled()`          | Read on every press: the shortcut runs only while it returns `true`.                                                                                 |
+| `allowsInTextField`    | `'modifier'` (default): while the user types in a text field, only keys with Command, Control or Alt run. `true` runs every key there, `false` none. |
+| `allowsRepeat`         | Runs again while the keys are held down. By default once a press.                                                                                    |
+| `event`                | `'keydown'` (default), or `'keyup'` to run when the keys are released.                                                                               |
+| `shouldPreventDefault` | Prevents the key's default, like the browser's Save; `true`.                                                                                         |
+| `description`          | What it does, for a help screen.                                                                                                                     |
+| `document`             | The document whose keys it listens to: by default `within`'s, else the page's. For an iframe.                                                        |
+
+- **Keys** are `matchesShortcut()`'s: `"mod+k"`, with several for one
+  action apart by a space. An array is a sequence, each key within a
+  second of the last, like `['g', 'i']`. Modifier keys between the steps
+  don't count, so `['g', '?']` works with Shift.
+- **Left alone:** keys another listener handled (their default
+  prevented), an input method's keys and keys held down, unless
+  `allowsRepeat`.
+- **One runs.** When several shortcuts match a press, the one within the
+  innermost element runs, then the longest sequence, then the newest. A
+  key that starts a sequence still runs a shortcut of its own. Development
+  builds warn when the same keys are registered twice in one place.
+- **Layers.** Escape closes an open popover or dialog before it reaches a
+  shortcut. A modal dialog pauses every shortcut except those `within` an
+  element inside it, so give a dialog's shortcuts its element.
+- **Release.** With `event: 'keyup'`, the press's default is prevented, and
+  the handler runs when the key or one of its modifiers is released, with
+  the `keyup` event. macOS sends no `keyup` for a key pressed with Command,
+  so releasing Command runs it there.
+- **On the server** it registers nothing.
+
+In a definition, register a shortcut in `ctx.effect()`, which runs only
+while the instance is started and calls the cleanup when it stops. Run its
+work in `ctx.batch()`, since only part handlers are batched for you:
+
+```ts
+setup(ctx) {
+  const open = () => ctx.batch(() => ctx.props.isOpen.set(true));
+  ctx.effect(() => registerShortcut('mod+k', open, { description: 'Search' }));
+  return { open };
+},
+```
+
+In React, register it in an effect: `useEffect(() => registerShortcut('mod+k', open), [open])`.
+In Vue, call it in `onMounted()` and its cleanup in `onBeforeUnmount()`.
+
+| Export                                        | Description                                                                                                                                                                             |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setShortcutScope(scope, isActive, options?)` | Turns a named scope on or off.                                                                                                                                                          |
+| `isShortcutScopeActive(scope, options?)`      | Whether a named scope is on.                                                                                                                                                            |
+| `listShortcuts(options?)`                     | Every registered shortcut, oldest first, for a help screen: `keys`, `hint` (`"⌘K"` or `"Ctrl+K"`), `ariaKeyshortcuts` (empty for a sequence), `description`, `scope` and `isAvailable`. |
+
+`isAvailable` says whether a shortcut could run now: its scope is on,
+`isEnabled()` holds, its element is in the page and no modal dialog pauses
+it. A shortcut `within` an element also needs focus inside it.
+`listShortcuts({ isApple })` sets the hints' platform, where a server and a
+client must render the same text.
+
 ## Language and direction
 
 The language and reading direction an element is in, read the way the

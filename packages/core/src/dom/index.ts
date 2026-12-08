@@ -92,6 +92,20 @@ export type {
   ShortcutOptions,
   ShortcutTextOptions,
 } from './shortcuts';
+export {
+  isShortcutScopeActive,
+  listShortcuts,
+  registerShortcut,
+  setShortcutScope,
+} from './shortcut-registry';
+export type {
+  ListShortcutsOptions,
+  RegisteredShortcut,
+  RegisterShortcutOptions,
+  ShortcutHandler,
+  ShortcutKeys,
+  ShortcutRegistryOptions,
+} from './shortcut-registry';
 export { createPosition } from './position';
 export { configure, getSettings } from './settings';
 export type { Positioning, Settings } from './settings';
