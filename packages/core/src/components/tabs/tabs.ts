@@ -42,10 +42,13 @@
  * - **Link tabs** (Links): an item with an `href` (`getHref`; `data-href`
  *   on the element) gets it on its tab, an `<a>`, unless disabled. A press
  *   selects unless it opens the link elsewhere (`opensElsewhere`) and
- *   leaves the click to the browser; Enter stays the browser's, whose
- *   click presses the tab; Space and, in automatic activation, the arrows
- *   select and open it through its own click (`openLink`), which a press
- *   ignores (`detail` 1, no pointer press).
+ *   leaves the click to the browser. Enter selects as its key goes down
+ *   and leaves its default to the browser, whose click for it no press
+ *   takes: Chromium and WebKit send a virtual click, which the tab marks
+ *   as the key's (`enterClickKey`), and Firefox one with `detail` 1. Space
+ *   and, in automatic activation, the arrows select and open it through
+ *   its own click (`openLink`), which a press ignores (`detail` 1, no
+ *   pointer press).
  */
 
 import {
@@ -269,10 +272,20 @@ export const tabs = defineBehavior({
       return props.value.set(key, change);
     };
 
+    // The link tab whose Enter is down: the browser's click for the key
+    // follows the link, and the key has selected already (Links).
+    let enterClickKey: string | null = null;
+
     const press = createItemPress(ctx, {
       element: tabElement,
       isDisabled: (key) => !isEnabled(key),
       onPress: (key, pressEvent) => {
+        // Chromium and WebKit send Enter's click as a virtual one: the key
+        // has selected, and a controlled value would be asked again.
+        if (enterClickKey === key && pressEvent.pointerType === 'virtual') {
+          enterClickKey = null;
+          return;
+        }
         // A link opened elsewhere leaves this page, and the tab, as it is
         // (Links).
         const element = tabElement(key);
@@ -389,9 +402,15 @@ export const tabs = defineBehavior({
       if (keyEvent.key === 'Enter' || keyEvent.key === ' ') {
         const element = tabElement(key);
         if (element && isAnchorLink(element)) {
-          // Enter is the browser's: it follows the link, and its click
-          // presses the tab (Links).
-          if (keyEvent.key === 'Enter') return;
+          // Enter keeps its default: the browser follows the link with a
+          // click of its own, whose shape differs between engines, so the
+          // key selects rather than the click (Links).
+          if (keyEvent.key === 'Enter') {
+            if (keyEvent.repeat) return;
+            enterClickKey = key;
+            if (!keyEvent.shiftKey) select(key, changeOf('option', keyEvent));
+            return;
+          }
           // Browsers follow a link on Enter alone: Space opens it through
           // its click, which a press ignores.
           keyEvent.preventDefault();
@@ -466,6 +485,11 @@ export const tabs = defineBehavior({
             });
           },
           keydown: (keyEvent) => onTabKeyDown(key, keyEvent),
+          // Enter's click comes before its key goes up, if at all: Firefox's
+          // is no press, and a listener can prevent it.
+          keyup(keyEvent) {
+            if (keyEvent.key === 'Enter') enterClickKey = null;
+          },
           pointerenter(pointerEvent) {
             if (pointerEvent.pointerType === 'touch' || !isEnabled(key)) return;
             const element = tabElement(key);

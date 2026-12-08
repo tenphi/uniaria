@@ -80,7 +80,12 @@ listener that prevents the default, and links on non-anchor elements
 React Aria leaves Space's default alone on any `<a href>`. `opensElsewhere` (2026-12-08, #362) tells
 whether a link press opens somewhere else (a modifier key, `download`, a
 `target` other than `_self`), so a link tab follows it without selecting,
-as a browser would.
+as a browser would. A link tab selects on Enter as the key goes down, not
+on the click the browser fires for it: Chromium and WebKit send that click
+as a virtual one (`detail` 0, no pointer type), and Firefox with `detail` 1
+and `mozInputSource` 6 (keyboard), which `isVirtualClick` doesn't count,
+as React Aria's doesn't. The tab marks the key so a press skips the virtual
+one.
 
 Fixed on 2026-12-07 (press review): a click stopped before it reaches the
 part (a child's `stopPropagation`, or an ancestor's before the element
