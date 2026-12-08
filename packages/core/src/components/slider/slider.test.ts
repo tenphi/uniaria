@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ChangeDetails } from '../../runtime';
 import { createInstance } from '../../runtime';
@@ -237,11 +237,14 @@ describe('the parts', () => {
     expect(part('root').style).toEqual({
       '--slider-start': '12.5%',
       '--slider-end': '37.5%',
+      '--slider-position-0': '12.5%',
+      '--slider-position-1': '37.5%',
     });
     const single = start({ defaultValue: 40 });
     expect(single.part('root').style).toEqual({
       '--slider-start': '0%',
       '--slider-end': '40%',
+      '--slider-position-0': '40%',
     });
   });
 
@@ -273,5 +276,187 @@ describe('the parts', () => {
     expect(part('input').attrs['aria-readonly']).toBe('true');
     expect(part('input').attrs['data-readonly']).toBe('');
     expect(part('root').attrs.role).toBe('group');
+  });
+});
+
+describe('any number of thumbs', () => {
+  // Three thumbs without names warn in development.
+  let warnings: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    warnings = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  });
+  afterEach(() => warnings.mockRestore());
+
+  /** An indexed part's props, as the binder reads them. */
+  const item = (
+    instance: ReturnType<typeof start>['instance'],
+    name: 'indexedThumb' | 'indexedInput',
+    index: number,
+  ) => instance.connectItem(name, String(index)) as unknown as PartLike;
+  /** Calls an indexed input's handler in a batch. */
+  const fireItem = (
+    instance: ReturnType<typeof start>['instance'],
+    index: number,
+    type: string,
+    event: object,
+  ) =>
+    instance.batch(() =>
+      item(instance, 'indexedInput', index).on?.[type]?.(event as never),
+    );
+
+  it('sorts the values and keeps each pair of neighbours the gap apart', () => {
+    const { instance } = start({
+      defaultValue: [80, 20, 50, 52],
+      minStepsBetweenThumbs: 5,
+    });
+    expect(instance.getState().value).toEqual([20, 50, 55, 80]);
+    // At the top there is no room above, so the thumbs below give way.
+    const top = start({
+      defaultValue: [100, 99, 98],
+      minStepsBetweenThumbs: 5,
+    });
+    expect(top.instance.getState().value).toEqual([90, 95, 100]);
+  });
+
+  it('reads an array of one as one thumb, still reported as an array', () => {
+    expect(start({ defaultValue: [30] }).instance.getState().value).toEqual([
+      30,
+    ]);
+    expect(
+      start({
+        defaultValue: [],
+        minValue: 10,
+        maxValue: 20,
+      }).instance.getState().value,
+    ).toEqual([10]);
+  });
+
+  it('bound each indexed thumb by its neighbours and the gap', () => {
+    const { instance } = start({
+      defaultValue: [20, 50, 80],
+      minStepsBetweenThumbs: 5,
+    });
+    const bounds = [0, 1, 2].map((index) => {
+      const { attrs } = item(instance, 'indexedInput', index);
+      return [attrs.min, attrs.max];
+    });
+    expect(bounds).toEqual([
+      ['0', '45'],
+      ['25', '75'],
+      ['55', '100'],
+    ]);
+  });
+
+  it('give the indexed inputs the named inputs’ ids, then their own', () => {
+    const { instance } = start({ defaultValue: [20, 50, 80] });
+    const ids = [0, 1, 2].map(
+      (index) => item(instance, 'indexedInput', index).attrs.id,
+    );
+    expect(ids[0]).toBe(instance.connect().input.attrs.id);
+    expect(ids[1]).toBe(instance.connect().endInput.attrs.id);
+    expect(new Set(ids).size).toBe(3);
+    expect(instance.connect().output.attrs.for).toBe(ids.join(' '));
+  });
+
+  it('leave a key without a value, or no index, alone', () => {
+    const { instance } = start({ defaultValue: [20, 50, 80] });
+    expect(item(instance, 'indexedInput', 3).attrs).toEqual({
+      'data-element': 'IndexedInput',
+    });
+    expect(
+      (instance.connectItem('indexedThumb', 'x') as unknown as PartLike).style,
+    ).toBeUndefined();
+  });
+
+  it('place every thumb, and the fill from the first to the last', () => {
+    const { instance, part } = start({
+      defaultValue: [20, 50, 80],
+      maxValue: 200,
+    });
+    expect(item(instance, 'indexedThumb', 1).style).toEqual({
+      '--slider-position': '25%',
+    });
+    expect(part('root').style).toEqual({
+      '--slider-start': '10%',
+      '--slider-end': '40%',
+      '--slider-position-0': '10%',
+      '--slider-position-1': '25%',
+      '--slider-position-2': '40%',
+    });
+  });
+
+  it('join three values and more in the output', () => {
+    const { part } = start({
+      defaultValue: [20, 50, 80],
+      formatOptions: { style: 'currency', currency: 'USD' },
+    });
+    expect(part('output').properties).toEqual({
+      textContent: '$20.00 – $50.00 – $80.00',
+    });
+  });
+
+  it('name each thumb from thumbLabels, then the label', () => {
+    const { instance } = start({
+      defaultValue: [20, 50, 80],
+      thumbLabels: ['Low', 'Medium', 'High'],
+      labelledBy: 'heading',
+    });
+    const input = item(instance, 'indexedInput', 2).attrs;
+    expect(input['aria-label']).toBe('High');
+    expect(input['aria-labelledby']).toBe(`${input.id} heading`);
+    const unnamed = start({
+      defaultValue: [20, 50, 80],
+      labelledBy: 'heading',
+    });
+    const middle = item(unnamed.instance, 'indexedInput', 1).attrs;
+    expect(middle['aria-label']).toBeUndefined();
+    expect(middle['aria-labelledby']).toBe('heading');
+  });
+
+  it('warn once when three thumbs or more lack a name', () => {
+    start({ defaultValue: [20, 50, 80] });
+    expect(warnings).toHaveBeenCalledTimes(1);
+    expect(String(warnings.mock.calls[0]?.[0])).toMatch(/slider.*thumbLabels/);
+    warnings.mockClear();
+    start({ defaultValue: [20, 50, 80], thumbLabels: ['Low', 'Mid', 'High'] });
+    start({ defaultValue: [20, 80] });
+    expect(warnings).not.toHaveBeenCalled();
+  });
+
+  it('name a pair from thumbLabels before its start and end labels', () => {
+    const { part } = start({
+      defaultValue: [20, 80],
+      startThumbLabel: 'From',
+      thumbLabels: ['Start'],
+    });
+    expect(part('input').attrs['aria-label']).toBe('Start');
+    expect(part('endInput').attrs['aria-label']).toBe('Maximum');
+    const single = start({ defaultValue: 40, thumbLabels: ['Master'] });
+    expect(single.part('input').attrs['aria-label']).toBe('Master');
+  });
+
+  it('move only the keyed thumb, between its neighbours', () => {
+    const { instance, changes, commits } = start({
+      defaultValue: [20, 50, 80],
+    });
+    fireItem(instance, 1, 'keydown', key('ArrowRight'));
+    fireItem(instance, 1, 'keydown', key('End'));
+    fireItem(instance, 1, 'keyup', key('End'));
+    expect(changes.map((change) => change.value)).toEqual([
+      [20, 51, 80],
+      [20, 80, 80],
+    ]);
+    expect(commits).toEqual([[20, 80, 80]]);
+  });
+
+  it('set three values from the agent, and refuse another count', () => {
+    const { instance, changes } = start({ defaultValue: [20, 50, 80] });
+    expect(instance.batch(() => instance.api.setFromAgent([10, 60, 90]))).toBe(
+      true,
+    );
+    expect(changes.map((change) => change.value)).toEqual([[10, 60, 90]]);
+    expect(instance.batch(() => instance.api.setFromAgent([10, 60]))).toBe(
+      false,
+    );
   });
 });

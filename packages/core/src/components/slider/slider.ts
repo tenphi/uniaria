@@ -16,12 +16,20 @@
  */
 
 /**
- * Slider, from the approved spec (`./spec.md`): a number, or a range of two,
- * picked by moving thumbs along a track. Each thumb holds a native range
- * input that takes focus and the keys, submits the value and lets a phone's
- * screen reader adjust it; the thumbs and the fill are placed by the
- * consumer from CSS variables the binder writes, so a drag renders nothing.
- * Field gives the group its label, description, error and form binding.
+ * Slider, from the approved spec (`./spec.md`): a number, or an array of
+ * any length, picked by moving thumbs along a track. Each thumb holds a
+ * native range input that takes focus and the keys, submits the value and
+ * lets a phone's screen reader adjust it; the thumbs and the fill are placed
+ * by the consumer from CSS variables the binder writes, so a drag renders
+ * nothing. Field gives the group its label, description, error and form
+ * binding.
+ *
+ * One thumb and a pair render on named parts (`thumb` and `input`,
+ * `endThumb` and `endInput`); any number renders on the indexed item parts
+ * keyed by index (Thumbs by index, owner, 2026-12-08, #362). A thumb takes
+ * its named part's element when one is attached, else its indexed one's, so
+ * focus, hover and every handler go by the thumb's index. Item props are
+ * cached, so a watch of what they hold invalidates them.
  *
  * React Aria's `useSlider` and `useSliderThumb` are the reference, with UI
  * SDK's additions: `valueCommit`, read-only, the gap between thumbs, Escape
@@ -38,22 +46,24 @@ import { canonicalLocale } from '../../collections';
 import {
   changeOf,
   createDrag,
-  createFocus,
   createFocusWithin,
-  createHover,
+  elementEffect,
+  isDevelopment,
   isRtl,
   localeOf,
   mergeHandlers,
   modalityTrackerFor,
   partEffect,
   partElement,
+  warn,
   watchLanguage,
 } from '../../dom';
 import type { DomHandlers, DomPartProps, DragDetail } from '../../dom';
+import { focusedElementIn } from '../../dom/focusable';
 import { onFormReset } from '../../dom/form-reset';
 import { createPendingCommit } from '../../dom/pending-commit';
 import type { ChangeOptions, PartProps } from '../../runtime';
-import { bindable, defineBehavior, event, prop } from '../../runtime';
+import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
 import { formFieldProps, readFormProps } from '../field/binding';
 import {
   labelControl,
@@ -64,7 +74,7 @@ import { formLink } from '../form/link';
 import type { SliderValue } from './values';
 import {
   displayOptions,
-  isRangeValue,
+  isArrayValue,
   keyTarget,
   moveThumb,
   pageStepOf,
@@ -103,8 +113,19 @@ const OVERLAY: Readonly<Record<string, string>> = {
   'pointer-events': 'none',
 };
 
+/** The named parts of thumbs 0 and 1; any thumb also has indexed parts. */
 const THUMBS = ['thumb', 'endThumb'] as const;
 const INPUTS = ['input', 'endInput'] as const;
+
+/** An indexed part's key as a thumb's index; -1 for any other key. */
+const indexOfKey = (key: string): number =>
+  /^(0|[1-9]\d*)$/.test(key) ? Number(key) : -1;
+
+/** The node the pointer entered: React builds enter from `pointerout`. */
+const enteredNode = (event: PointerEvent): Node | null =>
+  (event.type === 'pointerout'
+    ? event.relatedTarget
+    : event.target) as Node | null;
 
 /** Formatter options as a key that is equal for equal options. */
 const optionsKey = (options: Intl.NumberFormatOptions): string =>
@@ -145,10 +166,12 @@ export const slider = defineBehavior({
     'error',
     'errorText',
   ],
+  // Any number of thumbs, keyed by index (Thumbs by index).
+  itemParts: ['indexedThumb', 'indexedInput'],
   links: [formLink],
   props: {
-    // A number for one thumb, a pair for a range: JSON in the attribute
-    // (`default-value="[20, 80]"`). Unset, the minimum.
+    // A number for one thumb, an array for one thumb per entry: JSON in the
+    // attribute (`default-value="[20, 80]"`). Unset, the minimum.
     value: bindable<SliderValue | undefined>(undefined, { type: 'json' }),
     minValue: prop(0),
     maxValue: prop(100),
@@ -160,6 +183,11 @@ export const slider = defineBehavior({
     locale: prop<string | undefined>(undefined, { type: 'string' }),
     startThumbLabel: prop<string | undefined>(undefined, { type: 'string' }),
     endThumbLabel: prop<string | undefined>(undefined, { type: 'string' }),
+    // Each thumb's name by index, JSON in the attribute (Resolved
+    // questions 8).
+    thumbLabels: prop<readonly string[] | undefined>(undefined, {
+      type: 'json',
+    }),
     isDisabled: prop(false),
     isReadOnly: prop(false, { attribute: 'readonly' }),
     ...validityProps,
@@ -190,7 +218,7 @@ export const slider = defineBehavior({
         ] as const,
       rangeOf,
     );
-    const isRange = () => isRangeValue(props.value.get());
+    const isArray = () => isArrayValue(props.value.get());
     // The kept values, the same array while they are the same numbers, so a
     // selector of the value renders only when it changes.
     let kept: readonly number[] = [];
@@ -204,8 +232,8 @@ export const slider = defineBehavior({
       },
     );
     const reported = ctx.memo(
-      () => [values(), isRange()] as const,
-      (current, isPair) => shapeOf(current, isPair),
+      () => [values(), isArray()] as const,
+      (current, isList) => shapeOf(current, isList),
     );
     const sameValue = (a: unknown, b: unknown) =>
       sameValues(valuesOf(a, range()), valuesOf(b, range()));
@@ -235,9 +263,13 @@ export const slider = defineBehavior({
       (tag, formatOptions) => new NumberFormatter(tag, formatOptions),
     );
     const format = (value: number) => formatter().format(value);
-    /** The output's text: the value, or the range as one ("$20 – $80"). */
+    /**
+     * The output's text: the value, a pair as one range ("$20 – $80"), or
+     * three and more joined by " – " (UI SDK; Resolved questions 14).
+     */
     const text = () => {
       const current = values();
+      if (current.length > 2) return current.map(format).join(' – ');
       const [low = 0, high = low] = current;
       if (current.length < 2) return format(low);
       // Intl reads equal ends as "~$20".
@@ -248,9 +280,37 @@ export const slider = defineBehavior({
     const isDragging = ctx.state(false);
     /** The dragged thumb, by the pointer or a held key. */
     const active = ctx.state<number | null>(null);
+    /** The thumb whose input has focus. */
+    const focused = ctx.state<number | null>(null);
+    /** The thumb the pointer is over. */
+    const hovered = ctx.state<number | null>(null);
 
-    const inputElement = (index: number) =>
-      partElement(ctx, INPUTS[index] ?? 'input') as HTMLInputElement | null;
+    /** A thumb's element: its named part's when attached, else its indexed. */
+    const thumbElement = (index: number): HTMLElement | null => {
+      const named = THUMBS[index];
+      return (
+        (named ? partElement(ctx, named) : null) ??
+        (ctx.itemElement('indexedThumb', String(index)) as HTMLElement | null)
+      );
+    };
+    const inputElement = (index: number): HTMLInputElement | null => {
+      const named = INPUTS[index];
+      return ((named ? partElement(ctx, named) : null) ??
+        ctx.itemElement(
+          'indexedInput',
+          String(index),
+        )) as HTMLInputElement | null;
+    };
+    /**
+     * A thumb's input id: the named inputs' for thumbs 0 and 1, whichever
+     * part renders them, then one made from the slider's id.
+     */
+    const inputId = (index: number): string =>
+      index === 0
+        ? ctx.ids.input
+        : index === 1
+          ? ctx.ids.endInput
+          : itemId(ctx.ids.root, 'input', String(index));
 
     /**
      * Writes each input's bounds, then its value, from the state: after a
@@ -272,7 +332,7 @@ export const slider = defineBehavior({
     /** Asks for new values; whether they took. */
     const setValues = (next: readonly number[], change: ChangeOptions) => {
       if (sameValues(next, values())) return false;
-      return props.value.set(shapeOf(next, isRange()), change);
+      return props.value.set(shapeOf(next, isArray()), change);
     };
     /**
      * Reports `valueCommit`, with the change's details, when the values
@@ -317,7 +377,7 @@ export const slider = defineBehavior({
       active.set(null);
       commit(held.start, changeOf('step', event ?? held.event));
     };
-    const onKeyDown = (index: number) => (event: KeyboardEvent) => {
+    const onKeyDown = (index: number, event: KeyboardEvent) => {
       if (event.defaultPrevented || isDisabled()) return;
       if (event.key === 'Escape') {
         if (gesture) escape(event);
@@ -360,7 +420,7 @@ export const slider = defineBehavior({
 
     // A phone's screen reader sets the input and fires `input`: the value
     // follows and commits at once (UI SDK).
-    const onInput = (index: number) => (event: Event) => {
+    const onInput = (index: number, event: Event) => {
       const input = event.target as HTMLInputElement | null;
       if (!input || input !== inputElement(index)) return;
       const target = Number(input.value);
@@ -394,13 +454,11 @@ export const slider = defineBehavior({
       return min + fraction * (max - min);
     };
 
-    /** The thumb whose part holds `target`, if any. */
+    /** The thumb whose element holds `target`, the last on top, if any. */
     const thumbAt = (target: EventTarget | null): number | null => {
       if (!(target instanceof Node)) return null;
-      const count = values().length;
-      for (let index = count - 1; index >= 0; index--) {
-        const thumb = partElement(ctx, THUMBS[index] ?? 'thumb');
-        if (thumb?.contains(target)) return index;
+      for (let index = values().length - 1; index >= 0; index--) {
+        if (thumbElement(index)?.contains(target)) return index;
       }
       return null;
     };
@@ -556,53 +614,141 @@ export const slider = defineBehavior({
       endKeys();
     });
 
-    // The thumbs drag on touch instead of scrolling, unless the consumer
-    // set a `touch-action` of their own.
-    for (const part of THUMBS) {
-      partEffect(ctx, part, (element) => {
-        if (element.style.touchAction !== '') return;
-        element.style.touchAction = 'none';
-        return () => {
-          if (element.style.touchAction === 'none') {
-            element.style.removeProperty('touch-action');
-          }
-        };
-      });
-    }
-    // Each input lies invisibly over its thumb, where the consumer set no
-    // inline value of their own.
-    for (const part of INPUTS) {
-      partEffect(ctx, part, (element) => {
-        const written: string[] = [];
-        for (const [name, value] of Object.entries(OVERLAY)) {
-          if (element.style.getPropertyValue(name) !== '') continue;
-          element.style.setProperty(name, value);
-          written.push(name);
+    // Hover, by the thumb's index, as `createHover` does for one part:
+    // mouse and pen only, not the mouse iOS emulates after a tap, never
+    // while disabled, and ended by a `pointerover` outside the thumb, since
+    // a thumb that moves or goes away under a still pointer gets no leave.
+    let stopHover: (() => void) | undefined;
+    const endHover = () => {
+      stopHover?.();
+      stopHover = undefined;
+      hovered.set(null);
+    };
+    const startHover = (index: number, event: PointerEvent) => {
+      const element = thumbElement(index);
+      if (
+        !element?.contains(enteredNode(event)) ||
+        event.pointerType === 'touch' ||
+        hovered.get() === index ||
+        isDisabled()
+      ) {
+        return;
+      }
+      if (
+        event.pointerType === 'mouse' &&
+        modalityTrackerFor(element)?.isEmulatingMouse()
+      ) {
+        return;
+      }
+      endHover();
+      hovered.set(index);
+      const doc = element.ownerDocument;
+      const onPointerOver = (over: PointerEvent) => {
+        if (!element.contains(over.target as Node | null)) ctx.batch(endHover);
+      };
+      doc.addEventListener('pointerover', onPointerOver, true);
+      stopHover = () =>
+        doc.removeEventListener('pointerover', onPointerOver, true);
+    };
+    ctx.watch(isDisabled, (disabled) => {
+      if (disabled) endHover();
+    });
+    ctx.effect(() => endHover);
+
+    // Inline styles a behavior needs, where the consumer set none of their
+    // own: the thumbs drag on touch instead of scrolling, and each input
+    // lies invisibly over its thumb.
+    const onThumb = (index: number, element: HTMLElement) => {
+      // Started early, so it has seen a tap before iOS's emulated mouse.
+      modalityTrackerFor(element);
+      const hasTouchAction = element.style.touchAction === '';
+      if (hasTouchAction) element.style.touchAction = 'none';
+      return () => {
+        if (hasTouchAction && element.style.touchAction === 'none') {
+          element.style.removeProperty('touch-action');
         }
-        return () => {
-          for (const name of written) {
-            if (element.style.getPropertyValue(name) === OVERLAY[name]) {
-              element.style.removeProperty(name);
-            }
+        if (hovered.get() === index) endHover();
+      };
+    };
+    const onInputElement = (index: number, element: HTMLElement) => {
+      const written: string[] = [];
+      for (const [name, value] of Object.entries(OVERLAY)) {
+        if (element.style.getPropertyValue(name) !== '') continue;
+        element.style.setProperty(name, value);
+        written.push(name);
+      }
+      // Focused already (autofocus), it never hears its `focusin`.
+      if (focusedElementIn(element) === element) focused.set(index);
+      return () => {
+        for (const name of written) {
+          if (element.style.getPropertyValue(name) === OVERLAY[name]) {
+            element.style.removeProperty(name);
           }
-        };
-      });
-    }
+        }
+        // An input that goes away with focus gets no `focusout`.
+        if (focused.get() === index) focused.set(null);
+      };
+    };
+    THUMBS.forEach((part, index) =>
+      partEffect(ctx, part, (element) => onThumb(index, element)),
+    );
+    INPUTS.forEach((part, index) =>
+      partEffect(ctx, part, (element) => onInputElement(index, element)),
+    );
+    ctx.itemEffect('indexedThumb', (key, element) => {
+      const index = indexOfKey(key);
+      return index === -1 ? undefined : onThumb(index, element as HTMLElement);
+    });
+    ctx.itemEffect('indexedInput', (key, element) => {
+      const index = indexOfKey(key);
+      return index === -1
+        ? undefined
+        : onInputElement(index, element as HTMLElement);
+    });
 
     const focusWithin = createFocusWithin(ctx, { part: 'root' });
-    const focus = INPUTS.map((part) => createFocus(ctx, part));
-    const hover = THUMBS.map((part) => createHover(ctx, { part, isDisabled }));
-    const focusedThumb = (): 0 | 1 | null =>
-      focus[0]?.isFocused() ? 0 : focus[1]?.isFocused() ? 1 : null;
 
-    const inputHandlers = INPUTS.map((_part, index): DomHandlers =>
-      mergeHandlers(focus[index]?.handlers ?? {}, {
-        keydown: onKeyDown(index),
+    // Handlers per thumb, made once, so a part's handlers keep their
+    // identity whichever part renders the thumb.
+    const thumbHandlerCache = new Map<number, DomHandlers>();
+    const thumbHandlers = (index: number): DomHandlers => {
+      let handlers = thumbHandlerCache.get(index);
+      if (handlers) return handlers;
+      handlers = {
+        pointerenter: (event) => startHover(index, event),
+        pointerleave: (event) => {
+          if (
+            hovered.get() === index &&
+            thumbElement(index)?.contains(event.target as Node | null)
+          ) {
+            endHover();
+          }
+        },
+      };
+      thumbHandlerCache.set(index, handlers);
+      return handlers;
+    };
+    const inputHandlerCache = new Map<number, DomHandlers>();
+    const inputHandlers = (index: number): DomHandlers => {
+      let handlers = inputHandlerCache.get(index);
+      if (handlers) return handlers;
+      handlers = {
+        focusin: (event) => {
+          if (event.target === inputElement(index)) focused.set(index);
+        },
+        focusout: (event) => {
+          if (event.target === inputElement(index) && focused.get() === index) {
+            focused.set(null);
+          }
+          endKeys(event);
+        },
+        keydown: (event) => onKeyDown(index, event),
         keyup: (event) => endKeys(event),
-        focusout: (event) => endKeys(event),
-        input: onInput(index),
-      }),
-    );
+        input: (event) => onInput(index, event),
+      };
+      inputHandlerCache.set(index, handlers);
+      return handlers;
+    };
     const trackHandlers = mergeHandlers(drag.handlers, {
       click: () => {
         // Listened to only so WebKit doesn't send a tap here, on an element
@@ -634,8 +780,8 @@ export const slider = defineBehavior({
       isFocusWithin: focusWithin.isFocusWithin,
       focusTarget: () => inputElement(0),
       submitControls: () =>
-        INPUTS.flatMap((part) => {
-          const element = partElement(ctx, part);
+        values().flatMap((_value, index) => {
+          const element = inputElement(index);
           return element ? [element] : [];
         }),
       isControlSubmitted: false,
@@ -648,39 +794,182 @@ export const slider = defineBehavior({
     ctx.effect(() => {
       initial ??= reported();
     });
-    partEffect(ctx, 'input', (element) => {
-      const form = (element as HTMLInputElement).form;
-      if (!form) return;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const onReset = (resetEvent: Event) => {
-        ctx.batch(() => {
-          props.value.reset({
-            change: changeOf('reset', resetEvent),
-            fallback: initial,
-            isEqual: sameValue,
+    elementEffect(
+      ctx,
+      () => inputElement(0),
+      (element) => {
+        const form = (element as HTMLInputElement).form;
+        if (!form) return;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const onReset = (resetEvent: Event) => {
+          ctx.batch(() => {
+            props.value.reset({
+              change: changeOf('reset', resetEvent),
+              fallback: initial,
+              isEqual: sameValue,
+            });
           });
-        });
-        // The native reset runs after this event and puts back each
-        // input's value attribute, so the values are written again after.
-        clearTimeout(timer);
-        timer = setTimeout(writeInputs);
-      };
-      const stopReset = onFormReset(form, onReset);
-      return () => {
-        stopReset();
-        clearTimeout(timer);
-      };
-    });
+          // The native reset runs after this event and puts back each
+          // input's value attribute, so the values are written again after.
+          clearTimeout(timer);
+          timer = setTimeout(writeInputs);
+        };
+        const stopReset = onFormReset(form, onReset);
+        return () => {
+          stopReset();
+          clearTimeout(timer);
+        };
+      },
+    );
 
-    /** The agent bridge's `setValue`: a number, or a pair for a range. */
+    /** The agent bridge's `setValue`: a number, or one number per thumb. */
     const setFromAgent = (value: unknown) => {
       const asked = Array.isArray(value) ? value : [value];
       const current = values();
       if (asked.length !== current.length) return false;
-      const next = valuesOf(isRange() ? asked : asked[0], range());
+      const next = valuesOf(isArray() ? asked : asked[0], range());
       const isSet = changeNow(next, () => changeOf('action'));
       return isSet || sameValues(next, current);
     };
+
+    // Part props. Named and indexed parts of one thumb get the same props;
+    // connect() writes the named ones, connectItem() the indexed ones.
+    const orientation = () =>
+      props.orientation() === 'vertical' ? 'vertical' : 'horizontal';
+    /** Field's parts, and the state attributes every part carries. */
+    const shared = () => {
+      const { control, ...parts } = labelling.connect();
+      const state = {
+        ...parts.root.attrs,
+        'data-readonly': flag(isReadOnly()),
+        'data-orientation': orientation(),
+        'data-dragging': flag(isDragging.get()),
+        'data-focus-within': flag(focusWithin.isFocusWithin()),
+        'data-focus-visible': flag(focusWithin.isFocusVisible()),
+      };
+      return { control, parts, state };
+    };
+    /** A thumb's own states, on it and its input. */
+    const thumbState = (index: number) => {
+      const isFocused = focused.get() === index;
+      return {
+        'data-dragging': flag(isDragging.get() && active.get() === index),
+        'data-hovered': flag(hovered.get() === index),
+        'data-focused': flag(isFocused),
+        // Only the inputs take focus inside, so the root's focus ring is
+        // the focused thumb's.
+        'data-focus-visible': flag(isFocused && focusWithin.isFocusVisible()),
+      };
+    };
+    /**
+     * A thumb's name, before the label (Resolved questions 8): its
+     * `thumbLabels` entry, else a pair's start or end label.
+     */
+    const thumbName = (index: number, count: number): string | undefined => {
+      const given = props.thumbLabels()?.[index];
+      if (typeof given === 'string' && given !== '') return given;
+      if (count !== 2) return undefined;
+      return index === 0
+        ? (props.startThumbLabel() ?? 'Minimum')
+        : (props.endThumbLabel() ?? 'Maximum');
+    };
+    const positionOf = (value: number | undefined) =>
+      value === undefined ? undefined : `${percentOf(value, range())}%`;
+
+    const thumbProps = (index: number): DomPartProps => ({
+      attrs: { ...shared().state, ...thumbState(index) },
+      style: { '--slider-position': positionOf(values()[index]) },
+      on: thumbHandlers(index),
+    });
+    const inputProps = (index: number): DomPartProps => {
+      const { control, state } = shared();
+      const current = values();
+      const { lower, upper } = thumbBounds(current, index, range());
+      const value = current[index] ?? range().min;
+      const id = inputId(index);
+      const name = thumbName(index, current.length);
+      const labelledBy = control.attrs['aria-labelledby'];
+      return {
+        attrs: {
+          type: 'range',
+          id,
+          min: String(lower),
+          max: String(upper),
+          step: String(range().step),
+          // Not for a disabled fieldset, which disables the inputs itself
+          // (Field spec, A disabled fieldset).
+          disabled: flag(field.isNativelyDisabled()),
+          'aria-orientation': orientation(),
+          'aria-valuetext': format(value),
+          // A named thumb is named for itself, then the label: "Minimum
+          // Price".
+          'aria-label': name,
+          'aria-labelledby':
+            name === undefined ? labelledBy : references(id, labelledBy),
+          'aria-describedby': control.attrs['aria-describedby'],
+          'aria-invalid': control.attrs['aria-invalid'],
+          'aria-required': control.attrs['aria-required'],
+          // A native range ignores `readonly`.
+          'aria-readonly': isReadOnly() ? 'true' : undefined,
+          ...field.submitAttrs(),
+          ...state,
+          ...thumbState(index),
+        },
+        properties: { value: String(value) },
+        on: inputHandlers(index),
+      };
+    };
+    /** An indexed part's props; a key with no value is left alone. */
+    const itemProps = (part: string, key: string): DomPartProps => {
+      const index = indexOfKey(key);
+      if (index === -1 || index >= values().length) return { attrs: {} };
+      return part === 'indexedInput' ? inputProps(index) : thumbProps(index);
+    };
+
+    // Item props are cached: what they hold, for the indexed parts
+    // rendered, is watched, and a change writes them again.
+    const itemSignature = () => {
+      const count = values().length;
+      const parts: unknown[] = [];
+      for (let index = 0; index < count; index++) {
+        const key = String(index);
+        if (ctx.itemElement('indexedThumb', key)) {
+          const { attrs, style } = thumbProps(index);
+          parts.push(attrs, style);
+        }
+        if (ctx.itemElement('indexedInput', key)) {
+          const { attrs, properties } = inputProps(index);
+          parts.push(attrs, properties);
+        }
+      }
+      return parts.length === 0 ? '' : JSON.stringify([count, parts]);
+    };
+    ctx.watch(itemSignature, () => ctx.invalidateItems());
+
+    // Three thumbs or more without names read alike, as the label alone
+    // (Resolved questions 8).
+    if (isDevelopment()) {
+      const isUnnamed = () => {
+        const count = values().length;
+        if (count < 3) return false;
+        for (let index = 0; index < count; index++) {
+          if (thumbName(index, count) === undefined) return true;
+        }
+        return false;
+      };
+      let hasWarned = false;
+      const check = () => {
+        if (hasWarned || !isUnnamed()) return;
+        hasWarned = true;
+        warn(
+          `slider: ${values().length} thumbs without a name in thumbLabels ` +
+            "read alike, as the slider's label alone. Give each thumb a " +
+            'name in thumbLabels.',
+        );
+      };
+      ctx.effect(check);
+      ctx.watch(isUnnamed, check);
+    }
 
     return {
       field: labelling,
@@ -689,14 +978,15 @@ export const slider = defineBehavior({
       reported,
       text,
       format,
-      isRange,
+      isArray,
+      inputId,
       isDragging: () => isDragging.get(),
-      active: () => active.get(),
-      focus,
-      hover,
       focusWithin,
-      focusedThumb,
-      inputHandlers,
+      focusedThumb: () => focused.get(),
+      shared,
+      thumbProps,
+      inputProps,
+      itemProps,
       trackHandlers,
       labelHandlers,
       setFromAgent,
@@ -714,84 +1004,17 @@ export const slider = defineBehavior({
       isErrorShown: api.field.api.isErrorShown(),
     };
   },
-  connect({ props, ids, api }) {
-    const { control, ...parts } = api.field.connect();
+  connect({ api }) {
+    const { control, parts, state } = api.shared();
     const values = api.values();
     const range = api.range();
-    const isPair = values.length > 1;
-    const isReadOnly = api.field.api.isReadOnly();
-    // Not for a disabled fieldset, which disables the inputs itself (Field
-    // spec, A disabled fieldset).
-    const isNativelyDisabled = api.field.api.isNativelyDisabled();
-    const orientation =
-      props.orientation() === 'vertical' ? 'vertical' : 'horizontal';
-    const isDragging = api.isDragging();
-    const active = api.active();
-    const fieldState = parts.root.attrs;
-    const state = {
-      ...fieldState,
-      'data-readonly': flag(isReadOnly),
-      'data-orientation': orientation,
-      'data-dragging': flag(isDragging),
-      'data-focus-within': flag(api.focusWithin.isFocusWithin()),
-      'data-focus-visible': flag(api.focusWithin.isFocusVisible()),
-    };
     const withState = (part: PartProps): PartProps => ({
       ...part,
       attrs: { ...part.attrs, ...state },
     });
-    /** A thumb's own states, on it and its input. */
-    const thumbState = (index: number) => ({
-      'data-dragging': flag(isDragging && active === index),
-      'data-hovered': flag(api.hover[index]?.isHovered() ?? false),
-      'data-focused': flag(api.focus[index]?.isFocused() ?? false),
-      'data-focus-visible': flag(api.focus[index]?.isFocusVisible() ?? false),
-    });
     const positions = values.map((value) => `${percentOf(value, range)}%`);
+    const last = positions.length - 1;
     const labelledBy = control.attrs['aria-labelledby'];
-    const inputIds = [ids.input, ...(isPair ? [ids.endInput] : [])];
-    const submit = api.field.api.submitAttrs();
-
-    const thumb = (index: number): DomPartProps => ({
-      attrs: { ...state, ...thumbState(index) },
-      style: { '--slider-position': positions[index] },
-      on: api.hover[index]?.handlers,
-    });
-    const input = (index: number): DomPartProps => {
-      const id = index === 0 ? ids.input : ids.endInput;
-      const { lower, upper } = thumbBounds(values, index, range);
-      const value = values[index] ?? range.min;
-      return {
-        attrs: {
-          type: 'range',
-          id,
-          min: String(lower),
-          max: String(upper),
-          step: String(range.step),
-          disabled: flag(isNativelyDisabled),
-          'aria-orientation': orientation,
-          'aria-valuetext': api.format(value),
-          // A range's thumb is named for itself, then the label:
-          // "Minimum Price".
-          'aria-label': isPair
-            ? index === 0
-              ? (props.startThumbLabel() ?? 'Minimum')
-              : (props.endThumbLabel() ?? 'Maximum')
-            : undefined,
-          'aria-labelledby': isPair ? references(id, labelledBy) : labelledBy,
-          'aria-describedby': control.attrs['aria-describedby'],
-          'aria-invalid': control.attrs['aria-invalid'],
-          'aria-required': control.attrs['aria-required'],
-          // A native range ignores `readonly`.
-          'aria-readonly': isReadOnly ? 'true' : undefined,
-          ...submit,
-          ...state,
-          ...thumbState(index),
-        },
-        properties: { value: String(value) },
-        on: api.inputHandlers[index],
-      };
-    };
 
     return {
       root: {
@@ -802,9 +1025,17 @@ export const slider = defineBehavior({
           'aria-describedby': control.attrs['aria-describedby'],
           ...state,
         },
+        // Each thumb's position by index too, so a style can place what
+        // lies between two thumbs (Resolved questions 11).
         style: {
-          '--slider-start': isPair ? positions[0] : '0%',
-          '--slider-end': positions[isPair ? 1 : 0],
+          '--slider-start': last > 0 ? positions[0] : '0%',
+          '--slider-end': positions[last],
+          ...Object.fromEntries(
+            positions.map((position, index) => [
+              `--slider-position-${index}`,
+              position,
+            ]),
+          ),
         },
       } satisfies DomPartProps,
       label: {
@@ -814,7 +1045,7 @@ export const slider = defineBehavior({
       } satisfies DomPartProps,
       output: {
         attrs: {
-          for: inputIds.join(' '),
+          for: values.map((_value, index) => api.inputId(index)).join(' '),
           'aria-live': 'off',
           ...state,
         },
@@ -825,17 +1056,20 @@ export const slider = defineBehavior({
         on: api.trackHandlers,
       } satisfies DomPartProps,
       fill: { attrs: state },
-      thumb: thumb(0),
-      input: input(0),
-      endThumb: thumb(1),
-      endInput: input(1),
+      thumb: api.thumbProps(0),
+      input: api.inputProps(0),
+      endThumb: api.thumbProps(1),
+      endInput: api.inputProps(1),
       description: withState(parts.description),
       error: withState(parts.error),
       errorText: withState(parts.errorText),
     };
   },
+  connectItem({ api }, part, key) {
+    return api.itemProps(part, key);
+  },
   // The agent bridge's slider (agent bridge spec, Components): a number, or
-  // a pair for a range, refused out of range and moved onto the step.
+  // one number per thumb, refused out of range and moved onto the step.
   agent: {
     kind: 'slider',
     state: {

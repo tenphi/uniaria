@@ -427,13 +427,49 @@ function Price() {
   );
 }
 
+function Levels() {
+  const ui = useBehavior(slider, {
+    defaultValue: [20, 50, 80],
+    thumbLabels: ['Low', 'Medium', 'High'],
+  });
+  return (
+    <div {...ui.parts.root}>
+      <span {...ui.parts.label}>Levels</span>
+      <div {...ui.parts.track}>
+        {['0', '1', '2'].map((key) => (
+          <div key={key} {...ui.getItemProps('indexedThumb', key)}>
+            <input {...ui.getItemProps('indexedInput', key)} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 describe('Slider on the server', () => {
+  it('renders three indexed thumbs in place, each with its bounds and name', () => {
+    const html = renderToString(<Levels />);
+    const root = html.match(/<div[^>]*>/)![0];
+    expect(root).toContain('--slider-start:20%');
+    expect(root).toContain('--slider-end:80%');
+    expect(root).toContain('--slider-position-1:50%');
+    const middle = html.match(/<input[^>]*>/g)![1]!;
+    expect(middle).toContain('min="20"');
+    expect(middle).toContain('max="80"');
+    // An item part renders no live property as a default: the binder sets
+    // the value once it attaches.
+    expect(middle).toContain('aria-valuetext="50"');
+    expect(middle).toContain('aria-label="Medium"');
+    expect(html).toContain('--slider-position:50%');
+  });
+
   it('renders each thumb in place, with its bounds, value and name', () => {
     const html = renderToString(<Price />);
     const root = html.match(/<div[^>]*>/)![0];
     expect(root).toContain('role="group"');
     expect(root).toContain('--slider-start:20%');
     expect(root).toContain('--slider-end:80%');
+    expect(root).toContain('--slider-position-0:20%');
     const [start, end] = html.match(/<input[^>]*>/g)!;
     expect(start).toContain('type="range"');
     expect(start).toContain('min="0"');

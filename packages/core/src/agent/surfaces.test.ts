@@ -208,7 +208,7 @@ describe('actions run through the definition, as a person changes it', () => {
     },
   );
 
-  it("sets a slider's number, or a range's pair, onto the step", () => {
+  it("sets a slider's number, or one number per thumb, onto the step", () => {
     const volume = surface(slider, { defaultValue: 50, step: 5 });
     expect(volume.reported()).toEqual({ value: 50, min: 0, max: 100, step: 5 });
     expect(volume.run('setValue', 72)).toBe(true);
@@ -221,6 +221,16 @@ describe('actions run through the definition, as a person changes it', () => {
     expect(price.reported().value).toEqual([10, 90]);
     expect(price.run('setValue', 40)).toBe(false);
     expect(price.reported().value).toEqual([10, 90]);
+    // One number per thumb, for any number of them.
+    const levels = surface(slider, {
+      defaultValue: [20, 50, 80],
+      thumbLabels: ['Low', 'Medium', 'High'],
+    });
+    expect(levels.reported().value).toEqual([20, 50, 80]);
+    expect(levels.run('setValue', [70, 10, 40])).toBe(true);
+    expect(levels.reported().value).toEqual([10, 40, 70]);
+    expect(levels.run('setValue', [10, 40])).toBe(false);
+    expect(levels.reported().value).toEqual([10, 40, 70]);
   });
 
   it("chooses a list's items by key and reports one value or a list", () => {

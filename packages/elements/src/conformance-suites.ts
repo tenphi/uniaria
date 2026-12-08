@@ -29,7 +29,7 @@ import { elementsAdapter } from './conformance-adapter';
 // (phase 11), and a press outside a modal popup that only closes it, with
 // the popovers' presentation role (phase 13, owner, 2026-12-07), and the
 // fuzzy filter in Autocomplete and Combobox (phase 24, owner, 2026-12-08,
-// #362), run ahead of the inline popover (phase 8), which isn't built yet: the
+// #362), and Slider with any number of thumbs (phase 29, #362), run ahead of the inline popover (phase 8), which isn't built yet: the
 // other suites stay at phase 7 until it is. A phase per
 // suite lets work on different suites raise its own without the others.
 // One run per suite keeps the roadmap order: a scenario can leave the
@@ -45,7 +45,7 @@ const phases = new Map<(typeof suites)[number], number>([
   [selectItemsConformance, 13],
   [splitterConformance, 11],
   [tabsConformance, 9],
-  [sliderConformance, 11],
+  [sliderConformance, 29],
   // Tooltip's default delay of 500ms (phase 14, #259).
   [tooltipConformance, 14],
   // TagField in a Form (phase 26), with TagField's own suite.
