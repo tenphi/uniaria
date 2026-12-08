@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
 import type { UniChangeEvent } from './define-element';
@@ -7,6 +7,7 @@ import type { UniTabsElement } from './tabs';
 
 afterEach(() => {
   document.body.replaceChildren();
+  vi.restoreAllMocks();
 });
 
 const settle = async () => {
@@ -78,42 +79,60 @@ describe('removing the focused tab', () => {
   });
 });
 
+/**
+ * Link tabs `a`, `b` and `c`, in manual activation unless `activation`
+ * says otherwise, with `attributes` on the tabs they name. The links stay on
+ * this page; `clicks` lists the tabs a click reached, followed or not.
+ */
+function renderLinks(
+  options: {
+    activation?: 'automatic' | 'manual';
+    attributes?: Record<string, string>;
+  } = {},
+) {
+  const { activation = 'manual', attributes = {} } = options;
+  const keys = ['a', 'b', 'c'];
+  const container = document.createElement('div');
+  container.innerHTML = `
+    <uni-tabs keyboard-activation="${activation}">
+      <div data-uni="tabs">
+        <div data-element="List" aria-label="Pages">
+          ${keys.map((key) => `<a data-element="Tab" data-key="${key}" data-href="#link-${key}" ${attributes[key] ?? ''}>${key}</a>`).join('')}
+        </div>
+        ${keys.map((key) => `<div data-element="Panel" data-key="${key}">Page ${key}</div>`).join('')}
+      </div>
+    </uni-tabs>`;
+  document.body.append(container);
+  const host = container.querySelector<UniTabsElement>('uni-tabs')!;
+  const tab = (key: string) =>
+    container.querySelector<HTMLElement>(
+      `[data-element="Tab"][data-key="${key}"]`,
+    )!;
+  const changes: { value: unknown; reason: string }[] = [];
+  host.addEventListener('valuechange', (event) => {
+    const change = event as UniChangeEvent;
+    changes.push({ value: change.detail, reason: change.reason });
+  });
+  const clicks: string[] = [];
+  const stay = (event: Event) => {
+    const link = (event.target as Element).closest('[data-key]');
+    if (link) clicks.push(link.getAttribute('data-key')!);
+    event.preventDefault();
+  };
+  window.addEventListener('click', stay);
+  return {
+    host,
+    tab,
+    changes,
+    clicks,
+    stop: () => window.removeEventListener('click', stay),
+  };
+}
+
 describe('Enter on a link tab', () => {
   // The click a browser fires for Enter on a link differs: Chromium and
   // WebKit send a virtual one (`detail` 0, no pointer type), Firefox one
   // with `detail` 1, like `openLink`'s, which no press takes.
-  function renderLinks() {
-    const keys = ['a', 'b'];
-    const container = document.createElement('div');
-    container.innerHTML = `
-      <uni-tabs keyboard-activation="manual">
-        <div data-uni="tabs">
-          <div data-element="List" aria-label="Pages">
-            ${keys.map((key) => `<a data-element="Tab" data-key="${key}" data-href="#enter-${key}">${key}</a>`).join('')}
-          </div>
-          ${keys.map((key) => `<div data-element="Panel" data-key="${key}">Page ${key}</div>`).join('')}
-        </div>
-      </uni-tabs>`;
-    document.body.append(container);
-    const host = container.querySelector<UniTabsElement>('uni-tabs')!;
-    const tab = (key: string) =>
-      container.querySelector<HTMLElement>(`[data-key="${key}"]`)!;
-    const changes: { value: unknown; reason: string }[] = [];
-    host.addEventListener('valuechange', (event) => {
-      const change = event as UniChangeEvent;
-      changes.push({ value: change.detail, reason: change.reason });
-    });
-    // The links stay on this page.
-    const stay = (event: Event) => event.preventDefault();
-    window.addEventListener('click', stay);
-    return {
-      host,
-      tab,
-      changes,
-      stop: () => window.removeEventListener('click', stay),
-    };
-  }
-
   const enter = (target: HTMLElement, init: KeyboardEventInit = {}) =>
     target.dispatchEvent(
       new KeyboardEvent('keydown', {
@@ -178,5 +197,87 @@ describe('Enter on a link tab', () => {
     } finally {
       stop();
     }
+  });
+});
+
+describe('keys on link tabs', () => {
+  it('follow nothing again on a key that stays on the tab shown', async () => {
+    const { tab, changes, clicks, stop } = renderLinks({
+      activation: 'automatic',
+    });
+    try {
+      await settle();
+      tab('a').focus();
+      await userEvent.keyboard('{Home}');
+      expect(document.activeElement).toBe(tab('a'));
+      expect(changes).toEqual([]);
+      expect(clicks).toEqual([]);
+      await userEvent.keyboard('{End}');
+      expect(changes).toEqual([{ value: 'c', reason: 'navigation' }]);
+      expect(clicks).toEqual(['c']);
+      await userEvent.keyboard('{End}');
+      expect(changes).toHaveLength(1);
+      expect(clicks).toEqual(['c']);
+    } finally {
+      stop();
+    }
+  });
+
+  it('follow a link that opens elsewhere on Space without selecting it', async () => {
+    const { host, tab, changes, clicks, stop } = renderLinks({
+      attributes: { b: 'target="_blank"', c: 'download' },
+    });
+    try {
+      await settle();
+      tab('a').focus();
+      await userEvent.keyboard('{ArrowRight} ');
+      expect(clicks).toEqual(['b']);
+      await userEvent.keyboard('{ArrowRight} ');
+      expect(clicks).toEqual(['b', 'c']);
+      expect(changes).toEqual([]);
+      expect(host.instance.getState().selectedKey).toBe('a');
+    } finally {
+      stop();
+    }
+  });
+
+  it('only focus a link that opens elsewhere in automatic activation', async () => {
+    const { host, tab, changes, clicks, stop } = renderLinks({
+      activation: 'automatic',
+      attributes: { b: 'download' },
+    });
+    try {
+      await settle();
+      tab('a').focus();
+      await userEvent.keyboard('{ArrowRight}');
+      expect(document.activeElement).toBe(tab('b'));
+      expect(changes).toEqual([]);
+      expect(clicks).toEqual([]);
+      expect(host.instance.getState().selectedKey).toBe('a');
+      await userEvent.keyboard('{ArrowRight}');
+      expect(changes).toEqual([{ value: 'c', reason: 'navigation' }]);
+      expect(clicks).toEqual(['c']);
+    } finally {
+      stop();
+    }
+  });
+});
+
+describe('find in page', () => {
+  it('binds panels only while findable', async () => {
+    const listens = vi.spyOn(HTMLElement.prototype, 'addEventListener');
+    const unlistens = vi.spyOn(HTMLElement.prototype, 'removeEventListener');
+    const count = (spy: typeof listens) =>
+      spy.mock.calls.filter(([type]) => type === 'beforematch').length;
+    const { host } = render();
+    await settle();
+    expect(count(listens)).toBe(0);
+    host.isFindable = true;
+    await settle();
+    expect(count(listens)).toBe(4);
+    host.isFindable = false;
+    await settle();
+    expect(count(unlistens)).toBe(4);
+    expect(count(listens)).toBe(4);
   });
 });

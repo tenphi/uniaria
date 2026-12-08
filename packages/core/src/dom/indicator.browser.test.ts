@@ -1,6 +1,13 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { directionBetween, indicatorStyle, measureBox } from './indicator';
+import { createInstance, defineBehavior, prop } from '../runtime';
+import { createBinder } from './binder';
+import {
+  createIndicator,
+  directionBetween,
+  indicatorStyle,
+  measureBox,
+} from './indicator';
 
 /**
  * A list 400px wide with a 2px border and padding 5px 30px 5px 10px, and
@@ -26,8 +33,12 @@ function list(options: { dir?: string; around?: string; list?: string } = {}) {
   return { box, container, tab };
 }
 
+const stops: (() => void)[] = [];
+
 afterEach(() => {
+  for (const stop of stops.splice(0)) stop();
   document.body.replaceChildren();
+  vi.restoreAllMocks();
 });
 
 const rounded = (box: ReturnType<typeof measureBox>) =>
@@ -125,5 +136,132 @@ describe('indicatorStyle', () => {
       '--tabs-indicator-height': '20px',
     });
     expect(indicatorStyle('x', null)['--x-start']).toBeUndefined();
+  });
+});
+
+/** Two frames: a `ResizeObserver` reports, and its measure is written. */
+const frames = () =>
+  new Promise((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(resolve)),
+  );
+
+/**
+ * A list bound to an instance whose indicator measures the tab `target`
+ * names, through the binder, in `parent` (the body, or a shadow root).
+ */
+function bound(parent: ParentNode = document.body) {
+  const strip = defineBehavior({
+    name: 'strip',
+    parts: ['list'],
+    itemParts: ['tab'],
+    props: { target: prop<string | null>(null) },
+    setup(ctx) {
+      const indicator = createIndicator(ctx, {
+        part: 'list',
+        itemPart: 'tab',
+        target: () => {
+          const key = ctx.props.target();
+          return key === null
+            ? null
+            : (ctx.itemElement('tab', key) as HTMLElement | null);
+        },
+      });
+      ctx.watch(ctx.props.target, () =>
+        ctx.afterFlush(() => ctx.batch(indicator.measure)),
+      );
+      return { indicator };
+    },
+    expose: ({ api }) => ({ box: api.indicator.box() }),
+    connect: ({ api }) => {
+      const box = api.indicator.box();
+      return {
+        list: {
+          attrs: { 'data-measured': box === null ? undefined : '' },
+          style: indicatorStyle('strip', box),
+        },
+      };
+    },
+    connectItem: () => ({ attrs: {} }),
+  });
+  const { box, container, tab } = list();
+  if (parent !== document.body) parent.append(box);
+  const instance = createInstance(strip, { props: { target: 'b' } });
+  const binder = createBinder(instance, { host: box });
+  binder.attach('list', container);
+  for (const name of ['a', 'b', 'c']) binder.attachItem('tab', name, tab(name));
+  instance.start();
+  binder.start();
+  let isStopped = false;
+  const stop = () => {
+    if (isStopped) return;
+    isStopped = true;
+    binder.stop();
+    instance.stop();
+  };
+  stops.push(stop);
+  return { instance, binder, container, tab, stop };
+}
+
+describe('createIndicator', () => {
+  it("removes the box once the target's element detaches while its item stays", async () => {
+    const { instance, binder, container, tab } = bound();
+    await frames();
+    expect(container.hasAttribute('data-measured')).toBe(true);
+    expect(container.style.getPropertyValue('--strip-start')).toBe('78px');
+    // Nothing resizes the list, which is as wide as before.
+    const element = tab('b');
+    binder.attachItem('tab', 'b', null);
+    element.remove();
+    await frames();
+    expect(instance.getState().box).toBeNull();
+    expect(container.hasAttribute('data-measured')).toBe(false);
+    expect(container.style.getPropertyValue('--strip-start')).toBe('');
+  });
+
+  it('disconnects its observers when it stops', async () => {
+    const disconnects = vi.spyOn(ResizeObserver.prototype, 'disconnect');
+    const watchers = Symbol.for('@uniaria/direction-watchers/v1');
+    const { instance, stop } = bound();
+    await frames();
+    expect(watchers in document).toBe(true);
+    expect(instance.getState().box).not.toBeNull();
+    stop();
+    expect(disconnects).toHaveBeenCalled();
+    expect(watchers in document).toBe(false);
+    // The box went with the container, and no measure brings it back.
+    await frames();
+    expect(instance.getState().box).toBeNull();
+  });
+
+  it('shares one dir observer per root between indicators', async () => {
+    const observes = vi.spyOn(MutationObserver.prototype, 'observe');
+    const first = bound();
+    const second = bound();
+    await frames();
+    const dirObservers = () =>
+      observes.mock.calls.filter(
+        ([target, init]) =>
+          target === document && init?.attributeFilter?.includes('dir'),
+      ).length;
+    expect(dirObservers()).toBe(1);
+    first.stop();
+    second.stop();
+  });
+
+  it('follows a dir change in a shadow root around the list', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const shadow = host.attachShadow({ mode: 'open' });
+    const wrapper = document.createElement('div');
+    shadow.append(wrapper);
+    const { container } = bound(wrapper);
+    await frames();
+    expect(container.style.getPropertyValue('--strip-start')).toBe('78px');
+    // The box `list()` makes says `ltr`: the flip comes from above it.
+    (container.parentElement as HTMLElement).removeAttribute('dir');
+    await frames();
+    wrapper.dir = 'rtl';
+    await frames();
+    expect(container.style.getPropertyValue('--strip-start')).toBe('98px');
   });
 });

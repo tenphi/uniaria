@@ -37,18 +37,21 @@
  *   it is `none` places the first box without animating it.
  * - **Find in page** (Find in page): with `isFindable`, hidden panels of
  *   enabled tabs are `hidden="until-found"` where the browser has it,
- *   bound per panel element with `createFindable` from `dom/panel.ts`; a
- *   match selects the tab, reporting `browser`.
+ *   bound per panel element with `createFindable` from `dom/panel.ts`
+ *   while `isFindable` is on; a match selects the tab, reporting
+ *   `browser`.
  * - **Link tabs** (Links): an item with an `href` (`getHref`; `data-href`
  *   on the element) gets it on its tab, an `<a>`, unless disabled. A press
- *   selects unless it opens the link elsewhere (`opensElsewhere`) and
- *   leaves the click to the browser. Enter selects as its key goes down
- *   and leaves its default to the browser, whose click for it no press
- *   takes: Chromium and WebKit send a virtual click, which the tab marks
- *   as the key's (`enterClickKey`), and Firefox one with `detail` 1. Space
- *   and, in automatic activation, the arrows select and open it through
- *   its own click (`openLink`), which a press ignores (`detail` 1, no
- *   pointer press).
+ *   selects and leaves the click to the browser. Enter selects as its key
+ *   goes down and leaves its default to the browser, whose click for it no
+ *   press takes: Chromium and WebKit send a virtual click, which the tab
+ *   marks as the key's (`enterClickKey`), and Firefox one with `detail` 1.
+ *   Space and, in automatic activation, the arrows select and open it
+ *   through its own click (`openLink`), which a press ignores (`detail` 1,
+ *   no pointer press). A link that opens elsewhere (`opensElsewhere`: a
+ *   modifier, `download`, another `target`) is followed but never
+ *   selected, by a press or a key, and an arrow only focuses it; a key
+ *   that stays on the shown tab follows nothing again.
  */
 
 import {
@@ -341,15 +344,41 @@ export const tabs = defineBehavior({
         selectedKey() === key,
         props.isFindable() && isEnabled(key),
       );
-    ctx.itemEffect('panel', (key, element) =>
-      findable.bind(element as HTMLElement, {
-        // A panel with no tab is left alone (Panels).
-        hidden: () => (collection().get(key) ? panelHidden(key) : undefined),
-        onReveal: (event) => {
-          select(key, changeOf('browser', event));
-        },
-      }),
-    );
+    // Bound only while `isFindable` is on: a panel otherwise gets no
+    // observer and no `beforematch` listener.
+    const panels = new Map<string, HTMLElement>();
+    const unbinds = new Map<string, () => void>();
+    const bindPanel = (key: string, element: HTMLElement) => {
+      unbinds.get(key)?.();
+      unbinds.set(
+        key,
+        findable.bind(element, {
+          // A panel with no tab is left alone (Panels).
+          hidden: () => (collection().get(key) ? panelHidden(key) : undefined),
+          onReveal: (event) => {
+            select(key, changeOf('browser', event));
+          },
+        }),
+      );
+    };
+    const unbindPanel = (key: string) => {
+      unbinds.get(key)?.();
+      unbinds.delete(key);
+    };
+    ctx.itemEffect('panel', (key, element) => {
+      panels.set(key, element as HTMLElement);
+      if (props.isFindable()) bindPanel(key, element as HTMLElement);
+      return () => {
+        panels.delete(key);
+        unbindPanel(key);
+      };
+    });
+    ctx.watch(props.isFindable, (isOn) => {
+      for (const [key, element] of panels) {
+        if (isOn) bindPanel(key, element);
+        else unbindPanel(key);
+      }
+    });
 
     // Each change a tab or panel shows names its keys (see the module notes).
     const invalidate = (...keys: (string | null)[]) => {
@@ -405,17 +434,20 @@ export const tabs = defineBehavior({
           // Enter keeps its default: the browser follows the link with a
           // click of its own, whose shape differs between engines, so the
           // key selects rather than the click (Links).
+          // A link opened elsewhere (Shift, `download`, another `target`)
+          // selects nothing, as a click on it doesn't.
+          const isSelecting = !opensElsewhere(keyEvent, element);
           if (keyEvent.key === 'Enter') {
             if (keyEvent.repeat) return;
             enterClickKey = key;
-            if (!keyEvent.shiftKey) select(key, changeOf('option', keyEvent));
+            if (isSelecting) select(key, changeOf('option', keyEvent));
             return;
           }
           // Browsers follow a link on Enter alone: Space opens it through
           // its click, which a press ignores.
           keyEvent.preventDefault();
           if (keyEvent.repeat) return;
-          if (!keyEvent.shiftKey) select(key, changeOf('option', keyEvent));
+          if (isSelecting) select(key, changeOf('option', keyEvent));
           openLink(element, keyEvent);
           return;
         }
@@ -448,11 +480,19 @@ export const tabs = defineBehavior({
       keyEvent.preventDefault();
       if (target === null || !moveTo(target)) return;
       if (props.keyboardActivation() === 'automatic') {
-        select(target, changeOf('navigation', keyEvent));
-        // A link tab follows its link, so a router sees the navigation
-        // (Links).
+        // A key that stays on the tab (Home on the first, an arrow with one
+        // tab enabled) neither selects nor follows its link again; nor does
+        // a link that opens elsewhere, which focus only reaches (Links).
         const element = tabElement(target);
-        if (element && isAnchorLink(element)) openLink(element);
+        if (target === key) return;
+        if (element && isAnchorLink(element)) {
+          if (opensElsewhere({}, element)) return;
+          select(target, changeOf('navigation', keyEvent));
+          // A link tab follows its link, so a router sees the navigation.
+          openLink(element);
+          return;
+        }
+        select(target, changeOf('navigation', keyEvent));
       }
     };
 

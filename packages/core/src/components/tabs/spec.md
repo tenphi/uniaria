@@ -347,10 +347,15 @@ keys and the same spoken output.
   and selects the tab (`option`), unless Shift is held.
 - **Arrows, Home and End**, in automatic activation, focus the tab, select
   it (`navigation`) and open its link through its click (`openLink`), as UI
-  SDK and React Aria do, so routers see the navigation. Manual activation
-  only moves focus: Enter or Space then follows the link. Use manual
-  activation when following a link loads a new page, as the APG advises
-  for panels that are slow to show.
+  SDK and React Aria do, so routers see the navigation. A key that stays
+  on the tab shown (Home on the first, an arrow with one tab enabled)
+  follows nothing again, as in UI SDK. Manual activation only moves
+  focus: Enter or Space then follows the link. Use manual activation when
+  following a link loads a new page, as the APG advises for panels that
+  are slow to show.
+- **Keys follow the press's rule** (2026-12-08, #362): a link that opens
+  elsewhere (`opensElsewhere`) is never selected by Enter or Space either,
+  which still follow it, and an arrow only focuses it.
 - **The link is the browser's.** UniAria never prevents its click; a
   listener of the consumer's can (a client router does). Cancelling the
   change, or a controlled value its owner keeps, keeps the tab shown, not

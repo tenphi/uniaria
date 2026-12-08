@@ -34,10 +34,13 @@
  *   right-to-left text.
  * - **When.** `measure()` on a change the definition knows of (the target
  *   changed, items or orientation changed), once the binder has written it;
- *   and on its own when the container or an item changes size (a
- *   `ResizeObserver`, whose first report is the first measurement) and
- *   when a `dir` attribute changes in the page, which moves items without
- *   resizing one (UI SDK's `bindIndicator`).
+ *   and on its own when the container or an item changes size (one
+ *   `ResizeObserver` per indicator, whose first report is the first
+ *   measurement), when an item's element detaches (the target may be gone
+ *   while its item stays), and when a `dir` attribute changes around the
+ *   container, which moves items without resizing one (UI SDK's
+ *   `bindIndicator`). `dir` is watched by one observer per root node
+ *   (`watchDirection()` in `locale.ts`), shared by every indicator in it.
  * - **Hidden containers** (`checkVisibility()` false: `display: none`
  *   around it, a closed `<details>` or dialog) keep the last box, so
  *   showing one again doesn't animate from nothing; its next size change
@@ -48,7 +51,7 @@
  * the two elements' boxes, as UI SDK's function of the same name.
  */
 
-import { isRtl } from './locale';
+import { isRtl, watchDirection } from './locale';
 import type { ItemInteractionContext } from './types';
 import { partEffect, partElement } from './types';
 
@@ -223,6 +226,9 @@ export function createIndicator(
   const box = ctx.state<IndicatorBox | null>(null);
   let observer: ResizeObserver | null = null;
   const observed = new Set<Element>();
+  // While the container is bound: a measure scheduled before it went away
+  // does nothing.
+  let isBound = false;
 
   const measure = () => {
     const container = partElement(ctx, options.part);
@@ -255,30 +261,32 @@ export function createIndicator(
   };
 
   partEffect(ctx, options.part, (container) => {
+    isBound = true;
     const stopObserving = observe(container);
     // A new `dir` moves every item to the other side without resizing one,
-    // wherever in the page it is set.
-    const view = container.ownerDocument.defaultView;
-    const flips =
-      view && typeof view.MutationObserver === 'function'
-        ? new view.MutationObserver(remeasure)
-        : null;
-    flips?.observe(container.ownerDocument.documentElement, {
-      attributes: true,
-      attributeFilter: ['dir'],
-      subtree: true,
-    });
+    // wherever around the container it is set.
+    const stopWatching = watchDirection(container, remeasure);
     return () => {
+      isBound = false;
       stopObserving?.();
-      flips?.disconnect();
+      stopWatching();
       // A container that goes away leaves no box behind.
       ctx.batch(() => box.set(null));
     };
   });
   if (options.itemPart) {
-    ctx.itemEffect(options.itemPart, (_key, element) =>
-      observe(element as Element),
-    );
+    ctx.itemEffect(options.itemPart, (_key, element) => {
+      const stopObserving = observe(element as Element);
+      return () => {
+        stopObserving?.();
+        // The target may have been this element while its item stays: with
+        // nothing to measure, the box goes. It runs once the detach has
+        // settled, and not after the container went too.
+        ctx.afterFlush(() => {
+          if (isBound) ctx.batch(measure);
+        });
+      };
+    });
   }
 
   return { box: () => box.get(), measure };

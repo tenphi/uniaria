@@ -268,10 +268,13 @@ const settings = useTabs({
   opens it elsewhere (with Ctrl, ⌘, Shift or Alt held, on a link with
   `download`, or with a `target` other than `_self`) selects nothing.
 - **Enter** is the browser's: it follows the link and the tab is selected.
-  **Space** follows it too.
+  **Space** follows it too. Like a press, neither selects a link that opens
+  elsewhere.
 - **An arrow, Home or End**, in automatic activation, selects the tab and
-  follows its link. With manual activation they only move focus; use it when
-  a link loads a new page, or each arrow would load one.
+  follows its link; a key that stays on the tab shown follows nothing again,
+  and a link that opens elsewhere only gets focus. With manual activation
+  they only move focus; use it when a link loads a new page, or each arrow
+  would load one.
 - **A disabled link tab** has no `href`, so nothing follows it.
 - **A value you set** shows the tab without following its link.
 

@@ -12,6 +12,11 @@
  *   the document or the browser's language changes, so components follow an
  *   app that switches language without reloading. One observer per
  *   document serves every component (`Symbol.for`, as other singletons).
+ * - `watchDirection()` (internal): runs a callback when a `dir` attribute
+ *   changes in an element's root node or any root around it (the shadow
+ *   roots it sits in, then the document), so a measured layout follows a
+ *   page that flips direction. One observer per root serves every
+ *   component, as for `lang`.
  */
 
 import { canonicalLocale } from '../collections';
@@ -37,11 +42,59 @@ export function isRtl(element: Element | null | undefined): boolean {
   return !!element && view?.getComputedStyle(element).direction === 'rtl';
 }
 
-const WATCHERS = Symbol.for('@uniaria/language-watchers/v1');
+const LANGUAGE_WATCHERS = Symbol.for('@uniaria/language-watchers/v1');
+const DIRECTION_WATCHERS = Symbol.for('@uniaria/direction-watchers/v1');
 
-interface LanguageWatchers {
+interface Watchers {
   readonly callbacks: Set<() => void>;
   stop(): void;
+}
+
+/**
+ * Calls `callback` after `attribute` changes anywhere in `root`'s own tree,
+ * and after `event` on its window, until the returned function runs. One
+ * observer per root and key serves every caller.
+ */
+function watchRoot(
+  root: Document | ShadowRoot,
+  key: symbol,
+  attribute: string,
+  event: string | null,
+  callback: () => void,
+): () => void {
+  const holder = root as (Document | ShadowRoot) &
+    Partial<Record<symbol, Watchers>>;
+  let watchers = holder[key];
+  if (!watchers) {
+    const callbacks = new Set<() => void>();
+    const notify = () => {
+      for (const each of [...callbacks]) each();
+    };
+    const view = (root.ownerDocument ?? (root as Document)).defaultView;
+    const observer = view ? new view.MutationObserver(notify) : null;
+    observer?.observe(root, {
+      attributes: true,
+      attributeFilter: [attribute],
+      subtree: true,
+    });
+    if (event) view?.addEventListener(event, notify);
+    const created: Watchers = {
+      callbacks,
+      stop() {
+        observer?.disconnect();
+        if (event) view?.removeEventListener(event, notify);
+        delete holder[key];
+      },
+    };
+    holder[key] = created;
+    watchers = created;
+  }
+  const current = watchers;
+  current.callbacks.add(callback);
+  return () => {
+    current.callbacks.delete(callback);
+    if (current.callbacks.size === 0) current.stop();
+  };
 }
 
 /**
@@ -54,36 +107,38 @@ export function watchLanguage(
   document: Document,
   callback: () => void,
 ): () => void {
-  const holder = document as Document & { [WATCHERS]?: LanguageWatchers };
-  let watchers = holder[WATCHERS];
-  const view = document.defaultView;
-  if (!watchers) {
-    const callbacks = new Set<() => void>();
-    const notify = () => {
-      for (const each of [...callbacks]) each();
-    };
-    const observer = view ? new view.MutationObserver(notify) : null;
-    observer?.observe(document, {
-      attributes: true,
-      attributeFilter: ['lang'],
-      subtree: true,
-    });
-    view?.addEventListener('languagechange', notify);
-    const created: LanguageWatchers = {
-      callbacks,
-      stop() {
-        observer?.disconnect();
-        view?.removeEventListener('languagechange', notify);
-        delete holder[WATCHERS];
-      },
-    };
-    holder[WATCHERS] = created;
-    watchers = created;
+  return watchRoot(
+    document,
+    LANGUAGE_WATCHERS,
+    'lang',
+    'languagechange',
+    callback,
+  );
+}
+
+/**
+ * Calls `callback` after a `dir` attribute changes in `node`'s root node or
+ * in any root around it, up to its document, until the returned function
+ * runs.
+ */
+export function watchDirection(node: Node, callback: () => void): () => void {
+  const stops: (() => void)[] = [];
+  for (let root: Node | null = node.getRootNode(); root;) {
+    if (root.nodeType === 9 || root.nodeType === 11) {
+      stops.push(
+        watchRoot(
+          root as Document | ShadowRoot,
+          DIRECTION_WATCHERS,
+          'dir',
+          null,
+          callback,
+        ),
+      );
+    }
+    const host: Element | null | undefined = (root as Partial<ShadowRoot>).host;
+    root = host ? host.getRootNode() : null;
   }
-  const current = watchers;
-  current.callbacks.add(callback);
   return () => {
-    current.callbacks.delete(callback);
-    if (current.callbacks.size === 0) current.stop();
+    for (const stop of stops) stop();
   };
 }

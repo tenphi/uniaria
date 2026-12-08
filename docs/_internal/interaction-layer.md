@@ -337,27 +337,32 @@ after a change made while stopped, as presence does, and taken at once for
 a change that is the panel's initial state all the same (`shouldSkipEnter`,
 `shouldSkipExit`: a disclosure's group linking after it started). Tabs
 takes the finding part as `createFindable` (2026-12-08, #362), behind its
-`isFindable` prop: one per Tabs, binding each panel as it attaches, so the
-panel being revealed keeps `until-found` while the browser removes it, and
-only that one. Tabs takes no presence or size variables from it, since its
-panels show at once.
+`isFindable` prop: one per Tabs, binding each panel while the prop is on (a
+`hidden` observer and a `beforematch` listener per panel, none while it is
+off), so the panel being revealed keeps `until-found` while the browser
+removes it, and only that one. Tabs takes no presence or size variables
+from it, since its panels show at once.
 
-The selection indicator (2026-12-08, #362) is UI SDK's
-`createSelectionIndicator` as `createIndicator`: the selected item's box,
-measured against the list's padding box, written as custom properties on
-the list, with `start` and `end` from the list's right edge in right to
-left, over its scrolled content, and without a scale around it (the
-rect's size over the list's layout size). It measures again on a selection,
-a resize of the list or an item (one `ResizeObserver` per window), a `dir`
-change anywhere in the document and a change in the items, after the store
-has flushed, so the binder has written the change first. A list that isn't
-rendered (`checkVisibility()` false) keeps its last box, so a closed
-container doesn't make the indicator jump from zero; the variables are left
-out until the first measure, with `data-measured` marking when they hold
-one. `directionBetween` compares the centres of the item left and the one
-selected along the orientation, as UI SDK's `activationDirection` does.
-React Aria has no indicator: its `SelectionIndicator` is a view transition
-in React Aria Components.
+The selection indicator (2026-12-08, #362) is UI SDK's `bindIndicator` as
+`createIndicator`: the selected item's box, measured against the list's
+padding box, written as custom properties on the list, with `start` and
+`end` from the list's right edge in right to left, over its scrolled
+content, and without a scale around it (the rect's size over the list's
+layout size). It measures again on a selection, a resize of the list or an
+item (one `ResizeObserver` per indicator), an item's element detaching (the
+target may go while its item stays), a `dir` change around the list and a
+change in the items, after the store has flushed, so the binder has
+written the change first. `dir` is watched by `watchDirection()` in
+`dom/locale.ts`: one `MutationObserver` per root node (the document, and
+each shadow root the list sits in), shared by every indicator there, as
+`watchLanguage()` shares one for `lang`. A list that isn't rendered
+(`checkVisibility()` false) keeps its last box, so a closed container
+doesn't make the indicator jump from zero; the variables are left out
+until the first measure, with `data-measured` marking when they hold one.
+`directionBetween` compares the centres of the item left and the one
+selected along the orientation, as UI SDK's function of the same name
+does. React Aria has no indicator: its `SelectionIndicator` is a view
+transition in React Aria Components.
 
 Stick to bottom (issue #120) is UI SDK's `createStickToBottom` as an
 interaction on a part: following while at the end, letting go on a wheel,
