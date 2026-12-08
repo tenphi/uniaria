@@ -196,6 +196,7 @@ its control out, as HTML does.
 | RadioGroup    | `string \| null`                              | `value`                                    | the checked radio        | its tab stop                  | `change`        |
 | Select        | `string \| null`; `string[]` in multiple mode | `value`, converted to a key in single mode | the hidden `<select>`    | the trigger                   | `change`        |
 | Combobox      | `string \| null`: the key or the custom text  | `value`, converted to a key                | the hidden input         | the input                     | `blur`          |
+| Slider        | `number`, or `number[]`: one per thumb        | `value`                                    | each thumb's input       | the first thumb's input       | `change`        |
 | Field alone   | the control's value, or what `setValue` gives | its own `value`                            | the control, when native | the control                   | `blur`          |
 
 - **The conversion** reads Select's `selectionMode` on every read, so a mode
