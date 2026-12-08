@@ -5,19 +5,27 @@
  * edit by edit, commits (clamp, snap, round), stepping by keys, the buttons
  * held and the wheel, controlled values, forms, announcements, public state
  * and spoken output. Field's own linking is Field's suite. Everything here is
- * phase 4.
+ * phase 4, but the scrub area, added on 2026-12-08 (owner, #362), and the
+ * public state that reports it, at phase 28.
  */
 
 import { defineConformance, h } from '@uniaria/testing';
 import type { Mounted, TemplateElement, TemplateNode } from '@uniaria/testing';
 import { expect } from 'vitest';
 
-import type { NumberFieldProps, NumberFieldState } from './types';
+import type {
+  NumberFieldProps,
+  NumberFieldState,
+  ValueChangeDetails,
+} from './types';
 
 type MountedField = Mounted<NumberFieldProps, NumberFieldState>;
 
 const PHASE = { phase: 4 } as const;
 const TOUCH = { phase: 4, needs: ['touch'] } as const;
+/** The scrub area (owner, 2026-12-08, #362). */
+const SCRUB = { phase: 28 } as const;
+const SCRUB_TOUCH = { phase: 28, needs: ['touch'] } as const;
 
 const FIELD_PARTS = [
   'root',
@@ -186,6 +194,294 @@ function defaultPrevented(type: 'keydown' | 'wheel'): () => boolean[] {
     document.removeEventListener(type, listener);
     return seen;
   };
+}
+
+/*
+ * The scrub area (spec, Scrubbing; owner, 2026-12-08, #362).
+ */
+
+/** Where a scrub's pointer goes, as offsets from the scrub area's centre. */
+const SCRUB_MARKS = {
+  r1: [1, 0],
+  r4: [4, 0],
+  r5: [5, 0],
+  r6: [6, 0],
+  r7: [7, 0],
+  r8: [8, 0],
+  r10: [10, 0],
+  r20: [20, 0],
+  l20: [-20, 0],
+  u20: [0, -20],
+  d20: [0, 20],
+} as const satisfies Record<string, readonly [number, number]>;
+
+type ScrubMark = keyof typeof SCRUB_MARKS;
+
+/** The scrub area's centre, where a press on it lands. */
+const AREA_CENTRE = { x: 120, y: 210 } as const;
+
+/**
+ * Fixed places for the scrub area's scenarios: the area 40 × 20 px with its
+ * centre at (120, 210), wherever its label is; marks 2 × 2 px that take no
+ * pointer, centred at `SCRUB_MARKS`' offsets from there, so a move to one
+ * goes exactly that far; `#before` out of the way. The drawn cursor is
+ * 10 × 10 px with negative margins, so its centre is the point it is drawn
+ * at; `.ns-moved` makes a containing block for fixed elements.
+ */
+const SCRUB_LAYOUT = h(
+  'style',
+  null,
+  `.ns-before { position: fixed; left: 300px; top: 0; width: 80px }
+   .ns-root { position: fixed; left: 40px; top: 40px; width: 240px; margin: 0 }
+   .ns-root p { margin: 0 }
+   .ns-root [hidden] { display: none }
+   .ns-area { position: fixed; left: 100px; top: 200px; width: 40px; height: 20px }
+   .ns-cursor { display: block; width: 10px; height: 10px; margin: -5px 0 0 -5px }
+   .ns-moved { transform: translate(30px, 20px) }
+   .ns-mark { position: fixed; width: 2px; height: 2px; pointer-events: none }
+   ${Object.entries(SCRUB_MARKS)
+     .map(
+       ([name, [x, y]]) =>
+         `.ns-at-${name} { left: ${AREA_CENTRE.x + x - 1}px; top: ${AREA_CENTRE.y + y - 1}px }`,
+     )
+     .join('\n')}`,
+);
+
+interface ScrubOptions {
+  /** The scrub area's own inline style. */
+  readonly areaStyle?: string;
+  /** The drawn cursor: none, in the root, or in a transformed box. */
+  readonly cursor?: 'none' | 'plain' | 'moved';
+  readonly isRtl?: boolean;
+}
+
+/**
+ * A field whose label's text is the scrub area, as in a design tool, with
+ * a wrapper around the input, the drawn cursor, a description and an
+ * error; the marks, and a text field before it to keep focus in.
+ */
+function scrubPage({
+  areaStyle,
+  cursor = 'plain',
+  isRtl = false,
+}: ScrubOptions = {}): TemplateNode[] {
+  const drawn = h('span', { part: 'scrubCursor', class: 'ns-cursor' }, '↔');
+  return [
+    SCRUB_LAYOUT,
+    h('input', { id: 'before', class: 'ns-before', 'aria-label': 'Before' }),
+    ...Object.keys(SCRUB_MARKS).map((name) =>
+      h('span', { id: `at-${name}`, class: `ns-mark ns-at-${name}` }),
+    ),
+    h(
+      'div',
+      {
+        part: 'root',
+        class: 'ns-root',
+        lang: 'en-US',
+        ...(isRtl ? { dir: 'rtl' } : {}),
+      },
+      h(
+        'label',
+        { part: 'label' },
+        h(
+          'span',
+          {
+            part: 'scrubArea',
+            class: 'ns-area',
+            ...(areaStyle === undefined ? {} : { style: areaStyle }),
+          },
+          'Width',
+        ),
+      ),
+      h('div', { part: 'wrapper' }, h('input', { part: 'input' })),
+      ...(cursor === 'none'
+        ? []
+        : cursor === 'moved'
+          ? [h('div', { class: 'ns-moved' }, drawn)]
+          : [drawn]),
+      h('p', { part: 'description' }, 'Drag the label to change it'),
+      h('p', { part: 'error' }, 'Too wide'),
+    ),
+  ];
+}
+
+function areaOf(mounted: MountedField): HTMLElement {
+  return mounted.part('scrubArea') as HTMLElement;
+}
+
+function cursorOf(mounted: MountedField): HTMLElement {
+  return mounted.part('scrubCursor') as HTMLElement;
+}
+
+function markOf(mounted: MountedField, name: ScrubMark): HTMLElement {
+  return mounted.container.querySelector<HTMLElement>(`#at-${name}`)!;
+}
+
+function beforeOf(mounted: MountedField): HTMLInputElement {
+  return mounted.container.querySelector<HTMLInputElement>('#before')!;
+}
+
+/** The scrub area's `user-select`, under whichever name the engine keeps. */
+function userSelectOf(element: HTMLElement): string {
+  return (
+    element.style.getPropertyValue('user-select') ||
+    element.style.getPropertyValue('-webkit-user-select')
+  );
+}
+
+/** The drawn cursor's centre is at the point, within a pixel. */
+function expectDrawnAt(cursor: HTMLElement, x: number, y: number): void {
+  const box = cursor.getBoundingClientRect();
+  expect(
+    Math.abs(box.left + box.width / 2 - x),
+    `cursor x ${box.left + box.width / 2}`,
+  ).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs(box.top + box.height / 2 - y),
+    `cursor y ${box.top + box.height / 2}`,
+  ).toBeLessThanOrEqual(1);
+}
+
+/** A change a consumer saw. */
+interface SeenChange {
+  readonly value: number | null;
+  readonly reason: string;
+}
+
+/** A consumer's `onValueChange` that keeps every change it saw, in order. */
+function seeing(): {
+  seen: SeenChange[];
+  onValueChange: (value: number | null, details: ValueChangeDetails) => void;
+} {
+  const seen: SeenChange[] = [];
+  return {
+    seen,
+    onValueChange: (value, details) => {
+      seen.push({ value, reason: details.reason });
+    },
+  };
+}
+
+/** UniAria's development switch for its fallbacks (dom/support.ts). */
+const FALLBACKS = Symbol.for('@uniaria/fallbacks/v1');
+
+/**
+ * Runs `run` as in a browser without pointer lock, through UniAria's
+ * development switch, `{ pointerLock: false }`, which a scrub reads as it
+ * starts. Without it a headless browser may lock the pointer for real, and
+ * its moves then depend on the engine.
+ */
+async function withoutPointerLock(run: () => Promise<void>): Promise<void> {
+  Reflect.set(window, FALLBACKS, { pointerLock: false });
+  try {
+    await run();
+  } finally {
+    Reflect.deleteProperty(window, FALLBACKS);
+  }
+}
+
+interface PointerLockStandIn {
+  /** How many times something asked for the lock. */
+  requests(): number;
+  /** The element that holds the lock. */
+  locked(): Element | null;
+}
+
+/**
+ * Runs `run` with a stand-in for pointer lock, which a test can't rely on:
+ * headless browsers grant it unevenly. `requestPointerLock()` grants the
+ * lock a task later with `pointerlockchange`, as a browser does, or with
+ * `isRefused` fires `pointerlockerror` and rejects; `exitPointerLock()`
+ * releases it. `movementX` and `movementY` carry each pointer event's move
+ * since the last one, measured from `clientX` and `clientY`, so the
+ * pointer moves on screen as it would without the lock and every engine
+ * takes the locked path.
+ */
+async function withPointerLock(
+  run: (lock: PointerLockStandIn) => Promise<void>,
+  { isRefused = false }: { isRefused?: boolean } = {},
+): Promise<void> {
+  const patched = [
+    [Element.prototype, 'requestPointerLock'],
+    [Document.prototype, 'pointerLockElement'],
+    [Document.prototype, 'exitPointerLock'],
+    [MouseEvent.prototype, 'movementX'],
+    [MouseEvent.prototype, 'movementY'],
+  ] as const;
+  const saved = patched.map(
+    ([target, key]) =>
+      [target, key, Object.getOwnPropertyDescriptor(target, key)] as const,
+  );
+  let locked: Element | null = null;
+  let requests = 0;
+  let last: { x: number; y: number } | null = null;
+  const moves = new WeakMap<Event, { x: number; y: number }>();
+  const track = (event: PointerEvent) => {
+    moves.set(event, {
+      x: last ? event.clientX - last.x : 0,
+      y: last ? event.clientY - last.y : 0,
+    });
+    last = { x: event.clientX, y: event.clientY };
+  };
+  const announce = (type: string) => document.dispatchEvent(new Event(type));
+  const request = (element: Element) => {
+    requests += 1;
+    return new Promise<void>((resolve, reject) => {
+      setTimeout(() => {
+        if (isRefused) {
+          announce('pointerlockerror');
+          reject(new DOMException('Refused', 'NotAllowedError'));
+          return;
+        }
+        locked = element;
+        announce('pointerlockchange');
+        resolve();
+      });
+    });
+  };
+  window.addEventListener('pointerdown', track, true);
+  window.addEventListener('pointermove', track, true);
+  Object.defineProperty(Element.prototype, 'requestPointerLock', {
+    configurable: true,
+    writable: true,
+    value(this: Element) {
+      return request(this);
+    },
+  });
+  Object.defineProperty(Document.prototype, 'pointerLockElement', {
+    configurable: true,
+    get: () => locked,
+  });
+  Object.defineProperty(Document.prototype, 'exitPointerLock', {
+    configurable: true,
+    writable: true,
+    value() {
+      if (!locked) return;
+      locked = null;
+      announce('pointerlockchange');
+    },
+  });
+  for (const [property, axis] of [
+    ['movementX', 'x'],
+    ['movementY', 'y'],
+  ] as const) {
+    Object.defineProperty(MouseEvent.prototype, property, {
+      configurable: true,
+      get(this: MouseEvent) {
+        return moves.get(this)?.[axis] ?? 0;
+      },
+    });
+  }
+  try {
+    await run({ requests: () => requests, locked: () => locked });
+  } finally {
+    window.removeEventListener('pointerdown', track, true);
+    window.removeEventListener('pointermove', track, true);
+    for (const [target, key, descriptor] of saved) {
+      Reflect.deleteProperty(target, key);
+      if (descriptor) Object.defineProperty(target, key, descriptor);
+    }
+  }
 }
 
 export const numberFieldConformance = defineConformance<
@@ -1438,7 +1734,7 @@ export const numberFieldConformance = defineConformance<
     );
 
     scenario(
-      'public state reports the value, what can step, interaction and the props',
+      'public state reports the value, what can step, interaction, scrubbing and the props',
       async ({ mount }) => {
         const mounted = await mount({
           template: quantity(),
@@ -1456,9 +1752,11 @@ export const numberFieldConformance = defineConformance<
           isRequired: false,
           isInvalid: false,
           isErrorShown: false,
+          isScrubbing: false,
         });
       },
-      PHASE,
+      // With isScrubbing, the scrub area's phase (owner, 2026-12-08, #362).
+      SCRUB,
     );
 
     scenario(
@@ -1581,6 +1879,590 @@ export const numberFieldConformance = defineConformance<
         );
       },
       PHASE,
+    );
+  });
+
+  group('scrub area', () => {
+    scenario(
+      'idle, the scrub area carries its orientation and its touch styles, and the drawn cursor is hidden',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: scrubPage(),
+          props: { defaultValue: 50 },
+        });
+        const area = areaOf(mounted);
+        const cursor = cursorOf(mounted);
+        expect(area.getAttribute('data-orientation')).toBe('horizontal');
+        expect(area.hasAttribute('data-scrubbing')).toBe(false);
+        expect(area.style.touchAction).toBe('none');
+        expect(userSelectOf(area)).toBe('none');
+        for (const name of [
+          'role',
+          'tabindex',
+          'aria-label',
+          'aria-labelledby',
+          'aria-hidden',
+          'aria-disabled',
+        ]) {
+          expect(area.hasAttribute(name), name).toBe(false);
+        }
+        expect(cursor.getAttribute('aria-hidden')).toBe('true');
+        expect(cursor.hidden).toBe(true);
+        expect(cursor.style.position).toBe('fixed');
+        expect(cursor.style.pointerEvents).toBe('none');
+        expect(mounted.state().isScrubbing).toBe(false);
+        expectOnEveryPart(mounted, 'data-scrubbing', false);
+      },
+      SCRUB,
+    );
+
+    scenario(
+      'a drag right steps the value up, a step every 2 px, each change reported as a scrub',
+      async ({ mount, pointer }) => {
+        await withoutPointerLock(async () => {
+          const { seen, onValueChange } = seeing();
+          const mounted = await mount({
+            template: scrubPage(),
+            props: { defaultValue: 50, onValueChange },
+          });
+          await pointer.down(areaOf(mounted));
+          await pointer.move(markOf(mounted, 'r20'));
+          expect(inputOf(mounted).value).toBe('60');
+          await pointer.up();
+          expect(mounted.state().value).toBe(60);
+          expect(seen.at(-1)).toEqual({ value: 60, reason: 'scrub' });
+          expect(seen.every((change) => change.reason === 'scrub')).toBe(true);
+        });
+      },
+      SCRUB,
+    );
+
+    scenario(
+      'a drag left steps the value down',
+      async ({ mount, pointer }) => {
+        await withoutPointerLock(async () => {
+          const mounted = await mount({
+            template: scrubPage(),
+            props: { defaultValue: 50 },
+          });
+          await pointer.down(areaOf(mounted));
+          await pointer.move(markOf(mounted, 'l20'));
+          await pointer.up();
+          expect(inputOf(mounted).value).toBe('40');
+        });
+      },
+      SCRUB,
+    );
+
+    scenario(
+      'in a right-to-left page, a drag left steps the value up',
+      async ({ mount, pointer }) => {
+        await withoutPointerLock(async () => {
+          const mounted = await mount({
+            template: scrubPage({ isRtl: true }),
+            props: { defaultValue: 50 },
+          });
+          await pointer.down(areaOf(mounted));
+          await pointer.move(markOf(mounted, 'l20'));
+          await pointer.up();
+          expect(inputOf(mounted).value).toBe('60');
+        });
+      },
+      SCRUB,
+    );
+
+    scenario(
+      'vertical, up steps the value up, down steps it down, and sideways does nothing',
+      async ({ mount, pointer }) => {
+        await withoutPointerLock(async () => {
+          const mounted = await mount({
+            template: scrubPage(),
+            props: { defaultValue: 50, scrubOrientation: 'vertical' },
+          });
+          const area = areaOf(mounted);
+          expect(area.getAttribute('data-orientation')).toBe('vertical');
+          await pointer.down(area);
+          await pointer.move(markOf(mounted, 'u20'));
+          await pointer.up();
+          expect(inputOf(mounted).value).toBe('60');
+
+          await pointer.down(area);
+          await pointer.move(markOf(mounted, 'd20'));
+          await pointer.up();
+          expect(inputOf(mounted).value).toBe('50');
+
+          await pointer.down(area);
+          await pointer.move(markOf(mounted, 'r20'));
+          expect(mounted.state().isScrubbing).toBe(true);
+          await pointer.up();
+          expect(inputOf(mounted).value).toBe('50');
+        });
+      },
+      SCRUB,
+    );
+
+    scenario(
+      'pixelsPerStep sets how far a step is',
+      async ({ mount, pointer }) => {
+        await withoutPointerLock(async () => {
+          const mounted = await mount({
+            template: scrubPage(),
+            props: { defaultValue: 50, pixelsPerStep: 4 },
+          });
+          await pointer.down(areaOf(mounted));
+          await pointer.move(markOf(mounted, 'r20'));
+          await pointer.up();
+          expect(inputOf(mounted).value).toBe('55');
+        });
+      },
+      SCRUB,
+    );
+
+    scenario(
+      'the distance counts from the press and carries over, so a slow drag steps as far as a fast one',
+      async ({ mount, pointer }) => {
+        await withoutPointerLock(async () => {
+          const mounted = await mount({
+            template: scrubPage(),
+            props: { defaultValue: 50 },
+          });
+          await pointer.down(areaOf(mounted));
+          await pointer.move(markOf(mounted, 'r1'));
+          expect(inputOf(mounted).value).toBe('50');
+          await pointer.move(markOf(mounted, 'r4'));
+          expect(inputOf(mounted).value).toBe('52');
+          for (const mark of ['r5', 'r6', 'r7', 'r8'] as const) {
+            await pointer.move(markOf(mounted, mark));
+          }
+          await pointer.up();
+          expect(inputOf(mounted).value).toBe('54');
+        });
+      },
+      SCRUB,
+    );
+
+    scenario(
+      'with Shift held, a scrub steps by pageStep',
+      async ({ mount, pointer, keyboard }) => {
+        await withoutPointerLock(async () => {
+          const mounted = await mount({
+            template: scrubPage(),
+            props: { defaultValue: 50 },
+          });
+          await keyboard.down('Shift');
+          try {
+            await pointer.down(areaOf(mounted));
+            await pointer.move(markOf(mounted, 'r4'));
+            await pointer.up();
+          } finally {
+            await keyboard.up('Shift');
+          }
+          expect(inputOf(mounted).value).toBe('70');
+        });
+      },
+      SCRUB,
+    );
+
+    scenario(
+      'a scrub stops at a bound',
+      async ({ mount, pointer }) => {
+        await withoutPointerLock(async () => {
+          const { seen, onValueChange } = seeing();
+          const mounted = await mount({
+            template: scrubPage(),
+            props: { defaultValue: 50, maxValue: 55, onValueChange },
+          });
+          await pointer.down(areaOf(mounted));
+          await pointer.move(markOf(mounted, 'r20'));
+          await pointer.up();
+          expect(inputOf(mounted).value).toBe('55');
+          expect(seen.at(-1)).toEqual({ value: 55, reason: 'scrub' });
+        });
+      },
+      SCRUB,
+    );
+
+    scenario(
+      'a scrub steps onto the step from a value off it',
+      async ({ mount, pointer }) => {
+        await withoutPointerLock(async () => {
+          const mounted = await mount({
+            template: scrubPage(),
+            props: { defaultValue: 52, step: 5 },
+          });
+          await pointer.down(areaOf(mounted));
+          await pointer.move(markOf(mounted, 'r4'));
+          await pointer.up();
+          expect(inputOf(mounted).value).toBe('60');
+        });
+      },
+      SCRUB,
+    );
+
+    scenario(
+      'isScrubbing and data-scrubbing mark the drag from 3 px until the release',
+      async ({ mount, pointer }) => {
+        await withoutPointerLock(async () => {
+          const mounted = await mount({
+            template: scrubPage(),
+            props: { defaultValue: 50 },
+          });
+          const area = areaOf(mounted);
+          const cursor = cursorOf(mounted);
+          await pointer.down(area);
+          await pointer.move(markOf(mounted, 'r1'));
+          expect(mounted.state().isScrubbing).toBe(false);
+          expect(area.hasAttribute('data-scrubbing')).toBe(false);
+
+          await pointer.move(markOf(mounted, 'r20'));
+          expect(mounted.state().isScrubbing).toBe(true);
+          expectOnEveryPart(mounted, 'data-scrubbing', true);
+          expect(area.hasAttribute('data-scrubbing')).toBe(true);
+          expect(cursor.hasAttribute('data-scrubbing')).toBe(true);
+
+          await pointer.up();
+          expect(mounted.state().isScrubbing).toBe(false);
+          expectOnEveryPart(mounted, 'data-scrubbing', false);
+          expect(area.hasAttribute('data-scrubbing')).toBe(false);
+          expect(cursor.hasAttribute('data-scrubbing')).toBe(false);
+        });
+      },
+      SCRUB,
+    );
+
+    scenario(
+      'a scrub leaves focus where it was and selects no text, and its release clicks nothing',
+      async ({ mount, pointer }) => {
+        await withoutPointerLock(async () => {
+          const mounted = await mount({
+            template: scrubPage(),
+            props: { defaultValue: 50 },
+          });
+          const before = beforeOf(mounted);
+          before.focus();
+          await pointer.down(areaOf(mounted));
+          await pointer.move(markOf(mounted, 'r20'));
+          await pointer.up();
+          expect(inputOf(mounted).value).toBe('60');
+          expect(document.activeElement).toBe(before);
+          expect(window.getSelection()?.toString() ?? '').toBe('');
+        });
+      },
+      SCRUB,
+    );
+
+    scenario(
+      'a press that lifts before it drags focuses the input with its text selected, and reports nothing',
+      async ({ mount, pointer }) => {
+        await withoutPointerLock(async () => {
+          const { seen, onValueChange } = seeing();
+          const mounted = await mount({
+            template: scrubPage(),
+            props: { defaultValue: 50, onValueChange },
+          });
+          await pointer.click(areaOf(mounted));
+          const input = inputOf(mounted);
+          expect(document.activeElement).toBe(input);
+          expect([input.selectionStart, input.selectionEnd]).toEqual([0, 2]);
+          expect(mounted.state().isScrubbing).toBe(false);
+          expect(seen).toEqual([]);
+        });
+      },
+      SCRUB,
+    );
+
+    scenario(
+      'Escape cancels a scrub: the value goes back, reported as a scrub, and the key is prevented',
+      async ({ mount, pointer, keyboard }) => {
+        await withoutPointerLock(async () => {
+          const { seen, onValueChange } = seeing();
+          const mounted = await mount({
+            template: scrubPage(),
+            props: { defaultValue: 50, onValueChange },
+          });
+          const input = inputOf(mounted);
+          await pointer.down(areaOf(mounted));
+          await pointer.move(markOf(mounted, 'r20'));
+          expect(input.value).toBe('60');
+          const prevented = defaultPrevented('keydown');
+          await keyboard.press('Escape');
+          expect(prevented()).toEqual([true]);
+          expect(input.value).toBe('50');
+          expect(mounted.state().isScrubbing).toBe(false);
+          expect(seen.at(-1)).toEqual({ value: 50, reason: 'scrub' });
+
+          // The rest of the drag does nothing.
+          await pointer.move(markOf(mounted, 'r10'));
+          await pointer.up();
+          expect(input.value).toBe('50');
+          expect(mounted.state().value).toBe(50);
+        });
+      },
+      SCRUB,
+    );
+
+    scenario(
+      'the window losing focus cancels a scrub',
+      async ({ mount, pointer }) => {
+        await withoutPointerLock(async () => {
+          const mounted = await mount({
+            template: scrubPage(),
+            props: { defaultValue: 50 },
+          });
+          await pointer.down(areaOf(mounted));
+          await pointer.move(markOf(mounted, 'r20'));
+          window.dispatchEvent(new Event('blur'));
+          expect(inputOf(mounted).value).toBe('50');
+          expect(mounted.state().isScrubbing).toBe(false);
+          await pointer.up();
+          expect(mounted.state().value).toBe(50);
+        });
+      },
+      SCRUB,
+    );
+
+    scenario(
+      'disabled or read-only, the scrub area does nothing and drops its touch styles',
+      async ({ mount, pointer }) => {
+        await withoutPointerLock(async () => {
+          const { seen, onValueChange } = seeing();
+          const mounted = await mount({
+            template: scrubPage(),
+            props: { defaultValue: 50, isDisabled: true, onValueChange },
+          });
+          const area = areaOf(mounted);
+          const scrub = async () => {
+            await pointer.down(area);
+            await pointer.move(markOf(mounted, 'r20'));
+            expect(mounted.state().isScrubbing).toBe(false);
+            expect(area.hasAttribute('data-scrubbing')).toBe(false);
+            await pointer.up();
+          };
+          expect(area.hasAttribute('data-disabled')).toBe(true);
+          expect(area.style.touchAction).toBe('');
+          expect(userSelectOf(area)).toBe('');
+          await scrub();
+
+          await mounted.setProps({ isDisabled: false, isReadOnly: true });
+          expect(area.hasAttribute('data-readonly')).toBe(true);
+          expect(area.style.touchAction).toBe('');
+          expect(userSelectOf(area)).toBe('');
+          await scrub();
+          expect(inputOf(mounted).value).toBe('50');
+          expect(seen).toEqual([]);
+
+          await mounted.setProps({ isReadOnly: false });
+          expect(area.style.touchAction).toBe('none');
+          expect(userSelectOf(area)).toBe('none');
+        });
+      },
+      SCRUB,
+    );
+
+    scenario(
+      'the consumer’s own inline touch-action and user-select stay',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: scrubPage({
+            areaStyle:
+              'touch-action: pan-y; -webkit-user-select: text; user-select: text',
+          }),
+        });
+        const area = areaOf(mounted);
+        expect(area.style.touchAction).toBe('pan-y');
+        expect(userSelectOf(area)).toBe('text');
+      },
+      SCRUB,
+    );
+
+    scenario(
+      'with pointer lock, a mouse scrub locks once it drags, steps by the movement and draws the cursor at the pointer',
+      async ({ mount, pointer }) => {
+        await withPointerLock(async (lock) => {
+          const mounted = await mount({
+            template: scrubPage(),
+            props: { defaultValue: 50 },
+          });
+          const cursor = cursorOf(mounted);
+          await pointer.down(areaOf(mounted));
+          await pointer.move(markOf(mounted, 'r1'));
+          expect(lock.requests()).toBe(0);
+
+          await pointer.move(markOf(mounted, 'r10'));
+          expect(lock.requests()).toBe(1);
+          await expect.poll(() => lock.locked() !== null).toBe(true);
+          await pointer.move(markOf(mounted, 'r20'));
+          expect(inputOf(mounted).value).toBe('60');
+          await expect.poll(() => cursor.hidden).toBe(false);
+          expect(cursor.hasAttribute('data-scrubbing')).toBe(true);
+          expectDrawnAt(cursor, AREA_CENTRE.x + 20, AREA_CENTRE.y);
+
+          await pointer.up();
+          expect(lock.locked()).toBe(null);
+          expect(cursor.hidden).toBe(true);
+          expect(lock.requests()).toBe(1);
+          expect(mounted.state().value).toBe(60);
+        });
+      },
+      SCRUB,
+    );
+
+    scenario(
+      'inside a box that makes a containing block for fixed elements, the drawn cursor still sits at the pointer',
+      async ({ mount, pointer }) => {
+        await withPointerLock(async (lock) => {
+          const mounted = await mount({
+            template: scrubPage({ cursor: 'moved' }),
+            props: { defaultValue: 50 },
+          });
+          const cursor = cursorOf(mounted);
+          await pointer.down(areaOf(mounted));
+          await pointer.move(markOf(mounted, 'r10'));
+          await expect.poll(() => lock.locked() !== null).toBe(true);
+          await pointer.move(markOf(mounted, 'r20'));
+          await expect.poll(() => cursor.hidden).toBe(false);
+          expectDrawnAt(cursor, AREA_CENTRE.x + 20, AREA_CENTRE.y);
+          await pointer.up();
+        });
+      },
+      SCRUB,
+    );
+
+    scenario(
+      'without pointer lock, a scrub follows the pointer and never draws the cursor',
+      async ({ mount, pointer }) => {
+        await withPointerLock(async (lock) => {
+          await withoutPointerLock(async () => {
+            const mounted = await mount({
+              template: scrubPage(),
+              props: { defaultValue: 50 },
+            });
+            const cursor = cursorOf(mounted);
+            await pointer.down(areaOf(mounted));
+            await pointer.move(markOf(mounted, 'r10'));
+            await pointer.move(markOf(mounted, 'r20'));
+            await wait(50);
+            expect(cursor.hidden).toBe(true);
+            await pointer.up();
+            expect(inputOf(mounted).value).toBe('60');
+            expect(lock.requests()).toBe(0);
+          });
+        });
+      },
+      SCRUB,
+    );
+
+    scenario(
+      'a refused lock leaves the scrub unlocked',
+      async ({ mount, pointer }) => {
+        await withPointerLock(
+          async (lock) => {
+            const mounted = await mount({
+              template: scrubPage(),
+              props: { defaultValue: 50 },
+            });
+            const cursor = cursorOf(mounted);
+            await pointer.down(areaOf(mounted));
+            await pointer.move(markOf(mounted, 'r10'));
+            expect(lock.requests()).toBe(1);
+            await wait(50);
+            await pointer.move(markOf(mounted, 'r20'));
+            expect(cursor.hidden).toBe(true);
+            await pointer.up();
+            expect(inputOf(mounted).value).toBe('60');
+            expect(lock.locked()).toBe(null);
+          },
+          { isRefused: true },
+        );
+      },
+      SCRUB,
+    );
+
+    scenario(
+      'a touch scrubs without locking the pointer',
+      async ({ mount, touch }) => {
+        await withPointerLock(async (lock) => {
+          const mounted = await mount({
+            template: scrubPage(),
+            props: { defaultValue: 50 },
+          });
+          await touch.down(areaOf(mounted));
+          await touch.move(markOf(mounted, 'r20'));
+          expect(mounted.state().isScrubbing).toBe(true);
+          await touch.up();
+          expect(inputOf(mounted).value).toBe('60');
+          expect(lock.requests()).toBe(0);
+          expect(cursorOf(mounted).hidden).toBe(true);
+        });
+      },
+      SCRUB_TOUCH,
+    );
+
+    scenario(
+      'a scrub announces its new text once, when it ends',
+      async ({ mount, pointer, listen }) => {
+        await withoutPointerLock(async () => {
+          const mounted = await mount({
+            template: scrubPage(),
+            props: { defaultValue: 50 },
+          });
+          const heard = await listen();
+          await pointer.down(areaOf(mounted));
+          await pointer.move(markOf(mounted, 'r10'));
+          await pointer.move(markOf(mounted, 'r20'));
+          await pointer.up();
+          await expect.poll(heard).toEqual(['assertive: 60']);
+        });
+      },
+      SCRUB,
+    );
+
+    scenario(
+      'scrubbing, with the pointer locked, and a click on the area never re-render the owner',
+      async ({ mount, pointer }) => {
+        await withPointerLock(async () => {
+          const mounted = await mount({
+            template: scrubPage(),
+            props: { defaultValue: 50 },
+          });
+          const cursor = cursorOf(mounted);
+          const renders = mounted.renderCount();
+          await pointer.down(areaOf(mounted));
+          await pointer.move(markOf(mounted, 'r10'));
+          await pointer.move(markOf(mounted, 'r20'));
+          await expect.poll(() => cursor.hidden).toBe(false);
+          await pointer.up();
+          await pointer.click(areaOf(mounted));
+          expect(document.activeElement).toBe(inputOf(mounted));
+          expect(mounted.state().value).toBe(60);
+          expect(mounted.renderCount()).toBe(renders);
+        });
+      },
+      SCRUB,
+    );
+
+    scenario(
+      'a scrub area around the label’s text adds nothing to what is read, and the drawn cursor isn’t read',
+      async ({ mount, spoken }) => {
+        await mount({
+          template: h(
+            'div',
+            { part: 'root', lang: 'en-US' },
+            h(
+              'label',
+              { part: 'label' },
+              h('span', { part: 'scrubArea' }, 'Width'),
+            ),
+            h('input', { part: 'input' }),
+            h('span', { part: 'scrubCursor' }, '↔'),
+          ),
+          props: { defaultValue: 100 },
+        });
+        const phrases = await spoken();
+        expect(phrases).toContain('Number field, Width, 100');
+        expect(phrases.some((phrase) => phrase.includes('↔'))).toBe(false);
+      },
+      SCRUB,
     );
   });
 
