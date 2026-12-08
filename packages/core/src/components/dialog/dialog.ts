@@ -29,7 +29,13 @@ import {
 import type { DomPartProps, PressEvent } from '../../dom';
 import { settleEscape } from '../../dom/layers';
 import type { ChangeOptions, PartProps } from '../../runtime';
-import { bindable, defineBehavior, event, prop } from '../../runtime';
+import {
+  bindable,
+  defineBehavior,
+  event,
+  popupResult,
+  prop,
+} from '../../runtime';
 import { NO_ITEM_PARTS, TRIGGER_PARTS, button } from '../button/button';
 import { linkTooltip, relationAttributes, tooltipLink } from '../tooltip/link';
 
@@ -165,9 +171,14 @@ export const dialog = defineBehavior({
     const result = () => {
       if (!pending) {
         let resolve!: (result: DialogResult) => void;
-        const promise = new Promise<DialogResult>((done) => {
-          resolve = done;
-        });
+        // Settles when the dialog closes, so an action that returns it
+        // isn't pending while it is open (change details spec, Action
+        // events).
+        const promise = popupResult(
+          new Promise<DialogResult>((done) => {
+            resolve = done;
+          }),
+        );
         pending = { promise, resolve };
       }
       return pending.promise;

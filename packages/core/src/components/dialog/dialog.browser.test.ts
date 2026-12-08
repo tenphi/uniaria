@@ -4,6 +4,7 @@ import { userEvent } from 'vitest/browser';
 import { createBinder } from '../../dom';
 import { createInstance } from '../../runtime';
 import type { ChangeDetails, Instance } from '../../runtime';
+import { button } from '../button/button';
 import { dialog } from './dialog';
 import type { DialogResult } from './dialog';
 
@@ -166,6 +167,39 @@ describe('Dialog openForResult() and close(returnValue)', () => {
     await expect(result).resolves.toEqual({
       reason: 'action',
       returnValue: 'first',
+    });
+  });
+
+  it("makes no action pending: a button whose onPress returns it isn't pending while the dialog is open", async () => {
+    const { instance, root } = mount();
+    const host = document.createElement('div');
+    host.innerHTML = '<button type="button" id="opener">Delete…</button>';
+    document.body.append(host);
+    const opener = host.querySelector<HTMLElement>('#opener')!;
+    let result: Promise<DialogResult> | undefined;
+    const opening = createInstance(button, {
+      props: {
+        onPress: () => (result = instance.actions.openForResult()),
+      },
+    });
+    const binder = createBinder(opening, { host });
+    binder.attach('root', opener);
+    opening.start();
+    binder.start();
+    stops.push(() => {
+      binder.stop();
+      opening.stop();
+    });
+
+    opener.click();
+    expect(root.open).toBe(true);
+    expect(result).toBeInstanceOf(Promise);
+    expect(opening.getState().isPending).toBe(false);
+    expect(opener.hasAttribute('aria-busy')).toBe(false);
+    instance.actions.close('done');
+    await expect(result).resolves.toEqual({
+      reason: 'action',
+      returnValue: 'done',
     });
   });
 });

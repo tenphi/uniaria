@@ -33,15 +33,10 @@ It follows the WAI-ARIA [Button pattern](https://www.w3.org/WAI/ARIA/apg/pattern
 ```tsx
 import { useButton } from '@uniaria/react/button';
 
-export function SaveButton(props: { isSaving: boolean; onSave(): void }) {
-  const save = useButton({
-    onPress: props.onSave,
-    isDisabled: props.isSaving,
-    isFocusableWhenDisabled: true,
-  });
-  return (
-    <button {...save.parts.root}>{props.isSaving ? 'Saving…' : 'Save'}</button>
-  );
+export function SaveButton(props: { onSave(): Promise<void> }) {
+  // Pending until the Promise onSave returns settles.
+  const save = useButton({ onPress: () => props.onSave() });
+  return <button {...save.parts.root}>Save</button>;
 }
 ```
 
@@ -52,18 +47,14 @@ export function SaveButton(props: { isSaving: boolean; onSave(): void }) {
 <script setup lang="ts">
 import { useButton } from '@uniaria/vue/button';
 
-const props = defineProps<{ isSaving: boolean }>();
-const emit = defineEmits<{ save: [] }>();
+const props = defineProps<{ onSave: () => Promise<void> }>();
 
-const save = useButton(() => ({
-  onPress: () => emit('save'),
-  isDisabled: props.isSaving,
-  isFocusableWhenDisabled: true,
-}));
+// Pending until the Promise onSave returns settles.
+const save = useButton(() => ({ onPress: () => props.onSave() }));
 </script>
 
 <template>
-  <button v-bind="save.parts.root">{{ isSaving ? 'Saving…' : 'Save' }}</button>
+  <button v-bind="save.parts.root">Save</button>
 </template>
 ```
 
@@ -80,6 +71,8 @@ const save = useButton(() => ({
 
   document.querySelector('#save').addEventListener('press', (event) => {
     console.log('Pressed with', event.detail.pointerType);
+    // Pending until the request settles.
+    event.waitUntil(fetch('/api/save', { method: 'POST' }));
   });
 </script>
 ```
@@ -134,6 +127,99 @@ on to the `<a>` it renders.
 
 The element reads `href` from the link, so it works before JavaScript runs.
 Set the `href` property to change it later.
+
+</Tab>
+</Tabs>
+
+### Pending
+
+While its action runs, a button is pending. A Promise that `onPress` returns
+keeps it pending until the Promise settles, and so does one passed to
+`waitUntil()`: the press event's on the custom element, the second
+argument's in React and Vue. `isPending` (attribute `pending`) keeps it
+pending while true, for state you already hold, such as a form's
+`isSubmitting`.
+
+A pending button:
+
+- refuses presses, as a disabled one does, so a submit button doesn't submit
+  its form again (Enter in one of its fields included) and a link doesn't
+  navigate again;
+- keeps focus and its place in the tab order, since it isn't natively
+  disabled;
+- carries `aria-disabled="true"`, `aria-busy="true"` and `data-pending`, and
+  reads "busy, disabled";
+- says "Loading" politely once it has been pending for a second, since screen
+  readers don't read a change to `aria-busy`. Set `pendingAnnouncement`
+  (attribute `pending-announcement`) in the page's language, or to `''` to
+  say nothing. An action that settles sooner says nothing.
+
+A rejected Promise ends pending too. UniAria handles the rejection, so it
+never shows up as an unhandled one, and warns in development: show the error
+from your handler, which holds the Promise. The Promise a dialog's
+`openForResult()` returns isn't waited for, so a button that opens a dialog
+with it stays pressable while the dialog is open; passed to `waitUntil()`, it
+is waited for.
+
+<Tabs label="Pending">
+<Tab label="React">
+
+```tsx
+import { useButton, useButtonState } from '@uniaria/react/button';
+
+export function SaveButton(props: { onSave(): Promise<void> }) {
+  const save = useButton({ onPress: () => props.onSave() });
+  // Only if the render shows it: renders again when pending starts and ends.
+  const isPending = useButtonState(save, (state) => state.isPending);
+  return <button {...save.parts.root}>{isPending ? 'Saving…' : 'Save'}</button>;
+}
+
+// Pending from state you hold.
+const submit = useButton({ type: 'submit', isPending: isSubmitting });
+```
+
+`onPress` also gets the action's details, `(event, { source, event, waitUntil })`,
+so a handler that doesn't return the Promise can pass it to
+`waitUntil()` while it runs.
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+import { useButton, useButtonState } from '@uniaria/vue/button';
+
+const props = defineProps<{ onSave: () => Promise<void> }>();
+
+const save = useButton(() => ({ onPress: () => props.onSave() }));
+const isPending = useButtonState(save, (state) => state.isPending);
+</script>
+
+<template>
+  <button v-bind="save.parts.root">{{ isPending ? 'Saving…' : 'Save' }}</button>
+</template>
+```
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-button id="save" pending-announcement="Saving">
+  <button data-uni="button">Save</button>
+</uni-button>
+
+<script type="module">
+  import '@uniaria/elements/button';
+
+  document.querySelector('#save').addEventListener('press', (event) => {
+    // While the listener runs: a later call throws.
+    event.waitUntil(fetch('/api/save', { method: 'POST' }));
+  });
+</script>
+```
+
+Style it with `[data-pending]`, or set the `pending` attribute while your own
+state says it is busy.
 
 </Tab>
 </Tabs>
@@ -291,24 +377,26 @@ The frame and the extras sit outside the root, so they are marked with
 
 ## Props
 
-| Prop                        | Attribute                 | Type                              | Default    | Description                                                                                                                                        |
-| --------------------------- | ------------------------- | --------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `isDisabled`                | `disabled`                | `boolean`                         | `false`    | Native `disabled` on a `button`; `aria-disabled="true"` and no tab stop elsewhere. No press events fire.                                           |
-| `isFocusableWhenDisabled`   | `focusable-when-disabled` | `boolean`                         | `false`    | While disabled, keeps the root focusable with `aria-disabled` instead of `disabled`, so focus stays put. Presses and form submission stay blocked. |
-| `href`                      | `href`                    | `string`                          | —          | Link mode. Removed while disabled.                                                                                                                 |
-| `type`                      | `type`                    | `'button' \| 'submit' \| 'reset'` | `'button'` | For a native `button` root. Deliberately not HTML's `submit` default.                                                                              |
-| `elementType`               | — (read from the tag)     | `string`                          | `'button'` | The tag you render as the root. React and Vue warn in development when it doesn't match.                                                           |
-| `shouldExcludeFromTabOrder` | `exclude-from-tab-order`  | `boolean`                         | `false`    | `tabindex="-1"`: focusable by pointer and script, skipped by Tab.                                                                                  |
-| `shouldPreventFocusOnPress` | `prevent-focus-on-press`  | `boolean`                         | `false`    | A pointer press leaves focus where it was, for buttons that act on something else, such as a toolbar over an editor.                               |
+| Prop                        | Attribute                 | Type                              | Default     | Description                                                                                                                                        |
+| --------------------------- | ------------------------- | --------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `isDisabled`                | `disabled`                | `boolean`                         | `false`     | Native `disabled` on a `button`; `aria-disabled="true"` and no tab stop elsewhere. No press events fire.                                           |
+| `isFocusableWhenDisabled`   | `focusable-when-disabled` | `boolean`                         | `false`     | While disabled, keeps the root focusable with `aria-disabled` instead of `disabled`, so focus stays put. Presses and form submission stay blocked. |
+| `href`                      | `href`                    | `string`                          | —           | Link mode. Removed while disabled.                                                                                                                 |
+| `type`                      | `type`                    | `'button' \| 'submit' \| 'reset'` | `'button'`  | For a native `button` root. Deliberately not HTML's `submit` default.                                                                              |
+| `elementType`               | — (read from the tag)     | `string`                          | `'button'`  | The tag you render as the root. React and Vue warn in development when it doesn't match.                                                           |
+| `shouldExcludeFromTabOrder` | `exclude-from-tab-order`  | `boolean`                         | `false`     | `tabindex="-1"`: focusable by pointer and script, skipped by Tab.                                                                                  |
+| `shouldPreventFocusOnPress` | `prevent-focus-on-press`  | `boolean`                         | `false`     | A pointer press leaves focus where it was, for buttons that act on something else, such as a toolbar over an editor.                               |
+| `isPending`                 | `pending`                 | `boolean`                         | `false`     | Pending while true, as well as while a press's action waits (see [Pending](#pending)).                                                             |
+| `pendingAnnouncement`       | `pending-announcement`    | `string`                          | `'Loading'` | What screen readers hear, politely, once the button has been pending for a second. `''` says nothing.                                              |
 
 ## Events
 
-| Event         | Callback prop   | Detail       | When                                                                         |
-| ------------- | --------------- | ------------ | ---------------------------------------------------------------------------- |
-| `pressstart`  | `onPressStart`  | `PressEvent` | A press begins: pointer down, Enter or Space down, or a screen-reader click. |
-| `pressend`    | `onPressEnd`    | `PressEvent` | A press ends, whether or not it activates.                                   |
-| `press`       | `onPress`       | `PressEvent` | The button activates: released over the root, or the key released on it.     |
-| `focuschange` | `onFocusChange` | `boolean`    | The root gained or lost focus.                                               |
+| Event         | Callback prop   | Detail       | When                                                                                          |
+| ------------- | --------------- | ------------ | --------------------------------------------------------------------------------------------- |
+| `pressstart`  | `onPressStart`  | `PressEvent` | A press begins: pointer down, Enter or Space down, or a screen-reader click.                  |
+| `pressend`    | `onPressEnd`    | `PressEvent` | A press ends, whether or not it activates.                                                    |
+| `press`       | `onPress`       | `PressEvent` | The button activates: released over the root, or the key released on it. Can make it pending. |
+| `focuschange` | `onFocusChange` | `boolean`    | The root gained or lost focus.                                                                |
 
 On activation the order is `pressstart`, `pressend`, `press`. A cancelled
 press (the pointer leaves, a scroll takes over the touch) fires `pressstart`
@@ -333,6 +421,23 @@ interface PressEvent {
 `element.click()`. The custom element dispatches each event on itself, bubbling,
 with the press event in `detail`.
 
+`press` reports an action, so `onPress` gets a second argument, the action's
+details, and may return a Promise:
+
+```ts
+interface ActionDetails {
+  source: ChangeSource; // who ran it: 'keyboard', 'mouse', 'virtual', 'agent', …
+  event?: Event; // the DOM event behind it
+  waitUntil(promise: PromiseLike<unknown>): void; // keeps the button pending
+}
+```
+
+A Promise it returns, or passes to `waitUntil()` while it runs, makes the
+button pending until it settles; several settle together (see
+[Actions that wait](../guide/state.md#actions-that-wait)). On the custom
+element, the `press` event carries `source`, `event` and `waitUntil()` as
+properties.
+
 ## State
 
 | Field            | Type      | Meaning                                                                                                                    |
@@ -342,6 +447,7 @@ with the press event in `detail`.
 | `isFocused`      | `boolean` | The root has focus.                                                                                                        |
 | `isFocusVisible` | `boolean` | The root has focus and the last interaction was a keyboard or a screen reader.                                             |
 | `isDisabled`     | `boolean` | The `isDisabled` prop.                                                                                                     |
+| `isPending`      | `boolean` | The `isPending` prop is true, or a press's action is waiting.                                                              |
 
 Most of the time the state attributes below are all you need. To render
 something from state in React or Vue, select it, and the component renders
@@ -366,6 +472,7 @@ On the custom element, read `element.instance.getState()`. See
 | `data-focused`                                                  | root, frame, extras | The root has focus.                                                                |
 | `data-focus-visible`                                            | root, frame, extras | The root has focus from a keyboard or a screen reader.                             |
 | `data-disabled`                                                 | root, frame, extras | The button is disabled.                                                            |
+| `data-pending`                                                  | root, frame, extras | The button is pending. The root also has `aria-busy="true"`.                       |
 
 State attributes are present or absent, never `"false"`. The frame and the
 extras carry the button's, so your CSS can paint the extras for any state of
@@ -414,7 +521,8 @@ is in the button already.
 | Tab   | Moves focus normally. The root is a tab stop unless disabled (without `isFocusableWhenDisabled`) or excluded.                                                                         |
 
 Holding a key down never presses again, and a keyup that lands elsewhere
-because focus moved ends the press without activating.
+because focus moved ends the press without activating. While the button is
+disabled or pending, Enter and Space do nothing.
 
 A native control inside a root of another element (`elementType="div"`): a
 link, a button, a checkbox, a text field, a `<select>`, a `<summary>` or
@@ -436,14 +544,17 @@ what it does.
   included, unless `shouldPreventFocusOnPress` is set: a mouse or pen as it
   goes down, a touch as it is released over the button, so a touch that
   turns into a scroll leaves focus where it was.
-- **Disabling while busy.** Natively disabling a focused button drops focus to
-  the page. While an action runs, use `isDisabled` with
-  `isFocusableWhenDisabled`, so focus stays and screen readers say "disabled".
+- **While an action runs**, make the button pending rather than disabled.
+  Natively disabling a focused button drops focus to the page; a pending
+  button keeps focus and its place in the tab order, reads "busy, disabled",
+  and says "Loading" once its action has waited a second, since screen
+  readers don't read a change to `aria-busy`.
 - **Screen readers.** VoiceOver, TalkBack, NVDA and JAWS click without a real
   pointer; UniAria recognizes those clicks and fires the press events with
   `pointerType: 'virtual'`.
 - **Spoken output.** "button, Save"; "button, Save, disabled" while disabled,
-  focusable or not; "link, Docs" in link mode. UniAria never writes
+  focusable or not; "button, Save, busy, disabled" while pending; "link,
+  Docs" in link mode. UniAria never writes
   `aria-disabled="false"`, so a re-enabled button isn't announced as "not
   disabled".
 - **Label and description.** With a label "Save", a description "Saves the
@@ -469,8 +580,10 @@ what it does.
 - **`type` defaults to `button`**, as in React Aria, not HTML's `submit`.
 - **Toggle buttons** are a separate component, [ToggleButton](./toggle-button.mdx),
   so a button's role never changes under the user.
-- **No pending state.** `isDisabled` with `isFocusableWhenDisabled` covers it
-  without dropping focus; a spinner stays with your design system.
+- **Pending from the action itself.** React Aria's `isPending` is a prop you
+  set; UniAria takes it too, and also goes pending while the Promise
+  `onPress` returns runs, so a handler needs no state of its own. A spinner
+  stays with your design system.
 - **Label and description parts.** React Aria names a Button by its whole
   content, and has `label` and `description` slots only in options and menu
   items.

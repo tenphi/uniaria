@@ -140,6 +140,84 @@ describe('createInputHistory', () => {
     expect(input.up()).toBe(true);
   });
 
+  describe('with a controlled value, which arrives when its owner renders', () => {
+    /** An owner that renders after each key, and keeps the value while busy. */
+    function controlled(entries: readonly string[]) {
+      let value = '';
+      let asked: string | null = null;
+      const owner = { isBusy: false };
+      const history = createInputHistory<string>({
+        entries: () => entries,
+        read: () => value,
+        write: (next) => {
+          asked = next;
+        },
+        isAtEdge: () => true,
+      });
+      const render = () => {
+        if (asked !== null && !owner.isBusy) value = asked;
+        asked = null;
+      };
+      const key = (name: string) => {
+        const isHandled = history.keydown(press(name));
+        render();
+        return isHandled;
+      };
+      return {
+        owner,
+        value: () => value,
+        up: () => key('ArrowUp'),
+        down: () => key('ArrowDown'),
+        type(text: string) {
+          for (const letter of text) {
+            key(letter);
+            value += letter;
+          }
+        },
+      };
+    }
+
+    it('steps on once the value arrives', () => {
+      const input = controlled(['one', 'two']);
+      input.up();
+      expect(input.value()).toBe('two');
+      input.up();
+      expect(input.value()).toBe('one');
+      input.down();
+      input.down();
+      expect(input.value()).toBe('');
+    });
+
+    it('goes back to its place when the owner kept the old value', () => {
+      const input = controlled(['one', 'two']);
+      input.owner.isBusy = true;
+      // The key is taken, but the owner keeps ''.
+      expect(input.up()).toBe(true);
+      expect(input.value()).toBe('');
+      input.owner.isBusy = false;
+      input.type('hi');
+      // 'two' isn't skipped.
+      input.up();
+      expect(input.value()).toBe('two');
+      // 'hi' is the draft, not an edit of 'two', and nothing comes after it.
+      input.down();
+      expect(input.value()).toBe('hi');
+      expect(input.down()).toBe(false);
+      expect(input.value()).toBe('hi');
+    });
+
+    it('notices a kept value on the next arrow too', () => {
+      const input = controlled(['one', 'two']);
+      input.owner.isBusy = true;
+      input.up();
+      input.owner.isBusy = false;
+      input.up();
+      expect(input.value()).toBe('two');
+      input.down();
+      expect(input.value()).toBe('');
+    });
+  });
+
   it('gives write() the change, for a bindable, whose return it ignores', () => {
     const changes: ChangeDetails[] = [];
     // A controlled bindable's set() returns false: the value comes later.

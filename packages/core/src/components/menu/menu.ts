@@ -77,6 +77,7 @@ import type {
 import { containingScopeOf } from '../../dom/focus-scope';
 import { pinToPoint } from '../../dom/position';
 import type {
+  ActionDetails,
   ChangeDetails,
   ChangeOptions,
   ChangeReason,
@@ -219,6 +220,7 @@ export const menu = defineBehavior({
     shouldFocusWrap: prop(true),
     isDisabled: prop(false),
     labelledBy: prop<string | undefined>(undefined, { type: 'string' }),
+    pendingAnnouncement: prop('Loading'),
     // Popover's.
     isOpen: bindable(false),
     isDismissable: prop(true),
@@ -250,7 +252,7 @@ export const menu = defineBehavior({
   // Actions).
   actions: ['open', 'close'],
   events: {
-    action: event<string>(),
+    action: event<string>({ isAction: true }),
     dismiss: event<PopoverDismissEvent>(),
     // The trigger's own press, in long press mode.
     press: event<PressEvent>(),
@@ -309,7 +311,11 @@ export const menu = defineBehavior({
         labelledBy:
           props.labelledBy() ??
           (ctx.element('trigger') ? ctx.ids.trigger : submenuLabel()),
-        onAction: (key: string) => ctx.emit('action', key),
+        pendingAnnouncement: props.pendingAnnouncement(),
+        // Menu's action is MenuList's: what it waits for keeps the item
+        // pending (Pending actions).
+        onAction: (key: string, details: ActionDetails) =>
+          ctx.emit('action', key, details),
       }),
       { parts: { root: 'list' } },
     );
@@ -510,20 +516,39 @@ export const menu = defineBehavior({
       if (isOpen.get() && !isOpeningPlaced) placeFor(defaultOpening());
     });
 
+    // Each time the menu closes, so a wait that settles after it closed
+    // and opened again closes nothing (Pending actions).
+    let session = 0;
+    ctx.watch(
+      () => isOpen.get(),
+      (isNowOpen) => {
+        if (!isNowOpen) session++;
+      },
+    );
+
     // An item that ran closes the menu by the rules (Pointer and touch,
-    // Closing), before its `action`, so an action that moves focus wins.
+    // Closing), after its `action`: once what the action waits for
+    // resolves, if the menu stayed open since (Pending actions). An action
+    // that moves focus keeps it (Focus).
     list.api.onRun((ran) => {
       if (!isOpen.get()) return;
       const shouldClose = props.shouldCloseOnSelect() ?? closesAfter(ran);
       if (!shouldClose) return;
-      // Every level, from a submenu's item (Submenus).
-      closeTree(
-        changeOf(
-          'option',
-          ran.event,
-          ctx.itemElement('item', ran.key) ?? partElement(ctx, 'list'),
-        ),
+      const change = changeOf(
+        'option',
+        ran.event,
+        ctx.itemElement('item', ran.key) ?? partElement(ctx, 'list'),
       );
+      // Every level, from a submenu's item (Submenus).
+      if (!ran.settled) {
+        closeTree(change);
+        return;
+      }
+      const opened = session;
+      void ran.settled.then((isResolved) => {
+        if (!isResolved || session !== opened || !isOpen.get()) return;
+        ctx.batch(() => closeTree(change));
+      });
     });
 
     const layer = ctx.use(
@@ -1164,6 +1189,7 @@ export const menu = defineBehavior({
       value: keysOf(props.value.get()),
       focusedKey: list.focusedKey,
       isDisabled: props.isDisabled(),
+      pendingKeys: list.pendingKeys,
       isOpen: props.isOpen.get(),
       placement: api.layer.api.placement(),
     };

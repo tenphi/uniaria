@@ -136,6 +136,17 @@ export interface EventSpec<Detail, HasDetails extends boolean = boolean> {
    * `layoutCommit`. `ctx.emit()` passes them.
    */
   readonly hasDetails?: HasDetails;
+  /**
+   * An action event (change details spec, Action events): its callback
+   * gets the action's details and may make it wait. `ctx.emit()` returns
+   * the wait.
+   */
+  readonly isAction?: boolean;
+}
+
+/** An event declared `event<Detail>({ isAction: true })`. */
+export interface ActionEventSpec<Detail> extends EventSpec<Detail, false> {
+  readonly isAction: true;
 }
 
 export function prop<T>(
@@ -164,9 +175,14 @@ export function event<Detail = void>(): EventSpec<Detail, false>;
 export function event<Detail = void>(options: {
   readonly hasDetails: true;
 }): EventSpec<Detail, true>;
+export function event<Detail = void>(options: {
+  readonly isAction: true;
+}): ActionEventSpec<Detail>;
 export function event<Detail = void>(options?: {
-  readonly hasDetails: boolean;
+  readonly hasDetails?: boolean;
+  readonly isAction?: boolean;
 }): EventSpec<Detail> {
+  if (options?.isAction) return { kind: 'event', isAction: true };
   return options?.hasDetails
     ? { kind: 'event', hasDetails: true }
     : { kind: 'event' };

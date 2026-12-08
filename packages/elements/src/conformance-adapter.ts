@@ -2,9 +2,7 @@
  * The custom-elements side of the mount contract (root AGENTS.md → The mount
  * contract): renders a conformance template as plain DOM, the way a consumer
  * writes it, wraps the part elements in the component's host, and applies
- * props as properties, and any callback prop (`on<Event>`) as a listener for
- * its event, where `preventDefault()` cancels a change and `waitUntil()`
- * takes what the callback returns. Test support only; not exported.
+ * props as properties. Test support only; not exported.
  */
 
 import { answers, callbackName, domEventName } from '@uniaria/core';
@@ -46,7 +44,11 @@ import './menu-list';
 import './menu';
 import './tag-group';
 import './tree';
-import type { UniElement } from './define-element';
+import type {
+  UniActionEvent,
+  UniChangeEvent,
+  UniElement,
+} from './define-element';
 
 /**
  * Wraps the smallest run of siblings that holds every part in `host`, so
@@ -118,6 +120,32 @@ function outsideParts(component: string): readonly string[] {
 }
 
 /** Props with `VIRTUALIZER` replaced by the virtualizer it stands for. */
+/**
+ * The details a React or Vue callback gets, from the event an element
+ * dispatched: a change's `reason`, `source` and `event`, `cancel()` as the
+ * event's `preventDefault()`, and an action event's `waitUntil()` (change
+ * details spec).
+ */
+function callbackDetails(domEvent: Event) {
+  const carried = domEvent as Partial<UniChangeEvent & UniActionEvent>;
+  const { waitUntil } = carried;
+  return {
+    reason: carried.reason,
+    source: carried.source,
+    event: carried.event,
+    cancel: () => domEvent.preventDefault(),
+    get isCanceled() {
+      return domEvent.defaultPrevented;
+    },
+    ...(waitUntil
+      ? {
+          waitUntil: (promise: PromiseLike<unknown>) =>
+            waitUntil.call(domEvent, promise),
+        }
+      : {}),
+  };
+}
+
 function resolveProps(
   props: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> {
@@ -204,58 +232,21 @@ export const elementsAdapter: ConformanceAdapter = {
         nestedHost.setAttribute(key.attribute ?? key.name, host.id);
       }
     }
-    // Any `on<Event>` prop is a callback a consumer passes as a listener
-    // for its event. The details come from the event: its `reason`,
-    // `source` and `event`, `preventDefault()` as `cancel()`, and its
-    // `waitUntil()`, where it has one, which also takes what the callback
-    // returns (a wait).
-    const { events: hostEvents } = (host as UniElement<AnyDefinition>).instance
-      .definition.schema;
-    const callbacks = new Map<string, unknown>();
-    const listen = (event: string) => {
-      host.addEventListener(domEventName(event), (domEvent) => {
-        const callback = callbacks.get(event);
-        if (domEvent.target !== host || typeof callback !== 'function') return;
-        const uniEvent = domEvent as CustomEvent &
-          Partial<Record<'reason' | 'source' | 'event', unknown>> & {
-            waitUntil?: (wait: unknown) => void;
-          };
-        const { waitUntil } = uniEvent;
-        const canWait = typeof waitUntil === 'function';
-        // Details as React and Vue get them, for an event that has any.
-        const details =
-          uniEvent.reason === undefined && !canWait
-            ? []
-            : [
-                {
-                  reason: uniEvent.reason,
-                  source: uniEvent.source,
-                  event: uniEvent.event,
-                  cancel: () => domEvent.preventDefault(),
-                  get isCanceled() {
-                    return domEvent.defaultPrevented;
-                  },
-                  ...(canWait && {
-                    waitUntil: (wait: unknown) =>
-                      waitUntil.call(domEvent, wait),
-                  }),
-                },
-              ];
-        const wait = (
-          callback as (detail: unknown, ...details: unknown[]) => unknown
-        )(uniEvent.detail, ...details);
-        if (wait !== undefined && canWait) waitUntil.call(domEvent, wait);
-      });
-    };
+    // The scenario's own handlers of the component's events (`onPress`,
+    // `onValueChange`), which a consumer of elements writes as listeners:
+    // see below.
+    const { schema } = (host as UniElement<AnyDefinition>).instance.definition;
+    const ownEvents = new Map(
+      schema.events.map((event): [string, string] => [
+        callbackName(event),
+        event,
+      ]),
+    );
+    const handlers = new Map<string, unknown>();
     const apply = (next: Readonly<Record<string, unknown>>) => {
       for (const [key, value] of Object.entries(resolveProps(next))) {
-        const event = hostEvents.find((name) => callbackName(name) === key);
-        if (event === undefined) {
-          (host as unknown as Record<string, unknown>)[key] = value;
-          continue;
-        }
-        if (!callbacks.has(event)) listen(event);
-        callbacks.set(event, value);
+        if (ownEvents.has(key)) handlers.set(key, value);
+        else (host as unknown as Record<string, unknown>)[key] = value;
       }
     };
     apply(props);
@@ -276,6 +267,29 @@ export const elementsAdapter: ConformanceAdapter = {
       host.addEventListener(domEventName(event), (domEvent) => {
         if (domEvent.target !== host) return;
         record(event, (domEvent as CustomEvent).detail);
+      });
+    }
+    // After recording, as React and Vue call them, with the details they
+    // get: `cancel()` prevents a change event's default, and a Promise the
+    // handler returns goes to an action event's `waitUntil()` (change
+    // details spec, Action events).
+    for (const [key, event] of ownEvents) {
+      host.addEventListener(domEventName(event), (domEvent) => {
+        if (domEvent.target !== host) return;
+        const handler = handlers.get(key);
+        if (typeof handler !== 'function') return;
+        const details = callbackDetails(domEvent);
+        const returned: unknown = handler(
+          (domEvent as CustomEvent).detail,
+          details,
+        );
+        if (
+          details.waitUntil &&
+          typeof (returned as PromiseLike<unknown> | undefined)?.then ===
+            'function'
+        ) {
+          details.waitUntil(returned as PromiseLike<unknown>);
+        }
       });
     }
     wrap(parts, host);

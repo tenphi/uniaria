@@ -27,6 +27,7 @@
  */
 
 import type {
+  ActionEventSpec,
   BindableSpec,
   EventSpec,
   EventsSchema,
@@ -36,6 +37,7 @@ import type {
   StateName,
 } from './schema';
 import { capitalize, kebabCase, resolveSchema } from './schema';
+import type { ActionDetails } from './action';
 import type { AgentSurface } from './agent';
 import type { ChangeDetails, ChangeOptions } from './change';
 import type { Instance } from './instance';
@@ -203,6 +205,15 @@ type ValueOf<Spec> =
 
 type DetailOf<Spec> = Spec extends EventSpec<infer Detail> ? Detail : never;
 
+/**
+ * What `ctx.emit()` returns: an action event's wait (change details spec,
+ * Action events), nothing for other events.
+ */
+export type EmitResult<Spec> =
+  Spec extends ActionEventSpec<infer _Detail>
+    ? Promise<unknown> | undefined
+    : void;
+
 type ChangeEventOf<Key extends string, Spec> =
   Spec extends BindableSpec<infer _T, infer Event>
     ? Event extends string
@@ -221,8 +232,9 @@ export type PropReaders<P extends PropsSchema> = {
 
 /**
  * The props adapters accept for a definition's schema. `EventType` is the
- * type of `details.event` in the change and commit callbacks: `Event` in
- * the React and Vue adapters (`PropsOf<D, Event>`).
+ * type of `details.event` in the change, commit and action callbacks:
+ * `Event` in the React and Vue adapters (`PropsOf<D, Event>`). An action
+ * event's callback may return a Promise to make the action wait.
  */
 export type InputProps<
   P extends PropsSchema,
@@ -245,9 +257,11 @@ export type InputProps<
 } & {
   readonly [
     K in keyof E & string as `on${Capitalize<K>}`
-  ]?: E[K] extends EventSpec<infer Detail, true>
-    ? (detail: Detail, details: ChangeDetails<EventType>) => void
-    : (detail: DetailOf<E[K]>) => void;
+  ]?: E[K] extends ActionEventSpec<infer Detail>
+    ? (detail: Detail, details: ActionDetails<EventType>) => unknown
+    : E[K] extends EventSpec<infer Detail, true>
+      ? (detail: Detail, details: ChangeDetails<EventType>) => void
+      : (detail: DetailOf<E[K]>) => void;
 };
 
 export interface SetupContext<
@@ -281,13 +295,16 @@ export interface SetupContext<
   /**
    * Reports an event: calls the consumer's `on<Name>` callback. An event
    * declared with `hasDetails` gets the change's details from `change`, as
-   * `Bindable.set()` makes them.
+   * `Bindable.set()` makes them. An action event (`isAction`) gets the
+   * action's details, with the source and event `change` carries, and
+   * returns what the action waits for: a Promise of every wait, or
+   * `undefined` (change details spec, Action events).
    */
   emit<K extends keyof E & string>(
     name: K,
     detail: DetailOf<E[K]>,
     change?: ChangeOptions,
-  ): void;
+  ): EmitResult<E[K]>;
   /**
    * The element registered for a part, or `null`. Opaque here: `dom/`
    * helpers type it.

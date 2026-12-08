@@ -10,10 +10,15 @@
  *   items take focus too, so their name and description are read
  *   (Resolved questions 4). Keys with Ctrl, Alt or ⌘ are left to the page.
  * - An item runs on Enter, Space or a press (`createItemPress`), and a
- *   disabled one does nothing. A checkable item changes `value` first; the
- *   composing menu hears of every run next, to close by its rules, and
- *   `action` comes last, so an action that moves focus has the last word
- *   (Focus).
+ *   disabled one does nothing. A checkable item changes `value` first,
+ *   `action` comes next, and the composing menu hears of every run last,
+ *   to close by its rules once the action's wait resolves (Pending
+ *   actions), as React Aria and UI SDK do. An action that moves focus
+ *   keeps it: Menu gives focus back only where it was lost (Focus).
+ * - `action` is an action event: a Promise its callback returns, or passes
+ *   to `waitUntil()`, keeps the item pending (`createPending`), with
+ *   `aria-disabled`, `aria-busy` and `data-pending`; a pending item takes
+ *   focus and hover but runs nothing until it settles (Pending actions).
  * - Each group's mode is its own or the list's (Resolved questions 5):
  *   `single` items are radios of their group, `multiple` items checkboxes,
  *   and one flat `value` holds the checked keys of every group.
@@ -48,6 +53,7 @@ import {
   changeOf,
   createFocusWithin,
   createItemPress,
+  createPending,
   createRovingFocus,
   createTextDescriptions,
   holdsFocusable,
@@ -80,6 +86,11 @@ export interface MenuRun {
   /** Enter, Space, or a press: a pointer, a screen reader's click, an agent. */
   readonly via: 'enter' | 'space' | 'press';
   readonly event?: unknown;
+  /**
+   * Whether the action's wait resolved, once it settles; `undefined` when
+   * it waited for nothing (Pending actions).
+   */
+  readonly settled?: Promise<boolean>;
 }
 
 /**
@@ -215,9 +226,10 @@ export const menuList = defineBehavior({
     shouldFocusWrap: prop(true),
     isDisabled: prop(false),
     labelledBy: prop<string | undefined>(undefined, { type: 'string' }),
+    pendingAnnouncement: prop('Loading'),
   },
   events: {
-    action: event<string>(),
+    action: event<string>({ isAction: true }),
   },
   setup(ctx) {
     const { props } = ctx;
@@ -335,6 +347,12 @@ export const menuList = defineBehavior({
     );
     const isEnabled = (key: string) =>
       !props.isDisabled() && collection().isEnabled(key);
+    const pending = createPending(ctx, {
+      part: 'root',
+      announcement: props.pendingAnnouncement,
+    });
+    /** Enabled and not pending: a pending item runs nothing (Pending actions). */
+    const canRun = (key: string) => isEnabled(key) && !pending.isPending(key);
     const itemElement = (key: string) =>
       ctx.itemElement('item', key) as HTMLElement | null;
     const rootElement = () => partElement(ctx, 'root');
@@ -387,15 +405,15 @@ export const menuList = defineBehavior({
     let canHoverFocus: (() => boolean) | null = null;
 
     /**
-     * Runs an item (Selection, Events): its check first, then the
-     * listeners, then `action`, except for a link. Says whether it ran.
+     * Runs an item (Selection, Events): its check first, then `action`,
+     * except for a link, then the listeners. Says whether it ran.
      */
     const run = (
       key: string,
       via: MenuRun['via'],
       runEvent?: unknown,
     ): boolean => {
-      if (!isEnabled(key)) return false;
+      if (!canRun(key)) return false;
       // An item with a submenu opens it and runs nothing (Submenus).
       if (submenus?.has(key)) {
         submenus.open(key, runEvent);
@@ -416,9 +434,20 @@ export const menuList = defineBehavior({
           changeOf('option', runEvent, itemElement(key)),
         );
       }
-      const ran: MenuRun = { key, kind, via, event: runEvent };
+      // What the action waits for keeps the item pending (Pending actions).
+      const settled =
+        kind === 'link'
+          ? undefined
+          : pending.track(
+              ctx.emit(
+                'action',
+                key,
+                changeOf('option', runEvent, itemElement(key)),
+              ),
+              key,
+            );
+      const ran: MenuRun = { key, kind, via, event: runEvent, settled };
       for (const listener of runListeners) listener(ran);
-      if (kind !== 'link') ctx.emit('action', key);
       return true;
     };
 
@@ -455,7 +484,7 @@ export const menuList = defineBehavior({
       }
       if (keyEvent.ctrlKey || keyEvent.altKey || keyEvent.metaKey) return;
       keyEvent.preventDefault();
-      if (keyEvent.repeat || !isEnabled(key)) return;
+      if (keyEvent.repeat || !canRun(key)) return;
       // Space opens a link through its own click, with the modifiers held
       // (Links); that click is no virtual one, so the item runs here.
       const element = itemElement(key);
@@ -467,7 +496,7 @@ export const menuList = defineBehavior({
 
     const press = createItemPress(ctx, {
       element: itemElement,
-      isDisabled: (key) => !isEnabled(key),
+      isDisabled: (key) => !canRun(key),
       onPress: (key, pressEvent: PressEvent) => run(key, 'press', pressEvent),
     });
 
@@ -620,6 +649,9 @@ export const menuList = defineBehavior({
     ctx.watch(value, (next, previous) => {
       ctx.invalidateItems(difference(next, previous));
     });
+    ctx.watch(pending.keys, (next, previous) => {
+      ctx.invalidateItems(difference(next, previous));
+    });
     ctx.watch(
       () =>
         [...spokenShortcuts().values()]
@@ -685,6 +717,10 @@ export const menuList = defineBehavior({
       /** Whether any item is checkable: the agent reports `value` only then. */
       isSelectable: () => kinds().isSelectable,
       isEnabled,
+      /** Whether the item's action is pending (Pending actions). */
+      isItemPending: (key: string) => pending.isPending(key),
+      /** The pending items, in the order they ran. */
+      pendingKeys: pending.keys,
       roving,
       hoveredKey: () => hoveredKey.get(),
       pressedKey: press.pressedKey,
@@ -734,10 +770,10 @@ export const menuList = defineBehavior({
       /**
        * Runs an item as a press does: the agent bridge's path (Agent
        * bridge). A link opens through its element's `click()`. Refused for a
-       * disabled item.
+       * disabled or pending item.
        */
       activate(key: string): boolean {
-        if (!isEnabled(key)) return false;
+        if (!canRun(key)) return false;
         if (kindOf(key) !== 'link') return run(key, 'press');
         const element = itemElement(key);
         if (!element) return false;
@@ -751,7 +787,7 @@ export const menuList = defineBehavior({
        * the release's modifiers held (Links).
        */
       run(key: string, runEvent?: PointerEvent): boolean {
-        if (!isEnabled(key)) return false;
+        if (!canRun(key)) return false;
         const element = itemElement(key);
         if (kindOf(key) === 'link' && element && isAnchorLink(element)) {
           openLink(element, runEvent);
@@ -765,6 +801,7 @@ export const menuList = defineBehavior({
       value: keysOf(props.value.get()),
       focusedKey: api.roving.focusedKey(),
       isDisabled: props.isDisabled(),
+      pendingKeys: api.pendingKeys(),
     };
   },
   connect({ props, ids, api }) {
@@ -835,6 +872,7 @@ export const menuList = defineBehavior({
     }
     const kind = api.kindOf(key);
     const isDisabled = !api.isEnabled(key);
+    const isPending = api.isItemPending(key);
     const isCheckable = kind === 'checkbox' || kind === 'radio';
     const isChecked = isCheckable && api.checked().has(key);
     const isFocused = api.roving.focusedKey() === key;
@@ -851,7 +889,9 @@ export const menuList = defineBehavior({
         id: itemId(base, 'item', key),
         ...api.roving.itemProps(key).attrs,
         'aria-checked': isCheckable ? String(isChecked) : undefined,
-        'aria-disabled': isDisabled ? 'true' : undefined,
+        // A pending item keeps focus and says it is busy (Pending actions).
+        'aria-disabled': isDisabled || isPending ? 'true' : undefined,
+        'aria-busy': isPending ? 'true' : undefined,
         'aria-labelledby': api.isRendered('itemLabel', key)
           ? itemId(base, 'itemLabel', key)
           : undefined,
@@ -874,6 +914,7 @@ export const menuList = defineBehavior({
         'data-focus-visible': flag(isFocused && api.isFocusVisible()),
         'data-hovered': flag(!isDisabled && api.hoveredKey() === key),
         'data-pressed': flag(api.pressedKey() === key),
+        'data-pending': flag(isPending),
         ...common,
         'data-disabled': flag(isDisabled),
       },

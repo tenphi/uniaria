@@ -12,11 +12,11 @@
  * keeping focus through DOM moves, presence (enter and exit phases), drag,
  * reordering, moving, resizing, spans on tracks, a canvas's pan and zoom
  * and the
- * connections drawn on it,
+ * connections drawn on it, previewing an option before choosing it,
  * positioning (one
  * wrapper, by script or by the consumer's CSS anchor positioning), in-view
  * and truncation checks, page-wide settings (`configure`), owner and link lookup, form
- * resets once no listener can cancel them, platform checks, and feature
+ * resets once no listener can cancel them, pending actions, platform checks, and feature
  * detection with the development switch for fallbacks.
  *
  * Nothing here may touch `document` or `window` at module scope.
@@ -94,6 +94,20 @@ export type {
   ShortcutOptions,
   ShortcutTextOptions,
 } from './shortcuts';
+export {
+  isShortcutScopeActive,
+  listShortcuts,
+  registerShortcut,
+  setShortcutScope,
+} from './shortcut-registry';
+export type {
+  ListShortcutsOptions,
+  RegisteredShortcut,
+  RegisterShortcutOptions,
+  ShortcutHandler,
+  ShortcutKeys,
+  ShortcutRegistryOptions,
+} from './shortcut-registry';
 export { createPosition } from './position';
 export { configure, getSettings } from './settings';
 export type { Positioning, Settings } from './settings';
@@ -127,6 +141,8 @@ export { createRepeatPress } from './repeat-press';
 export type { RepeatPress, RepeatPressOptions } from './repeat-press';
 export { createAutoResize } from './auto-resize';
 export type { AutoResizeOptions } from './auto-resize';
+export { createPending } from './pending';
+export type { Pending, PendingOptions } from './pending';
 export { createStickToBottom } from './stick-to-bottom';
 export type { StickToBottom, StickToBottomOptions } from './stick-to-bottom';
 export { createDrag } from './drag';
@@ -262,6 +278,13 @@ export type {
   InputHistoryDirection,
   InputHistoryOptions,
 } from './input-history';
+export { createPreview } from './preview';
+export type {
+  Preview,
+  PreviewContext,
+  PreviewOptions,
+  PreviewPointerType,
+} from './preview';
 export { createLasso } from './lasso';
 export type { Lasso, LassoContext, LassoOptions, LassoRect } from './lasso';
 export { createFocusRecovery } from './focus-recovery';

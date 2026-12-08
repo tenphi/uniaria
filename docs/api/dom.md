@@ -198,8 +198,9 @@ off.
 **Asking for a change.** The interactions that change a value
 (`createReorder`, `createTransfer`, `createTreeReorder`, `createMove`,
 `createResize`, `createSpans`, `createViewport`, `createConnect`,
-`createArea`, `createCellRange` and `createInputHistory`) ask for it through a callback that gets
-the change's details: pass them on to your bindable's `set()`. A change is
+`createArea`, `createCellRange`, `createInputHistory` and `createPreview`) ask
+for it through a callback that gets the change's details: pass them on to
+your bindable's `set()`. A change is
 refused only when those details are cancelled, by you with
 `change.cancel()` or by the bindable's owner cancelling the details it got.
 Then the interaction puts its draft back and says so. A controlled value
@@ -267,6 +268,12 @@ handlers for the part, and the id of the long press description for its
   clicks the part. A click with no pointer behind it (a screen reader,
   `element.click()`) presses with `pointerType: 'virtual'`.
   `isVirtualClick(event)` tells them apart.
+- **Disabled.** While `isDisabled()` returns `true`, no press starts, and
+  the part's Enter, Space and click defaults are prevented, so a submit
+  button or a link does nothing. The click a keyboard press that just ran
+  causes (Space on a submit button, a link Space opens) still belongs to
+  that press, even when the press made the part disabled, as going pending
+  does.
 - **Nesting.** Only the innermost pressable handles a press inside nested
   pressable parts.
 - **Style.** It sets `touch-action: pan-x pan-y pinch-zoom` inline on the
@@ -365,6 +372,56 @@ the link's own `target`, `download` and `rel` apply, and a click listener's
 on a Mac ignores a synthetic click's modifiers, so there, with a modifier
 held, the link gets the `keydown` WebKit opens a link on, as React Aria's
 `openLink` does. Ignore the click in your own press handling.
+
+### createPending
+
+```ts
+createPending(ctx, options: PendingOptions): Pending
+```
+
+Keeps a component, or one of its items, pending while an
+[action event](./core.md#event)'s wait runs, as Button and MenuList do.
+
+| Option            | Description                                                                                                       |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `part`            | The part whose document the announcement goes to: the root.                                                       |
+| `announcement?()` | What screen readers hear once something has been pending for a second; `'Loading'` by default, `''` says nothing. |
+| `isPending?()`    | The consumer's `isPending`: the whole component is pending while it returns `true`.                               |
+
+| Method              | Description                                                                                                                                   |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `track(wait, key?)` | Keeps `key`, or the whole component without one, pending until `wait` settles. Resolves with whether it resolved; `undefined` without a wait. |
+| `isPending(key?)`   | Whether the item `key` is pending, or without a key the whole component.                                                                      |
+| `keys()`            | The keys pending now, in the order they started: the same array until they change, for a `pendingKeys` state.                                 |
+| `isAnyPending()`    | Whether anything is pending.                                                                                                                  |
+
+```ts
+setup(ctx) {
+  const pending = createPending(ctx, {
+    part: 'root',
+    isPending: ctx.props.isPending,
+    announcement: ctx.props.pendingAnnouncement,
+  });
+  const press = createPress(ctx, {
+    part: 'root',
+    isDisabled: () => ctx.props.isDisabled() || pending.isPending(),
+    onPress: (detail) =>
+      void pending.track(ctx.emit('press', detail, changeOf('press', detail))),
+  });
+  return { ...press, isPending: () => pending.isPending() };
+},
+```
+
+- **Refusing** is yours: treat what is pending as disabled for running,
+  and write `aria-disabled="true"`, `aria-busy="true"` and `data-pending` on
+  it, keeping its focus.
+- **A rejection** ends pending, resolves `track()` with `false` and warns in
+  development with the reason; it never surfaces as an unhandled rejection.
+  It keeps no error state: the callback that returned the Promise holds it.
+- **Announcement.** Once anything has been pending for 1000 ms, the live
+  announcer says `announcement()` politely, once, since screen readers don't
+  read a change to `aria-busy`. Settling first, or the instance stopping,
+  cancels it; nothing is said on settle.
 
 ### createDescription
 
@@ -2413,7 +2470,8 @@ ArrowDown past the newest brings back what was being typed.
 
 It returns `keydown(event)`, which handles ArrowUp and ArrowDown and
 returns whether it brought back a value, and `reset()`, which starts again
-from the newest value and forgets the edits.
+from the newest value and forgets the edits. Hand `keydown` every key the
+field gets, not only the arrows (below).
 
 - **Where the keys go.** In a text input, both arrows reach the earlier
   values. In a textarea, they move between lines first: a value comes back
@@ -2429,7 +2487,9 @@ from the newest value and forgets the edits.
 - **The caret** goes to the end of the value brought back.
 - **Refusing.** Cancel `change` to refuse a value: the place stays and the
   key is left to the field. A controlled value that arrives on your next
-  render isn't a refusal.
+  render isn't a refusal. If your render keeps the old value instead, the
+  next key the field gets notices it, and the place goes back, so the
+  arrows still find the edits and the draft where they were.
 
 ```ts
 // A message box: ArrowUp brings back what was sent, Enter sends.
@@ -2480,6 +2540,122 @@ changes. CSS `min-height` and `max-height` bound both. An inline
 `field-sizing` or `height` already on the textarea wins, and a height
 written later by anything else, such as the resize handle, stops the
 measuring.
+
+### createPreview
+
+```ts
+createPreview(ctx, options: PreviewOptions): Preview
+```
+
+Lets people try an option before they choose it: a font on a note, a theme
+on the page, a filter on a photo. Pointing at an option shows it, choosing
+keeps it, and moving away puts the page back. After UI SDK's
+`createPreview`.
+
+The preview is state of its own beside your value: the option being tried,
+or `null` most of the time. Wherever the page reads the value, read
+`previewKey() ?? value` instead. The value changes once, when someone
+chooses.
+
+| Option                          | Description                                                                                                                  |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `item`                          | The item part whose items are the options.                                                                                   |
+| `group?`                        | The part around the options: focus moving anywhere inside it keeps the preview. Without it, moving between the options does. |
+| `value?()`                      | The chosen option's key now. It previews as nothing, since trying it changes nothing.                                        |
+| `onChoose(key, change)`         | Chooses an option. Pass `change` on to your value's bindable `set()`.                                                        |
+| `preview?()`                    | The option previewed now, for a preview you keep yourself, such as in a bindable. Without it, the preview keeps its own.     |
+| `onPreviewChange?(key, change)` | Hears the preview change, to `key` or `null`, with why: `hover`, `drag`, `navigation`, `escape`, `blur`, `option`, `action`. |
+| `isDisabled?(key)`              | An option that can't be previewed or chosen.                                                                                 |
+| `shouldPreviewOnHover?()`       | A mouse or a pen over an option previews it; `true`.                                                                         |
+| `slidePointerTypes?`            | The pointers that press and slide: `['mouse', 'touch', 'pen']`.                                                              |
+| `label?(key)`                   | An option's name for screen readers; its key by default.                                                                     |
+| `message?(label)`               | What screen readers hear when the keyboard previews one: "Previewing Serif. Enter to keep it." by default.                   |
+
+It returns:
+
+| Member                  | Description                                                                                                            |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `previewKey()`          | The option previewed now, or `null`.                                                                                   |
+| `isSliding()`           | Whether a press slides across the options now.                                                                         |
+| `itemProps(key)`        | An option's `data-previewing` while it shows, and its pointer, click, key and focus handlers.                          |
+| `show(key, change?)`    | Previews an option. The chosen option, a disabled one and `null` end the preview. Returns whether the preview changed. |
+| `clear(change?)`        | Ends the preview. Returns whether there was one.                                                                       |
+| `choose(key?, change?)` | Chooses `key`, or the option previewed now, and ends the preview. Returns whether the choice stands.                   |
+
+- **Hover.** A mouse or a pen over an option previews it, and leaving the
+  options puts the page back. Moving from one option to the next shows the
+  next one without going back in between.
+- **Press and slide.** A press on an option previews it and follows the
+  pointer across the others, each in turn, like a scrub. Letting go on an
+  option chooses it; letting go away from them all puts the page back. The
+  click that release causes is prevented and marked consumed
+  ([`isConsumedClick`](#createcontextmenu)), so a press of yours on the
+  option skips it.
+- **Touch.** Options get `touch-action: none` inline, unless they have an
+  inline value of their own, so a finger slides instead of scrolling the
+  page. In a long list that scrolls, leave `'touch'` out of
+  `slidePointerTypes`: a finger then scrolls, and a tap chooses.
+- **Keyboard.** The arrows are yours. Where your roving focus moves, call
+  `show(key, changeOf('navigation', event))`: screen readers hear the
+  option's name and how to keep it. Enter or Space chooses what shows, else
+  the focused option. Escape puts the page back; with nothing previewed, it
+  is left for what's around, like a popup.
+- **Ending.** Escape, the window losing focus and the browser taking the
+  pointer (a scroll) end a slide and put the page back. So does focus
+  leaving the options (or `group`), except while a press slides and when
+  the window loses focus. Stopping the instance puts the page back too.
+- **Refusing.** `change.cancel()` in `onPreviewChange` refuses a preview,
+  and in `onChoose` a choice. The preview ends after a choice either way.
+
+```ts
+import {
+  changeOf,
+  createPreview,
+  createRovingFocus,
+  mergePartProps,
+} from '@uniaria/core/dom';
+
+setup(ctx) {
+  // fonts: prop([]), value: bindable<string | null>(null)
+  const { fonts, value } = ctx.props;
+  const preview = createPreview(ctx, {
+    item: 'font',
+    value: () => value.get(),
+    onChoose: (key, change) => value.set(key, change),
+    label: (key) => fonts().find((font) => font.key === key)?.textValue ?? key,
+  });
+  const roving = createRovingFocus(ctx, {
+    part: 'font',
+    items: fonts,
+    axis: () => 'vertical',
+    onMove: (key, event) => preview.show(key, changeOf('navigation', event)),
+  });
+  return { preview, roving };
+},
+// The page shows `preview ?? value`.
+expose: ({ api, props }) => ({
+  preview: api.preview.previewKey(),
+  value: props.value.get(),
+}),
+connectItem: ({ api, props }, _part, key) =>
+  // Roving focus first, so a Space it takes while typing ahead doesn't choose.
+  mergePartProps(api.roving.itemProps(key), api.preview.itemProps(key), {
+    attrs: {
+      role: 'option',
+      'aria-selected': String(props.value.get() === key),
+    },
+  }),
+```
+
+```css
+[data-element='Font'][data-previewing] {
+  outline: 2px dashed;
+}
+```
+
+To try options that are values for the page's controls, such as a preset
+of a settings form, show each one with
+[`createStagedPreview`](./history.md#createstagedpreview).
 
 ### Input modality
 
@@ -3257,6 +3433,93 @@ document.addEventListener('keydown', (event) => {
   `<kbd>`, a tooltip or a `title` alike. An item can name the `<kbd>` in its
   `aria-describedby`, as React Aria's menu item does with its shortcut:
   the screen reader then says "Command S", not the glyphs.
+
+### registerShortcut
+
+```ts
+registerShortcut(keys: ShortcutKeys, handler: (event: KeyboardEvent) => void, options?: RegisterShortcutOptions): () => void
+```
+
+The page's shortcuts in one registry, with one key listener, for your app
+and your components alike. It returns the function that removes the
+shortcut.
+
+```ts
+import { registerShortcut, setShortcutScope } from '@uniaria/core/dom';
+
+const stop = registerShortcut('mod+k', openSearch, {
+  description: 'Search',
+});
+// A sequence: G, then I within a second.
+registerShortcut(['g', 'i'], openInbox, { description: 'Go to the inbox' });
+// Only while the editor's scope is on, and only for keys pressed inside it.
+registerShortcut('mod+b', toggleBold, { scope: 'editor', within: editor });
+setShortcutScope('editor', true);
+```
+
+| Option                 | Description                                                                                                                                          |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scope`                | A named scope, like `'editor'`: the shortcut runs only while `setShortcutScope(scope, true)` holds. Scopes start off.                                |
+| `within`               | An element, or a function that returns one: the shortcut runs only for keys pressed inside it, where focus is.                                       |
+| `isEnabled()`          | Read on every press: the shortcut runs only while it returns `true`.                                                                                 |
+| `allowsInTextField`    | `'modifier'` (default): while the user types in a text field, only keys with Command, Control or Alt run. `true` runs every key there, `false` none. |
+| `allowsRepeat`         | Runs again while the keys are held down. By default once a press, with the repeats' default still prevented.                                         |
+| `event`                | `'keydown'` (default), or `'keyup'` to run when the keys are released.                                                                               |
+| `shouldPreventDefault` | Prevents the key's default, like the browser's Save; `true`.                                                                                         |
+| `description`          | What it does, for a help screen.                                                                                                                     |
+| `document`             | The document whose keys it listens to: by default `within`'s, else the page's. For an iframe.                                                        |
+
+- **Keys** are `matchesShortcut()`'s: `"mod+k"`, with several for one
+  action apart by a space. An array is a sequence, each key within a
+  second of the last, like `['g', 'i']`. Modifier keys between the steps
+  don't count, so `['g', '?']` works with Shift.
+- **Left alone:** keys another listener handled (their default
+  prevented) and an input method's keys. Focus inside a closed shadow
+  root counts as a text field, since the field in it can't be seen.
+- **Held keys** run a shortcut once a press, unless `allowsRepeat`, but
+  its default stays prevented for every repeat, so holding Command+S
+  doesn't open the browser's Save.
+- **One runs.** When several shortcuts match a press, the one within the
+  innermost element runs, then the longest sequence, then the newest. A
+  key that starts a sequence still runs a shortcut of its own. Development
+  builds warn when the same keys are registered twice in one place.
+- **Layers.** Escape closes an open popover or dialog before it reaches a
+  shortcut. A modal dialog pauses every shortcut except those `within` an
+  element inside it, so give a dialog's shortcuts its element. A modal
+  dialog in a closed shadow root pauses them when it is a UniAria
+  Dialog, which the page can see.
+- **Release.** With `event: 'keyup'`, the press's default is prevented, and
+  the handler runs when the key or one of its modifiers is released, with
+  the `keyup` event. macOS sends no `keyup` for a key pressed with Command,
+  so releasing Command runs it there.
+- **On the server** it registers nothing.
+
+In a definition, register a shortcut in `ctx.effect()`, which runs only
+while the instance is started and calls the cleanup when it stops. Run its
+work in `ctx.batch()`, since only part handlers are batched for you:
+
+```ts
+setup(ctx) {
+  const open = () => ctx.batch(() => ctx.props.isOpen.set(true));
+  ctx.effect(() => registerShortcut('mod+k', open, { description: 'Search' }));
+  return { open };
+},
+```
+
+In React, register it in an effect: `useEffect(() => registerShortcut('mod+k', open), [open])`.
+In Vue, call it in `onMounted()` and its cleanup in `onBeforeUnmount()`.
+
+| Export                                        | Description                                                                                                                                                                             |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `setShortcutScope(scope, isActive, options?)` | Turns a named scope on or off.                                                                                                                                                          |
+| `isShortcutScopeActive(scope, options?)`      | Whether a named scope is on.                                                                                                                                                            |
+| `listShortcuts(options?)`                     | Every registered shortcut, oldest first, for a help screen: `keys`, `hint` (`"⌘K"` or `"Ctrl+K"`), `ariaKeyshortcuts` (empty for a sequence), `description`, `scope` and `isAvailable`. |
+
+`isAvailable` says whether a shortcut could run now: its scope is on,
+`isEnabled()` holds, its element is in the page and no modal dialog pauses
+it. A shortcut `within` an element also needs focus inside it.
+`listShortcuts({ isApple })` sets the hints' platform, where a server and a
+client must render the same text.
 
 ## Language and direction
 

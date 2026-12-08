@@ -56,13 +56,15 @@ const phases = new Map<(typeof suites)[number], number>([
 // release into a submenu (phase 22), Tree (phase 20) with its virtualization
 // (phase 22) and reordering (phase 23), TagGroup (phase 21), CheckboxGroup
 // with its parent checkbox (phase 24), and TextField with its catch-up
-// with UI SDK (phase 24).
+// with UI SDK (phase 24). Pending actions (phase 25, #362) raise Button,
+// MenuList and Menu.
 const componentPhases = new Map<string, number>([
+  ['button', 25],
   ['disclosure', 15],
   ['disclosure-group', 24],
   ['toolbar', 16],
-  ['menu-list', 17],
-  ['menu', 22],
+  ['menu-list', 25],
+  ['menu', 25],
   ['tree', 23],
   ['tag-group', 21],
   ['checkbox-group', 24],

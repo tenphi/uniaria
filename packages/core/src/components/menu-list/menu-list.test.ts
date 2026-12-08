@@ -146,7 +146,7 @@ describe('running an item', () => {
     expect(actions).toEqual([]);
   });
 
-  it('tells its listeners before it reports the action', () => {
+  it('reports the action, then tells its listeners', () => {
     const order: string[] = [];
     const list = view({
       onAction: (key: string) => order.push(`action ${key}`),
@@ -157,10 +157,10 @@ describe('running an item', () => {
     list.batch(() => list.api.activate('rename'));
     list.batch(() => list.api.run('name'));
     expect(order).toEqual([
-      'ran rename action press',
       'action rename',
-      'ran name radio press',
+      'ran rename action press',
       'action name',
+      'ran name radio press',
     ]);
   });
 });

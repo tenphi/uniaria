@@ -592,6 +592,96 @@ describe('createPress and a click that never reaches the part', () => {
   });
 });
 
+describe('createPress on a part its own press disables', () => {
+  /** Disabled by its press, as a Button whose press goes pending is. */
+  const selfDisabling = defineBehavior({
+    name: 'self-disabling',
+    parts: ['root'],
+    props: {},
+    events: { press: event<PressEvent>() },
+    setup(ctx) {
+      const isDisabled = ctx.state(false);
+      return createPress(ctx, {
+        part: 'root',
+        isDisabled: isDisabled.get,
+        onPress: (detail) => {
+          isDisabled.set(true);
+          ctx.emit('press', detail);
+        },
+      });
+    },
+    expose: () => ({}),
+    connect: ({ api }) => ({ root: { attrs: {}, on: api.handlers } }),
+  });
+
+  function mount(element: HTMLElement, host?: HTMLElement) {
+    const onPress = vi.fn();
+    const instance = createInstance(selfDisabling, { props: { onPress } });
+    if (host) {
+      const binder = createBinder(instance, { host });
+      binder.attach('root', element);
+      instance.start();
+      binder.start();
+    } else {
+      instance.attach('root', element);
+      instance.start();
+      const on = instance.connect().root.on as Handlers;
+      for (const type of Object.keys(on)) {
+        element.addEventListener(type, (event) => on[type]!(event));
+      }
+    }
+    return onPress;
+  }
+
+  afterEach(() => {
+    history.replaceState(null, '', location.pathname + location.search);
+  });
+
+  for (const adapter of ['React', 'the element adapter'] as const) {
+    it(`keeps the click of the Space press that disabled it, so a submit button submits once, in ${adapter}`, async () => {
+      const host = root();
+      host.innerHTML =
+        '<form><button id="submitting" type="submit">Save</button></form>';
+      const form = host.querySelector('form')!;
+      const button = host.querySelector<HTMLElement>('#submitting')!;
+      let submits = 0;
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        submits++;
+      });
+      const onPress = mount(button, adapter === 'React' ? undefined : host);
+
+      button.focus();
+      await input.uniKeyDown(' ');
+      await input.uniKeyUp(' ');
+      expect(onPress).toHaveBeenCalledTimes(1);
+      expect(submits).toBe(1);
+
+      // Disabled now: neither key submits again.
+      await input.uniKeyDown(' ');
+      await input.uniKeyUp(' ');
+      await input.uniKeyDown('Enter');
+      await input.uniKeyUp('Enter');
+      expect(onPress).toHaveBeenCalledTimes(1);
+      expect(submits).toBe(1);
+    });
+
+    it(`opens a link on the Space press that disabled it, in ${adapter}`, async () => {
+      const host = root();
+      host.innerHTML =
+        '<a id="disabling-link" href="#disabled-by-press" role="button">Open</a>';
+      const link = host.querySelector<HTMLElement>('#disabling-link')!;
+      const onPress = mount(link, adapter === 'React' ? undefined : host);
+
+      link.focus();
+      await input.uniKeyDown(' ');
+      await input.uniKeyUp(' ');
+      expect(onPress).toHaveBeenCalledTimes(1);
+      expect(location.hash).toBe('#disabled-by-press');
+    });
+  }
+});
+
 describe('createPress with a chord', () => {
   it('presses when the left button comes up while the right one is held', async () => {
     const wrapper = root();

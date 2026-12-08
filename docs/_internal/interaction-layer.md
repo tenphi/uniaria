@@ -47,10 +47,11 @@ the items marked for a real device or screen reader stay open.
 | 20. Mobile viewport    | Built; unverified on a device                         | `dom/viewport.ts`, `dom/input-hints.ts`, their tests                            |
 | 21. Canvas             | Built, with connections; pinch unverified on a device | `dom/canvas.ts`, `dom/connect.ts`, their browser tests                          |
 | 22. Virtualization     | Built; Listbox and Tree run on it                     | `dom/virtualizer.ts`, `dom/virtual.ts`, `virtual/`, their tests                 |
-| 23. Pending actions    | Specified (2026-12-08, #362); not built               | `dom/pending.ts`; Button and Menu conformance                                   |
+| 23. Pending actions    | Built for Button and MenuList (2026-12-08, #362)      | `dom/pending.ts`, its tests; Button, MenuList and Menu conformance              |
 | 24. Input history      | Built                                                 | `dom/input-history.ts`, its tests                                               |
 | 25. Scroll picker      | Built, standalone; not a Listbox option               | `dom/scroll-picker.ts`, its browser tests, `<uni-listbox>`'s in elements        |
-| 26. Auto-resize        | Built (2026-12-08, #362)                              | `dom/auto-resize.ts`, TextInput's browser tests; TextField conformance          |
+| 26. Preview            | Built, standalone; `createStagedPreview` in history   | `dom/preview.ts`, `history/staged-preview.ts`, their tests                      |
+| 27. Auto-resize        | Built (2026-12-08, #362)                              | `dom/auto-resize.ts`, TextInput's browser tests; TextField conformance          |
 
 Press is complete. Button's touch scenarios use real touch input, which only
 Chromium takes in the harness (DevTools `Input.dispatchTouchEvent`), so
@@ -820,7 +821,9 @@ number, email and password inputs are left alone. React Aria and Cube UI
 Kit have none. Where it differs from UI SDK: `write` gets the change's
 details (reason `navigation`) and a value is refused only when they are
 cancelled, as with `requestChange()`, since a controlled bindable's
-`set()` returns `false` until the owner renders; the edge is `isAtEdge`;
+`set()` returns `false` until the owner renders, and an owner that keeps
+the old value without cancelling is noticed on the next key the field
+gets, which puts the place back; the edge is `isAtEdge`;
 the wrapped rows are measured with a range over a hidden copy's text
 rather than a zero-width space, which would add a place to wrap, and
 without Chromium's non-standard `createValueRange`; and setting the caret
@@ -974,12 +977,15 @@ returns its wait: a Promise the callback returned or passed to
   reads the result to stay open.
 - `isPending(key?)` says whether `key`, or the whole component, is pending;
   `keys()` lists the keys pending now, a new array on each change, so a
-  list can invalidate its items by the difference; `isAnyPending()` covers
+  list can invalidate its items by the difference (the same array until
+  then, so a `pendingKeys` state stays equal); `isAnyPending()` covers
   both. An `isPending` option adds pending the consumer holds (Button's
   `isPending` prop) to the whole component's.
 - The component refuses what is pending itself: Button passes
   `isDisabled() || isPending()` to `createPress`, which prevents the click,
-  and MenuList refuses its pending items. Pending sets no attributes:
+  and MenuList refuses its pending items. `createPress` lets the click a
+  keyboard press that just ran causes through, even when the press made
+  the part disabled, so Space still submits a form, or opens a link, once. Pending sets no attributes:
   each component writes `aria-disabled="true"`, `aria-busy="true"` and
   `data-pending` on its part.
 - The announcement: once `isAnyPending()` has held for 1000 ms, the live
@@ -993,6 +999,31 @@ returns its wait: a Promise the callback returned or passed to
 - A Promise from opening a popup (Dialog's `openForResult()`, marked by the
   runtime's `popupResult()`) isn't a wait when a callback returns it, so
   `ctx.emit()` never returns it.
+
+Preview (#362, decided 2026-12-08) is UI SDK's `createPreview`
+(`foundation/direct-manipulation/preview.ts`): a preview beside the value,
+so the page shows `preview ?? value` and the value changes once, on a
+choice. From UI SDK: a press on an option slides across the others,
+measured once, each previewing in turn, letting go on one chooses it and
+off them puts the page back; Escape ends a slide; Enter or Space chooses
+what shows, else the focused option; Escape puts the page back and is left
+alone with nothing shown; the chosen option and disabled ones preview as
+nothing; only a keyboard preview (`navigation`, passed to `show()` from
+roving focus's `onMove`) is announced, with `label` and `message`. Beyond
+UI SDK: `itemProps()` brings `data-previewing` and every handler, hover
+included, and leaving one option for the next clears nothing between;
+focus leaving the options (or `group`) clears, except mid-slide and when
+the window loses focus, where UI SDK leaves that to the consumer; every
+change carries change details, and cancelling them refuses a preview or a
+choice; letting go on the chosen option chooses it, as a click does; the
+window losing focus and `pointercancel` end a slide; a slide's click is
+prevented and consumed, a click no slide took (a screen reader's) chooses;
+options get `touch-action: none` inline unless set, or when touch doesn't
+slide (`slidePointerTypes`); the announcement is polite. Roving focus's
+handlers go first, so its typeahead keeps Space. React Aria and Cube UI Kit
+have no preview. `createStagedPreview` in `@uniaria/core/history` shows
+options that are values for the page's controls through `stageChanges`:
+one option at a time, the last ask carried out, a choice `accept()`ed.
 
 Auto-resize (#362, the TextField spec's Growing with its text) is UI SDK's
 `fitContent` as `createAutoResize(ctx, { part, isEnabled, text })` in

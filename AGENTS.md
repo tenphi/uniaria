@@ -209,6 +209,12 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
   commit event whose callback also gets the change's details, as a
   bindable's does, from `ctx.emit(name, detail, change)` (Splitter's
   `layoutCommit`; the Splitter spec, #123).
+  `event<Detail>({ isAction: true })` declares an action event (Button's
+  `press`, MenuList's `action`; owner, 2026-12-08, #362, the change
+  details spec, Action events): its callback also gets the action's
+  `source`, `event` and `waitUntil()`, a Promise it returns or passes to
+  `waitUntil()` is a wait, and `ctx.emit()` returns it for `createPending`
+  in `dom/` to keep what ran pending.
 - Event names are camelCase (`pressStart`, `openChange`): the DOM event is
   lowercase (`pressstart`) and the callback prop is `onPressStart`. A
   bindable's change event defaults to `<name>Change`, where the name drops an
