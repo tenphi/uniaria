@@ -126,6 +126,10 @@ export function createStagedPreview(
         }
       }
     } catch (error) {
+      // A failed run carries out nothing later: the next ask starts from
+      // what shows now, so a choice that failed isn't kept by a hover.
+      kept = null;
+      wanted = shown?.key ?? null;
       running = null;
       throw error;
     }

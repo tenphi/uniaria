@@ -170,6 +170,26 @@ describe('createStagedPreview', () => {
     ]);
   });
 
+  it('forgets a choice whose staging failed', async () => {
+    const page = fakePage({ Density: 'normal', 'Font size': '14' });
+    let shouldFail = true;
+    const preview = createStagedPreview(page.agent, {
+      changesOf: (key) => {
+        if (key === 'compact' && shouldFail) {
+          shouldFail = false;
+          throw new Error('no presets');
+        }
+        return PRESETS[key] ?? [];
+      },
+    });
+    await expect(preview.choose('compact')).rejects.toThrow('no presets');
+    // Hovering another option and leaving keeps nothing.
+    await preview.show('roomy');
+    await preview.clear();
+    expect(page.values).toEqual({ Density: 'normal', 'Font size': '14' });
+    expect(preview.shownKey()).toBeNull();
+  });
+
   it('starts a new run for an ask made after a run ended', async () => {
     const { preview, values } = mount();
     await preview.show('compact');
