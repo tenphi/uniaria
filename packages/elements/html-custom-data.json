@@ -178,7 +178,7 @@
           "name": "disabled",
           "description": {
             "kind": "markdown",
-            "value": "`data-disabled` on every part, and hides the error. It doesn't disable the control: disable a native control yourself."
+            "value": "`data-disabled` on every part, and hides the error. It doesn't disable the control: disable a native control yourself. A disabled fieldset around the field does the same."
           },
           "valueSet": "v"
         },
@@ -243,6 +243,29 @@
         {
           "name": "UniAria",
           "url": "https://uniaria.tenphi.me/components/field/"
+        }
+      ]
+    },
+    {
+      "name": "uni-fieldset",
+      "description": {
+        "kind": "markdown",
+        "value": "Groups related fields under a legend in a fieldset, and disables them together."
+      },
+      "attributes": [
+        {
+          "name": "disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "The root's native `disabled`: the browser disables every native control in the set but those in its first legend, and every UniAria field in it follows. The element also reads the root's own `disabled`."
+          },
+          "valueSet": "v"
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/fieldset/"
         }
       ]
     },
@@ -3104,6 +3127,13 @@
           }
         },
         {
+          "name": "fieldset",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-fieldset>`: The outermost element, around the legend, the description and the fields."
+          }
+        },
+        {
           "name": "form",
           "description": {
             "kind": "markdown",
@@ -3482,7 +3512,7 @@
           "name": "Description",
           "description": {
             "kind": "markdown",
-            "value": "- `description` of `<uni-button>`: Optional.\n- `description` of `<uni-toggle-button>`: Optional.\n- `description` of `<uni-field>`: UniAria writes its `id` (unless it has one).\n- `description` of `<uni-text-field>`: As Field's description.\n- `description` of `<uni-checkbox>`: Optional.\n- `description` of `<uni-checkbox-group>`: Optional.\n- `description` of `<uni-dialog>`: Optional.\n- `description` of `<uni-popover>`: Optional.\n- `description` of `<uni-number-field>`: As Field's description.\n- `description` of `<uni-listbox>`: Optional.\n- `description` of `<uni-select>`: Optional.\n- `description` of `<uni-autocomplete>`: Optional.\n- `description` of `<uni-combobox>`: Optional.\n- `description` of `<uni-slider>`: As Field's description.\n- `description` of `<uni-tag-group>`: Optional.\n- `description` of `<uni-radio>`: Optional.\n- `description` of `<uni-radio-group>`: Optional.\n- `description` of `<uni-switch>`: Optional."
+            "value": "- `description` of `<uni-button>`: Optional.\n- `description` of `<uni-toggle-button>`: Optional.\n- `description` of `<uni-field>`: UniAria writes its `id` (unless it has one).\n- `description` of `<uni-fieldset>`: Optional.\n- `description` of `<uni-text-field>`: As Field's description.\n- `description` of `<uni-checkbox>`: Optional.\n- `description` of `<uni-checkbox-group>`: Optional.\n- `description` of `<uni-dialog>`: Optional.\n- `description` of `<uni-popover>`: Optional.\n- `description` of `<uni-number-field>`: As Field's description.\n- `description` of `<uni-listbox>`: Optional.\n- `description` of `<uni-select>`: Optional.\n- `description` of `<uni-autocomplete>`: Optional.\n- `description` of `<uni-combobox>`: Optional.\n- `description` of `<uni-slider>`: As Field's description.\n- `description` of `<uni-tag-group>`: Optional.\n- `description` of `<uni-radio>`: Optional.\n- `description` of `<uni-radio-group>`: Optional.\n- `description` of `<uni-switch>`: Optional."
           }
         },
         {
@@ -3651,6 +3681,13 @@
           "description": {
             "kind": "markdown",
             "value": "- `label` of `<uni-button>`: Optional.\n- `label` of `<uni-toggle-button>`: Optional.\n- `label` of `<uni-field>`: You own the content.\n- `label` of `<uni-text-field>`: As Field's label.\n- `label` of `<uni-checkbox>`: Names the checkbox.\n- `label` of `<uni-checkbox-group>`: Names the group.\n- `label` of `<uni-number-field>`: As Field's label.\n- `label` of `<uni-listbox>`: Optional.\n- `label` of `<uni-select>`: Names the trigger and the list.\n- `label` of `<uni-autocomplete>`: Names the input and the list.\n- `label` of `<uni-combobox>`: Names the input and the list.\n- `label` of `<uni-tabs>`: Optional.\n- `label` of `<uni-slider>`: Names the group and the thumbs.\n- `label` of `<uni-tag-group>`: Optional.\n- `label` of `<uni-radio>`: Names the radio.\n- `label` of `<uni-radio-group>`: Names the group.\n- `label` of `<uni-switch>`: Names the switch."
+          }
+        },
+        {
+          "name": "Legend",
+          "description": {
+            "kind": "markdown",
+            "value": "- `legend` of `<uni-fieldset>`: Optional."
           }
         },
         {

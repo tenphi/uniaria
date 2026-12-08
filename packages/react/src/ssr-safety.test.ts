@@ -9,6 +9,7 @@ const entries = {
   '@uniaria/react/button': () => import('./button'),
   '@uniaria/react/toggle-button': () => import('./toggle-button'),
   '@uniaria/react/field': () => import('./field'),
+  '@uniaria/react/fieldset': () => import('./fieldset'),
   '@uniaria/react/text-input': () => import('./text-input'),
   '@uniaria/react/number-input': () => import('./number-input'),
   '@uniaria/react/text-field': () => import('./text-field'),

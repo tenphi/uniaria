@@ -25,6 +25,11 @@
       "types": "./dist/field.d.ts",
       "default": "./dist/field.js"
     },
+    "./fieldset": {
+      "uniaria-source": "./src/fieldset.ts",
+      "types": "./dist/fieldset.d.ts",
+      "default": "./dist/fieldset.js"
+    },
     "./text-input": {
       "uniaria-source": "./src/text-input.ts",
       "types": "./dist/text-input.d.ts",

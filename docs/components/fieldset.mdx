@@ -1,0 +1,257 @@
+---
+title: Fieldset
+description: Groups related fields under a legend in a fieldset, and disables them together.
+---
+
+import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
+
+import css from './demos/fieldset.css?raw';
+import html from './demos/fieldset.html?raw';
+import javascript from './demos/fieldset.js?raw';
+
+A fieldset groups related fields, such as the lines of an address, under a
+legend. Its root is a native `<fieldset>`: the browser names the group from
+its legend and exposes it as a group, so a screen reader reads "group,
+Billing address" as focus enters it. Fieldset links a description to the
+group too, and disables every field in it with one prop.
+
+Every UniAria field and control in a disabled fieldset is disabled: its
+state, its `data-disabled` and its input follow the set, as the native
+controls in it do. That holds for a plain `<fieldset disabled>` as well, so
+you need Fieldset only for its parts and its state (see
+[Fields in a disabled fieldset](#fields-in-a-disabled-fieldset)).
+
+There is no WAI-ARIA pattern for a fieldset: it is HTML's own grouping,
+which HTML-AAM maps to `role="group"`.
+
+<Preview
+  title="Billing address"
+  scripts={['/demo/fieldset.js']}
+  html={html}
+  css={css}
+  javascript={javascript}
+/>
+
+## Usage
+
+<Tabs label="Usage">
+<Tab label="React">
+
+```tsx
+import { useFieldset } from '@uniaria/react/fieldset';
+
+export function BillingAddress(props: {
+  isSameAsShipping: boolean;
+  onSameAsShippingChange(isSame: boolean): void;
+}) {
+  const billing = useFieldset({ isDisabled: props.isSameAsShipping });
+  return (
+    <fieldset {...billing.parts.root}>
+      <legend {...billing.parts.legend}>
+        Billing address
+        <label>
+          <input
+            type="checkbox"
+            checked={props.isSameAsShipping}
+            onChange={(event) =>
+              props.onSameAsShippingChange(event.target.checked)
+            }
+          />
+          Same as shipping
+        </label>
+      </legend>
+      <p {...billing.parts.description}>Where we send the invoice.</p>
+      <Street name="billing-street" />
+      <City name="billing-city" />
+    </fieldset>
+  );
+}
+```
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+import { useFieldset } from '@uniaria/vue/fieldset';
+
+const isSameAsShipping = defineModel<boolean>({ required: true });
+
+const billing = useFieldset(() => ({ isDisabled: isSameAsShipping.value }));
+</script>
+
+<template>
+  <fieldset v-bind="billing.parts.root">
+    <legend v-bind="billing.parts.legend">
+      Billing address
+      <label>
+        <input v-model="isSameAsShipping" type="checkbox" />
+        Same as shipping
+      </label>
+    </legend>
+    <p v-bind="billing.parts.description">Where we send the invoice.</p>
+    <Street name="billing-street" />
+    <City name="billing-city" />
+  </fieldset>
+</template>
+```
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-fieldset id="billing" disabled>
+  <fieldset data-uni="fieldset">
+    <legend data-element="Legend">
+      Billing address
+      <label
+        ><input id="same" type="checkbox" checked /> Same as shipping</label
+      >
+    </legend>
+    <p data-element="Description">Where we send the invoice.</p>
+    <uni-text-field name="billing-street">…</uni-text-field>
+    <uni-text-field name="billing-city">…</uni-text-field>
+  </fieldset>
+</uni-fieldset>
+
+<script type="module">
+  import '@uniaria/elements/fieldset';
+  import '@uniaria/elements/text-field';
+
+  const same = document.querySelector('#same');
+  same.addEventListener('change', () => {
+    document.querySelector('#billing').isDisabled = same.checked;
+  });
+</script>
+```
+
+</Tab>
+</Tabs>
+
+`isDisabled` writes the root's native `disabled`. On `<uni-fieldset>`, the
+`disabled` attribute does the same, and a `disabled` you write on the
+`<fieldset>` itself in the markup counts as the element's.
+
+### The legend
+
+Render the legend as a `<legend>`, the root's first child, where you can. It
+names the group before scripts run, and HTML leaves the controls inside it
+enabled while the set is disabled: a "Same as shipping" checkbox there stays
+usable and can enable the set again. Fieldset also writes the legend's id in
+the root's `aria-labelledby`, so another element, such as a heading styled
+your way, names the group too; the controls inside it are disabled with the
+rest, though.
+
+### Fields in a disabled fieldset
+
+A field or a control follows any disabled `<fieldset>` around it, a
+Fieldset's or one in your own markup, unless it sits in that fieldset's
+first `<legend>`. Sets nest: a disabled set disables the sets inside it and
+everything they hold. A field in a disabled set:
+
+- **Reads disabled** in its state (`isDisabled`), and carries
+  `data-disabled` on its parts, so your disabled styles apply.
+- **Hides its error**, as `isDisabled` does, while keeping `isInvalid`.
+- **Leaves its native control to the browser.** The set disables an input,
+  a button or a select in it natively, and enables it again as soon as the
+  set is enabled, so a script can enable the set and focus a field at once.
+  The `disabled` attribute UniAria writes stays the field's own.
+- **Keeps its value in the form:** a [Form](./form.mdx) doesn't check it, a
+  native post leaves it out, and `handleSubmit` still gets its value, as for
+  any disabled field.
+
+The field follows the set once its parts attach in the browser: server HTML
+and the first render follow only its props. The browser disables the native
+controls in a `<fieldset disabled>` before scripts run, so nothing is
+usable meanwhile.
+
+All the fields follow a set: TextField, NumberField, Select, Combobox,
+Checkbox, Switch, the radios of a RadioGroup, CheckboxGroup, Slider and
+Field. Buttons, lists and other controls on their own don't follow a set
+yet; their native elements are still disabled by the browser.
+
+### A group of fields without a set
+
+To lay fields out side by side, such as a first and a last name, use a
+plain `<div>`: it needs no role and no state. Use a fieldset where the
+fields share a legend a person needs to hear, or where they are disabled
+together.
+
+## Anatomy
+
+| Part          | Element                                                   | Notes                                                                                                                                                                                                                |
+| ------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `root`        | `fieldset`                                                | The outermost element, around the legend, the description and the fields. UniAria writes `disabled` for `isDisabled`, and `aria-labelledby` and `aria-describedby` once the legend and the description are rendered. |
+| `legend`      | `legend`, the root's first child; or any element          | Optional. Names the group. UniAria writes its `id` (unless it has one).                                                                                                                                              |
+| `description` | any, directly in the set (outside any field); usually `p` | Optional. Describes the group: a screen reader reads it after the group's name. UniAria writes its `id` (unless it has one).                                                                                         |
+
+A part keeps an `id` you give it, and the root's references follow it. An
+id goes into a reference only once its part is rendered, so server HTML has
+the ids but not the references, and the native legend names the set until
+the parts attach.
+
+## Props
+
+| Prop         | Attribute  | Type      | Default | Description                                                                                                                                                                                                |
+| ------------ | ---------- | --------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `isDisabled` | `disabled` | `boolean` | `false` | The root's native `disabled`: the browser disables every native control in the set but those in its first legend, and every UniAria field in it follows. The element also reads the root's own `disabled`. |
+
+Fieldset has no events and no actions.
+
+## State
+
+| Field        | Type      | Meaning                                                                |
+| ------------ | --------- | ---------------------------------------------------------------------- |
+| `isDisabled` | `boolean` | Disabled by its own `isDisabled`, or by a disabled fieldset around it. |
+
+In React or Vue, select it with `useFieldsetState` (Vue gives a ref), and
+the component renders again only when it changes:
+
+```ts
+const isDisabled = useFieldsetState(billing, (state) => state.isDisabled);
+```
+
+On the custom element, read `element.instance.getState()`. See
+[State](../guide/state.md).
+
+## Styling
+
+| Attribute             | On               | When                                                        |
+| --------------------- | ---------------- | ----------------------------------------------------------- |
+| `data-uni="fieldset"` | root             | Always.                                                     |
+| `data-element`        | every other part | Always.                                                     |
+| `data-disabled`       | every part       | It is disabled, by `isDisabled` or by a set around it.      |
+| `disabled`            | root             | `isDisabled` is set. A set around it doesn't write its own. |
+
+A `<fieldset>` has a border, padding and a legend placed on the border by
+default; reset them in your CSS where your design draws a set differently.
+The optional default styles have no fieldset look: the demo above styles it
+in its CSS tab.
+
+## Accessibility
+
+- **Spoken output.** With a legend "Shipping address" and a description
+  "Where we send your order", a screen reader reads "group, Shipping
+  address, Where we send your order" as focus enters the set, and adds
+  "disabled" while the set is disabled. A legend that isn't a `<legend>`
+  reads the same, through `aria-labelledby`.
+- **Fields in a disabled set.** Browsers expose the controls in a disabled
+  set as disabled, and screen readers read them so. The fields' state and
+  styles follow the set too, so a custom widget, such as a listbox option,
+  reads disabled as well.
+- **Keep the legend short.** Screen readers read it as focus enters the
+  set: put longer help in the description.
+- **Focus.** Fieldset moves no focus: what happens to focus on a control the
+  set disables is up to the browser.
+
+## Compared with other libraries
+
+- **React Aria and Cube UI Kit** leave a fieldset to the browser, which
+  disables native controls only: custom widgets stay usable in a disabled
+  set, and disabled styles don't apply. UniAria's fields follow the set, as
+  native controls do.
+- **Field groups.** Some libraries have a field group component, a `<div>`
+  with no role or state to lay fields out. Use a `<div>` for that (see [A
+  group of fields without a set](#a-group-of-fields-without-a-set)).
+- **One legend.** A set has one `legend` part, which names it whatever its
+  element.

@@ -80,6 +80,7 @@ export default defineDocsConfig({
             items: [
               '/components/form',
               '/components/field',
+              '/components/fieldset',
               '/components/text-field',
               '/components/number-field',
               '/components/checkbox',

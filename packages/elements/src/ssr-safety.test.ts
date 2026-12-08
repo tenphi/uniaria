@@ -10,6 +10,7 @@ const entries = {
   '@uniaria/elements/button': () => import('./button'),
   '@uniaria/elements/toggle-button': () => import('./toggle-button'),
   '@uniaria/elements/field': () => import('./field'),
+  '@uniaria/elements/fieldset': () => import('./fieldset'),
   '@uniaria/elements/text-field': () => import('./text-field'),
   '@uniaria/elements/checkbox': () => import('./checkbox'),
   '@uniaria/elements/checkbox-group': () => import('./checkbox-group'),
@@ -53,6 +54,8 @@ describe('SSR safety', () => {
     expect(UniToggleButton).toBeUndefined();
     const { UniField } = await import('./field');
     expect(UniField).toBeUndefined();
+    const { UniFieldset } = await import('./fieldset');
+    expect(UniFieldset).toBeUndefined();
     const { UniTextField } = await import('./text-field');
     expect(UniTextField).toBeUndefined();
     const { UniCheckbox } = await import('./checkbox');

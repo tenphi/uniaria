@@ -19,6 +19,7 @@ import { VIRTUALIZER, renderTemplate } from '@uniaria/testing';
 import './button';
 import './toggle-button';
 import './field';
+import './fieldset';
 import './text-field';
 import './checkbox';
 import './checkbox-group';

@@ -16,6 +16,9 @@ gets focus. In a [Form](./form.mdx), it also binds the control's value to the
 form by its `name`. Field renders no control: its `control` part goes on
 yours.
 
+To group fields under a legend, and disable them together, put them in a
+[Fieldset](./fieldset.mdx).
+
 Every UniAria form component already has Field inside, with its own `label`,
 `description` and `error` parts: a TextField, a RadioGroup or a Combobox
 needs no Field around it (see [In UniAria components](#in-uniaria-components)).
@@ -300,6 +303,29 @@ Field owns them and replaces them.
 <uni-field described-by="password-rules">…</uni-field>
 ```
 
+### Character count
+
+A count of the characters typed, for a field with a maximum length, goes in
+the description: the control reads it when it gets focus, and nothing is
+announced while the user types. Set `maxlength` on a native control, so the
+browser stops at the maximum. In React or Vue, read the length with a
+selector, which renders again only when the length changes:
+
+```tsx
+const bio = useField({ name: 'bio' });
+const length = useFieldState(bio, (state) => String(state.value ?? '').length);
+
+<div {...bio.parts.root}>
+  <label {...bio.parts.label}>Bio</label>
+  <textarea {...bio.parts.control} maxLength={160} />
+  <p {...bio.parts.description}>{length} of 160 characters</p>
+</div>;
+```
+
+On the custom element, update the description on `valuechange`. A UniAria
+input works the same way: a [TextField](./text-field.mdx)'s `value` holds
+its text.
+
 ### In UniAria components
 
 Every UniAria form component has Field built in: its label, description and
@@ -398,7 +424,7 @@ The parts link like this:
 | ------------------ | ----------------------------- | --------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `isInvalid`        | `invalid`                     | `boolean` | —         | `aria-invalid="true"` on the control, removed when false (never `"false"`). Shows, links and announces the error. Unset in a [Form](./form.mdx), the form's errors decide it. |
 | `isRequired`       | `required`                    | `boolean` | `false`   | `aria-required="true"` on the control. Never the native `required`, which would start the browser's own validation.                                                           |
-| `isDisabled`       | `disabled`                    | `boolean` | `false`   | `data-disabled` on every part, and hides the error. It doesn't disable the control: disable a native control yourself.                                                        |
+| `isDisabled`       | `disabled`                    | `boolean` | `false`   | `data-disabled` on every part, and hides the error. It doesn't disable the control: disable a native control yourself. A disabled fieldset around the field does the same.    |
 | `controlId`        | —                             | `string`  | generated | The control's `id` while the control has none of its own. Server HTML from React or Vue has it, so the label's `for` is right before hydration.                               |
 | `labelElementType` | — (read from the label's tag) | `string`  | `'label'` | The label's tag. `for` goes on a `label` only.                                                                                                                                |
 | `labelledBy`       | `labelled-by`                 | `string`  | —         | More ids for the control's `aria-labelledby`, space-separated, after the label's.                                                                                             |
@@ -424,7 +450,7 @@ properties, and `event.preventDefault()` cancels the change.
 | -------------- | ------------------------------------------------------- | --------------------------------------------------------------------- |
 | `isInvalid`    | `boolean`                                               | The `isInvalid` prop, else in a form whether it holds errors.         |
 | `isRequired`   | `boolean`                                               | The `isRequired` prop.                                                |
-| `isDisabled`   | `boolean`                                               | The `isDisabled` prop, or the form's.                                 |
+| `isDisabled`   | `boolean`                                               | The `isDisabled` prop, the form's, or a disabled fieldset around it.  |
 | `isErrorShown` | `boolean`                                               | The error is shown: invalid and not disabled.                         |
 | `value`        | `unknown`                                               | The value: the control's, or the form's under its `name` while bound. |
 | `errors`       | `unknown[]`                                             | The form's errors for it; `[]` outside a form.                        |
@@ -456,7 +482,7 @@ On the custom element, read `element.instance.getState()`. See
 | `data-element`     | every other part | Always.                |
 | `data-invalid`     | every part       | `isInvalid` is set.    |
 | `data-required`    | every part       | `isRequired` is set.   |
-| `data-disabled`    | every part       | `isDisabled` is set.   |
+| `data-disabled`    | every part       | It is disabled.        |
 | `hidden`           | `error`          | The error isn't shown. |
 
 The state attributes go on every part, so you can style the label and the
@@ -487,6 +513,10 @@ invalid border; any other control, such as a group, keeps its own look.
 - **Disabled.** `isDisabled` hides the error, since a disabled control can't
   be fixed. A native control you disable reads "disabled, invalid" without
   the error text.
+- **In a disabled fieldset.** A field in a disabled `<fieldset>`, unless it
+  sits in the set's first `<legend>`, is disabled as by `isDisabled`, and
+  the browser disables its native control. See
+  [Fieldset](./fieldset.mdx#fields-in-a-disabled-fieldset).
 - **Groups.** A `role="group"` control announces neither invalid nor required;
   ARIA supports both on `radiogroup` but not on `group`. There, the error text
   in `aria-describedby` is all a screen reader user hears.

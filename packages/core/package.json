@@ -35,6 +35,11 @@
       "types": "./dist/field/index.d.ts",
       "default": "./dist/field/index.js"
     },
+    "./fieldset": {
+      "uniaria-source": "./src/components/fieldset/index.ts",
+      "types": "./dist/fieldset/index.d.ts",
+      "default": "./dist/fieldset/index.js"
+    },
     "./text-input": {
       "uniaria-source": "./src/components/text-input/index.ts",
       "types": "./dist/text-input/index.d.ts",
