@@ -94,6 +94,11 @@ export interface FieldRegistration {
   focusTarget(): HTMLElement | null;
   /** Whether focus is in the field. */
   hasFocus(): boolean;
+  /**
+   * An error the field shows of its own, ahead of the form's (TagField's
+   * refusal), or `null`: it fails a submit as an error does.
+   */
+  ownError?(): unknown;
   /** Ids to announce the field's error by: its label, then its error. */
   announcement(): string | undefined;
   /** The native controls the field submits through, in its form or not. */

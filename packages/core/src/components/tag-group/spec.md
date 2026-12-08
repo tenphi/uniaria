@@ -11,7 +11,8 @@ neither. There is no native element underneath.
 
 TagGroup is a control, as Listbox is: it composes Field for an optional
 label, description and error, and holds no form value. The text input that
-adds tags is a later field, TagField (Not part of TagGroup).
+adds tags is a field of its own, TagField (Not part of TagGroup;
+`../tag-field/spec.md`).
 
 Tags are data (`items`, root AGENTS.md → Collections), rendered with item
 parts as Listbox's options are. TagGroup never removes a tag itself: it asks
@@ -57,8 +58,9 @@ Not part of TagGroup:
 - **TagField**, a text input that adds tags, with suggestions (Resolved
   questions 12). It is a field, since it has a label: `<Name>Field`, as
   TextField; `<Name>Input` is for a control without labelling. TagGroup gives
-  it what it needs through `ctx.use()`: focus that falls back to the input, no
-  tab stop while empty, no typeahead.
+  it what it needs through `ctx.use()`: focus that falls back to the input
+  (`getFocusFallback`), no tab stop while empty, no typeahead
+  (`allowsTypeahead`). Its spec is `../tag-field/spec.md`.
 - **Adding tags.** The consumer adds items.
 - **Links.** A tag that is a link (React Aria's `href`) waits (Resolved
   questions 7). `action` reports a press, for a router.
@@ -136,6 +138,8 @@ Boolean props read as predicates. Keys are strings.
 | labelElementType     | `string`                                | `'span'`                                     | no       | —             | Field's. The element reads the label's tag.                                                                                                                                                     |
 | labelledBy           | `string \| undefined`                   | —                                            | no       | —             | Field's.                                                                                                                                                                                        |
 | describedBy          | `string \| undefined`                   | —                                            | no       | —             | Field's.                                                                                                                                                                                        |
+| allowsTypeahead      | `boolean`                               | `true`                                       | no       | —             | For composers, no attribute: `false` turns typeahead off, as TagField does, since typing on a tag belongs to its input.                                                                         |
+| getFocusFallback     | `() => HTMLElement \| null`             | —                                            | no       | —             | For composers, no attribute: the element focus goes to when the focused tag leaves and no enabled tag is left (`createRovingFocus`'s `fallback`), as TagField's input.                          |
 
 `Item` is whatever the accessors read. Without accessors it is
 `{ key: string; textValue: string; isDisabled?: boolean }`.
@@ -483,7 +487,7 @@ Aria's `useTagGroup`. TagGroup backs the chips; TagField (Resolved questions 12)
 will back the field. UI Kit's names that differ are listed here once, for
 the migration:
 
-- **TagInput** becomes TagField, a later spec: it has a label, so it is a
+- **TagInput** becomes TagField (`../tag-field/spec.md`): it has a label, so it is a
   `<Name>Field`; `<Name>Input` is UniAria's name for a control without one.
 - Its chip list's entries (`key`, `label`) become `items` with `key` and
   `textValue`, or `getTextValue`.

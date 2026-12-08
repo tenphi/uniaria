@@ -10,6 +10,11 @@
  * form's under the field's name, the form decides `isInvalid` unless the
  * consumer sets it, and Field shows the form's first error in `errorText`.
  * The checks run in the form; Field registers what they need.
+ *
+ * A composer may show an error of its own ahead of the form's
+ * (`api.showOwnError()`, TagField's refusal; TagField spec, Changes outside
+ * this spec): the field is invalid while it shows, `errorText` holds it,
+ * it is announced on each attempt, and it fails the form's submit.
  */
 
 import {
@@ -62,6 +67,14 @@ const textOf = (element: HTMLElement): string =>
   (element.textContent ?? '').replace(/\s+/g, ' ').trim();
 
 const identity = <T>(value: T) => value;
+
+/**
+ * A composer's own error (`api.showOwnError()`): its message. Each attempt
+ * is a new object, so the same message shown again is announced again.
+ */
+export interface FieldOwnError {
+  readonly message: string;
+}
 
 /** How Field alone follows a native control: by its value or its checked state. */
 type NativeKind = 'value' | 'checked' | 'multiple';
@@ -176,6 +189,9 @@ export const field = defineBehavior({
 
     // What a composing field handed over; Field alone binds its own value.
     let handed: FieldBinding<unknown> | undefined;
+    // A composer's own error, shown ahead of the form's.
+    let readOwnError: (() => FieldOwnError | null) | undefined;
+    const ownError = (): FieldOwnError | null => readOwnError?.() ?? null;
     const valueOf = (): Bindable<unknown> => handed?.value ?? props.value;
     const toForm = (value: unknown) => (handed?.toForm ?? identity)(value);
     const toField = (value: unknown) => (handed?.toField ?? identity)(value);
@@ -286,7 +302,8 @@ export const field = defineBehavior({
     // The state a bound field takes from its form (Form spec, What a bound
     // field hands over).
     const errors = () => view()?.state?.errors ?? NO_ERRORS;
-    const isInvalid = () => props.isInvalid() ?? errors().length > 0;
+    const isInvalid = () =>
+      ownError() !== null || (props.isInvalid() ?? errors().length > 0);
     // Its own `isDisabled` or its form's: what its native controls take as
     // `disabled`.
     const isNativelyDisabled = () =>
@@ -367,6 +384,7 @@ export const field = defineBehavior({
       element: () => partElement(ctx, 'root') ?? partElement(ctx, 'control'),
       focusTarget: () => handed?.focusTarget?.() ?? partElement(ctx, 'control'),
       hasFocus: isFocusWithin,
+      ownError: () => ownError()?.message ?? null,
       announcement: () =>
         references(
           isRendered('label') ? ctx.ids.label : props.labelledBy(),
@@ -475,7 +493,7 @@ export const field = defineBehavior({
     };
     ctx.watch(isErrorShown, (isShown) => {
       const error = partElement(ctx, 'error');
-      if (isShown && error && !bound()) speak(error);
+      if (isShown && error && !bound() && ownError() === null) speak(error);
     });
     // While shown, new text is announced too: the consumer owns it.
     partEffect(
@@ -495,12 +513,33 @@ export const field = defineBehavior({
         });
         return () => observer.disconnect();
       },
-      () => isErrorShown() && !bound(),
+      () => isErrorShown() && !bound() && ownError() === null,
     );
+
+    // A composer's own error is announced on each attempt, bound or not, as
+    // an error that appears: the error part's text once the binder wrote
+    // it, else the message itself.
+    ctx.watch(ownError, (error) => {
+      if (error === null) return;
+      ctx.afterFlush(() => {
+        const element = partElement(ctx, 'error');
+        const doc =
+          element?.ownerDocument ??
+          partElement(ctx, 'control')?.ownerDocument ??
+          (ctx.env.document as Document | undefined);
+        if (element && !element.hidden && textOf(element)) {
+          spoken = textOf(element);
+          announce(spoken, { document: element.ownerDocument });
+        } else if (doc) {
+          announce(error.message, { document: doc });
+        }
+      });
+    });
 
     // A bound field's errors come from its checks, so what is said depends
     // on why they changed (Form spec, Live announcements).
-    const shownError = () => (isErrorShown() && view() ? errors()[0] : null);
+    const shownError = () =>
+      isErrorShown() && view() && ownError() === null ? errors()[0] : null;
     const say = (isLabelled: boolean) =>
       ctx.afterFlush(() => {
         const error = partElement(ctx, 'error');
@@ -603,6 +642,15 @@ export const field = defineBehavior({
       },
       /** A user's change from a custom control (Form spec, Actions). */
       setValue: (value: unknown) => valueOf().set(value),
+      /**
+       * Shows a composer's own error ahead of the form's, while `read`
+       * returns one (TagField's refusal). Call it once, in the composer's
+       * `setup()`.
+       */
+      showOwnError(read: () => FieldOwnError | null) {
+        readOwnError = read;
+      },
+      ownError,
     };
   },
   expose({ props, api }) {
@@ -689,12 +737,14 @@ export const field = defineBehavior({
       error: {
         attrs: { id: ids.error, hidden: flag(!isErrorShown), ...state },
       },
-      // Element-owned: the first error, when it is text (Form spec, Errors
-      // shown).
+      // Element-owned: a composer's own error, else the first error, when
+      // it is text (Form spec, Errors shown).
       errorText: {
         attrs: state,
         properties: {
-          textContent: typeof errors[0] === 'string' ? errors[0] : '',
+          textContent:
+            api.ownError()?.message ??
+            (typeof errors[0] === 'string' ? errors[0] : ''),
         },
       },
     };

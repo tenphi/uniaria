@@ -399,6 +399,7 @@ change it sets off, a press's included, reports the source `agent`.
 | Menu          | `menu`                     | `open`, `value` while any is selectable                        | `setOpen`, `activate`                                          | `items`        |
 | Tree          | `tree`                     | `expanded`; `value` or `checked`                               | `setExpanded`, `expand`, `collapse`                            | every row      |
 | TagGroup      | `tag-group`                | `value`, `multiple` while selectable                           | `setValue`, `clear` while selectable; `remove` while removable | `items`        |
+| TagField      | `tag-field`                | `value` (a list), `query` ← `inputValue`                       | `add`, `remove`, `setValue`, `clear`, `setQuery`               | its values     |
 
 The kinds are UI SDK's names for the same widgets (Resolved questions 1),
 so an agent's step like

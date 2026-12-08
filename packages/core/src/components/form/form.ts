@@ -434,6 +434,11 @@ export const form = defineBehavior({
       return record;
     };
     const ownerOf = (record: FieldRecord) => record.registrations.at(-1);
+    /** Whether a field shows an error of its own (TagField's refusal). */
+    const hasOwnError = (registration: Registration) => {
+      const own = registration.field.ownError?.();
+      return own !== null && own !== undefined;
+    };
     const isActive = (record: FieldRecord) => record.registrations.length > 0;
     const isEqualFor = (record: FieldRecord | undefined) =>
       (record && ownerOf(record)?.field.options().isEqual) ?? isShallowEqual;
@@ -1117,7 +1122,8 @@ export const form = defineBehavior({
       const candidates: Candidate[] = [];
       for (const record of records.values()) {
         const registration = ownerOf(record);
-        if (!registration || record.errors.length === 0) continue;
+        if (!registration) continue;
+        if (record.errors.length === 0 && !hasOwnError(registration)) continue;
         const element =
           registration.field.element() ?? registration.field.focusTarget();
         if (element) candidates.push({ element, registration });
@@ -1225,6 +1231,16 @@ export const form = defineBehavior({
         const errors: Record<string, readonly unknown[]> = {
           ...result.errors,
         };
+        // An error a field shows of its own fails it too (TagField's
+        // refusal), ahead of the form's.
+        for (const record of activeRecords()) {
+          const registration = ownerOf(record);
+          if (!registration || !hasOwnError(registration)) continue;
+          errors[record.key] = [
+            registration.field.ownError?.(),
+            ...(errors[record.key] ?? []),
+          ];
+        }
         for (const control of unbound) {
           const name =
             (control as HTMLInputElement).name || control.id || 'control';

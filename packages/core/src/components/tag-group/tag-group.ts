@@ -7,9 +7,10 @@
  *
  * - Focus roves between the tags (`createRovingFocus`): all four arrows in
  *   reading order, wrapping with `shouldFocusWrap`, Home, End and
- *   typeahead. Disabled tags take focus too, unless the whole group is
- *   disabled (Resolved questions 9). Recovery moves focus off a tag whose
- *   item left `items`.
+ *   typeahead (`allowsTypeahead`). Disabled tags take focus too, unless the
+ *   whole group is disabled (Resolved questions 9). Recovery moves focus
+ *   off a tag whose item left `items`, to `getFocusFallback()` once no
+ *   enabled tag is left (TagField's input).
  * - A press, Enter or Space selects or toggles a selectable tag
  *   (`createSelection`, `allowsEmptySelection`), then reports `action`.
  * - Delete, Backspace and a press on `tagRemove` only ask (`remove`): the
@@ -145,6 +146,12 @@ export const tagGroup = defineBehavior({
     }),
     // A grid can't be labelled natively.
     ...labellingProps('span'),
+    // For composers (TagField): typing on a tag can belong to an input, and
+    // focus can fall back to it once no enabled tag is left.
+    allowsTypeahead: prop(true, { attribute: false }),
+    getFocusFallback: prop<(() => HTMLElement | null) | undefined>(undefined, {
+      attribute: false,
+    }),
   },
   events: {
     // A commit event: not removing the item is the refusal (Events).
@@ -248,7 +255,17 @@ export const tagGroup = defineBehavior({
       axis: () => 'both',
       isWrapping: props.shouldFocusWrap,
       isFocusableWhenDisabled: () => !isDisabled(),
-      allowsTypeahead: () => true,
+      allowsTypeahead: props.allowsTypeahead,
+      // A composer's element once no enabled tag is left (TagField's input),
+      // else the rule: the next tag, else the previous, else the list.
+      fallback() {
+        const fallback = props.getFocusFallback();
+        if (!fallback) return undefined;
+        const hasEnabled = collection().options.some(
+          (option) => !option.isDisabled,
+        );
+        return hasEnabled ? undefined : (fallback() ?? undefined);
+      },
       // Before any focus, the first selected tag (Keyboard).
       initialKey() {
         if (!isSelectable()) return null;

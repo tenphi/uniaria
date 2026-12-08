@@ -302,6 +302,11 @@ nothing, and Lion makes the error a live region.
   changed, and it is read when the control gets focus.
 - Nothing is announced while the field is disabled (the error is hidden), or
   when the error part isn't rendered or is empty.
+- A composer's own error (TagField's refusal, the TagField spec) comes
+  ahead of the form's: the field is invalid, the error part shows it and
+  `errorText` holds it, and Form's submit fails while it shows. Field
+  announces it each time the composer gives a new one, a repeat included,
+  and without an error part too.
 
 ## Character count
 

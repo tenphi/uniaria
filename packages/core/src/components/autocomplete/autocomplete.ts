@@ -9,7 +9,10 @@
  * Inline, the default, the list is always shown and the filter is on from
  * the start. In popup mode (`hasPopup`), for definitions such as Combobox, it
  * asks to open and close the list and owns the button; its composer shows
- * the list in a popup and decides what settling the text does.
+ * the list in a popup and decides what settling the text does. Without a
+ * list (`hasList: false`), for TagField without suggestions, the input is a
+ * plain text field: no combo box attributes, no keys, nothing filters, opens
+ * or is announced (TagField spec, Changes outside this spec).
  */
 
 import {
@@ -208,6 +211,9 @@ export const autocomplete = defineBehavior({
     loadingDelay: prop(DEFAULT_LOADING_DELAY),
     // Popup mode, for definitions that show the list in a popup.
     hasPopup: prop(false, { attribute: false }),
+    // `false` makes the input a plain text field, for a composer that shows
+    // no list (TagField without suggestions).
+    hasList: prop(true, { attribute: false }),
     isOpen: bindable(false, { attribute: false }),
     popupTrigger: prop<AutocompletePopupTrigger>('input', {
       attribute: false,
@@ -259,8 +265,9 @@ export const autocomplete = defineBehavior({
     const value = keyList(props.value);
     const inputValue = props.inputValue;
     const isPopup = () => props.hasPopup();
-    /** The list shows: always inline, while open in popup mode. */
-    const isShown = () => !isPopup() || props.isOpen.get();
+    const hasList = () => props.hasList();
+    /** The list shows: always inline, while open in popup mode; never without one. */
+    const isShown = () => hasList() && (!isPopup() || props.isOpen.get());
     const inputElement = () =>
       partElement(ctx, 'input') as HTMLInputElement | null;
 
@@ -317,6 +324,7 @@ export const autocomplete = defineBehavior({
 
     const filtering = ctx.state<Filtering>('auto');
     const isFiltering = () => {
+      if (!hasList()) return false;
       const now = filtering.get();
       return now === 'auto' ? !isPopup() : now === 'on';
     };
@@ -671,7 +679,9 @@ export const autocomplete = defineBehavior({
 
     let opening: Opening = 'typing';
     const open = (how: Opening, change?: ChangeOptions) => {
-      if (!isPopup() || isDisabled() || props.isOpen.get()) return;
+      if (!isPopup() || !hasList() || isDisabled() || props.isOpen.get()) {
+        return;
+      }
       // Opened again after typing that matches nothing, the list shows
       // every option (Filtering).
       if (how !== 'typing' && isFiltering() && visible()?.size === 0) {
@@ -760,6 +770,7 @@ export const autocomplete = defineBehavior({
     });
     ctx.watch(
       () => {
+        if (!hasList()) return -1;
         if (props.isLoading()) return LOADING;
         const count = list.api.collection().options.length;
         if (isPopup()) return props.isOpen.get() ? count : -1;
@@ -786,6 +797,7 @@ export const autocomplete = defineBehavior({
     // `input` filters and clears the highlight, even when the text is the
     // value already; in popup mode it opens the list on non-blank text.
     const afterTyping = (change: ChangeOptions, isInserting: boolean) => {
+      if (!hasList()) return;
       const typed = text();
       filtering.set('on');
       highlight(null, false);
@@ -830,6 +842,7 @@ export const autocomplete = defineBehavior({
     const revertText = () => editing.api.revert();
 
     const onInputKeyDown = (keyEvent: KeyboardEvent) => {
+      if (!hasList()) return;
       if (keyEvent.defaultPrevented || isComposing(keyEvent)) return;
       if (isDisabled() || keyEvent.ctrlKey || keyEvent.metaKey) return;
       const isNowShown = isShown();
@@ -1075,6 +1088,8 @@ export const autocomplete = defineBehavior({
       // composer of popup mode names its own, and needs a popup part.
       ctx.effect(() => {
         const check = () => {
+          // Without a list, the composer names its input.
+          if (!hasList()) return;
           if (isPopup()) {
             if (!partElement(ctx, 'popup')) {
               warn(
@@ -1149,6 +1164,7 @@ export const autocomplete = defineBehavior({
       open: () => open('button'),
       close: () => close(),
       showAll: () => filtering.set('off'),
+      hasList,
       type,
       isMultiple: () => props.selectionMode() === 'multiple',
       /**
@@ -1188,6 +1204,7 @@ export const autocomplete = defineBehavior({
     const editing = api.editing.connect().root as DomPartProps;
     const buttonRoot = api.trigger.connect().root as DomPartProps;
     const isPopup = props.hasPopup();
+    const hasList = props.hasList();
     const isShown = api.isShown();
     const isDisabled = api.field.api.isDisabled();
     const state = {
@@ -1197,7 +1214,7 @@ export const autocomplete = defineBehavior({
       'data-required': flag(props.isRequired()),
       'data-invalid': flag(api.field.api.isInvalid()),
       'data-validating': flag(api.field.api.status() === 'validating'),
-      'data-empty': flag(api.list.state().isEmpty),
+      'data-empty': flag(hasList && api.list.state().isEmpty),
       'data-focus-within': flag(api.isFocusWithin()),
       'data-focus-visible': flag(api.isFocusVisible()),
       'data-loading': flag(api.isLoadingShown()),
@@ -1215,6 +1232,28 @@ export const autocomplete = defineBehavior({
     const listRoot = listParts.list as DomPartProps;
     const listId = listRoot.attrs.id;
     const highlighted = isShown ? api.list.api.focusedKey() : null;
+    // Without a list, a plain text field: the hints are the consumer's.
+    const comboboxAttrs = hasList
+      ? {
+          role: 'combobox',
+          'aria-autocomplete': 'list',
+          'aria-expanded': String(isShown),
+          'aria-controls': listId,
+          // Only once the option's element exists: an id that resolves to
+          // nothing is non-conforming, and Chromium drops the relation
+          // (virtualization spec, ARIA). It waits after typing highlights a
+          // match (The highlight while typing).
+          'aria-activedescendant':
+            highlighted === null ||
+            api.isDescendantHeld() ||
+            !api.list.api.isRendered('option', highlighted)
+              ? undefined
+              : itemId(api.list.api.base(), 'option', highlighted),
+          autocomplete: 'off',
+          autocorrect: 'off',
+          spellcheck: 'false',
+        }
+      : {};
     const input: DomPartProps = {
       ...editing,
       attrs: {
@@ -1223,23 +1262,7 @@ export const autocomplete = defineBehavior({
         'data-hovered': undefined,
         'data-focused': undefined,
         ...control.attrs,
-        role: 'combobox',
-        'aria-autocomplete': 'list',
-        'aria-expanded': String(isShown),
-        'aria-controls': listId,
-        // Only once the option's element exists: an id that resolves to
-        // nothing is non-conforming, and Chromium drops the relation
-        // (virtualization spec, ARIA). It waits after typing highlights a
-        // match (The highlight while typing).
-        'aria-activedescendant':
-          highlighted === null ||
-          api.isDescendantHeld() ||
-          !api.list.api.isRendered('option', highlighted)
-            ? undefined
-            : itemId(api.list.api.base(), 'option', highlighted),
-        autocomplete: 'off',
-        autocorrect: 'off',
-        spellcheck: 'false',
+        ...comboboxAttrs,
         ...state,
       },
       on: mergeHandlers(editing.on ?? {}, api.inputHandlers),
