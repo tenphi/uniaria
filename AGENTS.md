@@ -831,7 +831,11 @@ reordering). TagGroup joined on 2026-12-07 (owner, the TagGroup spec,
 #318), a control and a collection, with its element `<uni-tag-group>`.
 TagField joined on 2026-12-08 (owner, #362), a field with its element
 `<uni-tag-field>`: the text input that adds tags, built in its spec's three
-steps (free-form tags, suggestions, clearing and creating).
+steps (free-form tags, suggestions, clearing and creating). Fieldset joined
+on 2026-12-08 (owner, #362, the Field spec), with its element
+`<uni-fieldset>`: fields grouped under a legend in a `<fieldset>` that
+disables them together, and every field, then every control, following a
+disabled `<fieldset>` around it, built in two steps.
 
 Button also covers navigation (link mode with `href`); there is no separate
 Link component. Field plus a text control is `<Name>Field` (TextField,
