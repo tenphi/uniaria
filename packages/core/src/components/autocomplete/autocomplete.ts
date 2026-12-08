@@ -46,6 +46,7 @@ import { collectionItems, listValue, toKeys } from '../agent';
 import {
   labelControl,
   labellingProps,
+  nativelyDisabled,
   validityProps,
 } from '../field/labelling';
 import { keyList, keysOf } from '../listbox/keys';
@@ -1271,6 +1272,9 @@ export const autocomplete = defineBehavior({
     // element with no focusable child is one in Firefox and Chromium.
     const tabStop = isPopup ? {} : { tabindex: '-1' };
     const scrollerRoot = listParts.scroller as DomPartProps;
+    // A disabled fieldset disables the native controls itself (Field spec,
+    // A disabled fieldset).
+    const isNativelyDisabled = api.field.api.isNativelyDisabled();
     return {
       root: withState(fieldParts.root),
       label: withState(fieldParts.label),
@@ -1279,8 +1283,8 @@ export const autocomplete = defineBehavior({
         attrs: { ...fieldParts.root.attrs, ...state },
         on: { mousedown: api.onWrapperMouseDown },
       } satisfies DomPartProps,
-      input,
-      button: buttonPart,
+      input: nativelyDisabled(input, isNativelyDisabled),
+      button: nativelyDisabled(buttonPart, isNativelyDisabled),
       popup: {
         attrs: state,
         ...(isPopup ? { on: api.pressHandlers } : {}),

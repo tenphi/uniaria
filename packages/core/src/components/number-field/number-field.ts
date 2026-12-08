@@ -33,6 +33,7 @@ import { formFieldProps, heldReader, readFormProps } from '../field/binding';
 import {
   labelControl,
   labellingProps,
+  nativelyDisabled,
   validityProps,
 } from '../field/labelling';
 import { checkNumber } from '../form/constraints';
@@ -287,6 +288,9 @@ export const numberField = defineBehavior({
     });
     const input = box.input as DomPartProps;
     const wrapper = box.root as DomPartProps;
+    // A disabled fieldset disables the native controls itself (Field spec,
+    // A disabled fieldset).
+    const isNativelyDisabled = api.field.api.isNativelyDisabled();
 
     return {
       root: withState(parts.root),
@@ -299,16 +303,16 @@ export const numberField = defineBehavior({
       label: withState(parts.label),
       // Field labels and describes the input, over NumberInput's
       // `aria-labelledby`.
-      input: {
-        ...input,
-        attrs: { ...input.attrs, ...control.attrs, ...state },
-      } satisfies DomPartProps,
-      increment: box.increment,
-      decrement: box.decrement,
+      input: nativelyDisabled(
+        { ...input, attrs: { ...input.attrs, ...control.attrs, ...state } },
+        isNativelyDisabled,
+      ),
+      increment: nativelyDisabled(box.increment, isNativelyDisabled),
+      decrement: nativelyDisabled(box.decrement, isNativelyDisabled),
       hiddenInput: {
         attrs: {
           type: 'hidden',
-          disabled: flag(api.field.api.isDisabled()),
+          disabled: flag(isNativelyDisabled),
           ...api.field.api.submitAttrs(),
         },
         properties: { value: formValue(api.input.state().value) },

@@ -116,8 +116,12 @@ export const checkbox = defineBehavior({
         : props.isIndeterminate();
     const toggle = createToggle(ctx, {
       external: selection,
+      // The group's own or its form's: a disabled fieldset reaches the
+      // checkbox through its own Field, and leaves its input to the browser
+      // (Field spec, A disabled fieldset).
       isDisabled: () =>
-        props.isDisabled() || (group()?.state().isDisabled ?? false),
+        props.isDisabled() ||
+        (group()?.api.field.api.isNativelyDisabled() ?? false),
       isReadOnly: () =>
         props.isReadOnly() || (group()?.state().isReadOnly ?? false),
       // Unset without a group, so a form decides it.
