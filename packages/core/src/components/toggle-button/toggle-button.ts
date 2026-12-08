@@ -72,7 +72,9 @@ export const toggleButton = defineBehavior({
     return { button: inner, tooltip, select, isSelected };
   },
   expose({ api }) {
-    return { ...api.button.state(), isSelected: api.isSelected() };
+    // A composed button never goes pending (Button spec, Pending).
+    const { isPending: _isPending, ...state } = api.button.state();
+    return { ...state, isSelected: api.isSelected() };
   },
   connect({ api }) {
     const { root, label, description, frame, extras } = api.button.connect();

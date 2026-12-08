@@ -32,6 +32,7 @@ import type {
   ViewContext,
 } from './define';
 import { linkTarget, partMarker } from './define';
+import { createActionReport } from './action';
 import type { ChangeOptions } from './change';
 import { createChangeDetails } from './change';
 import type { ObservedChange } from './observe';
@@ -188,7 +189,7 @@ interface ItemEffect {
   readonly cleanups: Map<string, () => void>;
 }
 
-type Callback = ((value: unknown, details?: unknown) => void) | undefined;
+type Callback = ((value: unknown, details?: unknown) => unknown) | undefined;
 
 let counter = 0;
 
@@ -696,6 +697,21 @@ export function createInstance<D extends AnyDefinition>(
       },
       emit(name, detail, change) {
         const callback = readProps()[callbackName(name)] as Callback;
+        if (scoped.events[name]?.isAction) {
+          // An action event: its callback may wait (change details spec,
+          // Action events).
+          const report = createActionReport(change);
+          let returned: unknown;
+          try {
+            returned = callback?.(detail, report.details);
+          } catch (error) {
+            // Throws as any callback does; waits it passed still end
+            // handled.
+            report.finish()?.then(undefined, () => undefined);
+            throw error;
+          }
+          return report.finish(returned) as never;
+        }
         if (change === undefined) {
           callback?.(detail);
           return;

@@ -91,6 +91,15 @@ export function withChangeSource<T>(source: ChangeSource, run: () => T): T {
   }
 }
 
+/**
+ * Who asked, from what the definition passed: the source
+ * `withChangeSource()` sets while it runs, else the one `changeOf()` worked
+ * out, else `programmatic`.
+ */
+export function changeSource(options?: ChangeOptions): ChangeSource {
+  return override ?? options?.source ?? 'programmatic';
+}
+
 /** The details for one change, from what the definition passed. */
 export function createChangeDetails(
   options: ChangeOptions | undefined,
@@ -101,7 +110,7 @@ export function createChangeDetails(
   return {
     reason: options?.reason ?? fallbackReason,
     ...(options?.event === undefined ? {} : { event: options.event }),
-    source: override ?? options?.source ?? 'programmatic',
+    source: changeSource(options),
     cancel() {
       if (isCanceled) return;
       isCanceled = true;

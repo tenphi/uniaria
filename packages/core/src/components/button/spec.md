@@ -265,7 +265,8 @@ Resolved questions 3.
   passes to `details.waitUntil()`, makes the button pending until it
   settles; on the element, a `press` listener calls
   `event.waitUntil(promise)` while the event dispatches. Several waits count
-  as one, settled when all have (`Promise.all`).
+  as one, settled when all have, rejected with the first rejection once
+  all have (`Promise.allSettled`).
 - **From the consumer.** `isPending` makes it pending while true, for state
   the app already holds, such as a form's `isSubmitting` (React Aria's
   `isPending`). The button is pending while either holds.

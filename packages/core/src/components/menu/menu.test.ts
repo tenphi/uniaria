@@ -92,7 +92,7 @@ describe('closing after an item runs, by press', () => {
     });
   });
 
-  it('closes before it reports the action', () => {
+  it('reports the action, then closes, so a wait could keep it open', () => {
     const order: string[] = [];
     const instance = options({
       onOpenChange: (isOpen: boolean) => order.push(`open ${isOpen}`),
@@ -100,6 +100,6 @@ describe('closing after an item runs, by press', () => {
       onAction: (key: string) => order.push(`action ${key}`),
     });
     instance.batch(() => instance.api.list.api.activate('name'));
-    expect(order).toEqual(['value name', 'open false', 'action name']);
+    expect(order).toEqual(['value name', 'action name', 'open false']);
   });
 });

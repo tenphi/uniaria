@@ -143,6 +143,7 @@ See [bindables in setup](#bindables-in-setup) for how changes flow, and
 
 ```ts
 event<Detail = void>(options?: { hasDetails: true }): EventSpec<Detail>
+event<Detail = void>(options: { isAction: true }): ActionEventSpec<Detail>
 ```
 
 Declares an event the component reports, under `events`, by camelCase name:
@@ -157,6 +158,24 @@ a custom element its DOM event carries `reason`, `source` and `event` and
 can't be cancelled. A `<key>Commit` event with details also tells the
 [agent bridge](./agent.md#observedchange) that a person's steps on `<key>`
 are committed.
+
+With `{ isAction: true }`, it is an action event, such as Button's `press`
+and MenuList's `action`: something a person ran, which can wait (see
+[Actions that wait](../guide/state.md#actions-that-wait)). Its callback
+gets `(detail, details)`, the details being `ActionDetails`: `source`,
+`event` and `waitUntil(promise)`. `ctx.emit()` returns one Promise for
+whatever the callback returned or passed to `waitUntil()`, or `undefined`
+when it waited for nothing; pass it to
+[`createPending`](./dom.md#createpending) to keep the component, or one
+item, pending. `waitUntil()` throws once the callback has returned. A
+Promise that `popupResult()` marked isn't a wait when returned, only when
+passed to `waitUntil()`: Dialog's `openForResult()` marks its own, since it
+settles when the dialog closes. On a custom element the DOM event carries
+`source`, `event` and `waitUntil()` and can't be cancelled.
+
+A composing definition passes a composed action event on by returning
+what its own `emit()` returned, with the details it got:
+`onAction: (key, details) => ctx.emit('action', key, details)`.
 
 ### Options
 
@@ -238,25 +257,25 @@ isn't public: consumers read the public state and change it through props
 and the few members the definition lists as [actions](#actions). Everything
 `setup()` needs from the outside comes through `ctx`:
 
-| Member                             | Description                                                                                                                                                   |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `props`                            | One reader per prop: a function for a `prop()`, a [`Bindable`](#bindables-in-setup) for a `bindable()`. Read props here every time; never copy them.          |
-| `ids`                              | Each part's id now: the id its element carries, else its `idOf` prop, else `<instance id>-<part>`. Read it where you use it.                                  |
-| `env`                              | Host objects from the adapter. `env.document` is the element's document in the custom-element adapter; React passes none.                                     |
-| `state(initial)`                   | A `Cell<T>` of internal state: `get()` and `set(value)`. Setting a different value (`Object.is`) notifies.                                                    |
-| `memo(deps, compute)`              | A getter that calls `compute(...deps())` again only when a dependency changes (`Object.is`).                                                                  |
-| `effect(fn)`                       | Runs `fn` when the instance starts, and the cleanup it returns when it stops. Never on the server.                                                            |
-| `watch(read, callback)`            | After each flush, calls `callback(value, previous)` when `read()` changed (`Object.is`). Only while started.                                                  |
-| `emit(name, detail, change?)`      | Reports one of the definition's events: React calls `on<Name>`, the element dispatches the DOM event; `change` gives a `hasDetails` event its details.        |
-| `element(part)`                    | The element rendered for a part, or `null`. Typed `unknown`: read it with [`partElement`](./dom.md#parts-and-effects).                                        |
-| `itemElement(part, key)`           | The element rendered for an item part and key, or `null`.                                                                                                     |
-| `itemEffect(part, effect)`         | Runs `effect(key, element)` for each element of an item part as it attaches, while started; its cleanup runs when the element detaches or the instance stops. |
-| `invalidateItems(keys?)`           | Marks the items whose `connectItem()` props changed for a reason other than props, so only they are written again. With no keys, every item.                  |
-| `batch(fn)`                        | Runs `fn` and flushes once at the end. Part handlers are batched already; batch listeners you add to the document yourself.                                   |
-| `afterFlush(fn)`                   | Runs `fn` once the flush under way has called every watcher and the adapter's binder, so the DOM shows the change; at once when nothing is flushing.          |
-| `use(definition, props, options?)` | Composes another definition into this instance. See [composition](#composition).                                                                              |
-| `owner(definition)`                | The owner instance, or `undefined`. See [owners and links](#owners-and-links).                                                                                |
-| `link(key, select?)`               | The linked instance, or `undefined`. See [owners and links](#owners-and-links).                                                                               |
+| Member                             | Description                                                                                                                                                                            |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `props`                            | One reader per prop: a function for a `prop()`, a [`Bindable`](#bindables-in-setup) for a `bindable()`. Read props here every time; never copy them.                                   |
+| `ids`                              | Each part's id now: the id its element carries, else its `idOf` prop, else `<instance id>-<part>`. Read it where you use it.                                                           |
+| `env`                              | Host objects from the adapter. `env.document` is the element's document in the custom-element adapter; React passes none.                                                              |
+| `state(initial)`                   | A `Cell<T>` of internal state: `get()` and `set(value)`. Setting a different value (`Object.is`) notifies.                                                                             |
+| `memo(deps, compute)`              | A getter that calls `compute(...deps())` again only when a dependency changes (`Object.is`).                                                                                           |
+| `effect(fn)`                       | Runs `fn` when the instance starts, and the cleanup it returns when it stops. Never on the server.                                                                                     |
+| `watch(read, callback)`            | After each flush, calls `callback(value, previous)` when `read()` changed (`Object.is`). Only while started.                                                                           |
+| `emit(name, detail, change?)`      | Reports one of the definition's events: React calls `on<Name>`, the element dispatches the DOM event; `change` gives a `hasDetails` event its details. Returns an action event's wait. |
+| `element(part)`                    | The element rendered for a part, or `null`. Typed `unknown`: read it with [`partElement`](./dom.md#parts-and-effects).                                                                 |
+| `itemElement(part, key)`           | The element rendered for an item part and key, or `null`.                                                                                                                              |
+| `itemEffect(part, effect)`         | Runs `effect(key, element)` for each element of an item part as it attaches, while started; its cleanup runs when the element detaches or the instance stops.                          |
+| `invalidateItems(keys?)`           | Marks the items whose `connectItem()` props changed for a reason other than props, so only they are written again. With no keys, every item.                                           |
+| `batch(fn)`                        | Runs `fn` and flushes once at the end. Part handlers are batched already; batch listeners you add to the document yourself.                                                            |
+| `afterFlush(fn)`                   | Runs `fn` once the flush under way has called every watcher and the adapter's binder, so the DOM shows the change; at once when nothing is flushing.                                   |
+| `use(definition, props, options?)` | Composes another definition into this instance. See [composition](#composition).                                                                                                       |
+| `owner(definition)`                | The owner instance, or `undefined`. See [owners and links](#owners-and-links).                                                                                                         |
+| `link(key, select?)`               | The linked instance, or `undefined`. See [owners and links](#owners-and-links).                                                                                                        |
 
 ### Bindables in setup
 
@@ -737,6 +756,8 @@ browser. See [Testing](./testing.md).
 | `Instance<D>`                                   | A running component. See [Instance](#instance).                                                                                                                                               |
 | `ChangeDetails<EventType?>`                     | A change callback's second argument: `reason`, `source`, `event`, `cancel()`, `isCanceled`.                                                                                                   |
 | `ChangeReason`, `ChangeSource`                  | The [reasons and sources](../guide/state.md#why-a-value-changed) a change reports.                                                                                                            |
+| `ActionDetails<EventType?>`, `ActionEventSpec`  | An [action event](#event)'s callback's second argument (`source`, `event`, `waitUntil()`), and its spec.                                                                                      |
+| `EmitResult<Spec>`                              | What `ctx.emit()` returns for an event: an action event's wait, else nothing.                                                                                                                 |
 | `ChangeOptions`                                 | What `Bindable.set()` takes: from `changeOf()`, or a composed definition's details passed on.                                                                                                 |
 | `Definition`, `AnyDefinition`                   | A definition; `AnyDefinition` for code generic over definitions.                                                                                                                              |
 | `PartProps`                                     | Framework-neutral part props.                                                                                                                                                                 |

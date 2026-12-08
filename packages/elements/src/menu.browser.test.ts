@@ -3,6 +3,7 @@ import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
+import type { UniActionEvent } from './define-element';
 import './menu';
 
 afterEach(async () => {
@@ -173,6 +174,40 @@ describe('<uni-menu> inside an item', () => {
     await expect.poll(() => ran).toEqual(['copy-link']);
     await expect.poll(() => root.isOpen).toBe(false);
     expect(share.isOpen).toBe(false);
+    await expect.poll(() => document.activeElement).toBe(trigger);
+  });
+
+  it('keeps every level open while a submenu item waits, and closes them all once it resolves', async () => {
+    document.body.innerHTML = TREE;
+    const root = document.querySelector<MenuHost>('#actions')!;
+    const share = document.querySelector<MenuHost>('#share')!;
+    let resolve!: () => void;
+    const work = new Promise<void>((done) => (resolve = done));
+    const ran: string[] = [];
+    // The submenu's action bubbles to the root's host, as its own does.
+    root.addEventListener('action', (event) => {
+      const action = event as UniActionEvent<string>;
+      ran.push(action.detail);
+      action.waitUntil(work);
+    });
+    const trigger = root.querySelector('button')!;
+    trigger.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect.poll(() => document.activeElement).toBe(byKey('rename'));
+    await userEvent.keyboard('{ArrowDown}{ArrowRight}');
+    await expect.poll(() => document.activeElement).toBe(byKey('email'));
+    await userEvent.keyboard('{Enter}');
+    expect(ran).toEqual(['email']);
+    expect(byKey('email').getAttribute('aria-busy')).toBe('true');
+    expect(byKey('email').hasAttribute('data-pending')).toBe(true);
+    expect(share.isOpen).toBe(true);
+    expect(root.isOpen).toBe(true);
+    expect(document.activeElement).toBe(byKey('email'));
+
+    resolve();
+    await expect.poll(() => root.isOpen).toBe(false);
+    expect(share.isOpen).toBe(false);
+    expect(byKey('email').hasAttribute('data-pending')).toBe(false);
     await expect.poll(() => document.activeElement).toBe(trigger);
   });
 

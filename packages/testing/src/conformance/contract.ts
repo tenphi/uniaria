@@ -18,7 +18,16 @@ import type { TemplateNode } from './template';
 export interface MountRequest {
   /** Definition name: `button`. */
   readonly component: string;
-  /** Initial props, passed the way the adapter's consumers pass them. */
+  /**
+   * Initial props, passed the way the adapter's consumers pass them. An
+   * `on<Event>` function prop (`onPress`, `onValueChange`) is the
+   * scenario's handler of one of the component's events, called with
+   * `(detail, details)` after `record()`, its result returned: React and
+   * Vue pass it as the callback prop. Custom elements call it from a
+   * listener with the same details, built from the DOM event: `reason`,
+   * `source`, `event`, `cancel()` as its `preventDefault()`, and an action
+   * event's `waitUntil()`, which also gets a Promise the handler returns.
+   */
   readonly props: Readonly<Record<string, unknown>>;
   /** The consumer's markup. Part elements carry `part`. */
   readonly template: readonly TemplateNode[];

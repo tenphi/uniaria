@@ -186,6 +186,44 @@ read when they run, so inline functions are fine: there is nothing to
 memoize. In Vue they are props, not emits; call `emit` from one to pass the
 event on.
 
+### Actions that wait
+
+A few events report an action a person ran: Button's `press`, and `action`
+on MenuList and Menu. Their callback gets a second argument, the action's
+details, and the action can wait:
+
+```tsx
+const save = useButton({
+  // Pending until the request settles.
+  onPress: () => saveDocument(),
+});
+```
+
+| Detail               | What it tells you or does                        |
+| -------------------- | ------------------------------------------------ |
+| `source`             | Who ran it, as a change's source                 |
+| `event`              | The DOM event behind it, when there is one       |
+| `waitUntil(promise)` | Keeps the action pending until `promise` settles |
+
+A Promise the callback returns, or passes to `waitUntil()` while it runs,
+keeps the button or the menu item pending until it settles; several settle
+together. While pending it refuses to run again, carries `aria-disabled`,
+`aria-busy` and `data-pending`, and screen readers hear "Loading" once it
+has waited a second (`pendingAnnouncement`). A rejection ends pending
+without an unhandled rejection; show the error from your callback. The
+Promise a dialog's `openForResult()` returns isn't waited for: it settles
+when the dialog closes.
+
+On a custom element the event carries `source`, `event` and `waitUntil()` as
+properties. Call `event.waitUntil()` while the listener runs; a later call
+throws:
+
+```js
+button.addEventListener('press', (event) => {
+  event.waitUntil(fetch('/api/save', { method: 'POST' }));
+});
+```
+
 ## Reading state
 
 Each component exposes its _public state_: the values listed in the State

@@ -274,9 +274,19 @@ export const reactAdapter: ConformanceAdapter = {
     let instance: Instance | undefined;
     let actions: object = {};
     let current = resolveProps(props);
-    const callbacks: Record<string, (detail: unknown) => void> = {};
+    // Records each event, then calls the scenario's own handler of the
+    // same name, if any, and returns what it returned: an action event's
+    // wait (change details spec, Action events).
+    const callbacks: Record<string, (...args: unknown[]) => unknown> = {};
     for (const name of events) {
-      callbacks[callbackName(name)] = (detail) => record(name, detail);
+      const key = callbackName(name);
+      callbacks[key] = (detail, ...rest) => {
+        record(name, detail);
+        const handler = current[key];
+        return typeof handler === 'function'
+          ? (handler as (...args: unknown[]) => unknown)(detail, ...rest)
+          : undefined;
+      };
     }
 
     const root = createRoot(container);

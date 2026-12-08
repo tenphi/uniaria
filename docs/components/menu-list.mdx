@@ -366,6 +366,27 @@ A disabled item still takes focus, so a screen reader reads it as
 disabled, with its description saying why. Pressing it, or Enter and Space
 on it, does nothing.
 
+### Pending items
+
+An action that returns a Promise, or passes one to `waitUntil()` (the
+second argument's in React and Vue, the `action` event's on the custom
+element), keeps its item pending until the Promise settles. A pending item
+keeps focus, carries `aria-disabled="true"`, `aria-busy="true"` and
+`data-pending`, reads "busy, disabled", and runs nothing again; other items
+still run. A rejection ends pending too: UniAria handles it and warns in
+development, so show the error from your handler. Once an item has been
+pending for a second, screen readers hear `pendingAnnouncement` ("Loading"
+by default), since they don't read a change to `aria-busy`. In a
+[Menu](./menu.mdx#actions-that-wait), a pending item also keeps the menu
+open.
+
+```tsx
+const edit = useMenuList({
+  items: actions,
+  onAction: (key) => (key === 'duplicate' ? duplicateFile() : undefined),
+});
+```
+
 ## Anatomy
 
 | Part              | Element                    | Notes                                                                                                                                            |
@@ -385,42 +406,46 @@ and the parts inside it, the group's on `group` and `groupLabel`.
 
 ## Props
 
-| Prop                                                                                | Attribute                 | Type                               | Default  | Description                                                                                                       |
-| ----------------------------------------------------------------------------------- | ------------------------- | ---------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
-| `items`                                                                             | — (a property, or markup) | `readonly Item[]`                  | `[]`     | The items and groups, in order.                                                                                   |
-| `getKey`, `getTextValue`, `isItemDisabled`, `getChildren`, `getHref`, `getShortcut` | — (properties)            | `(item: Item) => …`                | fields   | How to read an item: `item.key`, `item.textValue`, `item.isDisabled`, `item.items`, `item.href`, `item.shortcut`. |
-| `getSelectionMode`                                                                  | — (a property)            | `(group: Item) => SelectionMode`   | field    | A group's own mode, `group.selectionMode` by default; `undefined` takes `selectionMode`.                          |
-| `disabledKeys`                                                                      | `disabled-keys` (JSON)    | `readonly string[]`                | `[]`     | Disabled items, by key.                                                                                           |
-| `selectionMode`                                                                     | `selection-mode`          | `'none' \| 'single' \| 'multiple'` | `'none'` | The mode of items outside groups, and of groups without their own.                                                |
-| `value` / `defaultValue`                                                            | — (properties)            | `readonly string[]`                | `[]`     | The checked keys, across every group. `null` checks nothing.                                                      |
-| `shouldFocusWrap`                                                                   | `focus-wrap`              | `boolean`                          | `true`   | The arrows go from the last item to the first and back. `focus-wrap="false"` turns it off.                        |
-| `isDisabled`                                                                        | `disabled`                | `boolean`                          | `false`  | Every item is disabled, and the list has `aria-disabled`.                                                         |
-| `labelledBy`                                                                        | `labelled-by`             | `string`                           | —        | Ids of the elements that name the list. Without it, give the root an `aria-label`.                                |
+| Prop                                                                                | Attribute                 | Type                               | Default     | Description                                                                                                       |
+| ----------------------------------------------------------------------------------- | ------------------------- | ---------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------- |
+| `items`                                                                             | — (a property, or markup) | `readonly Item[]`                  | `[]`        | The items and groups, in order.                                                                                   |
+| `getKey`, `getTextValue`, `isItemDisabled`, `getChildren`, `getHref`, `getShortcut` | — (properties)            | `(item: Item) => …`                | fields      | How to read an item: `item.key`, `item.textValue`, `item.isDisabled`, `item.items`, `item.href`, `item.shortcut`. |
+| `getSelectionMode`                                                                  | — (a property)            | `(group: Item) => SelectionMode`   | field       | A group's own mode, `group.selectionMode` by default; `undefined` takes `selectionMode`.                          |
+| `disabledKeys`                                                                      | `disabled-keys` (JSON)    | `readonly string[]`                | `[]`        | Disabled items, by key.                                                                                           |
+| `selectionMode`                                                                     | `selection-mode`          | `'none' \| 'single' \| 'multiple'` | `'none'`    | The mode of items outside groups, and of groups without their own.                                                |
+| `value` / `defaultValue`                                                            | — (properties)            | `readonly string[]`                | `[]`        | The checked keys, across every group. `null` checks nothing.                                                      |
+| `shouldFocusWrap`                                                                   | `focus-wrap`              | `boolean`                          | `true`      | The arrows go from the last item to the first and back. `focus-wrap="false"` turns it off.                        |
+| `isDisabled`                                                                        | `disabled`                | `boolean`                          | `false`     | Every item is disabled, and the list has `aria-disabled`.                                                         |
+| `labelledBy`                                                                        | `labelled-by`             | `string`                           | —           | Ids of the elements that name the list. Without it, give the root an `aria-label`.                                |
+| `pendingAnnouncement`                                                               | `pending-announcement`    | `string`                           | `'Loading'` | What screen readers hear, politely, once an item has been pending for a second. `''` says nothing.                |
 
 ## Events
 
-| Event         | Callback prop   | Detail              | When                                                                                                             |
-| ------------- | --------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `valuechange` | `onValueChange` | `readonly string[]` | A checkable item was pressed, or Enter or Space ran it. Never for a value you set.                               |
-| `action`      | `onAction`      | `string` (the key)  | An item ran: a press, Enter or Space. Not for a link, which navigates, nor a disabled item. After `valuechange`. |
+| Event         | Callback prop   | Detail              | When                                                                                                                                                   |
+| ------------- | --------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `valuechange` | `onValueChange` | `readonly string[]` | A checkable item was pressed, or Enter or Space ran it. Never for a value you set.                                                                     |
+| `action`      | `onAction`      | `string` (the key)  | An item ran: a press, Enter or Space. Not for a link, which navigates, nor a disabled or pending item. After `valuechange`. Can make the item pending. |
 
 A checkable item reports `action` too, after `valuechange`, so one handler
 hears every item. `onValueChange` gets the change's details second, with the
 reason `option` (see
-[Why a value changed](../guide/state.md#why-a-value-changed)).
+[Why a value changed](../guide/state.md#why-a-value-changed)), and
+`onAction(key, details)` the action's details: `source`, `event` and
+`waitUntil()` (see [Actions that wait](../guide/state.md#actions-that-wait)).
 
 The element dispatches each event on itself, bubbling, with the detail in
 `event.detail`; `valuechange` is cancelable and carries the same `reason`
 and `source` as properties, and `event.preventDefault()` cancels the
-change.
+change. `action` carries `source`, `event` and `waitUntil()`.
 
 ## State
 
-| Field        | Type                | Meaning                              |
-| ------------ | ------------------- | ------------------------------------ |
-| `value`      | `readonly string[]` | The checked keys.                    |
-| `focusedKey` | `string \| null`    | The item with focus; `null` outside. |
-| `isDisabled` | `boolean`           | The whole list is disabled.          |
+| Field         | Type                | Meaning                                                   |
+| ------------- | ------------------- | --------------------------------------------------------- |
+| `value`       | `readonly string[]` | The checked keys.                                         |
+| `focusedKey`  | `string \| null`    | The item with focus; `null` outside.                      |
+| `isDisabled`  | `boolean`           | The whole list is disabled.                               |
+| `pendingKeys` | `readonly string[]` | The items whose action is pending, in the order they ran. |
 
 Select what you need with `useMenuListState`, and the component renders
 again only when it changes. On the custom element, read
@@ -440,6 +465,7 @@ again only when it changes. On the custom element, read
 | `data-checkable`       | item       | `checkbox` or `radio`: room and shape for the check mark. |
 | `data-link`            | item       | It is a link.                                             |
 | `data-disabled`        | every part | The item is disabled, or the whole list.                  |
+| `data-pending`         | item       | Its action is pending. It also has `aria-busy="true"`.    |
 | `hidden`               | empty      | While there are items.                                    |
 
 ```css
@@ -496,7 +522,8 @@ stop, on the item focused last.
 - **Positions.** Every item is rendered, so browsers count the positions
   ("position 1, set size 5") without `aria-posinset`.
 - **Spoken output.** An item reads "menuitem, Rename, position 1, set size
-  5"; a disabled one "menuitem, Delete, disabled"; radios
+  5"; a disabled one "menuitem, Delete, disabled"; a pending one
+  "menuitem, Duplicate, busy, disabled"; radios
   "menuitemradio, Name, checked, position 1, set size 2"; a checkbox
   "menuitemcheckbox, Hidden files, not checked"; a group "group, Sort by".
   Without an `itemLabel`, a description inside the item joins its name

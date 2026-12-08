@@ -47,7 +47,7 @@ the items marked for a real device or screen reader stay open.
 | 20. Mobile viewport    | Built; unverified on a device                         | `dom/viewport.ts`, `dom/input-hints.ts`, their tests                            |
 | 21. Canvas             | Built, with connections; pinch unverified on a device | `dom/canvas.ts`, `dom/connect.ts`, their browser tests                          |
 | 22. Virtualization     | Built; Listbox and Tree run on it                     | `dom/virtualizer.ts`, `dom/virtual.ts`, `virtual/`, their tests                 |
-| 23. Pending actions    | Specified (2026-12-08, #362); not built               | `dom/pending.ts`; Button and Menu conformance                                   |
+| 23. Pending actions    | Built for Button and MenuList (2026-12-08, #362)      | `dom/pending.ts`, its tests; Button, MenuList and Menu conformance              |
 | 24. Input history      | Built                                                 | `dom/input-history.ts`, its tests                                               |
 | 25. Scroll picker      | Built, standalone; not a Listbox option               | `dom/scroll-picker.ts`, its browser tests, `<uni-listbox>`'s in elements        |
 
@@ -975,12 +975,15 @@ returns its wait: a Promise the callback returned or passed to
   reads the result to stay open.
 - `isPending(key?)` says whether `key`, or the whole component, is pending;
   `keys()` lists the keys pending now, a new array on each change, so a
-  list can invalidate its items by the difference; `isAnyPending()` covers
+  list can invalidate its items by the difference (the same array until
+  then, so a `pendingKeys` state stays equal); `isAnyPending()` covers
   both. An `isPending` option adds pending the consumer holds (Button's
   `isPending` prop) to the whole component's.
 - The component refuses what is pending itself: Button passes
   `isDisabled() || isPending()` to `createPress`, which prevents the click,
-  and MenuList refuses its pending items. Pending sets no attributes:
+  and MenuList refuses its pending items. `createPress` lets the click a
+  keyboard press that just ran causes through, even when the press made
+  the part disabled, so Space still submits a form, or opens a link, once. Pending sets no attributes:
   each component writes `aria-disabled="true"`, `aria-busy="true"` and
   `data-pending` on its part.
 - The announcement: once `isAnyPending()` has held for 1000 ms, the live

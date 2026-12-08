@@ -854,6 +854,9 @@ export function createPress(
         return;
       }
       if (isNestedControl(originOf(event), target)) return;
+      // The key of a press that just ran, which made the part disabled or
+      // pending: its activation (Space's click) is still that press's.
+      if (shouldIgnoreClick) return;
       if (isPressKey(event, target)) event.preventDefault();
     },
     pointerdown(event) {
@@ -937,12 +940,15 @@ export function createPress(
       ) {
         return;
       }
-      if (options.isDisabled()) {
-        event.preventDefault();
-        return;
-      }
+      // The click a keyboard press that just ran causes (Space on a submit
+      // button, a link Space opens) is that press's, even if the press made
+      // the part disabled or pending (Button spec, Pending).
       if (shouldIgnoreClick) {
         shouldIgnoreClick = false;
+        return;
+      }
+      if (options.isDisabled()) {
+        event.preventDefault();
         return;
       }
       if (active) {

@@ -9,6 +9,14 @@
  * and its `extras` beside it, outside the root, which carry its state, with
  * hover counted over the frame.
  *
+ * Pending (spec, Pending; owner, 2026-12-08, #362): `press` is an action
+ * event, so a Promise `onPress` returns, or passes to `waitUntil()`, keeps
+ * it pending until it settles (`createPending`), as `isPending` does. While
+ * pending it is `aria-disabled` and `aria-busy`, keeps focus and refuses
+ * presses as while disabled, which also prevents a submit button's and a
+ * link's click. A composing definition's `onPress` returns nothing, so its
+ * button never goes pending.
+ *
  * A definition that composes Button can give it a long press through its
  * internal `api.setLongPress()` (Menu's trigger in long press mode, Menu
  * spec, Pointer and touch): `createPress`'s long press, its description
@@ -16,8 +24,10 @@
  */
 
 import {
+  changeOf,
   createFocus,
   createHover,
+  createPending,
   createPress,
   mergeHandlers,
   partEffect,
@@ -98,11 +108,13 @@ export const button = defineBehavior({
     }),
     shouldExcludeFromTabOrder: prop(false),
     shouldPreventFocusOnPress: prop(false),
+    isPending: prop(false),
+    pendingAnnouncement: prop('Loading'),
   },
   events: {
     pressStart: event<PressEvent>(),
     pressEnd: event<PressEvent>(),
-    press: event<PressEvent>(),
+    press: event<PressEvent>({ isAction: true }),
     focusChange: event<boolean>(),
   },
   setup(ctx) {
@@ -117,14 +129,25 @@ export const button = defineBehavior({
     const isRendered = (part: OptionalPart) =>
       rendered.get().split(' ').includes(part);
 
+    const pending = createPending(ctx, {
+      part: 'root',
+      isPending: ctx.props.isPending,
+      announcement: ctx.props.pendingAnnouncement,
+    });
+
     let longPress: ButtonLongPress | undefined;
     const press = createPress(ctx, {
       part: 'root',
-      isDisabled: ctx.props.isDisabled,
+      // Pending refuses presses as disabled does, and prevents the click
+      // that would submit a form or follow a link again (Pending).
+      isDisabled: () => ctx.props.isDisabled() || pending.isPending(),
       shouldPreventFocusOnPress: ctx.props.shouldPreventFocusOnPress,
       onPressStart: (detail) => ctx.emit('pressStart', detail),
       onPressEnd: (detail) => ctx.emit('pressEnd', detail),
-      onPress: (detail) => ctx.emit('press', detail),
+      onPress: (detail) =>
+        void pending.track(
+          ctx.emit('press', detail, changeOf('press', detail)),
+        ),
       // Read on every press, so a long press comes and goes with the
       // composing definition's props.
       get onLongPress() {
@@ -167,6 +190,7 @@ export const button = defineBehavior({
       isHovered: hover.isHovered,
       isFocused: focus.isFocused,
       isFocusVisible: focus.isFocusVisible,
+      isPending: () => pending.isPending(),
       handlers: mergeHandlers(
         press.handlers,
         hover.handlersFor('root'),
@@ -187,6 +211,7 @@ export const button = defineBehavior({
       isFocused: api.isFocused(),
       isFocusVisible: api.isFocusVisible(),
       isDisabled: props.isDisabled(),
+      isPending: api.isPending(),
     };
   },
   connect({ props, ids, api }) {
@@ -197,7 +222,9 @@ export const button = defineBehavior({
     // Native disabled drops focus; aria-disabled keeps it.
     const isNativelyDisabled =
       isDisabled && isNative && !props.isFocusableWhenDisabled();
-    const isAriaDisabled = isDisabled && !isNativelyDisabled;
+    const isPending = api.isPending();
+    // Pending keeps focus, so it says so with aria-disabled (Pending).
+    const isAriaDisabled = !isNativelyDisabled && (isDisabled || isPending);
     const isFocusable =
       !isDisabled || props.isFocusableWhenDisabled() || isNative;
     const tabindex = props.shouldExcludeFromTabOrder() ? '-1' : '0';
@@ -207,6 +234,7 @@ export const button = defineBehavior({
       'data-focused': flag(api.isFocused()),
       'data-focus-visible': flag(api.isFocusVisible()),
       'data-disabled': flag(isDisabled),
+      'data-pending': flag(isPending),
     };
     const root: DomPartProps = {
       attrs: {
@@ -215,6 +243,7 @@ export const button = defineBehavior({
         role: role(isLink, isNative, isDisabled),
         disabled: flag(isNativelyDisabled),
         'aria-disabled': isAriaDisabled ? 'true' : undefined,
+        'aria-busy': isPending ? 'true' : undefined,
         tabindex: isFocusable ? tabindex : undefined,
         ...state,
         // The whole attributes while a part or a tooltip is there; else the
