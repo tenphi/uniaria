@@ -5,12 +5,15 @@
  * from CSS variables. The anatomy and ARIA per state, the value text, the
  * keyboard map, pointer and touch drags on the thumbs and the track, focus,
  * forms, the two events, public state, render counts and spoken output.
- * Field's own linking is Field's suite. Everything here is phase 11.
+ * Field's own linking is Field's suite. Phase 11, but for any number of
+ * thumbs (owner, 2026-12-08, #362): the indexed thumbs and inputs, keyed by
+ * index, their names, bounds, positions, output, keys, presses on stacked
+ * thumbs, forms, render counts and spoken output, which are phase 29.
  */
 
-import { defineConformance, h } from '@uniaria/testing';
+import { defineConformance, h, partSelector } from '@uniaria/testing';
 import type { Mounted, TemplateElement, TemplateNode } from '@uniaria/testing';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 
 import type { SliderProps, SliderState } from './types';
 
@@ -18,6 +21,8 @@ type MountedSlider = Mounted<SliderProps, SliderState>;
 
 const PHASE = { phase: 11 } as const;
 const TOUCH = { phase: 11, needs: ['touch'] } as const;
+/** Any number of thumbs (owner, 2026-12-08, #362). */
+const THUMBS = { phase: 29 } as const;
 
 const EVENTS = ['valueChange', 'valueCommit'];
 
@@ -69,6 +74,11 @@ interface SliderOptions {
   readonly hasOutput?: boolean;
   /** Render the end thumb and its input. */
   readonly isRange?: boolean;
+  /**
+   * Render this many indexed thumbs and inputs, keyed `"0"` on, in place of
+   * the named ones.
+   */
+  readonly thumbs?: number;
   readonly inputId?: string;
   readonly hasDescription?: boolean;
   /** Put a grip in the first thumb, 6 px right of its center (3 units). */
@@ -93,12 +103,45 @@ function slider({
   labelId,
   hasOutput = false,
   isRange = false,
+  thumbs,
   inputId,
   hasDescription = true,
   hasGrip = false,
   isVertical = false,
   lang = 'en-US',
 }: SliderOptions = {}): TemplateElement {
+  const named = [
+    h(
+      'div',
+      { part: 'thumb', class: 'sl-thumb' },
+      h('input', {
+        part: 'input',
+        type: 'range',
+        ...(inputId ? { id: inputId } : {}),
+      }),
+      ...(hasGrip ? [h('span', { class: 'sl-grip' })] : []),
+    ),
+    ...(isRange
+      ? [
+          h(
+            'div',
+            { part: 'endThumb', class: 'sl-thumb' },
+            h('input', { part: 'endInput', type: 'range' }),
+          ),
+        ]
+      : []),
+  ];
+  const indexed = Array.from({ length: thumbs ?? 0 }, (_, index) =>
+    h(
+      'div',
+      { part: 'indexedThumb', 'data-key': String(index), class: 'sl-thumb' },
+      h('input', {
+        part: 'indexedInput',
+        'data-key': String(index),
+        type: 'range',
+      }),
+    ),
+  );
   return h(
     'div',
     {
@@ -125,25 +168,7 @@ function slider({
       { part: 'track', class: 'sl-track' },
       h('div', { part: 'fill', class: 'sl-fill' }),
       ...MARKS.map(markOf),
-      h(
-        'div',
-        { part: 'thumb', class: 'sl-thumb' },
-        h('input', {
-          part: 'input',
-          type: 'range',
-          ...(inputId ? { id: inputId } : {}),
-        }),
-        ...(hasGrip ? [h('span', { class: 'sl-grip' })] : []),
-      ),
-      ...(isRange
-        ? [
-            h(
-              'div',
-              { part: 'endThumb', class: 'sl-thumb' },
-              h('input', { part: 'endInput', type: 'range' }),
-            ),
-          ]
-        : []),
+      ...(thumbs === undefined ? named : indexed),
     ),
     ...(hasDescription
       ? [h('p', { part: 'description' }, 'Drag or use the arrow keys')]
@@ -199,6 +224,42 @@ function inputOf(mounted: MountedSlider): HTMLInputElement {
 
 function endInputOf(mounted: MountedSlider): HTMLInputElement {
   return mounted.part('endInput') as HTMLInputElement;
+}
+
+/** An indexed part by its key. */
+function itemPart(
+  mounted: MountedSlider,
+  part: 'indexedThumb' | 'indexedInput',
+  index: number,
+): HTMLElement {
+  const element = mounted.container.querySelector<HTMLElement>(
+    `${partSelector('slider', part)}[data-key="${index}"]`,
+  );
+  if (!element) throw new Error(`No ${part} "${index}".`);
+  return element;
+}
+
+/** The indexed thumb at an index. */
+const thumbAt = (mounted: MountedSlider, index: number) =>
+  itemPart(mounted, 'indexedThumb', index);
+
+/** The indexed input at an index. */
+const inputAt = (mounted: MountedSlider, index: number) =>
+  itemPart(mounted, 'indexedInput', index) as HTMLInputElement;
+
+/** Every indexed input's value, in order. */
+function inputValues(mounted: MountedSlider, count: number): string[] {
+  return Array.from({ length: count }, (_, index) =>
+    inputAt(mounted, index),
+  ).map((input) => input.value);
+}
+
+/** Every indexed input's bounds, `[min, max]`, in order. */
+function boundsOf(mounted: MountedSlider, count: number): string[][] {
+  return Array.from({ length: count }, (_, index) => {
+    const input = inputAt(mounted, index);
+    return [input.min, input.max];
+  });
 }
 
 function byId(mounted: MountedSlider, id: string): HTMLElement {
@@ -2041,6 +2102,722 @@ export const sliderConformance = defineConformance<SliderProps, SliderState>(
           expect(await heard()).toEqual([]);
         },
         PHASE,
+      );
+    });
+
+    group('any number of thumbs', () => {
+      scenario(
+        'renders a thumb and an input per value by index, each bounded by its neighbours',
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: page({ label: 'Levels', thumbs: 3 }),
+            props: { defaultValue: [20, 50, 80] },
+          });
+          expect(mounted.state().value).toEqual([20, 50, 80]);
+          expect(inputValues(mounted, 3)).toEqual(['20', '50', '80']);
+          expect(boundsOf(mounted, 3)).toEqual([
+            ['0', '50'],
+            ['20', '80'],
+            ['50', '100'],
+          ]);
+          const ids = [0, 1, 2].map((index) => inputAt(mounted, index).id);
+          expect(ids).not.toContain('');
+          expect(new Set(ids).size).toBe(3);
+          for (const index of [0, 1, 2]) {
+            const input = inputAt(mounted, index);
+            expect(input.type).toBe('range');
+            expect(input.getAttribute('step')).toBe('1');
+            expect(input.getAttribute('aria-describedby')).toBe(
+              mounted.part('description').id,
+            );
+            expect(thumbAt(mounted, index).style.touchAction).toBe('none');
+            const style = getComputedStyle(input);
+            expect([
+              style.position,
+              style.opacity,
+              style.pointerEvents,
+            ]).toEqual(['absolute', '0', 'none']);
+          }
+          expect(inputAt(mounted, 1).getAttribute('aria-valuetext')).toBe('50');
+
+          await mounted.setProps({ minStepsBetweenThumbs: 5 });
+          expect(boundsOf(mounted, 3)).toEqual([
+            ['0', '45'],
+            ['25', '75'],
+            ['55', '100'],
+          ]);
+        },
+        THUMBS,
+      );
+
+      scenario(
+        'places every thumb, and each position by index on the root',
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: page({ thumbs: 3 }),
+            props: { defaultValue: [20, 50, 80], maxValue: 200 },
+          });
+          const root = mounted.part('root');
+          expect(
+            [0, 1, 2].map((index) =>
+              percent(thumbAt(mounted, index), '--slider-position'),
+            ),
+          ).toEqual([10, 25, 40]);
+          expect(
+            [0, 1, 2].map((index) =>
+              percent(root, `--slider-position-${index}`),
+            ),
+          ).toEqual([10, 25, 40]);
+          expect(percent(root, '--slider-start')).toBe(10);
+          expect(percent(root, '--slider-end')).toBe(40);
+        },
+        THUMBS,
+      );
+
+      scenario(
+        'sets each position by index on the root for one thumb and a pair too',
+        async ({ mount }) => {
+          const one = await mount({
+            template: page(),
+            props: { defaultValue: 25 },
+          });
+          expect(percent(one.part('root'), '--slider-position-0')).toBe(25);
+
+          const pair = await mount({
+            template: page({ isRange: true }),
+            props: { defaultValue: [20, 80] },
+          });
+          expect(percent(pair.part('root'), '--slider-position-0')).toBe(20);
+          expect(percent(pair.part('root'), '--slider-position-1')).toBe(80);
+        },
+        THUMBS,
+      );
+
+      scenario(
+        'names each thumb from thumbLabels, then the label',
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: page({ label: 'Levels', thumbs: 3 }),
+            props: {
+              defaultValue: [20, 50, 80],
+              thumbLabels: ['Low', 'Medium', 'High'],
+            },
+          });
+          const label = mounted.part('label');
+          ['Low', 'Medium', 'High'].forEach((name, index) => {
+            const input = inputAt(mounted, index);
+            expect(input.getAttribute('aria-label')).toBe(name);
+            expect(input.getAttribute('aria-labelledby')).toBe(
+              `${input.id} ${label.id}`,
+            );
+          });
+        },
+        THUMBS,
+      );
+
+      scenario(
+        'labels three thumbs without names by the label alone, and warns in development',
+        async ({ mount }) => {
+          const spy = vi
+            .spyOn(console, 'warn')
+            .mockImplementation(() => undefined);
+          try {
+            const mounted = await mount({
+              template: page({ label: 'Levels', thumbs: 3 }),
+              props: { defaultValue: [20, 50, 80] },
+            });
+            const label = mounted.part('label');
+            for (const index of [0, 1, 2]) {
+              const input = inputAt(mounted, index);
+              expect(input.hasAttribute('aria-label')).toBe(false);
+              expect(input.getAttribute('aria-labelledby')).toBe(label.id);
+            }
+            const messages = spy.mock.calls.map((call) => String(call[0]));
+            expect(
+              messages.some(
+                (message) =>
+                  message.includes('slider') && message.includes('thumbLabels'),
+              ),
+              messages.join(' / '),
+            ).toBe(true);
+          } finally {
+            spy.mockRestore();
+          }
+        },
+        THUMBS,
+      );
+
+      scenario(
+        'thumbLabels names one thumb, and wins over a pair’s thumb labels',
+        async ({ mount }) => {
+          const one = await mount({
+            template: page({ label: 'Volume' }),
+            props: { defaultValue: 50, thumbLabels: ['Master'] },
+          });
+          const input = inputOf(one);
+          expect(input.getAttribute('aria-label')).toBe('Master');
+          expect(input.getAttribute('aria-labelledby')).toBe(
+            `${input.id} ${one.part('label').id}`,
+          );
+
+          const pair = await mount({
+            template: page({ label: 'Dates', isRange: true }),
+            props: {
+              defaultValue: [20, 80],
+              startThumbLabel: 'From',
+              thumbLabels: ['Start'],
+            },
+          });
+          expect(inputOf(pair).getAttribute('aria-label')).toBe('Start');
+          // A thumb without an entry keeps a pair's name.
+          expect(endInputOf(pair).getAttribute('aria-label')).toBe('Maximum');
+        },
+        THUMBS,
+      );
+
+      scenario(
+        'joins three values in the output with " – ", and points it at every input',
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: page({ label: 'Levels', thumbs: 3, hasOutput: true }),
+            props: { defaultValue: [20, 50, 80] },
+          });
+          const output = mounted.part('output');
+          expect(plain(output.textContent)).toBe('20 – 50 – 80');
+          expect(output.getAttribute('for')).toBe(
+            [0, 1, 2].map((index) => inputAt(mounted, index).id).join(' '),
+          );
+        },
+        THUMBS,
+      );
+
+      scenario(
+        'the indexed parts render a pair as the named parts do',
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: page({ label: 'Price', thumbs: 2, hasOutput: true }),
+            props: { defaultValue: [20, 80], ...PRICE },
+          });
+          const label = mounted.part('label');
+          const input = inputAt(mounted, 0);
+          const endInput = inputAt(mounted, 1);
+          expect(input.getAttribute('aria-label')).toBe('Minimum');
+          expect(input.getAttribute('aria-labelledby')).toBe(
+            `${input.id} ${label.id}`,
+          );
+          expect(endInput.getAttribute('aria-label')).toBe('Maximum');
+          expect(boundsOf(mounted, 2)).toEqual([
+            ['0', '80'],
+            ['20', '100'],
+          ]);
+          expect(plain(mounted.part('output').textContent)).toBe('$20 – $80');
+          expect(percent(mounted.part('root'), '--slider-start')).toBe(20);
+          expect(percent(mounted.part('root'), '--slider-end')).toBe(80);
+        },
+        THUMBS,
+      );
+
+      scenario(
+        'an array of one is one thumb, still reported as an array',
+        async ({ mount, keyboard }) => {
+          const mounted = await mount({
+            template: page(),
+            props: { defaultValue: [30] },
+            events: EVENTS,
+          });
+          const input = inputOf(mounted);
+          expect(mounted.state().value).toEqual([30]);
+          expect([input.min, input.max]).toEqual(['0', '100']);
+          expect(input.getAttribute('aria-labelledby')).toBe(
+            mounted.part('label').id,
+          );
+          input.focus();
+          await keyboard.press('ArrowRight');
+          expect(changes(mounted)).toEqual([[31]]);
+          expect(commits(mounted)).toEqual([[31]]);
+          expect(mounted.state().value).toEqual([31]);
+        },
+        THUMBS,
+      );
+
+      scenario(
+        'an empty array is one thumb at the minimum',
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: page(),
+            props: { defaultValue: [], minValue: 10, maxValue: 20 },
+          });
+          expect(mounted.state().value).toEqual([10]);
+          expect(inputOf(mounted).value).toBe('10');
+          expect(percent(mounted.part('thumb'), '--slider-position')).toBe(0);
+        },
+        THUMBS,
+      );
+
+      scenario(
+        'keeps three values from props sorted, and neighbours the gap apart',
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: page({ thumbs: 3 }),
+            props: { value: [80, 20, 50], minStepsBetweenThumbs: 10 },
+            events: EVENTS,
+          });
+          expect(mounted.state().value).toEqual([20, 50, 80]);
+          expect(inputValues(mounted, 3)).toEqual(['20', '50', '80']);
+
+          await mounted.setProps({ value: [20, 25, 30] });
+          expect(mounted.state().value).toEqual([20, 30, 40]);
+          expect(inputValues(mounted, 3)).toEqual(['20', '30', '40']);
+          expect(mounted.events).toEqual([]);
+        },
+        THUMBS,
+      );
+
+      scenario(
+        'leaves a thumb with no value alone, until the value reaches it',
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: page({ thumbs: 4 }),
+            props: { value: [20, 50, 80] },
+          });
+          expect(inputAt(mounted, 3).hasAttribute('aria-valuetext')).toBe(
+            false,
+          );
+          expect(
+            thumbAt(mounted, 3).style.getPropertyValue('--slider-position'),
+          ).toBe('');
+
+          await mounted.setProps({ value: [20, 50, 80, 90] });
+          expect(inputAt(mounted, 3).value).toBe('90');
+          expect(inputAt(mounted, 3).getAttribute('aria-valuetext')).toBe('90');
+          expect(percent(thumbAt(mounted, 3), '--slider-position')).toBe(90);
+          expect(inputAt(mounted, 2).max).toBe('90');
+        },
+        THUMBS,
+      );
+
+      scenario(
+        'a key moves one thumb, which stops at its neighbours',
+        async ({ mount, keyboard }) => {
+          const mounted = await mount({
+            template: page({ thumbs: 3 }),
+            props: { defaultValue: [20, 50, 80] },
+            events: EVENTS,
+          });
+          inputAt(mounted, 1).focus();
+          await keyboard.press('ArrowRight');
+          await keyboard.press('End');
+          await keyboard.press('ArrowRight');
+          expect(changes(mounted)).toEqual([
+            [20, 51, 80],
+            [20, 80, 80],
+          ]);
+          await keyboard.press('Home');
+          expect(lastOf(changes(mounted))).toEqual([20, 20, 80]);
+          expect(boundsOf(mounted, 3)).toEqual([
+            ['0', '20'],
+            ['20', '80'],
+            ['20', '100'],
+          ]);
+        },
+        THUMBS,
+      );
+
+      scenario(
+        'Home and End stop the gap short of the neighbours',
+        async ({ mount, keyboard }) => {
+          const mounted = await mount({
+            template: page({ thumbs: 3 }),
+            props: { defaultValue: [20, 50, 80], minStepsBetweenThumbs: 5 },
+            events: EVENTS,
+          });
+          inputAt(mounted, 1).focus();
+          await keyboard.press('End');
+          await keyboard.press('Home');
+          expect(changes(mounted)).toEqual([
+            [20, 75, 80],
+            [20, 25, 80],
+          ]);
+        },
+        THUMBS,
+      );
+
+      scenario(
+        'Tab goes through the thumbs in markup order, and focusedThumb follows',
+        async ({ mount, keyboard }) => {
+          const mounted = await mount({
+            template: page({ thumbs: 3 }),
+            props: { defaultValue: [20, 50, 80] },
+          });
+          byId(mounted, 'before').focus();
+          for (const index of [0, 1, 2]) {
+            await keyboard.tab();
+            expect(document.activeElement).toBe(inputAt(mounted, index));
+            expect(mounted.state().focusedThumb).toBe(index);
+            expect(
+              thumbAt(mounted, index).hasAttribute('data-focus-visible'),
+            ).toBe(true);
+            expect(inputAt(mounted, index).hasAttribute('data-focused')).toBe(
+              true,
+            );
+            for (const other of [0, 1, 2].filter((i) => i !== index)) {
+              expect(thumbAt(mounted, other).hasAttribute('data-focused')).toBe(
+                false,
+              );
+            }
+          }
+          await keyboard.tab();
+          expect(mounted.state().focusedThumb).toBe(null);
+          expect(thumbAt(mounted, 2).hasAttribute('data-focused')).toBe(false);
+        },
+        THUMBS,
+      );
+
+      scenario(
+        'a press on the label focuses the first thumb',
+        async ({ mount, pointer }) => {
+          const mounted = await mount({
+            template: page({ label: 'Levels', thumbs: 3 }),
+            props: { defaultValue: [20, 50, 80] },
+          });
+          await pointer.click(mounted.part('label'));
+          expect(document.activeElement).toBe(inputAt(mounted, 0));
+          expect(mounted.state().focusedThumb).toBe(0);
+          expect(thumbAt(mounted, 0).hasAttribute('data-focus-visible')).toBe(
+            true,
+          );
+        },
+        THUMBS,
+      );
+
+      scenario(
+        'hover shows on the hovered thumb and its input only',
+        async ({ mount, pointer }) => {
+          const mounted = await mount({
+            template: page({ thumbs: 3 }),
+            props: { defaultValue: [20, 50, 80] },
+          });
+          await pointer.move(thumbAt(mounted, 1));
+          expect(thumbAt(mounted, 1).hasAttribute('data-hovered')).toBe(true);
+          expect(inputAt(mounted, 1).hasAttribute('data-hovered')).toBe(true);
+          expect(thumbAt(mounted, 0).hasAttribute('data-hovered')).toBe(false);
+          expect(thumbAt(mounted, 2).hasAttribute('data-hovered')).toBe(false);
+
+          await pointer.move(byId(mounted, 'far'));
+          expect(thumbAt(mounted, 1).hasAttribute('data-hovered')).toBe(false);
+        },
+        THUMBS,
+      );
+
+      scenario(
+        'a press on the track moves the nearest of three thumbs, and focuses it',
+        async ({ mount, pointer }) => {
+          const mounted = await mount({
+            template: page({ thumbs: 3 }),
+            props: { defaultValue: [20, 50, 80] },
+            events: EVENTS,
+          });
+          await pointer.down(markAt(mounted, 31));
+          await pointer.up();
+          expect(mounted.state().value).toEqual([31, 50, 80]);
+          expect(document.activeElement).toBe(inputAt(mounted, 0));
+
+          await pointer.down(markAt(mounted, 60));
+          await pointer.up();
+          expect(mounted.state().value).toEqual([31, 60, 80]);
+          expect(document.activeElement).toBe(inputAt(mounted, 1));
+
+          await pointer.down(markAt(mounted, 75));
+          await pointer.up();
+          expect(mounted.state().value).toEqual([31, 60, 75]);
+          expect(document.activeElement).toBe(inputAt(mounted, 2));
+          expect(mounted.state().focusedThumb).toBe(2);
+          expect(commits(mounted)).toEqual([
+            [31, 50, 80],
+            [31, 60, 80],
+            [31, 60, 75],
+          ]);
+        },
+        THUMBS,
+      );
+
+      scenario(
+        'a dragged thumb stops at its neighbours, and shows the drag alone',
+        async ({ mount, pointer }) => {
+          const mounted = await mount({
+            template: page({ thumbs: 3 }),
+            props: { defaultValue: [20, 50, 80] },
+            events: EVENTS,
+          });
+          await pointer.down(thumbAt(mounted, 1));
+          await pointer.move(byId(mounted, 'far'));
+          expect(mounted.state().value).toEqual([20, 80, 80]);
+          expect(thumbAt(mounted, 1).hasAttribute('data-dragging')).toBe(true);
+          expect(inputAt(mounted, 1).hasAttribute('data-dragging')).toBe(true);
+          expect(thumbAt(mounted, 0).hasAttribute('data-dragging')).toBe(false);
+          expect(thumbAt(mounted, 2).hasAttribute('data-dragging')).toBe(false);
+          expect(mounted.part('root').hasAttribute('data-dragging')).toBe(true);
+
+          await pointer.move(byId(mounted, 'near'));
+          expect(mounted.state().value).toEqual([20, 20, 80]);
+          await pointer.up();
+          expect(commits(mounted)).toEqual([[20, 20, 80]]);
+          expect(thumbAt(mounted, 1).hasAttribute('data-dragging')).toBe(false);
+        },
+        THUMBS,
+      );
+
+      scenario(
+        'on three stacked thumbs, a first move up takes the last of the stack',
+        async ({ mount, pointer }) => {
+          const mounted = await mount({
+            template: page({ thumbs: 3 }),
+            props: { defaultValue: [50, 50, 50] },
+            events: EVENTS,
+          });
+          await pointer.down(thumbAt(mounted, 1));
+          await pointer.move(markAt(mounted, 75));
+          expect(mounted.state().value).toEqual([50, 50, 75]);
+          expect(document.activeElement).toBe(inputAt(mounted, 2));
+          await pointer.up();
+          expect(commits(mounted)).toEqual([[50, 50, 75]]);
+        },
+        THUMBS,
+      );
+
+      scenario(
+        'on three stacked thumbs, a first move down takes the first of the stack',
+        async ({ mount, pointer }) => {
+          const mounted = await mount({
+            template: page({ thumbs: 3 }),
+            props: { defaultValue: [50, 50, 50] },
+            events: EVENTS,
+          });
+          await pointer.down(thumbAt(mounted, 1));
+          await pointer.move(markAt(mounted, 25));
+          expect(mounted.state().value).toEqual([25, 50, 50]);
+          expect(document.activeElement).toBe(inputAt(mounted, 0));
+          await pointer.up();
+        },
+        THUMBS,
+      );
+
+      scenario(
+        'a stack between two thumbs is pulled apart either way',
+        async ({ mount, pointer }) => {
+          const mounted = await mount({
+            template: page({ thumbs: 4 }),
+            props: { defaultValue: [20, 50, 50, 80] },
+            events: EVENTS,
+          });
+          await pointer.down(thumbAt(mounted, 2));
+          await pointer.move(markAt(mounted, 60));
+          await pointer.up();
+          expect(mounted.state().value).toEqual([20, 50, 60, 80]);
+          expect(document.activeElement).toBe(inputAt(mounted, 2));
+
+          await pointer.down(thumbAt(mounted, 1));
+          await pointer.move(markAt(mounted, 40));
+          await pointer.up();
+          expect(mounted.state().value).toEqual([20, 40, 60, 80]);
+        },
+        THUMBS,
+      );
+
+      scenario(
+        'stacked thumbs at the maximum can still be pulled apart',
+        async ({ mount, pointer }) => {
+          const mounted = await mount({
+            template: page({ thumbs: 3 }),
+            props: { defaultValue: [100, 100, 100] },
+            events: EVENTS,
+          });
+          await pointer.down(thumbAt(mounted, 2));
+          await pointer.move(markAt(mounted, 75));
+          expect(mounted.state().value).toEqual([75, 100, 100]);
+          await pointer.up();
+        },
+        THUMBS,
+      );
+
+      scenario(
+        'a press on the track beside stacked thumbs takes the one on its side',
+        async ({ mount, pointer }) => {
+          const mounted = await mount({
+            template: page({ thumbs: 3 }),
+            props: { defaultValue: [50, 50, 50] },
+            events: EVENTS,
+          });
+          await pointer.down(markAt(mounted, 40));
+          await pointer.up();
+          expect(mounted.state().value).toEqual([40, 50, 50]);
+          expect(document.activeElement).toBe(inputAt(mounted, 0));
+
+          await pointer.down(markAt(mounted, 60));
+          await pointer.up();
+          expect(mounted.state().value).toEqual([40, 50, 60]);
+          expect(document.activeElement).toBe(inputAt(mounted, 2));
+        },
+        THUMBS,
+      );
+
+      scenario(
+        'each of three inputs submits under the name',
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: formPage({ thumbs: 3 }),
+            props: { defaultValue: [20, 50, 80], name: 'levels' },
+          });
+          const form = mounted.container.querySelector('form')!;
+          expect(new FormData(form).getAll('levels')).toEqual([
+            '20',
+            '50',
+            '80',
+          ]);
+          for (const index of [0, 1, 2]) {
+            expect(inputAt(mounted, index).name).toBe('levels');
+          }
+        },
+        THUMBS,
+      );
+
+      scenario(
+        'a reset puts back three values and their inputs',
+        async ({ mount, pointer }) => {
+          const mounted = await mount({
+            template: formPage({ thumbs: 3 }),
+            props: { defaultValue: [20, 50, 80], name: 'levels' },
+            events: EVENTS,
+          });
+          await pointer.down(markAt(mounted, 31));
+          await pointer.up();
+          await pointer.down(markAt(mounted, 70));
+          await pointer.up();
+          expect(mounted.state().value).toEqual([31, 50, 70]);
+
+          await reset(mounted, pointer);
+          await expect
+            .poll(() => inputValues(mounted, 3))
+            .toEqual(['20', '50', '80']);
+          await settle();
+          expect(inputValues(mounted, 3)).toEqual(['20', '50', '80']);
+          expect(boundsOf(mounted, 3)).toEqual([
+            ['0', '50'],
+            ['20', '80'],
+            ['50', '100'],
+          ]);
+          expect(lastOf(changes(mounted))).toEqual([20, 50, 80]);
+          expect(lastOf(commits(mounted))).toEqual([31, 50, 70]);
+        },
+        THUMBS,
+      );
+
+      scenario(
+        'a controlled array moves only when the consumer passes it back',
+        async ({ mount, keyboard }) => {
+          const mounted = await mount({
+            template: page({ thumbs: 3 }),
+            props: { value: [20, 50, 80] },
+            events: EVENTS,
+          });
+          inputAt(mounted, 1).focus();
+          await keyboard.press('ArrowRight');
+          expect(changes(mounted)).toEqual([[20, 51, 80]]);
+          expect(inputAt(mounted, 1).value).toBe('50');
+          expect(percent(thumbAt(mounted, 1), '--slider-position')).toBe(50);
+
+          await mounted.setProps({ value: [20, 51, 80] });
+          expect(inputAt(mounted, 1).value).toBe('51');
+          expect(inputAt(mounted, 0).max).toBe('51');
+          expect(percent(mounted.part('root'), '--slider-position-1')).toBe(51);
+        },
+        THUMBS,
+      );
+
+      scenario(
+        'presses, drags and keys on three thumbs render nothing',
+        async ({ mount, pointer, keyboard }) => {
+          const mounted = await mount({
+            template: page({ thumbs: 3, hasOutput: true }),
+            props: { defaultValue: [20, 50, 80] },
+          });
+          const before = mounted.renderCount();
+          await pointer.move(thumbAt(mounted, 1));
+          await pointer.down(thumbAt(mounted, 1));
+          await pointer.move(markAt(mounted, 60));
+          await pointer.up();
+          await pointer.down(markAt(mounted, 31));
+          await pointer.move(markAt(mounted, 25));
+          await pointer.up();
+          await keyboard.press('ArrowRight');
+          await keyboard.tab();
+          await keyboard.press('ArrowLeft');
+          await pointer.click(mounted.part('label'));
+          expect(mounted.state().value).toEqual([26, 59, 80]);
+          expect(plain(mounted.part('output').textContent)).toBe(
+            '26 – 59 – 80',
+          );
+          expect(mounted.renderCount()).toBe(before);
+        },
+        THUMBS,
+      );
+
+      scenario(
+        'reads named thumbs with their own bounds, and the output joined',
+        async ({ mount, spoken }) => {
+          await mount({
+            template: page({
+              label: 'Levels',
+              thumbs: 3,
+              hasOutput: true,
+              hasDescription: false,
+            }),
+            props: {
+              defaultValue: [20, 50, 80],
+              thumbLabels: ['Low', 'Medium', 'High'],
+            },
+          });
+          const phrases = (await spoken()).map(plain);
+          expect(phrases).toContain('group, Levels');
+          expect(phrases).toContain(
+            'slider, Low Levels, orientated horizontally, max value 50, min value 0, current value 20',
+          );
+          expect(phrases).toContain(
+            'slider, Medium Levels, orientated horizontally, max value 80, min value 20, current value 50',
+          );
+          expect(phrases).toContain(
+            'slider, High Levels, orientated horizontally, max value 100, min value 50, current value 80',
+          );
+          const status = phrases.indexOf('status');
+          expect(status).toBeGreaterThan(-1);
+          expect(phrases[status + 1]).toBe('20 – 50 – 80');
+        },
+        THUMBS,
+      );
+
+      scenario(
+        'reads thumbs without names by the label alone',
+        async ({ mount, spoken }) => {
+          const spy = vi
+            .spyOn(console, 'warn')
+            .mockImplementation(() => undefined);
+          try {
+            await mount({
+              template: page({
+                label: 'Levels',
+                thumbs: 3,
+                hasDescription: false,
+              }),
+              props: { defaultValue: [20, 50, 80] },
+            });
+            expect(await spoken()).toContain(
+              'slider, Levels, orientated horizontally, max value 80, min value 20, current value 50',
+            );
+          } finally {
+            spy.mockRestore();
+          }
+        },
+        THUMBS,
       );
     });
   },

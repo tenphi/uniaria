@@ -1,10 +1,11 @@
 /**
  * Slider's props and public state, as the approved spec
- * (`packages/core/src/components/slider/spec.md`) defines them.
+ * (`packages/core/src/components/slider/spec.md`) defines them, with any
+ * number of thumbs (owner, 2026-12-08, #362).
  */
 
-/** A number for one thumb, a pair for a range. */
-export type SliderValue = number | readonly [number, number];
+/** A number for one thumb, an array for one thumb per entry. */
+export type SliderValue = number | readonly number[];
 
 export interface SliderProps {
   value: SliderValue;
@@ -19,6 +20,7 @@ export interface SliderProps {
   locale: string | undefined;
   startThumbLabel: string | undefined;
   endThumbLabel: string | undefined;
+  thumbLabels: readonly string[] | undefined;
   isDisabled: boolean;
   isReadOnly: boolean;
   isRequired: boolean;
@@ -32,7 +34,7 @@ export interface SliderProps {
 export interface SliderState {
   value: SliderValue;
   isDragging: boolean;
-  focusedThumb: 0 | 1 | null;
+  focusedThumb: number | null;
   isDisabled: boolean;
   isReadOnly: boolean;
   isRequired: boolean;
