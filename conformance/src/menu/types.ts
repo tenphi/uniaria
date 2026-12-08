@@ -6,6 +6,7 @@
  * `triggerKey`.
  */
 
+import type { ActionDetails } from '../button/types';
 import type { PopoverPositionArea } from '../popover/types';
 
 /** The item shape the accessors read by default. */
@@ -34,12 +35,26 @@ export interface MenuListProps {
   shouldFocusWrap: boolean;
   isDisabled: boolean;
   labelledBy: string | undefined;
+  /**
+   * What screen readers hear once an item has been pending for a second
+   * (spec, Pending actions; owner, 2026-12-08, #362).
+   */
+  pendingAnnouncement: string;
+  /**
+   * The consumer's `action` handler (spec, Pending actions): a Promise it
+   * returns, or passes to `details.waitUntil()`, keeps the item pending.
+   * React and Vue pass it as the callback; elements call it from an
+   * `action` listener, with the event as its details.
+   */
+  onAction: (key: string, details: ActionDetails) => unknown;
 }
 
 export interface MenuListState {
   value: readonly string[];
   focusedKey: string | null;
   isDisabled: boolean;
+  /** The items whose action is pending, in the order they ran. */
+  pendingKeys: readonly string[];
 }
 
 export interface MenuProps extends MenuListProps {

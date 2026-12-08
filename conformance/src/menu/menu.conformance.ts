@@ -14,6 +14,8 @@
  * Phase 17. Every scenario here is skipped until the implementation raises
  * the adapters to it. Press, drag and release onto a link (#321) is phase
  * 18, with the context menus, since phase 17's implementation fails it.
+ * `pendingKeys` joined the public state on 2026-12-08 (owner, #362): the
+ * exact public-state scenario is phase 25, with the pending actions.
  *
  * Every scenario passes `items`; reading them from markup is the element's
  * own test. The trigger is a button, which WebKit's Tab skips, so keyboard
@@ -52,6 +54,12 @@ const PHASE = { phase: 17 } as const;
 /** Scenarios phase 17's implementation fails, written with step 2. */
 const FIXED = { phase: 18 } as const;
 const TOUCH = { phase: 17, needs: ['touch'] } as const;
+/**
+ * `pendingKeys` in the public state (spec, Pending actions; owner,
+ * 2026-12-08, #362): the exact public-state scenario lists it, so it waits
+ * for the phase the pending suite runs at (`./pending.conformance.ts`).
+ */
+const PENDING_STATE = { phase: 25 } as const;
 
 const COMPONENT = 'menu';
 
@@ -1212,6 +1220,7 @@ export const menuConformance = defineConformance<MenuProps, MenuState>(
             value: ['name'],
             focusedKey: null,
             isDisabled: false,
+            pendingKeys: [],
             isOpen: false,
             placement: undefined,
           });
@@ -1230,7 +1239,7 @@ export const menuConformance = defineConformance<MenuProps, MenuState>(
             isOpen: false,
           });
         },
-        PHASE,
+        PENDING_STATE,
       );
 
       scenario(
