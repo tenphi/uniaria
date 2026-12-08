@@ -24,27 +24,45 @@
     </div>
   </uni-tag-field>
 
-  <uni-tag-field id="labels" max-tags="4" disabled-keys='["triage"]'>
+  <uni-tag-field
+    id="labels"
+    has-suggestions
+    max-tags="4"
+    disabled-keys='["triage"]'
+  >
     <div data-uni="tag-field">
       <label data-element="Label">Labels</label>
       <div data-element="Wrapper">
         <div data-element="TagList">
           <div data-element="Tag" data-key="triage">
             <div data-element="TagCell" data-key="triage">
-              <span data-element="TagLabel" data-key="triage">triage</span>
+              <span data-element="TagLabel" data-key="triage">Triage</span>
               <button data-element="TagRemove" data-key="triage">×</button>
             </div>
           </div>
           <div data-element="Tag" data-key="docs">
             <div data-element="TagCell" data-key="docs">
-              <span data-element="TagLabel" data-key="docs">docs</span>
+              <span data-element="TagLabel" data-key="docs">Docs</span>
               <button data-element="TagRemove" data-key="docs">×</button>
             </div>
           </div>
         </div>
         <input data-element="Input" />
+        <button data-element="Button"></button>
       </div>
-      <p data-element="Description">Up to four. Triage stays.</p>
+      <div data-element="Popover">
+        <div data-element="List">
+          <div data-element="Option" data-key="bug">Bug</div>
+          <div data-element="Option" data-key="docs">Docs</div>
+          <div data-element="Option" data-key="feature">Feature</div>
+          <div data-element="Option" data-key="performance">Performance</div>
+          <div data-element="Option" data-key="question">Question</div>
+          <div data-element="Option" data-key="security">Security</div>
+          <div data-element="Option" data-key="triage">Triage</div>
+        </div>
+        <p data-element="Empty">No label matches.</p>
+      </div>
+      <p data-element="Description">Up to four, from the list. Triage stays.</p>
       <p data-element="Error"><span data-element="ErrorText"></span></p>
     </div>
   </uni-tag-field>
