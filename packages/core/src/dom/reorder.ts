@@ -318,12 +318,22 @@ export function focusIn(item: HTMLElement | null): HTMLElement | null {
     : null;
 }
 
+/** How long after a move focus a later render drops is still put back. */
+const KEEP_FOCUS_MS = 10_000;
+
 /**
  * Puts focus back in `key`'s item when a render that moved its node dropped
  * it to the body: after the flush, and after the framework's render. It
  * goes where it was in the item (`focused`: a handle, a button), on a node
  * the framework moved, or on the item's handle when it made the item anew,
  * else on the item.
+ *
+ * The consumer may apply a move later, once a server answers, and a keyed
+ * diff that moves the focused node then drops focus too (Vue's; React puts
+ * it back itself). Firefox and WebKit drop it without a `focusout`, so a
+ * mutation observer hears the move: until the person acts again (a pointer
+ * pressed, a key), focus goes into another element, or `KEEP_FOCUS_MS`
+ * pass, focus a change in the tree dropped is put back as well.
  */
 export function keepItemFocus(
   ctx: InteractionContext,
@@ -350,6 +360,26 @@ export function keepItemFocus(
   };
   ctx.afterFlush(restore);
   setTimeout(restore);
+
+  const node = item(key);
+  const view = node?.ownerDocument.defaultView;
+  if (!node || !view) return;
+  const observer = new view.MutationObserver(() => restore());
+  observer.observe(node.getRootNode(), { childList: true, subtree: true });
+  const onFocusIn = (event: FocusEvent) => {
+    if (!item(key)?.contains(event.target as Node | null)) stop();
+  };
+  const timer = setTimeout(() => stop(), KEEP_FOCUS_MS);
+  const stop = () => {
+    observer.disconnect();
+    clearTimeout(timer);
+    view.removeEventListener('focusin', onFocusIn, true);
+    view.removeEventListener('pointerdown', stop, true);
+    view.removeEventListener('keydown', stop, true);
+  };
+  view.addEventListener('focusin', onFocusIn, true);
+  view.addEventListener('pointerdown', stop, true);
+  view.addEventListener('keydown', stop, true);
 }
 
 /**

@@ -613,6 +613,56 @@ describe('createReorder with the keyboard', () => {
     expect(instance.getState().order).toEqual(['b', 'a', 'c', 'd']);
   });
 
+  it('keeps focus on the dropped item when the owner applies the order later', async () => {
+    let order = ['a', 'b', 'c', 'd'];
+    const { items, shown, rerender } = mount({
+      options: {
+        keys: () => order,
+        // After a server answers, well past the next render.
+        onReorder: (next) => {
+          setTimeout(() => {
+            order = [...next];
+            rerender();
+          }, 50);
+        },
+      },
+    });
+    const a = items.get('a')!;
+    a.focus();
+    key(a, 'Enter');
+    key(a, 'ArrowDown');
+    key(a, 'Enter');
+    await vi.waitFor(() => expect(shown()).toEqual(['b', 'a', 'c', 'd']));
+    await nextTask();
+    expect(document.activeElement).toBe(a);
+  });
+
+  it('leaves focus alone once the person acts again after a drop', async () => {
+    let order = ['a', 'b', 'c', 'd'];
+    const { items, shown, rerender } = mount({
+      options: {
+        keys: () => order,
+        onReorder: (next) => {
+          setTimeout(() => {
+            order = [...next];
+            rerender();
+          }, 50);
+        },
+      },
+    });
+    const a = items.get('a')!;
+    a.focus();
+    key(a, 'Enter');
+    key(a, 'ArrowDown');
+    key(a, 'Enter');
+    // A press elsewhere, then focus leaves the item for nowhere.
+    document.body.dispatchEvent(new PointerEvent('pointerdown'));
+    a.blur();
+    await vi.waitFor(() => expect(shown()).toEqual(['b', 'a', 'c', 'd']));
+    await nextTask();
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('follows the order when items change while one moves', () => {
     let order = ['a', 'b', 'c', 'd'];
     const { instance, items, rerender } = mount({

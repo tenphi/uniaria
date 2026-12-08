@@ -490,7 +490,7 @@ export const tree = defineBehavior({
     };
 
     // Tab enters at the current row on screen, else the first selected or
-    // checked one, else the first row (Keyboard).
+    // checked one, else the first row, each only if enabled (Keyboard).
     const initialKey = (): string | null => {
       const visible = rows();
       const current = props.currentKey();
