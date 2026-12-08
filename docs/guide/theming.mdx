@@ -67,6 +67,11 @@ the OS: dark under `prefers-color-scheme: dark`, and high contrast under
 <aside data-uni-scheme="dark">…</aside>
 ```
 
+To let people choose, and remember their choice, use
+[`createColorScheme`](../api/preferences.md#createcolorscheme) with
+`attribute: 'data-uni-scheme'`. It writes the scheme on `<html>`, and its
+inline script does so before the first paint.
+
 High contrast follows the OS in a forced scheme too. Each scheme sets
 `color-scheme`, so scrollbars and native controls match it. In forced colors
 mode, the components draw their fills, borders and marks in the system's

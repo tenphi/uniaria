@@ -132,6 +132,7 @@ export default defineDocsConfig({
               '/api/history',
               '/api/async-options',
               '/api/gesture',
+              '/api/preferences',
             ],
           },
           {
