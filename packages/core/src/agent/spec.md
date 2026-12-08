@@ -414,7 +414,10 @@ disabled item (the Menu spec, Agent bridge). A tree reports `expanded`
 `checked` (`value`) while it checks; it also takes `expandAll`,
 `collapseAll`, and `setValue` or `setChecked`, which refuse disabled rows
 and links, and lists every row, closed ones included, so `expand` shows
-one (the Tree spec, Agent bridge).
+one (the Tree spec, Agent bridge). A splitter's `setLayout`, `collapse` and
+`expand` move panels only across the handles a person can drag: they
+refuse a layout that moves a disabled handle, and stop at one as Enter
+does (owner, 2026-12-08, #362; the Splitter spec, Agent bridge).
 
 Every entry also reports, where it applies, `disabled`, `required`,
 `errors` (the text of its Field's error part), `placeholder`, `step` and
