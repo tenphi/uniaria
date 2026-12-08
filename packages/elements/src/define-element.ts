@@ -17,7 +17,10 @@
  *   read what was set, or the prop's default.
  * - Events: every event and bindable change is dispatched on the host as a
  *   bubbling, non-composed `CustomEvent` with the value in `detail`
- *   (`pressStart` → `pressstart`).
+ *   (`pressStart` → `pressstart`). An action event (`press`, `action`)
+ *   also carries `source`, `event` and `waitUntil()`: a listener passes it
+ *   a Promise while the event dispatches, and the action is pending until
+ *   it settles (change details spec, Action events).
  * - Actions: one method per action the definition lists (`element.open()`),
  *   calling `instance.actions`.
  * - Parts: the element with `data-uni="<name>"` is the root, one with
@@ -51,6 +54,7 @@
  */
 
 import type {
+  ActionDetails,
   ActionsOf,
   AnyDefinition,
   ChangeDetails,
@@ -136,6 +140,18 @@ export type UniChangeEvent<T = unknown> = CustomEvent<T> & {
    * the iOS hold and Control+Enter that fire no `contextmenu`.
    */
   readonly event: Event | undefined;
+};
+
+/**
+ * An action event (`press`, `action`; change details spec, Action events):
+ * `detail` is the event's detail, `source` and `event` say who ran it and
+ * the DOM event behind it, and `waitUntil(promise)`, called while the event
+ * dispatches, keeps the action pending until the Promise settles.
+ */
+export type UniActionEvent<T = unknown> = CustomEvent<T> & {
+  readonly source: ChangeSource;
+  readonly event: Event | undefined;
+  waitUntil(promise: PromiseLike<unknown>): void;
 };
 
 export type UniElement<D extends AnyDefinition> = HTMLElement &
@@ -462,7 +478,32 @@ export function defineElement<D extends AnyDefinition>(
           info.changeEvent ? [info.changeEvent] : [],
         ),
       );
+      const actionEvents: Readonly<Record<string, { isAction?: boolean }>> =
+        definition.events;
       for (const event of definition.schema.events) {
+        if (actionEvents[event]?.isAction) {
+          // Not cancelable: an action already ran. A listener waits through
+          // the details' `waitUntil()`, which throws once this returns.
+          this.#callbacks[callbackName(event)] = (
+            detail: unknown,
+            details?: ActionDetails,
+          ) => {
+            const actionEvent = new CustomEvent(domEventName(event), {
+              detail,
+              bubbles: true,
+            });
+            if (details) {
+              Object.assign(actionEvent, {
+                source: details.source,
+                event: details.event as Event | undefined,
+                waitUntil: (promise: PromiseLike<unknown>) =>
+                  details.waitUntil(promise),
+              });
+            }
+            this.dispatchEvent(actionEvent);
+          };
+          continue;
+        }
         this.#callbacks[callbackName(event)] = changeEvents.has(event)
           ? (value: unknown, details?: ChangeDetails) => {
               const changeEvent = new CustomEvent(domEventName(event), {

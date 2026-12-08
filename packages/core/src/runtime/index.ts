@@ -16,6 +16,7 @@ export {
   prop,
 } from './schema';
 export type {
+  ActionEventSpec,
   AnyPropSpec,
   BindableOptions,
   BindableSpec,
@@ -53,6 +54,7 @@ export type {
   Composed,
   ConnectedParts,
   Definition,
+  EmitResult,
   Env,
   InputProps,
   ItemPartOf,
@@ -80,6 +82,8 @@ export type {
   AgentMember,
   AgentSurface,
 } from './agent';
+export { popupResult } from './action';
+export type { ActionDetails } from './action';
 export { createChangeDetails, withChangeSource } from './change';
 export type {
   ChangeDetails,
