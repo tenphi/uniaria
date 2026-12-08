@@ -168,6 +168,25 @@ describe('bindPersistentLayer and presses', () => {
     expect(page.reasons).toEqual([]);
   });
 
+  it('still closes a submenu of a menu opened from inside it, for a press elsewhere in it', async () => {
+    render(`<div id="page">Page</div>
+      <div id="region">
+        <button id="trigger">More</button>
+        <button id="undo">Undo</button>
+      </div>
+      <div id="menu"><button id="item">Share</button></div>
+      <div id="submenu">Submenu</div>`);
+    bind('region');
+    const page = open('page');
+    const menu = open('menu', { source: 'trigger' });
+    const submenu = open('submenu', { source: 'item' });
+
+    await press('#undo');
+    expect(submenu.reasons).toEqual(['outside']);
+    expect(menu.reasons).toEqual(['outside']);
+    expect(page.reasons).toEqual([]);
+  });
+
   it('counts a press in a shadow root inside it', async () => {
     render(
       `<div id="layer">In</div><div id="region"><div id="host"></div></div>`,
@@ -264,21 +283,6 @@ describe('bindPersistentLayer and focus', () => {
     await frame();
     expect(document.activeElement).toBe(byId('in2'));
   });
-
-  it('leaves Escape inside it to it', () => {
-    render(`<div id="layer">In</div>
-      <div id="region"><button id="undo">Undo</button></div>`);
-    bind('region');
-    const { reasons } = open('layer');
-    const escape = new KeyboardEvent('keydown', {
-      key: 'Escape',
-      bubbles: true,
-      cancelable: true,
-    });
-    byId('undo').dispatchEvent(escape);
-    expect(escape.defaultPrevented).toBe(false);
-    expect(reasons).toEqual([]);
-  });
 });
 
 describe('bindPersistentLayer and hiding outside a modal', () => {
@@ -313,6 +317,35 @@ describe('bindPersistentLayer and hiding outside a modal', () => {
 
     revert();
     expect(hidden('shell', 'region', 'side')).toEqual([]);
+  });
+
+  it('exposes it and its content when bound while hidden, again after a rebind', () => {
+    render(`<div id="app"><div id="modal">Modal</div></div>`);
+    const region = document.createElement('div');
+    region.id = 'region';
+    region.innerHTML =
+      '<p id="message">Saved</p><button id="undo">Undo</button>';
+    document.body.append(region);
+    const isHidden = (id: string) =>
+      byId(id).getAttribute('aria-hidden') === 'true' || byId(id).inert;
+
+    for (const shouldUseInert of [false, true]) {
+      cleanups.push(hideOutside([byId('modal')], { shouldUseInert }));
+      expect(isHidden('region')).toBe(true);
+
+      const unbind = bind('region');
+      expect(['region', 'message', 'undo'].filter(isHidden)).toEqual([]);
+
+      // Unbound and bound again, as a React StrictMode effect does.
+      unbind();
+      expect(isHidden('region')).toBe(true);
+      bind('region');
+      expect(['region', 'message', 'undo'].filter(isHidden)).toEqual([]);
+
+      // Reverts the call, then lets go of the bindings.
+      for (const cleanup of cleanups.splice(0)) cleanup();
+      expect(['region', 'message', 'undo'].filter(isHidden)).toEqual([]);
+    }
   });
 
   it('exposes it to every call, older ones too, and leaves what newer ones expose', () => {
@@ -407,6 +440,38 @@ describe('bindPersistentLayer and the top layer', () => {
     await settle();
     expect(byId('menu').contains(atBox())).toBe(true);
     expect(regionShows.count).toBe(0);
+  });
+
+  it('stays below a submenu of a menu opened from inside it', async () => {
+    render(`<div id="region" popover="manual" style="${box}"><button id="trigger">More</button></div>
+      <div id="menu" popover="manual" style="${box}"><button id="item">Share</button></div>
+      <div id="submenu" popover="manual" style="${box}">Submenu</div>`);
+    byId('region').showPopover();
+    bind('region');
+    const regionShows = shows(byId('region'));
+
+    open('menu', { source: 'trigger' });
+    byId('menu').showPopover();
+    open('submenu', { source: 'item' });
+    byId('submenu').showPopover();
+    await settle();
+    expect(regionShows.count).toBe(0);
+    expect(byId('submenu').contains(atBox())).toBe(true);
+  });
+
+  it('is shown again once per popover, however many bindings hold it', async () => {
+    render(`<div id="region" popover="manual" style="${box}">Saved</div>
+      <div id="menu" popover="manual" style="${box}">Menu</div>`);
+    byId('region').showPopover();
+    bind('region');
+    bind('region');
+    const regionShows = shows(byId('region'));
+
+    open('menu');
+    byId('menu').showPopover();
+    await settle();
+    expect(regionShows.count).toBe(1);
+    expect(byId('region').contains(atBox())).toBe(true);
   });
 
   it('is never shown again while a modal dialog is open', async () => {

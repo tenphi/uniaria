@@ -2571,7 +2571,8 @@ While it is bound:
 
 - **A press inside it** closes no popover, menu or dialog, and is never
   blocked. A layer inside the region, or opened from a button in it, still
-  closes for a press elsewhere in the region.
+  closes for a press elsewhere in the region, and so does a submenu opened
+  from that layer.
 - **Focus** may move into it. A popover that closes on blur stays open, and
   a modal popover doesn't pull focus back. Escape inside it closes nothing.
 - **`hideOutside`** leaves it exposed, also when you bind it while a modal
@@ -2580,7 +2581,8 @@ While it is bound:
   above each popover a layer opens, and above one already open when you bind
   it. The top layer stacks in the order things were shown, so a popover
   opened later would cover it otherwise. A popover opened from inside the
-  region stays above it.
+  region, or from a popover opened from it, stays above it. A popover that
+  opens inside a shadow root doesn't raise it.
 
 `isInPersistentLayer(node)` tells whether a node is inside a bound region,
 for your own outside-press or shortcut handling.

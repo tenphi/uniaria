@@ -77,6 +77,7 @@ import {
   isInPersistentLayer,
   isInPersistentLayerApart,
   persistentLayerRegistry,
+  persistentLayersIn,
 } from './persistent-layer';
 import { restoreFocus } from './restore-focus';
 import type { InteractionContext } from './types';
@@ -198,13 +199,38 @@ function mayClose(entry: Entry, target: Element): boolean {
 }
 
 /**
- * Whether `node` sits in a persistent layer that holds neither the layer nor
- * the element that opened it.
+ * The layer's element and the element that opened it, then the same for the
+ * layer that holds that element, and so on down: a submenu, its item, the
+ * menu, the menu's trigger.
  */
-function isInPersistentLayerBeside(entry: Entry, node: Node | null): boolean {
+function anchorsOf(entries: readonly Entry[], entry: Entry): Element[] {
+  const anchors: Element[] = [];
+  let current: Entry | undefined = entry;
+  while (current && !anchors.includes(current.element)) {
+    const element: HTMLElement = current.element;
+    const source: Element | null = current.options.source?.() ?? null;
+    anchors.push(element);
+    if (source) anchors.push(source);
+    const from: Element = source ?? element;
+    current = entries.findLast(
+      (other): boolean =>
+        other.element !== element && other.element.contains(from),
+    );
+  }
+  return anchors;
+}
+
+/**
+ * Whether `node` sits in a persistent layer that the layer wasn't opened
+ * from, directly or through the layers that opened it (`anchorsOf`).
+ */
+function isInPersistentLayerBeside(
+  entries: readonly Entry[],
+  entry: Entry,
+  node: Node | null,
+): boolean {
   return (
-    node !== null &&
-    isInPersistentLayerApart(node, [entry.element, entry.options.source?.()])
+    node !== null && isInPersistentLayerApart(node, anchorsOf(entries, entry))
   );
 }
 
@@ -219,7 +245,7 @@ function layersOutside(entries: readonly Entry[], event: Event): Entry[] {
   for (let index = entries.length - 1; index >= 0; index--) {
     const entry = entries[index]!;
     if (!isPressOutside(entry.element, event)) break;
-    if (isInPersistentLayerBeside(entry, target)) break;
+    if (isInPersistentLayerBeside(entries, entry, target)) break;
     if (entry.options.isModal?.()) {
       if (index === entries.length - 1) outside.push(entry);
       break;
@@ -289,7 +315,8 @@ function listen(view: Window, stack: Stack): () => void {
     for (const entry of pressed) {
       if (!stack.entries.includes(entry)) continue;
       if (!isPressOutside(entry.element, event)) continue;
-      if (isInPersistentLayerBeside(entry, pressTargetOf(event))) continue;
+      const start = pressTargetOf(event);
+      if (isInPersistentLayerBeside(stack.entries, entry, start)) continue;
       if (mayClose(entry, target)) entry.dismiss('outside');
     }
   };
@@ -438,7 +465,7 @@ export function createLayer(
     const onFocusOut = (event: FocusEvent) => {
       const next = event.relatedTarget as Element | null;
       if (!next || element.contains(next)) return;
-      if (isInPersistentLayerBeside(entry, next)) return;
+      if (isInPersistentLayerBeside(stack.entries, entry, next)) return;
       if (!options.shouldCloseOnBlur?.(next)) return;
       const above = stack.entries.slice(stack.entries.indexOf(entry) + 1);
       if (above.some((layer) => layer.element.contains(next))) return;
@@ -528,59 +555,80 @@ function showAgain(element: HTMLElement): void {
   }
 }
 
+/** Shows `element` again if it is a manual popover in the top layer. */
+function raise(element: Element, stack: Stack): void {
+  if (!element.isConnected || !isOpenPopover(element)) return;
+  // `showPopover()` on an auto popover would close the others.
+  if (element.popover !== 'manual') return;
+  if (isModalDialogOpen(element.ownerDocument, stack)) return;
+  showAgain(element);
+}
+
 /**
- * Shows `element`, while it is a manual popover in the top layer, again
- * above each popover a layer opens, and above one already open. Returns the
- * function that stops.
+ * Whether `opened` is a layer's popover that neither sits in a persistent
+ * layer nor was opened from one, directly or through other layers (a menu
+ * in a toast, or its submenu, stays above the toast). Popovers no layer
+ * owns are left alone: one that shows itself again to stay on top, as an
+ * extension's may, would race the persistent layers forever.
  */
-function raiseAbovePopovers(element: Element, view: Window): () => void {
-  const doc = element.ownerDocument;
-  const stack = stackFor(view);
-
-  const raise = () => {
-    if (!element.isConnected || !isOpenPopover(element)) return;
-    // `showPopover()` on an auto popover would close the others.
-    if (element.popover !== 'manual' || isModalDialogOpen(doc, stack)) return;
-    showAgain(element);
-  };
-
-  /**
-   * Whether `opened` is a layer's popover, and neither it nor what opened
-   * it sits in a persistent layer (a menu in a toast goes above the toast).
-   * Popovers no layer owns are left alone: one that shows itself again to
-   * stay on top, as an extension's may, would raise with this forever.
-   */
-  const isLayerPopover = (opened: Element) => {
-    if (isInPersistentLayer(opened)) return false;
-    const entry = stack.entries.find(
-      (candidate) =>
-        candidate.element === opened ||
-        candidate.element.contains(opened) ||
-        opened.contains(candidate.element),
-    );
-    const source = entry?.options.source?.() ?? null;
-    return !!entry && (source === null || !isInPersistentLayer(source));
-  };
-
-  const onBeforeToggle = (event: Event) => {
-    const opened = event.target as Element | null;
-    if ((event as ToggleEvent).newState !== 'open' || !opened) return;
-    // `beforetoggle` comes before the popover is shown; it is by then.
-    queueMicrotask(() => {
-      if (isOpenPopover(opened) && isLayerPopover(opened)) raise();
-    });
-  };
-
-  // `beforetoggle` doesn't bubble, so the document hears it while capturing.
-  doc.addEventListener('beforetoggle', onBeforeToggle, true);
-  if (
-    stack.entries.some(
-      (entry) => isOpenPopover(entry.element) && isLayerPopover(entry.element),
+function isLayerPopover(stack: Stack, opened: Element): boolean {
+  if (isInPersistentLayer(opened)) return false;
+  const entry = stack.entries.findLast(
+    (candidate) =>
+      candidate.element === opened ||
+      candidate.element.contains(opened) ||
+      opened.contains(candidate.element),
+  );
+  return (
+    !!entry &&
+    !anchorsOf(stack.entries, entry).some((anchor) =>
+      isInPersistentLayer(anchor),
     )
-  ) {
-    raise();
+  );
+}
+
+/** Documents that raise persistent layers, with how many bindings each. */
+const raising = new WeakMap<Document, { count: number; stop(): void }>();
+
+/**
+ * Shows the window's persistent layers again, in the order they were bound,
+ * above each popover a layer opens in `doc`. One listener per document,
+ * counted by binding. Returns the function that lets go of it.
+ */
+function raiseAbovePopovers(doc: Document, view: Window): () => void {
+  let entry = raising.get(doc);
+  if (!entry) {
+    const stack = stackFor(view);
+    const onBeforeToggle = (event: Event) => {
+      const opened = event.target as Element | null;
+      if ((event as ToggleEvent).newState !== 'open' || !opened) return;
+      // `beforetoggle` comes before the popover is shown; it is by then.
+      queueMicrotask(() => {
+        if (!isOpenPopover(opened) || !isLayerPopover(stack, opened)) return;
+        for (const layer of persistentLayersIn(view)) raise(layer, stack);
+      });
+    };
+    // `beforetoggle` doesn't bubble, so the document hears it while
+    // capturing. It doesn't leave a shadow root either: a popover opened
+    // inside one raises nothing.
+    doc.addEventListener('beforetoggle', onBeforeToggle, true);
+    entry = {
+      count: 0,
+      stop: () => doc.removeEventListener('beforetoggle', onBeforeToggle, true),
+    };
+    raising.set(doc, entry);
   }
-  return () => doc.removeEventListener('beforetoggle', onBeforeToggle, true);
+  const current = entry;
+  current.count += 1;
+  let isHeld = true;
+  return () => {
+    if (!isHeld) return;
+    isHeld = false;
+    current.count -= 1;
+    if (current.count > 0) return;
+    current.stop();
+    raising.delete(doc);
+  };
 }
 
 /**
@@ -594,9 +642,21 @@ export function bindPersistentLayer(element: Element): () => void {
   const view = element.ownerDocument.defaultView;
   if (!view) return noop;
   const registry = persistentLayerRegistry(view);
+  const isFirst = !registry.has(element);
   registry.set(element, (registry.get(element) ?? 0) + 1);
   const conceal = exposePersistentLayer(element);
-  const stopRaising = raiseAbovePopovers(element, view);
+  const stopRaising = raiseAbovePopovers(element.ownerDocument, view);
+  // Bound while a layer's popover is open: go above it now.
+  const stack = stackFor(view);
+  if (
+    isFirst &&
+    stack.entries.some(
+      (entry) =>
+        isOpenPopover(entry.element) && isLayerPopover(stack, entry.element),
+    )
+  ) {
+    raise(element, stack);
+  }
 
   let isBound = true;
   return () => {

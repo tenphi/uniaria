@@ -290,12 +290,20 @@ export function hideOutside(
     // Top down: reveal what this call hid on the way, and hide the other
     // children instead, except what a newer call keeps exposed.
     for (const ancestor of path) {
-      if (!hiddenElements.delete(ancestor)) continue;
+      if (ancestor === element || !hiddenElements.delete(ancestor)) continue;
       reveal(ancestor);
       sync(state, ancestor);
       for (const child of ancestor.children) {
         if (!holdsNewerVisible(child)) visit(child);
       }
+    }
+    // Then all of it shows: the element, and what the call hid inside it (a
+    // row's cells, or what was beside a target inside it).
+    for (const hidden of [...hiddenElements]) {
+      if (!element.contains(hidden)) continue;
+      hiddenElements.delete(hidden);
+      reveal(hidden);
+      sync(state, hidden);
     }
   };
 

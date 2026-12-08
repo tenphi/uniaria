@@ -1039,8 +1039,9 @@ These are decided; follow them rather than the catalogue.
   to how many bindings hold it. `isInPersistentLayer(node)` reads it.
   - A press in it closes no layer and is never blocked, and Escape there
     closes none. A layer inside the region, or opened from it (its `source`
-    is in it, as a menu in a toast), still closes for a press elsewhere in
-    it; UI SDK and React Aria ignore every press in the region.
+    is in it, as a menu in a toast, or in a layer opened from it, as that
+    menu's submenu), still closes for a press elsewhere in it; UI SDK and
+    React Aria ignore every press in the region.
     `interactOutside` ignores presses in it too, as React Aria's does.
   - Focus moving into it closes no layer on blur, and a containing focus
     scope doesn't pull it back, as React Aria's `FocusScope` lets focus into
@@ -1053,12 +1054,15 @@ These are decided; follow them rather than the catalogue.
   - Shown as a manual popover, it is shown again (`hidePopover()`, then
     `showPopover()`, focus kept) above each popover a layer opens, from a
     capturing `beforetoggle` listener and a microtask, so before the next
-    paint; UI SDK waits for `toggle`, a task later. Only a layer's popover
-    counts, and not one in the region or opened from it, so a popover that
+    paint; UI SDK waits for `toggle`, a task later. As in UI SDK, one
+    listener per document serves every binding, counted, and shows each
+    region once. Only a layer's popover counts, and not one in the region
+    or opened from it, directly or through other layers, so a popover that
     shows itself again to stay on top can't race it, as in UI SDK. An auto
-    popover is left alone, since showing it would close the others. UI
-    SDK's `keepOnTop`, which keeps toasts above other persistent layers, is
-    not built.
+    popover is left alone, since showing it would close the others. The
+    event doesn't leave a shadow root, so a popover that opens in one
+    raises nothing yet. UI SDK's `keepOnTop`, which keeps toasts above
+    other persistent layers, is not built.
   - A native modal `<dialog>` wins. Probed in Chromium, Firefox and WebKit:
     everything outside an open modal dialog is inert, a popover shown after
     it or shown again included, and a press there hits the dialog, so its
