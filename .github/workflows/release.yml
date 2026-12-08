@@ -54,7 +54,7 @@ jobs:
           fi
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6.1.0
+        uses: pnpm/action-setup@v6.1.1
 
       # Node 24, not CI's 22: trusted publishing needs npm 11.5.1 or later,
       # which Node 24 ships. Don't upgrade npm in place on a hosted runner.
