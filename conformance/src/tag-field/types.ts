@@ -1,8 +1,20 @@
 /**
  * TagField's props and public state, as the approved spec
  * (`packages/core/src/components/tag-field/spec.md`) defines them for its
- * first step, free-form tags. The suggestion props come with step 2.
+ * first two steps: free-form tags, and suggestions, whose props come from
+ * Autocomplete and Combobox. The option accessors (`getKey`,
+ * `getTextValue`, `isItemDisabled`, `getChildren`) are left out: the
+ * scenarios use the item shape they read by default.
  */
+
+import type {
+  ListboxItem,
+  VirtualizationProps,
+  VirtualizationState,
+} from '../listbox/types';
+
+/** An option, in the shape the accessors read by default. */
+export type TagFieldItem = ListboxItem;
 
 /** Why typed or pasted text wasn't added (spec, Props). */
 export type TagFieldRejectionReason =
@@ -28,7 +40,7 @@ export interface TagFieldTag {
   error: string | null;
 }
 
-export interface TagFieldProps {
+export interface TagFieldProps extends VirtualizationProps {
   value: readonly string[];
   defaultValue: readonly string[];
   inputValue: string;
@@ -58,9 +70,33 @@ export interface TagFieldProps {
   labelledBy: string | undefined;
   describedBy: string | undefined;
   name: string | undefined;
+  // Step 2: suggestions.
+  hasSuggestions: boolean;
+  allowsCustomValue: boolean;
+  isOpen: boolean;
+  defaultOpen: boolean;
+  items: readonly TagFieldItem[];
+  filter:
+    | ((textValue: string, inputValue: string, item: TagFieldItem) => boolean)
+    | 'contains'
+    | 'startsWith'
+    | 'fuzzy'
+    | false;
+  getKeywords: ((item: TagFieldItem) => readonly string[]) | undefined;
+  locale: string | undefined;
+  shouldFocusWrap: boolean;
+  shouldHighlightFirstMatch: boolean;
+  popoverTrigger: 'input' | 'focus' | 'manual';
+  positionArea: string;
+  positionTryFallbacks: string;
+  isLoading: boolean;
+  loadingDelay: number;
+  buttonLabel: string;
+  optionCountAnnouncement: (count: number) => string;
+  listId: string | undefined;
 }
 
-export interface TagFieldState {
+export interface TagFieldState extends VirtualizationState {
   value: readonly string[];
   inputValue: string;
   tags: readonly TagFieldTag[];
