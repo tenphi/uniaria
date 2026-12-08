@@ -156,6 +156,66 @@ differently for it.
 
 A change an agent makes has the source `agent` and the reason `action`: `clear` when it clears a value, and `step` for a number field's steppers.
 
+## Action events
+
+Added on 2026-12-08 (owner, #362; decision D1, pending actions). An action
+event reports something a person ran, rather than a value that changed:
+Button's `press`, MenuList's and Menu's `action`. Its callback gets the
+action's details, and the action can wait: what ran is pending until the
+wait settles (Button spec, Pending; Menu spec, Pending actions). It is
+UI SDK's action (`references/ui-sdk/packages/core/src/foundation/kernel/action.ts`,
+`packages/web/src/action.ts`), in UniAria's event model.
+
+```ts
+interface ActionDetails<EventType = unknown> {
+  /** Who ran it (Sources). */
+  readonly source: ChangeSource;
+  /** The DOM event behind it, when there is one. */
+  readonly event?: EventType;
+  /** Keeps the action pending until `promise` settles. */
+  waitUntil(promise: PromiseLike<unknown>): void;
+}
+
+onPress?: (event: PressEvent, details: ActionDetails) => unknown;
+```
+
+- **Declaring one.** `event<Detail>({ isAction: true })` under `events`.
+  Its callback gets `(detail, details)` and may return a value: a Promise,
+  or any thenable, counts as if passed to `waitUntil()`. It has no reason
+  and can't be cancelled: it isn't a change. Its source is a change's
+  (Sources), so an agent's step reports `agent`.
+- **`waitUntil()`** works only while the event is reported, as
+  `ExtendableEvent.waitUntil()` does: a call after the callback returned,
+  or after the element's event finished dispatching, throws. Several waits
+  are one, which settles when every one has (`Promise.all`).
+- **Reporting one.** `ctx.emit(name, detail, change?)` returns what the
+  action waits for: `undefined` when nothing waited, else a Promise of the
+  waits. `change` carries the source and the event, as `changeOf()` makes
+  them; its reason is ignored. The definition hands the Promise to
+  `createPending` in `dom/`, which marks what ran pending, handles a
+  rejection and announces a long wait (interaction layer, Pending actions).
+  A definition that ignores it leaves a rejection unhandled, so every
+  definition with an action event tracks it.
+- **Composition.** A composer passes a composed definition's action on by
+  returning its own `ctx.emit()` from the callback it gives (Menu's
+  `onAction` to MenuList), so a wait on the composer's event counts for the
+  composed one, which tracks it. A composer whose callback returns nothing
+  (ToggleButton's, and the triggers' of Popover, Dialog and Menu, all of
+  which compose Button) never makes it pending.
+- **Custom elements.** The DOM event carries `source`, `event` and
+  `waitUntil()` as properties, as a change event carries its details;
+  `detail` stays the event's detail (the press event, the key). A listener
+  calls `event.waitUntil(promise)` while the event dispatches. It isn't
+  cancelable.
+- **Not a wait:** a Promise that opening a popup returns, which settles
+  when the popup closes: Dialog's `openForResult()`. The runtime marks it
+  (`popupResult()`), and a callback that returns it doesn't make the action
+  pending, so a button or a menu item that opens a dialog doesn't stay
+  pending while it is open (UI SDK). Passed to `waitUntil()` on purpose, it
+  waits.
+- A callback that throws instead of returning a rejected Promise throws, as
+  any callback does.
+
 ## Runtime changes
 
 1. `Bindable.set(value, change?)` takes the change's `reason`, `event` and,
@@ -177,6 +237,13 @@ A change an agent makes has the source `agent` and the reason `action`: `clear` 
    and `ctx.emit(name, detail, change)` passes them. On a custom element it
    carries `reason`, `source` and `event` and can't be cancelled. Splitter's
    `layoutCommit` is the first.
+7. An event declared `event<Detail>({ isAction: true })` is an action event
+   (Action events; owner, 2026-12-08, #362): its callback gets
+   `(detail, details: ActionDetails)` and may return a Promise,
+   `ctx.emit()` returns the action's wait, and on a custom element the
+   event carries `source`, `event` and `waitUntil()`. `ActionDetails` is
+   exported from `@uniaria/core`, and `popupResult()` marks a Promise that
+   isn't a wait.
 
 ## Testing
 
@@ -188,7 +255,8 @@ A change an agent makes has the source `agent` and the reason `action`: `clear` 
 
 ## Not included
 
-- Details on events that aren't changes (`press`, `focusChange`,
-  `dismiss`), which have details of their own.
+- Details on events that aren't changes (`focusChange`, `dismiss`), which
+  have details of their own. Action events (`press`, `action`) have action
+  details (Action events; owner, 2026-12-08, #362).
 - A typed reason union per callback. `ChangeReason` is the whole
   vocabulary; each page lists its component's.
