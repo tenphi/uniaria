@@ -163,15 +163,16 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
   # The `browser` Vitest project. Chromium and WebKit run in a job each,
-  # with three files per core side by side: browser tests mostly wait for
-  # timers, transitions and frames rather than compute, so the runner's four
-  # cores keep twelve pages going, where Vitest's default is a core each but
-  # one. Each adapter's conformance suites are four files
-  # (`conformance-<n>.browser.test.ts`) for this, since a file is what
-  # Vitest runs in parallel. Firefox runs its files one at a time
-  # (vitest.config.ts), so its adapters' conformance files run in a job per
-  # adapter and its other files in one more. Files are picked by name
-  # rather than with `--shard`, which assigns them by path hash.
+  # with several files per core side by side (`per-core`): browser tests
+  # mostly wait for timers, transitions and frames rather than compute, so
+  # the runner's four cores keep eight to twelve pages going, where
+  # Vitest's default is a core each but one. Each adapter's conformance
+  # suites are four files (`conformance-<n>.browser.test.ts`) for this,
+  # since a file is what Vitest runs in parallel. Firefox runs its files
+  # one at a time (vitest.config.ts), so its adapters' conformance files
+  # run in a job per adapter and its other files in one more. Files are
+  # picked by name rather than with `--shard`, which assigns them by path
+  # hash.
   browser:
     needs: changes
     if: needs.changes.outputs.tested != 'true' && needs.changes.outputs.browser == 'true'
@@ -194,8 +195,12 @@ jobs:
         include:
           - id: chromium
             browser: chromium
+            per-core: 3
+          # Two per core: at three, WebKit's timers drift enough to fail
+          # scenarios that wait out a delay or an animation.
           - id: webkit
             browser: webkit
+            per-core: 2
           - id: firefox-elements
             browser: firefox
             files: packages/elements/src/conformance-
@@ -230,10 +235,11 @@ jobs:
       - name: Test
         env:
           BROWSER: ${{ matrix.browser }}
+          PER_CORE: ${{ matrix.per-core }}
         run: |
           workers=
-          if [ "$BROWSER" != firefox ]; then
-            workers="--maxWorkers=$(( $(nproc) * 3 ))"
+          if [ -n "$PER_CORE" ]; then
+            workers="--maxWorkers=$(( $(nproc) * PER_CORE ))"
           fi
           pnpm vitest run --project "browser ($BROWSER)" $workers ${{ matrix.files }}
 
