@@ -34,7 +34,8 @@ the choice made here or in [Resolved questions](#resolved-questions).
   `.../menubar/`).
 - **Builds on:** MenuList: `createListCollection` with groups,
   `createRovingFocus` (vertical, wrapping, focusable disabled items,
-  typeahead, page keys), `createItemPress`, `createHover`. Menu: MenuList,
+  typeahead, page keys), `createItemPress`, `createHover`, and
+  `createPending` for pending actions (owner, 2026-12-08, #362). Menu: MenuList,
   Popover and Button (`ctx.use`), `createPress`'s long press,
   `createContextMenu`, `createPosition`, the layer stack.
 - **Owner:** a submenu's `menu` owns nothing; it finds the menu it opens
@@ -59,7 +60,7 @@ Already decided elsewhere, and kept:
 
 ### Phases
 
-The spec covers all of Menu. It is built in three steps, each with its own
+The spec covers all of Menu. It is built in four steps, each with its own
 conformance scenarios and pull requests:
 
 1. **MenuList and Menu with a button:** press and long press, action items,
@@ -69,6 +70,8 @@ conformance scenarios and pull requests:
    (Positioning).
 3. **Submenus:** a nested `menu`, with the safe area a pointer crosses to
    reach it (Submenus).
+4. **Pending actions** (owner, 2026-12-08, #362): an item whose action
+   returns a Promise ([Pending actions](#pending-actions)).
 
 ### Not part of Menu
 
@@ -81,8 +84,10 @@ conformance scenarios and pull requests:
   the rules that spec keeps.
 - **A menubar**, **a command palette** (Autocomplete driving a MenuList with
   virtual focus), **a small-screen tray** (UI Kit's `mobileType`: the
-  design system's), **pending actions** (UI SDK's async `onAction`) and
-  React Spectrum 2's **unavailable items** (a disabled item that opens help).
+  design system's) and React Spectrum 2's **unavailable items** (a disabled
+  item that opens help). Changed on 2026-12-08 (owner, #362): **pending
+  actions** (UI SDK's async `onAction`), listed here before, are part of
+  Menu now ([Pending actions](#pending-actions)).
 - **Running shortcuts.** An item can show its shortcut, but Menu doesn't
   listen for it: the app does, with `matchesShortcut()`, whether the menu is
   open or not (Resolved questions 11).
@@ -100,15 +105,15 @@ MenuList:
 
 Item parts, one per item, from `connectItem(part, key)`:
 
-| Part            | Element                 | Attributes UniAria owns                                                                                                                                                                                                                   | Notes                                                                                                                                                    |
-| --------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| item            | any; `a` for a link     | `role` (`menuitem`, `menuitemcheckbox` or `menuitemradio`), `id`, `tabindex` (roving), `aria-checked` (checkable items), `aria-disabled`, `aria-labelledby`, `aria-describedby`, `href` (links, removed while disabled); state attributes | One per item that isn't a group. Its name is its text, or its `itemLabel` while rendered.                                                                |
-| itemLabel       | any, inside the item    | `id`                                                                                                                                                                                                                                      | Optional. When rendered, it names the item (`aria-labelledby`), so the description and the shortcut stay out of the name.                                |
-| itemDescription | any, inside the item    | `id`                                                                                                                                                                                                                                      | Optional. Describes the item (`aria-describedby`), like the reason a disabled item can't run.                                                            |
-| itemShortcut    | any, inside the item    | `id`, `aria-hidden="true"`                                                                                                                                                                                                                | Optional. The shortcut as shown ("⌘C"). Hidden itself; the item gets `aria-keyshortcuts` and its spoken form in the description (Resolved questions 11). |
-| itemExtras      | any, inside the item    | `id`                                                                                                                                                                                                                                      | Optional. Badges, icons, a count: nothing that takes focus or a press of its own (Not part of Menu).                                                     |
-| group           | any; usually `div`      | `role="group"`, `aria-labelledby`; state attributes                                                                                                                                                                                       | One per item with children (a section). Groups don't nest.                                                                                               |
-| groupLabel      | any, first in the group | `role="presentation"`, `id`                                                                                                                                                                                                               | Names the group. `presentation`, as React Aria's section heading, so screen readers don't read it again as text after the group's name.                  |
+| Part            | Element                 | Attributes UniAria owns                                                                                                                                                                                                                                          | Notes                                                                                                                                                    |
+| --------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| item            | any; `a` for a link     | `role` (`menuitem`, `menuitemcheckbox` or `menuitemradio`), `id`, `tabindex` (roving), `aria-checked` (checkable items), `aria-disabled`, `aria-busy` (pending), `aria-labelledby`, `aria-describedby`, `href` (links, removed while disabled); state attributes | One per item that isn't a group. Its name is its text, or its `itemLabel` while rendered.                                                                |
+| itemLabel       | any, inside the item    | `id`                                                                                                                                                                                                                                                             | Optional. When rendered, it names the item (`aria-labelledby`), so the description and the shortcut stay out of the name.                                |
+| itemDescription | any, inside the item    | `id`                                                                                                                                                                                                                                                             | Optional. Describes the item (`aria-describedby`), like the reason a disabled item can't run.                                                            |
+| itemShortcut    | any, inside the item    | `id`, `aria-hidden="true"`                                                                                                                                                                                                                                       | Optional. The shortcut as shown ("⌘C"). Hidden itself; the item gets `aria-keyshortcuts` and its spoken form in the description (Resolved questions 11). |
+| itemExtras      | any, inside the item    | `id`                                                                                                                                                                                                                                                             | Optional. Badges, icons, a count: nothing that takes focus or a press of its own (Not part of Menu).                                                     |
+| group           | any; usually `div`      | `role="group"`, `aria-labelledby`; state attributes                                                                                                                                                                                                              | One per item with children (a section). Groups don't nest.                                                                                               |
+| groupLabel      | any, first in the group | `role="presentation"`, `id`                                                                                                                                                                                                                                      | Names the group. `presentation`, as React Aria's section heading, so screen readers don't read it again as text after the group's name.                  |
 
 Separators are the consumer's markup between items: `<hr>` or
 `role="separator"`. They hold no behavior, so UniAria writes nothing on
@@ -141,22 +146,23 @@ State attributes on every Menu part: Popover's `data-open`,
 
 MenuList:
 
-| Prop             | Type                                           | Default                    | Bindable | Change event  | Notes                                                                                                                                                 |
-| ---------------- | ---------------------------------------------- | -------------------------- | -------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| items            | `readonly Item[]`                              | `[]`                       | no       | —             | The items and groups, in order. A property on the element; without it, the element reads its items from the markup, as Listbox's.                     |
-| getKey           | `(item: Item) => string`                       | `item.key`                 | no       | —             | Unique across the menu, groups included.                                                                                                              |
-| getTextValue     | `(item: Item) => string`                       | `item.textValue`           | no       | —             | What typeahead matches.                                                                                                                               |
-| isItemDisabled   | `(item: Item) => boolean`                      | `item.isDisabled === true` | no       | —             | A disabled item still takes focus, so its name and description are read (Resolved questions 4).                                                       |
-| getChildren      | `(item: Item) => readonly Item[] \| undefined` | `item.items`               | no       | —             | An item with children is a group.                                                                                                                     |
-| getHref          | `(item: Item) => string \| undefined`          | `item.href`                | no       | —             | An item with an `href` is a link: render an `<a>`. It is always a `menuitem`, never checkable, even in a selectable group (UI Kit).                   |
-| getShortcut      | `(item: Item) => string \| undefined`          | `item.shortcut`            | no       | —             | The item's shortcut, in `matchesShortcut()`'s form (`'mod+c'`): its `aria-keyshortcuts` and spoken label (Resolved questions 11). Menu never runs it. |
-| disabledKeys     | `readonly string[]`                            | `[]`                       | no       | —             | Disabled too, as Listbox's.                                                                                                                           |
-| selectionMode    | `'none' \| 'single' \| 'multiple'`             | `'none'`                   | no       | —             | For items outside a group, and groups that don't set their own. `single` items are radios, `multiple` items checkboxes.                               |
-| getSelectionMode | `(group: Item) => SelectionMode \| undefined`  | `group.selectionMode`      | no       | —             | A group's own mode, so "Sort by" is radios and "Show" checkboxes in one menu (Resolved questions 5). `undefined` takes `selectionMode`.               |
-| value            | `readonly string[]`                            | `[]`                       | yes      | `valueChange` | The checked keys, across every group. A radio group holds at most one of its keys.                                                                    |
-| shouldFocusWrap  | `boolean`                                      | `true`                     | no       | —             | The arrows go from the last item to the first and back (React Aria, UI Kit). Attribute `focus-wrap`; `focus-wrap="false"` turns it off.               |
-| isDisabled       | `boolean`                                      | `false`                    | no       | —             | Every item is disabled.                                                                                                                               |
-| labelledBy       | `string \| undefined`                          | —                          | no       | —             | Ids that name the list. Menu passes its trigger's.                                                                                                    |
+| Prop                | Type                                           | Default                    | Bindable | Change event  | Notes                                                                                                                                                                      |
+| ------------------- | ---------------------------------------------- | -------------------------- | -------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| items               | `readonly Item[]`                              | `[]`                       | no       | —             | The items and groups, in order. A property on the element; without it, the element reads its items from the markup, as Listbox's.                                          |
+| getKey              | `(item: Item) => string`                       | `item.key`                 | no       | —             | Unique across the menu, groups included.                                                                                                                                   |
+| getTextValue        | `(item: Item) => string`                       | `item.textValue`           | no       | —             | What typeahead matches.                                                                                                                                                    |
+| isItemDisabled      | `(item: Item) => boolean`                      | `item.isDisabled === true` | no       | —             | A disabled item still takes focus, so its name and description are read (Resolved questions 4).                                                                            |
+| getChildren         | `(item: Item) => readonly Item[] \| undefined` | `item.items`               | no       | —             | An item with children is a group.                                                                                                                                          |
+| getHref             | `(item: Item) => string \| undefined`          | `item.href`                | no       | —             | An item with an `href` is a link: render an `<a>`. It is always a `menuitem`, never checkable, even in a selectable group (UI Kit).                                        |
+| getShortcut         | `(item: Item) => string \| undefined`          | `item.shortcut`            | no       | —             | The item's shortcut, in `matchesShortcut()`'s form (`'mod+c'`): its `aria-keyshortcuts` and spoken label (Resolved questions 11). Menu never runs it.                      |
+| disabledKeys        | `readonly string[]`                            | `[]`                       | no       | —             | Disabled too, as Listbox's.                                                                                                                                                |
+| selectionMode       | `'none' \| 'single' \| 'multiple'`             | `'none'`                   | no       | —             | For items outside a group, and groups that don't set their own. `single` items are radios, `multiple` items checkboxes.                                                    |
+| getSelectionMode    | `(group: Item) => SelectionMode \| undefined`  | `group.selectionMode`      | no       | —             | A group's own mode, so "Sort by" is radios and "Show" checkboxes in one menu (Resolved questions 5). `undefined` takes `selectionMode`.                                    |
+| value               | `readonly string[]`                            | `[]`                       | yes      | `valueChange` | The checked keys, across every group. A radio group holds at most one of its keys.                                                                                         |
+| shouldFocusWrap     | `boolean`                                      | `true`                     | no       | —             | The arrows go from the last item to the first and back (React Aria, UI Kit). Attribute `focus-wrap`; `focus-wrap="false"` turns it off.                                    |
+| isDisabled          | `boolean`                                      | `false`                    | no       | —             | Every item is disabled.                                                                                                                                                    |
+| labelledBy          | `string \| undefined`                          | —                          | no       | —             | Ids that name the list. Menu passes its trigger's.                                                                                                                         |
+| pendingAnnouncement | `string`                                       | `'Loading'`                | no       | —             | What screen readers hear, politely, once an item has been pending for a second ([Pending actions](#pending-actions)). `''` says nothing. Attribute `pending-announcement`. |
 
 Menu: MenuList's, Popover's `isOpen` (`defaultOpen`, `openChange`),
 `isDismissable`, `isKeyboardDismissDisabled`,
@@ -175,26 +181,33 @@ modal (Resolved questions 7), and focus always moves into it.
 
 ## Events
 
-| Event         | Detail              | When                                                                                                                                |
-| ------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `action`      | `string` (the key)  | An item runs: a press, Enter, or Space on an action item. Not for a link, which navigates, or a disabled item. MenuList's.          |
-| `valueChange` | `readonly string[]` | A checkable item is pressed. MenuList's; with change details (`reason: 'option'`).                                                  |
-| `openChange`  | `boolean`           | Popover's: the trigger, an item, a dismissal or a parent menu opens or closes it. Menu's.                                           |
-| `dismiss`     | `{ reason }`        | Popover's. Menu adds no reasons: an item closing the menu reports `openChange(false)` with `reason: 'option'`, not a dismiss.       |
-| `press`       | `PressEvent`        | In `longPress` mode, a press on the trigger that doesn't open the menu, with Button's press detail. Menu's (Resolved questions 17). |
+| Event         | Detail              | When                                                                                                                                                                                                                       |
+| ------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `action`      | `string` (the key)  | An item runs: a press, Enter, or Space on an action item. Not for a link, which navigates, or a disabled or pending item. MenuList's. An action event: it can make the item pending ([Pending actions](#pending-actions)). |
+| `valueChange` | `readonly string[]` | A checkable item is pressed. MenuList's; with change details (`reason: 'option'`).                                                                                                                                         |
+| `openChange`  | `boolean`           | Popover's: the trigger, an item, a dismissal or a parent menu opens or closes it. Menu's.                                                                                                                                  |
+| `dismiss`     | `{ reason }`        | Popover's. Menu adds no reasons: an item closing the menu reports `openChange(false)` with `reason: 'option'`, not a dismiss.                                                                                              |
+| `press`       | `PressEvent`        | In `longPress` mode, a press on the trigger that doesn't open the menu, with Button's press detail. Menu's (Resolved questions 17).                                                                                        |
 
 A checkable item reports `action` too, after `valueChange`, so one handler
 can hear every item (React Aria's `onAction` runs for every item).
+
+`action` is an action event (change details spec, Action events; owner,
+2026-12-08, #362): `onAction(key, details)` gets `{ source, event?,
+waitUntil(promise) }` and may return a Promise; on elements the `action`
+event carries `source`, `event` and `waitUntil()` as properties. Menu's
+`action` is MenuList's, passed on, so a wait on either counts.
 
 ## Public state
 
 MenuList:
 
-| Field      | Type                | Meaning                              |
-| ---------- | ------------------- | ------------------------------------ |
-| value      | `readonly string[]` | The checked keys.                    |
-| focusedKey | `string \| null`    | The item with focus, `null` outside. |
-| isDisabled | `boolean`           |                                      |
+| Field       | Type                | Meaning                                                                                                                  |
+| ----------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| value       | `readonly string[]` | The checked keys.                                                                                                        |
+| focusedKey  | `string \| null`    | The item with focus, `null` outside.                                                                                     |
+| isDisabled  | `boolean`           |                                                                                                                          |
+| pendingKeys | `readonly string[]` | The items whose action is pending, in the order they ran (owner, 2026-12-08, #362; [Pending actions](#pending-actions)). |
 
 Menu: MenuList's, and Popover's `isOpen` and `placement`.
 
@@ -264,21 +277,22 @@ Keys with Ctrl, Alt or ⌘ (other than the ones above) are left to the page.
 
 ## ARIA and state attributes per state
 
-| State                     | Part         | Attributes                                                                             |
-| ------------------------- | ------------ | -------------------------------------------------------------------------------------- |
-| closed                    | trigger      | `aria-haspopup="menu"`, `aria-expanded="false"`                                        |
-| open                      | trigger      | `aria-expanded="true"`, `aria-controls` = the list's id, `data-open`                   |
-| open                      | list         | `role="menu"`, `aria-labelledby` = the trigger's id                                    |
-| any                       | item         | `role="menuitem"`, `tabindex` `0` on the focused item and `-1` on the rest             |
-| checkable, checked        | item         | `role="menuitemcheckbox"` or `"menuitemradio"`, `aria-checked="true"`, `data-selected` |
-| checkable, unchecked      | item         | `aria-checked="false"`                                                                 |
-| disabled                  | item         | `aria-disabled="true"`, `data-disabled`, still focusable; a link loses its `href`      |
-| link                      | item         | `<a href role="menuitem">`, never `aria-checked`                                       |
-| submenu trigger           | item         | `aria-haspopup="menu"`, `aria-expanded`, `aria-controls` while open                    |
-| submenu open              | item         | `aria-expanded="true"`, `data-open`, `tabindex="-1"`, so Shift+Tab leaves (React Aria) |
-| submenu trigger, disabled | item         | no `aria-haspopup` (React Aria): it opens nothing                                      |
-| any                       | group        | `role="group"`, `aria-labelledby` = its label's id                                     |
-| any                       | itemShortcut | `aria-hidden="true"`; the item has `aria-keyshortcuts`                                 |
+| State                     | Part         | Attributes                                                                                     |
+| ------------------------- | ------------ | ---------------------------------------------------------------------------------------------- |
+| closed                    | trigger      | `aria-haspopup="menu"`, `aria-expanded="false"`                                                |
+| open                      | trigger      | `aria-expanded="true"`, `aria-controls` = the list's id, `data-open`                           |
+| open                      | list         | `role="menu"`, `aria-labelledby` = the trigger's id                                            |
+| any                       | item         | `role="menuitem"`, `tabindex` `0` on the focused item and `-1` on the rest                     |
+| checkable, checked        | item         | `role="menuitemcheckbox"` or `"menuitemradio"`, `aria-checked="true"`, `data-selected`         |
+| checkable, unchecked      | item         | `aria-checked="false"`                                                                         |
+| disabled                  | item         | `aria-disabled="true"`, `data-disabled`, still focusable; a link loses its `href`              |
+| pending                   | item         | `aria-disabled="true"`, `aria-busy="true"`, `data-pending`, still focusable; no `data-pressed` |
+| link                      | item         | `<a href role="menuitem">`, never `aria-checked`                                               |
+| submenu trigger           | item         | `aria-haspopup="menu"`, `aria-expanded`, `aria-controls` while open                            |
+| submenu open              | item         | `aria-expanded="true"`, `data-open`, `tabindex="-1"`, so Shift+Tab leaves (React Aria)         |
+| submenu trigger, disabled | item         | no `aria-haspopup` (React Aria): it opens nothing                                              |
+| any                       | group        | `role="group"`, `aria-labelledby` = its label's id                                             |
+| any                       | itemShortcut | `aria-hidden="true"`; the item has `aria-keyshortcuts`                                         |
 
 `aria-posinset` and `aria-setsize` aren't written: every item is rendered,
 so browsers count them (React Aria writes them only while virtualized).
@@ -333,6 +347,13 @@ so browsers count them (React Aria writes them only while virtualized).
   - a pointer on a checkbox item (`multiple`): stays open;
   - a pointer on a radio item (`single`): closes.
   - A disabled item does nothing, and the menu stays open.
+  - An item whose action is pending keeps the menu open until the action
+    resolves, then closes it by these rules ([Pending actions](#pending-actions)).
+  - The menu closes after the item's `action` has run (changed on
+    2026-12-08, owner, #362; it used to close first), so the action's wait
+    can keep it open, as in UI SDK and React Aria. An action that moves
+    focus still keeps it: closing returns focus only where nothing else
+    took it (Focus).
 - **Outside.** The menu is modal: the page is hidden from assistive
   technology but not inert. A press outside closes every level and doesn't
   act on what it hit: the layer stack swallows it, as React Aria's underlay
@@ -355,6 +376,61 @@ so browsers count them (React Aria writes them only while virtualized).
   same holds for a menu opened from inside an item (A menu inside an item).
 - **Scrolling** the trigger out of view closes the menu (Popover).
 - **Touch** gets no hover: a tap on a submenu trigger opens the submenu.
+
+## Pending actions
+
+Phase 4. Added on 2026-12-08 (owner, #362), from UI SDK's menu
+(`references/ui-sdk/packages/core/src/components/menu/`, its
+`menu-pending.test.ts`) and decision D1 of #362, which Button, Combobox's
+create option and Dialog's confirm share through `createPending` in `dom/`.
+
+- **Waiting.** `action` is an action event (change details spec, Action
+  events). A Promise that `onAction` returns in React and Vue, or passes to
+  `details.waitUntil()`, makes the item pending until it settles; on
+  elements, an `action` listener calls `event.waitUntil(promise)` while the
+  event dispatches. A checkable item's action can wait too, after its
+  `valueChange`. A link runs no action, and an item with a submenu opens
+  it, so neither waits.
+- **While pending** the item has `aria-disabled="true"`, `aria-busy="true"`
+  and `data-pending`, so screen readers say "busy, disabled". It keeps
+  focus and stays in the arrows' reach, as a disabled item does. Choosing it
+  again does nothing (a press, Enter, Space, the agent bridge's `activate`),
+  as UI SDK's, and shows no `data-pressed`. Other items still run.
+- **The menu stays open** while the item's action is pending, whatever the
+  closing rules say, and closes by them (Pointer and touch, Closing) once
+  it resolves: every level, from a submenu's item. It closes only if it
+  has stayed open since the item ran. Closed and reopened meanwhile, it
+  stays open, so a late answer never closes a menu the person opened again
+  (UI SDK's session counter). `shouldCloseOnSelect: false` never closes it;
+  `true` closes it once the action resolves.
+- **A rejection** ends pending and keeps the menu open, so the person can
+  try again. UniAria handles the rejection, so it never surfaces as an
+  unhandled one, and development warns with the reason. UniAria keeps no
+  error state (UI SDK's item `error`): the handler holds the Promise, so
+  the app shows the error.
+- **Closing meanwhile.** Escape, a press outside, Tab and another item that
+  closes the menu still close it, and the item stays pending until the
+  Promise settles, whether the menu is reopened or not; settling then
+  closes nothing.
+- **Announcement.** Once any item of the list has been pending for
+  1000 ms, the live announcer says `pendingAnnouncement` ("Loading") once,
+  politely; a wait that settles sooner says nothing, and nothing is said on
+  settle (UI SDK). `''` silences it.
+- **Opening a popup isn't a wait.** An action that returns the Promise
+  Dialog's `openForResult()` gives closes the menu at once, as one that
+  opens nothing does (UI SDK's `popupResult`).
+- **A closed menu.** The agent bridge's `activate` on a closed menu runs
+  the item without opening it (Resolved questions 21): its wait makes the
+  item pending all the same, which shows if the menu opens meanwhile, and
+  settling closes nothing.
+- **Shortcuts.** Menu runs no item shortcuts (Resolved questions 11), so
+  nothing goes pending outside the menu: the app's own shortcut handler
+  waits for its work. UI SDK's item shortcuts go pending under a key of
+  their own, which UniAria has no need of.
+- A standalone MenuList has the same pending items and announcement; it
+  has no popup to keep open.
+- A handler that throws instead of returning a rejected Promise throws, as
+  any callback does.
 
 ## Context menus
 
@@ -501,6 +577,7 @@ non-interactive until then, but an inline action can be a menu trigger
 | `data-pressed`                               | item, trigger    | Being pressed.                                              |
 | `data-selected`                              | item             | Checked, as Listbox's options, so styles share a token.     |
 | `data-disabled`                              | item, every part | The item, or the whole menu.                                |
+| `data-pending`                               | item             | Its action is pending (Pending actions).                    |
 | `data-checkable`                             | item             | `checkbox` or `radio`, for the indicator's space and shape. |
 | `data-link`                                  | item             | A link.                                                     |
 | `data-open`                                  | item             | Its submenu is open.                                        |
@@ -522,6 +599,7 @@ From `@guidepup/virtual-screen-reader`, on the markup this spec describes
 | Focus on an item           | "menuitem, Rename, position 1, set size 5"             |
 | An item with a description | "menuitem, Duplicate, Makes a copy, …"                 |
 | A disabled item            | "menuitem, Delete, disabled, …"                        |
+| A pending item             | "menuitem, Rename, busy, disabled, …"                  |
 | A group                    | "group, Sort by"                                       |
 | Radio items                | "menuitemradio, Name, checked, position 1, set size 2" |
 | A checkbox item            | "menuitemcheckbox, Show hidden files, not checked"     |
@@ -546,7 +624,9 @@ checkable item, follows a link (through the item element's `click()`), and
 opens a submenu, which lists itself as its own `menu` entry, named by its
 trigger item's text without the submenu's (the bridge's names skip a
 widget nested in an element). A disabled
-item refuses it. Closed menus list their items from `items`, and
+item refuses it, and so does a pending one (owner, 2026-12-08, #362). An
+action that waits makes the item pending, and `activate` returns without
+waiting for it, as a press does. Closed menus list their items from `items`, and
 `activate` on a closed menu runs the item without opening it (Resolved
 questions 21). A standalone MenuList lists itself as a `menu` too, with
 its items, `value` and `activate` only: it has no `open` and no `setOpen`,
@@ -554,27 +634,28 @@ since it doesn't open (Resolved questions 20).
 
 ## Differences from Cube UI Kit, React Aria and the APG
 
-| #   | Topic                       | Cube UI Kit                                  | React Aria                                                                   | The APG and others                              | UniAria                                                                                                             |
-| --- | --------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| 1   | Focus after a pointer opens | First item                                   | The menu itself; first item for keys and long press                          | APG: first item; UI SDK: the menu               | First enabled item (Resolved questions 3)                                                                           |
-| 2   | Disabled items              | Focusable, read as disabled                  | Skipped                                                                      | APG and UI SDK: focusable                       | Focusable (Resolved questions 4)                                                                                    |
-| 3   | Modality                    | Non-modal, one popover open app-wide         | Modal: page inert, scroll locked, Tab contained                              | UI SDK: modal for a pointer                     | Modal as Select's: page hidden from AT, not inert, scroll free; a press outside is swallowed (Resolved questions 7) |
-| 4   | A press outside             | Swallowed, except UI Kit's own controls      | Swallowed (its underlay); a right click shows the browser's menu             | Radix: swallowed in modal menus                 | Closes and is swallowed, any button; `shouldBlockOutsidePress` lets it act (Resolved questions 7)                   |
-| 5   | Tab                         | Leaves; whether it closes is unverified      | Contained                                                                    | APG: closes every level, moves on               | Closes every level, moves on                                                                                        |
-| 6   | Submenu hover               | 200 ms, focus moves in                       | 200 ms, focus stays on the trigger                                           | UI SDK: 100 ms                                  | 200 ms, focus stays (Resolved questions 8)                                                                          |
-| 7   | Submenu grace               | 300 ms timer                                 | Safe triangle with `pointer-events: none` on the parent                      | UI SDK: triangle, then a 300 ms rest            | UI SDK's triangle (`createSafeArea`)                                                                                |
-| 8   | Submenu keys right to left  | Not flipped (the docs say they flip)         | Flipped                                                                      | APG: Right opens                                | Flipped                                                                                                             |
-| 9   | Selection scope             | Menu-wide                                    | Per section too                                                              | APG: radios per group; UI SDK: radio groups     | Per group, one flat `value` (Resolved questions 5)                                                                  |
-| 10  | Links in a selectable menu  | Always `menuitem`                            | Role follows the selection mode                                              | APG: `<a role="menuitem">`                      | Always `menuitem`                                                                                                   |
-| 11  | Inline actions              | Sibling menuitems, Left and Right            | None                                                                         | APG: no controls inside a menuitem              | Later spec; an action may open a menu (A menu inside an item)                                                       |
-| 12  | Closing on select           | `closeOnSelect` over React Aria's rules      | Enter closes; Space keeps a checkable open; pointer closes unless `multiple` | APG: Space keeping open is optional             | React Aria's rules, `shouldCloseOnSelect` overrides                                                                 |
-| 13  | Focus after closing         | Trigger, unless the action moved focus       | Focus scope restores                                                         | APG: the button or parent item                  | UI Kit's                                                                                                            |
-| 14  | Context target              | Hook with an invisible anchor node in `body` | No ARIA on the target; a point rect                                          | APG: Shift+F10                                  | No ARIA on the target; a point rect, the `anchor` part in CSS mode                                                  |
-| 15  | Wrapping                    | On                                           | On                                                                           | APG: optional; UniAria's Listbox: off           | On                                                                                                                  |
-| 16  | Press, drag, release        | React Aria's                                 | Any mouse release over an item                                               | UI SDK: after 200 ms or 4 px; Select: 10 px     | Select's 10 px                                                                                                      |
-| 17  | Trigger ARIA                | React Aria's                                 | `aria-haspopup="true"`, `aria-controls` while open                           | APG: `menu` or `true`, `aria-controls` optional | `aria-haspopup="menu"`, `aria-controls` while open                                                                  |
-| 18  | Shortcuts                   | Run while the menu is open                   | Shown only (`Keyboard` slot)                                                 | UI SDK: shown only                              | Shown only; the app runs them                                                                                       |
-| 19  | Opening a link item         | React Aria's                                 | Enter native; a press clicks; Space clicks (`openLink`)                      | —                                               | React Aria's (Links)                                                                                                |
+| #   | Topic                       | Cube UI Kit                                          | React Aria                                                                   | The APG and others                                                                                  | UniAria                                                                                                                     |
+| --- | --------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Focus after a pointer opens | First item                                           | The menu itself; first item for keys and long press                          | APG: first item; UI SDK: the menu                                                                   | First enabled item (Resolved questions 3)                                                                                   |
+| 2   | Disabled items              | Focusable, read as disabled                          | Skipped                                                                      | APG and UI SDK: focusable                                                                           | Focusable (Resolved questions 4)                                                                                            |
+| 3   | Modality                    | Non-modal, one popover open app-wide                 | Modal: page inert, scroll locked, Tab contained                              | UI SDK: modal for a pointer                                                                         | Modal as Select's: page hidden from AT, not inert, scroll free; a press outside is swallowed (Resolved questions 7)         |
+| 4   | A press outside             | Swallowed, except UI Kit's own controls              | Swallowed (its underlay); a right click shows the browser's menu             | Radix: swallowed in modal menus                                                                     | Closes and is swallowed, any button; `shouldBlockOutsidePress` lets it act (Resolved questions 7)                           |
+| 5   | Tab                         | Leaves; whether it closes is unverified              | Contained                                                                    | APG: closes every level, moves on                                                                   | Closes every level, moves on                                                                                                |
+| 6   | Submenu hover               | 200 ms, focus moves in                               | 200 ms, focus stays on the trigger                                           | UI SDK: 100 ms                                                                                      | 200 ms, focus stays (Resolved questions 8)                                                                                  |
+| 7   | Submenu grace               | 300 ms timer                                         | Safe triangle with `pointer-events: none` on the parent                      | UI SDK: triangle, then a 300 ms rest                                                                | UI SDK's triangle (`createSafeArea`)                                                                                        |
+| 8   | Submenu keys right to left  | Not flipped (the docs say they flip)                 | Flipped                                                                      | APG: Right opens                                                                                    | Flipped                                                                                                                     |
+| 9   | Selection scope             | Menu-wide                                            | Per section too                                                              | APG: radios per group; UI SDK: radio groups                                                         | Per group, one flat `value` (Resolved questions 5)                                                                          |
+| 10  | Links in a selectable menu  | Always `menuitem`                                    | Role follows the selection mode                                              | APG: `<a role="menuitem">`                                                                          | Always `menuitem`                                                                                                           |
+| 11  | Inline actions              | Sibling menuitems, Left and Right                    | None                                                                         | APG: no controls inside a menuitem                                                                  | Later spec; an action may open a menu (A menu inside an item)                                                               |
+| 12  | Closing on select           | `closeOnSelect` over React Aria's rules              | Enter closes; Space keeps a checkable open; pointer closes unless `multiple` | APG: Space keeping open is optional                                                                 | React Aria's rules, `shouldCloseOnSelect` overrides                                                                         |
+| 13  | Focus after closing         | Trigger, unless the action moved focus               | Focus scope restores                                                         | APG: the button or parent item                                                                      | UI Kit's                                                                                                                    |
+| 14  | Context target              | Hook with an invisible anchor node in `body`         | No ARIA on the target; a point rect                                          | APG: Shift+F10                                                                                      | No ARIA on the target; a point rect, the `anchor` part in CSS mode                                                          |
+| 15  | Wrapping                    | On                                                   | On                                                                           | APG: optional; UniAria's Listbox: off                                                               | On                                                                                                                          |
+| 16  | Press, drag, release        | React Aria's                                         | Any mouse release over an item                                               | UI SDK: after 200 ms or 4 px; Select: 10 px                                                         | Select's 10 px                                                                                                              |
+| 17  | Trigger ARIA                | React Aria's                                         | `aria-haspopup="true"`, `aria-controls` while open                           | APG: `menu` or `true`, `aria-controls` optional                                                     | `aria-haspopup="menu"`, `aria-controls` while open                                                                          |
+| 18  | Shortcuts                   | Run while the menu is open                           | Shown only (`Keyboard` slot)                                                 | UI SDK: shown only                                                                                  | Shown only; the app runs them                                                                                               |
+| 19  | Opening a link item         | React Aria's                                         | Enter native; a press clicks; Space clicks (`openLink`)                      | —                                                                                                   | React Aria's (Links)                                                                                                        |
+| 20  | Pending actions             | A controlled `isLoading` per item, which disables it | None                                                                         | UI SDK: a Promise from `onAction` or an item's `onSelect`; open until it resolves; an `error` state | A Promise from `onAction` or `waitUntil()`; open until it resolves; no error state (Pending actions; Resolved questions 23) |
 
 Bugs in UI Kit not carried over: a submenu's trigger props are never applied
 (no `aria-controls`, and the submenu's `aria-labelledby` likely points at a
@@ -702,7 +783,9 @@ the conformance scenarios (#307).
     change of their own.
 14. **Out of scope:** a menubar, a command palette, a small-screen tray,
     pending actions and unavailable items (Not part of Menu). Decided:
-    agreed.
+    agreed. Changed on 2026-12-08 (owner, #362): pending actions are in
+    scope ([Pending actions](#pending-actions); question 23); the rest stay
+    out.
 15. **Opening a link item** (#266, settled with link opening). (a) React
     Aria's: Enter stays native, a press opens it through the anchor's
     native click, and Space opens it too, through a click with its
@@ -735,3 +818,23 @@ the conformance scenarios (#307).
 22. **The open trigger's spoken phrase** isn't checked: while the menu is
     open, the page, the trigger included, is hidden from assistive
     technology. Decided: as written (owner, 2026-12-07, #307).
+23. **Pending actions** (owner, 2026-12-08, #362; decision D1, made for
+    the owner under its blanket approval). UI SDK's behavior is the target,
+    with these choices:
+    - **Source:** a Promise from `onAction` or `waitUntil()`, as Button's
+      press (change details spec, Action events). UI Kit's controlled
+      per-item `isLoading` isn't added: the action already holds the
+      Promise, and an app that wants an item unavailable has
+      `disabledKeys`. UI SDK's per-item `onSelect`, which can also wait and
+      keep the menu open with `preventDefault()`, has no counterpart: items
+      are data, and `shouldCloseOnSelect` sets closing.
+    - **While pending:** focusable, `aria-disabled` and `aria-busy`, as a
+      disabled item stays focusable (question 4) and as UI SDK's.
+    - **Closing:** on resolve, by the closing rules, only within the
+      opening the item ran in (UI SDK's session counter); on rejection the
+      menu stays open, so the person can try again.
+    - **No error state:** the handler holds the Promise; UniAria warns in
+      development and keeps nothing.
+    - **Order:** the menu closes after `action` runs, not before (Pointer
+      and touch, Closing), so the wait can keep it open; focus after closing
+      is unchanged, since it returns only where nothing else took it.
