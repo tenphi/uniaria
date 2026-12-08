@@ -34,6 +34,8 @@
 
 The hook is `use` and the name in PascalCase: `useSelect` from `@uniaria/react/select` or `@uniaria/vue/select`, with `useSelectState` beside it. Read the component's page for its parts, props and state attributes before you render it: `components/<entry name>.md` in the docs index (DisclosureGroup's is `components/disclosure.md`).
 
+A wheel picker, like the hour and minute drums of a time picker, is a Listbox whose list part you bind with `bindScrollPicker` from `@uniaria/core/dom` (`api/dom.md`, bindScrollPicker): the option at the center is the value.
+
 Nothing here? Follow create-component.md for that part.
 
 ## 2. Render the parts

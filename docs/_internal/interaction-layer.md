@@ -47,6 +47,7 @@ the items marked for a real device or screen reader stay open.
 | 20. Mobile viewport    | Built; unverified on a device                         | `dom/viewport.ts`, `dom/input-hints.ts`, their tests                            |
 | 21. Canvas             | Built, with connections; pinch unverified on a device | `dom/canvas.ts`, `dom/connect.ts`, their browser tests                          |
 | 22. Virtualization     | Built; Listbox and Tree run on it                     | `dom/virtualizer.ts`, `dom/virtual.ts`, `virtual/`, their tests                 |
+| 23. Scroll picker      | Built, standalone; not a Listbox option               | `dom/scroll-picker.ts`, its browser tests, `<uni-listbox>`'s in elements        |
 
 Press is complete. Button's touch scenarios use real touch input, which only
 Chromium takes in the harness (DevTools `Input.dispatchTouchEvent`), so
@@ -357,6 +358,35 @@ the browser's touch slop and scroll apply. On a phone, open
 `/stick-to-bottom-touch.html` on the docs site
 (`apps/docs/public/stick-to-bottom-touch.html`, its script built from
 `apps/docs/demo/stick-to-bottom-touch.ts`).
+
+Scroll picker (#362, decided 2026-12-08) is UI SDK's `bindScrollPicker`, a
+standalone binding on the element that scrolls, so no component's API
+changed: the option at the center of a scroll-snapping listbox is its
+value. From UI SDK: scrolling selects what the center passes and settles on
+the nearest enabled option at rest (`scrollend`, else 120 ms without a
+scroll, since `scrollend` is only Baseline 2025); the list's own selection
+glides there without selecting on the way; a mouse drag turns snapping off,
+coasts after a flick (`projectDistance`) and presses nothing on release;
+Page Up and Page Down where the list doesn't take them; `--picker-offset`;
+measuring through a scaling transform and right to left. Beyond UI SDK:
+UniAria's Listbox moves only focus with its keys, so focus a key moves
+between options selects and centers it, after the key's handler is done,
+since the Listbox scrolls the focused option into view afterwards (End used
+to cut the glide short); Tab into the list goes on to the selected option,
+which the wheel may have moved since the option focused last (Firefox
+scrolls the focused option into view first); a glide something cut short
+goes on to its option once more; focus from a pointer or a screen reader selects
+nothing; a disabled or read-only list selects nothing and settles back on
+its value; the center is the snapport's, inside `scroll-padding`; an
+instant scroll of its own that something moved within the frame counts as
+a person's scroll; Page keys reach a list in a shadow root; and the click a
+drag's release causes is consumed and prevented, never stopped. Not built,
+and each needs a Listbox spec change: a Listbox prop that binds it, a way
+to keep the Listbox from scrolling the focused option into view (UI SDK's
+`keepInView`), and selection that follows focus. React Aria and Cube UI
+Kit have no wheel picker: their date and time fields are spinbutton
+segments. Touch and momentum are the browser's own scrolling, unverified
+on a device.
 
 Drag (issue #111) is React Aria's `useMove`, which Cube UI Kit's resizable
 panels and column resizers use, with UI SDK's `bindDrag` additions. From

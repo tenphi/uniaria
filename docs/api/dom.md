@@ -2725,6 +2725,131 @@ transcript `role="log"` so screen readers announce what arrives,
 or announce it yourself with the [live announcer](#live-announcer), only
 while focus is in the chat's prompt, as React Spectrum's chat does.
 
+### bindScrollPicker
+
+```ts
+bindScrollPicker(scroller, options?: ScrollPickerOptions): () => void
+```
+
+A wheel picker, like the hour and minute drums of a time picker: a listbox
+that scrolls, whose option at the center is its value. People scroll, flick
+or drag the wheel, or use the keyboard, and what stops in the middle is
+selected. `scroller` is the element that scrolls: the listbox, or a box
+around it. It returns a cleanup. After UI SDK's `bindScrollPicker`.
+
+| Option                                 | Description                                                                                                              |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `orientation?`                         | `'vertical'` or `'horizontal'`; the listbox's `aria-orientation`, else vertical.                                         |
+| `onSelect?(index, { element, event })` | The picker brought another enabled option to the center: select it. `index` counts every option, disabled ones included. |
+
+- **Scrolling selects.** The mouse wheel, a flick on a touch screen, the
+  scrollbar and a drag with the mouse select the option at the center as it
+  passes. Once the list stops, it settles on the nearest enabled option. A
+  flick coasts on, and the release of a drag presses nothing.
+- **Selecting scrolls.** When the list selects an option itself, from a
+  click or your code, the wheel glides there and selects nothing on the
+  way.
+- **Keys select.** A Listbox's arrows, Home, End, page keys and typeahead
+  move focus; the picker selects the option focus moves to and centers it.
+  Tab into the list goes on to the selected option. Focus from a pointer or
+  a screen reader selects nothing.
+- **Page Up and Page Down** go a page of options in a list that doesn't
+  handle them itself.
+- **One selection.** The list stays a listbox with one selected option, so
+  screen readers and forms see an ordinary list.
+- **A disabled or read-only list** (`aria-disabled`, `aria-readonly`)
+  selects nothing: it settles back on its value, and a drag doesn't move
+  it.
+- **Reduced motion.** The wheel jumps instead of gliding.
+
+Bind it to a [Listbox](../components/listbox.mdx) whose value you control,
+and set the value in `onSelect`:
+
+```js
+import { bindScrollPicker } from '@uniaria/core/dom';
+import '@uniaria/elements/listbox';
+
+const hours = Array.from({ length: 12 }, (_, index) => String(index + 1));
+const wheel = document.querySelector('#hour');
+wheel.value = ['9'];
+wheel.addEventListener('valuechange', (event) => {
+  wheel.value = event.detail;
+});
+const unbind = bindScrollPicker(wheel.querySelector('[data-element="List"]'), {
+  onSelect: (index) => (wheel.value = [hours[index]]),
+});
+```
+
+In React and Vue, bind it once the list is in the page, with the list part's
+element from `instance.element('list')`:
+
+```tsx
+const [hour, setHour] = useState('9');
+const wheel = useListbox({
+  items: hours.map((key) => ({ key, textValue: key })),
+  value: [hour],
+  onValueChange: ([key]) => key && setHour(key),
+});
+useEffect(
+  () =>
+    bindScrollPicker(wheel.instance.element('list') as HTMLElement, {
+      onSelect: (index) => setHour(hours[index]!),
+    }),
+  [wheel.instance],
+);
+```
+
+In Vue, call it in `onMounted()` and the cleanup in `onBeforeUnmount()`.
+
+Give the list a height, `scroll-snap-type`, and room at both ends for the
+first and last options to reach the center: half its height minus half an
+option's. Give each option `scroll-snap-align: center`:
+
+```css
+[data-element='List'] {
+  box-sizing: border-box;
+  height: 180px;
+  padding-block: 72px;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+}
+[data-element='Option'] {
+  height: 36px;
+  scroll-snap-align: center;
+}
+```
+
+Snapping is the browser's own, so the list snaps before your script loads.
+Options can be any size: the picker measures them, and again when they or
+the list resize. With `scroll-padding`, such as under a sticky header, the
+center is the middle of what it leaves, as for snapping.
+
+Each option gets `--picker-offset`, its distance from the center in
+options: `0` at the center, `1` for the next, `-2` two before. It is
+fractional while the wheel moves, so CSS can draw a wheel:
+
+```css
+[data-element='Option'] {
+  transform: perspective(400px) rotateX(calc(var(--picker-offset, 0) * -24deg));
+  opacity: calc(
+    1 - max(var(--picker-offset, 0), -1 * var(--picker-offset, 0)) / 4
+  );
+}
+```
+
+The `0` fallback covers the server's HTML, before the picker binds. Keep
+the perspective in each option's own `transform`: a `perspective` on the
+list draws options far from the center out of place. The cleanup removes
+`--picker-offset`.
+
+For a wheel that runs across, like a strip of page numbers, set the
+Listbox's `orientation` to `horizontal`, snap along `x` and leave half the
+list's width free at both ends. In right-to-left text it runs from the
+right.
+
+Every option must be in the page: the picker doesn't work with a
+[virtualized](#createvirtualizer) list.
+
 ### createVirtualizer
 
 ```ts

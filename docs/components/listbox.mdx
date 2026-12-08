@@ -545,6 +545,16 @@ either way.
 </Tab>
 </Tabs>
 
+### As a wheel
+
+A single-selection listbox that scrolls can be a wheel picker, like the hour
+and minute drums of a time picker: the option at the center is the value.
+Scrolling, a flick, a drag and the keys pick, and the list stays an ordinary
+listbox for screen readers and forms. Control the value and bind
+[`bindScrollPicker`](../api/dom.md#bindscrollpicker) from
+`@uniaria/core/dom` to the list part; its page has the CSS that makes the
+list snap and draws the wheel.
+
 ### Virtualization
 
 A list of thousands of options can render only the ones in and near the view.

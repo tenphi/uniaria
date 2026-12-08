@@ -271,6 +271,11 @@ export type { SpatialMoveOptions } from './spatial';
 export { createSafeArea } from './safe-area';
 export type { SafeArea, SafeAreaOptions, SafeAreaPoint } from './safe-area';
 export { createScrollLock, lockScroll } from './scroll-lock';
+export { bindScrollPicker } from './scroll-picker';
+export type {
+  ScrollPickerOptions,
+  ScrollPickerSelectDetails,
+} from './scroll-picker';
 export type { ScrollLockOptions } from './scroll-lock';
 export type {
   ItemPress,
