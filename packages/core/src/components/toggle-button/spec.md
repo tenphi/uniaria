@@ -17,8 +17,9 @@ underneath by default. Every press toggles the state and reports
   ToggleButton is the first component to use `ctx.use()`, so the runtime gains
   it with this component (see Resolved questions). Press, hover and focus-visible
   come from Button unchanged.
-- **Owner:** none. A future ToggleButtonGroup would own selection through
-  `ctx.owner()` (decision 11); it is not in the first scope.
+- **Owner:** none. Toggle buttons that share one choice need no group
+  component (#320): the consumer's state holds the selection, or a
+  RadioGroup or CheckboxGroup styled as buttons does.
 - **Tooltip:** takes a Tooltip through its `tooltip` link (Tooltip spec, Resolved
   questions 2): the tooltip instance in React (`tooltip: hint.instance`),
   and on elements the `<uni-tooltip>` it sits in directly or a `tooltip`

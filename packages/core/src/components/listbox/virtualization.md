@@ -403,7 +403,7 @@ Cube UI Kit's ListBox at `references/cube-ui-kit` 92561aa (research:
 | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | Every flat, non-reorderable list virtualizes, at any size, with no way out; sections turn it off                                 | Opt-in per list (`virtualizer`); groups virtualize too                     |
 | Scroll into view looks the option up in the DOM: Home, End, the page keys, typeahead and open don't scroll off screen (CUB-5906) | Scroll by position for every move                                          |
-| Nothing keeps the focused option rendered: focus falls to `<body>`, `aria-activedescendant` names a missing id (CUB-5894)        | Pins                                                                       |
+| Nothing keeps the focused option rendered: focus falls to `<body>`, `aria-activedescendant` names a missing id (CUB-10507)       | Pins                                                                       |
 | Page Up and Page Down act as Home and End, or do nothing                                                                         | Paged by geometry                                                          |
 | `sortSelectedToTop` hides the scroll-on-open bug; Cloud turns it off at about 10 sites                                           | Opening scrolls to the selected option                                     |
 | `aria-posinset`/`aria-setsize` on every non-reorderable list, untested                                                           | Only while virtualized, from the collection, in conformance                |

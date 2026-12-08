@@ -47,9 +47,9 @@ Not part of Toolbar:
 
 - **Toggle groups and segmented controls.** A row of toggle buttons where one
   or several are pressed (UI Kit's `ToggleGroup`, UI SDK's
-  `segmented-control`) holds a value, so it is its own component, with its own
-  spec. It would read the `toolbar` link to become a group inside a toolbar,
-  as React Aria's `ToggleButtonGroup` does (Resolved questions 7).
+  `segmented-control`) needs no component of its own (#320): ToggleButtons
+  whose selection the consumer's state holds, or a RadioGroup or
+  CheckboxGroup styled as buttons (the Toolbar page, Toggle groups).
 - **An overflow menu.** Controls that don't fit going into a "More" menu is
   layout the consumer measures; a Menu holds what moved.
 - **A shortcut that focuses the toolbar.** The APG recommends one for an
@@ -155,8 +155,7 @@ a Popover), open or not. So:
   stop, and moves between its items with its own arrows;
 - a composite whose arrows run the toolbar's way (a horizontal RadioGroup
   in a horizontal toolbar) keeps them, so the arrows don't leave it. The
-  APG says to avoid such a control, or put it last. A future ToggleGroup
-  leaves its arrows to the toolbar instead (Resolved questions 7).
+  APG says to avoid such a control, or put it last.
 
 A control disabled with `aria-disabled="true"` (Button's
 `isFocusableWhenDisabled`) stays in the arrow order, as the APG suggests for
@@ -303,5 +302,4 @@ Decided by @tenphi on 2026-12-07, each as proposed.
 7. **Nested toolbars as groups.** React Aria demotes an inner toolbar to
    `role="group"`, and its `ToggleButtonGroup` relies on it inside a
    toolbar. Decided: the inherited `toolbar` link, so React and Vue know on
-   the first render and server HTML is right; a future ToggleGroup reads the
-   same link.
+   the first render and server HTML is right.
