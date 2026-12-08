@@ -15,6 +15,16 @@
  * Phase 11. Every scenario is skipped until the implementation raises the
  * adapters to phase 11.
  *
+ * Phase 30, the first step of the spec's changes of 2026-12-08 (owner,
+ * #362): saving the layout under `storageKey`, in `localStorage` or a
+ * storage of the scenario's own (an entry per set of panels, on each
+ * commit, rounded to three decimals, after a controlled layout and before
+ * `defaultLayout`, fitted to the bounds, with text that isn't a layout and
+ * a storage that throws read as nothing saved); and handles disabled one by
+ * one (`disabledHandleKeys`): marked alone, out of the tab order, taking no
+ * input, stopping the other handles' keys, drags and Enter and an agent's
+ * actions but not the app's, ending a drag, and read as disabled.
+ *
  * Every scenario passes `panels`, which React needs and the element then
  * takes as set; reading panels from markup is the element's own test.
  *
@@ -24,6 +34,9 @@
  * pixel along the axis, counted from the root's start edge.
  */
 
+import { createAgent } from '@uniaria/core/agent';
+import type { ActResult, Agent, AgentComponent } from '@uniaria/core/agent';
+import type { ValueStorage } from '@uniaria/core/preferences';
 import { defineConformance, h, partSelector } from '@uniaria/testing';
 import type {
   KeyboardInput,
@@ -44,6 +57,8 @@ type MountedSplitter = Mounted<SplitterProps, SplitterState>;
 
 const PHASE = { phase: 11 } as const;
 const TOUCH = { phase: 11, needs: ['touch'] } as const;
+/** Saved layouts and disabled handles (owner, 2026-12-08, #362). */
+const PHASE_30 = { phase: 30 } as const;
 
 const EVENTS = ['layoutChange', 'layoutCommit'];
 
@@ -67,6 +82,16 @@ const THREE: readonly SplitterPanel[] = [
   { key: 'files', defaultSize: 25, minSize: 10 },
   { key: 'editor', defaultSize: 50, minSize: 30 },
   { key: 'preview', defaultSize: 25, minSize: 10 },
+];
+
+/**
+ * Files, collapsed at 0, needs 20 to open, which Editor at its minimum of
+ * 30 can't give: only Preview, past Editor's handle, can.
+ */
+const SQUEEZED: readonly SplitterPanel[] = [
+  { key: 'files', minSize: 20, isCollapsible: true },
+  { key: 'editor', minSize: 30 },
+  { key: 'preview' },
 ];
 
 const STYLE = h(
@@ -305,6 +330,84 @@ async function doubleClick(
       clientY: box.top + box.height / 2,
     }),
   );
+}
+
+/** The key the scenarios save under in a storage of their own. */
+const KEY = 'editor-layout';
+
+/** What a storage holds under `KEY`: an entry per set of panels. */
+type SavedLayouts = Record<string, Record<string, number>>;
+
+/**
+ * A storage of the scenario's own, in memory, holding `saved` under `KEY`
+ * (as JSON, unless it is text already), and recording the key of each
+ * write.
+ */
+function memoryStorage(saved?: SavedLayouts | string): {
+  readonly storage: ValueStorage;
+  readonly writes: string[];
+  /** What is saved under `KEY` now, parsed, or as it is if it isn't JSON. */
+  saved(): SavedLayouts | string | undefined;
+} {
+  const texts = new Map<string, string>();
+  if (saved !== undefined) {
+    texts.set(KEY, typeof saved === 'string' ? saved : JSON.stringify(saved));
+  }
+  const writes: string[] = [];
+  return {
+    storage: {
+      get: (key) => texts.get(key) ?? null,
+      set: (key, value) => {
+        texts.set(key, value);
+        writes.push(key);
+        return true;
+      },
+      remove: (key) => {
+        texts.delete(key);
+        return true;
+      },
+    },
+    writes,
+    saved: () => {
+      const text = texts.get(KEY);
+      if (text === undefined) return undefined;
+      try {
+        return JSON.parse(text) as SavedLayouts;
+      } catch {
+        return text;
+      }
+    },
+  };
+}
+
+/** A `localStorage` key no other run uses. */
+function localKey(): string {
+  return `uniaria-splitter-${Math.random().toString(36).slice(2)}`;
+}
+
+/** What `localStorage` holds under `key`, parsed. */
+function savedLocally(key: string): unknown {
+  const text = globalThis.localStorage.getItem(key);
+  return text === null ? null : JSON.parse(text);
+}
+
+/** The page's one splitter, as an agent sees it. */
+function agentSplitter(agent: Agent): AgentComponent {
+  const found = agent
+    .snapshot()
+    .filter((entry) => entry.component === 'resizable' && !entry.offPage);
+  expect(found).toHaveLength(1);
+  return found[0]!;
+}
+
+/** Runs one agent action on the page's one splitter. */
+async function agentAct(
+  action: string,
+  ...args: unknown[]
+): Promise<ActResult> {
+  const agent = createAgent();
+  const { ref } = agentSplitter(agent);
+  return agent.act({ steps: [{ ref, action, args }] });
 }
 
 export const splitterConformance = defineConformance<
@@ -1554,6 +1657,664 @@ export const splitterConformance = defineConformance<
         );
       },
       PHASE,
+    );
+  });
+
+  group('saving the layout', () => {
+    scenario(
+      'with a storageKey, each commit saves the layout in localStorage under that key, by the panels’ keys',
+      async ({ mount, keyboard }) => {
+        const key = localKey();
+        try {
+          const mounted = await mount({
+            template: splitter(),
+            props: { panels: TWO, storageKey: key },
+            events: EVENTS,
+          });
+          expect(savedLocally(key)).toBeNull();
+          handle(mounted, 'files').focus();
+          await keyboard.press('ArrowRight');
+          expect(savedLocally(key)).toEqual({
+            'files,editor': { files: 51, editor: 49 },
+          });
+          await shifted(keyboard, 'ArrowRight');
+          expect(savedLocally(key)).toEqual({
+            'files,editor': { files: 61, editor: 39 },
+          });
+          expectLayouts(commits(mounted), [
+            { files: 51, editor: 49 },
+            { files: 61, editor: 39 },
+          ]);
+        } finally {
+          globalThis.localStorage.removeItem(key);
+        }
+      },
+      PHASE_30,
+    );
+
+    scenario(
+      'a splitter with the same storageKey starts from the saved layout, before defaultLayout, reporting nothing',
+      async ({ mount, keyboard }) => {
+        const key = localKey();
+        try {
+          const first = await mount({
+            template: splitter(),
+            props: { panels: TWO, storageKey: key },
+          });
+          handle(first, 'files').focus();
+          await shifted(keyboard, 'ArrowRight');
+          const second = await mount({
+            template: splitter(),
+            props: {
+              panels: TWO,
+              storageKey: key,
+              defaultLayout: { files: 30, editor: 70 },
+            },
+            events: EVENTS,
+          });
+          expectLayout(second.state().layout, { files: 60, editor: 40 });
+          expect(values(handle(second, 'files'))[0]).toBe('60');
+          expect(grow(panel(second, 'files'))).toBeCloseTo(60, 3);
+          expect(second.events).toEqual([]);
+        } finally {
+          globalThis.localStorage.removeItem(key);
+        }
+      },
+      PHASE_30,
+    );
+
+    scenario(
+      'a controlled layout comes before the saved one',
+      async ({ mount }) => {
+        const memory = memoryStorage({
+          'files,editor': { files: 30, editor: 70 },
+        });
+        const mounted = await mount({
+          template: splitter(),
+          props: {
+            panels: TWO,
+            layout: { files: 40, editor: 60 },
+            storageKey: KEY,
+            storage: memory.storage,
+          },
+          events: EVENTS,
+        });
+        expectLayout(mounted.state().layout, { files: 40, editor: 60 });
+        expect(values(handle(mounted, 'files'))[0]).toBe('40');
+        expect(mounted.events).toEqual([]);
+        expect(memory.writes).toEqual([]);
+      },
+      PHASE_30,
+    );
+
+    scenario(
+      'a saved layout is fitted to the panels’ bounds',
+      async ({ mount }) => {
+        const memory = memoryStorage({
+          'files,editor': { files: 80, editor: 20 },
+        });
+        const mounted = await mount({
+          template: splitter(),
+          props: { panels: BOUNDED, storageKey: KEY, storage: memory.storage },
+          events: EVENTS,
+        });
+        expectLayout(mounted.state().layout, { files: 60, editor: 40 });
+        expect(values(handle(mounted, 'files'))[0]).toBe('60');
+        expect(mounted.events).toEqual([]);
+      },
+      PHASE_30,
+    );
+
+    scenario(
+      'text that isn’t a layout for these panels reads as nothing saved, and the next commit saves over it',
+      async ({ mount, keyboard }) => {
+        const texts = [
+          'not JSON',
+          'null',
+          JSON.stringify([30, 70]),
+          JSON.stringify({ 'files,editor': [30, 70] }),
+          JSON.stringify({ 'files,editor': { files: 30 } }),
+          JSON.stringify({ 'files,editor': { files: '30', editor: 70 } }),
+          JSON.stringify({ 'files,editor': { files: null, editor: 70 } }),
+          JSON.stringify({ 'editor,files': { files: 30, editor: 70 } }),
+        ];
+        for (const text of texts) {
+          const memory = memoryStorage(text);
+          const mounted = await mount({
+            template: splitter(),
+            props: {
+              panels: TWO,
+              defaultLayout: { files: 40, editor: 60 },
+              storageKey: KEY,
+              storage: memory.storage,
+            },
+            events: EVENTS,
+          });
+          expectLayout(mounted.state().layout, { files: 40, editor: 60 }, text);
+          expect(mounted.events, text).toEqual([]);
+          if (text !== 'not JSON') continue;
+          handle(mounted, 'files').focus();
+          await keyboard.press('ArrowRight');
+          expect(memory.saved()).toEqual({
+            'files,editor': { files: 41, editor: 59 },
+          });
+        }
+      },
+      PHASE_30,
+    );
+
+    scenario(
+      'a storage that throws is left alone, without a warning, and the splitter works',
+      async ({ mount, keyboard }) => {
+        const blocked = (): never => {
+          throw new Error('The storage is blocked.');
+        };
+        const storage: ValueStorage = {
+          get: blocked,
+          set: blocked,
+          remove: blocked,
+        };
+        const warnings = vi
+          .spyOn(console, 'warn')
+          .mockImplementation(() => undefined);
+        const errors = vi
+          .spyOn(console, 'error')
+          .mockImplementation(() => undefined);
+        try {
+          const mounted = await mount({
+            template: splitter(),
+            props: {
+              panels: TWO,
+              defaultLayout: { files: 40, editor: 60 },
+              storageKey: KEY,
+              storage,
+            },
+            events: EVENTS,
+          });
+          expectLayout(mounted.state().layout, { files: 40, editor: 60 });
+          handle(mounted, 'files').focus();
+          await keyboard.press('ArrowRight');
+          expectLayout(mounted.state().layout, { files: 41, editor: 59 });
+          expectLayouts(commits(mounted), [{ files: 41, editor: 59 }]);
+          const messages = [...warnings.mock.calls, ...errors.mock.calls].map(
+            (call) => String(call[0]),
+          );
+          expect(
+            messages.filter((message) =>
+              /splitter|storage|blocked/i.test(message),
+            ),
+          ).toEqual([]);
+        } finally {
+          warnings.mockRestore();
+          errors.mockRestore();
+        }
+      },
+      PHASE_30,
+    );
+
+    scenario(
+      'without a storageKey nothing is read or saved',
+      async ({ mount, keyboard }) => {
+        const memory = memoryStorage({
+          'files,editor': { files: 30, editor: 70 },
+        });
+        const mounted = await mount({
+          template: splitter(),
+          props: { panels: TWO, storage: memory.storage },
+        });
+        expectLayout(mounted.state().layout, { files: 50, editor: 50 });
+        handle(mounted, 'files').focus();
+        await keyboard.press('ArrowRight');
+        expectLayout(mounted.state().layout, { files: 51, editor: 49 });
+        expect(memory.writes).toEqual([]);
+      },
+      PHASE_30,
+    );
+
+    scenario(
+      'a drag saves nothing until it ends, then its layout, rounded to three decimals',
+      async ({ mount, pointer }) => {
+        const memory = memoryStorage();
+        const mounted = await mount({
+          template: splitter({ marks: [213] }),
+          props: { panels: TWO, storageKey: KEY, storage: memory.storage },
+          events: EVENTS,
+        });
+        // 303px of panels: no pixel is a share with three decimals or fewer.
+        mounted.part().style.width = '305px';
+        await pointer.down(handle(mounted, 'files'));
+        await pointer.move(mark(mounted, 213));
+        expect(mounted.state().isDragging).toBe(true);
+        expect(changes(mounted).length).toBeGreaterThan(0);
+        expect(memory.writes).toEqual([]);
+        await pointer.up();
+        expect(memory.writes).toEqual([KEY]);
+        const { layout } = mounted.state();
+        expect(layout.files).toBeGreaterThan(65);
+        const entry = (memory.saved() as SavedLayouts)['files,editor'];
+        expect(Object.keys(entry ?? {}).sort()).toEqual(['editor', 'files']);
+        for (const panelKey of ['files', 'editor']) {
+          const size = entry![panelKey]!;
+          expect(size, panelKey).toBeCloseTo(layout[panelKey]!, 3);
+          expect(Number(size.toFixed(3)), panelKey).toBe(size);
+        }
+      },
+      PHASE_30,
+    );
+
+    scenario(
+      'a controlled layout is saved once the consumer passes it back',
+      async ({ mount, keyboard }) => {
+        const memory = memoryStorage();
+        const mounted = await mount({
+          template: splitter(),
+          props: {
+            panels: TWO,
+            layout: { files: 50, editor: 50 },
+            storageKey: KEY,
+            storage: memory.storage,
+          },
+          events: EVENTS,
+        });
+        handle(mounted, 'files').focus();
+        await keyboard.press('ArrowRight');
+        expectLayouts(changes(mounted), [{ files: 51, editor: 49 }]);
+        expect(memory.writes).toEqual([]);
+        await mounted.setProps({ layout: { files: 51, editor: 49 } });
+        expect(memory.saved()).toEqual({
+          'files,editor': { files: 51, editor: 49 },
+        });
+      },
+      PHASE_30,
+    );
+
+    scenario(
+      'each set of panels keeps its own entry, and a change of panels starts from the new set’s, reported but not saved',
+      async ({ mount, keyboard }) => {
+        const memory = memoryStorage({
+          'files,editor': { files: 30, editor: 70 },
+          'files,editor,preview': { files: 20, editor: 50, preview: 30 },
+        });
+        const mounted = await mount({
+          template: splitter({ keys: ['files', 'editor', 'preview'] }),
+          props: { panels: THREE, storageKey: KEY, storage: memory.storage },
+          events: EVENTS,
+        });
+        expectLayout(mounted.state().layout, {
+          files: 20,
+          editor: 50,
+          preview: 30,
+        });
+        expect(mounted.events).toEqual([]);
+
+        await mounted.setProps({ panels: TWO });
+        expectLayout(mounted.state().layout, { files: 30, editor: 70 });
+        expectLayout(changes(mounted).at(-1), { files: 30, editor: 70 });
+        expect(commits(mounted)).toEqual([]);
+        expect(memory.writes).toEqual([]);
+
+        await mounted.setProps({ panels: THREE });
+        expectLayout(mounted.state().layout, {
+          files: 20,
+          editor: 50,
+          preview: 30,
+        });
+        expectLayout(changes(mounted).at(-1), {
+          files: 20,
+          editor: 50,
+          preview: 30,
+        });
+        handle(mounted, 'files').focus();
+        await keyboard.press('ArrowRight');
+        expect(memory.saved()).toEqual({
+          'files,editor': { files: 30, editor: 70 },
+          'files,editor,preview': { files: 21, editor: 49, preview: 30 },
+        });
+      },
+      PHASE_30,
+    );
+
+    scenario(
+      'saving renders nothing',
+      async ({ mount, pointer, keyboard }) => {
+        const memory = memoryStorage();
+        const mounted = await mount({
+          template: splitter({ marks: [241] }),
+          props: { panels: TWO, storageKey: KEY, storage: memory.storage },
+        });
+        const renders = mounted.renderCount();
+        const separator = handle(mounted, 'files');
+        await pointer.down(separator);
+        await pointer.move(mark(mounted, 241));
+        await pointer.up();
+        await keyboard.press('ArrowLeft');
+        expectLayout(mounted.state().layout, { files: 59, editor: 41 });
+        expect(memory.writes).toEqual([KEY, KEY]);
+        expect(mounted.renderCount()).toBe(renders);
+      },
+      PHASE_30,
+    );
+  });
+
+  group('disabled handles', () => {
+    scenario(
+      'a disabled handle is marked alone, leaves the tab order and keeps its values; the others stop at it',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: splitter({
+            keys: ['files', 'editor', 'preview'],
+            isBetween: true,
+          }),
+          props: { panels: THREE, disabledHandleKeys: ['editor'] },
+        });
+        const files = handle(mounted, 'files');
+        const editor = handle(mounted, 'editor');
+        expect(editor.getAttribute('role')).toBe('separator');
+        expect(editor.getAttribute('aria-disabled')).toBe('true');
+        expect(editor.hasAttribute('tabindex')).toBe(false);
+        expect(editor.hasAttribute('data-disabled')).toBe(true);
+        expect(values(editor)).toEqual(['50', '30', '65']);
+        for (const element of [
+          mounted.part(),
+          ...mounted.parts('panel'),
+          files,
+        ]) {
+          expect(element.hasAttribute('data-disabled')).toBe(false);
+        }
+        expect(files.getAttribute('aria-disabled')).not.toBe('true');
+        expect(files.getAttribute('tabindex')).toBe('0');
+        // Without the disabled handle Files could reach 60.
+        expect(values(files)).toEqual(['25', '10', '45']);
+        expect(mounted.state().isDisabled).toBe(false);
+        byId(mounted, 'before').focus();
+        await keyboard.tab();
+        expect(activeElement(mounted)).toBe(files);
+        await keyboard.tab();
+        expect(activeElement(mounted)).toBe(byId(mounted, 'after'));
+
+        await mounted.setProps({ disabledHandleKeys: [] });
+        expect(editor.getAttribute('tabindex')).toBe('0');
+        expect(editor.getAttribute('aria-disabled')).not.toBe('true');
+        expect(editor.hasAttribute('data-disabled')).toBe(false);
+        expect(values(files)).toEqual(['25', '10', '60']);
+      },
+      PHASE_30,
+    );
+
+    scenario(
+      'a disabled handle takes no press, drag, double-click or hover',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({ marks: [241] }),
+          props: { panels: COLLAPSIBLE, disabledHandleKeys: ['files'] },
+          events: EVENTS,
+        });
+        const separator = handle(mounted, 'files');
+        await pointer.move(separator);
+        expect(separator.hasAttribute('data-hovered')).toBe(false);
+        await pointer.down(separator);
+        expect(activeElement(mounted)).not.toBe(separator);
+        await pointer.move(mark(mounted, 241));
+        expect(mounted.state().isDragging).toBe(false);
+        expect(separator.hasAttribute('data-dragging')).toBe(false);
+        await pointer.up();
+        await doubleClick(pointer, separator);
+        expectLayout(mounted.state().layout, { files: 50, editor: 50 });
+        expect(mounted.state().collapsedKeys).toEqual([]);
+        expect(mounted.events).toEqual([]);
+      },
+      PHASE_30,
+    );
+
+    scenario(
+      'keys on another handle stop at a disabled one, and the panels past it keep their sizes',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: splitter({ keys: ['files', 'editor', 'preview'] }),
+          props: { panels: THREE, disabledHandleKeys: ['editor'] },
+          events: EVENTS,
+        });
+        handle(mounted, 'files').focus();
+        await shifted(keyboard, 'ArrowRight');
+        await shifted(keyboard, 'ArrowRight');
+        await shifted(keyboard, 'ArrowRight');
+        expectLayout(mounted.state().layout, {
+          files: 45,
+          editor: 30,
+          preview: 25,
+        });
+        await keyboard.press('End');
+        expectLayout(mounted.state().layout, {
+          files: 45,
+          editor: 30,
+          preview: 25,
+        });
+        expectLayout(commits(mounted).at(-1), {
+          files: 45,
+          editor: 30,
+          preview: 25,
+        });
+
+        // Past Editor’s minimum the move would pass to Files, beyond the
+        // disabled handle.
+        await mounted.setProps({ disabledHandleKeys: ['files'] });
+        handle(mounted, 'editor').focus();
+        await keyboard.press('Home');
+        expectLayout(mounted.state().layout, {
+          files: 45,
+          editor: 30,
+          preview: 25,
+        });
+        await keyboard.press('ArrowLeft');
+        expectLayout(mounted.state().layout, {
+          files: 45,
+          editor: 30,
+          preview: 25,
+        });
+      },
+      PHASE_30,
+    );
+
+    scenario(
+      'a drag of another handle stops at a disabled one',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({
+            keys: ['files', 'editor', 'preview'],
+            marks: [201],
+          }),
+          props: { panels: THREE, disabledHandleKeys: ['editor'] },
+          events: EVENTS,
+        });
+        await pointer.down(handle(mounted, 'files'));
+        await pointer.move(mark(mounted, 201));
+        await pointer.up();
+        expectLayout(mounted.state().layout, {
+          files: 45,
+          editor: 30,
+          preview: 25,
+        });
+        expectLayouts(commits(mounted), [
+          { files: 45, editor: 30, preview: 25 },
+        ]);
+      },
+      PHASE_30,
+    );
+
+    scenario(
+      'Enter on another handle does nothing when the space would come from past a disabled one; expand() moves panels across it',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: splitter({ keys: ['files', 'editor', 'preview'] }),
+          props: {
+            panels: SQUEEZED,
+            defaultLayout: { files: 0, editor: 30, preview: 70 },
+            disabledHandleKeys: ['editor'],
+          },
+          events: EVENTS,
+        });
+        expect(mounted.state().collapsedKeys).toEqual(['files']);
+        handle(mounted, 'files').focus();
+        await keyboard.press('Enter');
+        expectLayout(mounted.state().layout, {
+          files: 0,
+          editor: 30,
+          preview: 70,
+        });
+        expect(mounted.events).toEqual([]);
+
+        expect(await mounted.call('expand', 'files')).toBe(true);
+        expectLayout(mounted.state().layout, {
+          files: 20,
+          editor: 30,
+          preview: 50,
+        });
+        expectLayouts(commits(mounted), [
+          { files: 20, editor: 30, preview: 50 },
+        ]);
+      },
+      PHASE_30,
+    );
+
+    scenario(
+      'collapse() and expand() move a disabled handle',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: splitter(),
+          props: { panels: COLLAPSIBLE, disabledHandleKeys: ['files'] },
+          events: EVENTS,
+        });
+        expect(await mounted.call('collapse', 'files')).toBe(true);
+        expectLayout(mounted.state().layout, { files: 0, editor: 100 });
+        expect(await mounted.call('expand', 'files')).toBe(true);
+        expectLayout(mounted.state().layout, { files: 50, editor: 50 });
+        expect(commits(mounted)).toHaveLength(2);
+      },
+      PHASE_30,
+    );
+
+    scenario(
+      'disabling the handle being dragged ends the drag, as finished',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({ marks: [241, 161] }),
+          props: { panels: TWO },
+          events: EVENTS,
+        });
+        const separator = handle(mounted, 'files');
+        await pointer.down(separator);
+        await pointer.move(mark(mounted, 241));
+        await mounted.setProps({ disabledHandleKeys: ['files'] });
+        expect(mounted.state().isDragging).toBe(false);
+        expect(separator.hasAttribute('data-dragging')).toBe(false);
+        expect(separator.hasAttribute('data-disabled')).toBe(true);
+        expectLayout(mounted.state().layout, { files: 60, editor: 40 });
+        expectLayouts(commits(mounted), [{ files: 60, editor: 40 }]);
+        await pointer.move(mark(mounted, 161));
+        await pointer.up();
+        expectLayout(mounted.state().layout, { files: 60, editor: 40 });
+        expect(commits(mounted)).toHaveLength(1);
+      },
+      PHASE_30,
+    );
+
+    scenario(
+      'an agent keeps its actions, but moves no panel across a disabled handle',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: splitter(),
+          props: { panels: COLLAPSIBLE, disabledHandleKeys: ['files'] },
+          events: EVENTS,
+        });
+        expect(agentSplitter(createAgent()).actions).toEqual(
+          expect.arrayContaining(['setLayout', 'collapse', 'expand']),
+        );
+        expect((await agentAct('collapse', 'files')).ok).toBe(false);
+        expect(
+          (await agentAct('setLayout', { files: 30, editor: 70 })).ok,
+        ).toBe(false);
+        expectLayout(mounted.state().layout, { files: 50, editor: 50 });
+        expect(mounted.events).toEqual([]);
+      },
+      PHASE_30,
+    );
+
+    scenario(
+      'an agent’s setLayout moves the handles a person can drag and refuses one that moves a disabled handle',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: splitter({ keys: ['files', 'editor', 'preview'] }),
+          props: { panels: THREE, disabledHandleKeys: ['editor'] },
+          events: EVENTS,
+        });
+        const moved = await agentAct('setLayout', {
+          files: 30,
+          editor: 45,
+          preview: 25,
+        });
+        expect(moved.error).toBeUndefined();
+        expect(moved.ok).toBe(true);
+        expectLayout(mounted.state().layout, {
+          files: 30,
+          editor: 45,
+          preview: 25,
+        });
+        expect(
+          (
+            await agentAct('setLayout', {
+              files: 25,
+              editor: 45,
+              preview: 30,
+            })
+          ).ok,
+        ).toBe(false);
+        expectLayout(mounted.state().layout, {
+          files: 30,
+          editor: 45,
+          preview: 25,
+        });
+        expectLayouts(commits(mounted), [
+          { files: 30, editor: 45, preview: 25 },
+        ]);
+      },
+      PHASE_30,
+    );
+
+    scenario(
+      'an agent’s expand stops at a disabled handle, as Enter does',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: splitter({ keys: ['files', 'editor', 'preview'] }),
+          props: {
+            panels: SQUEEZED,
+            defaultLayout: { files: 0, editor: 30, preview: 70 },
+            disabledHandleKeys: ['editor'],
+          },
+          events: EVENTS,
+        });
+        expect((await agentAct('expand', 'files')).ok).toBe(false);
+        expectLayout(mounted.state().layout, {
+          files: 0,
+          editor: 30,
+          preview: 70,
+        });
+        expect(mounted.events).toEqual([]);
+      },
+      PHASE_30,
+    );
+
+    scenario(
+      'reads a disabled handle with its values, as disabled',
+      async ({ mount, spoken }) => {
+        await mount({
+          template: splitter(),
+          props: { panels: BOUNDED, disabledHandleKeys: ['files'] },
+        });
+        expect(await spoken()).toContain(
+          'separator, Files, orientated vertically, max value 60, min value 10, 1 control, disabled, 25',
+        );
+      },
+      PHASE_30,
     );
   });
 });

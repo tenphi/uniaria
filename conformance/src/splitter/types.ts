@@ -3,6 +3,8 @@
  * (`packages/core/src/components/splitter/spec.md`) defines them.
  */
 
+import type { ValueStorage } from '@uniaria/core/preferences';
+
 /** A size: a number is percent; `px` and `rem` keep their unit. */
 export type SplitterSize = number | `${number}px` | `${number}rem`;
 
@@ -27,6 +29,12 @@ export interface SplitterProps {
   step: number;
   pageStep: number;
   isDisabled: boolean;
+  /** The handles people can't move, by the key of the panel before each. */
+  disabledHandleKeys: readonly string[];
+  /** Where the layout is saved, and started from; nothing without one. */
+  storageKey: string | undefined;
+  /** What `storageKey` saves in; `localStorage` by default. */
+  storage: ValueStorage | undefined;
 }
 
 export interface SplitterState {
