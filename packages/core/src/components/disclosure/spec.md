@@ -107,14 +107,40 @@ doesn't apply.
 
 DisclosureGroup:
 
-| Prop                   | Type                | Default | Bindable | Change event  | Notes                                                                                                                |
-| ---------------------- | ------------------- | ------- | -------- | ------------- | -------------------------------------------------------------------------------------------------------------------- |
-| value                  | `readonly string[]` | `[]`    | yes      | `valueChange` | The expanded disclosures' `value`s. Values with no disclosure stay in it and show nothing. Seeded by `defaultValue`. |
-| allowsMultipleExpanded | `boolean`           | `false` | no       | —             | React Aria's name. Without it, expanding one collapses the others. Attribute `multiple`.                             |
-| isDisabled             | `boolean`           | `false` | no       | —             | Disables every disclosure in it. Attribute `disabled`.                                                               |
+| Prop                   | Type                | Default | Bindable | Change event  | Notes                                                                                                                                                                         |
+| ---------------------- | ------------------- | ------- | -------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| value                  | `readonly string[]` | `[]`    | yes      | `valueChange` | The expanded disclosures' `value`s. Values with no disclosure stay in it and show nothing. Seeded by `defaultValue`.                                                          |
+| allowsMultipleExpanded | `boolean`           | `false` | no       | —             | React Aria's name. Without it, expanding one collapses the others. Attribute `multiple`.                                                                                      |
+| isDisabled             | `boolean`           | `false` | no       | —             | Disables every disclosure in it. Attribute `disabled`.                                                                                                                        |
+| isCollapsible          | `boolean`           | `true`  | no       | —             | Whether a press collapses the expanded disclosure in single mode. `false` keeps it expanded ([Keeping one expanded](#keeping-one-expanded)). Attribute `collapsible="false"`. |
 
 Single mode only limits what a press does: a controlled `value` with two
 keys shows both expanded, and development warns.
+
+### Keeping one expanded
+
+With `isCollapsible: false` (UI SDK's `collapsible: false`), a group in
+single mode keeps its expanded disclosure from collapsing, as the Accordion
+pattern allows (Resolved questions 6):
+
+- **The kept disclosure** is one whose `value` the group's value holds,
+  while the group isn't `allowsMultipleExpanded`. Its trigger gets
+  `aria-disabled="true"`, as the Accordion pattern asks, and stays
+  focusable and in the Tab order. A press, Enter or Space on it does
+  nothing, and its `collapse()` and an agent's `setOpen(false)` are
+  refused, reporting nothing. Like a focusable disabled button, the
+  trigger shows no `data-hovered` or `data-pressed`; unlike one, it gets no
+  `data-disabled`: the disclosure isn't disabled, its panel is the one
+  shown, and its `isDisabled` stays `false`.
+- **Another one expanding replaces it.** A press on another trigger, that
+  disclosure's `expand()`, or find in page in its panel expands it and
+  collapses the kept one, so one stays expanded.
+- **Nothing expands one by itself.** A group with none expanded stays so
+  until one is pressed; `defaultValue` names the one to start with. A
+  controlled `value` the consumer empties collapses the kept one: that is
+  the consumer's choice.
+- **Single mode only.** With `allowsMultipleExpanded`, `isCollapsible`
+  does nothing: each disclosure collapses as usual.
 
 ## Events
 
@@ -153,10 +179,10 @@ DisclosureGroup:
 Each runs in a batch: `instance.actions`, the React and Vue handles'
 `actions`, and the element's methods (`disclosure.expand()`).
 
-| Action       | On         | Effect                                                                                             |
-| ------------ | ---------- | -------------------------------------------------------------------------------------------------- |
-| `expand()`   | Disclosure | Asks to expand it, as a press on its collapsed trigger does. Nothing while disabled or expanded.   |
-| `collapse()` | Disclosure | Asks to collapse it, as a press on its expanded trigger does. Nothing while disabled or collapsed. |
+| Action       | On         | Effect                                                                                                                                   |
+| ------------ | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `expand()`   | Disclosure | Asks to expand it, as a press on its collapsed trigger does. Nothing while disabled or expanded.                                         |
+| `collapse()` | Disclosure | Asks to collapse it, as a press on its expanded trigger does. Nothing while disabled or collapsed, or while its group keeps it expanded. |
 
 Controlled, an action only reports the change. A group has no actions: its
 `value` is what an "Expand all" button sets, and each disclosure's actions
@@ -164,25 +190,26 @@ work inside a group too.
 
 ## Keyboard
 
-| Key          | Where   | Behavior                                                                                            |
-| ------------ | ------- | --------------------------------------------------------------------------------------------------- |
-| Enter, Space | trigger | Toggle, as a press: Button's, which activates on keyup (Button spec). Nothing while disabled.       |
-| Tab          | —       | Moves on as usual: to the panel's first focusable element when it is expanded, else past the panel. |
+| Key          | Where   | Behavior                                                                                                                            |
+| ------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Enter, Space | trigger | Toggle, as a press: Button's, which activates on keyup (Button spec). Nothing while disabled, or while its group keeps it expanded. |
+| Tab          | —       | Moves on as usual: to the panel's first focusable element when it is expanded, else past the panel.                                 |
 
 Nothing else is handled.
 
 ## ARIA and state attributes per state
 
-| State      | Part    | Attributes                                                                                                                  |
-| ---------- | ------- | --------------------------------------------------------------------------------------------------------------------------- |
-| always     | trigger | `type="button"`, `id`, `aria-controls` = the panel's id                                                                     |
-|            | panel   | `id`, `role="group"` (or `region`), `aria-labelledby` = the trigger's id                                                    |
-| collapsed  | trigger | `aria-expanded="false"`                                                                                                     |
-|            | panel   | `hidden="until-found"` where the browser has it and `isFindable`, else `hidden`; `--panel-height: 0px`                      |
-| expanding  | panel   | `--panel-height` and `--panel-width` = its measured size, then `auto` once its animations end; every part + `data-entering` |
-| expanded   | trigger | `aria-expanded="true"`; every part + `data-expanded`                                                                        |
-| collapsing | panel   | `aria-hidden="true"`; `--panel-height` from its size now to `0px`; every part + `data-exiting`, then hidden                 |
-| disabled   | trigger | + `disabled`; every part + `data-disabled`                                                                                  |
+| State         | Part    | Attributes                                                                                                                            |
+| ------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| always        | trigger | `type="button"`, `id`, `aria-controls` = the panel's id                                                                               |
+|               | panel   | `id`, `role="group"` (or `region`), `aria-labelledby` = the trigger's id                                                              |
+| collapsed     | trigger | `aria-expanded="false"`                                                                                                               |
+|               | panel   | `hidden="until-found"` where the browser has it and `isFindable`, else `hidden`; `--panel-height: 0px`                                |
+| expanding     | panel   | `--panel-height` and `--panel-width` = its measured size, then `auto` once its animations end; every part + `data-entering`           |
+| expanded      | trigger | `aria-expanded="true"`; every part + `data-expanded`                                                                                  |
+| collapsing    | panel   | `aria-hidden="true"`; `--panel-height` from its size now to `0px`; every part + `data-exiting`, then hidden                           |
+| disabled      | trigger | + `disabled`; every part + `data-disabled`                                                                                            |
+| kept expanded | trigger | + `aria-disabled="true"`; no `data-hovered` or `data-pressed`, and no `data-disabled` ([Keeping one expanded](#keeping-one-expanded)) |
 
 ## Focus
 
@@ -198,7 +225,8 @@ Nothing else is handled.
 
 A press on the trigger toggles: Button's press, so a touch that scrolls
 doesn't toggle, and a pointer that leaves before release cancels. Hover is
-Button's (`data-hovered`). Nothing else.
+Button's (`data-hovered`). A trigger its group keeps expanded takes no
+press and shows no hover, as a focusable disabled button. Nothing else.
 
 ## Find in page
 
@@ -206,7 +234,9 @@ Button's (`data-hovered`). Nothing else.
 panel opens it, reporting `browser`. In a group, it is a change of the
 group's `value`, so in single mode the open disclosure collapses. A
 controlled disclosure or group that refuses the change stays closed and
-keeps its `hidden="until-found"`. A disabled disclosure's closed panel is
+keeps its `hidden="until-found"`. A match in another panel of a group that
+keeps its expanded disclosure replaces that one, as a press would. A
+disabled disclosure's closed panel is
 plain `hidden`: nothing could open it. A match in a nested panel opens every
 closed panel around it, innermost first, as the browser asks.
 
@@ -216,20 +246,22 @@ UI SDK's names (the agent bridge spec): a disclosure is a `collapsible`,
 named by its trigger, with the state `open` and the action `setOpen`, and
 `reveals`, so a step can open it to reach what it holds. A group isn't
 listed: its disclosures are, and `setOpen` on one goes through the group as
-a press would, collapsing the others in single mode.
+a press would, collapsing the others in single mode. `setOpen(false)` on a
+disclosure its group keeps expanded is refused, as a press is.
 
 ## Styling tokens
 
-| Token                                                                         | On                                   | Meaning                                                                                                        |
-| ----------------------------------------------------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| `data-uni="disclosure"`, `data-uni="disclosure-group"`                        | roots                                | The root parts.                                                                                                |
-| `data-element`                                                                | the other parts                      | Which part an element is.                                                                                      |
-| `data-expanded`, `data-entering`, `data-exiting`                              | every part of a disclosure           | Expanded; the first two frames after expanding; collapsing until its animations end.                           |
-| `data-disabled`                                                               | every part                           | Disabled, itself or by its group.                                                                              |
-| `data-multiple`                                                               | group root                           | `allowsMultipleExpanded`.                                                                                      |
-| Button's `data-pressed`, `data-hovered`, `data-focused`, `data-focus-visible` | trigger, triggerFrame, triggerExtras | As Button.                                                                                                     |
-| `--panel-height`, `--panel-width`                                             | panel                                | `0px` closed, its measured size while it opens or closes, `auto` open: `height: var(--panel-height)` animates. |
-| `isExpanded`, `isEntering`, `isExiting`, `isDisabled`; a group's `value`      | public state (`useBehaviorState`)    | The same, for a framework's own bindings.                                                                      |
+| Token                                                                         | On                                   | Meaning                                                                                                                 |
+| ----------------------------------------------------------------------------- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `data-uni="disclosure"`, `data-uni="disclosure-group"`                        | roots                                | The root parts.                                                                                                         |
+| `data-element`                                                                | the other parts                      | Which part an element is.                                                                                               |
+| `data-expanded`, `data-entering`, `data-exiting`                              | every part of a disclosure           | Expanded; the first two frames after expanding; collapsing until its animations end.                                    |
+| `data-disabled`                                                               | every part                           | Disabled, itself or by its group.                                                                                       |
+| `data-multiple`                                                               | group root                           | `allowsMultipleExpanded`.                                                                                               |
+| `aria-disabled="true"`                                                        | trigger                              | Its group keeps it expanded (`isCollapsible: false`): a default cursor, say. Not `data-disabled`, which means disabled. |
+| Button's `data-pressed`, `data-hovered`, `data-focused`, `data-focus-visible` | trigger, triggerFrame, triggerExtras | As Button.                                                                                                              |
+| `--panel-height`, `--panel-width`                                             | panel                                | `0px` closed, its measured size while it opens or closes, `auto` open: `height: var(--panel-height)` animates.          |
+| `isExpanded`, `isEntering`, `isExiting`, `isDisabled`; a group's `value`      | public state (`useBehaviorState`)    | The same, for a framework's own bindings.                                                                               |
 
 A closed findable panel is hidden by `content-visibility: hidden`, which the
 browser applies to `hidden="until-found"`, not `display: none`, so it keeps
@@ -242,12 +274,13 @@ transition to `height: auto` in every browser (Resolved questions 5).
 
 From the virtual screen reader in Chromium, with the trigger in an `<h3>`:
 
-| Flow                           | Spoken                                                                                                 |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| Reading a collapsed disclosure | "heading, Shipping details, level 3", "button, Shipping details, 1 control, not expanded"              |
-| Reading an expanded one        | "button, Returns, 1 control, expanded", then "group, Returns" and its content, "end of group, Returns" |
-| With `panelRole: 'region'`     | "region, Returns" … "end of region, Returns"                                                           |
-| A disabled trigger             | "button, Billing, 1 control, disabled, not expanded"                                                   |
+| Flow                               | Spoken                                                                                                 |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Reading a collapsed disclosure     | "heading, Shipping details, level 3", "button, Shipping details, 1 control, not expanded"              |
+| Reading an expanded one            | "button, Returns, 1 control, expanded", then "group, Returns" and its content, "end of group, Returns" |
+| With `panelRole: 'region'`         | "region, Returns" … "end of region, Returns"                                                           |
+| A disabled trigger                 | "button, Billing, 1 control, disabled, not expanded"                                                   |
+| A trigger its group keeps expanded | "button, Returns, 1 control, disabled, expanded"                                                       |
 
 The simulator reads a closed panel's content when it is
 `hidden="until-found"`, which browsers leave out of the accessibility tree,
@@ -261,15 +294,16 @@ Disclosure).
 
 ## Differences from React Aria and Cube UI Kit
 
-| Where                       | React Aria                               | UI Kit                         | UniAria                                                         |
-| --------------------------- | ---------------------------------------- | ------------------------------ | --------------------------------------------------------------- |
-| A disabled disclosure       | Keeps its state; the trigger is disabled | Shows closed while disabled    | React Aria's (Resolved questions 1)                             |
-| Find in page                | Always on                                | Off: the closed panel unmounts | On, with `isFindable` to turn it off (Resolved questions 2)     |
-| A grouped disclosure's key  | `id`, generated when missing             | `id`, required in a group      | `value`; without one it is on its own (Resolved questions 3)    |
-| Keyboard toggle             | On keydown (`onPressStart`)              | React Aria's                   | Button's press, on keyup, as every UniAria button (Button spec) |
-| Focus in a collapsing panel | Lost                                     | Lost                           | Moves to the trigger (Focus)                                    |
-| Size variables              | `--disclosure-panel-height`, `-width`    | Its own height transition      | `createPanel`'s `--panel-height`, `--panel-width`               |
-| The closed panel's content  | Mounted, hidden                          | Unmounted after its exit       | Mounted, hidden                                                 |
+| Where                           | React Aria                               | UI Kit                         | UniAria                                                                                                           |
+| ------------------------------- | ---------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| A disabled disclosure           | Keeps its state; the trigger is disabled | Shows closed while disabled    | React Aria's (Resolved questions 1)                                                                               |
+| Find in page                    | Always on                                | Off: the closed panel unmounts | On, with `isFindable` to turn it off (Resolved questions 2)                                                       |
+| A grouped disclosure's key      | `id`, generated when missing             | `id`, required in a group      | `value`; without one it is on its own (Resolved questions 3)                                                      |
+| Keyboard toggle                 | On keydown (`onPressStart`)              | React Aria's                   | Button's press, on keyup, as every UniAria button (Button spec)                                                   |
+| Focus in a collapsing panel     | Lost                                     | Lost                           | Moves to the trigger (Focus)                                                                                      |
+| Size variables                  | `--disclosure-panel-height`, `-width`    | Its own height transition      | `createPanel`'s `--panel-height`, `--panel-width`                                                                 |
+| The closed panel's content      | Mounted, hidden                          | Unmounted after its exit       | Mounted, hidden                                                                                                   |
+| A group that keeps one expanded | None: the expanded one always collapses  | None                           | `isCollapsible: false`, UI SDK's `collapsible: false`; the kept trigger is `aria-disabled` (Resolved questions 6) |
 
 ## Resolved questions
 
@@ -328,3 +362,37 @@ the approval.
    `allow-discrete`. (b) Transition `height: auto` with `interpolate-size`
    and drop the variables. Decided: (a), since (b) isn't Baseline;
    revisit once `interpolate-size` is widely available.
+
+6. **A group that keeps one expanded** (owner, 2026-12-08, #362: catch up
+   with UI SDK's `collapsible: false`, which this spec had left out).
+   Decided, as UI SDK does unless said:
+   - **The name.** `isCollapsible`, `true` by default, attribute
+     `collapsible="false"` as Disclosure's `findable="false"`: a predicate
+     (root AGENTS.md, Code conventions) on the word UI SDK and Radix use,
+     which UniAria's Splitter uses too for a panel that can collapse, and
+     the APG's ("does not allow the panel to be collapsed"). A name about
+     the group's value, such as "allows none expanded", would say less: the
+     group may start with none, and what it guards is the expanded one.
+   - **The kept trigger gets `aria-disabled="true"`, not `data-disabled`.**
+     The APG asks for `aria-disabled`, which keeps the trigger focusable
+     and in the Tab order, so a keyboard user still reaches it and hears
+     that it is expanded and can't be pressed. `data-disabled` goes on
+     every part of a disclosure and means it is disabled: the open panel
+     would style as disabled and `isDisabled` would say so. No state
+     attribute of its own either: `aria-disabled` is on the one part it
+     concerns and styles read it, and the trigger drops `data-hovered` and
+     `data-pressed` as any focusable disabled button does, so hover and
+     press styles don't suggest it acts.
+   - **Nothing expands one by itself.** Expanding one when none is would be
+     a change nobody asked for, reported in `valueChange`, and would fight a
+     controlled value. The docs pair it with `defaultValue`.
+   - **Single mode only.** With several expanded, there is no one to keep.
+   - **Every request is refused alike**: a press, Enter or Space,
+     `collapse()` and an agent's `setOpen(false)` all go through the
+     group's one request path, which refuses to collapse the kept one, as
+     UI SDK's `setOpen` and `closeAll()` do. The group has no actions of
+     its own (Actions). A `value` the consumer sets is theirs: emptying it
+     collapses.
+   - **Not in the group's public state.** Only the consumer's prop
+     changes it, so they have it already, and the group's state keeps the
+     fields it was approved with.
