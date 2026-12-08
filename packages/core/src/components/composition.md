@@ -429,69 +429,75 @@ export it.
   `@uniaria/core/number-input`.
 - **Builds on:** TextInput (`{ parts: { root: 'input' } }`), Button twice,
   `createRepeatPress` and the live announcer from `dom/`, and
-  `@internationalized/number`, as NumberField does today.
+  `@internationalized/number`, as NumberField does today; since 2026-12-08
+  (owner, #362), `createDrag` from `dom/` for the scrub area.
 - **Custom element:** none ([Resolved questions](#resolved-questions) 13).
   React and Vue can render it with `useBehavior` and its named hooks.
 
 These sections of the NumberField spec move here unchanged: Value (Typing,
 Commit, Stepping, Controlled, Formatting and locale), Keyboard, Pointer,
-touch and wheel, Announcements and Focus. NumberField keeps Forms, Field's
-labelling and its tooltip.
+touch and wheel, Scrubbing (since 2026-12-08, owner, #362), Announcements
+and Focus. NumberField keeps Forms, Field's labelling and its tooltip.
 
 ### Anatomy
 
-| Part      | Element            | Attributes UniAria owns                                                                                                                                                                                                                     | Notes                                                                                                                                      |
-| --------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| root      | any; usually `div` | state attributes                                                                                                                                                                                                                            | Optional. The box around the input and the buttons, NumberField's `wrapper`. A press on it outside any control focuses the input. No role. |
-| input     | `input`            | NumberField's input attributes except Field's; `aria-labelledby` (`labelledBy`)                                                                                                                                                             | The consumer owns `placeholder`, `name` (a NumberInput's text is its form value, if anything is), `id`, `aria-label` and the rest.         |
-| increment | `button`           | NumberField's: Button's, `id` (unless it has one), `tabindex="-1"`, `aria-label` (`incrementLabel`, else "Increase"), `aria-labelledby` (itself and `labelledBy`, with the default name only), `aria-controls` (the input), `aria-disabled` | Optional. UI Kit's SliderInput hides its buttons.                                                                                          |
-| decrement | `button`           | as increment, with `decrementLabel`                                                                                                                                                                                                         | Optional.                                                                                                                                  |
+| Part        | Element             | Attributes UniAria owns                                                                                                                                                                                                                     | Notes                                                                                                                                                                                            |
+| ----------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| root        | any; usually `div`  | state attributes                                                                                                                                                                                                                            | Optional. The box around the input and the buttons, NumberField's `wrapper`. A press on it outside any control focuses the input. No role.                                                       |
+| input       | `input`             | NumberField's input attributes except Field's; `aria-labelledby` (`labelledBy`)                                                                                                                                                             | The consumer owns `placeholder`, `name` (a NumberInput's text is its form value, if anything is), `id`, `aria-label` and the rest.                                                               |
+| increment   | `button`            | NumberField's: Button's, `id` (unless it has one), `tabindex="-1"`, `aria-label` (`incrementLabel`, else "Increase"), `aria-labelledby` (itself and `labelledBy`, with the default name only), `aria-controls` (the input), `aria-disabled` | Optional. UI Kit's SliderInput hides its buttons.                                                                                                                                                |
+| decrement   | `button`            | as increment, with `decrementLabel`                                                                                                                                                                                                         | Optional.                                                                                                                                                                                        |
+| scrubArea   | any; usually `span` | state attributes, `data-scrubbing`, `data-orientation`; inline `touch-action: none` and `user-select: none` while it can scrub, unless set inline                                                                                           | Optional; since 2026-12-08 (owner, #362). Dragged to step the value (NumberField spec, Scrubbing). Anywhere the consumer renders it: inside the box, or in a composer's label. No role, no ARIA. |
+| scrubCursor | any; usually `span` | `aria-hidden="true"`, `data-scrubbing`, `hidden` unless a scrub runs with the pointer locked; inline `position: fixed`, `left`, `top`, `pointer-events: none` and `translate`                                                               | Optional; since 2026-12-08 (owner, #362). Drawn in place of the hidden cursor while the pointer is locked.                                                                                       |
 
-State attributes on the root and the input: `data-hovered`,
-`data-focused`, `data-focus-visible`, `data-disabled` and `data-readonly`,
-as NumberField's. The buttons carry Button's own.
+State attributes on the root, the input and the scrub area: `data-hovered`,
+`data-focused`, `data-focus-visible`, `data-disabled`, `data-readonly` and
+`data-scrubbing`, as NumberField's. The buttons carry Button's own.
 
 Composed, NumberInput's parts carry the composer's markers: in NumberField
 the box is `data-element="Wrapper"`.
 
 ### Props
 
-| Prop            | Type                       | Default                     | Bindable | Change event  | Notes                                                                                                                                                    |
-| --------------- | -------------------------- | --------------------------- | -------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| value           | `number \| null`           | `null`                      | yes      | `valueChange` | NumberField's. It adopts nothing itself: NumberField declares `adopt` on its own `value`.                                                                |
-| minValue        | `number \| undefined`      | —                           | no       | —             | NumberField's.                                                                                                                                           |
-| maxValue        | `number \| undefined`      | —                           | no       | —             | NumberField's.                                                                                                                                           |
-| step            | `number \| undefined`      | —                           | no       | —             | NumberField's.                                                                                                                                           |
-| pageStep        | `number \| undefined`      | 10 steps                    | no       | —             | NumberField's.                                                                                                                                           |
-| formatOptions   | `Intl.NumberFormatOptions` | `{}`                        | no       | —             | NumberField's.                                                                                                                                           |
-| locale          | `string \| undefined`      | the input's language        | no       | —             | NumberField's.                                                                                                                                           |
-| isWheelDisabled | `boolean`                  | `false`                     | no       | —             | NumberField's.                                                                                                                                           |
-| isDisabled      | `boolean`                  | `false`                     | no       | —             | The input is natively `disabled` and the buttons can't step.                                                                                             |
-| isReadOnly      | `boolean`                  | `false`                     | no       | —             | The input is natively `readonly`; no key, wheel or button changes the value.                                                                             |
-| incrementLabel  | `string \| undefined`      | "Increase" and `labelledBy` | no       | —             | NumberField's.                                                                                                                                           |
-| decrementLabel  | `string \| undefined`      | "Decrease" and `labelledBy` | no       | —             | NumberField's.                                                                                                                                           |
-| roleDescription | `string \| undefined`      | `'Number field'` in English | no       | —             | NumberField's.                                                                                                                                           |
-| labelledBy      | `string \| undefined`      | —                           | no       | —             | Ids of what names the number: the input's `aria-labelledby`, and the end of the buttons' default names. A composer that labels the input writes its own. |
+| Prop             | Type                         | Default                     | Bindable | Change event  | Notes                                                                                                                                                    |
+| ---------------- | ---------------------------- | --------------------------- | -------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| value            | `number \| null`             | `null`                      | yes      | `valueChange` | NumberField's. It adopts nothing itself: NumberField declares `adopt` on its own `value`.                                                                |
+| minValue         | `number \| undefined`        | —                           | no       | —             | NumberField's.                                                                                                                                           |
+| maxValue         | `number \| undefined`        | —                           | no       | —             | NumberField's.                                                                                                                                           |
+| step             | `number \| undefined`        | —                           | no       | —             | NumberField's.                                                                                                                                           |
+| pageStep         | `number \| undefined`        | 10 steps                    | no       | —             | NumberField's.                                                                                                                                           |
+| formatOptions    | `Intl.NumberFormatOptions`   | `{}`                        | no       | —             | NumberField's.                                                                                                                                           |
+| locale           | `string \| undefined`        | the input's language        | no       | —             | NumberField's.                                                                                                                                           |
+| isWheelDisabled  | `boolean`                    | `false`                     | no       | —             | NumberField's.                                                                                                                                           |
+| isDisabled       | `boolean`                    | `false`                     | no       | —             | The input is natively `disabled` and the buttons can't step.                                                                                             |
+| isReadOnly       | `boolean`                    | `false`                     | no       | —             | The input is natively `readonly`; no key, wheel or button changes the value.                                                                             |
+| incrementLabel   | `string \| undefined`        | "Increase" and `labelledBy` | no       | —             | NumberField's.                                                                                                                                           |
+| decrementLabel   | `string \| undefined`        | "Decrease" and `labelledBy` | no       | —             | NumberField's.                                                                                                                                           |
+| roleDescription  | `string \| undefined`        | `'Number field'` in English | no       | —             | NumberField's.                                                                                                                                           |
+| labelledBy       | `string \| undefined`        | —                           | no       | —             | Ids of what names the number: the input's `aria-labelledby`, and the end of the buttons' default names. A composer that labels the input writes its own. |
+| scrubOrientation | `'horizontal' \| 'vertical'` | `'horizontal'`              | no       | —             | NumberField's (since 2026-12-08, owner, #362).                                                                                                           |
+| pixelsPerStep    | `number \| undefined`        | 2                           | no       | —             | NumberField's (since 2026-12-08, owner, #362).                                                                                                           |
 
 ### Events
 
-| Event         | Detail           | When                                                    |
-| ------------- | ---------------- | ------------------------------------------------------- |
-| `valueChange` | `number \| null` | A commit or a step changed the value, as NumberField's. |
-| `focusChange` | `boolean`        | The input gained or lost focus.                         |
+| Event         | Detail           | When                                                             |
+| ------------- | ---------------- | ---------------------------------------------------------------- |
+| `valueChange` | `number \| null` | A commit, a step or a scrub changed the value, as NumberField's. |
+| `focusChange` | `boolean`        | The input gained or lost focus.                                  |
 
 ### Public state
 
-| Field          | Type             | Meaning              |
-| -------------- | ---------------- | -------------------- |
-| value          | `number \| null` | NumberField's.       |
-| canIncrement   | `boolean`        | NumberField's.       |
-| canDecrement   | `boolean`        | NumberField's.       |
-| isFocused      | `boolean`        | The input has focus. |
-| isFocusVisible | `boolean`        | NumberField's.       |
-| isHovered      | `boolean`        | NumberField's.       |
-| isDisabled     | `boolean`        | The prop.            |
-| isReadOnly     | `boolean`        | The prop.            |
+| Field          | Type             | Meaning                                        |
+| -------------- | ---------------- | ---------------------------------------------- |
+| value          | `number \| null` | NumberField's.                                 |
+| canIncrement   | `boolean`        | NumberField's.                                 |
+| canDecrement   | `boolean`        | NumberField's.                                 |
+| isFocused      | `boolean`        | The input has focus.                           |
+| isFocusVisible | `boolean`        | NumberField's.                                 |
+| isHovered      | `boolean`        | NumberField's.                                 |
+| isDisabled     | `boolean`        | The prop.                                      |
+| isReadOnly     | `boolean`        | The prop.                                      |
+| isScrubbing    | `boolean`        | NumberField's (since 2026-12-08, owner, #362). |
 
 ### Value and forms
 
@@ -1151,7 +1157,9 @@ below, and keeps Field's labelling, the hidden input, the form binding and
 the form reset of its `value` (it writes the hidden input before each
 report), and its tooltip link. Its API, behavior and conformance suite
 don't change: the suite covers NumberInput, as TextField's covers
-TextInput.
+TextInput. Since 2026-12-08 (owner, #362), NumberInput's `scrubArea` and
+`scrubCursor` render on NumberField's parts of the same names, which may
+sit anywhere in its root, the label included (NumberField spec, Scrubbing).
 
 Before that, NumberField became Field, TextInput and two Buttons. It passes its text
 (the draft, or else the formatted value) to TextInput as a controlled

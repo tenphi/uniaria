@@ -68,6 +68,7 @@ their `dismiss` events already report.
 | `collapse`   | A splitter's panel collapsed or put back: Enter or a double-click.                                                                                                                                                           |
 | `resize`     | A splitter's space changed: its root resized, or panels came or went.                                                                                                                                                        |
 | `commit`     | Typed text taken as the value: a number field's on blur or Enter.                                                                                                                                                            |
+| `scrub`      | A drag on a number field's scrub area stepped the value, and Escape or the window's blur put back the value it started from (NumberField's `scrubArea`; owner, 2026-12-08, #362).                                            |
 | `clear`      | Cleared: Escape in a combobox's or text field's input, or a clear button; Delete or Backspace on a span (`createSpans`), or on a tag, and a tag's remove button (TagGroup's `remove`).                                       |
 | `submit`     | A submit shortcut: Enter or Mod+Enter in a textarea (TextField's `valueSubmit`; owner, 2026-12-08, #362).                                                                                                                    |
 | `trigger`    | The trigger opened or closed an overlay, or expanded or collapsed a disclosure.                                                                                                                                              |
@@ -135,7 +136,7 @@ differently for it.
 | RadioGroup                      | `value`                  | `press`, `navigation` (arrow keys), `reset`                                                                           |
 | TextInput, TextField            | `value`                  | `input`, `clear` (the `clear` part, Escape), `reset`                                                                  |
 | TextInput, TextField            | `valueSubmit`, an event  | `submit`                                                                                                              |
-| NumberField                     | `value`                  | `step`, `commit` (typed text on blur, Enter or paste), `reset`                                                        |
+| NumberField, NumberInput        | `value`                  | `step`, `commit` (typed text on blur, Enter or paste), `scrub` (the scrub area), `reset`                              |
 | Listbox                         | `value`                  | `option`, `navigation` (Shift+arrows, Ctrl+A)                                                                         |
 | Select                          | `value`                  | `option`, `navigation` (arrows and typing on the closed trigger), `input` (autofill), `reset`                         |
 | Select                          | `isOpen`                 | `trigger`, `option`, `escape`, `outside`, `blur`, `scroll`, `parent`, `browser`, `action`                             |
