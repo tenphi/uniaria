@@ -9,7 +9,13 @@ import type { PropsOf, StateOf } from '../../runtime';
 import type { tree } from './tree';
 
 export { tree } from './tree';
-export type { TreeCheckStrategy, TreeSelectionMode } from './tree';
+export type {
+  TreeCheckStrategy,
+  TreeReorderDetail,
+  TreeReorderMessage,
+  TreeRow,
+  TreeSelectionMode,
+} from './tree';
 
 export type TreeProps = PropsOf<typeof tree>;
 export type TreeState = StateOf<typeof tree>;

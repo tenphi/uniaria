@@ -499,8 +499,15 @@ place the row fits rather than giving up where it doesn't; the keys skip
 a place inside a collapsed item (one whose rows are all off screen) as
 they skip a refused one, since the row would leave the screen and focus
 with it, while a pointer may still drop there; and keys, presses, handles
-and text fields are handled as in `createReorder`. Not built: expanding a
-collapsed item a row moves into, and virtualized trees.
+and text fields are handled as in `createReorder`. A row is on screen when
+it has an element that isn't `hidden`, so a tree that renders every row,
+closed branches' rows `hidden`, moves past them as past rows it doesn't
+render. Tree runs on it (the Tree spec, step 3): Alt+Enter picks a row up
+through `grab()`, since Enter and Space press a row, and a mouse or pen
+drags it with a preview. A virtualized tree reorders among the rows it
+renders, so Home and End stop at the first and last of those. Not built:
+expanding a collapsed item a row moves into, and keys that reach rows a
+virtualized tree doesn't render.
 
 Moving in two dimensions (issue #123, reduced scope) is UI SDK's
 `createMove` on `createDrag`: a pointer drags an item, or its `group()`,

@@ -49,6 +49,8 @@ interface MountOptions {
   readonly options?: Partial<TreeReorderOptions>;
   /** Items whose rows are hidden, as a collapsed item's are. */
   readonly collapsed?: readonly string[];
+  /** The rows inside a collapsed item stay, `hidden`, rather than go. */
+  readonly keepsHidden?: boolean;
   readonly dir?: 'ltr' | 'rtl';
   readonly hasHandles?: boolean;
   /** The tree's own style, in place of a plain column. */
@@ -66,6 +68,7 @@ function mount({
   rows: initial = TREE,
   options = {},
   collapsed = [],
+  keepsHidden = false,
   dir = 'ltr',
   hasHandles = false,
   rootStyle = 'display: flex; flex-direction: column; width: 200px',
@@ -138,11 +141,14 @@ function mount({
     let hiddenBelow = Infinity;
     for (const row of instance.getState().rows) {
       const item = items.get(row.key)!;
-      if (row.level > hiddenBelow) {
+      item.hidden = keepsHidden && row.level > hiddenBelow;
+      if (row.level > hiddenBelow && !keepsHidden) {
         item.remove();
         continue;
       }
-      hiddenBelow = collapsed.includes(row.key) ? row.level : Infinity;
+      if (row.level <= hiddenBelow) {
+        hiddenBelow = collapsed.includes(row.key) ? row.level : Infinity;
+      }
       item.style.paddingInlineStart = `${(row.level - 1) * 24}px`;
       root.append(item);
     }
@@ -384,6 +390,19 @@ describe('createTreeReorder with the keyboard', () => {
     key(b, 'ArrowDown');
     expect(shown()).toBe(TREE);
     // Not into the collapsed item, where its rows are out of sight.
+    key(b, 'ArrowRight');
+    expect(shown()).toBe(TREE);
+  });
+
+  it('passes the hidden rows of a collapsed item as rows it has none', () => {
+    const { items, shown } = mount({ collapsed: ['a'], keepsHidden: true });
+    const b = items.get('b')!;
+    b.focus();
+    key(b, 'Enter');
+    key(b, 'ArrowUp');
+    expect(shown()).toBe('b:1 a:1 a1:2 a2:2 c:1 c1:2');
+    key(b, 'ArrowDown');
+    expect(shown()).toBe(TREE);
     key(b, 'ArrowRight');
     expect(shown()).toBe(TREE);
   });

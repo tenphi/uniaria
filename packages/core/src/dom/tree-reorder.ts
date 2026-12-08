@@ -47,7 +47,8 @@
  *   it out of an item that holds nothing, like a file (Cube UI Kit's tree
  *   table drops only on rows that take them).
  * - **Only rows on screen take part.** Rows inside a collapsed item have no
- *   element, so the block moves past them with their parent. The keys never
+ *   element, or a `hidden` one, so the block moves past them with their
+ *   parent. The keys never
  *   move it into a collapsed item (one whose rows are all off screen), where
  *   it would leave the screen and take focus with it; a pointer can.
  * - **Focus** goes back after a render moved the row, as `createReorder`'s
@@ -281,7 +282,12 @@ export function createTreeReorder(
     options.handle === undefined
       ? null
       : ((ctx.itemElement(options.handle, key) as HTMLElement | null) ?? null);
-  const isShown = (row: TreeRow) => !!element(row.key)?.isConnected;
+  // A row inside a collapsed item has no element, or one that is `hidden`,
+  // as a tree that renders every row hides them.
+  const isShown = (row: TreeRow) => {
+    const node = element(row.key);
+    return !!node?.isConnected && !node.hidden;
+  };
   const isDisabled = (key: string) => options.isDisabled?.(key) ?? false;
   const grabKeys = () => options.grabKeys?.() ?? ['Enter', ' '];
   const blockOf = (rows: readonly TreeRow[], index: number) =>

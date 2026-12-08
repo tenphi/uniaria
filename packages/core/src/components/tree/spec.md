@@ -143,6 +143,8 @@ collection's order: depth first, a branch before its children.
   the rendered tree.
 - **Render only the rows in and near the view** (step 2, Virtualization):
   with a `virtualizer`, read `renderedKeys` the same way.
+- **Render the rows as they move** (step 3, Reordering): a tree that
+  reorders renders `renderedKeys`, which follows a row while it moves.
 
 ## Props
 
@@ -171,18 +173,22 @@ it is
 | isDisabled                                                            | `boolean`                                        | `false`                      | no       | —                    | Every row is disabled; the tree has no tab stop.                                                                                                                                       |
 | labelledBy                                                            | `string \| undefined`                            | —                            | no       | —                    | Ids that name the tree. Development warns when it has no name: no `labelledBy`, `aria-label` or `aria-labelledby`.                                                                     |
 | virtualizer, itemSize, shouldMeasureItems, overscan, initialItemCount | as on Listbox                                    | as on Listbox                | no       | —                    | Step 2: Listbox's virtualization props, on the rows on screen (Virtualization).                                                                                                        |
+| allowsReordering                                                      | `boolean`                                        | `false`                      | no       | —                    | Step 3: rows move with Alt+Enter and a mouse or pen (Reordering). Attribute `allows-reordering`, TagGroup's `allowsRemoving` pattern.                                                  |
+| maxLevel                                                              | `number \| undefined`                            | —                            | no       | —                    | Step 3: the deepest level a moved row, or a row under it, may reach, from 1 (`createTreeReorder`'s `maxLevel()`). Attribute `max-level`.                                               |
+| reorderAnnouncement                                                   | `(message: TreeReorderMessage) => string`        | `treeReorderMessage`         | no       | —                    | Step 3: what screen readers hear for each step of a move, in the page's language; `''` says nothing. A property only.                                                                  |
 
 A row is disabled when `isItemDisabled` or `disabledKeys` says so, or the
 tree is disabled. Its descendants aren't: each row has its own.
 
 ## Events
 
-| Event                | Detail                        | When                                                                                                                                                                                              |
-| -------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `valueChange`        | `readonly string[]`           | The user selected or checked rows, or an agent did. Never for a value the consumer sets.                                                                                                          |
-| `expandedKeysChange` | `readonly string[]`           | A branch opened or closed: a press, a key, an action or an agent. Never for keys the consumer sets.                                                                                               |
-| `action`             | `string` (the key)            | A row is pressed, or Enter or Space reaches it, after any `valueChange` and `expandedKeysChange`, also when nothing changed. Not for a link, which navigates, a disabled row, or the toggle part. |
-| `renderedKeysChange` | `{ keys: readonly string[] }` | Step 2: the rows to render changed (Virtualization). Listbox's event, without `sections`.                                                                                                         |
+| Event                | Detail                                              | When                                                                                                                                                                                                                                                |
+| -------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `valueChange`        | `readonly string[]`                                 | The user selected or checked rows, or an agent did. Never for a value the consumer sets.                                                                                                                                                            |
+| `expandedKeysChange` | `readonly string[]`                                 | A branch opened or closed: a press, a key, an action or an agent. Never for keys the consumer sets.                                                                                                                                                 |
+| `action`             | `string` (the key)                                  | A row is pressed, or Enter or Space reaches it, after any `valueChange` and `expandedKeysChange`, also when nothing changed. Not for a link, which navigates, a disabled row, or the toggle part.                                                   |
+| `renderedKeysChange` | `{ keys: readonly string[] }`                       | Step 2: the rows to render changed (Virtualization). Listbox's event, without `sections`.                                                                                                                                                           |
+| `treeReorder`        | `TreeReorderDetail`: `{ key, parent, index, rows }` | Step 3: a moved row dropped somewhere new (Reordering): its new parent (`null` at the top level), its place among the parent's children from 0, and every row in the new order with its level. Once per drop; never when it drops where it started. |
 
 Both bindables carry change details (the change details spec):
 
@@ -369,30 +375,83 @@ spec (`../listbox/virtualization.md`) has it, on the rows on screen
 - **Before the scroller has a size**, the first `initialItemCount` rows on
   screen render, with the pins.
 
+## Reordering
+
+Step 3 (Resolved questions 11 (a)). `allowsReordering` opts in to
+`createTreeReorder` over every row with its level (`TreeRow`), so a row
+moves with every row under it, closed branches' included, and the tree
+asks for the new order once, at the drop.
+
+- **Picking up.** Enter and Space press a row, so Alt+Enter picks the
+  focused row up, React Aria's key for a drag where Enter acts
+  (`createTreeReorder`'s `grab()`; its `grabKeys()` is empty). There is no
+  handle part: a row holds no controls (Resolved questions 1).
+- **Moving.** Up and Down move it among the rows on screen, Left and Right
+  out of a branch and into the branch above (swapped right to left), Home
+  and End to the first and last place it fits. Enter, Space or Alt+Enter
+  drop it; Escape, Tab and focus leaving put it back. Other keys do
+  nothing while it moves, so focus stays on it.
+- **Dragging.** A mouse or pen press that moves 3px drags the row; a press
+  that doesn't still presses it. A copy follows the pointer
+  (`bindDragPreview`, `data-drag-preview`) while the row shows where it
+  would drop, which needs no CSS and works with a virtualizer's
+  positioning. Each 24px sideways is a level; the tree scrolls near a
+  scroller's edge; Escape cancels. Touch scrolls, since dragging by touch
+  needs a handle.
+- **Where a row goes.** The top level, or into an open branch, at the
+  level nearest its own that fits (no adoption: `treeLevelRange`). Never
+  into a leaf or a closed branch, so the keys never take it, and focus, off
+  screen. `maxLevel` keeps its deepest row within the limit. A disabled
+  row, or any row of a disabled tree, can't be picked up; it still makes
+  way.
+- **The draft shows.** While a row moves, the tree nests the draft's rows
+  by level, so the rows on screen, `visibleKeys`, `renderedKeys`, and
+  every row's `aria-level`, `aria-posinset` and `aria-setsize` follow it.
+  The consumer renders `renderedKeys`. The moving rows get `data-moving`,
+  and while a pointer drags them `data-dragging`.
+- **The drop** reports `treeReorder` with change details (reason `drag`):
+  `{ key, parent, index, rows }`. The tree's rows come from `items`, so
+  they go back until the consumer applies it. Cancelling the details
+  announces the row going back.
+- **Announcements**, assertive, through the live announcer: "Picked up
+  Guide, level 2 in Docs, position 1 of 2." on pick-up, "Guide, level 2 in
+  Src, position 1 of 3." for each move, "Dropped Guide at …" and "Moved
+  Guide back to …" (`treeReorderMessage`); `reorderAnnouncement` words
+  them.
+- **Virtualized**, a row moves among the rendered rows, so Home and End
+  reach the first and last rendered ones.
+- **Not in this step**: dragging by touch (a handle part), moving into a
+  leaf or a closed branch, an action or an agent action that moves a row,
+  and drags between trees.
+
 ## Keyboard
 
 Keys act on `keydown` of the focused row and call `preventDefault`;
 UniAria never stops propagation. Right to left swaps ArrowLeft and
 ArrowRight (`isRtl`).
 
-| Key                               | Where           | Behavior                                                                                                                                                                                             |
-| --------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Tab, Shift+Tab                    | tree            | The tree is one tab stop. It enters at the row focused last; before any, at the `currentKey` row if it is on screen, else the first selected or checked row on screen, else the first row (the APG). |
-| ArrowDown, ArrowUp                | row             | The next or previous row on screen, disabled ones included. No wrapping (the APG).                                                                                                                   |
-| ArrowRight                        | row             | A closed branch opens, focus stays. An open branch: focus to its first child. A leaf: nothing.                                                                                                       |
-| ArrowLeft                         | row             | An open branch closes. Otherwise focus to the parent. A root that isn't open: nothing.                                                                                                               |
-| Home, End                         | row             | The first or last row on screen.                                                                                                                                                                     |
-| PageDown, PageUp                  | row             | A page of rows on screen (`allowsPageKeys`, #167).                                                                                                                                                   |
-| `*`                               | row             | Opens every closed sibling branch.                                                                                                                                                                   |
-| A printable character             | row             | Typeahead: the next row on screen whose text starts with what was typed (`allowsTypeahead`).                                                                                                         |
-| Enter                             | row             | As a press (Pressing a row). A link follows its `href` natively.                                                                                                                                     |
-| Space                             | row             | As a press. A link opens through a click (Links). Joins a typeahead query instead within a second of the last typed key.                                                                             |
-| Shift+ArrowDown, Shift+ArrowUp    | row, `multiple` | Moves focus and selects the range from the anchor (Selection). Shift+PageDown and Shift+PageUp too.                                                                                                  |
-| Ctrl+Shift+Home, Ctrl+Shift+End   | row, `multiple` | Selects from the anchor to the first or last row on screen, and moves focus there (⌘ on Apple platforms). Shift+Home and Shift+End only move, as Listbox's.                                          |
-| Shift+Space                       | row, `multiple` | Selects the range from the anchor to the row.                                                                                                                                                        |
-| Ctrl+A (⌘A on Apple platforms)    | row, `multiple` | Selects every enabled row on screen.                                                                                                                                                                 |
-| Ctrl with an arrow (Alt on Apple) | row             | Moves focus as the arrow alone and selects nothing (`navigationIntent`, React Aria).                                                                                                                 |
-| Escape                            | row             | Not handled, so a popover around the tree closes.                                                                                                                                                    |
+| Key                                                  | Where                   | Behavior                                                                                                                                                                                             |
+| ---------------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tab, Shift+Tab                                       | tree                    | The tree is one tab stop. It enters at the row focused last; before any, at the `currentKey` row if it is on screen, else the first selected or checked row on screen, else the first row (the APG). |
+| ArrowDown, ArrowUp                                   | row                     | The next or previous row on screen, disabled ones included. No wrapping (the APG).                                                                                                                   |
+| ArrowRight                                           | row                     | A closed branch opens, focus stays. An open branch: focus to its first child. A leaf: nothing.                                                                                                       |
+| ArrowLeft                                            | row                     | An open branch closes. Otherwise focus to the parent. A root that isn't open: nothing.                                                                                                               |
+| Home, End                                            | row                     | The first or last row on screen.                                                                                                                                                                     |
+| PageDown, PageUp                                     | row                     | A page of rows on screen (`allowsPageKeys`, #167).                                                                                                                                                   |
+| `*`                                                  | row                     | Opens every closed sibling branch.                                                                                                                                                                   |
+| A printable character                                | row                     | Typeahead: the next row on screen whose text starts with what was typed (`allowsTypeahead`).                                                                                                         |
+| Enter                                                | row                     | As a press (Pressing a row). A link follows its `href` natively.                                                                                                                                     |
+| Space                                                | row                     | As a press. A link opens through a click (Links). Joins a typeahead query instead within a second of the last typed key.                                                                             |
+| Shift+ArrowDown, Shift+ArrowUp                       | row, `multiple`         | Moves focus and selects the range from the anchor (Selection). Shift+PageDown and Shift+PageUp too.                                                                                                  |
+| Ctrl+Shift+Home, Ctrl+Shift+End                      | row, `multiple`         | Selects from the anchor to the first or last row on screen, and moves focus there (⌘ on Apple platforms). Shift+Home and Shift+End only move, as Listbox's.                                          |
+| Shift+Space                                          | row, `multiple`         | Selects the range from the anchor to the row.                                                                                                                                                        |
+| Ctrl+A (⌘A on Apple platforms)                       | row, `multiple`         | Selects every enabled row on screen.                                                                                                                                                                 |
+| Ctrl with an arrow (Alt on Apple)                    | row                     | Moves focus as the arrow alone and selects nothing (`navigationIntent`, React Aria).                                                                                                                 |
+| Escape                                               | row                     | Not handled, so a popover around the tree closes.                                                                                                                                                    |
+| Alt+Enter                                            | row, `allowsReordering` | Step 3: picks the row up with the rows under it, or drops the row picked up (Reordering).                                                                                                            |
+| ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Home, End | a row picked up         | Step 3: moves it (Reordering).                                                                                                                                                                       |
+| Enter, Space                                         | a row picked up         | Step 3: drops it.                                                                                                                                                                                    |
+| Escape, Tab                                          | a row picked up         | Step 3: puts it back; Tab then moves on.                                                                                                                                                             |
 
 Keys the tree doesn't use pass to the page: Alt with an arrow off Apple
 platforms (Back), Meta with an arrow.
@@ -482,6 +541,9 @@ and focus on it moves to the tab stop.
 | `data-empty`         | root                           | No items.                                                                         |
 | `hidden`             | item, empty                    | A row under a closed branch; the empty part while there are items.                |
 | `data-virtualized`   | root, scroller                 | Step 2: a `virtualizer` is set.                                                   |
+| `data-moving`        | item                           | Step 3: picked up, or under the row that is.                                      |
+| `data-dragging`      | item                           | Step 3: a pointer drags it, or the row it is under.                               |
+| `data-drag-preview`  | the copy of a dragged row      | Step 3: the copy that follows the pointer (`bindDragPreview`).                    |
 
 UniAria writes no styles but `--tree-level` and `hidden`, and while
 virtualized the layout Listbox's virtualization writes (Virtualization).
@@ -580,11 +642,13 @@ return (
 same subpath of `@uniaria/elements`. Attributes: `selection-mode`,
 `checkable`, `check-strategy`, `disabled-keys`, `default-expanded-keys`,
 `expand-on-press`, `current-key`, `loading-keys`, `disabled`,
-`labelled-by`, and from step 2 `item-size`, `measure-items`, `overscan`
-and `initial-item-count`; properties `items`, `value`, `defaultValue`,
-`expandedKeys` and `defaultExpandedKeys`, and from step 2 `virtualizer`;
-events `valuechange`, `expandedkeyschange` and `action`, and from step 2
-`renderedkeyschange`; methods `expand()`, `collapse()`,
+`labelled-by`, from step 2 `item-size`, `measure-items`, `overscan` and
+`initial-item-count`, and from step 3 `allows-reordering` and
+`max-level`; properties `items`, `value`, `defaultValue`, `expandedKeys`
+and `defaultExpandedKeys`, from step 2 `virtualizer`, and from step 3
+`reorderAnnouncement`; events `valuechange`, `expandedkeyschange` and
+`action`, from step 2 `renderedkeyschange`, and from step 3 `treereorder`
+(not cancelable, as TagGroup's `remove`); methods `expand()`, `collapse()`,
 `expandAll()` and `collapseAll()`. In markup, a row with `data-level`
 deeper than the row before it is that row's child, and a row's
 `data-href` is its link, which UniAria writes as its `href`, as in
@@ -645,6 +709,8 @@ part of Tree). UI Kit's names that differ, for the migration:
 | 16  | Escape                       | Clears the selection            | Clears the selection                         | APG: nothing                                                                            | Not handled                                                              |
 | 17  | Ancestors of the current row | `autoExpandParent`              | —                                            | UI SDK: `current` opens them                                                            | The consumer's, `expand()` (Links)                                       |
 | 18  | Announcing expansion         | —                               | —                                            | UI SDK: announces on Apple only                                                         | `aria-expanded` only                                                     |
+| 19  | Picking a row up with keys   | — (drag only)                   | Alt+Enter where Enter acts                   | UI SDK: Enter or Space                                                                  | Alt+Enter (Reordering)                                                   |
+| 20  | Where a row drops            | Rows that take children         | Anywhere, `onMove`                           | UI SDK: `accepts()`, collapsed items by pointer                                         | The top level or an open branch (Reordering)                             |
 
 ## Deviations from the WAI-ARIA pattern
 
@@ -671,6 +737,9 @@ part of Tree). UI Kit's names that differ, for the migration:
   which keeps the focused row rendered and pages by data
   (`docs/_internal/interaction-layer.md`): `createRovingFocus`'s
   `layout()`.
+- **The interaction layer** (step 3): `createTreeReorder` passes rows
+  whose element is `hidden` as rows it has none, so a tree that renders
+  every row moves a row past a closed branch's rows.
 
 ## Resolved questions
 
