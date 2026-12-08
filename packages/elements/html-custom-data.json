@@ -1976,6 +1976,14 @@
             "value": "Disables every disclosure in it."
           },
           "valueSet": "v"
+        },
+        {
+          "name": "collapsible",
+          "description": {
+            "kind": "markdown",
+            "value": "Whether a press collapses the expanded disclosure. `collapsible=\"false\"` keeps it expanded, without `allowsMultipleExpanded` (see Keeping one expanded)."
+          },
+          "valueSet": "v"
         }
       ],
       "references": [

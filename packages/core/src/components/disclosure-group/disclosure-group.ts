@@ -10,6 +10,11 @@
  * A change is one `valueChange` on the group, then an `expandedChange` on
  * each disclosure it collapsed, then on each it expanded (spec, Events): the
  * disclosures register while linked, so the group reports to them.
+ *
+ * With `isCollapsible: false`, a single-mode group keeps its expanded
+ * disclosure (spec, Keeping one expanded): every request goes through
+ * `request()`, which refuses to collapse it, and the disclosure reads
+ * `isKept()` for its trigger's `aria-disabled`.
  */
 
 import { isDevelopment, warn } from '../../dom';
@@ -35,12 +40,19 @@ export const disclosureGroup = defineBehavior({
     value: bindable<readonly string[]>([], { type: 'json' }),
     allowsMultipleExpanded: prop(false, { attribute: 'multiple' }),
     isDisabled: prop(false),
+    // `collapsible="false"` keeps the expanded one.
+    isCollapsible: prop(true),
   },
   setup(ctx) {
     const { props } = ctx;
     // A controlled `null` reads as none expanded.
     const value = () => keysOf(props.value.get());
     const isExpanded = (item: string) => value().includes(item);
+    /** Whether the group keeps `item` expanded: a press can't collapse it. */
+    const isKept = (item: string) =>
+      !props.isCollapsible() &&
+      !props.allowsMultipleExpanded() &&
+      isExpanded(item);
 
     // In registration order, which is the order disclosures start in.
     const members = new Set<DisclosureMember>();
@@ -64,6 +76,7 @@ export const disclosureGroup = defineBehavior({
       change: ChangeOptions,
     ): boolean => {
       if (props.isDisabled()) return isExpanded(item) === isOn;
+      if (!isOn && isKept(item)) return false;
       const current = value();
       if (current.includes(item) === isOn) return true;
       const next = !isOn
@@ -126,7 +139,7 @@ export const disclosureGroup = defineBehavior({
       ctx.effect(check);
     }
 
-    return { value, isExpanded, register, request };
+    return { value, isExpanded, isKept, register, request };
   },
   expose({ props, api }) {
     return {

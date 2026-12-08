@@ -82,7 +82,12 @@ export const disclosureStyles = {
     lineHeight: '$uni-line-height',
     textAlign: 'start',
     overflowWrap: 'anywhere',
-    cursor: { '': 'pointer', '@own(disabled)': 'default' },
+    // A trigger its group keeps expanded is `aria-disabled`, not disabled
+    // (Disclosure spec, Keeping one expanded): it takes no press either.
+    cursor: {
+      '': 'pointer',
+      '@own(disabled) | @own([aria-disabled])': 'default',
+    },
     transition: {
       '': 'fill $uni-transition, color $uni-transition',
       '@uni-reduced-motion': false,

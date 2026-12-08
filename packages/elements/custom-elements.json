@@ -4968,6 +4968,13 @@
               "type": { "text": "boolean" },
               "default": "false",
               "fieldName": "isDisabled"
+            },
+            {
+              "name": "collapsible",
+              "description": "Whether a press collapses the expanded disclosure. `collapsible=\"false\"` keeps it expanded, without `allowsMultipleExpanded` (see Keeping one expanded).",
+              "type": { "text": "boolean" },
+              "default": "true",
+              "fieldName": "isCollapsible"
             }
           ],
           "members": [
@@ -5000,6 +5007,14 @@
               "description": "Disables every disclosure in it.",
               "default": "false",
               "attribute": "disabled"
+            },
+            {
+              "kind": "field",
+              "name": "isCollapsible",
+              "type": { "text": "boolean" },
+              "description": "Whether a press collapses the expanded disclosure. `collapsible=\"false\"` keeps it expanded, without `allowsMultipleExpanded` (see Keeping one expanded).",
+              "default": "true",
+              "attribute": "collapsible"
             },
             {
               "kind": "field",
