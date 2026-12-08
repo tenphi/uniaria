@@ -2667,7 +2667,7 @@
           "name": "has-suggestions",
           "description": {
             "kind": "markdown",
-            "value": "Sets `hasSuggestions`."
+            "value": "The input is a combo box with a list of options (see Suggestions)."
           },
           "valueSet": "v"
         },
@@ -2675,7 +2675,7 @@
           "name": "default-open",
           "description": {
             "kind": "markdown",
-            "value": "The starting `isOpen`, while the `isOpen` property is unset."
+            "value": "With suggestions, whether the list is open. Without, always `false`."
           },
           "valueSet": "v"
         },
@@ -2683,7 +2683,7 @@
           "name": "allows-custom-value",
           "description": {
             "kind": "markdown",
-            "value": "Sets `allowsCustomValue`."
+            "value": "With suggestions, text that names no option is added as typed."
           },
           "valueSet": "v"
         },
@@ -2691,85 +2691,114 @@
           "name": "popover-trigger",
           "description": {
             "kind": "markdown",
-            "value": "Sets `popoverTrigger`."
-          }
+            "value": "What opens the list besides the button and the arrows."
+          },
+          "values": [
+            { "name": "input" },
+            { "name": "focus" },
+            { "name": "manual" }
+          ]
         },
         {
           "name": "filter",
-          "description": { "kind": "markdown", "value": "Sets `filter`." }
+          "description": {
+            "kind": "markdown",
+            "value": "Which options match the typed text: a built-in filter by name, or your own. `false` shows every item."
+          }
         },
         {
           "name": "highlight-first-match",
           "description": {
             "kind": "markdown",
-            "value": "Sets `shouldHighlightFirstMatch`."
+            "value": "Typing highlights the first match, so Enter picks it."
           },
           "valueSet": "v"
         },
         {
           "name": "loading",
-          "description": { "kind": "markdown", "value": "Sets `isLoading`." },
+          "description": {
+            "kind": "markdown",
+            "value": "A load runs: the list is `aria-busy` and stays open, and `data-loading` follows after `loadingDelay`."
+          },
           "valueSet": "v"
         },
         {
           "name": "loading-delay",
-          "description": { "kind": "markdown", "value": "Sets `loadingDelay`." }
+          "description": {
+            "kind": "markdown",
+            "value": "Milliseconds `isLoading` lasts before `data-loading` appears."
+          }
         },
         {
           "name": "focus-wrap",
           "description": {
             "kind": "markdown",
-            "value": "Sets `shouldFocusWrap`."
+            "value": "The arrows wrap from the last option to the first."
           },
           "valueSet": "v"
         },
         {
           "name": "position-area",
-          "description": { "kind": "markdown", "value": "Sets `positionArea`." }
+          "description": {
+            "kind": "markdown",
+            "value": "Where the popover goes: below the field, aligned to its start edge. See Popover."
+          }
         },
         {
           "name": "position-try-fallbacks",
           "description": {
             "kind": "markdown",
-            "value": "Sets `positionTryFallbacks`."
+            "value": "Where it goes when that doesn't fit."
           }
         },
         {
           "name": "locale",
-          "description": { "kind": "markdown", "value": "Sets `locale`." }
+          "description": {
+            "kind": "markdown",
+            "value": "The language that typed text is matched with, by the default filter and when it names an option. Without a `lang`, the browser's."
+          }
         },
         {
           "name": "button-label",
-          "description": { "kind": "markdown", "value": "Sets `buttonLabel`." }
+          "description": {
+            "kind": "markdown",
+            "value": "The button's own name, read before the label: \"Show suggestions Labels\"."
+          }
         },
         {
           "name": "item-size",
-          "description": { "kind": "markdown", "value": "Sets `itemSize`." }
+          "description": {
+            "kind": "markdown",
+            "value": "Listbox's virtualization, passed to the list."
+          }
         },
         {
           "name": "measure-items",
           "description": {
             "kind": "markdown",
-            "value": "Sets `shouldMeasureItems`."
+            "value": "Listbox's virtualization, passed to the list."
           },
           "valueSet": "v"
         },
         {
           "name": "overscan",
-          "description": { "kind": "markdown", "value": "Sets `overscan`." }
+          "description": {
+            "kind": "markdown",
+            "value": "Listbox's virtualization, passed to the list."
+          }
         },
         {
           "name": "initial-item-count",
           "description": {
             "kind": "markdown",
-            "value": "Sets `initialItemCount`."
+            "value": "Listbox's virtualization, passed to the list."
           }
         },
         {
           "name": "disabled-keys",
           "description": {
             "kind": "markdown",
-            "value": "Locked values: they stay, read as disabled, and can't be added once removed."
+            "value": "Locked values: they stay, read as disabled, and can't be added once removed. With suggestions, disabled options too."
           }
         },
         {
@@ -3772,14 +3801,14 @@
           "name": "Arrow",
           "description": {
             "kind": "markdown",
-            "value": "- `arrow` of `<uni-popover>`: Optional.\n- `arrow` of `<uni-tooltip>`: Optional.\n- `arrow` of `<uni-select>`: Optional.\n- `arrow` of `<uni-combobox>`: Optional.\n- `arrow` of `<uni-menu>`: Optional, as on Popover.\n- `arrow` of `<uni-tag-field>`."
+            "value": "- `arrow` of `<uni-popover>`: Optional.\n- `arrow` of `<uni-tooltip>`: Optional.\n- `arrow` of `<uni-select>`: Optional.\n- `arrow` of `<uni-combobox>`: Optional.\n- `arrow` of `<uni-menu>`: Optional, as on Popover.\n- `arrow` of `<uni-tag-field>`: Optional."
           }
         },
         {
           "name": "Button",
           "description": {
             "kind": "markdown",
-            "value": "- `button` of `<uni-autocomplete>`.\n- `button` of `<uni-combobox>`: Optional.\n- `button` of `<uni-tag-field>`."
+            "value": "- `button` of `<uni-autocomplete>`.\n- `button` of `<uni-combobox>`: Optional.\n- `button` of `<uni-tag-field>`: Optional, with suggestions."
           }
         },
         {
@@ -3821,7 +3850,7 @@
           "name": "Empty",
           "description": {
             "kind": "markdown",
-            "value": "- `empty` of `<uni-listbox>`: Optional.\n- `empty` of `<uni-select>`: Optional, inside the popover and outside the list: your \"No items\" text, hidden while there are options.\n- `empty` of `<uni-autocomplete>`: Optional.\n- `empty` of `<uni-combobox>`: Optional, inside the popover and outside the list.\n- `empty` of `<uni-menu-list>`: Optional.\n- `empty` of `<uni-menu>`: Optional, as on MenuList.\n- `empty` of `<uni-tag-group>`: Optional.\n- `empty` of `<uni-tag-field>`.\n- `empty` of `<uni-tree>`: Optional."
+            "value": "- `empty` of `<uni-listbox>`: Optional.\n- `empty` of `<uni-select>`: Optional, inside the popover and outside the list: your \"No items\" text, hidden while there are options.\n- `empty` of `<uni-autocomplete>`: Optional.\n- `empty` of `<uni-combobox>`: Optional, inside the popover and outside the list.\n- `empty` of `<uni-menu-list>`: Optional.\n- `empty` of `<uni-menu>`: Optional, as on MenuList.\n- `empty` of `<uni-tag-group>`: Optional.\n- `empty` of `<uni-tag-field>`: Optional, inside the popover and outside the list.\n- `empty` of `<uni-tree>`: Optional."
           }
         },
         {
@@ -3996,7 +4025,7 @@
           "name": "Label",
           "description": {
             "kind": "markdown",
-            "value": "- `label` of `<uni-button>`: Optional.\n- `label` of `<uni-toggle-button>`: Optional.\n- `label` of `<uni-field>`: You own the content.\n- `label` of `<uni-text-field>`: As Field's label.\n- `label` of `<uni-checkbox>`: Names the checkbox.\n- `label` of `<uni-checkbox-group>`: Names the group.\n- `label` of `<uni-number-field>`: As Field's label.\n- `label` of `<uni-listbox>`: Optional.\n- `label` of `<uni-select>`: Names the trigger and the list.\n- `label` of `<uni-autocomplete>`: Names the input and the list.\n- `label` of `<uni-combobox>`: Names the input and the list.\n- `label` of `<uni-tabs>`: Optional.\n- `label` of `<uni-slider>`: Names the group and the thumbs.\n- `label` of `<uni-tag-group>`: Optional.\n- `label` of `<uni-tag-field>`: Names the input, and through it the tags and their remove buttons.\n- `label` of `<uni-radio>`: Names the radio.\n- `label` of `<uni-radio-group>`: Names the group.\n- `label` of `<uni-switch>`: Names the switch."
+            "value": "- `label` of `<uni-button>`: Optional.\n- `label` of `<uni-toggle-button>`: Optional.\n- `label` of `<uni-field>`: You own the content.\n- `label` of `<uni-text-field>`: As Field's label.\n- `label` of `<uni-checkbox>`: Names the checkbox.\n- `label` of `<uni-checkbox-group>`: Names the group.\n- `label` of `<uni-number-field>`: As Field's label.\n- `label` of `<uni-listbox>`: Optional.\n- `label` of `<uni-select>`: Names the trigger and the list.\n- `label` of `<uni-autocomplete>`: Names the input and the list.\n- `label` of `<uni-combobox>`: Names the input and the list.\n- `label` of `<uni-tabs>`: Optional.\n- `label` of `<uni-slider>`: Names the group and the thumbs.\n- `label` of `<uni-tag-group>`: Optional.\n- `label` of `<uni-tag-field>`: Names the input, and through it the tags, their remove buttons and the list.\n- `label` of `<uni-radio>`: Names the radio.\n- `label` of `<uni-radio-group>`: Names the group.\n- `label` of `<uni-switch>`: Names the switch."
           }
         },
         {
@@ -4010,7 +4039,7 @@
           "name": "List",
           "description": {
             "kind": "markdown",
-            "value": "- `list` of `<uni-listbox>`: Holds the options and groups.\n- `list` of `<uni-select>`: Inside the popover.\n- `list` of `<uni-autocomplete>`: Always shown.\n- `list` of `<uni-combobox>`: Inside the popover.\n- `list` of `<uni-tabs>`: Holds the tabs, and nothing else that takes focus.\n- `list` of `<uni-menu>`: MenuList's root: `role=\"menu\"`, named by the trigger.\n- `list` of `<uni-tag-group>`: Holds the tags: `role=\"grid\"`, or `group` while empty.\n- `list` of `<uni-tag-field>`."
+            "value": "- `list` of `<uni-listbox>`: Holds the options and groups.\n- `list` of `<uni-select>`: Inside the popover.\n- `list` of `<uni-autocomplete>`: Always shown.\n- `list` of `<uni-combobox>`: Inside the popover.\n- `list` of `<uni-tabs>`: Holds the tabs, and nothing else that takes focus.\n- `list` of `<uni-menu>`: MenuList's root: `role=\"menu\"`, named by the trigger.\n- `list` of `<uni-tag-group>`: Holds the tags: `role=\"grid\"`, or `group` while empty.\n- `list` of `<uni-tag-field>`: With suggestions, inside the popover."
           }
         },
         {
@@ -4066,7 +4095,7 @@
           "name": "Popover",
           "description": {
             "kind": "markdown",
-            "value": "- `popover` of `<uni-select>`: Always rendered, after the trigger.\n- `popover` of `<uni-combobox>`: Always rendered, after the input.\n- `popover` of `<uni-tag-field>`."
+            "value": "- `popover` of `<uni-select>`: Always rendered, after the trigger.\n- `popover` of `<uni-combobox>`: Always rendered, after the input.\n- `popover` of `<uni-tag-field>`: With suggestions."
           }
         },
         {
@@ -4080,7 +4109,7 @@
           "name": "Scroller",
           "description": {
             "kind": "markdown",
-            "value": "- `scroller` of `<uni-listbox>`: Only when virtualized: the box that scrolls, around the list.\n- `scroller` of `<uni-select>`: Only when virtualized: the box that scrolls, around the list.\n- `scroller` of `<uni-autocomplete>`: Only when virtualized: the box that scrolls, around the list.\n- `scroller` of `<uni-combobox>`: Only when virtualized: the box that scrolls, around the list.\n- `scroller` of `<uni-tag-field>`."
+            "value": "- `scroller` of `<uni-listbox>`: Only when virtualized: the box that scrolls, around the list.\n- `scroller` of `<uni-select>`: Only when virtualized: the box that scrolls, around the list.\n- `scroller` of `<uni-autocomplete>`: Only when virtualized: the box that scrolls, around the list.\n- `scroller` of `<uni-combobox>`: Only when virtualized: the box that scrolls, around the list.\n- `scroller` of `<uni-tag-field>`: Only when the options are virtualized: the box that scrolls, around the list."
           }
         },
         {
