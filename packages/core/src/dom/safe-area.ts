@@ -25,7 +25,10 @@
  *
  * The component asks `contains()` before an item takes a hover: `true`
  * means ignore it, and `onRest` takes it once the pointer has rested where
- * it is for `restTimeout` (300 ms), which also ends the area.
+ * it is for `restTimeout` (300 ms), which also ends the area. A pointer
+ * that leaves the item it held back calls `leave()`: resting in the gap
+ * beside the popup, or past the items, gives that item nothing, and the
+ * popup stays, as React Aria's does where nothing is under the pointer.
  */
 
 export interface SafeAreaPoint {
@@ -54,6 +57,11 @@ export interface SafeArea {
    * `onRest` runs if the pointer stays put.
    */
   contains(point: SafeAreaPoint, onRest: () => void): boolean;
+  /**
+   * The pointer left what it held back: its `onRest` won't run, since the
+   * pointer no longer rests there. The area stays.
+   */
+  leave(): void;
 }
 
 /** The popup's corners reach this far past its near edge's ends. */
@@ -126,6 +134,7 @@ export function createSafeArea(options: SafeAreaOptions = {}): SafeArea {
       }, restTimeout);
       return true;
     },
+    leave: clearRest,
   };
 }
 

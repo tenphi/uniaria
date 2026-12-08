@@ -908,18 +908,26 @@ export const menu = defineBehavior({
         lastMove = { key, event: pointerEvent };
         return;
       }
-      // Leaving the item of the open submenu, from its own content.
       const from = lastMove?.key === key ? lastMove.event : null;
       lastMove = null;
+      if (openSubmenuKey.get() !== key) {
+        // Leaving an item the safe area may hold back, into the gap beside
+        // the submenu or past the items: resting there gives that item no
+        // hover, since the pointer is no longer on it, and the submenu
+        // stays open.
+        safeArea.leave();
+        return;
+      }
+      // Leaving the item of the open submenu, from its own content.
       const popup = submenuOf(key)?.popup();
-      if (!from || openSubmenuKey.get() !== key || !popup) return;
+      if (!from || !popup) return;
       safeArea.start({ x: from.clientX, y: from.clientY }, popup, 'x');
     };
 
     /**
      * Keys on an item for submenus (Keyboard): the arrow toward a submenu
-     * opens it, the one back closes this submenu, and Escape on the item of
-     * a submenu that hover opened closes that one.
+     * opens it, the one back closes this submenu, and Escape on an item
+     * while a submenu that hover opened is open beside it closes that one.
      */
     const onItemSubmenuKey = (key: string, keyEvent: KeyboardEvent) => {
       if (keyEvent.defaultPrevented || isComposing(keyEvent)) return;
@@ -941,9 +949,13 @@ export const menu = defineBehavior({
         submenuOf(key)?.open(changeOf('trigger', keyEvent, element), true);
         return;
       }
-      if (keyEvent.key === 'Escape' && openSubmenuKey.get() === key) {
-        keyEvent.preventDefault();
-        submenuOf(key)?.dismiss(keyEvent);
+      // Focus is at this level while a submenu of it is open: hover opened
+      // it, on this item or while the keyboard held another one. The layer
+      // stack closes only a layer focus is in, so Escape would close
+      // nothing; it closes the level on top, one level at a time.
+      const openKey = openSubmenuKey.get();
+      if (keyEvent.key === 'Escape' && openKey !== null) {
+        if (submenuOf(openKey)?.dismiss(keyEvent)) keyEvent.preventDefault();
         return;
       }
       if (keyEvent.key === outward && submenuAt()) {
@@ -973,7 +985,18 @@ export const menu = defineBehavior({
         else partElement(ctx, 'list')?.focus();
       },
       close: (change) => close(change),
-      dismiss: (event) => layer.api.dismiss('escape', event),
+      dismiss(event) {
+        // A submenu of its own that hover opened is the level on top.
+        const inner = openSubmenuKey.get();
+        const submenu = inner === null ? undefined : submenuOf(inner);
+        if (submenu?.isOpen()) return submenu.dismiss(event);
+        // As Escape inside it, through the layer stack.
+        if (!props.isDismissable() || props.isKeyboardDismissDisabled()) {
+          return false;
+        }
+        layer.api.dismiss('escape', event);
+        return true;
+      },
     };
     let registration: {
       readonly parent: MenuLinkApi;

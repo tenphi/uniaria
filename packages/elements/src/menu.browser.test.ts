@@ -1,5 +1,5 @@
 import { createAgent } from '@uniaria/core/agent';
-import { pointer, releaseInput } from '@uniaria/testing/browser';
+import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
 import { afterEach, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
@@ -234,5 +234,72 @@ describe('<uni-menu> inside an item', () => {
     await expect
       .poll(() => document.activeElement)
       .toBe(root.querySelector('button'));
+  });
+});
+
+/** The menu of `TREE`, laid out so its Share submenu opens beside it. */
+const PLACED = `
+  <style>
+    #actions > button { position: fixed; left: 40px; top: 30px; width: 120px; height: 30px; margin: 0 }
+    #actions [data-uni="menu"] { width: 160px; margin: 0; padding: 0; border: 0 }
+    #share [data-uni="menu"] { width: 140px; margin: 0 0 0 4px }
+    #actions [data-element="Item"] { display: block; height: 24px; margin: 0; padding: 0; font: 14px/24px sans-serif }
+    .mark { position: fixed; width: 2px; height: 2px; pointer-events: none }
+  </style>
+  ${TREE}`;
+
+/** A spot the pointer can move to, at a point of the page. */
+function mark(x: number, y: number): HTMLElement {
+  const spot = document.createElement('i');
+  spot.className = 'mark';
+  spot.style.left = `${x - 1}px`;
+  spot.style.top = `${y - 1}px`;
+  document.body.append(spot);
+  return spot;
+}
+
+describe('<uni-menu> with a submenu hover opened', () => {
+  it('closes only that submenu on Escape while keyboard focus stays on another item', async () => {
+    document.body.innerHTML = PLACED;
+    const root = document.querySelector<MenuHost>('#actions')!;
+    const share = document.querySelector<MenuHost>('#share')!;
+    root.querySelector('button')!.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect.poll(() => document.activeElement).toBe(byKey('rename'));
+    await pointer.move(byKey('share'));
+    await expect.poll(() => share.isOpen).toBe(true);
+    // Hover opened it: focus stays where the keyboard left it.
+    expect(document.activeElement).toBe(byKey('rename'));
+    await keyboard.press('Escape');
+    await expect.poll(() => share.isOpen).toBe(false);
+    expect(root.isOpen).toBe(true);
+    expect(document.activeElement).toBe(byKey('rename'));
+    // The next Escape closes the menu itself.
+    await keyboard.press('Escape');
+    await expect.poll(() => root.isOpen).toBe(false);
+  });
+
+  it('gives an item the pointer crossed toward the submenu no hover once it rests in the gap beside it', async () => {
+    document.body.innerHTML = PLACED;
+    const root = document.querySelector<MenuHost>('#actions')!;
+    const share = document.querySelector<MenuHost>('#share')!;
+    await pointer.click(root.querySelector('button')!);
+    await expect.poll(() => root.isOpen).toBe(true);
+    await pointer.move(byKey('share'));
+    await expect.poll(() => share.isOpen).toBe(true);
+    const submenu = share
+      .querySelector<HTMLElement>('[data-uni="menu"]')!
+      .getBoundingClientRect();
+    const below = byKey('delete').getBoundingClientRect();
+    // There is a gap between the items' end and the submenu.
+    expect(submenu.left - below.right).toBeGreaterThan(2);
+    // Toward the submenu across Delete, inside the safe area: no hover.
+    await pointer.move(mark(below.right - 6, below.top + 9));
+    expect(byKey('delete').hasAttribute('data-hovered')).toBe(false);
+    // Then off Delete, into the gap, where it rests.
+    await pointer.move(mark((below.right + submenu.left) / 2, below.top + 12));
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(byKey('delete').hasAttribute('data-hovered')).toBe(false);
+    expect(share.isOpen).toBe(true);
   });
 });
