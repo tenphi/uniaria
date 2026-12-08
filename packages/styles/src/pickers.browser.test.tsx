@@ -24,7 +24,7 @@ import {
 } from '@uniaria/testing/browser';
 import { afterEach, describe, expect, test } from 'vitest';
 
-import { addStyle, contrast, rgba } from './testing/browser';
+import { addStyle, contrast, rgba, systemColor } from './testing/browser';
 import {
   flags,
   isChromium,
@@ -696,7 +696,35 @@ describe.each([
         expect(style(part(root, 'List')).borderTopColor).not.toBe(page);
         await tabInto();
         expect(ring(document.activeElement!).width).toBe(2);
-        expect(style(document.activeElement!).outlineColor).not.toBe(page);
+        // Inside the option, on its highlight.
+        expect(style(document.activeElement!).outlineColor).not.toBe(
+          style(document.activeElement!).backgroundColor,
+        );
+      },
+    );
+
+    test.runIf(isChromium)(
+      'in forced colors, the focused option takes the system highlight, its check and ring in the highlight’s text',
+      async () => {
+        await emulateMedia({ forcedColors: 'active' });
+        const root = await adapter.listbox({ value: ['banana'] });
+        await tabInto();
+        const focused = option(root, 'banana');
+        expect(document.activeElement).toBe(focused);
+        const highlight = rgba(systemColor('Highlight'));
+        const text = rgba(systemColor('HighlightText'));
+        expect(style(focused).forcedColorAdjust).toBe('none');
+        expect(rgba(style(focused).backgroundColor)).toEqual(highlight);
+        expect(rgba(style(focused).color)).toEqual(text);
+        expect(rgba(style(focused).outlineColor)).toEqual(text);
+        // A ring's width in, so the highlight shows around it.
+        expect(ring(focused).offset).toBe(-4);
+        expect(rgba(style(focused, '::after').borderRightColor)).toEqual(text);
+        // The others keep the system's colors, the check alone marking
+        // a selection.
+        const other = option(root, 'apple');
+        expect(style(other).forcedColorAdjust).toBe('auto');
+        expect(rgba(style(other).backgroundColor)).not.toEqual(highlight);
       },
     );
   });

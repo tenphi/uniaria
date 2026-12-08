@@ -11,7 +11,8 @@
  * the agent bridge observes are the group's. Every change it asks for goes
  * through the group, which reports to each disclosure it changes. One
  * without a `value` is on its own, even inside a group (Resolved questions
- * 3).
+ * 3). A group that links only after the disclosure started gives it its
+ * initial state, which the panel shows without animating.
  *
  * A panel that collapses with focus inside gives focus to its trigger, so it
  * isn't lost to the page (spec, Focus).
@@ -185,10 +186,31 @@ export const disclosure = defineBehavior({
       },
     );
 
+    // The group's value, the first time it links once started (a group
+    // element defined after this one, or further down the page), is its
+    // initial state, not a change: the panel shows it at once, as it shows
+    // the state it starts with. Read before the panel's watchers, which run
+    // after this one.
+    let hasLinked = false;
+    let isFirstLink = false;
+    ctx.effect(() => {
+      hasLinked = group() !== undefined;
+    });
+    ctx.watch(group, (owner) => {
+      if (!owner || hasLinked) return;
+      hasLinked = true;
+      isFirstLink = true;
+      ctx.afterFlush(() => {
+        isFirstLink = false;
+      });
+    });
+
     // Nothing could open a disabled one's panel, so it is plain `hidden`.
     const panel = createPanel(ctx, {
       part: 'panel',
       isOpen: isExpanded,
+      shouldSkipEnter: () => isFirstLink,
+      shouldSkipExit: () => isFirstLink,
       isFindable: () => props.isFindable() && !isDisabled(),
       onReveal: (revealEvent) =>
         setExpanded(true, changeOf('browser', revealEvent)),

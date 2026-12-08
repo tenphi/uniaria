@@ -1,10 +1,10 @@
 /**
- * Tree, from the approved Tree spec (`./spec.md`), steps 1 and 2: a
+ * Tree, from the approved Tree spec (`./spec.md`), all three steps: a
  * `role="tree"` of flat `treeitem` rows that carry their level, the rows
  * under a closed branch `hidden` (Resolved questions 2), with expansion,
  * selection or checkboxes, actions, links, the current row and loading
- * rows; and virtualization (Resolved questions 9). Reordering comes in
- * step 3.
+ * rows; virtualization (Resolved questions 9); and reordering (Resolved
+ * questions 11).
  *
  * - The rows are a tree collection (`createTreeCollection`); the rows on
  *   screen are its `visible()` rows for the open branches, which roving
@@ -32,6 +32,15 @@
  *   becomes the tab stop, which pins it, is scrolled to by its position,
  *   and takes focus once its element attaches; the page keys measure by
  *   the layout.
+ * - With `allowsReordering`, `createTreeReorder` moves a row and the rows
+ *   under it (Reordering). Enter and Space press a row, so Alt+Enter picks
+ *   it up and drops it, as React Aria's key for a drag where Enter acts; a
+ *   mouse or pen drags it, a copy following the pointer. While it moves,
+ *   the tree shows the draft: `tree` nests its rows by level, so the rows
+ *   on screen, `renderedKeys` and every row's level and place follow it. A
+ *   row goes to the top level or into an open branch only, so the keys
+ *   never take it, and focus, off screen. The drop asks for the new rows
+ *   with `treeReorder`, once; the tree reads its rows from `items` again.
  *
  * Item props are cached per key, so every change a row shows that isn't a
  * prop's is reported with `ctx.invalidateItems()`.
@@ -53,12 +62,14 @@ import type {
   TreeCheckState,
   TreeCheckStrategy,
   TreeCollection,
+  TreeRow,
 } from '../../collections';
 import {
   changeOf,
   createFocusWithin,
   createItemPress,
   createRovingFocus,
+  createTreeReorder,
   createVirtualizer,
   holdsFocusable,
   isApple,
@@ -70,6 +81,7 @@ import {
   openLink,
   partEffect,
   partElement,
+  treeReorderMessage,
   warn,
 } from '../../dom';
 import type {
@@ -77,6 +89,8 @@ import type {
   DomPartProps,
   PressEvent,
   RovingLayout,
+  TreeReorderMessage,
+  TreeReorderMove,
 } from '../../dom';
 import { isAnchorLink } from '../../dom/link';
 import type { ChangeOptions, PartProps } from '../../runtime';
@@ -92,6 +106,17 @@ export type { TreeCheckStrategy };
 /** `renderedKeysChange`'s detail: the rows to render (Virtualization). */
 export interface TreeRenderedKeys {
   readonly keys: readonly string[];
+}
+
+export type { TreeReorderMessage, TreeRow };
+
+/**
+ * `treeReorder`'s detail (Reordering): where the row went, its new parent
+ * (`null` at the top level) and its place among the parent's children from
+ * 0, and every row in the new order with its level.
+ */
+export interface TreeReorderDetail extends TreeReorderMove {
+  readonly rows: readonly TreeRow[];
 }
 
 /** The item shape the accessors read by default: a list's, and these. */
@@ -188,17 +213,25 @@ export const tree = defineBehavior({
     labelledBy: prop<string | undefined>(undefined, { type: 'string' }),
     // Virtualization (step 2): Listbox's props, on the rows on screen.
     ...virtualProps,
+    // Reordering (step 3): opt in, as TagGroup's `allowsRemoving`.
+    allowsReordering: prop(false),
+    maxLevel: prop<number | undefined>(undefined, { type: 'number' }),
+    reorderAnnouncement: prop<(message: TreeReorderMessage) => string>(
+      treeReorderMessage,
+      { attribute: false },
+    ),
   },
   events: {
     action: event<string>(),
     renderedKeysChange: event<TreeRenderedKeys>(),
+    treeReorder: event<TreeReorderDetail>({ hasDetails: true }),
   },
   actions: ['expand', 'collapse', 'expandAll', 'collapseAll'],
   setup(ctx) {
     const { props } = ctx;
 
     // Built once per items; the accessors are read with them.
-    const rowsOf = ctx.memo(
+    const dataOf = ctx.memo(
       () => [props.items(), props.disabledKeys()] as const,
       (items, disabledKeys): TreeCollection<unknown> => {
         const collection = createTreeCollection<unknown>(
@@ -238,6 +271,47 @@ export const tree = defineBehavior({
       (keys): ReadonlySet<string> => new Set(keys),
     );
     const isExpanded = (key: string) => expanded().has(key);
+
+    // Every row with its level, for reordering: the same array per items.
+    const dataRows = ctx.memo(
+      () => [dataOf()] as const,
+      (collection): readonly TreeRow[] =>
+        collection.nodes.map((node) => ({ key: node.key, level: node.level })),
+    );
+    /**
+     * The tree as it shows: the items', or while a row moves (Reordering)
+     * the draft's, nested by its levels. Its rows keep their text and
+     * whether they are disabled; a row that held children holds them still.
+     */
+    const rowsOf = ctx.memo(
+      () => [dataOf(), dataRows(), reorder.rows()] as const,
+      (data, committed, draft): TreeCollection<unknown> => {
+        if (draft === committed) return data;
+        interface Nested {
+          readonly key: string;
+          children: Nested[] | undefined;
+        }
+        const roots: Nested[] = [];
+        const path: Nested[] = [];
+        for (const { key, level } of draft) {
+          const node: Nested = {
+            key,
+            children: data.get(key)?.isBranch ? [] : undefined,
+          };
+          const parent = path[level - 2];
+          if (parent) (parent.children ??= []).push(node);
+          else roots.push(node);
+          path.length = level - 1;
+          path.push(node);
+        }
+        return createTreeCollection<Nested>(roots, {
+          getKey: (node) => node.key,
+          getTextValue: (node) => data.get(node.key)?.textValue ?? '',
+          isDisabled: (node) => data.get(node.key)?.isDisabled ?? false,
+          getChildren: (node) => node.children,
+        }) as TreeCollection<unknown>;
+      },
+    );
     /** The rows on screen: the roots and the children of open branches. */
     const rows = ctx.memo(
       () => [rowsOf(), expanded()] as const,
@@ -246,7 +320,7 @@ export const tree = defineBehavior({
 
     // Links (Links): a row with an `href`.
     const hrefs = ctx.memo(
-      () => [rowsOf(), props.getHref()] as const,
+      () => [dataOf(), props.getHref()] as const,
       (collection, getHref) => {
         const read = getHref as (item: unknown) => string | undefined;
         const map = new Map<string, string>();
@@ -261,7 +335,7 @@ export const tree = defineBehavior({
 
     // Checkboxes (Checkboxes): every row the accessor allows, links aside.
     const checkboxes = ctx.memo(
-      () => [rowsOf(), hrefs(), props.isItemCheckable()] as const,
+      () => [dataOf(), hrefs(), props.isItemCheckable()] as const,
       (collection, links, isItemCheckable): ReadonlySet<string> => {
         const read = isItemCheckable as (item: unknown) => boolean;
         return new Set(
@@ -287,7 +361,7 @@ export const tree = defineBehavior({
       (keys): ReadonlySet<string> => new Set(keys),
     );
     const checkStates = ctx.memo(
-      () => [rowsOf(), value(), props.checkStrategy(), checkboxes()] as const,
+      () => [dataOf(), value(), props.checkStrategy(), checkboxes()] as const,
       (collection, keys, strategy, boxes) =>
         treeCheckStates(collection, keys, {
           strategy,
@@ -304,12 +378,36 @@ export const tree = defineBehavior({
     const isMultiple = () => selectionMode() === 'multiple';
 
     const isEnabled = (key: string) =>
-      !props.isDisabled() && rowsOf().get(key)?.isDisabled === false;
+      !props.isDisabled() && dataOf().get(key)?.isDisabled === false;
     const itemElement = (key: string) =>
       ctx.itemElement('item', key) as HTMLElement | null;
     const rootElement = () => partElement(ctx, 'root');
     const isAppleView = (view: Window | null | undefined) =>
       view ? isApple(view) : false;
+
+    // Reordering (step 3): `createTreeReorder` over every row with its
+    // level. Alt+Enter picks a row up (React Aria's key where Enter acts),
+    // since Enter and Space press it; a mouse or pen drags it, with a copy
+    // following the pointer. A row goes to the top level or into an open
+    // branch only, so it never leaves the screen, and the tree asks for
+    // the new order with `treeReorder`.
+    const reorder = createTreeReorder(ctx, {
+      item: 'item',
+      rows: dataRows,
+      onTreeReorder: (rows, change, move) =>
+        ctx.emit('treeReorder', { ...move, rows }, change),
+      maxLevel: () => props.maxLevel(),
+      accepts: (_key, parent) =>
+        parent === null ||
+        (dataOf().get(parent)?.isBranch === true && isExpanded(parent)),
+      isDisabled: (key) => !props.allowsReordering() || !isEnabled(key),
+      grabKeys: () => [],
+      label: (key) => dataOf().get(key)?.textValue,
+      message: (message) => props.reorderAnnouncement()(message),
+      hasPreview: () => true,
+    });
+    // A move shows every row at its draft place and level.
+    ctx.watch(rowsOf, () => ctx.invalidateItems());
 
     // Expansion (Expansion): every change is a request through the bindable.
     const setExpandedKeys = (
@@ -374,7 +472,7 @@ export const tree = defineBehavior({
       const isCheckbox = hasCheckbox(key);
       if (isCheckbox) {
         setChecked(
-          toggleTreeChecked(rowsOf(), value(), key, checkOptions()),
+          toggleTreeChecked(dataOf(), value(), key, checkOptions()),
           changeOf('press', activation, element),
         );
       } else if (isSelecting()) {
@@ -579,7 +677,7 @@ export const tree = defineBehavior({
       onPress(key, pressEvent: PressEvent) {
         focusRow(key);
         setChecked(
-          toggleTreeChecked(rowsOf(), value(), key, checkOptions()),
+          toggleTreeChecked(dataOf(), value(), key, checkOptions()),
           changeOf('press', pressEvent, checkboxElement(key)),
         );
       },
@@ -684,8 +782,40 @@ export const tree = defineBehavior({
       hoveredKey.set(key);
     };
 
-    const itemHandlers = (key: string) =>
+    /** Alt+Enter picks a row up, and drops it (Reordering). */
+    const onReorderKey = (key: string, keyEvent: KeyboardEvent) => {
+      if (
+        !props.allowsReordering() ||
+        keyEvent.key !== 'Enter' ||
+        !keyEvent.altKey ||
+        keyEvent.ctrlKey ||
+        keyEvent.metaKey ||
+        keyEvent.shiftKey ||
+        keyEvent.defaultPrevented ||
+        isComposing(keyEvent)
+      ) {
+        return;
+      }
+      keyEvent.preventDefault();
+      if (keyEvent.repeat) return;
+      if (reorder.isMoving(key)) reorder.drop(keyEvent);
+      else reorder.grab(key);
+    };
+
+    /**
+     * A row's handlers. While it can move, the reorder's come first: a key
+     * it takes, or a drag, doesn't reach the others.
+     */
+    const itemHandlers = (key: string): DomHandlers => {
+      const handlers = rowHandlers(key);
+      return props.allowsReordering()
+        ? (reorder.itemProps(key, handlers).on ?? handlers)
+        : handlers;
+    };
+
+    const rowHandlers = (key: string) =>
       mergeHandlers(
+        { keydown: (keyEvent) => onReorderKey(key, keyEvent) },
         {
           // Before roving focus, which would take Space for typeahead.
           keydown: (keyEvent) => onItemKeyDown(key, keyEvent),
@@ -807,7 +937,7 @@ export const tree = defineBehavior({
 
     /** A row an agent names, refused when a person couldn't use it. */
     const usableRow = (key: string, what: string) => {
-      const node = rowsOf().get(key);
+      const node = dataOf().get(key);
       const name = node?.textValue || key;
       if (!node) throw new Error(`The tree has no row "${name}".`);
       if (isLink(key)) {
@@ -817,7 +947,10 @@ export const tree = defineBehavior({
     };
 
     return {
+      /** The tree as it shows: the draft while a row moves. */
       tree: rowsOf,
+      /** The items' tree. */
+      data: dataOf,
       rows,
       isExpanded,
       isLink,
@@ -839,6 +972,7 @@ export const tree = defineBehavior({
       isFocusVisible: focusWithin.isFocusVisible,
       hasEmpty: () => hasEmpty.get(),
       virtual,
+      reorder,
       base: () => ctx.ids.root,
       itemHandlers,
       toggleHandlers,
@@ -863,11 +997,11 @@ export const tree = defineBehavior({
        * ancestors only (Actions).
        */
       expand(key: string): boolean {
-        const node = rowsOf().get(key);
+        const node = dataOf().get(key);
         if (!node) return false;
         return open(
           [
-            ...rowsOf().ancestors(key).reverse(),
+            ...dataOf().ancestors(key).reverse(),
             ...(node.isBranch ? [key] : []),
           ],
           changeOf('action'),
@@ -877,7 +1011,7 @@ export const tree = defineBehavior({
       collapse: (key: string): boolean => close([key], changeOf('action')),
       /** Opens every branch whose children are loaded. */
       expandAll(): boolean {
-        const collection = rowsOf();
+        const collection = dataOf();
         return open(
           collection
             .branches()
@@ -911,11 +1045,11 @@ export const tree = defineBehavior({
           usableRow(key, 'checked');
           if (!checkboxes().has(key)) {
             throw new Error(
-              `"${rowsOf().get(key)!.textValue}" has no checkbox.`,
+              `"${dataOf().get(key)!.textValue}" has no checkbox.`,
             );
           }
         }
-        const collection = rowsOf();
+        const collection = dataOf();
         const options = checkOptions();
         const isUsable = (key: string) =>
           isEnabled(key) && checkboxes().has(key);
@@ -1117,6 +1251,8 @@ export const tree = defineBehavior({
         'data-focus-visible': flag(isFocused && api.isFocusVisible()),
         'data-hovered': flag(!isDisabled && api.hoveredKey() === key),
         'data-pressed': flag(api.pressedKey() === key),
+        'data-moving': flag(api.reorder.isMoving(key)),
+        'data-dragging': flag(api.reorder.isDragging(key)),
       },
       style: {
         '--tree-level': String(node.level),
@@ -1165,7 +1301,7 @@ export const tree = defineBehavior({
       },
     },
     items: (api) =>
-      api.tree().nodes.map((node) => ({
+      api.data().nodes.map((node) => ({
         value: node.key,
         label: node.textValue || node.key,
       })),

@@ -40,6 +40,59 @@ const byKey = (key: string) =>
     `[data-element="Item"][data-key="${key}"]`,
   )!;
 
+/** The popup of a `<uni-menu>`, and its box against its item's. */
+function placement(host: HTMLElement, key: string) {
+  const popup = host.querySelector<HTMLElement>('[data-uni="menu"]')!;
+  const box = popup.getBoundingClientRect();
+  const item = byKey(key).getBoundingClientRect();
+  return {
+    side: popup.getAttribute('data-placement'),
+    left: Math.round(box.left - item.right),
+    top: Math.round(box.top - item.top),
+  };
+}
+
+describe('<uni-menu> open on mount', () => {
+  it('places a submenu open from the start beside its item', async () => {
+    document.body.innerHTML = TREE.replace(
+      'id="actions"',
+      'id="actions" default-open',
+    ).replace('id="share"', 'id="share" default-open');
+    const share = document.querySelector<MenuHost>('#share')!;
+    await expect.poll(() => share.isOpen).toBe(true);
+    await expect
+      .poll(() => placement(share, 'share'))
+      .toEqual({ side: 'right', left: 0, top: 0 });
+  });
+
+  it("places a context menu open from the start at its target's center", async () => {
+    document.body.innerHTML = `
+      <uni-menu default-open>
+        <div
+          data-uni-part="menu-target"
+          tabindex="0"
+          style="position: fixed; left: 100px; top: 100px; width: 200px; height: 100px"
+        >Files</div>
+        <div data-uni="menu">
+          <div data-element="List">
+            <div data-element="Item" data-key="open">Open</div>
+          </div>
+        </div>
+      </uni-menu>`;
+    const popup = document.querySelector<HTMLElement>('[data-uni="menu"]')!;
+    await expect
+      .poll(() => {
+        const box = popup.getBoundingClientRect();
+        return {
+          side: popup.getAttribute('data-placement'),
+          left: Math.round(box.left),
+          top: Math.round(box.top),
+        };
+      })
+      .toEqual({ side: 'bottom', left: 200, top: 150 });
+  });
+});
+
 describe('<uni-menu> inside an item', () => {
   it('is the submenu of the item it sits in, without trigger-key', async () => {
     document.body.innerHTML = TREE;

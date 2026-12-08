@@ -94,3 +94,57 @@ describe('Menu, press, drag and release', () => {
     expect(actions).toEqual([]);
   });
 });
+
+const FILE = [
+  { key: 'rename', textValue: 'Rename' },
+  { key: 'share', textValue: 'Share' },
+];
+const SHARE = [{ key: 'email', textValue: 'Email' }];
+
+/** A menu and Share's submenu, both open from the first render. */
+function OpenSubmenu() {
+  const actions = useMenu({ items: FILE, defaultOpen: true });
+  const share = useMenu({
+    items: SHARE,
+    menu: actions,
+    triggerKey: 'share',
+    defaultOpen: true,
+  });
+  return (
+    <>
+      <button {...actions.parts.trigger}>Actions</button>
+      <div {...actions.parts.root}>
+        <div {...actions.parts.list}>
+          <div {...actions.getItemProps('item', 'rename')}>Rename</div>
+          <div className="share" {...actions.getItemProps('item', 'share')}>
+            Share
+            <div className="submenu" {...share.parts.root}>
+              <div {...share.parts.list}>
+                <div {...share.getItemProps('item', 'email')}>Email</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+describe('Menu, open on mount', () => {
+  it('places a submenu open from the first render beside its item', async () => {
+    const element = render(<OpenSubmenu />);
+    const submenu = element.querySelector<HTMLElement>('.submenu')!;
+    const item = element.querySelector<HTMLElement>('.share')!;
+    const placement = () => {
+      const box = submenu.getBoundingClientRect();
+      const itemBox = item.getBoundingClientRect();
+      return {
+        side: submenu.getAttribute('data-placement'),
+        left: Math.round(box.left - itemBox.right),
+        top: Math.round(box.top - itemBox.top),
+      };
+    };
+    await expect.poll(() => submenu.matches(':popover-open')).toBe(true);
+    await expect.poll(placement).toEqual({ side: 'right', left: 0, top: 0 });
+  });
+});

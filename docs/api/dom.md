@@ -874,7 +874,8 @@ The tree is a flat list of rows in reading order, each with its level from
 1, like a [tree collection](./collections.md#trees)'s `nodes`: `{ key,
 level }`. An item and the rows under it are one block, and move together.
 Render the rows flat, each indented by its level, and leave out the rows
-inside a collapsed item: only rows with an element on screen take part.
+inside a collapsed item, or render them `hidden`: only rows with an element
+that isn't `hidden` take part.
 
 | Option                              | Description                                                                                                                                                                                                                            |
 | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -2592,13 +2593,14 @@ it holds `hidden`, `aria-hidden` and the size variables. `aria-hidden` is
 set from the moment the panel closes, so content still collapsing isn't
 read.
 
-| Option              | Description                                                                                |
-| ------------------- | ------------------------------------------------------------------------------------------ |
-| `part`              | The panel part.                                                                            |
-| `isOpen()`          | Whether the panel is open.                                                                 |
-| `isFindable?()`     | A closed panel stays findable by find in page, where the browser can.                      |
-| `onReveal?(event)`  | Find in page matched text in the closed panel: open it, with `changeOf('browser', event)`. |
-| `shouldSkipExit?()` | Read as it closes: `true` hides it at once.                                                |
+| Option               | Description                                                                                |
+| -------------------- | ------------------------------------------------------------------------------------------ |
+| `part`               | The panel part.                                                                            |
+| `isOpen()`           | Whether the panel is open.                                                                 |
+| `isFindable?()`      | A closed panel stays findable by find in page, where the browser can.                      |
+| `onReveal?(event)`   | Find in page matched text in the closed panel: open it, with `changeOf('browser', event)`. |
+| `shouldSkipExit?()`  | Read as it closes: `true` hides it at once.                                                |
+| `shouldSkipEnter?()` | Read as it opens: `true` opens it at its full size at once, as a panel that starts open.   |
 
 It returns `isShown()`, `isEntering()` and `isExiting()`, as
 `createPresence` does, and `panelProps()`.
