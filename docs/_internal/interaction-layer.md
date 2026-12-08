@@ -305,7 +305,9 @@ own `beforematch`, since the HTML spec's ancestor revealing algorithm stops
 before an outer closed panel once the inner one lost it during its event
 (#185), and `--panel-height` and `--panel-width` measured while
 opening and closing (`interpolate-size` isn't Baseline), caught up on start
-after a change made while stopped, as presence does. Not adopted by
+after a change made while stopped, as presence does, and taken at once for
+a change that is the panel's initial state all the same (`shouldSkipEnter`,
+`shouldSkipExit`: a disclosure's group linking after it started). Not adopted by
 Tabs: its panels are `hidden` by its approved spec, so that waits for the
 owner.
 
