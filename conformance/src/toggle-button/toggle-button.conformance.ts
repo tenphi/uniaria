@@ -171,7 +171,9 @@ export const toggleButtonConformance = defineConformance<
         await touch.tap(mounted.part());
         await expect.poll(() => mounted.eventNames()).toEqual(EVENTS);
         const press = mounted.events.find((event) => event.name === 'press');
-        expect((press?.detail as PressEvent).pointerType).toBe('touch');
+        expect((press?.detail as PressEvent | undefined)?.pointerType).toBe(
+          'touch',
+        );
         expectSelected(mounted, true);
       },
       { ...PHASE, needs: ['touch'] },

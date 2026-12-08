@@ -914,7 +914,7 @@ iPhone and an iPad. Non-iOS focus override (§8.14, React Aria's
 These are decided; follow them rather than the catalogue.
 
 - **No `stopPropagation`.** Components never stop propagation (AGENTS.md,
-  ESLint). React Aria stops it for nested pressables (§1.53-56, 1.19) and for
+  Oxlint). React Aria stops it for nested pressables (§1.53-56, 1.19) and for
   the outside `pointerdown` and `click` of the top overlay (§7.12); only the
   layer stack in `dom/` stops a blocked press outside (below). Instead,
   every pressable element joins a per-window registry and a pressable ignores

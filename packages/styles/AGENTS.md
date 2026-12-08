@@ -7,7 +7,7 @@ Read the root [AGENTS.md](../../AGENTS.md) first, then this package's
   and it imports no framework or component code: from `@tenphi/tasty`, its
   source takes types only, and values from `@tenphi/tasty/zero` alone,
   which runs in Node without React. Tests may import the components and the
-  adapters. `eslint.config.js` enforces both.
+  adapters. `oxlint.config.ts` enforces both.
 - Styles read only what UniAria writes: part markers, state attributes and
   the consumer's `data-variant`. A component's style object styles only the
   parts of its definition, every state is one UniAria writes or an alias in

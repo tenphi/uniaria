@@ -9,7 +9,7 @@ updates:
     # Major versions of the packages that set what we support come only by
     # hand (owner, 2026-10-15): `@types/node` follows the oldest Node in
     # `engines`, React stays in @uniaria/react's peer range, TypeScript in what
-    # consumers and typescript-eslint support, and Vitest in @uniaria/testing's
+    # consumers support, and Vitest in @uniaria/testing's
     # peer range. Other major versions still come as pull requests.
     ignore:
       - dependency-name: '@types/node'
@@ -33,8 +33,6 @@ updates:
         patterns: ['react', 'react-dom', '@types/react', '@types/react-dom']
       vitest:
         patterns: ['vitest', '@vitest/*', 'playwright']
-      eslint:
-        patterns: ['eslint', '@eslint/*', 'typescript-eslint']
       changesets:
         patterns: ['@changesets/*']
       dependencies:

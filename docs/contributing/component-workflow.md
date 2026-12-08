@@ -189,7 +189,7 @@ Before any of these, stop and ask the owner in the conversation:
 - Changing the runtime contract (`defineBehavior`, bindables, the store,
   part props) or the custom-element contract.
 - Adding a dependency that isn't on the approved list.
-- Changing the boundary rules in `eslint.config.js`, `tsconfig.core.json`,
+- Changing the boundary rules in `oxlint.config.ts`, `tsconfig.core.json`,
   `types/host.d.ts`, `pnpm-workspace.yaml`, or anything in `scripts/` or
   `.github/`.
 - Deviating from the WAI-ARIA Authoring Practices pattern for a component.

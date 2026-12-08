@@ -80,7 +80,7 @@ uniaria/
 ├── scripts/                        Repo checks run by CI
 ├── specs/                          Owner's local design notes (gitignored)
 ├── references/                     Read-only clones of related repos (gitignored)
-├── eslint.config.js                Includes the architecture boundary rules
+├── oxlint.config.ts                Includes the architecture boundary rules
 ├── vitest.config.ts                `node` and `browser` projects
 ├── .size-limit.js                  Bundle sizes per entry point (`pnpm size`)
 ├── tsconfig.base.json
@@ -100,7 +100,7 @@ uniaria/
 | `pnpm vitest run --project "browser (chromium)"` | One browser engine.                                                                        |
 | `pnpm test:setup`                                | Install the Playwright browsers.                                                           |
 | `pnpm typecheck`                                 | Type-check every package, including the DOM-free core config.                              |
-| `pnpm lint` / `pnpm lint:fix`                    | ESLint, including architecture boundaries.                                                 |
+| `pnpm lint` / `pnpm lint:fix`                    | Oxlint, including architecture boundaries.                                                 |
 | `pnpm format` / `pnpm format:check`              | Prettier.                                                                                  |
 | `pnpm hygiene`                                   | Lint, format check and typecheck in one go, each cached in `node_modules/.cache`.          |
 | `pnpm check:conformance`                         | Check that no unpushed commit changes both conformance and implementation. CI runs it too. |
@@ -115,13 +115,16 @@ uniaria/
 ## Stack
 
 - **Language:** TypeScript 6 (strict, `noUncheckedIndexedAccess`,
-  `verbatimModuleSyntax`). Not TypeScript 7 yet: typescript-eslint supports
-  only `<6.1`.
+  `verbatimModuleSyntax`). Not TypeScript 7 yet: TypeScript's major
+  versions are raised by hand (Dependencies).
 - **Build:** [tsdown](https://tsdown.dev) per package — ESM only, `.d.ts`,
   sourcemaps.
 - **Test:** Vitest 5. `node` project for pure logic, `browser` project in real
   Chromium, Firefox and WebKit through Playwright.
-- **Lint:** ESLint 10 flat config + typescript-eslint + `eslint-config-prettier`.
+- **Lint:** [Oxlint](https://oxc.rs) (`oxlint.config.ts`; owner,
+  2026-12-08): ESLint's and typescript-eslint's recommended rules as Oxlint
+  implements them, the architecture boundaries, and the Tasty plugin's
+  rules through `jsPlugins`. It reads `eslint-disable` comments too.
 - **Format:** Prettier — single quotes, semicolons, trailing commas, 80 cols.
 - **Versioning:** Changesets with `@changesets/changelog-github`. Every
   user-visible change to a published package carries a changeset (Before
@@ -148,7 +151,7 @@ An arrow means "may import". Nothing imports upward. `runtime/` and
 `document`, `window`, `Event` or element types, as values or as types. The only
 host globals allowed there are listed in `types/host.d.ts`; everything else
 reaches the core through `ctx.env`. Framework imports never appear in
-`@uniaria/core`. ESLint enforces the import rules.
+`@uniaria/core`. Oxlint enforces the import rules.
 
 ### No re-renders for internal state
 
@@ -590,7 +593,7 @@ nested root apart exactly (`runtime/define.ts`: `partMarker()`):
   modal dialog, and closing a layer closes the layers opened from inside it.
   A press inside a lower layer that closes a blocking one above is blocked
   too. Never call `stopPropagation` or `stopImmediatePropagation` in
-  components (ESLint enforces it); only `dom/` may.
+  components (Oxlint enforces it); only `dom/` may.
 - Positioning goes through one wrapper in `dom/` whose options are CSS
   Anchor Positioning's own (`positionArea`, `positionTryFallbacks`; gaps are
   the consumer's margins), in one of two modes the page picks with
@@ -713,7 +716,8 @@ bridge pins, record its protocol fixtures and nothing else (owner,
 2026-12-03, the agent bridge spec), exempt from the release age since UI
 SDK moves fast in beta (owner, 2026-12-04). `@harnesspm/cli` at the root, for the
 agent harness (owner, 2026-12-03, #89), exempt from the release age with
-the owner's other namespaces. **Any other dependency needs the
+the owner's other namespaces. `oxlint` at the root replaces ESLint and
+its plugins (owner, 2026-12-08). **Any other dependency needs the
 owner's approval**, including small utility packages, Lit, state libraries
 (nanostores, signals) and Zag.js packages.
 
@@ -723,7 +727,7 @@ passes, and fix what they break (run `pnpm dedupe` when a workspace package
 keeps the old version as a peer). Dependabot skips major versions of the
 packages that set what we support (owner, 2026-10-15): `@types/node`, which
 follows the oldest Node in `engines`; React and its types (@uniaria/react's
-peer range); TypeScript (consumers' declarations, typescript-eslint support); and
+peer range); TypeScript (consumers' declarations); and
 Vitest (@uniaria/testing's peer range). Raise those by hand only for a concrete
 need, since the packages must keep working with older toolchains, SSR on older
 React and Node included. Other major versions come as pull requests: take them
@@ -932,7 +936,7 @@ Before any of these, stop and ask the owner in the conversation:
 - Changing the runtime contract (`defineBehavior`, bindables, store, part
   props) or the custom-element contract.
 - Adding a dependency not in the approved list.
-- Changing `eslint.config.js` boundary rules, `tsconfig.core.json`,
+- Changing `oxlint.config.ts` boundary rules, `tsconfig.core.json`,
   `types/host.d.ts`, `pnpm-workspace.yaml` or anything in `scripts/` and
   `.github/`.
 - Deviating from the WAI-ARIA Authoring Practices pattern for a component.
@@ -1053,7 +1057,7 @@ readable overview of this file for people; this file stays the binding one.
   which the script builds with `@uniaria/styles`' `buildCss()`, so its CSS
   holds only the page's layout.
 - **The site's own styling** is Tasty only: Cookbook's build rejects any other
-  CSS. `eslint.config.js` lints `apps/docs` with the Tasty plugin's strict
+  CSS. `oxlint.config.ts` lints `apps/docs` with the Tasty plugin's strict
   rules, against the tokens, states and presets `apps/docs/tasty.config.ts`
   reads from the theme.
 

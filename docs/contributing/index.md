@@ -107,7 +107,7 @@ export condition, so tests and type checks never need a build first.
 | `pnpm test:screen-readers`                       | The real screen-reader project. It exists only in the nightly workflow; see [Testing](./testing.md#real-screen-readers).                           |
 | `pnpm build`                                     | Builds every published package with tsdown: ESM, `.d.ts` files and sourcemaps.                                                                     |
 | `pnpm typecheck`                                 | Type-checks every workspace package, including the DOM-free core configuration.                                                                    |
-| `pnpm lint` / `pnpm lint:fix`                    | ESLint, including the architecture boundaries and the Tasty rules for the site.                                                                    |
+| `pnpm lint` / `pnpm lint:fix`                    | Oxlint, including the architecture boundaries and the Tasty rules for the site.                                                                    |
 | `pnpm format` / `pnpm format:check`              | Prettier: single quotes, semicolons, trailing commas, 80 columns.                                                                                  |
 | `pnpm check`                                     | What CI would fail on, before a push (see [How changes land](#how-changes-land)); `--all` runs every browser test in Chromium.                     |
 | `pnpm hygiene` / `pnpm hygiene:fix`              | Lint, format check and type check in one go, each cached; the `:fix` variant fixes lint and formats first.                                         |

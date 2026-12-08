@@ -3,8 +3,9 @@
  * `pnpm check`: what CI would fail on, checked before a push, and fast
  * enough to run every time (AGENTS.md → Before pushing changes).
  *
- * 1. Side by side: lint, the format check and the type check, which keep
- *    caches in `node_modules/.cache` and so re-check only what changed; the
+ * 1. Side by side: lint (Oxlint, a second or two for the whole repository),
+ *    the format check and the type check, which keep caches in
+ *    `node_modules/.cache` and so re-check only what changed; the
  *    conformance separation check; and the documentation site's checks
  *    when the branch changes the site or its pages. Each prints its output
  *    only if it fails.

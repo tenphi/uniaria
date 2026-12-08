@@ -970,7 +970,7 @@ command, which runs in Node, so they need no build first.
 
 Approved with the spec (owner, 2026-10-19):
 
-- `eslint.config.js`: an import boundary for `packages/styles` (no
+- `oxlint.config.ts`: an import boundary for `packages/styles` (no
   frameworks; `@uniaria/core` and `@uniaria/testing` in tests only) and the
   Tasty plugin's strict rules on its source, against
   `packages/styles/tasty.config.ts`.
