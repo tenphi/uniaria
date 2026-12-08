@@ -60,6 +60,21 @@
           "valueSet": "v"
         },
         {
+          "name": "pending",
+          "description": {
+            "kind": "markdown",
+            "value": "Pending while true, as well as while a press's action waits (see Pending)."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "pending-announcement",
+          "description": {
+            "kind": "markdown",
+            "value": "What screen readers hear, politely, once the button has been pending for a second. `''` says nothing."
+          }
+        },
+        {
           "name": "tooltip",
           "description": {
             "kind": "markdown",
@@ -2294,6 +2309,13 @@
             "kind": "markdown",
             "value": "Ids of the elements that name the list. Without it, give the root an `aria-label`."
           }
+        },
+        {
+          "name": "pending-announcement",
+          "description": {
+            "kind": "markdown",
+            "value": "What screen readers hear, politely, once an item has been pending for a second. `''` says nothing."
+          }
         }
       ],
       "references": [
@@ -2340,6 +2362,13 @@
         {
           "name": "labelled-by",
           "description": { "kind": "markdown", "value": "Sets `labelledBy`." }
+        },
+        {
+          "name": "pending-announcement",
+          "description": {
+            "kind": "markdown",
+            "value": "What screen readers hear, politely, once an item has been pending for a second. `''` says nothing."
+          }
         },
         {
           "name": "default-open",

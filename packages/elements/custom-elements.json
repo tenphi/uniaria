@@ -56,6 +56,20 @@
               "fieldName": "shouldPreventFocusOnPress"
             },
             {
+              "name": "pending",
+              "description": "Pending while true, as well as while a press's action waits (see Pending).",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isPending"
+            },
+            {
+              "name": "pending-announcement",
+              "description": "What screen readers hear, politely, once the button has been pending for a second. `''` says nothing.",
+              "type": { "text": "string" },
+              "default": "\"Loading\"",
+              "fieldName": "pendingAnnouncement"
+            },
+            {
               "name": "tooltip",
               "description": "The id of the element its `tooltip` link names.",
               "type": { "text": "string" }
@@ -118,6 +132,22 @@
             },
             {
               "kind": "field",
+              "name": "isPending",
+              "type": { "text": "boolean" },
+              "description": "Pending while true, as well as while a press's action waits (see Pending).",
+              "default": "false",
+              "attribute": "pending"
+            },
+            {
+              "kind": "field",
+              "name": "pendingAnnouncement",
+              "type": { "text": "string" },
+              "description": "What screen readers hear, politely, once the button has been pending for a second. `''` says nothing.",
+              "default": "\"Loading\"",
+              "attribute": "pending-announcement"
+            },
+            {
+              "kind": "field",
               "name": "instance",
               "type": { "text": "Instance" },
               "readonly": true,
@@ -138,7 +168,7 @@
             {
               "name": "press",
               "type": { "text": "CustomEvent" },
-              "description": "The button activates: released over the root, or the key released on it."
+              "description": "The button activates: released over the root, or the key released on it. Can make it pending."
             },
             {
               "name": "focuschange",
@@ -5708,6 +5738,13 @@
               "description": "Ids of the elements that name the list. Without it, give the root an `aria-label`.",
               "type": { "text": "string" },
               "fieldName": "labelledBy"
+            },
+            {
+              "name": "pending-announcement",
+              "description": "What screen readers hear, politely, once an item has been pending for a second. `''` says nothing.",
+              "type": { "text": "string" },
+              "default": "\"Loading\"",
+              "fieldName": "pendingAnnouncement"
             }
           ],
           "members": [
@@ -5814,6 +5851,14 @@
             },
             {
               "kind": "field",
+              "name": "pendingAnnouncement",
+              "type": { "text": "string" },
+              "description": "What screen readers hear, politely, once an item has been pending for a second. `''` says nothing.",
+              "default": "\"Loading\"",
+              "attribute": "pending-announcement"
+            },
+            {
+              "kind": "field",
               "name": "instance",
               "type": { "text": "Instance" },
               "readonly": true,
@@ -5829,7 +5874,7 @@
             {
               "name": "action",
               "type": { "text": "CustomEvent" },
-              "description": "An item ran: a press, Enter or Space. Not for a link, which navigates, nor a disabled item. After `valuechange`."
+              "description": "An item ran: a press, Enter or Space. Not for a link, which navigates, nor a disabled or pending item. After `valuechange`. Can make the item pending."
             }
           ]
         }
@@ -5898,6 +5943,13 @@
               "description": "Sets `labelledBy`.",
               "type": { "text": "string" },
               "fieldName": "labelledBy"
+            },
+            {
+              "name": "pending-announcement",
+              "description": "What screen readers hear, politely, once an item has been pending for a second. `''` says nothing.",
+              "type": { "text": "string" },
+              "default": "\"Loading\"",
+              "fieldName": "pendingAnnouncement"
             },
             {
               "name": "default-open",
@@ -6075,6 +6127,14 @@
             },
             {
               "kind": "field",
+              "name": "pendingAnnouncement",
+              "type": { "text": "string" },
+              "description": "What screen readers hear, politely, once an item has been pending for a second. `''` says nothing.",
+              "default": "\"Loading\"",
+              "attribute": "pending-announcement"
+            },
+            {
+              "kind": "field",
               "name": "isOpen",
               "type": { "text": "boolean" },
               "description": "Whether the menu is open. Changes are reported by `openchange`. Reads the current value; setting it controls the value, and `undefined` lets it go."
@@ -6193,7 +6253,7 @@
             {
               "name": "action",
               "type": { "text": "CustomEvent" },
-              "description": "An item ran, as on MenuList: not a link, nor a disabled item. After the menu closed."
+              "description": "An item ran, as on MenuList: not a link, nor a disabled or pending item. Can make the item pending."
             },
             {
               "name": "dismiss",

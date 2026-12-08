@@ -183,9 +183,63 @@ true` closes the menu after every item, and `false` keeps it open after
 every item; on the element, `close-on-select` sets `true`, and `false` is the
 `shouldCloseOnSelect` property.
 
-The menu closes before it reports `action`, and focus goes back to the
-trigger a task later, unless something took it first. An action that moves
-focus elsewhere, such as a "Rename" that focuses a field, keeps it there.
+The menu reports `action` first and then closes, and focus goes back to
+the trigger a task later, unless something took it first. An action that
+moves focus elsewhere, such as a "Rename" that focuses a field, keeps it
+there.
+
+### Actions that wait
+
+An action that returns a Promise keeps its item pending, and the menu open,
+until the Promise settles; so does one passed to `waitUntil()`: the second
+argument's in React and Vue, the `action` event's on the custom element.
+
+- **While pending**, the item keeps focus, carries `aria-disabled="true"`,
+  `aria-busy="true"` and `data-pending`, and reads "busy, disabled".
+  Choosing it again does nothing; other items still run.
+- **Once it resolves**, the menu closes by the rules above, every level
+  from a submenu's item, unless it was closed meanwhile: then it stays as
+  it is, so a late answer never closes a menu opened again.
+  `shouldCloseOnSelect: false` keeps it open.
+- **A rejection** ends pending and keeps the menu open, so the person can
+  try again. UniAria handles the rejection and warns in development: show
+  the error from your handler, which holds the Promise.
+- **Escape**, a press outside and Tab still close the menu; the item stays
+  pending until its Promise settles, which then closes nothing.
+- **Screen readers** hear "Loading" once an item has been pending for a
+  second, since they don't read a change to `aria-busy`. Set
+  `pendingAnnouncement` (attribute `pending-announcement`) in the page's
+  language, or to `''` to say nothing.
+
+The Promise a dialog's `openForResult()` returns isn't waited for: an item
+that opens a dialog with it closes the menu at once.
+
+<Tabs label="Actions that wait">
+<Tab label="React">
+
+```tsx
+const menu = useMenu({
+  items: actions,
+  // The menu stays open, Duplicate pending, until the copy is made.
+  onAction: (key) => (key === 'duplicate' ? duplicateFile() : undefined),
+});
+const pendingKeys = useMenuState(menu, (state) => state.pendingKeys);
+```
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<script type="module">
+  document.querySelector('#actions').addEventListener('action', (event) => {
+    // While the listener runs: a later call throws.
+    if (event.detail === 'duplicate') event.waitUntil(duplicateFile());
+  });
+</script>
+```
+
+</Tab>
+</Tabs>
 
 ### Long press
 
@@ -498,6 +552,7 @@ list, unless `labelledBy` names it with other elements. And these:
 | `positionTryFallbacks`         | `position-try-fallbacks`                          | `string`                                    | `'flip-block, flip-inline'`   | Where it goes when that doesn't fit. A submenu's: `'flip-inline, flip-block'`.                                                                                         |
 | `triggerKey`                   | `trigger-key`                                     | `string`                                    | —                             | A submenu's item, by key, in the menu around it. Unset, the item it sits in.                                                                                           |
 | `menu`                         | `menu` (an id)                                    | a Menu handle or instance \| `null`         | the menu around it            | The menu a submenu opens from. `null`, or an empty attribute, for none.                                                                                                |
+| `pendingAnnouncement`          | `pending-announcement`                            | `string`                                    | `'Loading'`                   | What screen readers hear, politely, once an item has been pending for a second. `''` says nothing.                                                                     |
 
 The popup is always modal, except a submenu's, and opening it always moves
 focus into the list, except a submenu that hover opens.
@@ -506,7 +561,7 @@ focus into the list, except a submenu that hover opens.
 
 | Event         | Callback prop   | Detail                | When                                                                                                   |
 | ------------- | --------------- | --------------------- | ------------------------------------------------------------------------------------------------------ |
-| `action`      | `onAction`      | `string` (the key)    | An item ran, as on MenuList: not a link, nor a disabled item. After the menu closed.                   |
+| `action`      | `onAction`      | `string` (the key)    | An item ran, as on MenuList: not a link, nor a disabled or pending item. Can make the item pending.    |
 | `valuechange` | `onValueChange` | `readonly string[]`   | A checkable item changed `value`, as on MenuList.                                                      |
 | `openchange`  | `onOpenChange`  | `boolean`             | The trigger, an item, a dismissal or Tab opened or closed the menu. Never for an `isOpen` you set.     |
 | `dismiss`     | `onDismiss`     | `PopoverDismissEvent` | Popover's: Escape, a press outside or a scroll closed the menu, just before `openchange` with `false`. |
@@ -521,10 +576,14 @@ press on its item, `hover`, `focus` when focus moves to another item,
 `parent` when the menu it opened from closed. See
 [Why a value changed](../guide/state.md#why-a-value-changed).
 
+`onAction(key, details)` gets the action's details, `source`, `event` and
+`waitUntil()`, and may return a Promise (see
+[Actions that wait](#actions-that-wait)).
+
 The element dispatches each event on itself, bubbling, with the detail in
 `event.detail`; `valuechange` and `openchange` are cancelable and carry the
 same `reason` and `source` as properties, and `event.preventDefault()`
-cancels the change.
+cancels the change. `action` carries `source`, `event` and `waitUntil()`.
 
 ## Actions
 
@@ -544,13 +603,14 @@ change to you.
 
 ## State
 
-| Field        | Type                                                  | Meaning                                                           |
-| ------------ | ----------------------------------------------------- | ----------------------------------------------------------------- |
-| `isOpen`     | `boolean`                                             | The menu is open.                                                 |
-| `value`      | `readonly string[]`                                   | The checked keys.                                                 |
-| `focusedKey` | `string \| null`                                      | The item with focus; `null` outside.                              |
-| `isDisabled` | `boolean`                                             | The menu is disabled.                                             |
-| `placement`  | `'top' \| 'bottom' \| 'left' \| 'right' \| undefined` | The side the popup was placed on; `undefined` while it is hidden. |
+| Field         | Type                                                  | Meaning                                                           |
+| ------------- | ----------------------------------------------------- | ----------------------------------------------------------------- |
+| `isOpen`      | `boolean`                                             | The menu is open.                                                 |
+| `value`       | `readonly string[]`                                   | The checked keys.                                                 |
+| `focusedKey`  | `string \| null`                                      | The item with focus; `null` outside.                              |
+| `isDisabled`  | `boolean`                                             | The menu is disabled.                                             |
+| `pendingKeys` | `readonly string[]`                                   | The items whose action is pending, in the order they ran.         |
+| `placement`   | `'top' \| 'bottom' \| 'left' \| 'right' \| undefined` | The side the popup was placed on; `undefined` while it is hidden. |
 
 Select what you need with `useMenuState`, and the component renders again
 only when it changes. On the custom element, read
@@ -558,18 +618,18 @@ only when it changes. On the custom element, read
 
 ## Styling
 
-| Attribute                                                                                                                             | On                                                                    | When                                               |
-| ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------- |
-| `data-uni="menu"`                                                                                                                     | root                                                                  | Always.                                            |
-| `data-uni-part="menu-trigger"`, `data-uni-part="menu-target"`, `data-uni-part="menu-anchor"`                                          | trigger, target, anchor                                               | Always. The target gets nothing else.              |
-| `data-uni-part="menu-trigger-label"`, `…-trigger-description`, `…-trigger-frame`, `…-trigger-extras`                                  | the trigger's label, description, frame and extras                    | Always.                                            |
-| `data-element`                                                                                                                        | every other part                                                      | Always: `List`, `Item`, `GroupLabel` and the rest. |
-| `data-open`, `data-entering`, `data-exiting`                                                                                          | every part but the item parts and the trigger's label and description | As on [Popover](./popover.mdx#styling).            |
-| `data-placement`                                                                                                                      | root, arrow                                                           | While shown: the side it was placed on.            |
-| `data-hovered`, `data-pressed`, `data-focus-visible`, `data-disabled`                                                                 | trigger                                                               | As on a [Button](./button.mdx).                    |
-| `data-focused`, `data-focus-visible`, `data-hovered`, `data-pressed`, `data-selected`, `data-checkable`, `data-link`, `data-disabled` | item                                                                  | As on [MenuList](./menu-list.mdx#styling).         |
-| `data-open`, `aria-haspopup="menu"`                                                                                                   | item                                                                  | Its submenu is open; it opens a submenu.           |
-| `data-empty`                                                                                                                          | list                                                                  | There are no items.                                |
+| Attribute                                                                                                                                             | On                                                                    | When                                               |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | -------------------------------------------------- |
+| `data-uni="menu"`                                                                                                                                     | root                                                                  | Always.                                            |
+| `data-uni-part="menu-trigger"`, `data-uni-part="menu-target"`, `data-uni-part="menu-anchor"`                                                          | trigger, target, anchor                                               | Always. The target gets nothing else.              |
+| `data-uni-part="menu-trigger-label"`, `…-trigger-description`, `…-trigger-frame`, `…-trigger-extras`                                                  | the trigger's label, description, frame and extras                    | Always.                                            |
+| `data-element`                                                                                                                                        | every other part                                                      | Always: `List`, `Item`, `GroupLabel` and the rest. |
+| `data-open`, `data-entering`, `data-exiting`                                                                                                          | every part but the item parts and the trigger's label and description | As on [Popover](./popover.mdx#styling).            |
+| `data-placement`                                                                                                                                      | root, arrow                                                           | While shown: the side it was placed on.            |
+| `data-hovered`, `data-pressed`, `data-focus-visible`, `data-disabled`                                                                                 | trigger                                                               | As on a [Button](./button.mdx).                    |
+| `data-focused`, `data-focus-visible`, `data-hovered`, `data-pressed`, `data-selected`, `data-checkable`, `data-link`, `data-disabled`, `data-pending` | item                                                                  | As on [MenuList](./menu-list.mdx#styling).         |
+| `data-open`, `aria-haspopup="menu"`                                                                                                                   | item                                                                  | Its submenu is open; it opens a submenu.           |
+| `data-empty`                                                                                                                                          | list                                                                  | There are no items.                                |
 
 The popup's CSS variables (`--anchor-width`, `--available-height`) and exit
 animations are Popover's.
@@ -635,7 +695,8 @@ the menu by the rules above.
   Scrolling the trigger out of view closes the menu.
 - **Spoken output.** The closed trigger reads "button, Actions, not
   expanded, has popup menu", and "expanded" while open; an item reads
-  "menuitem, Rename, position 1, set size 5". See
+  "menuitem, Rename, position 1, set size 5", and "busy, disabled" while
+  its action is pending. See
   [MenuList](./menu-list.mdx#accessibility) for the items.
 - **Submenus.** An item with a submenu reads "menuitem, Share, not
   expanded, has popup menu", and the submenu "menu, Share". The item is
