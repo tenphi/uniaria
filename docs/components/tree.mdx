@@ -1036,7 +1036,7 @@ focused row moves focus to that branch.
 | `visibleKeys`   | `readonly string[]` | The rows on screen, in order: the roots and the children of open branches.                                                                           |
 | `focusedKey`    | `string \| null`    | The row with focus, or the one Tab will focus; `null` in a disabled tree.                                                                            |
 | `isEmpty`       | `boolean`           | There are no rows.                                                                                                                                   |
-| `isDisabled`    | `boolean`           | The whole tree is disabled.                                                                                                                          |
+| `isDisabled`    | `boolean`           | The whole tree is disabled, by the prop or a disabled fieldset around it.                                                                            |
 | `isVirtualized` | `boolean`           | A `virtualizer` is set.                                                                                                                              |
 | `renderedKeys`  | `readonly string[]` | The rows to render, in order: the rows in and near the view while virtualized, else `visibleKeys` itself. A new array only when its contents change. |
 

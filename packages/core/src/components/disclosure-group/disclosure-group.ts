@@ -15,9 +15,18 @@
  * disclosure (spec, Keeping one expanded): every request goes through
  * `request()`, which refuses to collapse it, and the disclosure reads
  * `isKept()` for its trigger's `aria-disabled`.
+ *
+ * A disabled `<fieldset>` around its root disables it as `isDisabled` does
+ * (Field spec, A disabled fieldset; owner, 2026-12-08, #362), and with it
+ * every disclosure in it, which follows the set around itself too.
  */
 
-import { isDevelopment, warn } from '../../dom';
+import {
+  createFieldsetDisabled,
+  isDevelopment,
+  partElement,
+  warn,
+} from '../../dom';
 import type { ChangeOptions } from '../../runtime';
 import { bindable, defineBehavior, prop } from '../../runtime';
 import { keysOf } from '../listbox/keys';
@@ -45,6 +54,12 @@ export const disclosureGroup = defineBehavior({
   },
   setup(ctx) {
     const { props } = ctx;
+    // Its own `isDisabled`, or a disabled fieldset around it (Field spec, A
+    // disabled fieldset).
+    const isInDisabledFieldset = createFieldsetDisabled(ctx, () =>
+      partElement(ctx, 'root'),
+    );
+    const isDisabled = () => props.isDisabled() || isInDisabledFieldset();
     // A controlled `null` reads as none expanded.
     const value = () => keysOf(props.value.get());
     const isExpanded = (item: string) => value().includes(item);
@@ -75,7 +90,7 @@ export const disclosureGroup = defineBehavior({
       isOn: boolean,
       change: ChangeOptions,
     ): boolean => {
-      if (props.isDisabled()) return isExpanded(item) === isOn;
+      if (isDisabled()) return isExpanded(item) === isOn;
       if (!isOn && isKept(item)) return false;
       const current = value();
       if (current.includes(item) === isOn) return true;
@@ -139,20 +154,33 @@ export const disclosureGroup = defineBehavior({
       ctx.effect(check);
     }
 
-    return { value, isExpanded, isKept, register, request };
+    return {
+      value,
+      isExpanded,
+      isKept,
+      register,
+      request,
+      isDisabled,
+      /**
+       * Its own `isDisabled`, which its disclosures' triggers take as
+       * `disabled`: a disabled fieldset disables them natively (Field
+       * spec, A disabled fieldset).
+       */
+      isNativelyDisabled: props.isDisabled,
+    };
   },
   expose({ props, api }) {
     return {
       value: api.value(),
       allowsMultipleExpanded: props.allowsMultipleExpanded(),
-      isDisabled: props.isDisabled(),
+      isDisabled: api.isDisabled(),
     };
   },
-  connect({ props }) {
+  connect({ props, api }) {
     return {
       root: {
         attrs: {
-          'data-disabled': flag(props.isDisabled()),
+          'data-disabled': flag(api.isDisabled()),
           'data-multiple': flag(props.allowsMultipleExpanded()),
         },
       },

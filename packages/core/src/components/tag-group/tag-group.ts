@@ -24,6 +24,10 @@
  *
  * Item props are cached per key, so every change a tag shows is reported
  * with `ctx.invalidateItems()`.
+ *
+ * A disabled `<fieldset>` around it disables it as `isDisabled` does (Field
+ * spec, A disabled fieldset; owner, 2026-12-08, #362): its Field follows
+ * the set, and the list and every tag read their disabled state from it.
  */
 
 import { createListCollection, createSelection } from '../../collections';
@@ -159,9 +163,12 @@ export const tagGroup = defineBehavior({
       // `aria-required` there (Resolved questions 11).
       hasValidityAttributes: false,
     });
+    // Its own `isDisabled`, or a disabled fieldset around it, which its
+    // Field follows (Field spec, A disabled fieldset).
+    const isDisabled = () => labelling.api.isDisabled();
     const focusWithin = createFocusWithin(ctx, {
       part: 'list',
-      isDisabled: props.isDisabled,
+      isDisabled,
     });
     ctx.watch(focusWithin.isFocusWithin, (isFocusWithin) => {
       ctx.emit('focusChange', isFocusWithin);
@@ -170,7 +177,7 @@ export const tagGroup = defineBehavior({
     // Built once per items; the accessors are read with them. A disabled
     // group disables every tag, so none takes focus or the tab stop.
     const collection = ctx.memo(
-      () => [props.items(), props.disabledKeys(), props.isDisabled()] as const,
+      () => [props.items(), props.disabledKeys(), isDisabled()] as const,
       (items, disabledKeys, isGroupDisabled): ListCollection<unknown> => {
         const isItemDisabled = props.isItemDisabled() as (
           item: unknown,
@@ -228,7 +235,7 @@ export const tagGroup = defineBehavior({
         props.value.set(next, change);
       },
       isReadOnly: props.isReadOnly,
-      isDisabled: props.isDisabled,
+      isDisabled,
       allowsEmptySelection: props.allowsEmptySelection,
     });
 
@@ -240,7 +247,7 @@ export const tagGroup = defineBehavior({
       // the APG's pill list (Keyboard).
       axis: () => 'both',
       isWrapping: props.shouldFocusWrap,
-      isFocusableWhenDisabled: () => !props.isDisabled(),
+      isFocusableWhenDisabled: () => !isDisabled(),
       allowsTypeahead: () => true,
       // Before any focus, the first selected tag (Keyboard).
       initialKey() {
@@ -401,11 +408,13 @@ export const tagGroup = defineBehavior({
     ctx.itemEffect('tagRemove', (key) => () => {
       if (hoveredRemove.get() === key) hoveredRemove.set(null);
     });
-    ctx.watch(props.isDisabled, (isDisabled) => {
-      if (isDisabled) {
+    // Every tag follows it, from a prop or a fieldset.
+    ctx.watch(isDisabled, (isOn) => {
+      if (isOn) {
         hoveredKey.set(null);
         hoveredRemove.set(null);
       }
+      ctx.invalidateItems();
     });
 
     const tagHandlers = (key: string): DomHandlers =>
@@ -522,6 +531,7 @@ export const tagGroup = defineBehavior({
 
     return {
       field: labelling,
+      isDisabled,
       collection,
       selected,
       roving,
@@ -556,7 +566,7 @@ export const tagGroup = defineBehavior({
        */
       setValue: (next: readonly string[], change: ChangeOptions): boolean =>
         !isSelectable() ||
-        props.isDisabled() ||
+        isDisabled() ||
         props.isReadOnly() ||
         (next.length === 0 &&
           value().length > 0 &&
@@ -575,7 +585,7 @@ export const tagGroup = defineBehavior({
       selectionMode: props.selectionMode(),
       focusedKey: api.roving.focusedKey() ?? api.roving.tabStop(),
       isEmpty: api.collection().options.length === 0,
-      isDisabled: props.isDisabled(),
+      isDisabled: api.isDisabled(),
       isReadOnly: props.isReadOnly(),
       isInvalid: props.isInvalid(),
       isErrorShown: api.field.state().isErrorShown,
@@ -586,7 +596,7 @@ export const tagGroup = defineBehavior({
   connect({ props, ids, api }) {
     const { root, label, control, description, error } = api.field.connect();
     const isEmpty = api.collection().options.length === 0;
-    const isDisabled = props.isDisabled();
+    const isDisabled = api.isDisabled();
     const isMultiple = props.selectionMode() === 'multiple';
     const state = {
       'data-readonly': flag(props.isReadOnly()),
@@ -642,7 +652,7 @@ export const tagGroup = defineBehavior({
   connectItem({ props, api }, part, key) {
     const base = api.base();
     const common = {
-      'data-disabled': flag(props.isDisabled()),
+      'data-disabled': flag(api.isDisabled()),
       'data-readonly': flag(props.isReadOnly()),
     };
     const labelId = api.isRendered('tagLabel', key)
@@ -690,7 +700,7 @@ export const tagGroup = defineBehavior({
         role: 'row',
         id: itemId(base, 'tag', key),
         // A disabled group has no tab stop and no focusable tag.
-        tabindex: props.isDisabled()
+        tabindex: api.isDisabled()
           ? undefined
           : api.roving.itemProps(key).attrs.tabindex,
         'aria-selected': isSelectable ? String(isSelected) : undefined,

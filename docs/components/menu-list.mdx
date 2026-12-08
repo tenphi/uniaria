@@ -440,12 +440,12 @@ change. `action` carries `source`, `event` and `waitUntil()`.
 
 ## State
 
-| Field         | Type                | Meaning                                                   |
-| ------------- | ------------------- | --------------------------------------------------------- |
-| `value`       | `readonly string[]` | The checked keys.                                         |
-| `focusedKey`  | `string \| null`    | The item with focus; `null` outside.                      |
-| `isDisabled`  | `boolean`           | The whole list is disabled.                               |
-| `pendingKeys` | `readonly string[]` | The items whose action is pending, in the order they ran. |
+| Field         | Type                | Meaning                                                                   |
+| ------------- | ------------------- | ------------------------------------------------------------------------- |
+| `value`       | `readonly string[]` | The checked keys.                                                         |
+| `focusedKey`  | `string \| null`    | The item with focus; `null` outside.                                      |
+| `isDisabled`  | `boolean`           | The whole list is disabled, by the prop or a disabled fieldset around it. |
+| `pendingKeys` | `readonly string[]` | The items whose action is pending, in the order they ran.                 |
 
 Select what you need with `useMenuListState`, and the component renders
 again only when it changes. On the custom element, read

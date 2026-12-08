@@ -257,7 +257,7 @@
           "name": "disabled",
           "description": {
             "kind": "markdown",
-            "value": "The root's native `disabled`: the browser disables every native control in the set but those in its first legend, and every UniAria field in it follows. The element also reads the root's own `disabled`."
+            "value": "The root's native `disabled`: the browser disables every native control in the set but those in its first legend, and every UniAria field and control in it follows. The element also reads the root's own `disabled`."
           },
           "valueSet": "v"
         }

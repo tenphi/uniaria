@@ -35,11 +35,15 @@
  *   renders nothing in React or Vue.
  * - **Collapsed to 0** a panel is `inert`, and focus inside it moves to the
  *   handle beside it first.
+ * - **A disabled `<fieldset>`** around the root disables it as `isDisabled`
+ *   does (Field spec, A disabled fieldset; owner, 2026-12-08, #362): the
+ *   handles leave the tab order and take no keys or drags.
  */
 
 import {
   changeOf,
   createDrag,
+  createFieldsetDisabled,
   createFocusWithin,
   isComposing,
   isDevelopment,
@@ -272,7 +276,13 @@ export const splitter = defineBehavior({
         !!panel && panel.collapsed === 0 && isCollapsed(panel, sizes()[index]!)
       );
     };
-    const isIdle = () => props.isDisabled() || !isKnown();
+    // Its own `isDisabled`, or a disabled fieldset around it (Field spec, A
+    // disabled fieldset).
+    const isInDisabledFieldset = createFieldsetDisabled(ctx, () =>
+      partElement(ctx, 'root'),
+    );
+    const isDisabled = () => props.isDisabled() || isInDisabledFieldset();
+    const isIdle = () => isDisabled() || !isKnown();
 
     // The size each panel had before it last collapsed, for expand(): set
     // by collapse(), and by a watcher for drags, keys and a controlled
@@ -737,8 +747,10 @@ export const splitter = defineBehavior({
       (...state) => state,
     );
     ctx.watch(itemState, () => ctx.invalidateItems());
-    ctx.watch(props.isDisabled, (isDisabled) => {
-      if (isDisabled) hoveredKey.set(null);
+    // Every handle and panel follows it, from a prop or a fieldset.
+    ctx.watch(isDisabled, (isOn) => {
+      if (isOn) hoveredKey.set(null);
+      ctx.invalidateItems();
     });
     // A handle that unmounts under a resting pointer gets no pointerleave,
     // and one that unmounts with focus no focusout.
@@ -861,6 +873,7 @@ export const splitter = defineBehavior({
       isKnown,
       isHidden,
       isIdle,
+      isDisabled,
       indexOf,
       isDragging: () => draggingKey.get() !== null,
       draggingKey: () => draggingKey.get(),
@@ -961,12 +974,12 @@ export const splitter = defineBehavior({
         keys().map((key) => ({ value: key, label: key })),
     };
   },
-  expose({ props, api }) {
+  expose({ api }) {
     return {
       layout: api.layout(),
       collapsedKeys: api.collapsedKeys(),
       isDragging: api.isDragging(),
-      isDisabled: props.isDisabled(),
+      isDisabled: api.isDisabled(),
     };
   },
   connect({ props, api }) {
@@ -974,7 +987,7 @@ export const splitter = defineBehavior({
       root: {
         attrs: {
           'data-orientation': props.orientation(),
-          'data-disabled': flag(props.isDisabled()),
+          'data-disabled': flag(api.isDisabled()),
           'data-dragging': flag(api.isDragging()),
         },
         style: api.rootStyle(),
@@ -985,7 +998,7 @@ export const splitter = defineBehavior({
     const index = api.indexOf(key);
     const count = api.keys().length;
     const orientation = props.orientation();
-    const isDisabled = props.isDisabled();
+    const isDisabled = api.isDisabled();
     const state = {
       'data-orientation': orientation,
       'data-disabled': flag(isDisabled),

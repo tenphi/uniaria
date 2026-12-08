@@ -25,6 +25,12 @@
  * (NumberField's Field, a slider's), for the input and the buttons' names.
  * Modelled on React Aria's `useNumberField`
  * (`references/react-spectrum/packages/react-aria/src/numberfield/`).
+ *
+ * A disabled `<fieldset>` around it disables it as `isDisabled` does
+ * (Field spec, A disabled fieldset; owner, 2026-12-08, #362): no steps,
+ * keys, wheel or agent actions, and `data-disabled`. The input's native
+ * `disabled` stays the `isDisabled` prop's: the browser disables it in the
+ * set, and enables it again at once.
  */
 
 import { NumberFormatter, NumberParser } from '@internationalized/number';
@@ -33,6 +39,7 @@ import {
   announce,
   changeOf,
   clearAnnouncer,
+  createFieldsetDisabled,
   createRepeatPress,
   isAndroid,
   isComposing,
@@ -152,7 +159,14 @@ export const numberInput = defineBehavior({
   },
   setup(ctx) {
     const { props } = ctx;
-    const isDisabled = () => props.isDisabled();
+    // Its own `isDisabled`, or a disabled fieldset around it (Field spec, A
+    // disabled fieldset): the input itself is the browser's, so TextInput
+    // takes the prop alone.
+    const isInDisabledFieldset = createFieldsetDisabled(
+      ctx,
+      () => partElement(ctx, 'root') ?? partElement(ctx, 'input'),
+    );
+    const isDisabled = () => props.isDisabled() || isInDisabledFieldset();
     const isReadOnly = () => props.isReadOnly();
     const min = () => numberOr(props.minValue());
     const max = () => numberOr(props.maxValue());
@@ -487,7 +501,7 @@ export const numberInput = defineBehavior({
           else editing.api.revert();
         },
         get isDisabled() {
-          return isDisabled();
+          return props.isDisabled();
         },
         get isReadOnly() {
           return isReadOnly();
@@ -661,6 +675,7 @@ export const numberInput = defineBehavior({
     };
 
     return {
+      isDisabled,
       increment,
       decrement,
       /**
@@ -718,7 +733,7 @@ export const numberInput = defineBehavior({
       isFocused,
       isFocusVisible,
       isHovered,
-      isDisabled: props.isDisabled(),
+      isDisabled: api.isDisabled(),
       isReadOnly: props.isReadOnly(),
     };
   },
@@ -731,7 +746,7 @@ export const numberInput = defineBehavior({
       'data-focused': flag(isFocused),
       'data-focus-visible': flag(isFocusVisible),
       'data-readonly': flag(props.isReadOnly()),
-      'data-disabled': flag(props.isDisabled()),
+      'data-disabled': flag(api.isDisabled()),
     };
     const platform = api.platform();
     const isApple = platform === 'iphone' || platform === 'ios';

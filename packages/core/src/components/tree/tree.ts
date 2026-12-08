@@ -44,6 +44,10 @@
  *
  * Item props are cached per key, so every change a row shows that isn't a
  * prop's is reported with `ctx.invalidateItems()`.
+ *
+ * A disabled `<fieldset>` around the tree disables it as `isDisabled` does
+ * (Field spec, A disabled fieldset; owner, 2026-12-08, #362): every row,
+ * with no tab stop, and nothing opens or reports from a press or a key.
  */
 
 import {
@@ -66,6 +70,7 @@ import type {
 } from '../../collections';
 import {
   changeOf,
+  createFieldsetDisabled,
   createFocusWithin,
   createItemPress,
   createRovingFocus,
@@ -377,8 +382,14 @@ export const tree = defineBehavior({
     const isSelecting = () => selectionMode() !== 'none';
     const isMultiple = () => selectionMode() === 'multiple';
 
+    // Its own `isDisabled`, or a disabled fieldset around it (Field spec, A
+    // disabled fieldset).
+    const isInDisabledFieldset = createFieldsetDisabled(ctx, () =>
+      partElement(ctx, 'root'),
+    );
+    const isDisabled = () => props.isDisabled() || isInDisabledFieldset();
     const isEnabled = (key: string) =>
-      !props.isDisabled() && dataOf().get(key)?.isDisabled === false;
+      !isDisabled() && dataOf().get(key)?.isDisabled === false;
     const itemElement = (key: string) =>
       ctx.itemElement('item', key) as HTMLElement | null;
     const rootElement = () => partElement(ctx, 'root');
@@ -454,7 +465,7 @@ export const tree = defineBehavior({
       isMultiple,
       value,
       setValue: (next, change) => props.value.set(next, change),
-      isDisabled: props.isDisabled,
+      isDisabled,
     });
 
     const setChecked = (next: readonly string[], change: ChangeOptions) => {
@@ -524,7 +535,7 @@ export const tree = defineBehavior({
       // Right, Left and `*` open and close branches; the arrows, Home and
       // End move over the rows on screen (Keyboard).
       move(key, keyEvent) {
-        if (props.isDisabled()) return undefined;
+        if (isDisabled()) return undefined;
         const root = rootElement();
         const action = treeKeyAction(rowsOf(), key, keyEvent, {
           rows: rows(),
@@ -579,7 +590,7 @@ export const tree = defineBehavior({
     const onItemKeyDown = (key: string, keyEvent: KeyboardEvent) => {
       moveFrom = key;
       if (keyEvent.defaultPrevented || isComposing(keyEvent)) return;
-      if (props.isDisabled()) return;
+      if (isDisabled()) return;
       const isMod = isAppleView(keyEvent.view)
         ? keyEvent.metaKey
         : keyEvent.ctrlKey;
@@ -644,7 +655,7 @@ export const tree = defineBehavior({
     /** Focuses a row, as a press on its toggle or checkbox does (Focus). */
     const focusRow = (key: string) => {
       const element = itemElement(key);
-      if (!element || props.isDisabled()) return;
+      if (!element || isDisabled()) return;
       if (element.ownerDocument.activeElement !== element) {
         element.focus({ preventScroll: true });
       }
@@ -659,8 +670,7 @@ export const tree = defineBehavior({
     // nothing else (Pressing a row).
     const togglePress = createItemPress(ctx, {
       element: toggleElement,
-      isDisabled: (key) =>
-        props.isDisabled() || rowsOf().get(key)?.isBranch !== true,
+      isDisabled: (key) => isDisabled() || rowsOf().get(key)?.isBranch !== true,
       onPress(key, pressEvent: PressEvent) {
         focusRow(key);
         toggleExpanded(
@@ -855,8 +865,10 @@ export const tree = defineBehavior({
       // A row that unmounts under a resting pointer gets no pointerleave.
       if (hoveredKey.get() === key) hoveredKey.set(null);
     });
-    ctx.watch(props.isDisabled, (isDisabled) => {
-      if (isDisabled) hoveredKey.set(null);
+    // Every row follows it, from a prop or a fieldset.
+    ctx.watch(isDisabled, (isOn) => {
+      if (isOn) hoveredKey.set(null);
+      ctx.invalidateItems();
     });
 
     // Each change a row shows names its keys (see the module notes).
@@ -947,6 +959,7 @@ export const tree = defineBehavior({
     };
 
     return {
+      isDisabled,
       /** The tree as it shows: the draft while a row moves. */
       tree: rowsOf,
       /** The items' tree. */
@@ -1090,16 +1103,16 @@ export const tree = defineBehavior({
       visibleKeys: api.rows().keys,
       focusedKey:
         api.roving.focusedKey() ??
-        (props.isDisabled() ? null : api.roving.tabStop()),
+        (api.isDisabled() ? null : api.roving.tabStop()),
       isEmpty: api.tree().nodes.length === 0,
-      isDisabled: props.isDisabled(),
+      isDisabled: api.isDisabled(),
       isVirtualized: api.virtual.isOn(),
       renderedKeys: api.virtual.renderedKeys(),
     };
   },
   connect({ props, ids, api }) {
     const isEmpty = api.tree().nodes.length === 0;
-    const isDisabled = props.isDisabled();
+    const isDisabled = api.isDisabled();
     const isMultiple = api.isMultiple() || props.isCheckable();
     const rootProps = api.roving.rootProps();
     const isVirtualized = api.virtual.isOn();
@@ -1158,7 +1171,7 @@ export const tree = defineBehavior({
           }
         : { attrs: {} };
     }
-    const isTreeDisabled = props.isDisabled();
+    const isTreeDisabled = api.isDisabled();
     const isDisabled = isTreeDisabled || node.isDisabled;
     const isLink = api.isLink(key);
     const isOpen = node.isBranch && api.isExpanded(key);

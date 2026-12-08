@@ -21,6 +21,10 @@
  * cached per key, so every change a tab or panel shows is reported with
  * `ctx.invalidateItems()`: the watches below name the keys whose selection,
  * tab stop, focus, hover or press changed.
+ *
+ * A disabled `<fieldset>` around it disables it as `isDisabled` does (Field
+ * spec, A disabled fieldset; owner, 2026-12-08, #362): every tab, with no
+ * tab stop and no presses or keys, while the shown panel stays.
  */
 
 import {
@@ -31,6 +35,7 @@ import {
 import type { ListCollection } from '../../collections';
 import {
   changeOf,
+  createFieldsetDisabled,
   createFocusWithin,
   createItemPress,
   isComposing,
@@ -118,9 +123,16 @@ export const tabs = defineBehavior({
   },
   setup(ctx) {
     const { props } = ctx;
+    // Its own `isDisabled`, or a disabled fieldset around it (Field spec, A
+    // disabled fieldset).
+    const isInDisabledFieldset = createFieldsetDisabled(
+      ctx,
+      () => partElement(ctx, 'root') ?? partElement(ctx, 'list'),
+    );
+    const isDisabled = () => props.isDisabled() || isInDisabledFieldset();
     const focusWithin = createFocusWithin(ctx, {
       part: 'list',
-      isDisabled: props.isDisabled,
+      isDisabled,
     });
 
     // Built once per items; the accessors are read with them, as Listbox's.
@@ -147,7 +159,7 @@ export const tabs = defineBehavior({
       },
     );
     const isEnabled = (key: string) =>
-      !props.isDisabled() && collection().isEnabled(key);
+      !isDisabled() && collection().isEnabled(key);
 
     // The tab shown (Selection): the value while it names an enabled tab,
     // else the first enabled tab, else the first tab.
@@ -166,7 +178,7 @@ export const tabs = defineBehavior({
     // The focused tab while focus is in the list, else the shown tab; none
     // while no tab can take focus (Focus).
     const tabStop = (): string | null => {
-      if (props.isDisabled()) return null;
+      if (isDisabled()) return null;
       const list = collection();
       const focused = focusedKey.get();
       if (focused !== null && list.isEnabled(focused)) return focused;
@@ -215,8 +227,10 @@ export const tabs = defineBehavior({
     follow(hoveredKey.get);
     follow(press.pressedKey);
     ctx.watch(focusWithin.isFocusVisible, () => invalidate(focusedKey.get()));
-    ctx.watch(props.isDisabled, (isDisabled) => {
-      if (isDisabled) hoveredKey.set(null);
+    // Every tab follows it, from a prop or a fieldset.
+    ctx.watch(isDisabled, (isOn) => {
+      if (isOn) hoveredKey.set(null);
+      ctx.invalidateItems();
     });
 
     /**
@@ -401,6 +415,7 @@ export const tabs = defineBehavior({
     }
 
     return {
+      isDisabled,
       collection,
       selectedKey,
       tabStop,
@@ -436,7 +451,7 @@ export const tabs = defineBehavior({
           value: option.key,
           label:
             option.textValue || tabText(tabElement(option.key)) || option.key,
-          isDisabled: option.isDisabled || props.isDisabled(),
+          isDisabled: option.isDisabled || isDisabled(),
         })),
     };
   },
@@ -445,7 +460,7 @@ export const tabs = defineBehavior({
       value: props.value.get(),
       selectedKey: api.selectedKey(),
       focusedKey: api.tabStop(),
-      isDisabled: props.isDisabled(),
+      isDisabled: api.isDisabled(),
       isFocusWithin: api.isFocusWithin(),
       isFocusVisible: api.isFocusVisible(),
     };
@@ -456,7 +471,7 @@ export const tabs = defineBehavior({
     // styled by them.
     const state = {
       'data-orientation': orientation,
-      'data-disabled': flag(props.isDisabled()),
+      'data-disabled': flag(api.isDisabled()),
       'data-focus-within': flag(api.isFocusWithin()),
       'data-focus-visible': flag(api.isFocusVisible()),
     };
@@ -488,7 +503,7 @@ export const tabs = defineBehavior({
     if (!item) return { attrs: {} };
     const base = api.base();
     const isShown = api.selectedKey() === key;
-    const isListDisabled = props.isDisabled();
+    const isListDisabled = api.isDisabled();
     const orientation = props.orientation();
     if (part === 'panel') {
       return {

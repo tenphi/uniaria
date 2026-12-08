@@ -44,6 +44,10 @@
  *
  * Item props are cached per key, so every change an item shows is reported
  * with `ctx.invalidateItems()`.
+ *
+ * A disabled `<fieldset>` around the list disables it as `isDisabled` does
+ * (Field spec, A disabled fieldset; owner, 2026-12-08, #362): every item,
+ * which still takes focus, and nothing runs or checks.
  */
 
 import { createListCollection, defaultAccessors } from '../../collections';
@@ -51,6 +55,7 @@ import type { DefaultItem, ListCollection } from '../../collections';
 import {
   ariaKeyshortcuts,
   changeOf,
+  createFieldsetDisabled,
   createFocusWithin,
   createItemPress,
   createPending,
@@ -345,8 +350,14 @@ export const menuList = defineBehavior({
       () => [value()] as const,
       (keys) => new Set(keys),
     );
+    // Its own `isDisabled`, or a disabled fieldset around it (Field spec, A
+    // disabled fieldset).
+    const isInDisabledFieldset = createFieldsetDisabled(ctx, () =>
+      partElement(ctx, 'root'),
+    );
+    const isDisabled = () => props.isDisabled() || isInDisabledFieldset();
     const isEnabled = (key: string) =>
-      !props.isDisabled() && collection().isEnabled(key);
+      !isDisabled() && collection().isEnabled(key);
     const pending = createPending(ctx, {
       part: 'root',
       announcement: props.pendingAnnouncement,
@@ -601,8 +612,10 @@ export const menuList = defineBehavior({
       // A row that unmounts under a resting pointer gets no pointerleave.
       if (hoveredKey.get() === key) hoveredKey.set(null);
     });
-    ctx.watch(props.isDisabled, (isDisabled) => {
-      if (isDisabled) hoveredKey.set(null);
+    // Every item follows it, from a prop or a fieldset.
+    ctx.watch(isDisabled, (isOn) => {
+      if (isOn) hoveredKey.set(null);
+      ctx.invalidateItems();
     });
 
     // The shortcuts' spoken labels, one hidden description each (Resolved
@@ -708,6 +721,7 @@ export const menuList = defineBehavior({
     }
 
     return {
+      isDisabled,
       collection,
       checked,
       kindOf,
@@ -800,13 +814,13 @@ export const menuList = defineBehavior({
     return {
       value: keysOf(props.value.get()),
       focusedKey: api.roving.focusedKey(),
-      isDisabled: props.isDisabled(),
+      isDisabled: api.isDisabled(),
       pendingKeys: api.pendingKeys(),
     };
   },
   connect({ props, ids, api }) {
     const isEmpty = api.collection().options.length === 0;
-    const isDisabled = props.isDisabled();
+    const isDisabled = api.isDisabled();
     const rootProps = api.roving.rootProps();
     const root: DomPartProps = {
       attrs: {
@@ -835,9 +849,9 @@ export const menuList = defineBehavior({
       },
     };
   },
-  connectItem({ props, api }, part, key) {
+  connectItem({ api }, part, key) {
     const base = api.base();
-    const isListDisabled = props.isDisabled();
+    const isListDisabled = api.isDisabled();
     const common = { 'data-disabled': flag(isListDisabled) };
     switch (part) {
       case 'itemLabel':

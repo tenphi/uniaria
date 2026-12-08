@@ -57,12 +57,13 @@ const phases = new Map<(typeof suites)[number], number>([
 // (phase 22) and reordering (phase 23), TagGroup (phase 21), CheckboxGroup
 // with its parent checkbox (phase 24), and TextField with its catch-up
 // with UI SDK (phase 24). Pending actions (phase 25, #362) raise Button,
-// MenuList and Menu, and Fieldset with a disabled fieldset (phase 27,
-// #362) Field and Fieldset.
+// MenuList and Menu, Fieldset with a disabled fieldset (phase 27, #362)
+// Field and Fieldset, and the other controls in a disabled fieldset
+// (phase 28, #362) Fieldset again.
 const componentPhases = new Map<string, number>([
   ['button', 25],
   ['field', 27],
-  ['fieldset', 27],
+  ['fieldset', 28],
   ['disclosure', 15],
   ['disclosure-group', 24],
   ['toolbar', 16],

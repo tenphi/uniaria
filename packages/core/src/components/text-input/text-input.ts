@@ -15,11 +15,17 @@
  * reports nothing; a `<textarea>` grows with its text (`shouldAutoResize`,
  * `createAutoResize`) and submits on a shortcut (`submitShortcut`): its
  * form, or `valueSubmit` outside one.
+ *
+ * A disabled `<fieldset>` around the input disables it as `isDisabled` does
+ * (Field spec, A disabled fieldset; owner, 2026-12-08, #362): its state,
+ * `data-disabled`, no hover and no agent actions. The browser disables the
+ * input itself, so its `disabled` stays the `isDisabled` prop's.
  */
 
 import {
   changeOf,
   createAutoResize,
+  createFieldsetDisabled,
   createFocus,
   createHover,
   isApple,
@@ -63,10 +69,11 @@ export const textInput = defineBehavior({
   },
   setup(ctx) {
     const { props } = ctx;
-    const hover = createHover(ctx, {
-      part: 'root',
-      isDisabled: props.isDisabled,
-    });
+    const isInDisabledFieldset = createFieldsetDisabled(ctx, () =>
+      partElement(ctx, 'root'),
+    );
+    const isDisabled = () => props.isDisabled() || isInDisabledFieldset();
+    const hover = createHover(ctx, { part: 'root', isDisabled });
     const focus = createFocus(ctx, 'root');
 
     // Cube UI Kit's buffered value: while a controlled consumer hasn't
@@ -231,7 +238,7 @@ export const textInput = defineBehavior({
       if (event.key !== 'Enter') return;
       if (event.defaultPrevented || isComposingKey(event)) return;
       const element = event.target as HTMLTextAreaElement;
-      if (element.localName !== 'textarea' || props.isDisabled()) return;
+      if (element.localName !== 'textarea' || isDisabled()) return;
       const view = element.ownerDocument.defaultView;
       const isMac = view !== null && isApple(view);
       const hasMod = isMac ? event.metaKey : event.ctrlKey;
@@ -292,6 +299,7 @@ export const textInput = defineBehavior({
       text,
       setText,
       changeText,
+      isDisabled,
       /** Whether its element is a `<textarea>`, which agents see as one. */
       isTextarea: () => partElement(ctx, 'root')?.localName === 'textarea',
       /**
@@ -322,12 +330,12 @@ export const textInput = defineBehavior({
       isFocused: api.isFocused(),
       isFocusVisible: api.isFocusVisible(),
       isHovered: api.isHovered(),
-      isDisabled: props.isDisabled(),
+      isDisabled: api.isDisabled(),
       isReadOnly: props.isReadOnly(),
     };
   },
   connect({ props, api }) {
-    const isDisabled = props.isDisabled();
+    const isDisabled = api.isDisabled();
     const isReadOnly = props.isReadOnly();
     const root: DomPartProps = {
       attrs: {
@@ -336,7 +344,9 @@ export const textInput = defineBehavior({
         'data-focus-visible': flag(api.isFocusVisible()),
         'data-readonly': flag(isReadOnly),
         'data-disabled': flag(isDisabled),
-        disabled: flag(isDisabled),
+        // Its own only: a disabled fieldset disables the input natively, and
+        // enables it again at once (Field spec, A disabled fieldset).
+        disabled: flag(props.isDisabled()),
         readonly: flag(isReadOnly),
       },
       on: api.handlers,
