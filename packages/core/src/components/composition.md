@@ -629,8 +629,13 @@ filter by name, `'contains'` (unset means it) or `'startsWith'`, and the
 element's `filter` attribute takes the name; an unknown name warns once in
 development and filters as `'contains'`. `getKeywords(item)`, a property,
 gives an option more words both built-in filters match as they match its
-text. UI SDK's `'fuzzy'` isn't one: it ranks the matches, and Autocomplete
-filters in place by hiding options, so ranking needs its own design.
+text.
+
+Added on 2026-12-08 (owner, #362), after UI SDK: a third built-in filter,
+`'fuzzy'`, which keeps the options whose text or keywords hold the typed
+letters in order and ranks them best first
+([Fuzzy filtering](#fuzzy-filtering)). The element's `filter` attribute
+takes the name too, and `getKeywords` works with it as with the others.
 
 Its own:
 
@@ -689,8 +694,8 @@ and `ComboboxPopoverTrigger` an alias of it.
 | isFiltered       | `boolean`           | The filter narrows the options now (owner, 2026-12-06).                                        |
 | query            | `string`            | The trimmed text the filter matches, or `''` while it shows every option (owner, 2026-12-06).  |
 | isVirtualized    | `boolean`           | Listbox's.                                                                                     |
-| renderedKeys     | `readonly string[]` | Listbox's.                                                                                     |
-| renderedSections | `readonly string[]` | Listbox's.                                                                                     |
+| renderedKeys     | `readonly string[]` | Listbox's: the shown options in list order, best first with `filter: 'fuzzy'`.                 |
+| renderedSections | `readonly string[]` | Listbox's: the shown groups in list order, best first with `filter: 'fuzzy'`.                  |
 
 ### Actions
 
@@ -726,6 +731,47 @@ already, as Combobox does today.
 With no matches, popup mode behaves as Combobox's: with an empty part the
 list stays open, and without one it closes. Inline, the list stays shown
 with its empty part.
+
+### Fuzzy filtering
+
+Added on 2026-12-08 (owner, #362), after UI SDK's `"fuzzy"` filter, for
+command lists and other searches where the user types a few letters of a
+longer name. With `filter: 'fuzzy'`:
+
+- **What matches.** An option whose text, or one of its keywords, holds
+  the typed letters in order, with anything between them: "gp" finds "Git
+  push". Spaces in the typed text only separate words, so "git ps" finds
+  it too. Case and accents don't count, by the same collator as the other
+  filters.
+- **The score.** Each match scores from 0 to 1, as `fuzzyScore()` in
+  `@uniaria/core/collections` does: the whole text scores highest, then
+  the typed text as a prefix, then at the start of a word, then anywhere
+  else, and last the letters in order, which score more where they start
+  a word or follow each other. Among texts that contain the typed text,
+  the shorter ranks higher, so "Set" comes before "Settings" for "set". A
+  keyword's score counts a little less than the text's (0.95 of it), so
+  the text wins a tie.
+- **The order.** The matches are shown best first. Equal scores keep the
+  items' order. In a group, its matching options are ranked, and the
+  groups go in the order of their best option. Listbox's list order is
+  this order, so the arrows, PageUp and PageDown, the first match and
+  `shouldHighlightFirstMatch` go best first, and `renderedKeys` and
+  `renderedSections` list the shown options and groups in it. The consumer
+  renders the shown options from them, as for a virtualized list, so the
+  document order is the list order. Options rendered from `items` in their
+  own order are still filtered, but the highlight would move out of
+  document order: development warns once when the options' document order
+  differs from the list order. An element that reads its options from its
+  markup can't reorder them, since it never moves nodes it didn't create:
+  give it `items` and render the rows on `renderedkeyschange`.
+- **While it shows every option** (empty text, `showAll()`, a closed list
+  in popup mode), the order is the items' own.
+- **What it marks.** `data-matched` on an `optionText` whose own text
+  matched, as for the other built-in filters. `matchRanges()` and
+  `matchSegments()` take `mode: 'fuzzy'`: the typed text where the text
+  contains it, as `contains` marks it, else each typed letter, neighbours
+  joined.
+- **A custom filter** still returns a boolean and keeps the items' order.
 
 ### The highlight while typing
 
@@ -1396,6 +1442,10 @@ The unchanged suites are what catch a difference.
   a textbox or searchbox, where UniAria's is a combobox
   ([Resolved questions](#resolved-questions) 3). Its Autocomplete drives any
   collection; UniAria's composes Listbox.
+- **React Aria has no fuzzy filter.** Its `useFilter` has `contains`,
+  `startsWith` and `endsWith`, and its Autocomplete keeps the collection's
+  order. UniAria's `'fuzzy'` follows UI SDK's, which ranks the matches
+  ([Fuzzy filtering](#fuzzy-filtering)).
 - **React Aria highlights the first match by default**
   (`disableAutoFocusFirst`). UniAria's is off by default, as in Combobox,
   and `shouldHighlightFirstMatch` turns it on with React Aria's delay.
