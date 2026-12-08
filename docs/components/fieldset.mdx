@@ -147,28 +147,37 @@ rest, though.
 A field or a control follows any disabled `<fieldset>` around it, a
 Fieldset's or one in your own markup, unless it sits in that fieldset's
 first `<legend>`. Sets nest: a disabled set disables the sets inside it and
-everything they hold. A field in a disabled set:
+everything they hold. A field or a control in a disabled set:
 
 - **Reads disabled** in its state (`isDisabled`), and carries
   `data-disabled` on its parts, so your disabled styles apply.
-- **Hides its error**, as `isDisabled` does, while keeping `isInvalid`.
+- **Takes no input**, as with its own `isDisabled`: no presses, keys or
+  hover, and an agent's steps are refused. A custom widget, such as a
+  listbox option or a tab, gets `aria-disabled` and leaves the tab order.
+- **Hides its error**, if it is a field, as `isDisabled` does, while keeping
+  `isInvalid`.
 - **Leaves its native control to the browser.** The set disables an input,
   a button or a select in it natively, and enables it again as soon as the
   set is enabled, so a script can enable the set and focus a field at once.
-  The `disabled` attribute UniAria writes stays the field's own.
+  The `disabled` attribute UniAria writes stays the component's own.
 - **Keeps its value in the form:** a [Form](./form.mdx) doesn't check it, a
   native post leaves it out, and `handleSubmit` still gets its value, as for
   any disabled field.
 
-The field follows the set once its parts attach in the browser: server HTML
+A component follows the set once its parts attach in the browser: server HTML
 and the first render follow only its props. The browser disables the native
 controls in a `<fieldset disabled>` before scripts run, so nothing is
 usable meanwhile.
 
 All the fields follow a set: TextField, NumberField, Select, Combobox,
 Checkbox, Switch, the radios of a RadioGroup, CheckboxGroup, Slider and
-Field. Buttons, lists and other controls on their own don't follow a set
-yet; their native elements are still disabled by the browser.
+Field. So do the controls: Button and ToggleButton, and so the triggers of
+Popover, Dialog and Menu, Listbox, Tabs, Tree, TagGroup, Splitter,
+Disclosure, DisclosureGroup, MenuList and Menu. A menu follows a set around
+its trigger, or a context menu's target, wherever its popup is rendered.
+A Toolbar has no disabled state: the buttons in it each follow the set. A
+Tooltip still opens on a control the set disables, as on any disabled
+control.
 
 ### A group of fields without a set
 
@@ -192,9 +201,9 @@ the parts attach.
 
 ## Props
 
-| Prop         | Attribute  | Type      | Default | Description                                                                                                                                                                                                |
-| ------------ | ---------- | --------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `isDisabled` | `disabled` | `boolean` | `false` | The root's native `disabled`: the browser disables every native control in the set but those in its first legend, and every UniAria field in it follows. The element also reads the root's own `disabled`. |
+| Prop         | Attribute  | Type      | Default | Description                                                                                                                                                                                                            |
+| ------------ | ---------- | --------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `isDisabled` | `disabled` | `boolean` | `false` | The root's native `disabled`: the browser disables every native control in the set but those in its first legend, and every UniAria field and control in it follows. The element also reads the root's own `disabled`. |
 
 Fieldset has no events and no actions.
 
@@ -248,8 +257,8 @@ in its CSS tab.
 
 - **React Aria and Cube UI Kit** leave a fieldset to the browser, which
   disables native controls only: custom widgets stay usable in a disabled
-  set, and disabled styles don't apply. UniAria's fields follow the set, as
-  native controls do.
+  set, and disabled styles don't apply. UniAria's fields and controls
+  follow the set, as native controls do.
 - **Field groups.** Some libraries have a field group component, a `<div>`
   with no role or state to lay fields out. Use a `<div>` for that (see [A
   group of fields without a set](#a-group-of-fields-without-a-set)).

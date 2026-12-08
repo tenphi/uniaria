@@ -231,7 +231,12 @@ disabled too:
   or the consumer's own `<fieldset disabled>`. Sets nest: a disabled set
   disables a set inside it, and what that one holds.
 - **The element watched** is the behavior's root, else (Field without a
-  root) its control.
+  root) its control. Menu watches its trigger, else its context target,
+  else its popup (owner, 2026-12-08, #362): its root is the popup, which
+  the consumer renders wherever it likes, often outside the set, while
+  what a person opens it from is the trigger or the target. Watching the
+  popup would let a press on a trigger inside a disabled set open the
+  menu.
 - **Followed live.** `createFieldsetDisabled(ctx, read)` in `dom/` (as UI
   SDK's `watchFieldsets`) checks the element's ancestors once it attaches,
   and observes them, up to the outermost fieldset, for a `disabled` that

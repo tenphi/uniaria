@@ -446,7 +446,7 @@ properties.
 | `isHovered`      | `boolean` | A mouse or pen is over the root, or anywhere over the frame while one is rendered. Never from touch, never while disabled. |
 | `isFocused`      | `boolean` | The root has focus.                                                                                                        |
 | `isFocusVisible` | `boolean` | The root has focus and the last interaction was a keyboard or a screen reader.                                             |
-| `isDisabled`     | `boolean` | The `isDisabled` prop.                                                                                                     |
+| `isDisabled`     | `boolean` | The `isDisabled` prop, or a disabled fieldset around it.                                                                   |
 | `isPending`      | `boolean` | The `isPending` prop is true, or a press's action is waiting.                                                              |
 
 Most of the time the state attributes below are all you need. To render
@@ -552,6 +552,12 @@ what it does.
 - **Screen readers.** VoiceOver, TalkBack, NVDA and JAWS click without a real
   pointer; UniAria recognizes those clicks and fires the press events with
   `pointerType: 'virtual'`.
+- **In a disabled fieldset.** A button in a disabled `<fieldset>`, a
+  [Fieldset](./fieldset.mdx) or your own, is disabled too, unless it sits in
+  the set's first `<legend>`. The browser disables a `button` natively, and
+  UniAria writes no `disabled` for the set; a button on another element gets
+  `aria-disabled` and leaves the tab order. Its `isDisabled` state and
+  `data-disabled` follow the set.
 - **Spoken output.** "button, Save"; "button, Save, disabled" while disabled,
   focusable or not; "button, Save, busy, disabled" while pending; "link,
   Docs" in link mode. UniAria never writes

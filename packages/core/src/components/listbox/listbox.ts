@@ -25,6 +25,11 @@
  * From the items spec: an option's `optionExtras` (badges, counts, icons)
  * describe it after its description, and one tooltip for every option
  * comes through `optionTooltip`, driven by hover and visible focus.
+ *
+ * A disabled `<fieldset>` around it disables it as `isDisabled` does (Field
+ * spec, A disabled fieldset; owner, 2026-12-08, #362): its Field follows
+ * the set, and the list and every option read their disabled state from
+ * it.
  */
 
 import {
@@ -230,9 +235,12 @@ export const listbox = defineBehavior({
       parts: { errorText: null },
       controlId: props.listId,
     });
+    // Its own `isDisabled`, or a disabled fieldset around it, which its
+    // Field follows (Field spec, A disabled fieldset).
+    const isDisabled = () => labelling.api.isDisabled();
     const focusWithin = createFocusWithin(ctx, {
       part: 'list',
-      isDisabled: props.isDisabled,
+      isDisabled,
     });
     ctx.watch(focusWithin.isFocusWithin, (isFocusWithin) => {
       ctx.emit('focusChange', isFocusWithin);
@@ -281,7 +289,7 @@ export const listbox = defineBehavior({
     const isVertical = () => props.orientation() !== 'horizontal';
     const isVirtual = () => props.shouldUseVirtualFocus();
     const isEnabled = (key: string) =>
-      !props.isDisabled() && collection().isEnabled(key);
+      !isDisabled() && collection().isEnabled(key);
 
     /** The option with DOM focus. */
     const focusedKey = ctx.state<string | null>(null);
@@ -304,12 +312,7 @@ export const listbox = defineBehavior({
     // the first enabled one (the APG); none when nothing can take focus.
     const tabStop = ctx.memo(
       () =>
-        [
-          collection(),
-          lastFocused.get(),
-          selected(),
-          props.isDisabled(),
-        ] as const,
+        [collection(), lastFocused.get(), selected(), isDisabled()] as const,
       (list, last, keys, isDisabled): string | null => {
         if (isDisabled) return null;
         if (last !== null && list.isEnabled(last)) return last;
@@ -382,8 +385,10 @@ export const listbox = defineBehavior({
     ctx.watch(value, (next, previous) => {
       ctx.invalidateItems(difference(next, previous));
     });
-    ctx.watch(props.isDisabled, (isDisabled) => {
-      if (isDisabled) hoveredKey.set(null);
+    // Every option follows it, from a prop or a fieldset.
+    ctx.watch(isDisabled, (isOn) => {
+      if (isOn) hoveredKey.set(null);
+      ctx.invalidateItems();
     });
 
     // Selection (Selection): presses, ranges from an anchor, select-all.
@@ -393,7 +398,7 @@ export const listbox = defineBehavior({
       value,
       setValue: (next, change) => props.value.set(next, change),
       isReadOnly: props.isReadOnly,
-      isDisabled: props.isDisabled,
+      isDisabled,
     });
 
     /** A press, Enter or Space on an option (Selection). */
@@ -518,7 +523,7 @@ export const listbox = defineBehavior({
     /** Keys on a focused option (Keyboard). */
     const onOptionKeyDown = (key: string, keyEvent: KeyboardEvent) => {
       if (keyEvent.defaultPrevented || isComposing(keyEvent)) return;
-      if (props.isDisabled()) return;
+      if (isDisabled()) return;
       const list = collection();
       const view = keyEvent.view ?? globalThis.window;
       const isAppleKey = view ? isMac(view) : false;
@@ -619,7 +624,7 @@ export const listbox = defineBehavior({
      */
     const onListFocusIn = (focusEvent: FocusEvent) => {
       if (focusEvent.target !== partElement(ctx, 'list')) return;
-      if (props.isDisabled()) return;
+      if (isDisabled()) return;
       moveTo(tabStop());
     };
 
@@ -827,10 +832,11 @@ export const listbox = defineBehavior({
        * spec, Runtime changes 3). Refused while disabled or read-only.
        */
       setValue: (next: readonly string[], change: ChangeOptions): boolean =>
-        props.isDisabled() || props.isReadOnly()
+        isDisabled() || props.isReadOnly()
           ? false
           : props.value.set(next, change),
       field: labelling,
+      isDisabled,
       virtual,
       collection,
       selected,
@@ -872,7 +878,7 @@ export const listbox = defineBehavior({
         ? api.focusedKey()
         : api.tabStop(),
       isEmpty: api.collection().options.length === 0,
-      isDisabled: props.isDisabled(),
+      isDisabled: api.isDisabled(),
       isReadOnly: props.isReadOnly(),
       isRequired: props.isRequired(),
       isInvalid: props.isInvalid(),
@@ -887,7 +893,7 @@ export const listbox = defineBehavior({
   connect({ props, ids, api }) {
     const { root, label, control, description, error } = api.field.connect();
     const isEmpty = api.collection().options.length === 0;
-    const isDisabled = props.isDisabled();
+    const isDisabled = api.isDisabled();
     const isMultiple = props.selectionMode() === 'multiple';
     const state = {
       'data-readonly': flag(props.isReadOnly()),
@@ -966,7 +972,7 @@ export const listbox = defineBehavior({
   },
   connectItem({ props, api }, part, key) {
     const base = api.base();
-    const isListDisabled = props.isDisabled();
+    const isListDisabled = api.isDisabled();
     const common = {
       'data-disabled': flag(isListDisabled),
       'data-readonly': flag(props.isReadOnly()),

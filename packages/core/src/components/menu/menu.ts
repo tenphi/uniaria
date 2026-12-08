@@ -48,11 +48,19 @@
  *   (`createSafeArea`). Its popup is nested: non-modal, placed beside the
  *   item. Escape and the arrow back close one level; an item that runs
  *   closes every level, and Tab closes them all from the root.
+ * - A disabled fieldset (Field spec, A disabled fieldset; owner,
+ *   2026-12-08, #362) around what opens the menu, its trigger, else its
+ *   target, else its popup (a submenu's, inside its parent's item),
+ *   disables it as `isDisabled` does: nothing opens it and every item is
+ *   disabled. The popup sits wherever the consumer renders it, often out of
+ *   the set, so what opens it decides. The trigger's native `disabled`
+ *   stays the `isDisabled` prop's: the set disables it natively.
  */
 
 import {
   changeOf,
   createContextMenu,
+  createFieldsetDisabled,
   createSafeArea,
   firstFocusable,
   focusableWalker,
@@ -261,11 +269,17 @@ export const menu = defineBehavior({
     const { props } = ctx;
     const value = keyList(props.value);
     const isOpen = props.isOpen;
-    const isDisabled = props.isDisabled;
     const isLongPress = () => props.triggerMode() === 'longPress';
     const triggerElement = () => partElement(ctx, 'trigger');
     const popupElement = () => partElement(ctx, 'root');
     const targetElement = () => partElement(ctx, 'target');
+    // Its own `isDisabled`, or a disabled fieldset around what opens it
+    // (see the module notes).
+    const isInDisabledFieldset = createFieldsetDisabled(
+      ctx,
+      () => triggerElement() ?? targetElement() ?? popupElement(),
+    );
+    const isDisabled = () => props.isDisabled() || isInDisabledFieldset();
 
     // As a submenu (Submenus): the menu it opens from, and its item there.
     /** Its item's key in `parent`: `triggerKey`, else the item it sits in. */
@@ -564,7 +578,7 @@ export const menu = defineBehavior({
           return isOpen.set(next, details);
         },
         onDismiss: (detail: PopoverDismissEvent) => ctx.emit('dismiss', detail),
-        isDisabled: isDisabled(),
+        isDisabled: props.isDisabled(),
         isDismissable: props.isDismissable(),
         isKeyboardDismissDisabled: props.isKeyboardDismissDisabled(),
         shouldCloseOnInteractOutside: props.shouldCloseOnInteractOutside(),
@@ -709,7 +723,9 @@ export const menu = defineBehavior({
     const trigger = ctx.use(
       button,
       () => ({
-        isDisabled: isDisabled(),
+        // Its own only: Button follows a disabled fieldset around the
+        // trigger itself, leaving its native `disabled` to the browser.
+        isDisabled: props.isDisabled(),
         shouldPreventFocusOnPress: !isLongPress(),
         onPress: (pressEvent: PressEvent) => {
           const change = changeOf('trigger', pressEvent);
@@ -1179,6 +1195,7 @@ export const menu = defineBehavior({
       },
       closeTree,
       releaseDrag,
+      isDisabled,
       hasFocus: () => list.api.isFocusWithin(),
       isFocusVisible: () => list.api.isFocusVisible(),
     };
@@ -1188,7 +1205,7 @@ export const menu = defineBehavior({
     return {
       value: keysOf(props.value.get()),
       focusedKey: list.focusedKey,
-      isDisabled: props.isDisabled(),
+      isDisabled: api.isDisabled(),
       pendingKeys: list.pendingKeys,
       isOpen: props.isOpen.get(),
       placement: api.layer.api.placement(),
@@ -1200,7 +1217,7 @@ export const menu = defineBehavior({
     const buttonParts = api.trigger.connect();
     const buttonRoot = buttonParts.root as DomPartProps;
     const isOpen = props.isOpen.get();
-    const isDisabled = props.isDisabled();
+    const isDisabled = api.isDisabled();
     const isLongPress = props.triggerMode() === 'longPress';
     const state = {
       'data-open': flag(isOpen),

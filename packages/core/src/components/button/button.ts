@@ -17,6 +17,13 @@
  * link's click. A composing definition's `onPress` returns nothing, so its
  * button never goes pending.
  *
+ * A disabled `<fieldset>` around the root disables it as `isDisabled` does
+ * (Field spec, A disabled fieldset; owner, 2026-12-08, #362), and so every
+ * trigger composed from Button: `data-disabled`, `aria-disabled` and no
+ * tab stop on a root the browser doesn't disable, no presses and no hover.
+ * A native `<button>` is the browser's: the set disables it natively, so
+ * Button writes neither `disabled` nor `aria-disabled` there for the set.
+ *
  * A definition that composes Button can give it a long press through its
  * internal `api.setLongPress()` (Menu's trigger in long press mode, Menu
  * spec, Pointer and touch): `createPress`'s long press, its description
@@ -25,12 +32,14 @@
 
 import {
   changeOf,
+  createFieldsetDisabled,
   createFocus,
   createHover,
   createPending,
   createPress,
   mergeHandlers,
   partEffect,
+  partElement,
   warn,
 } from '../../dom';
 import type { DomPartProps, PressEvent } from '../../dom';
@@ -129,6 +138,13 @@ export const button = defineBehavior({
     const isRendered = (part: OptionalPart) =>
       rendered.get().split(' ').includes(part);
 
+    // Its own `isDisabled`, or a disabled fieldset around it (Field spec, A
+    // disabled fieldset).
+    const isInDisabledFieldset = createFieldsetDisabled(ctx, () =>
+      partElement(ctx, 'root'),
+    );
+    const isDisabled = () => ctx.props.isDisabled() || isInDisabledFieldset();
+
     const pending = createPending(ctx, {
       part: 'root',
       isPending: ctx.props.isPending,
@@ -140,7 +156,7 @@ export const button = defineBehavior({
       part: 'root',
       // Pending refuses presses as disabled does, and prevents the click
       // that would submit a form or follow a link again (Pending).
-      isDisabled: () => ctx.props.isDisabled() || pending.isPending(),
+      isDisabled: () => isDisabled() || pending.isPending(),
       shouldPreventFocusOnPress: ctx.props.shouldPreventFocusOnPress,
       onPressStart: (detail) => ctx.emit('pressStart', detail),
       onPressEnd: (detail) => ctx.emit('pressEnd', detail),
@@ -159,7 +175,7 @@ export const button = defineBehavior({
     // between them.
     const hover = createHover(ctx, {
       part: () => (isRendered('frame') ? 'frame' : 'root'),
-      isDisabled: ctx.props.isDisabled,
+      isDisabled,
     });
     const focus = createFocus(ctx, 'root');
     ctx.watch(focus.isFocused, (isFocused) => {
@@ -186,6 +202,7 @@ export const button = defineBehavior({
     return {
       tooltip,
       isRendered,
+      isDisabled,
       isPressed: press.isPressed,
       isHovered: hover.isHovered,
       isFocused: focus.isFocused,
@@ -204,27 +221,35 @@ export const button = defineBehavior({
       },
     };
   },
-  expose({ props, api }) {
+  expose({ api }) {
     return {
       isPressed: api.isPressed(),
       isHovered: api.isHovered(),
       isFocused: api.isFocused(),
       isFocusVisible: api.isFocusVisible(),
-      isDisabled: props.isDisabled(),
+      isDisabled: api.isDisabled(),
       isPending: api.isPending(),
     };
   },
   connect({ props, ids, api }) {
-    const isDisabled = props.isDisabled();
+    const isDisabled = api.isDisabled();
     const href = props.href();
     const isLink = href !== undefined;
     const isNative = !isLink && NATIVE.has(props.elementType());
-    // Native disabled drops focus; aria-disabled keeps it.
+    // Native disabled drops focus; aria-disabled keeps it. Only its own
+    // `isDisabled` writes it: a disabled fieldset disables a native root
+    // itself, and enables it again at once, where a `disabled` written for
+    // the set would stay until the watcher runs (Field spec, A disabled
+    // fieldset).
     const isNativelyDisabled =
-      isDisabled && isNative && !props.isFocusableWhenDisabled();
+      props.isDisabled() && isNative && !props.isFocusableWhenDisabled();
+    // Disabled by the set alone, which the browser shows on a native root.
+    const isDisabledByBrowser = isNative && isDisabled && !props.isDisabled();
     const isPending = api.isPending();
     // Pending keeps focus, so it says so with aria-disabled (Pending).
-    const isAriaDisabled = !isNativelyDisabled && (isDisabled || isPending);
+    const isAriaDisabled =
+      !isNativelyDisabled &&
+      ((isDisabled && !isDisabledByBrowser) || isPending);
     const isFocusable =
       !isDisabled || props.isFocusableWhenDisabled() || isNative;
     const tabindex = props.shouldExcludeFromTabOrder() ? '-1' : '0';

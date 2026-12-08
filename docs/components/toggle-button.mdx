@@ -319,7 +319,7 @@ and carries the same `reason` and `source` as properties, and
 | `isHovered`      | `boolean` | A mouse or pen is over the root, or anywhere over the frame while one is rendered. Never from touch, never while disabled. |
 | `isFocused`      | `boolean` | The root has focus.                                                                                                        |
 | `isFocusVisible` | `boolean` | The root has focus and the last interaction was a keyboard or screen reader.                                               |
-| `isDisabled`     | `boolean` | The `isDisabled` prop.                                                                                                     |
+| `isDisabled`     | `boolean` | The `isDisabled` prop, or a disabled fieldset around it.                                                                   |
 
 To render something from state in React or Vue, select it, and the component
 renders again only when that value changes (Vue gives a ref):

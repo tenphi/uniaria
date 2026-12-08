@@ -603,14 +603,14 @@ change to you.
 
 ## State
 
-| Field         | Type                                                  | Meaning                                                           |
-| ------------- | ----------------------------------------------------- | ----------------------------------------------------------------- |
-| `isOpen`      | `boolean`                                             | The menu is open.                                                 |
-| `value`       | `readonly string[]`                                   | The checked keys.                                                 |
-| `focusedKey`  | `string \| null`                                      | The item with focus; `null` outside.                              |
-| `isDisabled`  | `boolean`                                             | The menu is disabled.                                             |
-| `pendingKeys` | `readonly string[]`                                   | The items whose action is pending, in the order they ran.         |
-| `placement`   | `'top' \| 'bottom' \| 'left' \| 'right' \| undefined` | The side the popup was placed on; `undefined` while it is hidden. |
+| Field         | Type                                                  | Meaning                                                                                                |
+| ------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `isOpen`      | `boolean`                                             | The menu is open.                                                                                      |
+| `value`       | `readonly string[]`                                   | The checked keys.                                                                                      |
+| `focusedKey`  | `string \| null`                                      | The item with focus; `null` outside.                                                                   |
+| `isDisabled`  | `boolean`                                             | The menu is disabled, by the prop or a disabled fieldset around its trigger (a context menu's target). |
+| `pendingKeys` | `readonly string[]`                                   | The items whose action is pending, in the order they ran.                                              |
+| `placement`   | `'top' \| 'bottom' \| 'left' \| 'right' \| undefined` | The side the popup was placed on; `undefined` while it is hidden.                                      |
 
 Select what you need with `useMenuState`, and the component renders again
 only when it changes. On the custom element, read

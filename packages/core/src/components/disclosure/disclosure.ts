@@ -21,10 +21,17 @@
  * Keeping one expanded) passes Button a focusable disabled state, so the
  * trigger is `aria-disabled` and takes no press or hover, while its own
  * state attributes, `data-disabled` included, stay the disclosure's.
+ *
+ * A disabled `<fieldset>` around it, or around its group, disables it as
+ * `isDisabled` does (Field spec, A disabled fieldset; owner, 2026-12-08,
+ * #362). The trigger's native `disabled` stays its own `isDisabled` and its
+ * group's: the set disables the trigger natively, and enables it again at
+ * once.
  */
 
 import {
   changeOf,
+  createFieldsetDisabled,
   createPanel,
   isDevelopment,
   partElement,
@@ -74,8 +81,21 @@ export const disclosure = defineBehavior({
     /** The group, while this disclosure has a value to be in it by. */
     const group = () =>
       props.value() === undefined ? undefined : ctx.owner(disclosureGroup);
+    // Its own `isDisabled` or its group's: what its trigger takes as
+    // `disabled`.
+    const isNativelyDisabled = () =>
+      props.isDisabled() || (group()?.api.isNativelyDisabled() ?? false);
+    // A disabled fieldset around it, or around its group, disables it too,
+    // but leaves its trigger to the browser (Field spec, A disabled
+    // fieldset).
+    const isInDisabledFieldset = createFieldsetDisabled(
+      ctx,
+      () => partElement(ctx, 'root') ?? partElement(ctx, 'trigger'),
+    );
     const isDisabled = () =>
-      props.isDisabled() || (group()?.state().isDisabled ?? false);
+      isNativelyDisabled() ||
+      isInDisabledFieldset() ||
+      (group()?.state().isDisabled ?? false);
     /** Whether its group keeps it expanded: its trigger can't collapse it. */
     const isKept = () => {
       const value = props.value();
@@ -180,9 +200,10 @@ export const disclosure = defineBehavior({
         // Whatever the trigger is, so Button gives it the right role and
         // keys.
         elementType: partElement(ctx, 'trigger')?.localName ?? 'button',
-        // Kept expanded: `aria-disabled`, focusable, taking no press.
-        isDisabled: isDisabled() || isKept(),
-        isFocusableWhenDisabled: !isDisabled() && isKept(),
+        // Kept expanded: `aria-disabled`, focusable, taking no press. A
+        // disabled fieldset around the trigger disables it through Button.
+        isDisabled: isNativelyDisabled() || isKept(),
+        isFocusableWhenDisabled: !isNativelyDisabled() && isKept(),
         shouldPreventFocusOnPress: props.shouldPreventFocusOnPress(),
         onPress: (pressEvent: PressEvent) =>
           setExpanded(!isExpanded(), changeOf('trigger', pressEvent)),

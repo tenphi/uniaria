@@ -450,21 +450,21 @@ Vue, and as `element.expand()` on the element.
 
 Disclosure:
 
-| Field        | Type      | Meaning                                               |
-| ------------ | --------- | ----------------------------------------------------- |
-| `isExpanded` | `boolean` | The panel shows: its own state, or its group's value. |
-| `isEntering` | `boolean` | The first two frames after it expands.                |
-| `isExiting`  | `boolean` | It is collapsing, until the panel's animations end.   |
-| `isDisabled` | `boolean` | Disabled, by its own prop or its group's.             |
-| `value`      | `string`  | The `value` prop.                                     |
+| Field        | Type      | Meaning                                                        |
+| ------------ | --------- | -------------------------------------------------------------- |
+| `isExpanded` | `boolean` | The panel shows: its own state, or its group's value.          |
+| `isEntering` | `boolean` | The first two frames after it expands.                         |
+| `isExiting`  | `boolean` | It is collapsing, until the panel's animations end.            |
+| `isDisabled` | `boolean` | Disabled, by its own prop, its group's or a disabled fieldset. |
+| `value`      | `string`  | The `value` prop.                                              |
 
 DisclosureGroup:
 
-| Field                    | Type                | Meaning                             |
-| ------------------------ | ------------------- | ----------------------------------- |
-| `value`                  | `readonly string[]` | The expanded disclosures' `value`s. |
-| `allowsMultipleExpanded` | `boolean`           | The `allowsMultipleExpanded` prop.  |
-| `isDisabled`             | `boolean`           | The `isDisabled` prop.              |
+| Field                    | Type                | Meaning                                                  |
+| ------------------------ | ------------------- | -------------------------------------------------------- |
+| `value`                  | `readonly string[]` | The expanded disclosures' `value`s.                      |
+| `allowsMultipleExpanded` | `boolean`           | The `allowsMultipleExpanded` prop.                       |
+| `isDisabled`             | `boolean`           | The `isDisabled` prop, or a disabled fieldset around it. |
 
 The panel stays in the page while closed. To render its content only while
 it is expanded, select it in React or Vue, and the component renders again

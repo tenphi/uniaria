@@ -380,7 +380,7 @@ Both report `layoutchange` and `layoutcommit` with `action`. Call them as
 | `layout`        | `Readonly<Record<string, number>>` | The layout shown. It changes on every move of a drag: select it only when you need it. |
 | `collapsedKeys` | `readonly string[]`                | The panels at their collapsed size, in order.                                          |
 | `isDragging`    | `boolean`                          | A handle is being dragged, by the pointer or a held key.                               |
-| `isDisabled`    | `boolean`                          | The `isDisabled` prop.                                                                 |
+| `isDisabled`    | `boolean`                          | The `isDisabled` prop, or a disabled fieldset around it.                               |
 
 Select what you need, and the component renders again only when it
 changes:

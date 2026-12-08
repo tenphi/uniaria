@@ -611,3 +611,96 @@ describe('growing a textarea', () => {
     });
   });
 });
+
+describe('in a disabled fieldset', () => {
+  /** Lets the fieldset's change reach the input, and the flush after it. */
+  const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+  /** A started TextInput on an input inside a `<fieldset>`. */
+  function startInSet(props: Record<string, unknown> = {}) {
+    const set = document.createElement('fieldset');
+    const input = document.createElement('input');
+    set.append(input);
+    document.body.append(set);
+    const instance = createInstance(textInput, {
+      props: props as never,
+      env: { document },
+    });
+    const binder = createBinder(instance, { host: set });
+    binder.attach('root', input);
+    instance.start();
+    binder.start();
+    stops.push(() => {
+      binder.stop();
+      instance.stop();
+    });
+    return { instance, set, input };
+  }
+
+  it('follows the set live, and leaves the input to the browser', async () => {
+    const { instance, set, input } = startInSet();
+    set.disabled = true;
+    await settle();
+    expect(instance.getState().isDisabled).toBe(true);
+    expect(input.hasAttribute('data-disabled')).toBe(true);
+    expect(input.matches(':disabled')).toBe(true);
+    expect(input.hasAttribute('disabled')).toBe(false);
+
+    // The browser enables the input with the set, in the same task.
+    set.disabled = false;
+    expect(input.matches(':disabled')).toBe(false);
+    await settle();
+    expect(instance.getState().isDisabled).toBe(false);
+    expect(input.hasAttribute('data-disabled')).toBe(false);
+  });
+
+  it('keeps its own isDisabled as the native disabled', async () => {
+    const { instance, set, input } = startInSet({ isDisabled: true });
+    set.disabled = true;
+    await settle();
+    set.disabled = false;
+    await settle();
+    expect(input.hasAttribute('disabled')).toBe(true);
+    expect(instance.getState().isDisabled).toBe(true);
+  });
+
+  it('submits nothing from a textarea in the set', async () => {
+    const set = document.createElement('fieldset');
+    const textarea = document.createElement('textarea');
+    set.append(textarea);
+    document.body.append(set);
+    const submits: string[] = [];
+    const instance = createInstance(textInput, {
+      props: {
+        submitShortcut: 'enter',
+        onValueSubmit: (value: string) => submits.push(value),
+      } as never,
+      env: { document },
+    });
+    const binder = createBinder(instance, { host: set });
+    binder.attach('root', textarea);
+    instance.start();
+    binder.start();
+    stops.push(() => {
+      binder.stop();
+      instance.stop();
+    });
+    const enter = () =>
+      textarea.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Enter',
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+
+    set.disabled = true;
+    await settle();
+    enter();
+    expect(submits).toEqual([]);
+    set.disabled = false;
+    await settle();
+    enter();
+    expect(submits).toEqual(['']);
+  });
+});
