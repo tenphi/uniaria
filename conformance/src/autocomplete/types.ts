@@ -23,12 +23,19 @@ export interface AutocompleteProps extends VirtualizationProps {
   inputValue: string;
   defaultInputValue: string;
   shouldHighlightFirstMatch: boolean;
+  /**
+   * A custom filter, a built-in one by name (`'fuzzy'`: owner, 2026-12-08,
+   * #362), or `false`.
+   */
   filter:
     | ((
         textValue: string,
         inputValue: string,
         item: AutocompleteItem,
       ) => boolean)
+    | 'contains'
+    | 'startsWith'
+    | 'fuzzy'
     | false;
   isDisabled: boolean;
   isReadOnly: boolean;
