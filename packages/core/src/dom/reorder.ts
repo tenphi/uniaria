@@ -88,6 +88,7 @@ import type { AutoScroll, AutoScrollSettings } from './auto-scroll';
 import { changeOf, requestChange } from './change';
 import { createDrag } from './drag';
 import { isComposing } from './events';
+import { isFocusable } from './focusable';
 import { keepFocus } from './keep-focus';
 import { isRtl } from './locale';
 import { isTextEntry } from './shortcuts';
@@ -320,11 +321,20 @@ export function focusIn(item: HTMLElement | null): HTMLElement | null {
     : null;
 }
 
+/** Whether focus can go to `element` now: not disabled, inert or hidden. */
+const canTakeFocus = (
+  element: HTMLElement | null | undefined,
+): element is HTMLElement =>
+  !!element?.isConnected &&
+  !element.matches(':disabled') &&
+  isFocusable(element);
+
 /**
  * Puts focus back in `key`'s item when a render that moved its node dropped
  * it (`keepFocus`): where it was in the item (`focused`: a handle, a
  * button), on a node the framework moved, or on the item's handle when it
- * made the item anew, else on the item.
+ * made the item anew, else on the item. A control that can't take focus
+ * any more (a "Move up" button disabled at the top) is skipped.
  */
 export function keepItemFocus(
   key: string,
@@ -336,8 +346,9 @@ export function keepItemFocus(
   keepFocus(() => {
     const node = item(key);
     if (!node) return null;
-    if (focused?.isConnected && node.contains(focused)) return focused;
-    return wasOnHandle ? (handle(key) ?? node) : node;
+    if (canTakeFocus(focused) && node.contains(focused)) return focused;
+    const handleNode = wasOnHandle ? handle(key) : null;
+    return canTakeFocus(handleNode) ? handleNode : node;
   });
 }
 
