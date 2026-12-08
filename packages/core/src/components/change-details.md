@@ -80,7 +80,7 @@ their `dismiss` events already report.
 | `scroll`     | Its anchor scrolled out of view; a canvas panned or zoomed by the wheel, or panned by a scroll the browser gave it.                                                                                                          |
 | `close`      | A close part, or a dialog's `method="dialog"` form.                                                                                                                                                                          |
 | `parent`     | The overlay it was opened from closed.                                                                                                                                                                                       |
-| `browser`    | The browser closed it (a light-dismiss UniAria didn't start), or find in page expanded a disclosure.                                                                                                                         |
+| `browser`    | The browser closed it (a light-dismiss UniAria didn't start), or find in page expanded a disclosure or showed a tab's panel.                                                                                                 |
 | `typing`     | Typing in a combobox or autocomplete opened its list.                                                                                                                                                                        |
 | `reset`      | A form reset; a splitter's panel put back at its default size.                                                                                                                                                               |
 | `drag`       | An item dragged, or picked up and moved with the keyboard, and dropped; a slider's thumb dragged, or the drag canceled with Escape; a splitter's handle dragged; a canvas panned or pinched; a connection dropped on a port. |
@@ -148,7 +148,7 @@ differently for it.
 | Popover                         | `isOpen`                 | `trigger`, `escape`, `outside`, `blur`, `scroll`, `close`, `parent`, `browser`, `action`                                      |
 | Dialog                          | `isOpen`                 | `trigger`, `escape`, `outside`, `close` (a `method="dialog"` submit too), `browser`, `parent`, `action`                       |
 | Tooltip                         | `isOpen`                 | `hover`, `focus`, `trigger`, `escape`, `action`                                                                               |
-| Tabs                            | `value`                  | `option` (a press, Enter or Space), `navigation` (arrows, Home and End), `action`                                             |
+| Tabs                            | `value`                  | `option` (a press, Enter or Space), `navigation` (arrows, Home and End), `browser` (find in page), `action`                   |
 | Field                           | `value`                  | `input`, `action`                                                                                                             |
 | Slider                          | `value`                  | `drag` (a thumb, and Escape back), `press` (the track), `step` (a key), `input` (a screen reader), `reset`, `action`          |
 | Splitter                        | `layout`                 | `drag`, `step` (arrows, Home and End), `collapse`, `reset` (a double-click), `resize`, `action`                               |
