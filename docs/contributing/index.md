@@ -214,7 +214,7 @@ request's CI passed on, which the `changes` job checks.
   system libraries. That runs the conformance scenarios in three engines and
   every adapter, spoken-output checks included; only the scenarios that need
   a real screen reader wait for the nightly run. Chromium and WebKit run in
-  a job each, three files per core. Firefox runs its files one at a time,
+  a job each, two files per core. Firefox runs its files one at a time,
   so it is split in four jobs: each adapter's conformance files, and the
   rest. A pull request that changes only `docs/`, Markdown or `.changeset/`
   skips these jobs, since no test reads those files.

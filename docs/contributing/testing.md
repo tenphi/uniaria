@@ -68,7 +68,7 @@ keep caches in `node_modules/.cache` and so re-check only what changed, the
 DOM-free tests, the conformance separation check and, when the branch changes
 the site, its checks. Then it runs the browser tests the branch's changes
 reach (`vitest --changed`, from where the branch left `main`, uncommitted
-files included) in Chromium, three files per core, since browser tests mostly
+files included) in Chromium, two files per core, since browser tests mostly
 wait rather than compute. `pnpm check --all` runs every browser test in
 Chromium. CI runs them all in every engine.
 
