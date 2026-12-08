@@ -25,19 +25,30 @@
  * input, stopping the other handles' keys, drags and Enter and an agent's
  * actions but not the app's, ending a drag, and read as disabled.
  *
+ * Phase 31, the second step (owner, 2026-12-08, #362): a hit area around
+ * a thin handle, 10px across for a mouse and 24 for a touch, where a press
+ * drags the handle, focuses it and clicks nothing beneath, and a hover
+ * marks it; what it leaves alone (a press the page prevented, another
+ * button, a popover over it, a disabled handle or splitter, a handle as
+ * wide already); handles that cross, which one press drags together, and
+ * two of one orientation, which it doesn't; and the page's cursor while a
+ * handle is hovered or dragged, at a limit, right to left and vertical,
+ * under any cursor the consumer sets.
+ *
  * Every scenario passes `panels`, which React needs and the element then
  * takes as set; reading panels from markup is the element's own test.
  *
  * Geometry: a horizontal splitter is 400px of panels plus 2px per handle,
  * so a percent is 4px. A drag moves the pointer to a mark: an element of
  * the template, `pointer-events: none`, whose center sits at the mark's
- * pixel along the axis, counted from the root's start edge.
+ * pixel along the axis, counted from the root's start edge. A spot is a
+ * mark in two dimensions, `[x, y]` from the root's top left corner.
  */
 
 import { createAgent } from '@uniaria/core/agent';
 import type { ActResult, Agent, AgentComponent } from '@uniaria/core/agent';
 import type { ValueStorage } from '@uniaria/core/preferences';
-import { defineConformance, h, partSelector } from '@uniaria/testing';
+import { defineConformance, h, nested, partSelector } from '@uniaria/testing';
 import type {
   KeyboardInput,
   Mounted,
@@ -59,6 +70,12 @@ const PHASE = { phase: 11 } as const;
 const TOUCH = { phase: 11, needs: ['touch'] } as const;
 /** Saved layouts and disabled handles (owner, 2026-12-08, #362). */
 const PHASE_30 = { phase: 30 } as const;
+/**
+ * The hit area, handles that cross and the page's cursor (owner,
+ * 2026-12-08, #362).
+ */
+const PHASE_31 = { phase: 31 } as const;
+const TOUCH_31 = { phase: 31, needs: ['touch'] } as const;
 
 const EVENTS = ['layoutChange', 'layoutCommit'];
 
@@ -102,6 +119,8 @@ const STYLE = h(
     ' .sp-root.sp-3 { width: 404px }' +
     ' .sp-root.sp-v { width: 120px; height: 402px }' +
     ' .sp-root.sp-v.sp-3 { height: 404px }' +
+    ' .sp-root.sp-inner.sp-v { position: absolute; top: 0; left: 202px;' +
+    ' width: 200px; height: 102px }' +
     ' .sp-panel { overflow: hidden; margin: 0; padding: 0; border: 0 }' +
     ' .sp-handle { flex: none; box-sizing: border-box; width: 2px;' +
     ' margin: 0; padding: 0; border: 0; background: #888 }' +
@@ -130,6 +149,8 @@ interface SplitterOptions {
   readonly isNamed?: boolean;
   /** Where along the axis the marks a drag moves to are, in pixels. */
   readonly marks?: readonly number[];
+  /** Marks in two dimensions, `[x, y]` in pixels from the top left corner. */
+  readonly spots?: readonly (readonly [number, number])[];
   /** Text fields before and after, for Tab. */
   readonly isBetween?: boolean;
 }
@@ -147,6 +168,7 @@ function splitter({
   content = {},
   isNamed = true,
   marks = [],
+  spots = [],
   isBetween = false,
 }: SplitterOptions = {}): TemplateNode[] {
   const children: TemplateNode[] = [];
@@ -169,7 +191,7 @@ function splitter({
       }),
     );
   });
-  if (marks.length > 0) {
+  if (marks.length > 0 || spots.length > 0) {
     children.push(
       h(
         'div',
@@ -179,6 +201,13 @@ function splitter({
             id: `mark-${mark}`,
             class: 'sp-mark',
             style: `${isVertical ? 'top' : 'left'}: ${mark - 1}px`,
+          }),
+        ),
+        ...spots.map(([x, y]) =>
+          h('div', {
+            id: `spot-${x}-${y}`,
+            class: 'sp-mark',
+            style: `left: ${x - 1}px; top: ${y - 1}px`,
           }),
         ),
       ),
@@ -231,6 +260,23 @@ const handle = (mounted: MountedSplitter, key: string) =>
   itemPart(mounted, 'handle', key);
 const mark = (mounted: MountedSplitter, at: number) =>
   byId(mounted, `mark-${at}`);
+const spot = (mounted: MountedSplitter, x: number, y: number) =>
+  byId(mounted, `spot-${x}-${y}`);
+
+/** The cursor the page shows outside the splitter: its container's. */
+function pageCursor(mounted: MountedSplitter): string {
+  return getComputedStyle(mounted.container).cursor;
+}
+
+/**
+ * Waits two frames, before checking that a hover changed nothing: a hover
+ * beside a handle may be read once a frame.
+ */
+function frames(): Promise<void> {
+  return new Promise((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+  );
+}
 
 /** The details of every recorded event of one name, in order. */
 function details(mounted: MountedSplitter, name: string): unknown[] {
@@ -2315,6 +2361,584 @@ export const splitterConformance = defineConformance<
         );
       },
       PHASE_30,
+    );
+  });
+
+  group('hit area', () => {
+    scenario(
+      'a mouse press 3px beside a thin handle drags it as a press on it does, and focuses it without a ring',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({ marks: [197, 237] }),
+          props: { panels: TWO },
+          events: EVENTS,
+        });
+        const separator = handle(mounted, 'files');
+        await pointer.down(mark(mounted, 197));
+        expect(activeElement(mounted)).toBe(separator);
+        expect(separator.hasAttribute('data-focus-visible')).toBe(false);
+        await pointer.move(mark(mounted, 237));
+        expectLayout(mounted.state().layout, { files: 60, editor: 40 });
+        expect(mounted.state().isDragging).toBe(true);
+        expect(separator.hasAttribute('data-dragging')).toBe(true);
+        await pointer.up();
+        expect(mounted.state().isDragging).toBe(false);
+        expectLayouts(commits(mounted), [{ files: 60, editor: 40 }]);
+        expect(activeElement(mounted)).toBe(separator);
+      },
+      PHASE_31,
+    );
+
+    scenario(
+      'a mouse press 3px below a vertical handle drags it too',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({ isVertical: true, marks: [205, 165] }),
+          props: { panels: TWO, orientation: 'vertical' },
+          events: EVENTS,
+        });
+        await pointer.down(mark(mounted, 205));
+        expect(activeElement(mounted)).toBe(handle(mounted, 'files'));
+        await pointer.move(mark(mounted, 165));
+        await pointer.up();
+        expectLayout(mounted.state().layout, { files: 40, editor: 60 });
+        expectLayouts(commits(mounted), [{ files: 40, editor: 60 }]);
+      },
+      PHASE_31,
+    );
+
+    scenario(
+      'a mouse press 6px beside a thin handle stays the content’s',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({ marks: [194, 234] }),
+          props: { panels: TWO },
+          events: EVENTS,
+        });
+        await pointer.down(mark(mounted, 194));
+        expect(activeElement(mounted)).not.toBe(handle(mounted, 'files'));
+        await pointer.move(mark(mounted, 234));
+        expect(mounted.state().isDragging).toBe(false);
+        await pointer.up();
+        expectLayout(mounted.state().layout, { files: 50, editor: 50 });
+        expect(mounted.events).toEqual([]);
+      },
+      PHASE_31,
+    );
+
+    scenario(
+      'a handle 10px wide or more takes presses only on its box',
+      async ({ mount, pointer }) => {
+        // 390px of panels: Files ends at 195, and the handle at 207.
+        const mounted = await mount({
+          template: splitter({
+            handle: { files: { style: 'width: 12px' } },
+            marks: [193, 233],
+          }),
+          props: { panels: TWO },
+          events: EVENTS,
+        });
+        await pointer.down(mark(mounted, 193));
+        expect(activeElement(mounted)).not.toBe(handle(mounted, 'files'));
+        await pointer.move(mark(mounted, 233));
+        await pointer.up();
+        expectLayout(mounted.state().layout, { files: 50, editor: 50 });
+        expect(mounted.events).toEqual([]);
+      },
+      PHASE_31,
+    );
+
+    scenario(
+      'a touch 9px beside a thin handle drags it, with no hover and no cursor; one 15px beside doesn’t',
+      async ({ mount, touch }) => {
+        const mounted = await mount({
+          template: splitter({ marks: [185, 225, 191, 231] }),
+          props: { panels: TWO },
+          events: EVENTS,
+        });
+        const separator = handle(mounted, 'files');
+        await touch.down(mark(mounted, 185));
+        await touch.move(mark(mounted, 225));
+        await touch.up();
+        expectLayout(mounted.state().layout, { files: 50, editor: 50 });
+        expect(mounted.events).toEqual([]);
+
+        await touch.down(mark(mounted, 191));
+        await touch.move(mark(mounted, 231));
+        expect(mounted.state().isDragging).toBe(true);
+        expect(separator.hasAttribute('data-dragging')).toBe(true);
+        expect(separator.hasAttribute('data-hovered')).toBe(false);
+        expect(pageCursor(mounted)).toBe('auto');
+        await touch.up();
+        expectLayout(mounted.state().layout, { files: 60, editor: 40 });
+        expectLayouts(commits(mounted), [{ files: 60, editor: 40 }]);
+      },
+      TOUCH_31,
+    );
+
+    scenario(
+      'hovering beside a handle marks it data-hovered until the pointer leaves',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({ marks: [197] }),
+          props: { panels: TWO },
+        });
+        const separator = handle(mounted, 'files');
+        await pointer.move(mark(mounted, 197));
+        await expect
+          .poll(() => separator.hasAttribute('data-hovered'))
+          .toBe(true);
+        await pointer.moveOutside(mounted.part());
+        await expect
+          .poll(() => separator.hasAttribute('data-hovered'))
+          .toBe(false);
+      },
+      PHASE_31,
+    );
+
+    scenario(
+      'a press the page prevented, or with another button, starts no drag beside the handle or on it',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({ marks: [197, 237, 241] }),
+          props: { panels: TWO },
+          events: EVENTS,
+        });
+        const separator = handle(mounted, 'files');
+        for (const button of ['right', 'middle'] as const) {
+          await pointer.down(mark(mounted, 197), { button });
+          expect(activeElement(mounted)).not.toBe(separator);
+          await pointer.move(mark(mounted, 237));
+          await pointer.up({ button });
+        }
+        expectLayout(mounted.state().layout, { files: 50, editor: 50 });
+        expect(mounted.events).toEqual([]);
+
+        // Content that must keep its presses prevents them.
+        const root = mounted.part();
+        const prevent = (event: Event) => event.preventDefault();
+        root.addEventListener('pointerdown', prevent);
+        await pointer.down(mark(mounted, 197));
+        expect(activeElement(mounted)).not.toBe(separator);
+        await pointer.move(mark(mounted, 237));
+        expect(mounted.state().isDragging).toBe(false);
+        await pointer.up();
+        await pointer.down(separator);
+        await pointer.move(mark(mounted, 241));
+        expect(mounted.state().isDragging).toBe(false);
+        expect(separator.hasAttribute('data-dragging')).toBe(false);
+        await pointer.up();
+        root.removeEventListener('pointerdown', prevent);
+        expectLayout(mounted.state().layout, { files: 50, editor: 50 });
+        expect(mounted.events).toEqual([]);
+      },
+      PHASE_31,
+    );
+
+    scenario(
+      'the click a press beside the handle causes doesn’t reach the content under it',
+      async ({ mount, pointer }) => {
+        // Beside: x from 194 to 200, centered 3px from the handle. Away:
+        // from 150 to 156.
+        const button = (id: string, left: number) =>
+          h('button', {
+            id,
+            type: 'button',
+            'aria-label': title(id),
+            style:
+              `position: absolute; left: ${left}px; top: 40px; width: 6px;` +
+              ' height: 20px; margin: 0; padding: 0; border: 0',
+          });
+        const mounted = await mount({
+          template: splitter({
+            content: {
+              files: ['Files', button('beside', 194), button('away', 150)],
+            },
+          }),
+          props: { panels: TWO },
+          events: EVENTS,
+        });
+        const clicks: string[] = [];
+        for (const id of ['beside', 'away']) {
+          byId(mounted, id).addEventListener('click', () => clicks.push(id));
+        }
+        await pointer.click(byId(mounted, 'beside'));
+        expect(clicks).toEqual([]);
+        expect(activeElement(mounted)).toBe(handle(mounted, 'files'));
+        expect(mounted.state().isDragging).toBe(false);
+        expectLayout(mounted.state().layout, { files: 50, editor: 50 });
+        await pointer.click(byId(mounted, 'away'));
+        expect(clicks).toEqual(['away']);
+      },
+      PHASE_31,
+    );
+
+    scenario(
+      'a popover open over the hit area keeps its presses, though its markup sits in a panel',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({
+            content: {
+              files: [
+                'Files',
+                h('div', {
+                  id: 'over',
+                  popover: 'manual',
+                  style:
+                    'position: fixed; inset: auto; width: 6px; height: 30px;' +
+                    ' margin: 0; padding: 0; border: 0',
+                }),
+              ],
+            },
+          }),
+          props: { panels: TWO },
+          events: EVENTS,
+        });
+        const separator = handle(mounted, 'files');
+        const over = byId(mounted, 'over');
+        // From 194 to 200, as the content beside the handle would be.
+        const box = mounted.part().getBoundingClientRect();
+        over.style.left = `${box.left + 194}px`;
+        over.style.top = `${box.top + 40}px`;
+        over.showPopover();
+        const clicks: Event[] = [];
+        over.addEventListener('click', (event) => clicks.push(event));
+        await pointer.down(over);
+        expect(mounted.state().isDragging).toBe(false);
+        expect(separator.hasAttribute('data-dragging')).toBe(false);
+        expect(activeElement(mounted)).not.toBe(separator);
+        await pointer.up();
+        expect(clicks).toHaveLength(1);
+        expectLayout(mounted.state().layout, { files: 50, editor: 50 });
+        expect(mounted.events).toEqual([]);
+        over.hidePopover();
+      },
+      PHASE_31,
+    );
+
+    scenario(
+      'a disabled handle, and every handle of a disabled splitter, has no hit area',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({ marks: [197, 237] }),
+          props: { panels: TWO, disabledHandleKeys: ['files'] },
+          events: EVENTS,
+        });
+        const separator = handle(mounted, 'files');
+        const tryBeside = async () => {
+          await pointer.move(mark(mounted, 197));
+          await frames();
+          expect(separator.hasAttribute('data-hovered')).toBe(false);
+          expect(pageCursor(mounted)).toBe('auto');
+          await pointer.down(mark(mounted, 197));
+          expect(activeElement(mounted)).not.toBe(separator);
+          await pointer.move(mark(mounted, 237));
+          expect(mounted.state().isDragging).toBe(false);
+          await pointer.up();
+          expectLayout(mounted.state().layout, { files: 50, editor: 50 });
+          expect(mounted.events).toEqual([]);
+        };
+        await tryBeside();
+        await pointer.moveOutside(mounted.part());
+        await mounted.setProps({ disabledHandleKeys: [], isDisabled: true });
+        await tryBeside();
+      },
+      PHASE_31,
+    );
+
+    scenario(
+      'hovering beside a handle and dragging from there render nothing',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({ marks: [197, 237] }),
+          props: { panels: TWO },
+        });
+        const renders = mounted.renderCount();
+        const separator = handle(mounted, 'files');
+        await pointer.move(mark(mounted, 197));
+        await expect
+          .poll(() => separator.hasAttribute('data-hovered'))
+          .toBe(true);
+        await pointer.down(mark(mounted, 197));
+        await pointer.move(mark(mounted, 237));
+        await pointer.up();
+        await pointer.moveOutside(mounted.part());
+        await expect.poll(() => pageCursor(mounted)).toBe('auto');
+        expectLayout(mounted.state().layout, { files: 60, editor: 40 });
+        expect(mounted.renderCount()).toBe(renders);
+      },
+      PHASE_31,
+    );
+  });
+
+  group('handles that cross', () => {
+    /** A vertical splitter in Editor, laid over it at the outer root's 202px. */
+    const crossing = () =>
+      splitter({
+        spots: [
+          [203, 47],
+          [243, 57],
+        ],
+        content: {
+          editor: [
+            nested(
+              'splitter',
+              {
+                panels: [{ key: 'code' }, { key: 'terminal' }],
+                orientation: 'vertical',
+              },
+              h(
+                'div',
+                { part: 'root', class: 'sp-root sp-2 sp-v sp-inner' },
+                h(
+                  'div',
+                  { part: 'panel', 'data-key': 'code', class: 'sp-panel' },
+                  'Code',
+                ),
+                h('div', {
+                  part: 'handle',
+                  'data-key': 'code',
+                  class: 'sp-handle',
+                  'aria-label': 'Code',
+                }),
+                h(
+                  'div',
+                  { part: 'panel', 'data-key': 'terminal', class: 'sp-panel' },
+                  'Terminal',
+                ),
+              ),
+            ),
+          ],
+        },
+      });
+
+    scenario(
+      'a press where a nested splitter’s handle meets its parent’s drags both; the nearer takes focus',
+      async ({ mount, pointer }) => {
+        // The outer handle spans x 200 to 202; the inner one y 50 to 52,
+        // from x 202. At [203, 47] the outer is 1px away and the inner 3px.
+        const mounted = await mount({
+          template: crossing(),
+          props: { panels: TWO },
+          events: EVENTS,
+        });
+        const outer = handle(mounted, 'files');
+        const inner = handle(mounted, 'code');
+        await pointer.move(spot(mounted, 203, 47));
+        await expect.poll(() => outer.hasAttribute('data-hovered')).toBe(true);
+        await expect.poll(() => inner.hasAttribute('data-hovered')).toBe(true);
+        await expect.poll(() => pageCursor(mounted)).toBe('move');
+
+        await pointer.down(spot(mounted, 203, 47));
+        expect(activeElement(mounted)).toBe(outer);
+        await pointer.move(spot(mounted, 243, 57));
+        expect(outer.hasAttribute('data-dragging')).toBe(true);
+        expect(inner.hasAttribute('data-dragging')).toBe(true);
+        expectLayout(mounted.state().layout, { files: 60, editor: 40 });
+        expect(inner.getAttribute('aria-valuenow')).toBe('60');
+        await expect.poll(() => pageCursor(mounted)).toBe('move');
+        await pointer.up();
+        expect(outer.hasAttribute('data-dragging')).toBe(false);
+        expect(inner.hasAttribute('data-dragging')).toBe(false);
+        expectLayouts(commits(mounted), [{ files: 60, editor: 40 }]);
+        expect(inner.getAttribute('aria-valuenow')).toBe('60');
+      },
+      PHASE_31,
+    );
+
+    scenario(
+      'two handles of one orientation never drag together: the nearer one does',
+      async ({ mount, pointer }) => {
+        // Editor is 4px wide, from 198 to 202, between the two handles: at
+        // 199 Files' handle is 1px away and Editor's 3px.
+        const mounted = await mount({
+          template: splitter({
+            keys: ['files', 'editor', 'preview'],
+            marks: [199, 179],
+          }),
+          props: {
+            panels: [
+              { key: 'files', defaultSize: 49 },
+              { key: 'editor', defaultSize: 1 },
+              { key: 'preview', defaultSize: 50 },
+            ],
+          },
+          events: EVENTS,
+        });
+        await pointer.down(mark(mounted, 199));
+        expect(activeElement(mounted)).toBe(handle(mounted, 'files'));
+        await pointer.move(mark(mounted, 179));
+        expect(handle(mounted, 'files').hasAttribute('data-dragging')).toBe(
+          true,
+        );
+        expect(handle(mounted, 'editor').hasAttribute('data-dragging')).toBe(
+          false,
+        );
+        await pointer.up();
+        expectLayout(mounted.state().layout, {
+          files: 44,
+          editor: 6,
+          preview: 50,
+        });
+        expectLayouts(commits(mounted), [
+          { files: 44, editor: 6, preview: 50 },
+        ]);
+      },
+      PHASE_31,
+    );
+  });
+
+  group('the page’s cursor', () => {
+    scenario(
+      'hovering a handle, or beside it, shows its cursor on the whole page until the pointer leaves',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({ marks: [197] }),
+          props: { panels: TWO },
+        });
+        expect(pageCursor(mounted)).toBe('auto');
+        await pointer.move(mark(mounted, 197));
+        await expect.poll(() => pageCursor(mounted)).toBe('col-resize');
+        expect(getComputedStyle(panel(mounted, 'files')).cursor).toBe(
+          'col-resize',
+        );
+        await pointer.moveOutside(mounted.part());
+        await expect.poll(() => pageCursor(mounted)).toBe('auto');
+        await pointer.move(handle(mounted, 'files'));
+        await expect.poll(() => pageCursor(mounted)).toBe('col-resize');
+        await pointer.moveOutside(mounted.part());
+        await expect.poll(() => pageCursor(mounted)).toBe('auto');
+      },
+      PHASE_31,
+    );
+
+    scenario(
+      'a mouse drag keeps the cursor wherever the pointer goes, shows the limit’s at a limit, and takes it away once it ends',
+      async ({ mount, pointer }) => {
+        // Files at 25, from 10 to 60: the handle starts at 100.
+        const mounted = await mount({
+          template: splitter({ marks: [121, 21] }),
+          props: { panels: BOUNDED },
+        });
+        await pointer.down(handle(mounted, 'files'));
+        await pointer.move(mark(mounted, 121));
+        await expect.poll(() => pageCursor(mounted)).toBe('col-resize');
+        await pointer.move(mark(mounted, 21));
+        expectLayout(mounted.state().layout, { files: 10, editor: 90 });
+        await expect.poll(() => pageCursor(mounted)).toBe('e-resize');
+        // The handle stays at 40, 19px from the pointer.
+        await pointer.up();
+        await expect.poll(() => pageCursor(mounted)).toBe('auto');
+      },
+      PHASE_31,
+    );
+
+    scenario(
+      'a handle at a limit shows the way it can go; one that can’t move either way, the plain cursor',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter(),
+          props: { panels: BOUNDED, layout: { files: 10, editor: 90 } },
+        });
+        const separator = handle(mounted, 'files');
+        const hovered = async (cursor: string) => {
+          await pointer.move(separator);
+          await expect.poll(() => pageCursor(mounted)).toBe(cursor);
+          await pointer.moveOutside(mounted.part());
+          await expect.poll(() => pageCursor(mounted)).toBe('auto');
+        };
+        await hovered('e-resize');
+        await mounted.setProps({ layout: { files: 60, editor: 40 } });
+        await hovered('w-resize');
+        await mounted.setProps({
+          panels: [
+            { key: 'files', minSize: 50, maxSize: 50 },
+            { key: 'editor' },
+          ],
+          layout: { files: 50, editor: 50 },
+        });
+        expect(values(separator)).toEqual(['50', '50', '50']);
+        await hovered('col-resize');
+      },
+      PHASE_31,
+    );
+
+    scenario(
+      'right to left, the limit cursors point the other way',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({ root: { dir: 'rtl' } }),
+          props: { panels: BOUNDED, layout: { files: 10, editor: 90 } },
+        });
+        const separator = handle(mounted, 'files');
+        await pointer.move(separator);
+        await expect.poll(() => pageCursor(mounted)).toBe('w-resize');
+        await pointer.moveOutside(mounted.part());
+        await expect.poll(() => pageCursor(mounted)).toBe('auto');
+        await mounted.setProps({ layout: { files: 60, editor: 40 } });
+        await pointer.move(separator);
+        await expect.poll(() => pageCursor(mounted)).toBe('e-resize');
+      },
+      PHASE_31,
+    );
+
+    scenario(
+      'a vertical splitter’s handle shows row-resize, s-resize at its smallest and n-resize at its largest',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({ isVertical: true }),
+          props: {
+            panels: BOUNDED,
+            orientation: 'vertical',
+            layout: { files: 25, editor: 75 },
+          },
+        });
+        const separator = handle(mounted, 'files');
+        const hovered = async (cursor: string) => {
+          await pointer.move(separator);
+          await expect.poll(() => pageCursor(mounted)).toBe(cursor);
+          await pointer.moveOutside(mounted.part());
+          await expect.poll(() => pageCursor(mounted)).toBe('auto');
+        };
+        await hovered('row-resize');
+        await mounted.setProps({ layout: { files: 10, editor: 90 } });
+        await hovered('s-resize');
+        await mounted.setProps({ layout: { files: 60, editor: 40 } });
+        await hovered('n-resize');
+      },
+      PHASE_31,
+    );
+
+    scenario(
+      'any cursor the consumer sets wins, inline or in a style sheet, on a handle or elsewhere',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({
+            marks: [197],
+            handle: { files: { style: 'cursor: ew-resize' } },
+            content: {
+              files: [
+                h('span', { id: 'inline', style: 'cursor: text' }, 'Files'),
+              ],
+              editor: [
+                h('style', null, '.sp-own { cursor: pointer }'),
+                h('span', { id: 'sheet', class: 'sp-own' }, 'Editor'),
+              ],
+            },
+          }),
+          props: { panels: TWO },
+        });
+        await pointer.move(mark(mounted, 197));
+        await expect.poll(() => pageCursor(mounted)).toBe('col-resize');
+        expect(getComputedStyle(byId(mounted, 'inline')).cursor).toBe('text');
+        expect(getComputedStyle(byId(mounted, 'sheet')).cursor).toBe('pointer');
+        expect(getComputedStyle(handle(mounted, 'files')).cursor).toBe(
+          'ew-resize',
+        );
+        await pointer.moveOutside(mounted.part());
+        await expect.poll(() => pageCursor(mounted)).toBe('auto');
+      },
+      PHASE_31,
     );
   });
 });
