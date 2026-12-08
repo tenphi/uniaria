@@ -198,7 +198,7 @@ off.
 **Asking for a change.** The interactions that change a value
 (`createReorder`, `createTransfer`, `createTreeReorder`, `createMove`,
 `createResize`, `createSpans`, `createViewport`, `createConnect`,
-`createArea` and `createCellRange`) ask for it through a callback that gets
+`createArea`, `createCellRange` and `createInputHistory`) ask for it through a callback that gets
 the change's details: pass them on to your bindable's `set()`. A change is
 refused only when those details are cancelled, by you with
 `change.cancel()` or by the bindable's owner cancelling the details it got.
@@ -2392,6 +2392,69 @@ where the value shows, such as with `aria-describedby` pointing at "Press
 F2 to rename". Inside a list or a grid built on
 [`createRovingFocus`](#createrovingfocus), arrow keys typed in the field
 also reach the item's handler: ignore them there while editing.
+
+### createInputHistory
+
+```ts
+createInputHistory<T>(options: InputHistoryOptions<T>): InputHistory
+```
+
+Brings back earlier values with the arrow keys, as a terminal or a chat box
+does. ArrowUp brings back the previous value, ArrowDown the next one, and
+ArrowDown past the newest brings back what was being typed.
+
+| Option                        | Description                                                                                                                                                                 |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entries()`                   | The earlier values, oldest first, such as the messages sent.                                                                                                                |
+| `read()`                      | The value the field shows now.                                                                                                                                              |
+| `write(value, change)`        | Shows a value, as if typed. Pass `change` on to your bindable's `set()`. Its reason is `navigation` and its event the key press.                                            |
+| `isAtEdge?(direction, event)` | Whether the caret can't go further `'up'` or `'down'`, so the arrow reaches the earlier values. By default, anywhere in a text input; the first and last row of a textarea. |
+| `getEntryKey?(entry)`         | A key for each value, like a message's id. With it, entries made again from the same messages keep the place and the edits.                                                 |
+
+It returns `keydown(event)`, which handles ArrowUp and ArrowDown and
+returns whether it brought back a value, and `reset()`, which starts again
+from the newest value and forgets the edits.
+
+- **Where the keys go.** In a text input, both arrows reach the earlier
+  values. In a textarea, they move between lines first: a value comes back
+  only from the first row going up and the last going down, counting the
+  rows a long line wraps onto, and never while text is selected.
+- **Left alone:** keys with a modifier, an input method's keys, keys
+  already handled, a read-only field, a field whose popup is open
+  (`aria-expanded="true"`, or `data-open` on a textarea), and number,
+  email and password inputs.
+- **Edits stay.** A value brought back can be edited, and the edit stays
+  while the arrows move on, until `entries()` changes, as after a message
+  is sent, or until `reset()`.
+- **The caret** goes to the end of the value brought back.
+- **Refusing.** Cancel `change` to refuse a value: the place stays and the
+  key is left to the field. A controlled value that arrives on your next
+  render isn't a refusal.
+
+```ts
+// A message box: ArrowUp brings back what was sent, Enter sends.
+setup(ctx) {
+  const history = createInputHistory({
+    entries: () => ctx.props.sent(),
+    read: () => ctx.props.value.get(),
+    write: (text, change) => ctx.props.value.set(text, change),
+  });
+  return { history };
+},
+// In connect(): the field gets
+// on: { keydown: (event) => {
+//   if (api.history.keydown(event)) return;
+//   if (event.key === 'Enter' && !event.shiftKey && !isComposing(event)) send();
+// } }
+```
+
+Entries are compared one by one, with `Object.is`, so a new array of the
+same texts changes nothing. Objects made again on every read, such as
+`messages.map((message) => ({ text: message.text, files: message.files }))`,
+are new each time: give them `getEntryKey`, or every key press starts over
+from the newest. It renders
+nothing and needs no setup context, so a component of your own can use it
+outside a definition: pass `event.nativeEvent` from React.
 
 ### Input modality
 

@@ -252,6 +252,12 @@ export type {
   InlineEditOptions,
   InlineEditReason,
 } from './inline-edit';
+export { createInputHistory } from './input-history';
+export type {
+  InputHistory,
+  InputHistoryDirection,
+  InputHistoryOptions,
+} from './input-history';
 export { createLasso } from './lasso';
 export type { Lasso, LassoContext, LassoOptions, LassoRect } from './lasso';
 export { createFocusRecovery } from './focus-recovery';
