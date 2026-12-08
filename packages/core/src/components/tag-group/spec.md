@@ -342,14 +342,16 @@ a script, goes on to the tab stop.
 
 ## Agent bridge
 
-| Kind        | State                                           | Actions                                                                          | Items    |
-| ----------- | ----------------------------------------------- | -------------------------------------------------------------------------------- | -------- |
-| `tag-group` | `value` and `multiple` when tags are selectable | `setValue` and `clear` when selectable; `remove` (`items`) when `allowsRemoving` | its tags |
+| Kind        | State                                           | Actions                                                                                                                  | Items    |
+| ----------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------- |
+| `tag-group` | `value` and `multiple` when tags are selectable | `setValue` when selectable; `clear` when selectable and `allowsEmptySelection`; `remove` (`items`) when `allowsRemoving` | its tags |
 
 UI SDK has no kind for it, so the kind is the definition's name (agent
 bridge spec, What a definition declares; Resolved questions 13). `setValue` and
-`clear` change the selection, as Listbox's. `remove` runs through the
-function Delete calls, so it reports `remove` with reason `action` and
+`clear` change the selection, as Listbox's. With `allowsEmptySelection:
+false` they never empty it, as React Aria's `clearSelection` keeps it:
+`clear` isn't offered, and `setValue` with no tags is refused. `remove`
+runs through the function Delete calls, so it reports `remove` with reason `action` and
 source `agent`, and the consumer removes the items. A disabled tag, a
 disabled group and a read-only group refuse every action. Every entry also
 reports `disabled`, and `errors` while Field shows one.

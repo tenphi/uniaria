@@ -295,7 +295,8 @@ const stop = observe(
 | Field         | `field`, while it shows errors | `errors`                                           | —                                                                             |
 
 A radio is its group's item, and a checkbox in a group is listed on its own
-too. A form isn't listed: its fields are, and its submit button is a
+too. A tag group whose selection can't be empty (`allowsEmptySelection:
+false`) takes no `clear`. A form isn't listed: its fields are, and its submit button is a
 Button. A disclosure group isn't listed either: its disclosures are, and
 `setOpen` on one goes through the group, collapsing the others where only
 one opens at a time. A menu's `activate` runs an item by its key as a press
