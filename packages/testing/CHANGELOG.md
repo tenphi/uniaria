@@ -1,5 +1,13 @@
 # @uniaria/testing
 
+## 0.18.0
+
+### Patch Changes
+
+- [#361](https://github.com/tenphi/uniaria/pull/361) [`ec64fc1`](https://github.com/tenphi/uniaria/commit/ec64fc118b361f5d494533f4a09b1bc2b3764ed2) Thanks [@tenphi](https://github.com/tenphi)! - `runConformance` blurs the focused element before it unmounts a scenario's components, as well as after. Firefox hides its form validation bubble only when the invalid control blurs, and removing a focused element fires no blur, so a bubble a scenario left open used to swallow pointer input in the scenarios after it.
+- Updated dependencies [[`b2f0a68`](https://github.com/tenphi/uniaria/commit/b2f0a686746871a5b56d5143e54580ba2a14fe3c), [`5f1503c`](https://github.com/tenphi/uniaria/commit/5f1503cc13ee371fee6e3be0463c899de2b0b9be), [`b2f0a68`](https://github.com/tenphi/uniaria/commit/b2f0a686746871a5b56d5143e54580ba2a14fe3c), [`6f4dd54`](https://github.com/tenphi/uniaria/commit/6f4dd545f77bef299d87aeec1742fc4c9e0e768c), [`93446df`](https://github.com/tenphi/uniaria/commit/93446dfe856aac96e98f11c637fc9b5fd603e0e0), [`911d7f4`](https://github.com/tenphi/uniaria/commit/911d7f4ff2496fced866ee2683a9fc149417885e), [`2d4df84`](https://github.com/tenphi/uniaria/commit/2d4df84ef277a2ac9c42309d64fab276a772ed56), [`e1c59df`](https://github.com/tenphi/uniaria/commit/e1c59df6ea1d5e9aa7ea2c75e124a33e600cbf89), [`653b823`](https://github.com/tenphi/uniaria/commit/653b8239443ed04eacb2a899c5cee5bca3915d03), [`b2f0a68`](https://github.com/tenphi/uniaria/commit/b2f0a686746871a5b56d5143e54580ba2a14fe3c), [`f059660`](https://github.com/tenphi/uniaria/commit/f05966003c5d18d24a62430cbcb9e84f84ca0ef1), [`a118a68`](https://github.com/tenphi/uniaria/commit/a118a6815cefe3cf065bcd8f341c37fec94e86bd), [`9e80519`](https://github.com/tenphi/uniaria/commit/9e80519ebc985e3429547c8f0a27efbe144257f4)]:
+  - @uniaria/core@0.18.0
+
 ## 0.17.0
 
 ### Minor Changes

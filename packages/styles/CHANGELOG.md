@@ -1,5 +1,15 @@
 # @uniaria/styles
 
+## 0.18.0
+
+### Minor Changes
+
+- [#348](https://github.com/tenphi/uniaria/pull/348) [`6fcbb64`](https://github.com/tenphi/uniaria/commit/6fcbb643290445b313493bb1a282d23f040551cb) Thanks [@tenphi](https://github.com/tenphi)! - Menu's default styles draw submenus: an item that opens one (`aria-haspopup="menu"`) ends in a chevron that points to the inline end, mirrored right to left, and keeps the hover fill while its submenu is open (`data-open`). A menu placed beside its trigger, as a submenu is, sits a padding's width off it with its first item level with it, after UI Kit's submenus, instead of 8 pixels lower.
+
+### Patch Changes
+
+- [#351](https://github.com/tenphi/uniaria/pull/351) [`dcb127e`](https://github.com/tenphi/uniaria/commit/dcb127e64e44856facb1b0399a3e5405bf265578) Thanks [@tenphi](https://github.com/tenphi)! - Under forced colors, the row that shows the hover fill (an option of Listbox, Select, Autocomplete or Combobox, a menu item, a tree row) takes the system's `Highlight` with `HighlightText`, as native lists and menus do, so the row under the focus or the pointer, and a menu item whose submenu is open, stay marked. Before, the system painted that fill as the canvas, and only a keyboard focus ring showed the row. Its focus ring is drawn in `HighlightText` inside the highlight, and a checked tree checkbox in a highlighted row keeps an edge.
+
 ## 0.17.0
 
 ### Minor Changes
