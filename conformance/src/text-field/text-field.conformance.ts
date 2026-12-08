@@ -6,8 +6,10 @@
  * part, the wrapper press, public state, render counts and spoken output.
  * Field's own linking is Field's suite. Everything here is phase 3, except
  * what TextField caught up with UI SDK on 2026-12-08 (owner, #362): the
- * `clear` part and Escape, `data-filled`, a textarea that grows and the
- * submit shortcut, at phase 24.
+ * `clear` part and Escape, `data-filled`, a textarea that grows, the
+ * submit shortcut and filtering keystrokes with `cancel()`, at phase 24.
+ * IME composition, which Playwright can't drive in every engine, is left
+ * to TextInput's browser tests.
  */
 
 import { defineConformance, h } from '@uniaria/testing';
@@ -19,7 +21,11 @@ import type {
 } from '@uniaria/testing';
 import { expect } from 'vitest';
 
-import type { TextFieldProps, TextFieldState } from './types';
+import type {
+  TextFieldProps,
+  TextFieldState,
+  ValueChangeDetails,
+} from './types';
 
 type MountedField = Mounted<TextFieldProps, TextFieldState>;
 
@@ -212,6 +218,37 @@ async function chord(
 /** Mod: Meta (Command) on Apple devices, Control elsewhere. */
 function mod(): string {
   return /^(Mac|iPhone|iPad)/i.test(navigator.platform) ? 'Meta' : 'Control';
+}
+
+/** A change a consumer saw, and whether they cancelled it. */
+interface SeenChange {
+  readonly value: string;
+  readonly reason: string;
+  readonly isCanceled: boolean;
+}
+
+/**
+ * A consumer's `onValueChange` that cancels the values `isRefused` says no
+ * to, and every change it saw, in order.
+ */
+function refusing(isRefused: (value: string) => boolean): {
+  seen: SeenChange[];
+  onValueChange: (value: string, details: ValueChangeDetails) => void;
+} {
+  const seen: SeenChange[] = [];
+  return {
+    seen,
+    onValueChange: (value, details) => {
+      const isCanceled = isRefused(value);
+      if (isCanceled) details.cancel();
+      seen.push({ value, reason: details.reason, isCanceled });
+    },
+  };
+}
+
+/** Anything but digits, as a digits-only field refuses. */
+function isNotDigits(value: string): boolean {
+  return !/^\d*$/.test(value);
 }
 
 export const textFieldConformance = defineConformance<
@@ -1412,6 +1449,151 @@ export const textFieldConformance = defineConformance<
         await keyboard.press('Escape');
 
         expect(submits(mounted)).toEqual(['hi\nyo']);
+        expect(mounted.renderCount()).toBe(renders);
+      },
+      CATCH_UP,
+    );
+  });
+
+  group('filtering keystrokes', () => {
+    scenario(
+      'a cancelled edit goes back with its caret, and an accepted one stays',
+      async ({ mount, keyboard }) => {
+        const digits = refusing(isNotDigits);
+        const mounted = await mount({
+          template: email({ input: h('input', { part: 'input' }) }),
+          props: { onValueChange: digits.onValueChange },
+        });
+        const input = inputOf(mounted);
+        input.focus();
+        await typeText(keyboard, '12');
+        await keyboard.press('ArrowLeft');
+        await keyboard.press('a');
+        expect(input.value).toBe('12');
+        expect([input.selectionStart, input.selectionEnd]).toEqual([1, 1]);
+        expect(mounted.state().value).toBe('12');
+
+        await keyboard.press('3');
+        expect(input.value).toBe('132');
+        expect([input.selectionStart, input.selectionEnd]).toEqual([2, 2]);
+        expect(mounted.state().value).toBe('132');
+        expect(digits.seen).toEqual([
+          { value: '1', reason: 'input', isCanceled: false },
+          { value: '12', reason: 'input', isCanceled: false },
+          { value: '1a2', reason: 'input', isCanceled: true },
+          { value: '132', reason: 'input', isCanceled: false },
+        ]);
+      },
+      CATCH_UP,
+    );
+
+    scenario(
+      'a cancelled edit in a controlled field goes back at once with its caret, not on blur',
+      async ({ mount, keyboard }) => {
+        const digits = refusing(isNotDigits);
+        const mounted = await mount({
+          template: email({ input: h('input', { part: 'input' }) }),
+          props: { value: '12', onValueChange: digits.onValueChange },
+        });
+        const input = inputOf(mounted);
+        input.focus();
+        await keyboard.press('End');
+        await keyboard.press('ArrowLeft');
+        await keyboard.press('a');
+        expect(input.value).toBe('12');
+        expect([input.selectionStart, input.selectionEnd]).toEqual([1, 1]);
+        expect(document.activeElement).toBe(input);
+
+        await keyboard.press('End');
+        await keyboard.press('3');
+        expect(input.value).toBe('123');
+        expect(mounted.state().value).toBe('12');
+
+        await mounted.setProps({ value: '123' });
+        expect(input.value).toBe('123');
+        expect(digits.seen).toEqual([
+          { value: '1a2', reason: 'input', isCanceled: true },
+          { value: '123', reason: 'input', isCanceled: false },
+        ]);
+      },
+      CATCH_UP,
+    );
+
+    scenario(
+      'an input event that leaves the text as it was reports nothing',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: email({ input: h('input', { part: 'input' }) }),
+          props: { defaultValue: 'abc' },
+          events: EVENTS,
+        });
+        const input = inputOf(mounted);
+        input.focus();
+        await keyboard.press('End');
+        await chord(keyboard, ['Shift'], 'ArrowLeft');
+        await keyboard.press('c');
+        expect(input.value).toBe('abc');
+        expect(changes(mounted)).toEqual([]);
+
+        await keyboard.press('d');
+        expect(changes(mounted)).toEqual(['abcd']);
+      },
+      CATCH_UP,
+    );
+
+    scenario(
+      'a cancelled clear keeps the text, from the clear part and from Escape',
+      async ({ mount, keyboard, pointer }) => {
+        const keep = refusing((value) => value === '');
+        const mounted = await mount({
+          template: clearable(),
+          props: { defaultValue: 'jane', onValueChange: keep.onValueChange },
+        });
+        const input = inputOf(mounted);
+        const clear = mounted.part('clear');
+
+        await pointer.click(clear);
+        expect(input.value).toBe('jane');
+        expect(mounted.state().value).toBe('jane');
+        expect(clear.hidden).toBe(false);
+        expect(document.activeElement).toBe(input);
+
+        await keyboard.press('Escape');
+        expect(input.value).toBe('jane');
+        expect(mounted.state().value).toBe('jane');
+        expect(mounted.part('wrapper').hasAttribute('data-filled')).toBe(true);
+        expect(keep.seen).toEqual([
+          { value: '', reason: 'clear', isCanceled: true },
+          { value: '', reason: 'clear', isCanceled: true },
+        ]);
+      },
+      CATCH_UP,
+    );
+
+    scenario(
+      'cancelling never re-renders the owner',
+      async ({ mount, keyboard, pointer }) => {
+        const digits = refusing((value) => value === '' || isNotDigits(value));
+        const mounted = await mount({
+          template: clearable(),
+          props: { defaultValue: '12', onValueChange: digits.onValueChange },
+        });
+        const input = inputOf(mounted);
+        const renders = mounted.renderCount();
+        input.focus();
+        await keyboard.press('End');
+        await keyboard.press('a');
+        await keyboard.press('3');
+        await pointer.click(mounted.part('clear'));
+        await keyboard.press('Escape');
+
+        expect(input.value).toBe('123');
+        expect(digits.seen.map((change) => change.isCanceled)).toEqual([
+          true,
+          false,
+          true,
+          true,
+        ]);
         expect(mounted.renderCount()).toBe(renders);
       },
       CATCH_UP,

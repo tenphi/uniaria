@@ -18,6 +18,19 @@ export interface TextFieldProps {
   shouldAutoResize: boolean;
   /** Added on 2026-12-08 (owner, #362): the keys that submit a textarea. */
   submitShortcut: 'enter' | 'mod+enter' | undefined;
+  /**
+   * The consumer's change callback, for scenarios that cancel a change
+   * (Filtering keystrokes; owner, 2026-12-08, #362). It is passed as a
+   * consumer passes it: the prop in React and Vue, and on the element a
+   * `valuechange` listener, whose `preventDefault()` is `cancel()`.
+   */
+  onValueChange: (value: string, details: ValueChangeDetails) => void;
+}
+
+/** What a scenario reads from a change's details. */
+export interface ValueChangeDetails {
+  readonly reason: string;
+  cancel(): void;
 }
 
 export interface TextFieldState {
