@@ -19,7 +19,10 @@
  * holds everything about numbers: parsing and formatting, the edits it
  * refuses, committing, stepping, the wheel and the buttons. NumberField adds
  * Field's labelling, the hidden input that submits the number, the form
- * binding and its reset, and the tooltip link. Modelled on React Aria's
+ * binding and its reset, and the tooltip link. NumberInput's scrub area
+ * and drawn cursor render on NumberField's parts of the same names, which
+ * may sit anywhere in its root, the label included (spec, Scrubbing).
+ * Modelled on React Aria's
  * `useNumberField`
  * (`references/react-spectrum/packages/react-aria/src/numberfield/`).
  */
@@ -61,6 +64,8 @@ export const numberField = defineBehavior({
     'input',
     'increment',
     'decrement',
+    'scrubArea',
+    'scrubCursor',
     'hiddenInput',
     'description',
     'error',
@@ -91,6 +96,11 @@ export const numberField = defineBehavior({
     // Without it, "Number field" in English and none in other languages, so
     // a screen reader says its own role word there.
     roleDescription: prop<string | undefined>(undefined, { type: 'string' }),
+    // Which way the scrub area drags, and how far a step is (Scrubbing).
+    scrubOrientation: prop<'horizontal' | 'vertical'>('horizontal', {
+      type: 'string',
+    }),
+    pixelsPerStep: prop(2),
     // Field's `controlId`: the input's id where it has none of its own.
     inputId: prop<string | undefined>(undefined, {
       attribute: false,
@@ -159,6 +169,8 @@ export const numberField = defineBehavior({
         incrementLabel: props.incrementLabel(),
         decrementLabel: props.decrementLabel(),
         roleDescription: props.roleDescription(),
+        scrubOrientation: props.scrubOrientation(),
+        pixelsPerStep: props.pixelsPerStep(),
         get labelledBy() {
           return references(
             formed.field?.isRendered('label') ? ctx.ids.label : undefined,
@@ -274,13 +286,15 @@ export const numberField = defineBehavior({
   connect({ api }) {
     const { control, ...parts } = api.field.connect();
     const box = api.input.connect();
-    const { isFocused, isFocusVisible, isHovered } = api.input.state();
+    const { isFocused, isFocusVisible, isHovered, isScrubbing } =
+      api.input.state();
     // Every field part, so the box, the label and the messages can be styled.
     const state = {
       'data-hovered': flag(isHovered),
       'data-focused': flag(isFocused),
       'data-focus-visible': flag(isFocusVisible),
       'data-readonly': flag(api.field.api.isReadOnly()),
+      'data-scrubbing': flag(isScrubbing),
     };
     const withState = (part: PartProps): PartProps => ({
       ...part,
@@ -309,6 +323,12 @@ export const numberField = defineBehavior({
       ),
       increment: nativelyDisabled(box.increment, isNativelyDisabled),
       decrement: nativelyDisabled(box.decrement, isNativelyDisabled),
+      // The field's state attributes, as on the wrapper.
+      scrubArea: {
+        ...(box.scrubArea as DomPartProps),
+        attrs: { ...box.scrubArea.attrs, ...parts.root.attrs, ...state },
+      } satisfies DomPartProps,
+      scrubCursor: box.scrubCursor,
       hiddenInput: {
         attrs: {
           type: 'hidden',

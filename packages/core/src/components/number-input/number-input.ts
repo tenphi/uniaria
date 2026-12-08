@@ -20,15 +20,19 @@
  * and `@internationalized/number` to parse and format. Each edit is checked
  * before the browser applies it; the text is committed on blur, on Enter
  * and after a paste that replaces it, and stepped by the arrow and page
- * keys, Home and End, the buttons held down and the wheel. It has no
- * labelling: `labelledBy` points at the label of the behavior around it
- * (NumberField's Field, a slider's), for the input and the buttons' names.
- * Modelled on React Aria's `useNumberField`
+ * keys, Home and End, the buttons held down and the wheel, and a scrub
+ * area dragged as in a design tool (NumberField spec, Scrubbing; UI SDK's
+ * number input), with pointer lock where the browser has it and a drawn
+ * cursor while locked. It has no labelling: `labelledBy` points at the
+ * label of the behavior around it (NumberField's Field, a slider's), for
+ * the input and the buttons' names. Modelled on React Aria's
+ * `useNumberField`
  * (`references/react-spectrum/packages/react-aria/src/numberfield/`).
  *
  * A disabled `<fieldset>` around it disables it as `isDisabled` does
  * (Field spec, A disabled fieldset; owner, 2026-12-08, #362): no steps,
- * keys, wheel or agent actions, and `data-disabled`. The input's native
+ * keys, wheel, scrubs or agent actions, a scrub under way ends where it
+ * is, and `data-disabled`. The input's native
  * `disabled` stays the `isDisabled` prop's: the browser disables it in the
  * set, and enables it again at once.
  */
@@ -39,12 +43,14 @@ import {
   announce,
   changeOf,
   clearAnnouncer,
+  createDrag,
   createFieldsetDisabled,
   createRepeatPress,
   isAndroid,
   isComposing,
   isIOS,
   isIPhone,
+  isRtl,
   localeOf,
   watchLanguage,
   mergeHandlers,
@@ -52,7 +58,12 @@ import {
   partElement,
 } from '../../dom';
 import { canonicalLocale } from '../../collections';
-import type { DomHandlers, DomPartProps, PressEvent } from '../../dom';
+import type {
+  DomHandlers,
+  DomPartProps,
+  DragDetail,
+  PressEvent,
+} from '../../dom';
 import { onFormReset } from '../../dom/form-reset';
 import type { ChangeOptions } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
@@ -65,6 +76,22 @@ const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 /** Elements inside the wrapper that keep their own press. */
 const CONTROLS =
   'a[href], button, input, select, textarea, label, [contenteditable], [tabindex]';
+
+/**
+ * Elements inside the scrub area that keep their own press. Not `label`:
+ * the area often sits in one, as its text.
+ */
+const SCRUB_CONTROLS =
+  'a[href], button, input, select, textarea, [contenteditable], [tabindex]';
+
+/** CSS pixels a scrub moves for one step (UI SDK). */
+const PIXELS_PER_STEP = 2;
+/** How far a press on the scrub area moves before it scrubs (UI SDK). */
+const SCRUB_THRESHOLD = 3;
+
+/** Wraps a drawn cursor's coordinate around the viewport's edge. */
+const wrap = (value: number, size: number): number =>
+  size > 0 ? ((value % size) + size) % size : value;
 
 /** VoiceOver reads a hyphen-minus next to a currency sign as nothing. */
 const MINUS = '−';
@@ -126,9 +153,40 @@ function nextText(
   }
 }
 
+/**
+ * The drawn cursor: shown only while a scrub runs with the pointer locked,
+ * at `at` from the box it is placed from (NumberField spec, Scrubbing).
+ */
+function scrubCursor(
+  at: { x: number; y: number } | null,
+  isScrubbing: boolean,
+): DomPartProps {
+  return {
+    attrs: {
+      'aria-hidden': 'true',
+      hidden: at ? undefined : '',
+      'data-scrubbing': flag(isScrubbing),
+    },
+    style: {
+      position: 'fixed',
+      left: '0',
+      top: '0',
+      'pointer-events': 'none',
+      translate: at ? `${at.x}px ${at.y}px` : undefined,
+    },
+  };
+}
+
 export const numberInput = defineBehavior({
   name: 'number-input',
-  parts: ['root', 'input', 'increment', 'decrement'],
+  parts: [
+    'root',
+    'input',
+    'increment',
+    'decrement',
+    'scrubArea',
+    'scrubCursor',
+  ],
   props: {
     // `null` when empty. A composer's element may adopt the input's text as
     // the value, which arrives as a string: `committed()` parses it for the
@@ -153,6 +211,13 @@ export const numberInput = defineBehavior({
     // Ids of what names the number: the input's `aria-labelledby`, and the
     // end of the buttons' default names.
     labelledBy: prop<string | undefined>(undefined, { type: 'string' }),
+    // Which way the scrub area drags: right (left in right-to-left) or up
+    // increases (NumberField spec, Scrubbing).
+    scrubOrientation: prop<'horizontal' | 'vertical'>('horizontal', {
+      type: 'string',
+    }),
+    // CSS pixels a scrub moves for one step; one not above 0 counts as 2.
+    pixelsPerStep: prop(PIXELS_PER_STEP),
   },
   events: {
     focusChange: event<boolean>(),
@@ -652,8 +717,201 @@ export const numberInput = defineBehavior({
       }
       const control = (event.target as Element).closest(CONTROLS);
       if (control && box.contains(control)) return;
+      // The scrub area's press is its own: a click there focuses the input
+      // with its text selected, and a drag leaves focus where it was.
+      if (partElement(ctx, 'scrubArea')?.contains(event.target as Node)) {
+        return;
+      }
       event.preventDefault();
       input.focus();
+    };
+
+    // The scrub area (NumberField spec, Scrubbing): a drag past 3 px steps
+    // the value, a step every `pixelsPerStep` along its axis, counted from
+    // the press so the remainder carries over. The steps one move covers
+    // are one change, reported as `scrub`.
+    const canScrub = () => !isDisabled() && !isReadOnly();
+    const pixelsPerStep = () => {
+      const pixels = numberOr(props.pixelsPerStep());
+      return pixels !== undefined && pixels > 0 ? pixels : PIXELS_PER_STEP;
+    };
+    const isVertical = () => props.scrubOrientation() === 'vertical';
+    // Where the drawn cursor is while the pointer is locked, else `null`,
+    // and the offset of the box it is placed from: a parent with a
+    // transform or a filter makes one for fixed elements.
+    const cursor = ctx.state<{ x: number; y: number } | null>(null);
+    const cursorOrigin = ctx.state({ x: 0, y: 0 });
+    let session:
+      | {
+          readonly value: number | null;
+          readonly text: string;
+          readonly isRtl: boolean;
+          steps: number;
+          pointer: { x: number; y: number };
+        }
+      | undefined;
+
+    /** `count` steps of `size` at once, as one change. */
+    const scrubBy = (count: number, size: number, event: unknown) => {
+      const direction: Direction = count > 0 ? 1 : -1;
+      if (!canStep(direction)) return;
+      const first = target(direction, size);
+      const steps = Math.abs(count);
+      const next =
+        steps === 1
+          ? first
+          : snapToStep(
+              addDecimal(
+                first,
+                direction * roundToStepPrecision((steps - 1) * size, size),
+              ),
+              min(),
+              max(),
+              stepSize(),
+            );
+      // Announced once, when the scrub ends.
+      draft.set(undefined);
+      if (!Object.is(next, committed())) report(next, changeOf('scrub', event));
+    };
+
+    /** A control inside the scrub area keeps its own press and click. */
+    const isOwnPress = (target: EventTarget | null) => {
+      const area = partElement(ctx, 'scrubArea');
+      const control = (target as Element | null)?.closest(SCRUB_CONTROLS);
+      return !!control && control !== area && !!area?.contains(control);
+    };
+
+    const scrub = createDrag(ctx, {
+      element: () => partElement(ctx, 'scrubArea'),
+      isDisabled: () => !canScrub(),
+      threshold: SCRUB_THRESHOLD,
+      allowsKeyboard: () => false,
+      shouldCancelOnEscape: () => true,
+      shouldLockPointer: () => true,
+      shouldStart: (event) => !isOwnPress(event.target),
+      onDragStart: (detail) => {
+        cursorOrigin.set({ x: 0, y: 0 });
+        session = {
+          value: committed(),
+          text: text(),
+          isRtl: isRtl(detail.target),
+          steps: 0,
+          pointer: { x: detail.x, y: detail.y },
+        };
+      },
+      onDrag: (detail) => {
+        if (!session) return;
+        moveCursor(detail);
+        const along = isVertical()
+          ? -detail.offsetY
+          : session.isRtl
+            ? -detail.offsetX
+            : detail.offsetX;
+        const steps = Math.trunc(along / pixelsPerStep());
+        const count = steps - session.steps;
+        if (count === 0) return;
+        session.steps = steps;
+        scrubBy(count, detail.shiftKey ? pageSize() : stepSize(), detail.event);
+      },
+      onDragEnd: (detail) => {
+        const started = session;
+        session = undefined;
+        cursor.set(null);
+        if (!started) return;
+        // Escape and the window losing focus put back the value it started
+        // from, as a slider's drag does; the rest keep what it reached.
+        if (detail.cause === 'escape' || detail.cause === 'blur') {
+          draft.set(undefined);
+          if (!Object.is(started.value, committed())) {
+            report(started.value, changeOf('scrub', detail.event));
+          }
+        }
+        const after = text();
+        if (after !== started.text) say(after);
+      },
+    });
+
+    /**
+     * Moves the drawn cursor: with the pointer locked, by the movement,
+     * wrapping around the viewport, since the real one is hidden and still.
+     */
+    const moveCursor = (detail: DragDetail) => {
+      if (!session) return;
+      if (!detail.isPointerLocked) {
+        session.pointer = { x: detail.x, y: detail.y };
+        cursor.set(null);
+        return;
+      }
+      const view = detail.target.ownerDocument.defaultView;
+      session.pointer = {
+        x: wrap(session.pointer.x + detail.deltaX, view?.innerWidth ?? 0),
+        y: wrap(session.pointer.y + detail.deltaY, view?.innerHeight ?? 0),
+      };
+      cursor.set(session.pointer);
+    };
+
+    // As it shows, the drawn cursor measures the box it is placed from, so
+    // it sits at the pointer inside a transformed parent too.
+    partEffect(
+      ctx,
+      'scrubCursor',
+      (element) => {
+        const at = cursor.get();
+        const view = element.ownerDocument.defaultView;
+        if (!at || !view) return;
+        const box = element.getBoundingClientRect();
+        const style = view.getComputedStyle(element);
+        const origin = cursorOrigin.get();
+        const x =
+          box.left - (parseFloat(style.marginLeft) || 0) - (at.x - origin.x);
+        const y =
+          box.top - (parseFloat(style.marginTop) || 0) - (at.y - origin.y);
+        if (Math.abs(x - origin.x) > 0.5 || Math.abs(y - origin.y) > 0.5) {
+          ctx.batch(() => cursorOrigin.set({ x, y }));
+        }
+      },
+      () => cursor.get() !== null,
+    );
+
+    // While it can scrub, a touch scrubs instead of scrolling and a long
+    // press selects nothing, unless the area has inline values of its own.
+    partEffect(
+      ctx,
+      'scrubArea',
+      (element) => {
+        const { style } = element;
+        const hasOwnTouchAction = style.touchAction !== '';
+        const userSelect = () =>
+          style.getPropertyValue('user-select') ||
+          style.getPropertyValue('-webkit-user-select');
+        const hasOwnUserSelect = userSelect() !== '';
+        if (!hasOwnTouchAction) style.touchAction = 'none';
+        if (!hasOwnUserSelect) {
+          style.setProperty('-webkit-user-select', 'none');
+          style.setProperty('user-select', 'none');
+        }
+        return () => {
+          if (!hasOwnTouchAction && style.touchAction === 'none') {
+            style.removeProperty('touch-action');
+          }
+          if (!hasOwnUserSelect && userSelect() === 'none') {
+            style.removeProperty('user-select');
+            style.removeProperty('-webkit-user-select');
+          }
+        };
+      },
+      canScrub,
+    );
+
+    // A click without a drag focuses the input with its text selected,
+    // ready to type (UI SDK); a drag's release click is prevented.
+    const onScrubClick = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || !canScrub()) return;
+      if (isOwnPress(event.target)) return;
+      const input = partElement(ctx, 'input') as HTMLInputElement | null;
+      if (!input) return;
+      input.focus({ preventScroll: true });
+      input.select();
     };
 
     /** The phone keyboard with what can be typed (spec → Keyboard). */
@@ -713,6 +971,19 @@ export const numberInput = defineBehavior({
       platform: () => platform.get(),
       editing,
       focusInput,
+      isScrubbing: () => scrub.isDragging(),
+      isVertical,
+      /** Where the drawn cursor goes, from the box it is placed from. */
+      cursorAt: () => {
+        const at = cursor.get();
+        if (!at) return null;
+        const origin = cursorOrigin.get();
+        return { x: at.x - origin.x, y: at.y - origin.y };
+      },
+      scrubHandlers: {
+        pointerdown: scrub.handlers.pointerdown,
+        click: onScrubClick,
+      } satisfies DomHandlers,
       /** No context menu over a held button. */
       stepperHandlers: repeatPress.handlers,
       handlers: {
@@ -735,6 +1006,7 @@ export const numberInput = defineBehavior({
       isHovered,
       isDisabled: api.isDisabled(),
       isReadOnly: props.isReadOnly(),
+      isScrubbing: api.isScrubbing(),
     };
   },
   connect({ props, ids, api }) {
@@ -747,6 +1019,7 @@ export const numberInput = defineBehavior({
       'data-focus-visible': flag(isFocusVisible),
       'data-readonly': flag(props.isReadOnly()),
       'data-disabled': flag(api.isDisabled()),
+      'data-scrubbing': flag(api.isScrubbing()),
     };
     const platform = api.platform();
     const isApple = platform === 'iphone' || platform === 'ios';
@@ -817,6 +1090,16 @@ export const numberInput = defineBehavior({
         props.decrementLabel(),
         'Decrease',
       ),
+      // No role and no ARIA: a pointer shortcut to what the input's keys do
+      // (NumberField spec, Resolved questions 20).
+      scrubArea: {
+        attrs: {
+          ...state,
+          'data-orientation': api.isVertical() ? 'vertical' : 'horizontal',
+        },
+        on: api.scrubHandlers,
+      } satisfies DomPartProps,
+      scrubCursor: scrubCursor(api.cursorAt(), api.isScrubbing()),
     };
   },
   // On its own, the agent bridge's number input (agent bridge spec,

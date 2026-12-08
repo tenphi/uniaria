@@ -585,6 +585,7 @@ dragged to a new place. After React Aria's `useMove`.
 | `isDisabled?()`           | No drag starts, and one in progress is canceled.                                                                                   |
 | `threshold?`              | Pixels the pointer moves, along either axis, before the drag starts; 0.                                                            |
 | `shouldCancelOnEscape?()` | Escape cancels a pointer drag; `false`.                                                                                            |
+| `shouldLockPointer?()`    | A mouse drag asks for pointer lock once it starts, where the browser has it, and releases it when it ends; `false`.                |
 | `allowsKeyboard?()`       | The arrow keys move one step each; `true`.                                                                                         |
 | `pointerTypes?`           | The pointers that drag: `mouse`, `touch` and `pen` by default. Without touch, the part gets no `touch-action`, so a touch scrolls. |
 | `shouldStart?(event)`     | Whether a press may start a drag. A press it refuses is left alone: its default, and focus.                                        |
@@ -596,7 +597,8 @@ Each `detail` has the `type` (`dragstart`, `drag` or `dragend`), the
 `pointerType` (`mouse`, `touch`, `pen` or `keyboard`), the `target` part,
 `deltaX` and `deltaY` since the last report, `offsetX` and `offsetY` since
 the press, the pointer's `x` and `y` in client coordinates (the part's
-center for a key), `isCanceled`, on `dragend` the `cause`, the modifier
+center for a key; while the pointer is locked, where it was locked),
+`isPointerLocked`, `isCanceled`, on `dragend` the `cause`, the modifier
 keys, and the `event` behind it, to pass to `changeOf()`. It returns
 `isDragging()`, `handlers` to merge into the part's props
 (`mergeHandlers()`), and `cancel()`.
@@ -641,6 +643,14 @@ keys, and the `event` behind it, to pass to `changeOf()`. It returns
 
 - **Touch.** The part gets `touch-action: none` inline, unless it has an
   inline value of its own, so a touch drags instead of scrolling the page.
+- **Pointer lock.** With `shouldLockPointer()`, a mouse drag asks for
+  pointer lock once it starts, where `supportsPointerLock()` finds it (not
+  in Safari on iOS), so it can go on past the screen's edge. The browser
+  hides the pointer and keeps it still: the offsets go on by `movementX`
+  and `movementY`, and `isPointerLocked` is true. A refused lock leaves the
+  drag following the pointer, and a lock that ends mid-drag goes on from
+  where the offsets were. Touch and pen never lock. NumberField's scrub
+  area uses it.
 
 ```ts
 // A splitter between two panes, as a WAI-ARIA window splitter. `size` is a
@@ -3671,14 +3681,16 @@ so they work as they are in every framework.
 | `supportsAnchorPositioning(view)`                                                  | CSS anchor positioning on a popover.                                                                                                                                                                                                                                   |
 | `supportsHiddenUntilFound(view)`                                                   | `hidden="until-found"`, which find in page can open. [`createPanel`](#createpanel) falls back to plain `hidden` without it.                                                                                                                                            |
 | `supportsFieldSizing(view)`                                                        | CSS `field-sizing: content`. [`createAutoResize`](#createautoresize) measures a hidden copy without it.                                                                                                                                                                |
+| `supportsPointerLock(view)`                                                        | Pointer lock (`requestPointerLock`). [`createDrag`](#createdrag) with `shouldLockPointer` drags unlocked without it.                                                                                                                                                   |
 | `isComposing(event)`                                                               | An IME composition owns the key, including Safari's commit keydown after `compositionend`.                                                                                                                                                                             |
 | `isTruncated(element)`                                                             | The element cuts its text off: it clips what overflows it, and its content is wider than its box, measured to a fraction of a pixel, or it wraps and is taller by more than a pixel (a line clamp). Never an element that isn't rendered. An overflow tooltip asks it. |
 
 For tests, a window property under `Symbol.for('@uniaria/fallbacks/v1')`
 forces a fallback in a browser that has the feature:
 `{ popover: false }`, `{ anchorPositioning: false }`,
-`{ hiddenUntilFound: false }` or `{ fieldSizing: false }`. Components read
-it when they start.
+`{ hiddenUntilFound: false }`, `{ fieldSizing: false }` or
+`{ pointerLock: false }`. Components read it when they start; a drag that
+locks the pointer reads it as it starts.
 
 ## For adapter authors
 

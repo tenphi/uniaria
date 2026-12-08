@@ -275,3 +275,226 @@ it('commits a rounded value inside the range', () => {
     expect(instance.getState().value, typed).toBe(value);
   }
 });
+
+const FALLBACKS = Symbol.for('@uniaria/fallbacks/v1');
+
+/**
+ * A started field with its scrub area, input and drawn cursor, its listeners
+ * delegated as a custom element's are. The area is 40 by 20 at (100, 200).
+ * With `isInFieldset`, the field sits in a `<fieldset>`.
+ */
+function scrubbing(
+  props: Record<string, unknown> = {},
+  { isInFieldset = false } = {},
+) {
+  const changes: (number | null)[] = [];
+  const instance = createInstance(numberField, {
+    props: {
+      locale: 'en-US',
+      onValueChange: (value: number | null) => changes.push(value),
+      ...props,
+    } as never,
+  });
+  const host = document.createElement('uni-number-field');
+  const area = document.createElement('span');
+  area.setAttribute(
+    'style',
+    'position: fixed; left: 100px; top: 200px; width: 40px; height: 20px',
+  );
+  area.textContent = 'Width';
+  const input = document.createElement('input');
+  const cursor = document.createElement('span');
+  cursor.setAttribute('style', 'width: 10px; height: 10px; margin: -5px');
+  host.append(area, input, cursor);
+  const fieldset = document.createElement('fieldset');
+  if (isInFieldset) fieldset.append(host);
+  document.body.append(isInFieldset ? fieldset : host);
+  const binder = createBinder(instance, { host });
+  binder.attach('scrubArea', area);
+  binder.attach('input', input);
+  binder.attach('scrubCursor', cursor);
+  instance.start();
+  binder.start();
+  cleanups.push(() => {
+    binder.stop();
+    instance.stop();
+  });
+  return { instance, area, input, cursor, changes, fieldset };
+}
+
+/** A synthetic mouse event at exact coordinates, with its movement. */
+function mouseAt(
+  type: string,
+  at: { x: number; y: number; movementX?: number; movementY?: number },
+  on: EventTarget = document,
+) {
+  const event = new PointerEvent(type, {
+    pointerId: 7,
+    pointerType: 'mouse',
+    isPrimary: true,
+    button: 0,
+    buttons: type === 'pointerup' ? 0 : 1,
+    bubbles: true,
+    cancelable: true,
+    clientX: at.x,
+    clientY: at.y,
+    movementX: at.movementX ?? 0,
+    movementY: at.movementY ?? 0,
+  });
+  on.dispatchEvent(event);
+  return event;
+}
+
+/** Leaves pointer lock out, as where the browser lacks it. */
+function withoutPointerLock() {
+  Reflect.set(window, FALLBACKS, { pointerLock: false });
+  cleanups.push(() => Reflect.deleteProperty(window, FALLBACKS));
+}
+
+/**
+ * Pointer lock granted at once, stood in for: a synthetic press carries no
+ * user activation, so the browser refuses a real request.
+ */
+function standInLock(area: HTMLElement) {
+  let locked: Element | null = null;
+  const change = (to: Element | null) => {
+    locked = to;
+    document.dispatchEvent(new Event('pointerlockchange'));
+  };
+  const proto = Element.prototype as Partial<Element>;
+  const hasLock = typeof proto.requestPointerLock === 'function';
+  if (!hasLock) {
+    Object.defineProperty(proto, 'requestPointerLock', {
+      configurable: true,
+      value: () => undefined,
+    });
+  }
+  Object.defineProperty(document, 'pointerLockElement', {
+    configurable: true,
+    get: () => locked,
+  });
+  Object.defineProperty(document, 'exitPointerLock', {
+    configurable: true,
+    value: () => change(null),
+  });
+  Object.defineProperty(area, 'requestPointerLock', {
+    configurable: true,
+    value: () => {
+      change(area);
+      return Promise.resolve();
+    },
+  });
+  cleanups.push(() => {
+    Reflect.deleteProperty(document, 'pointerLockElement');
+    Reflect.deleteProperty(document, 'exitPointerLock');
+    if (!hasLock) Reflect.deleteProperty(proto, 'requestPointerLock');
+  });
+}
+
+/** Where the drawn cursor's center is. */
+async function cursorCenter(cursor: HTMLElement) {
+  await new Promise((resolve) => setTimeout(resolve));
+  const box = cursor.getBoundingClientRect();
+  return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+}
+
+// Not conformance scenarios: the harness can't move a locked pointer past
+// the screen's edge, and no scenario puts a control in the scrub area.
+it('wraps the drawn cursor around the viewport while the pointer is locked', async () => {
+  const { area, cursor, instance } = scrubbing({ defaultValue: 0 });
+  standInLock(area);
+  mouseAt('pointerdown', { x: 120, y: 210 }, area);
+  mouseAt('pointermove', { x: 125, y: 210 });
+  expect(document.pointerLockElement).toBe(area);
+  expect(cursor.hidden).toBe(true);
+  // Past the right edge, it comes back on the left.
+  mouseAt('pointermove', {
+    x: 125,
+    y: 210,
+    movementX: innerWidth - 125 + 15,
+  });
+  expect(cursor.hidden).toBe(false);
+  await expect.poll(() => cursorCenter(cursor)).toEqual({ x: 15, y: 210 });
+  // Past the top edge, it comes back at the bottom.
+  mouseAt('pointermove', { x: 125, y: 210, movementY: -230 });
+  await expect
+    .poll(() => cursorCenter(cursor))
+    .toEqual({ x: 15, y: innerHeight - 20 });
+  expect(instance.getState().isScrubbing).toBe(true);
+  mouseAt('pointerup', { x: 125, y: 210 });
+  expect(cursor.hidden).toBe(true);
+  expect(document.pointerLockElement).toBe(null);
+});
+
+it('lets a control inside the scrub area keep its press and click', () => {
+  withoutPointerLock();
+  const { area, input, instance, changes } = scrubbing({ defaultValue: 50 });
+  const reset = document.createElement('button');
+  reset.textContent = 'Reset';
+  area.append(reset);
+  const down = mouseAt('pointerdown', { x: 120, y: 210 }, reset);
+  expect(down.defaultPrevented).toBe(false);
+  mouseAt('pointermove', { x: 140, y: 210 });
+  expect(instance.getState().isScrubbing).toBe(false);
+  mouseAt('pointerup', { x: 140, y: 210 });
+  reset.click();
+  expect(document.activeElement).not.toBe(input);
+  expect(changes).toEqual([]);
+  // The area around it still scrubs.
+  mouseAt('pointerdown', { x: 120, y: 210 }, area);
+  mouseAt('pointermove', { x: 130, y: 210 });
+  mouseAt('pointerup', { x: 130, y: 210 });
+  expect(changes).toEqual([55]);
+});
+
+it('counts a pixelsPerStep that isn’t above 0 as 2', () => {
+  for (const pixelsPerStep of [0, -4, Number.NaN]) {
+    withoutPointerLock();
+    const { area, instance } = scrubbing({ defaultValue: 50, pixelsPerStep });
+    mouseAt('pointerdown', { x: 120, y: 210 }, area);
+    mouseAt('pointermove', { x: 130, y: 210 });
+    mouseAt('pointerup', { x: 130, y: 210 });
+    expect(instance.getState().value, String(pixelsPerStep)).toBe(55);
+    for (const cleanup of cleanups.splice(0)) cleanup();
+    document.body.replaceChildren();
+  }
+});
+
+it('scrubs nothing in a disabled fieldset, and ends a scrub when it turns disabled', async () => {
+  withoutPointerLock();
+  const { area, instance, changes, fieldset } = scrubbing(
+    { defaultValue: 50 },
+    { isInFieldset: true },
+  );
+  const userSelect = () => area.style.getPropertyValue('user-select');
+  expect(area.style.touchAction).toBe('none');
+  mouseAt('pointerdown', { x: 120, y: 210 }, area);
+  mouseAt('pointermove', { x: 130, y: 210 });
+  expect(instance.getState().isScrubbing).toBe(true);
+  expect(changes).toEqual([55]);
+  // The set turning disabled ends the scrub where it is.
+  fieldset.disabled = true;
+  await expect.poll(() => instance.getState().isScrubbing).toBe(false);
+  expect(area.hasAttribute('data-scrubbing')).toBe(false);
+  expect(area.style.touchAction).toBe('');
+  expect(userSelect()).toBe('');
+  mouseAt('pointermove', { x: 150, y: 210 });
+  mouseAt('pointerup', { x: 150, y: 210 });
+  expect(changes).toEqual([55]);
+  expect(instance.getState().value).toBe(55);
+  // While it stays disabled, no scrub starts.
+  const down = mouseAt('pointerdown', { x: 120, y: 210 }, area);
+  expect(down.defaultPrevented).toBe(false);
+  mouseAt('pointermove', { x: 140, y: 210 });
+  expect(instance.getState().isScrubbing).toBe(false);
+  mouseAt('pointerup', { x: 140, y: 210 });
+  expect(changes).toEqual([55]);
+  // Enabled again, it scrubs.
+  fieldset.disabled = false;
+  await expect.poll(() => area.style.touchAction).toBe('none');
+  expect(userSelect()).toBe('none');
+  mouseAt('pointerdown', { x: 120, y: 210 }, area);
+  mouseAt('pointermove', { x: 130, y: 210 });
+  mouseAt('pointerup', { x: 130, y: 210 });
+  expect(changes).toEqual([55, 60]);
+});

@@ -50,10 +50,28 @@
         <p data-element="Description">In euros, the sign as a suffix.</p>
       </div>
     </uni-number-field>
+
+    <uni-number-field id="width" min-value="0" default-value="320">
+      <div data-uni="number-field">
+        <label data-element="Label">
+          <span data-element="ScrubArea">Width</span>
+        </label>
+        <div data-element="Wrapper">
+          <input data-element="Input" />
+        </div>
+        <span data-element="ScrubCursor">↔</span>
+        <input type="hidden" data-element="HiddenInput" name="width" />
+        <p data-element="Description">
+          In pixels. Drag the label to change it.
+        </p>
+      </div>
+    </uni-number-field>
   </div>
 
   <uni-button type="submit">
     <button data-uni="button" data-variant="primary">Add to cart</button>
   </uni-button>
 </form>
-<output id="log">Step with the arrow keys, the buttons or the wheel.</output>
+<output id="log">
+  Step with the arrow keys, the buttons or the wheel, or drag the Width label.
+</output>

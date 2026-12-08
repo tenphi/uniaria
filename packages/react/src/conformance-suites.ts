@@ -62,8 +62,9 @@ const phases = new Map<(typeof suites)[number], number>([
 // with its parent checkbox (phase 24), TextField with its catch-up with UI
 // SDK (phase 24) and TagField (phase 26). Pending actions (phase 25, #362)
 // raise Button, MenuList and Menu, Fieldset with a disabled fieldset
-// (phase 27, #362) Field and Fieldset, and the other controls in a
-// disabled fieldset (phase 28, #362) Fieldset again.
+// (phase 27, #362) Field and Fieldset, the other controls in a disabled
+// fieldset (phase 28, #362) Fieldset again, and NumberField's scrub area
+// (phase 28, #362) NumberField.
 const componentPhases = new Map<string, number>([
   ['button', 25],
   ['field', 27],
@@ -78,6 +79,7 @@ const componentPhases = new Map<string, number>([
   ['checkbox-group', 24],
   ['text-field', 24],
   ['tag-field', 26],
+  ['number-field', 28],
 ]);
 
 // A file is what Vitest runs in parallel, and every suite in one file took

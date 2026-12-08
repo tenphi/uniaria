@@ -40,7 +40,7 @@ the items marked for a real device or screen reader stay open.
 | 13. Grid focus         | Built, as `move` for roving focus                     | `collections/grid.ts`, `dom/spatial.ts`; their tests                            |
 | 14. Panels             | Built on presence                                     | `dom/panel.ts`, `panel.browser.test.ts`                                         |
 | 15. Stick to bottom    | Built                                                 | `dom/stick-to-bottom.ts`, its browser tests                                     |
-| 16. Drag               | Built, with move, resize and spans                    | `dom/drag.ts`, `dom/reorder.ts`, `dom/move.ts`, `dom/resize.ts`, `dom/spans.ts` |
+| 16. Drag               | Built, with move, resize, spans and pointer lock      | `dom/drag.ts`, `dom/reorder.ts`, `dom/move.ts`, `dom/resize.ts`, `dom/spans.ts` |
 | 17. Inline edit        | Built                                                 | `dom/inline-edit.ts`, its browser tests                                         |
 | 18. Lasso              | Built                                                 | `dom/lasso.ts`, `dom/cell-range.ts`, `collections/cell-range.ts`                |
 | 19. Context menu       | Built; iOS unverified on a device                     | `dom/context-menu.ts`, `dom/consumed-click.ts`, their tests                     |
@@ -437,6 +437,20 @@ returns is read, since a controlled value arrives on the owner's next
 render, after the request. Those that start a drag on a press offer it to
 `createDrag` and take it only in `shouldStart`, so a second finger, which
 the drag leaves, never replaces the first one's press.
+
+Pointer lock came with NumberField's scrub area (#362), from UI SDK's
+number input: with `shouldLockPointer()`, a mouse drag asks for the lock
+once it starts, where `supportsPointerLock()` finds `requestPointerLock`
+(not Baseline: no Safari on iOS; a page forces it off with the fallbacks
+switch's `{ pointerLock: false }`). While locked, the offsets go on by
+`movementX` and `movementY`, and `x` and `y` stay where the pointer was
+locked; when the lock ends mid-drag, the offsets go on from where they were
+and `clientX` counts from there. A refusal, thrown or rejected, leaves the
+drag unlocked; the drag releases the lock when it ends, and one granted
+after that at once. Each report's `isPointerLocked` says which. React Aria
+and Cube UI Kit have no pointer lock. Touch and pen never lock, and the
+lock's own Escape, which the browser may keep from the page, leaves the
+drag going on unlocked, unverified on a real device or Safari.
 
 Reordering (issue #111) is UI SDK's `createReorder` on `createDrag`, with
 the DOM-free math in `collections/reorder.ts` (`moveKeys`, `dropIndex`,

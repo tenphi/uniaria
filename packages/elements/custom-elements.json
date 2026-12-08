@@ -2187,7 +2187,7 @@
         {
           "kind": "class",
           "name": "UniNumberField",
-          "description": "A text input for a number, formatted and parsed for the locale, with stepper buttons, keys, the wheel and announcements.",
+          "description": "A text input for a number, formatted and parsed for the locale, with stepper buttons, keys, the wheel, a scrub area and announcements.",
           "customElement": true,
           "tagName": "uni-number-field",
           "superclass": { "name": "HTMLElement" },
@@ -2280,6 +2280,20 @@
               "description": "The input's `aria-roledescription`. None in other languages unless you pass one.",
               "type": { "text": "string" },
               "fieldName": "roleDescription"
+            },
+            {
+              "name": "scrub-orientation",
+              "description": "Which way the scrub area drags: right (left in right-to-left) or up increases.",
+              "type": { "text": "'horizontal' | 'vertical'" },
+              "default": "\"horizontal\"",
+              "fieldName": "scrubOrientation"
+            },
+            {
+              "name": "pixels-per-step",
+              "description": "How many pixels a scrub moves for one step.",
+              "type": { "text": "number" },
+              "default": "2",
+              "fieldName": "pixelsPerStep"
             },
             {
               "name": "labelled-by",
@@ -2454,6 +2468,22 @@
             },
             {
               "kind": "field",
+              "name": "scrubOrientation",
+              "type": { "text": "'horizontal' | 'vertical'" },
+              "description": "Which way the scrub area drags: right (left in right-to-left) or up increases.",
+              "default": "\"horizontal\"",
+              "attribute": "scrub-orientation"
+            },
+            {
+              "kind": "field",
+              "name": "pixelsPerStep",
+              "type": { "text": "number" },
+              "description": "How many pixels a scrub moves for one step.",
+              "default": "2",
+              "attribute": "pixels-per-step"
+            },
+            {
+              "kind": "field",
               "name": "inputId",
               "type": { "text": "string" },
               "description": "The input's `id` while the input has none of its own."
@@ -2546,7 +2576,7 @@
             {
               "name": "valuechange",
               "type": { "text": "CustomEvent<number | null>" },
-              "description": "A commit or a step changed the value, or a form reset asks for the default. Never for a value you set. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "A commit, a step or a scrub changed the value, or a form reset asks for the default. Never for a value you set. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "focuschange",

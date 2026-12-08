@@ -54,6 +54,15 @@
  *   it. Arrows are physical: Left is -1 in either reading direction.
  * - **Moves** are measured from `clientX` and `clientY`, as React Aria
  *   does: `movementX` is 0 in Safari and scaled on Android Chrome.
+ * - **Pointer lock.** With `shouldLockPointer()`, a mouse drag asks for
+ *   pointer lock once it starts, where the browser has it
+ *   (`supportsPointerLock()`: not Baseline, no Safari on iOS), so it can go
+ *   on past the screen's edges (UI SDK, for a number field's scrub area).
+ *   While locked, the pointer stays where it was and its moves come from
+ *   `movementX` and `movementY`; the offsets go on from where they were
+ *   either way. A refusal, thrown or rejected, leaves the drag unlocked.
+ *   The lock is released when the drag ends, and one granted after it, at
+ *   once.
  *
  * Parts get `touch-action: none` inline, unless they have an inline value
  * of their own or touch doesn't drag (`pointerTypes`), so a touch drags
@@ -65,6 +74,7 @@
 import { isComposing } from './events';
 import { isFocusable } from './focusable';
 import type { PointerType } from './press';
+import { supportsPointerLock } from './support';
 import { disableTextSelection, restoreTextSelection } from './text-selection';
 import type { DomPartProps, InteractionContext } from './types';
 import { partEffect, partElement } from './types';
@@ -104,9 +114,17 @@ export interface DragDetail {
    */
   readonly offsetX: number;
   readonly offsetY: number;
-  /** Where the pointer is, in client coordinates; the part's center for a key. */
+  /**
+   * Where the pointer is, in client coordinates; the part's center for a
+   * key. While the pointer is locked, where it was locked.
+   */
   readonly x: number;
   readonly y: number;
+  /**
+   * The pointer is locked (`shouldLockPointer()`): the browser hides it, and
+   * the moves come from `movementX` and `movementY`.
+   */
+  readonly isPointerLocked: boolean;
   /**
    * On `dragend`: Escape, `pointercancel`, the window losing focus,
    * `cancel()`, disabling or a stop ended it; `cause` says which.
@@ -142,6 +160,11 @@ export interface DragOptions {
   readonly threshold?: number;
   /** Escape cancels a pointer drag. */
   shouldCancelOnEscape?(): boolean;
+  /**
+   * A mouse drag asks for pointer lock once it starts, where the browser
+   * has it, and gives it back when it ends.
+   */
+  shouldLockPointer?(): boolean;
   /** The arrow keys move one step each; `true`. */
   allowsKeyboard?(): boolean;
   /**
@@ -191,10 +214,49 @@ interface Running {
   readonly pointerType: Exclude<PointerType, 'virtual' | 'keyboard'>;
   hasStarted: boolean;
   hasMovedFar: boolean;
-  lastX: number;
-  lastY: number;
+  /** Movement since the press. */
+  offsetX: number;
+  offsetY: number;
+  /** The offsets at the last report. */
+  reportedX: number;
+  reportedY: number;
+  /** Where unlocked offsets count from: the press, moved by any lock. */
+  baseX: number;
+  baseY: number;
+  isLocked: boolean;
   last: PointerEvent;
   stop(): void;
+}
+
+/** The element holding pointer lock in `element`'s root, if any. */
+function lockedIn(element: Element): Element | null {
+  const root = element.getRootNode() as Partial<DocumentOrShadowRoot>;
+  return root.pointerLockElement ?? null;
+}
+
+/**
+ * Asks for pointer lock on `element`, quietly: a refusal throws in some
+ * browsers and rejects in others. A lock granted once `isOver()` releases
+ * at once.
+ */
+function requestLock(element: HTMLElement, isOver: () => boolean): void {
+  const doc = element.ownerDocument;
+  const onChange = () => {
+    if (!isOver()) return;
+    forget();
+    if (lockedIn(element) === element) doc.exitPointerLock();
+  };
+  const forget = () => {
+    doc.removeEventListener('pointerlockchange', onChange);
+    doc.removeEventListener('pointerlockerror', forget);
+  };
+  doc.addEventListener('pointerlockchange', onChange);
+  doc.addEventListener('pointerlockerror', forget);
+  try {
+    Promise.resolve(element.requestPointerLock() as unknown).catch(forget);
+  } catch {
+    forget();
+  }
 }
 
 export function createDrag(
@@ -225,12 +287,14 @@ export function createDrag(
       offsetY: number;
       x: number;
       y: number;
+      isPointerLocked?: boolean;
     },
     cause?: DragEndCause,
   ): DragDetail => ({
     type,
     pointerType,
     target,
+    isPointerLocked: false,
     ...moves,
     isCanceled: cause !== undefined && cause !== 'release',
     cause,
@@ -253,20 +317,43 @@ export function createDrag(
       drag.element,
       event,
       {
-        deltaX: event.clientX - drag.lastX,
-        deltaY: event.clientY - drag.lastY,
-        offsetX: event.clientX - drag.down.clientX,
-        offsetY: event.clientY - drag.down.clientY,
+        deltaX: drag.offsetX - drag.reportedX,
+        deltaY: drag.offsetY - drag.reportedY,
+        offsetX: drag.offsetX,
+        offsetY: drag.offsetY,
         x: event.clientX,
         y: event.clientY,
+        isPointerLocked: drag.isLocked,
       },
       cause,
     );
+
+  /**
+   * Moves the offsets by a pointer event: by its movement while the
+   * pointer is locked, else to its position, counted from where the press
+   * was, or where the offsets stood when a lock ended.
+   */
+  const track = (drag: Running, event: PointerEvent) => {
+    const isLocked = lockedIn(drag.element) === drag.element;
+    if (isLocked) {
+      drag.offsetX += event.movementX;
+      drag.offsetY += event.movementY;
+    } else {
+      if (drag.isLocked) {
+        drag.baseX = event.clientX - drag.offsetX;
+        drag.baseY = event.clientY - drag.offsetY;
+      }
+      drag.offsetX = event.clientX - drag.baseX;
+      drag.offsetY = event.clientY - drag.baseY;
+    }
+    drag.isLocked = isLocked;
+  };
 
   /** Ends the drag; `event` is the last pointer event. */
   const end = (drag: Running, event: PointerEvent, cause: DragEndCause) => {
     if (running !== drag) return;
     running = null;
+    if (event !== drag.last) track(drag, event);
     drag.stop();
     ctx.batch(() => {
       isDragging.set(false);
@@ -326,8 +413,8 @@ export function createDrag(
         return end(drag, move, 'release');
       }
       drag.last = move;
-      const offsetX = move.clientX - event.clientX;
-      const offsetY = move.clientY - event.clientY;
+      track(drag, move);
+      const { offsetX, offsetY } = drag;
       if (
         Math.abs(offsetX) >= CLICK_DISTANCE ||
         Math.abs(offsetY) >= CLICK_DISTANCE
@@ -357,11 +444,21 @@ export function createDrag(
           return;
         }
         capture();
+        if (
+          drag.pointerType === 'mouse' &&
+          options.shouldLockPointer?.() &&
+          view &&
+          supportsPointerLock(view)
+        ) {
+          requestLock(element, () => running !== drag);
+        }
       }
-      if (move.clientX === drag.lastX && move.clientY === drag.lastY) return;
+      if (drag.offsetX === drag.reportedX && drag.offsetY === drag.reportedY) {
+        return;
+      }
       ctx.batch(() => options.onDrag?.(pointerDetail('drag', drag, move)));
-      drag.lastX = move.clientX;
-      drag.lastY = move.clientY;
+      drag.reportedX = drag.offsetX;
+      drag.reportedY = drag.offsetY;
     };
     const onUp = (up: PointerEvent) => {
       if (up.pointerId !== event.pointerId) return;
@@ -404,8 +501,13 @@ export function createDrag(
       pointerType,
       hasStarted: false,
       hasMovedFar: false,
-      lastX: event.clientX,
-      lastY: event.clientY,
+      offsetX: 0,
+      offsetY: 0,
+      reportedX: 0,
+      reportedY: 0,
+      baseX: event.clientX,
+      baseY: event.clientY,
+      isLocked: false,
       last: event,
       stop() {
         for (const [type, listener] of listeners) {
@@ -416,6 +518,7 @@ export function createDrag(
         if (element.hasPointerCapture?.(event.pointerId)) {
           element.releasePointerCapture(event.pointerId);
         }
+        if (lockedIn(element) === element) doc.exitPointerLock();
         if (pointerType === 'touch') restoreTextSelection(element);
       },
     };

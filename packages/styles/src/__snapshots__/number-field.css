@@ -75,6 +75,10 @@
   [data-uni="number-field"] [data-element="Decrement"]:where(:not([data-uni="number-field"] [data-uni]:not([data-uni="number-field"]) *)) { transition: background-color var(--uni-transition), background-image var(--uni-transition), --tasty-second-fill-color var(--uni-transition); }
 }
 
+[data-uni="number-field"]:where(:not([data-disabled]):not([data-readonly])) [data-element="ScrubArea"]:where(:not([data-uni="number-field"] [data-uni]:not([data-uni="number-field"]) *)):where(:not([data-orientation="vertical"])) { cursor: ew-resize; }
+
+[data-uni="number-field"] [data-element="ScrubCursor"]:where(:not([data-uni="number-field"] [data-uni]:not([data-uni="number-field"]) *)) { inline-size: calc(2.5 * var(--uni-gap)); min-inline-size: initial; max-inline-size: initial; block-size: calc(2.5 * var(--uni-gap)); min-block-size: initial; max-block-size: initial; margin: calc(-1.25 * var(--uni-gap)); font-size: var(--uni-font-size); line-height: calc(2.5 * var(--uni-gap)); text-align: center; color: var(--uni-text-color); --current-color: var(--uni-text-color); }
+
 [data-uni="number-field"] { display: grid; gap: calc(0.5 * var(--uni-gap)); grid-template-columns: minmax(0, 1fr); }
 
 @media (not (forced-colors: active)) {
@@ -131,6 +135,8 @@
 
 [data-uni="number-field"] [data-element="Decrement"]:where(:not([data-uni="number-field"] [data-uni]:not([data-uni="number-field"]) *)):where([data-disabled]) { cursor: default; }
 
+[data-uni="number-field"]:where(:not([data-disabled]):not([data-readonly])) [data-element="ScrubArea"]:where(:not([data-uni="number-field"] [data-uni]:not([data-uni="number-field"]) *)):where([data-orientation="vertical"]) { cursor: ns-resize; }
+
 @media (forced-colors: active) {
   [data-uni="number-field"]:where(:not([data-disabled])) [data-element="Label"]:where(:not([data-uni="number-field"] [data-uni]:not([data-uni="number-field"]) *)) { color: CanvasText; --current-color: CanvasText; }
 }
@@ -172,6 +178,8 @@
 @media (forced-colors: active) {
   [data-uni="number-field"] [data-element="Decrement"]:where(:not([data-uni="number-field"] [data-uni]:not([data-uni="number-field"]) *)):where(:not([data-disabled])) { color: ButtonText; --current-color: ButtonText; }
 }
+
+[data-uni="number-field"]:where(:is([data-disabled], [data-readonly])) [data-element="ScrubArea"]:where(:not([data-uni="number-field"] [data-uni]:not([data-uni="number-field"]) *)) { cursor: default; }
 
 @media (forced-colors: active) {
   [data-uni="number-field"]:where([data-disabled]) [data-element="Label"]:where(:not([data-uni="number-field"] [data-uni]:not([data-uni="number-field"]) *)) { color: GrayText; --current-color: GrayText; }

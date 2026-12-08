@@ -17,6 +17,7 @@ export type ChangeReason =
   | 'option'
   | 'navigation'
   | 'step'
+  | 'scrub'
   | 'commit'
   | 'clear'
   | 'trigger'

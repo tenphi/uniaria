@@ -505,16 +505,16 @@ function Volume() {
   `ctx.use(numberInput, props, { parts: { root: 'box' } })` renders its box
   on your `box` part. A slider's text box is one.
 
-|        | NumberInput                                                                                                                                                                                                                              |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Parts  | `root`, the box: a press on it outside a button focuses the input; `input`, as NumberField's without Field's attributes, plus `aria-labelledby` from `labelledBy`; `increment` and `decrement`, optional, as NumberField's               |
-| Props  | `value` (bindable, reported as `valueChange`), `minValue`, `maxValue`, `step`, `pageStep`, `formatOptions`, `locale`, `isWheelDisabled`, `isDisabled`, `isReadOnly`, `incrementLabel`, `decrementLabel`, `roleDescription`, `labelledBy` |
-| Events | `focusChange`, when the input gains or loses focus                                                                                                                                                                                       |
-| State  | `value`, `canIncrement`, `canDecrement`, `isFocused`, `isFocusVisible`, `isHovered`, `isDisabled`, `isReadOnly`                                                                                                                          |
+|        | NumberInput                                                                                                                                                                                                                                                                                                     |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Parts  | `root`, the box: a press on it outside a button focuses the input; `input`, as NumberField's without Field's attributes, plus `aria-labelledby` from `labelledBy`; `increment` and `decrement`, optional, as NumberField's; `scrubArea` and `scrubCursor`, optional, as NumberField's, anywhere you render them |
+| Props  | `value` (bindable, reported as `valueChange`), `minValue`, `maxValue`, `step`, `pageStep`, `formatOptions`, `locale`, `isWheelDisabled`, `scrubOrientation`, `pixelsPerStep`, `isDisabled`, `isReadOnly`, `incrementLabel`, `decrementLabel`, `roleDescription`, `labelledBy`                                   |
+| Events | `focusChange`, when the input gains or loses focus                                                                                                                                                                                                                                                              |
+| State  | `value`, `canIncrement`, `canDecrement`, `isFocused`, `isFocusVisible`, `isHovered`, `isDisabled`, `isReadOnly`, `isScrubbing`                                                                                                                                                                                  |
 
 The state attributes are NumberField's: `data-hovered`, `data-focused`,
-`data-focus-visible`, `data-readonly` and `data-disabled` on the box and the
-input. The props work as [NumberField's](../components/number-field.mdx#props) do.
+`data-focus-visible`, `data-readonly`, `data-disabled` and
+`data-scrubbing` on the box, the input and the scrub area. The props work as [NumberField's](../components/number-field.mdx#props) do.
 
 ### A list behind a text box
 

@@ -1,6 +1,6 @@
 ---
 title: NumberField
-description: A text input for a number, formatted and parsed for the locale, with stepper buttons, keys, the wheel and announcements.
+description: A text input for a number, formatted and parsed for the locale, with stepper buttons, keys, the wheel, a scrub area and announcements.
 ---
 
 import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
@@ -13,8 +13,9 @@ A number field is a text input for a number, with optional increment and
 decrement buttons. It parses and formats the number for the locale and your
 format (currencies, percentages, units, other numbering systems), keeps it
 within `minValue` and `maxValue` and on `step`, and steps it with the arrow
-keys, the buttons held down and, while focused, the mouse wheel. It has
-[Field](./field.mdx) built in for the label, description and error.
+keys, the buttons held down, the mouse wheel while focused, and a scrub area
+dragged as a design tool's labels are. It has [Field](./field.mdx) built in
+for the label, description and error.
 
 The input is a native `<input type="text">`, not `type="number"`, which can't
 show a currency symbol, a percent sign or grouping. Parsing and formatting
@@ -173,6 +174,96 @@ after 600 ms, and a scroll that takes over the touch cancels it. The wheel
 steps while focus is in the field and the pointer is over the input: one step
 per event, up increments, and the page doesn't scroll. Turn it off with
 `isWheelDisabled`.
+
+### Scrubbing
+
+A scrub area steps the value when you drag it, as the labels of a design
+tool's number fields do: the label's own text, a "W" beside a width, or an
+arrow icon. Render the `scrubArea` part anywhere in the field, and a
+`scrubCursor` to draw the cursor while the pointer is locked:
+
+<Tabs label="Scrubbing">
+<Tab label="React">
+
+```tsx
+const width = useNumberField({ defaultValue: 100, minValue: 0 });
+return (
+  <div {...width.parts.root}>
+    <label {...width.parts.label}>
+      <span {...width.parts.scrubArea}>Width</span>
+    </label>
+    <div {...width.parts.wrapper}>
+      <input {...width.parts.input} />
+    </div>
+    <span {...width.parts.scrubCursor}>↔</span>
+  </div>
+);
+```
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+const width = useNumberField({ defaultValue: 100, minValue: 0 });
+</script>
+
+<template>
+  <div v-bind="width.parts.root">
+    <label v-bind="width.parts.label">
+      <span v-bind="width.parts.scrubArea">Width</span>
+    </label>
+    <div v-bind="width.parts.wrapper">
+      <input v-bind="width.parts.input" />
+    </div>
+    <span v-bind="width.parts.scrubCursor">↔</span>
+  </div>
+</template>
+```
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<!-- "W" beside the input, dragged up and down -->
+<uni-number-field default-value="100" scrub-orientation="vertical">
+  <div data-uni="number-field">
+    <div data-element="Wrapper">
+      <span data-element="ScrubArea" aria-hidden="true">W</span>
+      <input data-element="Input" aria-label="Width" />
+    </div>
+    <span data-element="ScrubCursor">↕</span>
+  </div>
+</uni-number-field>
+```
+
+</Tab>
+</Tabs>
+
+- **A drag of 3 pixels starts a scrub,** with the mouse, a finger or a pen.
+  Focus stays where it was and no text is selected. A press on a control
+  inside the area (the input, a button, a link) stays the control's, so the
+  area can go around the whole box.
+- **Direction.** Horizontally, the default, right increases and left
+  decreases, the other way round in a right-to-left page. With
+  `scrubOrientation: 'vertical'`, up increases.
+- **Distance.** Every `pixelsPerStep` pixels (2 by default) along that axis
+  is one step, counted from the press, so a slow drag steps as far as a fast
+  one. Hold Shift to step by `pageStep`.
+- **Steps** are the buttons' steps: onto `step`, within `minValue` and
+  `maxValue`. Each change reports `valueChange` with the reason `scrub`.
+- **Past the screen's edge.** Where the browser allows it, a mouse scrub
+  locks the pointer, so the drag goes on past the edge of the screen. The
+  browser hides the cursor meanwhile, and the `scrubCursor` part shows in
+  its place, following the movement and wrapping around the viewport. Where
+  the browser has no pointer lock (Safari on iOS) or refuses it, and for a
+  finger or a pen, the scrub follows the pointer and stops at the edge.
+- **A click without a drag** focuses the input with its text selected,
+  ready to type.
+- **Escape**, or the window losing focus, cancels the scrub and puts back
+  the value it started from. Releasing keeps the value it reached.
+- While disabled or read-only, the area does nothing, also in a disabled
+  `<fieldset>`. A scrub under way when that happens ends where it is.
 
 ### Formatting and locale
 
@@ -442,6 +533,8 @@ screen reader says its own word for a text box.
 | `description` | any                   | As Field's description.                                                                                                                                                                                                                                                                                                                                                                                     |
 | `error`       | any                   | As Field's error: hidden until `isInvalid`.                                                                                                                                                                                                                                                                                                                                                                 |
 | `errorText`   | any, inside `error`   | Optional. In a [Form](./form.mdx), UniAria writes the first error's text here; leave it out to render errors yourself.                                                                                                                                                                                                                                                                                      |
+| `scrubArea`   | any; usually `span`   | Optional. Dragged to step the value ([Scrubbing](#scrubbing)): the label's text, a letter or an icon, anywhere in the root. No role and no ARIA. While it can scrub, UniAria sets `touch-action: none` and `user-select: none` inline, unless you set them inline yourself.                                                                                                                                 |
+| `scrubCursor` | any; usually `span`   | Optional. Drawn in place of the hidden cursor while a scrub has the pointer locked. UniAria writes `aria-hidden="true"`, `hidden` unless a locked scrub runs, and inline `position: fixed`, `left`, `top`, `pointer-events: none` and `translate`. Its margins are yours: negative ones center an icon on the point.                                                                                        |
 
 A part keeps an `id` you give it, and everything that refers to the part
 follows it; UniAria writes an `id` only on a part that has none (see
@@ -453,47 +546,50 @@ attributes and removes yours.
 
 ## Props
 
-| Prop                     | Attribute                                                 | Type                       | Default                     | Description                                                                                                                           |
-| ------------------------ | --------------------------------------------------------- | -------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `value` / `defaultValue` | `default-value`; the `value` property makes it controlled | `number \| null`           | `null`                      | The committed number; `null` when empty. Changes come from `valueChange`.                                                             |
-| `minValue`               | `min-value`                                               | `number`                   | —                           | Commits and steps stay at or above it. A minus sign can be typed only when it is unset or below 0.                                    |
-| `maxValue`               | `max-value`                                               | `number`                   | —                           | Commits and steps stay at or below it.                                                                                                |
-| `step`                   | `step`                                                    | `number`                   | —                           | When set, a commit moves to the nearest step, counted from `minValue` (or 0). Steps move by it, else by 1, or 1% for percentages.     |
-| `pageStep`               | `page-step`                                               | `number`                   | 10 steps                    | What PageUp and PageDown move by.                                                                                                     |
-| `formatOptions`          | — (property only)                                         | `Intl.NumberFormatOptions` | `{}`                        | How the number is shown and read.                                                                                                     |
-| `locale`                 | `locale`                                                  | `string`                   | the input's language        | A BCP 47 tag, such as `de-DE`.                                                                                                        |
-| `isWheelDisabled`        | `wheel-disabled`                                          | `boolean`                  | `false`                     | Turns off stepping with the wheel.                                                                                                    |
-| `isDisabled`             | `disabled`                                                | `boolean`                  | `false`                     | Native `disabled` on the input and the hidden input. The buttons can't step. Marks every part and hides the error.                    |
-| `isReadOnly`             | `readonly`                                                | `boolean`                  | `false`                     | Native `readonly` on the input: no key, button or wheel changes the value.                                                            |
-| `isRequired`             | `required`                                                | `boolean`                  | `false`                     | `aria-required="true"` on the input, never the native `required`.                                                                     |
-| `isInvalid`              | `invalid`                                                 | `boolean`                  | —                           | `aria-invalid="true"` on the input. Shows, links and announces the error. Unset in a [Form](./form.mdx), the form's errors decide it. |
-| `incrementLabel`         | `increment-label`                                         | `string`                   | "Increase" and the label    | The increment button's whole name.                                                                                                    |
-| `decrementLabel`         | `decrement-label`                                         | `string`                   | "Decrease" and the label    | The decrement button's whole name.                                                                                                    |
-| `roleDescription`        | `role-description`                                        | `string`                   | `'Number field'` in English | The input's `aria-roledescription`. None in other languages unless you pass one.                                                      |
-| `inputId`                | —                                                         | `string`                   | generated                   | The input's `id` while the input has none of its own.                                                                                 |
-| `labelElementType`       | — (read from the label's tag)                             | `string`                   | `'label'`                   | The label's tag; `for` goes on a `label` only.                                                                                        |
-| `labelledBy`             | `labelled-by`                                             | `string`                   | —                           | More ids for the input's `aria-labelledby`, after the label's. They also follow the buttons' default names.                           |
-| `describedBy`            | `described-by`                                            | `string`                   | —                           | More ids for the input's `aria-describedby`, after the description and the error.                                                     |
-| `tooltip`                | `tooltip` (the tooltip's id)                              | a Tooltip's instance       | —                           | A [Tooltip](./tooltip.mdx) for the input. Without it, the element links the `<uni-tooltip>` it sits in directly.                      |
+| Prop                     | Attribute                                                 | Type                         | Default                     | Description                                                                                                                           |
+| ------------------------ | --------------------------------------------------------- | ---------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `value` / `defaultValue` | `default-value`; the `value` property makes it controlled | `number \| null`             | `null`                      | The committed number; `null` when empty. Changes come from `valueChange`.                                                             |
+| `minValue`               | `min-value`                                               | `number`                     | —                           | Commits and steps stay at or above it. A minus sign can be typed only when it is unset or below 0.                                    |
+| `maxValue`               | `max-value`                                               | `number`                     | —                           | Commits and steps stay at or below it.                                                                                                |
+| `step`                   | `step`                                                    | `number`                     | —                           | When set, a commit moves to the nearest step, counted from `minValue` (or 0). Steps move by it, else by 1, or 1% for percentages.     |
+| `pageStep`               | `page-step`                                               | `number`                     | 10 steps                    | What PageUp and PageDown move by.                                                                                                     |
+| `formatOptions`          | — (property only)                                         | `Intl.NumberFormatOptions`   | `{}`                        | How the number is shown and read.                                                                                                     |
+| `locale`                 | `locale`                                                  | `string`                     | the input's language        | A BCP 47 tag, such as `de-DE`.                                                                                                        |
+| `isWheelDisabled`        | `wheel-disabled`                                          | `boolean`                    | `false`                     | Turns off stepping with the wheel.                                                                                                    |
+| `scrubOrientation`       | `scrub-orientation`                                       | `'horizontal' \| 'vertical'` | `'horizontal'`              | Which way the scrub area drags: right (left in right-to-left) or up increases.                                                        |
+| `pixelsPerStep`          | `pixels-per-step`                                         | `number`                     | `2`                         | How many pixels a scrub moves for one step.                                                                                           |
+| `isDisabled`             | `disabled`                                                | `boolean`                    | `false`                     | Native `disabled` on the input and the hidden input. The buttons can't step. Marks every part and hides the error.                    |
+| `isReadOnly`             | `readonly`                                                | `boolean`                    | `false`                     | Native `readonly` on the input: no key, button or wheel changes the value.                                                            |
+| `isRequired`             | `required`                                                | `boolean`                    | `false`                     | `aria-required="true"` on the input, never the native `required`.                                                                     |
+| `isInvalid`              | `invalid`                                                 | `boolean`                    | —                           | `aria-invalid="true"` on the input. Shows, links and announces the error. Unset in a [Form](./form.mdx), the form's errors decide it. |
+| `incrementLabel`         | `increment-label`                                         | `string`                     | "Increase" and the label    | The increment button's whole name.                                                                                                    |
+| `decrementLabel`         | `decrement-label`                                         | `string`                     | "Decrease" and the label    | The decrement button's whole name.                                                                                                    |
+| `roleDescription`        | `role-description`                                        | `string`                     | `'Number field'` in English | The input's `aria-roledescription`. None in other languages unless you pass one.                                                      |
+| `inputId`                | —                                                         | `string`                     | generated                   | The input's `id` while the input has none of its own.                                                                                 |
+| `labelElementType`       | — (read from the label's tag)                             | `string`                     | `'label'`                   | The label's tag; `for` goes on a `label` only.                                                                                        |
+| `labelledBy`             | `labelled-by`                                             | `string`                     | —                           | More ids for the input's `aria-labelledby`, after the label's. They also follow the buttons' default names.                           |
+| `describedBy`            | `described-by`                                            | `string`                     | —                           | More ids for the input's `aria-describedby`, after the description and the error.                                                     |
+| `tooltip`                | `tooltip` (the tooltip's id)                              | a Tooltip's instance         | —                           | A [Tooltip](./tooltip.mdx) for the input. Without it, the element links the `<uni-tooltip>` it sits in directly.                      |
 
 In a [Form](./form.mdx), NumberField also takes `name`, `form`, `validate`,
 `validationTrigger`, `validationDelay`, `validationMessages`, `dependsOn`,
 `isEqual` and `shouldPreserve`: see [Field props for the
 form](./form.mdx#field-props-for-the-form).
 
-An attribute that isn't a number, and a `step` or `pageStep` of 0 or less,
-count as unset.
+An attribute that isn't a number, and a `step`, `pageStep` or
+`pixelsPerStep` of 0 or less, count as unset.
 
 ## Events
 
-| Event         | Callback prop   | Detail           | When                                                                                                   |
-| ------------- | --------------- | ---------------- | ------------------------------------------------------------------------------------------------------ |
-| `valuechange` | `onValueChange` | `number \| null` | A commit or a step changed the value, or a form reset asks for the default. Never for a value you set. |
-| `focuschange` | `onFocusChange` | `boolean`        | The input gained or lost focus.                                                                        |
+| Event         | Callback prop   | Detail           | When                                                                                                            |
+| ------------- | --------------- | ---------------- | --------------------------------------------------------------------------------------------------------------- |
+| `valuechange` | `onValueChange` | `number \| null` | A commit, a step or a scrub changed the value, or a form reset asks for the default. Never for a value you set. |
+| `focuschange` | `onFocusChange` | `boolean`        | The input gained or lost focus.                                                                                 |
 
 `onValueChange(value, details)` reports the reason `step` (the steppers, or
-the arrow, page, Home and End keys), `commit` (typed text on blur or Enter, or
-a paste), `reset`, or `action` and `clear` when an
+the arrow, page, Home and End keys), `scrub` (the scrub area, including a
+canceled scrub putting its value back), `commit` (typed text on blur or
+Enter, or a paste), `reset`, or `action` and `clear` when an
 [agent](../guide/agents.md) sets or clears it; an agent's `increment` and
 `decrement` report `step`. See [Why a value
 changed](../guide/state.md#why-a-value-changed).
@@ -523,10 +619,12 @@ Vue, listeners you add next to `v-bind` run as well as UniAria's.
 | `isRequired`     | `boolean`        | The `isRequired` prop.                                                             |
 | `isInvalid`      | `boolean`        | The `isInvalid` prop, else in a form whether it holds errors.                      |
 | `isErrorShown`   | `boolean`        | The error is shown: invalid and not disabled.                                      |
+| `isScrubbing`    | `boolean`        | A scrub is under way: from a drag of 3 pixels on the scrub area until it ends.     |
 
 `canIncrement` and `canDecrement` follow the text as it is typed: typing 100
 with a maximum of 15 makes `canIncrement` false before the text is committed.
-Typing, stepping, hovering and focusing never render your component again. To
+Typing, stepping, scrubbing, hovering and focusing never render your
+component again. To
 render something from state in React or Vue, select it (in Vue, it is a
 ref):
 
@@ -549,10 +647,16 @@ On the custom element, read `element.instance.getState()`. See
 | `data-hovered`, `data-focused`, `data-focus-visible`, `data-disabled`, `data-readonly`, `data-invalid`, `data-required` | root, wrapper, label, input, description, error | As [TextField](./text-field.mdx#styling): the input's hover and focus, and the field's state. |
 | `data-pressed`, `data-hovered`, `data-focused`, `data-focus-visible`                                                    | increment, decrement                            | The button's own, as [Button](./button.mdx#styling)'s.                                        |
 | `data-disabled`                                                                                                         | increment, decrement                            | The button can't step: at a bound, read-only or disabled.                                     |
+| `data-scrubbing`                                                                                                        | every field part, scrubArea, scrubCursor        | A scrub is under way.                                                                         |
+| `data-orientation`                                                                                                      | scrubArea                                       | `horizontal` or `vertical`, for a cursor such as `ew-resize` or `ns-resize`.                  |
+| `hidden`                                                                                                                | scrubCursor                                     | Unless a scrub runs with the pointer locked. If your CSS sets its `display`, hide `[hidden]`. |
 
 The error part also gets `hidden` while it isn't shown. As on every pressable
 part, UniAria sets `touch-action: pan-x pan-y pinch-zoom` on the buttons, so
-a scroll can cancel a touch press.
+a scroll can cancel a touch press. The scrub area gets `touch-action: none`
+and `user-select: none` while it can scrub, so a finger scrubs instead of
+scrolling the page and a long press selects nothing; give it a CSS
+`cursor`, which shows while the pointer isn't locked.
 
 ### Default styles
 
@@ -561,7 +665,9 @@ every part, as in the demo above, whose CSS tab holds only the page's layout.
 The wrapper is the box, as in [TextField](./text-field.mdx), read-only
 included, with the number at the input's end. The steppers are quiet 24-pixel buttons beside the input, in
 markup order; at the box's edge, one sits as far from the edge as from the top
-and bottom. They take the disabled text while they can't step.
+and bottom. They take the disabled text while they can't step. The scrub
+area shows a resize cursor along its orientation, and the drawn cursor is
+centered on the pointer.
 
 ## Keyboard
 
@@ -573,7 +679,7 @@ On the input:
 | PageUp, PageDown   | `pageStep` up or down, 10 steps by default.                                                                   |
 | Home, End          | To `minValue`, or to the last step at or below `maxValue`, when that bound is set. Otherwise the caret moves. |
 | Enter              | Commits the text, then the form submits as usual.                                                             |
-| Escape             | Not handled: it reaches your handlers and closes a dialog around the field.                                   |
+| Escape             | Cancels a scrub, putting its value back. Otherwise not handled: it reaches your handlers and closes a dialog. |
 | Tab                | Moves focus to and from the input. The buttons are out of the Tab order.                                      |
 
 Keys with a modifier keep their native meaning (Shift+ArrowUp selects text).
@@ -612,6 +718,10 @@ sign is allowed, else `decimal` when the format shows fractions, else
   reading position stays; a touch only once it is released, so one that
   turns into a scroll moves no focus. If the input already has focus, it
   keeps it.
+- **Scrubbing** is a pointer shortcut: the scrub area has no role, isn't
+  focusable and adds nothing to what is read, and the input's keys do the
+  same. When a scrub ends, its new text is announced once, not each step. A
+  screen reader's click on the area focuses the input.
 - **Errors.** A value out of range is yours to report: set `isInvalid` and
   write an error that says why, which Field announces and links.
 
@@ -628,8 +738,14 @@ sign is allowed, else `decimal` when the format shows fractions, else
 - **Strings.** React Aria ships translations for 34 locales. UniAria has
   English defaults and props for your own.
 - **The APG and Zag** use the `spinbutton` role with `aria-valuenow`. Zag
-  steps 10 at a time with Shift and an arrow key, has a drag-to-change
-  scrubber and an opt-in wheel; NumberField has none of these.
+  steps 10 at a time with Shift and an arrow key and has an opt-in wheel;
+  NumberField has neither. Zag's scrubber is NumberField's scrub area.
+- **UI SDK's** number input has scrub areas too. NumberField has one per
+  field, set up by the field's `scrubOrientation` and `pixelsPerStep`;
+  left increases in a right-to-left page; Shift steps by `pageStep` and Alt
+  does nothing; Escape and the window losing focus put the value back; it
+  counts as scrubbing only after 3 pixels; and the end of a scrub is
+  announced.
 - **Native `type="number"`** can't show currencies or grouping, and Firefox
   and WebKit don't step it with the wheel. The form still gets a plain number
   through the hidden input part.

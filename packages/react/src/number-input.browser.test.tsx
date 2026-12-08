@@ -180,6 +180,85 @@ describe('NumberInput in a layout of its own', () => {
     expect(seen).toBe(false);
   });
 
+  it('scrubs from a scrub area in the layout, rendering only what reads isScrubbing', async () => {
+    // The pointer stays unlocked, so the page's pointer moves are the drag's.
+    const fallbacks = Symbol.for('@uniaria/fallbacks/v1');
+    Reflect.set(window, fallbacks, { pointerLock: false });
+    const changes: (number | null)[] = [];
+    let badgeRenders = 0;
+    function Badge(props: { ui: ReturnType<typeof useNumberInput> }) {
+      const isScrubbing = useNumberInputState(
+        props.ui,
+        (state) => state.isScrubbing,
+      );
+      badgeRenders++;
+      return <output>{isScrubbing ? 'scrubbing' : 'idle'}</output>;
+    }
+    function Size() {
+      const ui = useNumberInput({
+        defaultValue: 50,
+        locale: 'en-US',
+        labelledBy: 'size-label',
+        onValueChange: (value) => changes.push(value),
+      });
+      renders++;
+      return (
+        <div>
+          <span
+            {...ui.parts.scrubArea}
+            id="size-label"
+            className="area"
+            style={{
+              position: 'fixed',
+              left: 100,
+              top: 200,
+              width: 40,
+              height: 20,
+            }}
+          >
+            Size
+          </span>
+          <div {...ui.parts.root}>
+            <input {...ui.parts.input} />
+          </div>
+          <Badge ui={ui} />
+          <span
+            className="mark"
+            style={{
+              position: 'fixed',
+              left: 129,
+              top: 209,
+              width: 2,
+              height: 2,
+              pointerEvents: 'none',
+            }}
+          />
+        </div>
+      );
+    }
+    try {
+      const container = render(<Size />);
+      const input = q(container, 'input') as HTMLInputElement;
+      const area = q(container, '.area');
+      expect(area.getAttribute('data-orientation')).toBe('horizontal');
+      renders = 0;
+      badgeRenders = 0;
+      await pointer.down(area);
+      await pointer.move(q(container, '.mark'));
+      await expect.poll(() => input.value).toBe('55');
+      expect(area.hasAttribute('data-scrubbing')).toBe(true);
+      expect(q(container, 'output').textContent).toBe('scrubbing');
+      await pointer.up();
+      await expect.poll(() => q(container, 'output').textContent).toBe('idle');
+      // The page's move may come in steps, each one change.
+      expect(changes.at(-1)).toBe(55);
+      expect(renders).toBe(0);
+      expect(badgeRenders).toBeGreaterThan(0);
+    } finally {
+      Reflect.deleteProperty(window, fallbacks);
+    }
+  });
+
   it('is read with the layout’s label', async () => {
     render(<Volume defaultValue={5} />);
     const phrases = await spokenPhrases();
