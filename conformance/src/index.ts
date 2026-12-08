@@ -44,6 +44,10 @@ import { comboboxConformance } from './combobox/combobox.conformance';
 import { comboboxItemsConformance } from './combobox/items.conformance';
 import { switchConformance } from './switch/switch.conformance';
 import { tabsConformance } from './tabs/tabs.conformance';
+import {
+  tagFieldConformance,
+  tagFieldFormConformance,
+} from './tag-field/tag-field.conformance';
 import { tagGroupConformance } from './tag-group/tag-group.conformance';
 import { textFieldConformance } from './text-field/text-field.conformance';
 import { toggleButtonConformance } from './toggle-button/toggle-button.conformance';
@@ -91,6 +95,8 @@ export {
   splitterConformance,
   switchConformance,
   tabsConformance,
+  tagFieldConformance,
+  tagFieldFormConformance,
   tagGroupConformance,
   textFieldConformance,
   toggleButtonConformance,
@@ -188,6 +194,14 @@ export type {
 export type { SwitchProps, SwitchState } from './switch/types';
 export type { TabsItem, TabsProps, TabsState } from './tabs/types';
 export type {
+  TagFieldProps,
+  TagFieldRejection,
+  TagFieldRejectionReason,
+  TagFieldShownRejection,
+  TagFieldState,
+  TagFieldTag,
+} from './tag-field/types';
+export type {
   TagGroupItem,
   TagGroupProps,
   TagGroupSelectionMode,
@@ -280,4 +294,7 @@ export const suites = [
   buttonPendingConformance,
   menuListPendingConformance,
   menuPendingConformance,
+  // The TagField spec, step 1: free-form tags (phase 26), and in a Form.
+  tagFieldConformance,
+  tagFieldFormConformance,
 ];
