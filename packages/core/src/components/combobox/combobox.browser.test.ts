@@ -148,3 +148,37 @@ it('passes the filter mode and keywords on, and marks matched text', async () =>
   // Only its keyword matched.
   expect(text('cherry').hasAttribute('data-matched')).toBe(false);
 });
+
+it('an option that opens under a resting pointer isn’t highlighted until the pointer moves', async () => {
+  const { instance, input, type } = start(PARTS);
+  const option = (key: string) =>
+    document.querySelector<HTMLElement>(
+      `[data-element="Option"][data-key="${key}"]`,
+    )!;
+  const highlighted = () => {
+    const id = input.getAttribute('aria-activedescendant');
+    return id ? document.getElementById(id)?.dataset.key : undefined;
+  };
+  input.focus();
+  type('a');
+  expect(instance.getState().isOpen).toBe(true);
+  // The pointer comes to rest on the first row, then the list closes.
+  await userEvent.hover(option('apple'));
+  expect(highlighted()).toBe('apple');
+  await userEvent.keyboard('{Escape}');
+  expect(instance.getState().isOpen).toBe(false);
+
+  // Banana opens in the first row, under the pointer. Chromium marks what
+  // lands under a resting pointer with boundary events, after a delay.
+  type('an');
+  expect(instance.getState().isOpen).toBe(true);
+  expect(option('apple').hidden).toBe(true);
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(highlighted()).toBeUndefined();
+  // Enter then picks nothing the user never pointed at.
+  expect(instance.getState().focusedKey).toBe(null);
+
+  // The pointer's next real move highlights the option under it.
+  await userEvent.hover(option('banana'), { position: { x: 4, y: 4 } });
+  expect(highlighted()).toBe('banana');
+});

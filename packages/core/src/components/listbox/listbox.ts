@@ -638,6 +638,27 @@ export const listbox = defineBehavior({
     });
     follow(press.pressedKey);
 
+    /**
+     * The option's element, when a pointer event on it may hover it: a
+     * mouse or pen, not touch or the mouse iOS emulates after one, and an
+     * enabled option.
+     */
+    const hoverTarget = (
+      key: string,
+      pointerEvent: PointerEvent,
+    ): HTMLElement | null => {
+      if (pointerEvent.pointerType === 'touch' || !isEnabled(key)) return null;
+      const element = optionElement(key);
+      if (!element) return null;
+      if (
+        pointerEvent.pointerType === 'mouse' &&
+        modalityTrackerFor(element)?.isEmulatingMouse()
+      ) {
+        return null;
+      }
+      return element;
+    };
+
     const optionHandlers = (key: string) =>
       mergeHandlers(
         {
@@ -683,20 +704,24 @@ export const listbox = defineBehavior({
           },
           keydown: (keyEvent) => onOptionKeyDown(key, keyEvent),
           pointerenter(pointerEvent) {
-            if (pointerEvent.pointerType === 'touch' || !isEnabled(key)) return;
-            const element = optionElement(key);
+            if (hoverTarget(key, pointerEvent)) hoveredKey.set(key);
+          },
+          // Hover focus follows a pointer that moves, never one resting
+          // where an option appears or scrolls to: the browser marks what
+          // lands under it too, and Enter would then pick an option the
+          // user never pointed at (MenuList does the same).
+          pointermove(pointerEvent) {
+            if (!props.shouldFocusOnHover()) return;
+            const element = hoverTarget(key, pointerEvent);
             if (!element) return;
-            if (
-              pointerEvent.pointerType === 'mouse' &&
-              modalityTrackerFor(element)?.isEmulatingMouse()
-            ) {
+            if (modalityTrackerFor(element)?.isRestingMove(pointerEvent)) {
               return;
             }
             hoveredKey.set(key);
             // A highlight the keys moved stays until a press, as keyboard
             // focus does below (React Aria).
             if (isVirtual()) {
-              if (props.shouldFocusOnHover() && !isHighlightVisible.get()) {
+              if (!isHighlightVisible.get() && focusedKey.get() !== key) {
                 highlight(key, false);
               }
               return;
@@ -704,7 +729,6 @@ export const listbox = defineBehavior({
             // Hover focus stays inside the list, and leaves keyboard focus
             // where it is.
             if (
-              props.shouldFocusOnHover() &&
               focusWithin.isFocusWithin() &&
               !focusWithin.isFocusVisible() &&
               element.ownerDocument.activeElement !== element
