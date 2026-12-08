@@ -1,6 +1,6 @@
 import { createAgent } from '@uniaria/core/agent';
 import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
 import './menu';
@@ -293,12 +293,24 @@ describe('<uni-menu> with a submenu hover opened', () => {
     const below = byKey('delete').getBoundingClientRect();
     // There is a gap between the items' end and the submenu.
     expect(submenu.left - below.right).toBeGreaterThan(2);
-    // Toward the submenu across Delete, inside the safe area: no hover.
-    await pointer.move(mark(below.right - 6, below.top + 9));
-    expect(byKey('delete').hasAttribute('data-hovered')).toBe(false);
-    // Then off Delete, into the gap, where it rests.
-    await pointer.move(mark((below.right + submenu.left) / 2, below.top + 12));
-    await new Promise((resolve) => setTimeout(resolve, 600));
+    // The two moves below are two round trips to the test runner, which can
+    // take longer than the safe area's 300 ms rest on a busy machine: the
+    // pointer would then really rest on Delete, which takes the hover and
+    // closes the submenu. Fake timers make the moves instant to the rest
+    // timer, so only the 600 ms the test waits counts.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      // Toward the submenu across Delete, inside the safe area: no hover.
+      await pointer.move(mark(below.right - 6, below.top + 9));
+      expect(byKey('delete').hasAttribute('data-hovered')).toBe(false);
+      // Then off Delete, into the gap, where it rests.
+      await pointer.move(
+        mark((below.right + submenu.left) / 2, below.top + 12),
+      );
+      vi.advanceTimersByTime(600);
+    } finally {
+      vi.useRealTimers();
+    }
     expect(byKey('delete').hasAttribute('data-hovered')).toBe(false);
     expect(share.isOpen).toBe(true);
   });
