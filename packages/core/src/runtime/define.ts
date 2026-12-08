@@ -219,8 +219,16 @@ export type PropReaders<P extends PropsSchema> = {
       : never;
 };
 
-/** The props adapters accept for a definition's schema. */
-export type InputProps<P extends PropsSchema, E extends EventsSchema> = {
+/**
+ * The props adapters accept for a definition's schema. `EventType` is the
+ * type of `details.event` in the change and commit callbacks: `Event` in
+ * the React and Vue adapters (`PropsOf<D, Event>`).
+ */
+export type InputProps<
+  P extends PropsSchema,
+  E extends EventsSchema,
+  EventType = unknown,
+> = {
   readonly [K in keyof P & string]?: ValueOf<P[K]>;
 } & {
   readonly [
@@ -233,12 +241,12 @@ export type InputProps<P extends PropsSchema, E extends EventsSchema> = {
     K in keyof P & string as P[K] extends BindableSpec<infer _T, infer _Event>
       ? `on${Capitalize<ChangeEventOf<K, P[K]>>}`
       : never
-  ]?: (value: ValueOf<P[K]>, details: ChangeDetails) => void;
+  ]?: (value: ValueOf<P[K]>, details: ChangeDetails<EventType>) => void;
 } & {
   readonly [
     K in keyof E & string as `on${Capitalize<K>}`
   ]?: E[K] extends EventSpec<infer Detail, true>
-    ? (detail: Detail, details: ChangeDetails) => void
+    ? (detail: Detail, details: ChangeDetails<EventType>) => void
     : (detail: DetailOf<E[K]>) => void;
 };
 
@@ -529,9 +537,10 @@ export type BindableKeyOf<D extends AnyDefinition> = {
     ? K
     : never;
 }[keyof D['props'] & string];
-export type PropsOf<D extends AnyDefinition> = InputProps<
+export type PropsOf<D extends AnyDefinition, EventType = unknown> = InputProps<
   D['props'],
-  D['events']
+  D['events'],
+  EventType
 > &
   OwnerProps<D> &
   LinkProps<D>;

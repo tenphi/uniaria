@@ -53,7 +53,7 @@ export type CollectionProps<P, Item> = Omit<
 
 /** A collection component's composable, generic over its items: `useSelect({ items })`. */
 export type NamedCollectionHook<D extends AnyDefinition> = <Item = unknown>(
-  props?: MaybeRefOrGetter<CollectionProps<PropsOf<D>, Item>>,
+  props?: MaybeRefOrGetter<CollectionProps<PropsOf<D, Event>, Item>>,
 ) => BehaviorHandle<D>;
 
 /** A component's state composable: `useButtonState(ui, selector, isEqual?)`. */

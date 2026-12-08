@@ -16,4 +16,8 @@ export type { MergedProps } from './merge-props';
 export { OwnerProvider } from './owner';
 export type { OwnerProviderProps } from './owner';
 export { useBehavior, useBehaviorState } from './use-behavior';
-export type { BehaviorHandle, ReactPartProps } from './use-behavior';
+export type {
+  BehaviorHandle,
+  BehaviorProps,
+  ReactPartProps,
+} from './use-behavior';

@@ -105,7 +105,7 @@ For a definition of your own, use `useBehavior` (see
 ## useBehavior
 
 ```ts
-useBehavior<D>(definition: D, props: PropsOf<D>): BehaviorHandle<D>
+useBehavior<D>(definition: D, props: BehaviorProps<D>): BehaviorHandle<D>
 ```
 
 Creates an instance of `definition` for this component and returns props to
@@ -444,13 +444,14 @@ other: call it from a client component (`'use client'`). See
 
 ## Types
 
-| Type                    | Description                                                                      |
-| ----------------------- | -------------------------------------------------------------------------------- |
-| `BehaviorHandle<D>`     | What `useBehavior` returns.                                                      |
-| `<Name>Handle`          | What a named hook returns: `BehaviorHandle` for its definition (`SwitchHandle`). |
-| `ReactPartProps`        | Props for one part: attributes, handlers, `style` and `ref`.                     |
-| `MergedProps<T>`        | What `mergeProps` returns: every argument's props, combined.                     |
-| `OwnerProviderProps<D>` | `owner` (an instance or a handle) and `children`.                                |
+| Type                    | Description                                                                                                                       |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `BehaviorHandle<D>`     | What `useBehavior` returns.                                                                                                       |
+| `<Name>Handle`          | What a named hook returns: `BehaviorHandle` for its definition (`SwitchHandle`).                                                  |
+| `BehaviorProps<D>`      | What `useBehavior` takes: the definition's props (`PropsOf<D, Event>`), whose change callbacks get `details.event` typed `Event`. |
+| `ReactPartProps`        | Props for one part: attributes, handlers, `style` and `ref`.                                                                      |
+| `MergedProps<T>`        | What `mergeProps` returns: every argument's props, combined.                                                                      |
+| `OwnerProviderProps<D>` | `owner` (an instance or a handle) and `children`.                                                                                 |
 
 Component props and state types come from each component's subpath:
 `ButtonProps` and `ButtonState` from `@uniaria/core/button`.

@@ -69,9 +69,7 @@ function Files(props: { onFileAction(action: string, file: string): void }) {
     items: fileActions,
     onOpenChange: (isOpen, details) => {
       if (!isOpen) return;
-      // `event` is typed `unknown`: the runtime doesn't know the DOM.
-      const event = details.event as Event | undefined;
-      const target = event?.target as Element | undefined;
+      const target = details.event?.target as Element | undefined;
       const row = target?.closest<HTMLElement>('[role="treeitem"]');
       asked.current = row?.dataset.key ?? null;
       // Outside every row, no menu.
