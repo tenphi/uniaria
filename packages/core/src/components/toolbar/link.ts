@@ -4,8 +4,8 @@
  * inherited, as Form's `form` is, so React and Vue know on the first render
  * and the server HTML has the right role, and the request on elements goes
  * past other hosts to the nearest toolbar. A key of its own, so a component
- * that reads it (a future ToggleGroup, Button's `isFocusableWhenDisabled`
- * default) doesn't bundle Toolbar.
+ * that reads it later (Button's `isFocusableWhenDisabled` default, say)
+ * doesn't bundle Toolbar.
  */
 
 import type { LinkKey } from '../../runtime';
