@@ -2538,7 +2538,7 @@
       "name": "uni-tree",
       "description": {
         "kind": "markdown",
-        "value": "Nested rows that open and close, with selection or checkboxes, links, typeahead and lazy children."
+        "value": "Nested rows that open and close, with selection or checkboxes, links, typeahead, lazy children and reordering."
       },
       "attributes": [
         {
@@ -2649,6 +2649,21 @@
           "description": {
             "kind": "markdown",
             "value": "Rows rendered before the scroller has a size."
+          }
+        },
+        {
+          "name": "allows-reordering",
+          "description": {
+            "kind": "markdown",
+            "value": "Rows can be moved with Alt+Enter and dragged (see Reordering)."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "max-level",
+          "description": {
+            "kind": "markdown",
+            "value": "The deepest level a moved row, or a row under it, may reach, from 1."
           }
         }
       ],

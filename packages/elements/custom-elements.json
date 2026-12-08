@@ -6511,7 +6511,7 @@
         {
           "kind": "class",
           "name": "UniTree",
-          "description": "Nested rows that open and close, with selection or checkboxes, links, typeahead and lazy children.",
+          "description": "Nested rows that open and close, with selection or checkboxes, links, typeahead, lazy children and reordering.",
           "customElement": true,
           "tagName": "uni-tree",
           "superclass": { "name": "HTMLElement" },
@@ -6611,6 +6611,19 @@
               "type": { "text": "number" },
               "default": "20",
               "fieldName": "initialItemCount"
+            },
+            {
+              "name": "allows-reordering",
+              "description": "Rows can be moved with Alt+Enter and dragged (see Reordering).",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "allowsReordering"
+            },
+            {
+              "name": "max-level",
+              "description": "The deepest level a moved row, or a row under it, may reach, from 1.",
+              "type": { "text": "number" },
+              "fieldName": "maxLevel"
             }
           ],
           "members": [
@@ -6794,6 +6807,27 @@
             },
             {
               "kind": "field",
+              "name": "allowsReordering",
+              "type": { "text": "boolean" },
+              "description": "Rows can be moved with Alt+Enter and dragged (see Reordering).",
+              "default": "false",
+              "attribute": "allows-reordering"
+            },
+            {
+              "kind": "field",
+              "name": "maxLevel",
+              "type": { "text": "number" },
+              "description": "The deepest level a moved row, or a row under it, may reach, from 1.",
+              "attribute": "max-level"
+            },
+            {
+              "kind": "field",
+              "name": "reorderAnnouncement",
+              "type": { "text": "(message: TreeReorderMessage) => string" },
+              "description": "What screen readers hear for each step of a move. `''` says nothing."
+            },
+            {
+              "kind": "field",
               "name": "instance",
               "type": { "text": "Instance" },
               "readonly": true,
@@ -6839,7 +6873,12 @@
             {
               "name": "renderedkeyschange",
               "type": { "text": "CustomEvent" },
-              "description": "The rows to render changed. Only virtualized trees need it."
+              "description": "The rows to render changed: virtualized trees, and trees that reorder."
+            },
+            {
+              "name": "treereorder",
+              "type": { "text": "CustomEvent" },
+              "description": "A moved row dropped somewhere new: `{ key, parent, index, rows }`. Apply it to `items` to agree."
             }
           ]
         }
