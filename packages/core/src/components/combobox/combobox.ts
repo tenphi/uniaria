@@ -55,7 +55,10 @@ export type ComboboxFilter = AutocompleteFilter;
 /** The collator and language a custom filter matches by (Props). */
 export type ComboboxFilterContext = AutocompleteFilterContext;
 
-/** The built-in filters, `contains` or `startsWith` (Props). */
+/**
+ * The built-in filters, `contains`, `startsWith` or `fuzzy`, which ranks
+ * the matches best first (Props).
+ */
 export type ComboboxFilterMode = AutocompleteFilterMode;
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);

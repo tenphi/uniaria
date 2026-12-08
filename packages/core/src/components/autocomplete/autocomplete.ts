@@ -17,6 +17,7 @@ import {
   contains,
   createListCollection,
   defaultAccessors,
+  fuzzyScore,
   searchCollator,
   startsWith,
 } from '../../collections';
@@ -73,9 +74,11 @@ export type AutocompleteFilter = (
 /**
  * The built-in filters: `contains`, the default, keeps the options whose
  * text or keywords contain the typed text, and `startsWith` the ones whose
- * text or a keyword starts with it. Case and accents don't count.
+ * text or a keyword starts with it. `fuzzy` keeps the ones whose text or a
+ * keyword holds the typed letters in order, and ranks them best first
+ * (`fuzzyScore()`). Case and accents don't count.
  */
-export type AutocompleteFilterMode = 'contains' | 'startsWith';
+export type AutocompleteFilterMode = 'contains' | 'startsWith' | 'fuzzy';
 
 /** What a custom filter gets to match as the default filter does. */
 export interface AutocompleteFilterContext {
@@ -115,6 +118,21 @@ const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 
 /** Unknown filter names warned about once per page, not per option. */
 const warnedFilters = new Set<string>();
+
+/** Options rendered out of the fuzzy filter's order: warned once per page. */
+let hasWarnedOrder = false;
+
+/**
+ * A keyword's fuzzy score counts a little less than the text's, so the
+ * text wins a tie (UI SDK's).
+ */
+const KEYWORD_WEIGHT = 0.95;
+
+/** Scores sorted best first; `sort` is stable, so ties keep their order. */
+const byScore = (
+  a: { readonly score: number },
+  b: { readonly score: number },
+) => b.score - a.score;
 
 const defaultOptionCount = (count: number): string =>
   count === 1 ? '1 option available' : `${count} options available`;
@@ -308,28 +326,37 @@ export const autocomplete = defineBehavior({
       if (typeof filter === 'function' || filter === false) return null;
       if (filter === undefined || filter === 'contains') return 'contains';
       if (filter === 'startsWith') return 'startsWith';
+      if (filter === 'fuzzy') return 'fuzzy';
       if (isDevelopment() && !warnedFilters.has(String(filter))) {
         warnedFilters.add(String(filter));
         warn(
           `autocomplete: unknown filter "${String(filter)}". Use ` +
-            '"contains", "startsWith", a function or false; it filters ' +
-            'with "contains".',
+            '"contains", "startsWith", "fuzzy", a function or false; it ' +
+            'filters with "contains".',
         );
       }
       return 'contains';
     };
-    /** How the built-in filter compares, or `null` for a custom one. */
-    const builtInTest = () => {
+    /**
+     * How the built-in filter scores a text, from 0 (no match) to 1, or
+     * `null` for a custom one: `contains` and `startsWith` score 1 for a
+     * match, `fuzzy` ranks (Fuzzy filtering).
+     */
+    const builtInScore = ():
+      | ((text: string, query: string, compare: Intl.Collator) => number)
+      | null => {
       const mode = filterMode();
-      return mode === null
-        ? null
-        : mode === 'startsWith'
-          ? startsWith
-          : contains;
+      if (mode === null) return null;
+      if (mode === 'fuzzy') return fuzzyScore;
+      const test = mode === 'startsWith' ? startsWith : contains;
+      return (text, query, compare) => (test(text, query, compare) ? 1 : 0);
     };
-    /** The filter for typed text, or `null` when nothing is filtered. */
+    /**
+     * The filter for typed text, as a score from 0 (no match) to 1, or
+     * `null` when nothing is filtered.
+     */
     const matcher = ():
-      ((textValue: string, query: string, item: unknown) => boolean) | null => {
+      ((textValue: string, query: string, item: unknown) => number) | null => {
       const custom = props.filter();
       if (custom === false) return null;
       const compare = collator();
@@ -345,26 +372,34 @@ export const autocomplete = defineBehavior({
           context: AutocompleteFilterContext,
         ) => boolean;
         return (textValue, query, item) =>
-          match(textValue, query, item, context);
+          match(textValue, query, item, context) ? 1 : 0;
       }
-      const test = builtInTest() ?? contains;
+      const score = builtInScore()!;
       const keywordsOf = props.getKeywords() as
         ((item: unknown) => readonly string[]) | undefined;
-      return (textValue, query, item) =>
-        test(textValue, query, compare) ||
-        (keywordsOf?.(item)?.some((word) => test(word, query, compare)) ??
-          false);
+      return (textValue, query, item) => {
+        let best = score(textValue, query, compare);
+        if (best === 1) return best;
+        for (const word of keywordsOf?.(item) ?? []) {
+          best = Math.max(best, score(word, query, compare) * KEYWORD_WEIGHT);
+        }
+        return best;
+      };
     };
-    /** The keys matching `typed`, or `null` for every option. */
-    const matchesFor = (typed: string): ReadonlySet<string> | null => {
+    /**
+     * The keys matching `typed`, each with its score, or `null` for every
+     * option.
+     */
+    const matchesFor = (typed: string): ReadonlyMap<string, number> | null => {
       const match = matcher();
       const query = typed.trim();
       if (!match || query === '') return null;
-      const keys = new Set<string>();
+      const scores = new Map<string, number>();
       for (const option of collection().options) {
-        if (match(option.textValue, query, option.item)) keys.add(option.key);
+        const score = match(option.textValue, query, option.item);
+        if (score > 0) scores.set(option.key, score);
       }
-      return keys;
+      return scores;
     };
 
     // The text, IME and the draft on the input. Typing reports through the
@@ -406,43 +441,66 @@ export const autocomplete = defineBehavior({
         _filter,
         _keywords,
         _collator,
-      ): ReadonlySet<string> | null => (isOn ? matchesFor(typed) : null),
+      ): ReadonlyMap<string, number> | null =>
+        isOn ? matchesFor(typed) : null,
     );
     const isMatch = (key: string) => visible()?.has(key) ?? true;
     /** The text the filter matches now, or `''` while it shows every option. */
     const query = () => (visible() === null ? '' : text().trim());
+    /**
+     * Whether the matches show best first (Fuzzy filtering): only the fuzzy
+     * filter ranks, and only while it narrows the options.
+     */
+    const isRanked = () => visible() !== null && filterMode() === 'fuzzy';
     /**
      * Whether an option's own text matched (`data-matched` on its
      * `optionText`): not when only a keyword or a custom filter did.
      */
     const isTextMatch = (key: string): boolean => {
       const typed = query();
-      const test = builtInTest();
-      const option = typed === '' || !test ? undefined : collection().get(key);
-      return option !== undefined && test!(option.textValue, typed, collator());
+      const score = builtInScore();
+      const option = typed === '' || !score ? undefined : collection().get(key);
+      return (
+        option !== undefined && score!(option.textValue, typed, collator()) > 0
+      );
     };
 
+    /**
+     * The items that match, in order: best first while ranked, else as
+     * given. A group's score is its best option's, and 0 drops an item.
+     */
+    const matching = (
+      items: readonly unknown[],
+      scoreOf: (item: unknown) => number,
+    ): readonly unknown[] => {
+      const kept = items
+        .map((item) => ({ item, score: scoreOf(item) }))
+        .filter((entry) => entry.score > 0);
+      if (isRanked()) kept.sort(byScore);
+      return kept.map((entry) => entry.item);
+    };
+    const optionScore = (item: unknown) => visible()?.get(getKey()(item)) ?? 0;
+
     // Listbox shows the matching items: a group keeps its matching options,
-    // and goes when it has none.
+    // and goes when it has none. Ranked, the best go first, and a group
+    // goes where its best option does.
     const shownItems = ctx.memo(
-      () => [props.items(), visible()] as const,
-      (items, keys): readonly unknown[] => {
-        if (keys === null) return items;
-        const keyOf = getKey();
+      () => [props.items(), visible(), props.filter()] as const,
+      // The filter decides the ranking, read again inside.
+      (items, scores, _filter): readonly unknown[] => {
+        if (scores === null) return items;
         const childrenOf = getChildren();
-        return items.filter((item) => {
+        return matching(items, (item) => {
           const children = childrenOf(item);
-          if (!children) return keys.has(keyOf(item));
-          return children.some((child) => keys.has(keyOf(child)));
+          if (!children) return optionScore(item);
+          return Math.max(0, ...children.map(optionScore));
         });
       },
     );
-    const shownChildren = (item: unknown) => {
+    const shownChildren = (item: unknown): readonly unknown[] | undefined => {
       const children = getChildren()(item);
-      const keys = visible();
-      if (!children || keys === null) return children;
-      const keyOf = getKey();
-      return children.filter((child) => keys.has(keyOf(child)));
+      if (!children || visible() === null) return children;
+      return matching(children, optionScore);
     };
     // Each option shows whether it is filtered out.
     ctx.watch(visible, () => ctx.invalidateItems());
@@ -492,6 +550,34 @@ export const autocomplete = defineBehavior({
       // Autocomplete's Field labels the input and the list.
       { parts: { root: null, label: null, description: null, error: null } },
     );
+    // Development: ranked options rendered out of their list order, as
+    // from `items` instead of `renderedKeys`, move the highlight out of
+    // document order (Fuzzy filtering). Checked as the keys move it, long
+    // after the consumer rendered the rows.
+    const checkRankedOrder = () => {
+      if (!isDevelopment() || hasWarnedOrder || !isRanked()) return;
+      let previous: Element | null = null;
+      for (const key of list.api.collection().keys) {
+        const element = ctx.itemElement('option', key) as Element | null;
+        if (!element) continue;
+        if (
+          previous &&
+          previous.compareDocumentPosition(element) &
+            Node.DOCUMENT_POSITION_PRECEDING
+        ) {
+          hasWarnedOrder = true;
+          warn(
+            'autocomplete: filter "fuzzy" shows the matches best first. ' +
+              'Render the options in `renderedKeys` order (and the groups ' +
+              'in `renderedSections` order), or the highlight moves out of ' +
+              'document order.',
+          );
+          return;
+        }
+        previous = element;
+      }
+    };
+
     // Driven by the visible highlight; typing in the input closes it.
     linkOptionTooltip(
       ctx,
@@ -777,6 +863,7 @@ export const autocomplete = defineBehavior({
                 ? options.next(current, wrap)
                 : options.previous(current, wrap);
           if (target !== null) highlight(target, true);
+          checkRankedOrder();
           return;
         }
         case 'PageDown':
