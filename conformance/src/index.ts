@@ -21,6 +21,7 @@ import { dialogItemsConformance } from './dialog/items.conformance';
 import { disclosureConformance } from './disclosure/disclosure.conformance';
 import { disclosureGroupConformance } from './disclosure-group/disclosure-group.conformance';
 import { fieldConformance } from './field/field.conformance';
+import { fieldsetControlsConformance } from './fieldset/controls.conformance';
 import { fieldsetConformance } from './fieldset/fieldset.conformance';
 import { formConformance } from './form/form.conformance';
 import { listboxConformance } from './listbox/listbox.conformance';
@@ -74,6 +75,7 @@ export {
   disclosureGroupConformance,
   fieldConformance,
   fieldsetConformance,
+  fieldsetControlsConformance,
   formConformance,
   listboxConformance,
   listboxItemsConformance,
@@ -302,4 +304,6 @@ export const suites = [
   tagFieldFormConformance,
   // Fieldset, and the fields in a disabled fieldset (phase 27, #362).
   fieldsetConformance,
+  // The other controls in a disabled fieldset (phase 28, #362).
+  fieldsetControlsConformance,
 ];
