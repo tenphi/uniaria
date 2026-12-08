@@ -295,6 +295,10 @@ Decided by @tenphi on 2026-12-07, each as proposed.
 5. **`isDisabled` on the toolbar.** UI SDK disables every item, and follows
    a disabled `<fieldset>`. In UniAria each control would read it through
    the `toolbar` link. Decided: later, with question 3's link reads.
+   Changed on 2026-12-08 (owner, #362): a disabled `<fieldset>` around the
+   toolbar disables its Buttons and ToggleButtons, each following the set
+   on its own (Field spec, A disabled fieldset, step 2); `isDisabled` on
+   the toolbar is still later.
 6. **Text fields leave from the end.** UI SDK's rule lets a search field sit
    anywhere in a toolbar; the APG says to put such a control last, and
    `createRovingFocus` keeps every arrow in a text field. Decided: UI SDK's

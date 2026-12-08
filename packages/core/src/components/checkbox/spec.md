@@ -48,9 +48,15 @@ Not part of Checkbox:
   invalid states. A checkbox finds its group through `ctx.owner()` and
   takes them from it; that spec's "A checkbox in a group" has the rules,
   and its "A parent checkbox" those of a checkbox with `isParent`.
-- **A disabled `<fieldset>`** disables the input natively, but `isDisabled`
-  and `data-disabled` don't follow it. Zag watches for it; UniAria can when a
-  form or group needs it.
+- **A disabled `<fieldset>`** disables the input natively, and the checkbox
+  follows it as it follows `isDisabled`: `isDisabled`, `data-disabled` and
+  the input's `disabled`, unless it is inside the set's first-child
+  `<legend>` (Field spec, A disabled fieldset).
+
+  Changed on 2026-12-08 (owner, #362): `isDisabled` and `data-disabled`
+  didn't follow it; Zag watched for it, and UniAria was to when a form or
+  group needed it. Fieldset needs it.
+
 - **A pressed state.** No `data-pressed`: CSS `:active` covers it, and Cube
   UI Kit has none.
 - **Presentation.** The check and dash icons, sizes, tooltips and the
