@@ -50,6 +50,7 @@ import {
   tagFieldConformance,
   tagFieldFormConformance,
 } from './tag-field/tag-field.conformance';
+import { tagFieldSuggestionsConformance } from './tag-field/suggestions.conformance';
 import { tagGroupConformance } from './tag-group/tag-group.conformance';
 import { textFieldConformance } from './text-field/text-field.conformance';
 import { toggleButtonConformance } from './toggle-button/toggle-button.conformance';
@@ -101,6 +102,7 @@ export {
   tabsConformance,
   tagFieldConformance,
   tagFieldFormConformance,
+  tagFieldSuggestionsConformance,
   tagGroupConformance,
   textFieldConformance,
   toggleButtonConformance,
@@ -199,6 +201,7 @@ export type {
 export type { SwitchProps, SwitchState } from './switch/types';
 export type { TabsItem, TabsProps, TabsState } from './tabs/types';
 export type {
+  TagFieldItem,
   TagFieldProps,
   TagFieldRejection,
   TagFieldRejectionReason,
@@ -305,5 +308,6 @@ export const suites = [
   // Fieldset, and the fields in a disabled fieldset (phase 27, #362).
   fieldsetConformance,
   // The other controls in a disabled fieldset (phase 28, #362).
-  fieldsetControlsConformance,
+  fieldsetControlsConformance, // The TagField spec, step 2: suggestions (phase 34).
+  tagFieldSuggestionsConformance,
 ];
