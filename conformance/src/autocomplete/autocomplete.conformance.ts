@@ -18,6 +18,9 @@
  * TextField: its scenarios are phase 11. Loading (`isLoading`,
  * `loadingDelay`) joined on 2026-12-06 (owner, #126): the list busy, the
  * delayed `data-loading` and the count waiting for the load, phase 12.
+ * The fuzzy filter joined on 2026-12-08 (owner, #362): the options that
+ * hold the typed letters in order, ranked best first, in groups too, with
+ * the keys following the ranking, phase 24.
  *
  * Popup mode is for definitions that compose Autocomplete, and Combobox's
  * suite covers it. Every scenario passes `items`; reading them from markup
@@ -55,6 +58,8 @@ const FILTER_STATE = { phase: 10 } as const;
 const WRAPPER = { phase: 11 } as const;
 /** Loading (owner, 2026-12-06, #126). */
 const LOADING = { phase: 12 } as const;
+/** The fuzzy filter (owner, 2026-12-08, #362). */
+const FUZZY = { phase: 24 } as const;
 
 /** The named parts every template renders and the state attributes reach. */
 const PARTS = ['root', 'label', 'input', 'list', 'empty', 'error'];
@@ -66,6 +71,41 @@ const FRUIT: readonly AutocompleteItem[] = [
   { key: 'banana', textValue: 'Banana' },
   { key: 'cherry', textValue: 'Cherry' },
   { key: 'date', textValue: 'Date' },
+];
+
+/** Commands, for the fuzzy filter: none in score order. */
+const COMMANDS: readonly AutocompleteItem[] = [
+  { key: 'reset', textValue: 'Reset' },
+  { key: 'push', textValue: 'Git push' },
+  { key: 'settings', textValue: 'Settings' },
+  { key: 'pull', textValue: 'Git pull' },
+  { key: 'set', textValue: 'Set' },
+  { key: 'quick-set', textValue: 'Quick set' },
+  { key: 'sweet', textValue: 'Sweet tea' },
+  { key: 'creme', textValue: 'Crème brûlée' },
+];
+
+const COMMAND_KEYS = COMMANDS.map((each) => each.key);
+
+/** Grouped commands, for ranking in groups. */
+const GROUPED_COMMANDS: readonly AutocompleteItem[] = [
+  {
+    key: 'file',
+    textValue: 'File',
+    items: [
+      { key: 'open-file', textValue: 'Open file' },
+      { key: 'autosave', textValue: 'Autosave' },
+      { key: 'save-file', textValue: 'Save file' },
+    ],
+  },
+  {
+    key: 'view',
+    textValue: 'View',
+    items: [
+      { key: 'zoom', textValue: 'Zoom in' },
+      { key: 'save-view', textValue: 'Save' },
+    ],
+  },
 ];
 
 const GROUPED: readonly AutocompleteItem[] = [
@@ -143,6 +183,12 @@ interface FruitOptions {
   readonly hasWrapper?: boolean;
   /** More markup inside the wrapper, before the input: a prefix. */
   readonly inWrapper?: readonly TemplateNode[];
+  /**
+   * Render the shown options and groups from `renderedKeys` and
+   * `renderedSections`, in list order, as a consumer of the fuzzy filter
+   * does, instead of every item.
+   */
+  readonly isRanked?: boolean;
 }
 
 /**
@@ -162,6 +208,7 @@ function fruit({
   hasRoot = true,
   hasWrapper = false,
   inWrapper = [],
+  isRanked = false,
 }: FruitOptions = {}): TemplateNode[] {
   const isGrouped = items.some((item) => item.items);
   const tag = isGrouped ? 'div' : 'li';
@@ -185,7 +232,7 @@ function fruit({
   const list = h(
     isGrouped ? 'div' : 'ul',
     { part: 'list', class: `ac-list ${listClass}`.trim() },
-    ...items.map(render),
+    ...(isRanked ? [rankedRows(items, render)] : items.map(render)),
   );
   const empty = h(
     'p',
@@ -225,6 +272,38 @@ function fruit({
     h('input', { id: 'after', class: 'ac-after', 'aria-label': 'After' }),
     h('button', { id: 'other', class: 'ac-other' }, 'Other'),
   ];
+}
+
+/**
+ * The shown options, and the groups that hold them, rendered in list order
+ * from `renderedKeys` and `renderedSections`: a group holds its rendered
+ * options in the order `renderedKeys` has them.
+ */
+function rankedRows(
+  items: readonly AutocompleteItem[],
+  render: (item: AutocompleteItem) => TemplateElement,
+): TemplateNode {
+  const byKey = new Map<string, AutocompleteItem>();
+  const groupOf = new Map<string, string>();
+  for (const each of items) {
+    byKey.set(each.key, each);
+    for (const child of each.items ?? []) {
+      byKey.set(child.key, child);
+      groupOf.set(child.key, each.key);
+    }
+  }
+  return rows(({ keys, sections }) =>
+    sections.length === 0
+      ? keys.map((key) => render(byKey.get(key)!))
+      : sections.map((section) =>
+          render({
+            ...byKey.get(section)!,
+            items: keys
+              .filter((key) => groupOf.get(key) === section)
+              .map((key) => byKey.get(key)!),
+          }),
+        ),
+  );
 }
 
 /** A thousand options, `item-0` to `item-999`, for virtualized lists. */
@@ -847,6 +926,126 @@ export const autocompleteConformance = defineConformance<
         expect(changes(mounted)).toEqual([]);
       },
       PHASE,
+    );
+  });
+
+  group('fuzzy filtering', () => {
+    scenario(
+      'filter fuzzy keeps the options whose text holds the typed letters in order, ignoring case and accents',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: fruit({ items: COMMANDS, isRanked: true }),
+          props: { items: COMMANDS, filter: 'fuzzy' },
+        });
+        expect(renderedKeys(mounted)).toEqual(COMMAND_KEYS);
+        input(mounted).focus();
+        // Equal scores keep the items' order.
+        await typeText(keyboard, 'gp');
+        expect(renderedKeys(mounted)).toEqual(['push', 'pull']);
+        expect(shownKeys(mounted)).toEqual(['push', 'pull']);
+        // Spaces only separate words.
+        await retype(mounted, keyboard, 'git ps');
+        expect(renderedKeys(mounted)).toEqual(['push']);
+        await retype(mounted, keyboard, 'CRMB');
+        expect(renderedKeys(mounted)).toEqual(['creme']);
+        expect(mounted.state()).toMatchObject({
+          isFiltered: true,
+          query: 'CRMB',
+          isEmpty: false,
+          renderedKeys: ['creme'],
+        });
+        // Letters out of order don't match.
+        await retype(mounted, keyboard, 'pg');
+        expect(renderedKeys(mounted)).toEqual([]);
+        expect(mounted.part('empty').hidden).toBe(false);
+        expect(mounted.state()).toMatchObject({ isEmpty: true });
+      },
+      FUZZY,
+    );
+
+    scenario(
+      'filter fuzzy ranks the matches best first, and the keys follow that order',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: fruit({ items: COMMANDS, isRanked: true }),
+          props: { items: COMMANDS, filter: 'fuzzy' },
+        });
+        input(mounted).focus();
+        await typeText(keyboard, 'set');
+        // The whole text, a prefix, a word start, inside a word, then the
+        // letters in order.
+        const ranked = ['set', 'settings', 'quick-set', 'reset', 'sweet'];
+        expect(renderedKeys(mounted)).toEqual(ranked);
+        expect(mounted.state().renderedKeys).toEqual(ranked);
+        await keyboard.press('ArrowDown');
+        expect(highlighted(mounted)).toBe('set');
+        await keyboard.press('ArrowDown');
+        expect(highlighted(mounted)).toBe('settings');
+        await keyboard.press('ArrowDown');
+        expect(highlighted(mounted)).toBe('quick-set');
+        await keyboard.press('ArrowDown');
+        await keyboard.press('ArrowDown');
+        expect(highlighted(mounted)).toBe('sweet');
+        await keyboard.press('ArrowUp');
+        expect(highlighted(mounted)).toBe('reset');
+
+        // Every option shows in the items' order again.
+        await retype(mounted, keyboard, '');
+        expect(renderedKeys(mounted)).toEqual(COMMAND_KEYS);
+        expect(mounted.state().renderedKeys).toEqual(COMMAND_KEYS);
+      },
+      FUZZY,
+    );
+
+    scenario(
+      'filter fuzzy ranks the options in each group, and the groups by their best option',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: fruit({ items: GROUPED_COMMANDS, isRanked: true }),
+          props: { items: GROUPED_COMMANDS, filter: 'fuzzy' },
+        });
+        input(mounted).focus();
+        await typeText(keyboard, 'save');
+        expect(renderedKeys(mounted)).toEqual([
+          'save-view',
+          'save-file',
+          'autosave',
+        ]);
+        expect(mounted.state()).toMatchObject({
+          renderedKeys: ['save-view', 'save-file', 'autosave'],
+          renderedSections: ['view', 'file'],
+        });
+        expect(
+          mounted.parts('group').map((element) => element.dataset.key),
+        ).toEqual(['view', 'file']);
+        await keyboard.press('ArrowDown');
+        expect(highlighted(mounted)).toBe('save-view');
+        await keyboard.press('ArrowDown');
+        expect(highlighted(mounted)).toBe('save-file');
+        await keyboard.press('ArrowDown');
+        expect(highlighted(mounted)).toBe('autosave');
+      },
+      FUZZY,
+    );
+
+    scenario(
+      'with filter fuzzy and shouldHighlightFirstMatch, typing highlights the best match',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: fruit({ items: COMMANDS, isRanked: true }),
+          props: {
+            items: COMMANDS,
+            filter: 'fuzzy',
+            shouldHighlightFirstMatch: true,
+          },
+        });
+        input(mounted).focus();
+        await typeText(keyboard, 'set');
+        expect(mounted.state().focusedKey).toBe('set');
+        await keyboard.press('ArrowDown');
+        expect(highlighted(mounted)).toBe('settings');
+      },
+      FUZZY,
     );
   });
 

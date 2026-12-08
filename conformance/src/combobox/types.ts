@@ -21,7 +21,16 @@ export interface ComboboxProps extends VirtualizationProps {
   isOpen: boolean;
   defaultOpen: boolean;
   popoverTrigger: 'input' | 'focus' | 'manual';
-  filter: ((textValue: string, inputValue: string) => boolean) | false;
+  /**
+   * A custom filter, a built-in one by name (`'fuzzy'`: owner, 2026-12-08,
+   * #362), or `false`.
+   */
+  filter:
+    | ((textValue: string, inputValue: string) => boolean)
+    | 'contains'
+    | 'startsWith'
+    | 'fuzzy'
+    | false;
   allowsCustomValue: boolean;
   isDisabled: boolean;
   isReadOnly: boolean;
