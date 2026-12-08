@@ -15,6 +15,7 @@
 import {
   announce,
   changeOf,
+  createFieldsetDisabled,
   isDevelopment,
   partEffect,
   partElement,
@@ -286,8 +287,18 @@ export const field = defineBehavior({
     // field hands over).
     const errors = () => view()?.state?.errors ?? NO_ERRORS;
     const isInvalid = () => props.isInvalid() ?? errors().length > 0;
-    const isDisabled = () =>
+    // Its own `isDisabled` or its form's: what its native controls take as
+    // `disabled`.
+    const isNativelyDisabled = () =>
       props.isDisabled() || view()?.settings.isDisabled === true;
+    // A disabled `<fieldset>` around the field disables it too, as it does
+    // a native control (Field spec, A disabled fieldset), but leaves its
+    // native controls to the browser, which disables them at once.
+    const isInDisabledFieldset = createFieldsetDisabled(
+      ctx,
+      () => partElement(ctx, 'root') ?? partElement(ctx, 'control'),
+    );
+    const isDisabled = () => isNativelyDisabled() || isInDisabledFieldset();
     const isReadOnly = () =>
       props.isReadOnly() || view()?.settings.isReadOnly === true;
     const isErrorShown = () => isInvalid() && !isDisabled();
@@ -560,6 +571,14 @@ export const field = defineBehavior({
       isErrorShown,
       isInvalid,
       isDisabled,
+      /**
+       * Whether its native controls take `disabled`: its own `isDisabled`
+       * or its form's. A disabled fieldset around them disables them
+       * natively, and enables them again at once, where a `disabled` the
+       * binder wrote would stay until the watcher runs (Field spec, A
+       * disabled fieldset).
+       */
+      isNativelyDisabled,
       isReadOnly,
       isBound: () => bound() !== undefined,
       errors,

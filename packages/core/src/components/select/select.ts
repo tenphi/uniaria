@@ -48,6 +48,7 @@ import { formFieldProps, readFormProps } from '../field/binding';
 import {
   labelControl,
   labellingProps,
+  nativelyDisabled,
   validityProps,
 } from '../field/labelling';
 import { formLink } from '../form/link';
@@ -951,6 +952,9 @@ export const select = defineBehavior({
         { keydown: api.layer.api.onTriggerKeyDown },
       ),
     };
+    // A disabled fieldset disables the native controls itself (Field spec,
+    // A disabled fieldset).
+    const isNativelyDisabled = api.field.api.isNativelyDisabled();
     const popoverRoot = layerParts.root as DomPartProps;
     const placeholder = props.placeholder() ?? '';
     return {
@@ -960,7 +964,7 @@ export const select = defineBehavior({
         on: { click: api.onLabelClick },
       },
       triggerFrame: withState(buttonParts.frame),
-      trigger,
+      trigger: nativelyDisabled(trigger, isNativelyDisabled),
       triggerExtras: withState(buttonParts.extras),
       value: {
         attrs: state,
@@ -1008,7 +1012,7 @@ export const select = defineBehavior({
           // `multiple` is set with the options: React resets a <select>'s
           // selection when its `multiple` prop changes.
           required: flag(props.isRequired()),
-          disabled: flag(isDisabled),
+          disabled: flag(isNativelyDisabled),
           ...api.field.api.submitAttrs(),
         },
       },

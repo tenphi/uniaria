@@ -369,7 +369,11 @@ export function connectToggle(toggle: Toggle, extras: ToggleExtras = {}) {
       ...state,
       type: 'checkbox',
       ...extras.input,
-      disabled: flag(toggle.isDisabled() && !toggle.isInert()),
+      // Not for a disabled fieldset, which disables it itself (Field spec,
+      // A disabled fieldset).
+      disabled: flag(
+        toggle.field.api.isNativelyDisabled() && !toggle.isInert(),
+      ),
       'aria-disabled': toggle.isInert() ? 'true' : undefined,
       // Not `readonly`: HTML ignores it on a checkbox, and it takes the
       // input out of constraint validation.

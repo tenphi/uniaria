@@ -13,6 +13,7 @@ const entries = {
   '@uniaria/core/toggle-button': () =>
     import('./components/toggle-button/index'),
   '@uniaria/core/field': () => import('./components/field/index'),
+  '@uniaria/core/fieldset': () => import('./components/fieldset/index'),
   '@uniaria/core/text-input': () => import('./components/text-input/index'),
   '@uniaria/core/number-input': () => import('./components/number-input/index'),
   '@uniaria/core/text-field': () => import('./components/text-field/index'),

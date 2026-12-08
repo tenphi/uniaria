@@ -1,0 +1,35 @@
+<form class="form" novalidate>
+  <uni-fieldset id="billing" disabled>
+    <fieldset data-uni="fieldset">
+      <legend data-element="Legend">
+        Billing address
+        <uni-checkbox id="same">
+          <label data-uni="checkbox">
+            <input data-element="Input" type="checkbox" checked />
+            <span data-element="Indicator"></span>
+            <span data-element="Label">Same as shipping</span>
+          </label>
+        </uni-checkbox>
+      </legend>
+      <p data-element="Description">Where we send the invoice.</p>
+
+      <uni-text-field>
+        <div data-uni="text-field">
+          <label data-element="Label">Street</label>
+          <div data-element="Wrapper">
+            <input data-element="Input" name="billing-street" />
+          </div>
+        </div>
+      </uni-text-field>
+
+      <uni-text-field>
+        <div data-uni="text-field">
+          <label data-element="Label">City</label>
+          <div data-element="Wrapper">
+            <input data-element="Input" name="billing-city" />
+          </div>
+        </div>
+      </uni-text-field>
+    </fieldset>
+  </uni-fieldset>
+</form>

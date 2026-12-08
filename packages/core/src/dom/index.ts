@@ -120,6 +120,7 @@ export type {
 } from './position';
 export { UNI_HOST, observeParts, queryItemParts, queryParts } from './parts';
 export { isInView, watchLeavingView } from './in-view';
+export { createFieldsetDisabled } from './fieldset';
 export { createPanel } from './panel';
 export type { Panel, PanelOptions } from './panel';
 export { createPresence } from './presence';

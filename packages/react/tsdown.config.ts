@@ -8,6 +8,7 @@ export default defineConfig({
     button: 'src/button.ts',
     'toggle-button': 'src/toggle-button.ts',
     field: 'src/field.ts',
+    fieldset: 'src/fieldset.ts',
     'text-input': 'src/text-input.ts',
     'text-field': 'src/text-field.ts',
     'number-input': 'src/number-input.ts',

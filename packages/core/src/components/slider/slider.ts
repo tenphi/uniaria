@@ -720,7 +720,9 @@ export const slider = defineBehavior({
     const range = api.range();
     const isPair = values.length > 1;
     const isReadOnly = api.field.api.isReadOnly();
-    const isDisabled = api.field.api.isDisabled();
+    // Not for a disabled fieldset, which disables the inputs itself (Field
+    // spec, A disabled fieldset).
+    const isNativelyDisabled = api.field.api.isNativelyDisabled();
     const orientation =
       props.orientation() === 'vertical' ? 'vertical' : 'horizontal';
     const isDragging = api.isDragging();
@@ -766,7 +768,7 @@ export const slider = defineBehavior({
           min: String(lower),
           max: String(upper),
           step: String(range.step),
-          disabled: flag(isDisabled),
+          disabled: flag(isNativelyDisabled),
           'aria-orientation': orientation,
           'aria-valuetext': api.format(value),
           // A range's thumb is named for itself, then the label:

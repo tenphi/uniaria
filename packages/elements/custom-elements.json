@@ -381,7 +381,7 @@
             },
             {
               "name": "disabled",
-              "description": "`data-disabled` on every part, and hides the error. It doesn't disable the control: disable a native control yourself.",
+              "description": "`data-disabled` on every part, and hides the error. It doesn't disable the control: disable a native control yourself. A disabled fieldset around the field does the same.",
               "type": { "text": "boolean" },
               "default": "false",
               "fieldName": "isDisabled"
@@ -475,7 +475,7 @@
               "kind": "field",
               "name": "isDisabled",
               "type": { "text": "boolean" },
-              "description": "`data-disabled` on every part, and hides the error. It doesn't disable the control: disable a native control yourself.",
+              "description": "`data-disabled` on every part, and hides the error. It doesn't disable the control: disable a native control yourself. A disabled fieldset around the field does the same.",
               "default": "false",
               "attribute": "disabled"
             },
@@ -601,6 +601,59 @@
           "kind": "custom-element-definition",
           "name": "uni-field",
           "declaration": { "name": "UniField", "module": "dist/field.js" }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "dist/fieldset.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "UniFieldset",
+          "description": "Groups related fields under a legend in a fieldset, and disables them together.",
+          "customElement": true,
+          "tagName": "uni-fieldset",
+          "superclass": { "name": "HTMLElement" },
+          "attributes": [
+            {
+              "name": "disabled",
+              "description": "The root's native `disabled`: the browser disables every native control in the set but those in its first legend, and every UniAria field in it follows. The element also reads the root's own `disabled`.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isDisabled"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "isDisabled",
+              "type": { "text": "boolean" },
+              "description": "The root's native `disabled`: the browser disables every native control in the set but those in its first legend, and every UniAria field in it follows. The element also reads the root's own `disabled`.",
+              "default": "false",
+              "attribute": "disabled"
+            },
+            {
+              "kind": "field",
+              "name": "instance",
+              "type": { "text": "Instance" },
+              "readonly": true,
+              "description": "The behavior instance the element drives."
+            }
+          ],
+          "events": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "UniFieldset",
+          "declaration": { "name": "UniFieldset", "module": "dist/fieldset.js" }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "uni-fieldset",
+          "declaration": { "name": "UniFieldset", "module": "dist/fieldset.js" }
         }
       ]
     },

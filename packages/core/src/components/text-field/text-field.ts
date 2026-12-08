@@ -29,6 +29,7 @@ import { formFieldProps, heldReader, readFormProps } from '../field/binding';
 import {
   labelControl,
   labellingProps,
+  nativelyDisabled,
   validityProps,
 } from '../field/labelling';
 import { formLink } from '../form/link';
@@ -286,11 +287,16 @@ export const textField = defineBehavior({
       attrs: { ...parts.root.attrs, ...state },
       on: { mousedown: api.focusInput },
     };
-    const input: DomPartProps = {
-      ...(text as DomPartProps),
-      attrs: { ...text.attrs, ...control.attrs, ...state },
-      on: api.inputHandlers,
-    };
+    // A disabled fieldset disables the input itself (Field spec, A disabled
+    // fieldset).
+    const input = nativelyDisabled<DomPartProps>(
+      {
+        ...(text as DomPartProps),
+        attrs: { ...text.attrs, ...control.attrs, ...state },
+        on: api.inputHandlers,
+      },
+      api.field.api.isNativelyDisabled(),
+    );
     // Out of the tab order, and there only while it can clear.
     const clear: DomPartProps = {
       attrs: {

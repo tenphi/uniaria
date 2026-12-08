@@ -5,6 +5,7 @@ const ENTRIES = {
   button: () => import('./button'),
   'toggle-button': () => import('./toggle-button'),
   field: () => import('./field'),
+  fieldset: () => import('./fieldset'),
   'text-input': () => import('./text-input'),
   'text-field': () => import('./text-field'),
   'number-input': () => import('./number-input'),

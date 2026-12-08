@@ -11,6 +11,7 @@ const COMPONENTS = {
   button: 'button',
   'toggle-button': 'toggleButton',
   field: 'field',
+  fieldset: 'fieldset',
   'text-field': 'textField',
   'number-field': 'numberField',
   checkbox: 'checkbox',
@@ -134,7 +135,7 @@ const elements = [
 ];
 
 /** Components `@uniaria/styles` has no file for yet. */
-const UNSTYLED = new Set(['form']);
+const UNSTYLED = new Set(['form', 'fieldset']);
 
 /**
  * The prebuilt CSS as shipped (not minified), brotlied.

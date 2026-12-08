@@ -10,6 +10,8 @@
     "./dist/toggle-button.js",
     "./src/field.ts",
     "./dist/field.js",
+    "./src/fieldset.ts",
+    "./dist/fieldset.js",
     "./src/text-field.ts",
     "./dist/text-field.js",
     "./src/checkbox.ts",
@@ -81,6 +83,11 @@
       "uniaria-source": "./src/field.ts",
       "types": "./dist/field.d.ts",
       "default": "./dist/field.js"
+    },
+    "./fieldset": {
+      "uniaria-source": "./src/fieldset.ts",
+      "types": "./dist/fieldset.d.ts",
+      "default": "./dist/fieldset.js"
     },
     "./text-field": {
       "uniaria-source": "./src/text-field.ts",

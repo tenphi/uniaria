@@ -15,6 +15,7 @@ import { combobox } from '@uniaria/core/combobox';
 import { form } from '@uniaria/core/form';
 import { dialog } from '@uniaria/core/dialog';
 import { field } from '@uniaria/core/field';
+import { fieldset } from '@uniaria/core/fieldset';
 import { listbox } from '@uniaria/core/listbox';
 import { menu } from '@uniaria/core/menu';
 import { menuList } from '@uniaria/core/menu-list';
@@ -64,6 +65,7 @@ const definitions: Readonly<Record<string, AnyDefinition>> = {
   button,
   'toggle-button': toggleButton,
   field,
+  fieldset,
   'text-field': textField,
   checkbox,
   'checkbox-group': checkboxGroup,

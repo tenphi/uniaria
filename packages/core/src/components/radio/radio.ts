@@ -54,8 +54,14 @@ export const radio = defineBehavior({
       const value = props.value();
       return value !== undefined && (group()?.api.isSelected(value) ?? false);
     };
-    const isDisabled = () =>
-      props.isDisabled() || (group()?.state().isDisabled ?? false);
+    // Its own, or its group's own or its form's: what its input takes as
+    // `disabled`.
+    const isNativelyDisabled = () =>
+      props.isDisabled() ||
+      (group()?.api.field.api.isNativelyDisabled() ?? false);
+    // A disabled fieldset around the radio disables it too, through its
+    // Field, a radio on its own included (Field spec, A disabled fieldset).
+    const isDisabled = (): boolean => labelling.api.isDisabled();
     const isReadOnly = () => group()?.state().isReadOnly ?? false;
     const isInvalid = () => group()?.state().isInvalid ?? false;
     // Focusable while disabled: never selected, by click or arrow key.
@@ -74,7 +80,7 @@ export const radio = defineBehavior({
       control: 'input',
       parts: { error: null, errorText: null },
       controlId: props.inputId,
-      isDisabled,
+      isDisabled: isNativelyDisabled,
       labelledBy: () => [tooltip.labelledBy()],
       // The group's error explains an invalid group wherever focus is.
       describedBy: () => [group()?.api.errorId(), tooltip.describedBy()],
@@ -204,6 +210,7 @@ export const radio = defineBehavior({
       group,
       isSelected,
       isDisabled,
+      isNativelyDisabled,
       isReadOnly,
       isInvalid,
       isInert,
@@ -279,7 +286,8 @@ export const radio = defineBehavior({
         ...(owner ? owner.api.submitAttrs() : {}),
         ...(value === undefined ? {} : { value }),
         ...(tabIndex === undefined ? {} : { tabindex: tabIndex }),
-        disabled: flag(isDisabled && !isInert),
+        // Not for a disabled fieldset, which disables it itself.
+        disabled: flag(api.isNativelyDisabled() && !isInert),
         'aria-disabled': isInert ? 'true' : undefined,
       },
       on: api.handlers,

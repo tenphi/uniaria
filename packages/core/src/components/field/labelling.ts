@@ -7,7 +7,8 @@
  * after the consumer's.
  */
 
-import type { Composed, SetupContext } from '../../runtime';
+import type { DomPartProps } from '../../dom';
+import type { Composed, PartProps, SetupContext } from '../../runtime';
 import { prop } from '../../runtime';
 import { field } from './field';
 
@@ -121,4 +122,20 @@ export function labelControl<Part extends string>(
       return { ...parts, control: { ...parts.control, attrs } };
     },
   };
+}
+
+/**
+ * A native control's part with the `disabled` its definition wrote, unless
+ * only a disabled fieldset disables the field (`isNativelyDisabled` from
+ * Field's api is false): the browser disables a native control in a set
+ * itself, and at once when the set is enabled again (Field spec, A
+ * disabled fieldset). A part without `disabled` keeps what it has, such as
+ * the `aria-disabled` of a control that stays focusable.
+ */
+export function nativelyDisabled<P extends PartProps | DomPartProps>(
+  part: P,
+  isNativelyDisabled: boolean,
+): P {
+  if (isNativelyDisabled || part.attrs.disabled === undefined) return part;
+  return { ...part, attrs: { ...part.attrs, disabled: undefined } };
 }

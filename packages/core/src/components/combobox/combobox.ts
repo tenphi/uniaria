@@ -649,7 +649,9 @@ export const combobox = defineBehavior({
       hiddenInput: {
         attrs: {
           type: 'hidden',
-          disabled: flag(isDisabled),
+          // Not for a disabled fieldset, which disables it itself (Field
+          // spec, A disabled fieldset).
+          disabled: flag(api.search.api.field.api.isNativelyDisabled()),
           ...api.search.api.field.api.submitAttrs(),
         },
         properties: { value: value ?? '' },
