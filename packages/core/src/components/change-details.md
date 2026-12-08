@@ -68,7 +68,8 @@ their `dismiss` events already report.
 | `collapse`   | A splitter's panel collapsed or put back: Enter or a double-click.                                                                                                                                                           |
 | `resize`     | A splitter's space changed: its root resized, or panels came or went.                                                                                                                                                        |
 | `commit`     | Typed text taken as the value: a number field's on blur or Enter.                                                                                                                                                            |
-| `clear`      | Cleared: Escape in a combobox's input, or a clear button; Delete or Backspace on a span (`createSpans`), or on a tag, and a tag's remove button (TagGroup's `remove`).                                                       |
+| `clear`      | Cleared: Escape in a combobox's or text field's input, or a clear button; Delete or Backspace on a span (`createSpans`), or on a tag, and a tag's remove button (TagGroup's `remove`).                                       |
+| `submit`     | A submit shortcut: Enter or Mod+Enter in a textarea (TextField's `valueSubmit`; owner, 2026-12-08, #362).                                                                                                                    |
 | `trigger`    | The trigger opened or closed an overlay, or expanded or collapsed a disclosure.                                                                                                                                              |
 | `hover`      | A tooltip opened or closed with the pointer.                                                                                                                                                                                 |
 | `focus`      | A tooltip opened or closed with focus; a canvas panned to show the item keyboard focus reached.                                                                                                                              |
@@ -111,7 +112,9 @@ differently for it.
   the store flushes, so no state attribute changes and nothing renders.
   Where the browser changed the element first (a checkbox's `checked`, a
   radio's, an input's `value`), the element goes back after the event, as
-  it already does when a controlled owner refuses a change.
+  it already does when a controlled owner refuses a change. Typed text goes
+  back with its caret, and after an input method's composition ends
+  (owner, 2026-12-08, #362; TextField spec, Filtering keystrokes).
 - A **controlled** value changes only when its owner passes it back, so a
   change callback is already a request. `cancel()` records it
   (`isCanceled`) and changes nothing more.
@@ -130,7 +133,8 @@ differently for it.
 | Checkbox, Switch, CheckboxGroup | selected, value          | `press`, `reset`                                                                                                      |
 | ToggleButton                    | `isSelected`             | `press`                                                                                                               |
 | RadioGroup                      | `value`                  | `press`, `navigation` (arrow keys), `reset`                                                                           |
-| TextInput, TextField            | `value`                  | `input`, `reset`                                                                                                      |
+| TextInput, TextField            | `value`                  | `input`, `clear` (the `clear` part, Escape), `reset`                                                                  |
+| TextInput, TextField            | `valueSubmit`, an event  | `submit`                                                                                                              |
 | NumberField                     | `value`                  | `step`, `commit` (typed text on blur, Enter or paste), `reset`                                                        |
 | Listbox                         | `value`                  | `option`, `navigation` (Shift+arrows, Ctrl+A)                                                                         |
 | Select                          | `value`                  | `option`, `navigation` (arrows and typing on the closed trigger), `input` (autofill), `reset`                         |

@@ -186,6 +186,12 @@ focus come from TextInput. The consumer labels the input as any other: a
 IME text in Chromium, whose `insertCompositionText` can't be cancelled;
 NumberField undoes such a composition at its end.
 
+Added on 2026-12-08 (owner, #362): the veto can also go in the change
+callback. `onValueChange: (next, details) => { if (!/^[\da-f]*$/i.test(next)) details.cancel(); }`
+puts the text and the caret back after the edit, IME text included at
+`compositionend` (TextInput's Value, Cancelling). `beforeinput` keeps the
+edit from ever showing; `cancel()` sees the whole text after it.
+
 Combining `useBehavior(textInput)` and `useBehavior(listbox)` in a
 component instead doesn't work:
 
@@ -289,31 +295,35 @@ which moves here unchanged.
 
 - `name: 'text-input'`; exported as `textInput` from
   `@uniaria/core/text-input`.
-- **Builds on:** `createHover` and `createFocus` from `dom/`.
+- **Builds on:** `createHover` and `createFocus` from `dom/`, and
+  `createAutoResize` (added on 2026-12-08, owner, #362).
 - **Custom element:** none ([Resolved questions](#resolved-questions) 2). React and
   Vue can still render it with `useBehavior`, since the adapters are
   generic.
 
 ### Anatomy
 
-| Part | Element               | Attributes UniAria owns                                        | Notes                                                                                                                                                                         |
-| ---- | --------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| root | `input` or `textarea` | `disabled`, `readonly`, the `value` property, state attributes | The control itself, as Button's root is the button. A composer maps it to its own part (`{ parts: { root: 'input' } }`). The consumer owns the rest, as in TextField's input. |
+| Part | Element               | Attributes UniAria owns                                                                                                          | Notes                                                                                                                                                                         |
+| ---- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| root | `input` or `textarea` | `disabled`, `readonly`, the `value` property, state attributes; while a `<textarea>` grows, an inline `field-sizing` or `height` | The control itself, as Button's root is the button. A composer maps it to its own part (`{ parts: { root: 'input' } }`). The consumer owns the rest, as in TextField's input. |
 
 ### Props
 
-| Prop       | Type      | Default | Bindable | Change event  | Notes                                                                                                        |
-| ---------- | --------- | ------- | -------- | ------------- | ------------------------------------------------------------------------------------------------------------ |
-| value      | `string`  | `''`    | yes      | `valueChange` | TextField's. It adopts nothing itself: an element adopts into the definition it registers ([Value](#value)). |
-| isDisabled | `boolean` | `false` | no       | —             | The input is natively `disabled`.                                                                            |
-| isReadOnly | `boolean` | `false` | no       | —             | The input is natively `readonly`. Attribute `readonly`.                                                      |
+| Prop             | Type                                  | Default | Bindable | Change event  | Notes                                                                                                        |
+| ---------------- | ------------------------------------- | ------- | -------- | ------------- | ------------------------------------------------------------------------------------------------------------ |
+| value            | `string`                              | `''`    | yes      | `valueChange` | TextField's. It adopts nothing itself: an element adopts into the definition it registers ([Value](#value)). |
+| isDisabled       | `boolean`                             | `false` | no       | —             | The input is natively `disabled`.                                                                            |
+| isReadOnly       | `boolean`                             | `false` | no       | —             | The input is natively `readonly`. Attribute `readonly`.                                                      |
+| shouldAutoResize | `boolean`                             | `false` | no       | —             | Added on 2026-12-08 (owner, #362). A `<textarea>` grows with its text: TextField's Growing a textarea.       |
+| submitShortcut   | `'enter' \| 'mod+enter' \| undefined` | —       | no       | —             | Added on 2026-12-08 (owner, #362). The keys that submit a `<textarea>`: TextField's Submit shortcut.         |
 
 ### Events
 
-| Event         | Detail    | When                            |
-| ------------- | --------- | ------------------------------- |
-| `valueChange` | `string`  | Each edit, as TextField's.      |
-| `focusChange` | `boolean` | The input gained or lost focus. |
+| Event         | Detail    | When                                                                                                                         |
+| ------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `valueChange` | `string`  | Each edit, as TextField's.                                                                                                   |
+| `focusChange` | `boolean` | The input gained or lost focus.                                                                                              |
+| `valueSubmit` | `string`  | Added on 2026-12-08 (owner, #362). The submit shortcut in a `<textarea>` outside a form, with the details (reason `submit`). |
 
 ### Public state
 
@@ -338,6 +348,12 @@ These rules are the TextField spec's, moved:
   is left alone, and any other value is written at once and drops the
   draft. A value the consumer never takes goes back on blur.
 - **IME.** The value is never written mid-composition.
+- **Cancelling.** Added on 2026-12-08 (owner, #362): a typed edit whose
+  change is cancelled (`details.cancel()`, here or by the composer the
+  change was passed on to) goes back at once with its caret, controlled or
+  not; mid-composition, at `compositionend`. An `input` event that leaves
+  the text on screen as it was reports nothing. TextField's Filtering
+  keystrokes has the rules.
 - **Form reset.** See [Who resets a form value](#who-resets-a-form-value).
 - **Before JavaScript.** The text typed before the script loaded is
   adopted by the composer's element, which declares `adopt` on its own
@@ -363,9 +379,11 @@ UniAria's composers also read two things from TextInput's internal `api`:
 
 ### Keyboard, focus and pointer
 
-TextInput handles no keys and moves no focus. Hover counts only over the
-input. A press on the box around it is the composer's to handle, as
-TextField's wrapper does.
+TextInput handles no keys and moves no focus, except the submit shortcut
+in a `<textarea>` (added on 2026-12-08, owner, #362: TextField's Submit
+shortcut). Hover counts only over the input. A press on the box around it
+is the composer's to handle, as TextField's wrapper does, and so is a
+clear button (TextField's `clear` part).
 
 ### ARIA and state attributes per state
 

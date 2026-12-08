@@ -662,6 +662,7 @@ searchCollator(locale?: string, options?: Intl.CollatorOptions): Intl.Collator
 contains(text: string, query: string, collator: Intl.Collator): boolean
 startsWith(text: string, query: string, collator: Intl.Collator): boolean
 endsWith(text: string, query: string, collator: Intl.Collator): boolean
+fuzzyScore(text: string, query: string, collator: Intl.Collator): number
 matchRanges(text, query, collator, options?): readonly MatchRange[]
 matchSegments(text, query, collator, options?): readonly MatchSegment[]
 ```
@@ -680,6 +681,16 @@ matchSegments(text, query, collator, options?): readonly MatchSegment[]
   or the end, by the same rules. A query longer than the text never
   matches, so `'Straße'` doesn't start with `'strasse'` either, and
   `matchRanges()` highlights every text they keep.
+- **`fuzzyScore(text, query, collator)`** is Autocomplete's `fuzzy`
+  filter: how well the text matches, from 0 (no match) to 1 (the same
+  text). It finds the query's letters in order, with anything between
+  them, so `'gp'` finds `'Git push'`. Spaces in the query only separate
+  words, so `'git ps'` finds it too. Better matches score higher: the
+  whole text, then a prefix, then the query at the start of a word, then
+  anywhere else, and last the letters in order, which score more where
+  they start a word or follow each other. A text the query covers more of
+  scores a little higher, so `'Set'` beats `'Settings'` for `'set'`. An
+  empty query scores 1. Sort by it, best first, to rank a list.
 - **`matchRanges()`** returns where the query matches: `{ start, end }`
   pairs, `end` excluded, in order and never overlapping. The query is
   trimmed first, as Autocomplete filters with it, so the match of `'red '`
@@ -689,6 +700,9 @@ matchSegments(text, query, collator, options?): readonly MatchSegment[]
   match it returns one piece, the whole text.
 - **`{ mode: 'startsWith' }`** finds only a match at the start, as
   typeahead does; the default, `contains`, finds every match.
+  `{ mode: 'fuzzy' }` finds what `contains` finds, and where the text
+  doesn't contain the query, each of its letters in order, as
+  `fuzzyScore()` matches them, with letters side by side joined.
   `{ shouldMatchFirstOnly: true }` finds only the first one.
 - **`canonicalLocale(tag)`** turns a BCP 47 tag into the form `Intl` takes,
   or `undefined` for an empty or invalid one. A POSIX locale (`en_US`,
@@ -702,12 +716,27 @@ string; if yours may not be, use `matchSegments()`, whose pieces are always
 right, rather than slicing the text with `matchRanges()`.
 
 ```ts
-import { matchSegments, searchCollator } from '@uniaria/core/collections';
+import {
+  fuzzyScore,
+  matchSegments,
+  searchCollator,
+} from '@uniaria/core/collections';
 
 const collator = searchCollator('fr');
 
 matchSegments('Crème brûlée', 'creme', collator);
 // [{ text: 'Crème', isMatch: true }, { text: ' brûlée', isMatch: false }]
+
+// Rank commands as a command palette does.
+const commands = ['Settings', 'Git push', 'Set', 'Reset'];
+commands
+  .map((text) => ({ text, score: fuzzyScore(text, 'set', collator) }))
+  .filter((each) => each.score > 0)
+  .sort((a, b) => b.score - a.score);
+// Set, Settings, Reset
+
+matchSegments('Git push', 'gp', collator, { mode: 'fuzzy' });
+// G, it, p, ush: the first and third pieces are matches
 ```
 
 The components read the language from the page with `localeOf(element)`

@@ -9,8 +9,9 @@
  * focusable/tabbable rules, the live announcer, outside interaction, the
  * dismissable layer stack, persistent layers that stay live above it,
  * hiding everything outside a modal, scroll lock, focus restoration,
- * presence (enter and exit phases), drag, reordering,
- * moving, resizing, spans on tracks, a canvas's pan and zoom and the
+ * keeping focus through DOM moves, presence (enter and exit phases), drag,
+ * reordering, moving, resizing, spans on tracks, a canvas's pan and zoom
+ * and the
  * connections drawn on it,
  * positioning (one
  * wrapper, by script or by the consumer's CSS anchor positioning), in-view
@@ -110,6 +111,7 @@ export type { Panel, PanelOptions } from './panel';
 export { createPresence } from './presence';
 export type { Presence, PresenceOptions } from './presence';
 export { isRestoringFocus, restoreFocus } from './restore-focus';
+export { keepFocus } from './keep-focus';
 export { changeOf, sourceOf } from './change';
 export { onFormReset } from './form-reset';
 export type { FormResetOptions } from './form-reset';

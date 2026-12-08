@@ -46,7 +46,7 @@
  *   at its limit, and one that doesn't take every item of a group.
  * - **Focus.** An item that had focus keeps it in its new list, once the
  *   framework rendered it there, on its handle or the control in it that
- *   had it, else on the item.
+ *   had it, else on the item (`keepFocus`).
  * - **Items that change** while one moves: a block that moved stays after
  *   the same item. If the item itself goes, or its new list goes, the move
  *   ends, with a pointer drag of it.
@@ -441,8 +441,8 @@ export function createTransfer(
    * dropped focus to the body, or rendered it as a new element in another
    * list.
    */
-  const keepFocus = (key: string, focused = focusIn(element(key))) =>
-    keepItemFocus(ctx, key, element, handleOf, focused);
+  const keepFocusIn = (key: string, focused = focusIn(element(key))) =>
+    keepItemFocus(key, element, handleOf, focused);
 
   /** Ends the draft without a word: a stop, or the item removed. */
   const endDraft = () => {
@@ -504,7 +504,7 @@ export function createTransfer(
     say('grab', current, current.lists);
     if (!isPointer) {
       watchFocus(key);
-      keepFocus(key);
+      keepFocusIn(key);
     }
     return true;
   };
@@ -516,7 +516,7 @@ export function createTransfer(
     if (isSameLists(lists, current.lists)) return false;
     draft.set({ ...current, lists, hasMoved: true });
     say('move', current, lists);
-    if (!current.isPointer) keepFocus(current.key);
+    if (!current.isPointer) keepFocusIn(current.key);
     return true;
   };
 
@@ -526,7 +526,7 @@ export function createTransfer(
     if (!current) return;
     endDraft();
     say('cancel', current, options.lists());
-    if (!current.isPointer && shouldRefocus) keepFocus(current.key);
+    if (!current.isPointer && shouldRefocus) keepFocusIn(current.key);
   };
 
   const moveOf = (
@@ -564,7 +564,7 @@ export function createTransfer(
     } else {
       say('drop', current, current.lists);
     }
-    if (!current.isPointer) keepFocus(current.key);
+    if (!current.isPointer) keepFocusIn(current.key);
   };
 
   /** The list under a point: the one holding it, else the nearest. */
@@ -713,7 +713,7 @@ export function createTransfer(
       if (detail.isCanceled) cancel();
       else drop(detail.event);
       // The item renders as a new element in its new list; focus follows.
-      if (focused && key !== undefined) keepFocus(key, focused);
+      if (focused && key !== undefined) keepFocusIn(key, focused);
     },
   });
 
@@ -766,7 +766,7 @@ export function createTransfer(
       return false;
     }
     say('drop', { key, keys: [key] }, next);
-    if (focused) keepFocus(key, focused);
+    if (focused) keepFocusIn(key, focused);
     return true;
   };
 

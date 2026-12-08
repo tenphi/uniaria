@@ -4,6 +4,7 @@ import {
   canonicalLocale,
   contains,
   endsWith,
+  fuzzyScore,
   matchRanges,
   matchSegments,
   searchCollator,
@@ -189,5 +190,132 @@ describe('matchSegments', () => {
       { text: 'rè', isMatch: true },
       { text: 'me', isMatch: false },
     ]);
+  });
+});
+
+describe('fuzzyScore', () => {
+  const score = (text: string, query: string) =>
+    fuzzyScore(text, query, collator);
+
+  it('ranks the whole text, a prefix, a word start, the middle, then letters in order', () => {
+    const ranked = ['Set', 'Settings', 'Quick set', 'Reset', 'Sweet tea'];
+    const scores = ranked.map((text) => score(text, 'set'));
+    expect(scores[0]).toBe(1);
+    for (let at = 1; at < scores.length; at++) {
+      expect(scores[at]).toBeLessThan(scores[at - 1]!);
+      expect(scores[at]).toBeGreaterThan(0);
+    }
+    expect(scores[1]).toBeGreaterThanOrEqual(0.9);
+    expect(scores[2]).toBeGreaterThanOrEqual(0.75);
+    expect(scores[3]).toBeGreaterThanOrEqual(0.6);
+    expect(scores[4]).toBeLessThanOrEqual(0.5);
+  });
+
+  it('ranks a text the query covers more of higher', () => {
+    expect(score('Set up', 'set')).toBeGreaterThan(score('Settings', 'set'));
+  });
+
+  it('finds the letters in order, with spaces separating words only', () => {
+    expect(score('Git push', 'gp')).toBeGreaterThan(0);
+    expect(score('Git push', 'git ps')).toBeGreaterThan(0);
+    expect(score('Git push', 'pg')).toBe(0);
+    expect(score('Git pull', 'gtps')).toBe(0);
+  });
+
+  it('scores letters that start words or follow each other higher', () => {
+    // g and p start words in "Git push", but p doesn't in "Gap".
+    expect(score('Git push', 'gp')).toBeGreaterThan(score('Gap', 'gp'));
+    // i follows g in "Gift pack" only.
+    expect(score('Gift pack', 'gip')).toBeGreaterThan(score('Grid pin', 'gip'));
+  });
+
+  it('ignores case, accents and the spaces around both', () => {
+    expect(score('Crème brûlée', 'CREME BRULEE')).toBe(1);
+    expect(score('  Açaí ', ' acai')).toBe(1);
+    expect(score('Crème brûlée', 'crb')).toBeGreaterThan(0);
+    // A letter NFD can't take apart.
+    expect(score('Łódź', 'lodz')).toBe(1);
+  });
+
+  it('follows the collator: accents count at accent sensitivity', () => {
+    const accents = searchCollator('en', { sensitivity: 'accent' });
+    expect(fuzzyScore('Crème', 'CRÈME', accents)).toBe(1);
+    expect(fuzzyScore('Crème', 'creme', accents)).toBe(0);
+  });
+
+  it('lowercases in the language: Turkish I is ı', () => {
+    expect(fuzzyScore('ılık', 'ILIK', searchCollator('tr'))).toBe(1);
+  });
+
+  it('scores 1 for an empty query, as contains keeps every text', () => {
+    expect(score('Apple', '')).toBe(1);
+    expect(score('Apple', '   ')).toBe(1);
+  });
+
+  it('scores 0 when a letter is missing', () => {
+    expect(score('Apple', 'apples')).toBe(0);
+    expect(score('', 'a')).toBe(0);
+  });
+});
+
+describe('matchRanges in fuzzy mode', () => {
+  const fuzzy = { mode: 'fuzzy' } as const;
+
+  it('marks what contains marks, where the text contains the query', () => {
+    expect(matchRanges('Banana', 'an', collator, fuzzy)).toEqual(
+      matchRanges('Banana', 'an', collator),
+    );
+    expect(
+      matchRanges('Banana', 'an', collator, {
+        ...fuzzy,
+        shouldMatchFirstOnly: true,
+      }),
+    ).toEqual([{ start: 1, end: 3 }]);
+  });
+
+  it('else marks each letter, neighbours joined', () => {
+    expect(matchRanges('Git push', 'gip', collator, fuzzy)).toEqual([
+      { start: 0, end: 2 },
+      { start: 4, end: 5 },
+    ]);
+    expect(matchSegments('Git push', 'git ps', collator, fuzzy)).toEqual([
+      { text: 'Git', isMatch: true },
+      { text: ' ', isMatch: false },
+      { text: 'p', isMatch: true },
+      { text: 'u', isMatch: false },
+      { text: 's', isMatch: true },
+      { text: 'h', isMatch: false },
+    ]);
+  });
+
+  it('ignores case and accents, and keeps a letter with its marks', () => {
+    expect(matchSegments('Crème brûlée', 'CRB', collator, fuzzy)).toEqual([
+      { text: 'Cr', isMatch: true },
+      { text: 'ème ', isMatch: false },
+      { text: 'b', isMatch: true },
+      { text: 'rûlée', isMatch: false },
+    ]);
+    expect(matchRanges('ę́x', 'ex', collator, fuzzy)).toEqual([
+      { start: 0, end: 3 },
+    ]);
+  });
+
+  it('marks nothing when a letter is missing, or for an empty query', () => {
+    expect(matchRanges('Git push', 'pg', collator, fuzzy)).toEqual([]);
+    expect(matchRanges('Git push', ' ', collator, fuzzy)).toEqual([]);
+  });
+
+  it('agrees with fuzzyScore', () => {
+    for (const [text, query] of [
+      ['Git push', 'gp'],
+      ['Git push', 'pg'],
+      ['Crème brûlée', 'cbl'],
+      ['Settings', 'set'],
+      ['Apple', 'pear'],
+    ] as const) {
+      expect(matchRanges(text, query, collator, fuzzy).length > 0).toBe(
+        fuzzyScore(text, query, collator) > 0,
+      );
+    }
   });
 });
