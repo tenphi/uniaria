@@ -5,7 +5,7 @@
  * props as properties. Test support only; not exported.
  */
 
-import { answers, domEventName } from '@uniaria/core';
+import { answers, callbackName, domEventName } from '@uniaria/core';
 import type { AnyDefinition } from '@uniaria/core';
 import { virtualizer } from '@uniaria/core/virtual';
 import type {
@@ -44,7 +44,11 @@ import './menu-list';
 import './menu';
 import './tag-group';
 import './tree';
-import type { UniElement } from './define-element';
+import type {
+  UniActionEvent,
+  UniChangeEvent,
+  UniElement,
+} from './define-element';
 
 /**
  * Wraps the smallest run of siblings that holds every part in `host`, so
@@ -116,6 +120,32 @@ function outsideParts(component: string): readonly string[] {
 }
 
 /** Props with `VIRTUALIZER` replaced by the virtualizer it stands for. */
+/**
+ * The details a React or Vue callback gets, from the event an element
+ * dispatched: a change's `reason`, `source` and `event`, `cancel()` as the
+ * event's `preventDefault()`, and an action event's `waitUntil()` (change
+ * details spec).
+ */
+function callbackDetails(domEvent: Event) {
+  const carried = domEvent as Partial<UniChangeEvent & UniActionEvent>;
+  const { waitUntil } = carried;
+  return {
+    reason: carried.reason,
+    source: carried.source,
+    event: carried.event,
+    cancel: () => domEvent.preventDefault(),
+    get isCanceled() {
+      return domEvent.defaultPrevented;
+    },
+    ...(waitUntil
+      ? {
+          waitUntil: (promise: PromiseLike<unknown>) =>
+            waitUntil.call(domEvent, promise),
+        }
+      : {}),
+  };
+}
+
 function resolveProps(
   props: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> {
@@ -202,9 +232,21 @@ export const elementsAdapter: ConformanceAdapter = {
         nestedHost.setAttribute(key.attribute ?? key.name, host.id);
       }
     }
+    // The scenario's own handlers of the component's events (`onPress`,
+    // `onValueChange`), which a consumer of elements writes as listeners:
+    // see below.
+    const { schema } = (host as UniElement<AnyDefinition>).instance.definition;
+    const ownEvents = new Map(
+      schema.events.map((event): [string, string] => [
+        callbackName(event),
+        event,
+      ]),
+    );
+    const handlers = new Map<string, unknown>();
     const apply = (next: Readonly<Record<string, unknown>>) => {
       for (const [key, value] of Object.entries(resolveProps(next))) {
-        (host as unknown as Record<string, unknown>)[key] = value;
+        if (ownEvents.has(key)) handlers.set(key, value);
+        else (host as unknown as Record<string, unknown>)[key] = value;
       }
     };
     apply(props);
@@ -225,6 +267,29 @@ export const elementsAdapter: ConformanceAdapter = {
       host.addEventListener(domEventName(event), (domEvent) => {
         if (domEvent.target !== host) return;
         record(event, (domEvent as CustomEvent).detail);
+      });
+    }
+    // After recording, as React and Vue call them, with the details they
+    // get: `cancel()` prevents a change event's default, and a Promise the
+    // handler returns goes to an action event's `waitUntil()` (change
+    // details spec, Action events).
+    for (const [key, event] of ownEvents) {
+      host.addEventListener(domEventName(event), (domEvent) => {
+        if (domEvent.target !== host) return;
+        const handler = handlers.get(key);
+        if (typeof handler !== 'function') return;
+        const details = callbackDetails(domEvent);
+        const returned: unknown = handler(
+          (domEvent as CustomEvent).detail,
+          details,
+        );
+        if (
+          details.waitUntil &&
+          typeof (returned as PromiseLike<unknown> | undefined)?.then ===
+            'function'
+        ) {
+          details.waitUntil(returned as PromiseLike<unknown>);
+        }
       });
     }
     wrap(parts, host);
