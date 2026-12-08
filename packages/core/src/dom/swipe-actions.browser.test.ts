@@ -151,11 +151,17 @@ function mount({
   return { api, rows, changes, presses, outside, x, instance };
 }
 
+/**
+ * Dispatches a pointer event; with `timeStamp`, the event carries that time
+ * instead of when it was made, so the velocity tracker reads the test's
+ * clock.
+ */
 function pointer(
   type: string,
   point: { x: number; y: number },
   on: EventTarget = document,
   init: PointerEventInit = {},
+  timeStamp?: number,
 ) {
   const event = new PointerEvent(type, {
     pointerId: 7,
@@ -170,6 +176,9 @@ function pointer(
     clientY: point.y,
     ...init,
   });
+  if (timeStamp !== undefined) {
+    Object.defineProperty(event, 'timeStamp', { value: timeStamp });
+  }
   on.dispatchEvent(event);
   return event;
 }
@@ -194,7 +203,9 @@ const centerOf = (element: Element) => {
 /**
  * Presses `element` and moves by each offset in turn, `gap` ms apart by
  * the clock the velocity tracker reads (the events' own `timeStamp`), so
- * a test sets how fast the pointer goes.
+ * a test sets how fast the pointer goes. The events carry that clock's
+ * time, not when they were made: a busy runner's timers fire late, and a
+ * move 40 ms late reads as the pointer stopping, so a flick read as none.
  */
 async function swipe(
   element: Element,
@@ -202,16 +213,21 @@ async function swipe(
   { gap = 16, restBeforeRelease = 0 } = {},
 ) {
   const start = centerOf(element);
-  pointer('pointerdown', start, element);
+  let time = performance.now();
+  pointer('pointerdown', start, element, {}, time);
   let last = start;
   for (const [dx, dy] of offsets) {
     await wait(gap);
+    time += gap;
     last = { x: start.x + dx, y: start.y + dy };
-    pointer('pointermove', last);
+    pointer('pointermove', last, document, {}, time);
   }
-  if (restBeforeRelease) await wait(restBeforeRelease);
+  if (restBeforeRelease) {
+    await wait(restBeforeRelease);
+    time += restBeforeRelease;
+  }
   return {
-    release: () => pointer('pointerup', last, element),
+    release: () => pointer('pointerup', last, element, {}, time),
     escape: () => key(element, 'Escape'),
   };
 }
