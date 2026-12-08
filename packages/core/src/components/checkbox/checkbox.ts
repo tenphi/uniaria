@@ -7,12 +7,20 @@
  * (`./toggle.ts`). In a CheckboxGroup (`../checkbox-group/spec.md`), found
  * through `ctx.owner()`, the group holds the selected state and adds its
  * modes, required and invalid states and error.
+ *
+ * With `isParent`, it is its group's parent ("select all") checkbox
+ * (CheckboxGroup spec, A parent checkbox; owner, 2026-12-08, #362): the
+ * group's `parentState()` is its selected and indeterminate state, a toggle
+ * goes to the group's `setAll()`, and it takes no key, `name` or `form`.
+ * Every checkbox registers with its group while started, so a parent
+ * counts the others and lists their inputs in `aria-controls`.
  */
 
 import { changeOf, isDevelopment, partElement, warn } from '../../dom';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import type { ChangeOptions } from '../../runtime';
 import { checkboxGroup } from '../checkbox-group/checkbox-group';
+import type { CheckboxMember } from '../checkbox-group/checkbox-group';
 import { formFieldProps } from '../field/binding';
 import { labellingProps, validityProps } from '../field/labelling';
 import { formLink } from '../form/link';
@@ -39,6 +47,8 @@ export const checkbox = defineBehavior({
   props: {
     // The key in a group's value, written to the input's `value`.
     value: prop<string | undefined>(undefined, { type: 'string' }),
+    // Its group's parent checkbox: `parent`.
+    isParent: prop(false),
     // The element adopts the input's checked state: the markup's `checked`,
     // or a click before upgrade.
     isSelected: bindable(false, {
@@ -69,23 +79,41 @@ export const checkbox = defineBehavior({
   },
   setup(ctx) {
     const { props } = ctx;
-    // The group, when this checkbox is in one with a value to put in it.
+    // The group, when this checkbox is in one with a value to put in it,
+    // or is its parent.
     const group = () => {
       const owner = ctx.owner(checkboxGroup);
-      return owner && props.value() !== undefined ? owner : undefined;
+      return owner && (props.isParent() || props.value() !== undefined)
+        ? owner
+        : undefined;
     };
-    // The group's value holds the selected state, keyed by this value.
+    /** Whether it is its group's parent now. */
+    const isParent = () => props.isParent() && group() !== undefined;
+    // The group's value holds the selected state, keyed by this value; a
+    // parent's is all of the others.
     const selection = ctx.memo(
-      () => [group(), props.value()] as const,
-      (owner, value) =>
-        owner && value !== undefined
+      () => [group(), props.value(), props.isParent()] as const,
+      (owner, value, isParentProp) => {
+        if (owner && isParentProp) {
+          return {
+            isSelected: () => owner.api.parentState() === 'checked',
+            setSelected: (isSelected: boolean, change: ChangeOptions) =>
+              owner.api.setAll(isSelected, change),
+          };
+        }
+        return owner && value !== undefined
           ? {
               isSelected: () => owner.api.isSelected(value),
               setSelected: (isSelected: boolean, change: ChangeOptions) =>
                 owner.api.setSelected(value, isSelected, change),
             }
-          : undefined,
+          : undefined;
+      },
     );
+    const isIndeterminate = () =>
+      isParent()
+        ? group()!.api.parentState() === 'mixed'
+        : props.isIndeterminate();
     const toggle = createToggle(ctx, {
       external: selection,
       isDisabled: () =>
@@ -117,7 +145,20 @@ export const checkbox = defineBehavior({
         () => ctx.owner(checkboxGroup)?.instance,
         (owner) => {
           if (!owner) return;
-          if (props.value() === undefined) {
+          if (props.isParent()) {
+            if (props.isIndeterminate()) {
+              warn(
+                "checkbox: isIndeterminate is unused on a group's parent " +
+                  'checkbox, whose state comes from the group.',
+              );
+            }
+            if (props.isSelected.isControlled()) {
+              warn(
+                "checkbox: isSelected is unused on a group's parent " +
+                  'checkbox, whose state comes from the group.',
+              );
+            }
+          } else if (props.value() === undefined) {
             warn(
               'checkbox: a checkbox in a group needs a value, the key it adds ' +
                 "to the group's value.",
@@ -137,6 +178,7 @@ export const checkbox = defineBehavior({
     const joinChecked = () => {
       const input = partElement(ctx, 'input') as HTMLInputElement | null;
       const owner = group();
+      if (props.isParent()) return;
       if (input?.checked && owner && !owner.api.isSelected(props.value()!)) {
         owner.api.adopt(props.value()!);
       }
@@ -146,13 +188,55 @@ export const checkbox = defineBehavior({
     ctx.watch(() => partElement(ctx, 'input'), joinChecked);
     ctx.watch(() => group()?.instance, joinChecked);
 
-    return { ...toggle, groupAttrs: () => group()?.api.submitAttrs() ?? {} };
+    // Registered while started and linked, so a parent counts it, or the
+    // group knows its parent; a change to what a parent reads is reported.
+    const member: CheckboxMember = {
+      isParent: props.isParent,
+      value: props.value,
+      isLocked: () => props.isDisabled() || props.isReadOnly(),
+      inputId: () => ctx.ids.input,
+      input: () => partElement(ctx, 'input') as HTMLInputElement | null,
+    };
+    let unregister: (() => void) | undefined;
+    const register = () => {
+      unregister?.();
+      unregister = group()?.api.register(member);
+    };
+    ctx.watch(group, register);
+    ctx.effect(() => {
+      register();
+      return () => {
+        unregister?.();
+        unregister = undefined;
+      };
+    });
+    ctx.watch(
+      () =>
+        [
+          props.isParent(),
+          props.value(),
+          member.isLocked(),
+          ctx.ids.input,
+        ].join('\n'),
+      () => group()?.api.refresh(),
+    );
+    ctx.watch(member.input, () => group()?.api.refresh());
+
+    return {
+      ...toggle,
+      isParent,
+      isIndeterminate,
+      // A parent submits nothing: no `name` or `form` from its group.
+      groupAttrs: () => (isParent() ? {} : (group()?.api.submitAttrs() ?? {})),
+      // A parent points at its group's checkboxes.
+      controls: () => group()?.api.childIds() || undefined,
+    };
   },
-  expose({ props, api }) {
-    return { ...toggleState(api), isIndeterminate: props.isIndeterminate() };
+  expose({ api }) {
+    return { ...toggleState(api), isIndeterminate: api.isIndeterminate() };
   },
   connect({ props, api }) {
-    const isIndeterminate = props.isIndeterminate();
+    const isIndeterminate = api.isIndeterminate();
     const value = props.value();
     return connectToggle(api, {
       state: { 'data-indeterminate': flag(isIndeterminate) },
@@ -161,6 +245,8 @@ export const checkbox = defineBehavior({
       input: {
         ...(value === undefined ? {} : { value }),
         ...api.groupAttrs(),
+        // Only on a parent: otherwise the consumer may write it.
+        ...(api.isParent() ? { 'aria-controls': api.controls() } : {}),
       },
       properties: { indeterminate: isIndeterminate },
     });

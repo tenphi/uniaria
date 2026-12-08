@@ -1,5 +1,6 @@
 import { button } from '@uniaria/core/button';
 import { checkbox } from '@uniaria/core/checkbox';
+import { checkboxGroup } from '@uniaria/core/checkbox-group';
 import { combobox } from '@uniaria/core/combobox';
 import { dialog } from '@uniaria/core/dialog';
 import { disclosure } from '@uniaria/core/disclosure';
@@ -182,6 +183,54 @@ describe('RadioGroup on the server', () => {
     expect(radios[0]).not.toContain('checked');
     expect(radios[1]).toContain('checked=""');
     expect(html).not.toContain('aria-checked');
+  });
+});
+
+function Channel(props: { value?: string; isParent?: boolean; title: string }) {
+  const ui = useBehavior(checkbox, {
+    value: props.value,
+    isParent: props.isParent,
+    labelElementType: 'span',
+  });
+  return (
+    <label {...ui.parts.root}>
+      <input {...ui.parts.input} />
+      <span {...ui.parts.label}>{props.title}</span>
+    </label>
+  );
+}
+
+function Channels({ defaultValue }: { defaultValue: readonly string[] }) {
+  const ui = useBehavior(checkboxGroup, {
+    allValues: ['email', 'sms'],
+    defaultValue,
+    name: 'channels',
+  });
+  return (
+    <div {...ui.parts.root}>
+      <OwnerProvider owner={ui}>
+        <Channel isParent title="Every channel" />
+        <Channel value="email" title="Email" />
+        <Channel value="sms" title="SMS" />
+      </OwnerProvider>
+    </div>
+  );
+}
+
+describe('CheckboxGroup on the server', () => {
+  it("renders its parent checkbox's state from allValues", () => {
+    const mixed = renderToString(<Channels defaultValue={['email']} />);
+    const [mixedParent] = mixed.match(/<label[^>]*>/g)!;
+    expect(mixedParent).toContain('data-indeterminate=""');
+    expect(mixedParent).not.toContain('data-selected');
+
+    const all = renderToString(<Channels defaultValue={['email', 'sms']} />);
+    const [parent, email] = all.match(/<input[^>]*>/g)!;
+    expect(parent).toContain('checked=""');
+    // It submits nothing, and lists its checkboxes only once they start.
+    expect(parent).not.toContain('name=');
+    expect(parent).not.toContain('aria-controls');
+    expect(email).toContain('name="channels"');
   });
 });
 

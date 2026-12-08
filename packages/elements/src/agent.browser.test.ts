@@ -348,6 +348,45 @@ describe('act', () => {
     expect(new Set(sources)).toEqual(new Set(['agent']));
   });
 
+  it("leaves a parent checkbox out of its group's items, and its setChecked selects them all", async () => {
+    const container = render(
+      CHANNELS.replace(
+        '<span data-element="Label">Channels</span>',
+        `<span data-element="Label">Channels</span>
+        <uni-checkbox parent>
+          <label data-uni="checkbox">
+            <input data-element="Input" type="checkbox" />
+            <span data-element="Label">Every channel</span>
+          </label>
+        </uni-checkbox>`,
+      ),
+    );
+    const agent = createAgent();
+    const components = agent.snapshot();
+    expect(byLabel(components, 'Channels')).toMatchObject({
+      items: [
+        { value: 'email', label: 'Email' },
+        { value: 'push', label: 'Push' },
+      ],
+    });
+    expect(byLabel(components, 'Every channel')).toMatchObject({
+      component: 'checkbox',
+      checked: false,
+      actions: ['setChecked'],
+    });
+
+    const result = await agent.act({
+      steps: [{ ref: 'Every channel', action: 'setChecked', args: [true] }],
+    });
+    expect(result.ok).toBe(true);
+    const group = container.querySelector(
+      'uni-checkbox-group',
+    ) as HTMLElement & {
+      value: readonly string[];
+    };
+    expect(group.value).toEqual(['email', 'push']);
+  });
+
   it('opens a closed dialog to press a button inside it', async () => {
     const container = render(DELETE);
     const onDelete = vi.fn();
