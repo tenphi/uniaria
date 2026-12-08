@@ -74,6 +74,7 @@ export {
   canonicalLocale,
   contains,
   endsWith,
+  fuzzyScore,
   matchRanges,
   matchSegments,
   searchCollator,

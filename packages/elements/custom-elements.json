@@ -3348,7 +3348,7 @@
               "name": "filter",
               "description": "Which options match the typed text: a built-in filter by name, or your own. `false` shows every item.",
               "type": {
-                "text": "'contains' | 'startsWith' | ((textValue: string, inputValue: string, item: Item, context: { collator, locale }) => boolean) | false"
+                "text": "'contains' | 'startsWith' | 'fuzzy' | ((textValue: string, inputValue: string, item: Item, context: { collator, locale }) => boolean) | false"
               },
               "fieldName": "filter"
             },
@@ -3566,7 +3566,7 @@
               "kind": "field",
               "name": "filter",
               "type": {
-                "text": "'contains' | 'startsWith' | ((textValue: string, inputValue: string, item: Item, context: { collator, locale }) => boolean) | false"
+                "text": "'contains' | 'startsWith' | 'fuzzy' | ((textValue: string, inputValue: string, item: Item, context: { collator, locale }) => boolean) | false"
               },
               "description": "Which options match the typed text: a built-in filter by name, or your own. `false` shows every item.",
               "attribute": "filter"
@@ -3758,7 +3758,7 @@
             {
               "name": "renderedkeyschange",
               "type": { "text": "CustomEvent" },
-              "description": "The set of options to render changed. Only virtualized lists need it."
+              "description": "The set of options to render changed. Virtualized and fuzzy-filtered lists need it."
             }
           ]
         }
@@ -3819,7 +3819,7 @@
               "name": "filter",
               "description": "Which options match the typed text: a built-in filter by name, or your own. `false` shows every item.",
               "type": {
-                "text": "'contains' | 'startsWith' | ((textValue: string, inputValue: string, item: Item, context: { collator, locale }) => boolean) | false"
+                "text": "'contains' | 'startsWith' | 'fuzzy' | ((textValue: string, inputValue: string, item: Item, context: { collator, locale }) => boolean) | false"
               },
               "fieldName": "filter"
             },
@@ -4078,7 +4078,7 @@
               "kind": "field",
               "name": "filter",
               "type": {
-                "text": "'contains' | 'startsWith' | ((textValue: string, inputValue: string, item: Item, context: { collator, locale }) => boolean) | false"
+                "text": "'contains' | 'startsWith' | 'fuzzy' | ((textValue: string, inputValue: string, item: Item, context: { collator, locale }) => boolean) | false"
               },
               "description": "Which options match the typed text: a built-in filter by name, or your own. `false` shows every item.",
               "attribute": "filter"
@@ -4356,7 +4356,7 @@
             {
               "name": "renderedkeyschange",
               "type": { "text": "CustomEvent" },
-              "description": "The set of options to render changed. Only virtualized lists need it."
+              "description": "The set of options to render changed. Virtualized and fuzzy-filtered lists need it."
             }
           ]
         }
