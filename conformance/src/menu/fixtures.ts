@@ -301,3 +301,56 @@ export function watchLinkClicks(mounted: Pick<AnyMounted, 'container'>): {
 
 export const pause = (ms: number) =>
   new Promise((resolve) => setTimeout(resolve, ms));
+
+/** A Promise and the functions that settle it, for an action that waits. */
+export interface Deferred {
+  readonly promise: Promise<void>;
+  resolve(): void;
+  reject(reason: unknown): void;
+}
+
+export function deferred(): Deferred {
+  let resolve!: () => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<void>((onResolve, onReject) => {
+    resolve = onResolve;
+    reject = onReject;
+  });
+  return { promise, resolve, reject };
+}
+
+/**
+ * The attributes that say an item is pending (Menu spec, Pending actions),
+ * to compare with `PENDING_ITEM` and `IDLE_ITEM`.
+ */
+export function pendingAttributes(element: HTMLElement): {
+  readonly ariaDisabled: string | null;
+  readonly ariaBusy: string | null;
+  readonly hasDataPending: boolean;
+} {
+  return {
+    ariaDisabled: element.getAttribute('aria-disabled'),
+    ariaBusy: element.getAttribute('aria-busy'),
+    hasDataPending: element.hasAttribute('data-pending'),
+  };
+}
+
+export const PENDING_ITEM = {
+  ariaDisabled: 'true',
+  ariaBusy: 'true',
+  hasDataPending: true,
+} as const;
+
+export const IDLE_ITEM = {
+  ariaDisabled: null,
+  ariaBusy: null,
+  hasDataPending: false,
+} as const;
+
+/** The live-region phrases heard so far that carry `text`. */
+export async function heardOf(
+  heard: () => Promise<string[]>,
+  text: string,
+): Promise<string[]> {
+  return (await heard()).filter((phrase) => phrase.includes(text));
+}
