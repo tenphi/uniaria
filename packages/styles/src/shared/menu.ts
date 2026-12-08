@@ -1,7 +1,7 @@
 import type { Styles } from '@tenphi/tasty';
 
 import { itemDescriptionStyles, itemLabelStyles } from './item';
-import { optionPartStyles, optionStyles } from './option';
+import { forcedHighlight, optionPartStyles, optionStyles } from './option';
 
 /**
  * An item with a mark at its end: a checkbox or a radio item, for its
@@ -14,6 +14,11 @@ const marked =
 /** An item that opens a submenu. */
 const opensSubmenu = '@own([aria-haspopup="menu"])';
 
+/** An item that shows the hover fill, its submenu's item while open too. */
+const HIGHLIGHT = forcedHighlight(
+  '(@own(focused) | @own(hovered) | @own(pressed) | @own(open)) & !@own(disabled)',
+);
+
 /**
  * A menu item, MenuList's and Menu's: an option's row (`./option.ts`), as
  * UI Kit's menu items share its list items' look, with the shortcut in a
@@ -25,7 +30,9 @@ const opensSubmenu = '@own([aria-haspopup="menu"])';
  * An item that opens a submenu shows a chevron where the check would be,
  * pointing to the end of the reading direction, as UI Kit's right icon,
  * and keeps the hover fill while its submenu is open (`data-open`), so the
- * row it came from stays marked. The chevron is `::before`, Tree's toggle
+ * row it came from stays marked; under forced colors that row, and the
+ * one under the focus or the pointer, take the system's highlight
+ * (`./option.ts`). The chevron is `::before`, Tree's toggle
  * drawn the same way, switched by custom properties as the option's check
  * is (`./option.ts`). Its box sits a little past the check's toward the
  * end, so the turned borders center on the check's column.
@@ -39,13 +46,16 @@ export const menuItemStyles = {
     '@own(focused) | @own(hovered) | @own(open)': '#uni-surface-hover',
     '@own(pressed)': '#uni-surface-pressed',
     '@own(disabled)': '#clear',
+    [HIGHLIGHT]: 'Highlight',
   },
   color: {
     '': '#uni-text',
     '@own(disabled)': '#uni-disabled-text',
     '@uni-forced-colors': 'CanvasText',
     '(@uni-forced-colors & @own(disabled))': 'GrayText',
+    [HIGHLIGHT]: 'HighlightText',
   },
+  forcedColorAdjust: { '': 'auto', [HIGHLIGHT]: 'none' },
   textDecoration: 'none',
   display: { '': 'block', '@own(:has(> ItemLabel))': 'grid' },
   gridColumns:

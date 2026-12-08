@@ -43,6 +43,19 @@ export function cssMatches(query: string): boolean {
   return matches;
 }
 
+/**
+ * A system color (`Highlight`) as the page resolves it now: under forced
+ * colors, the system's.
+ */
+export function systemColor(name: string): string {
+  const probe = document.createElement('div');
+  probe.style.cssText = `color: ${name}; forced-color-adjust: none`;
+  document.body.append(probe);
+  const { color } = getComputedStyle(probe);
+  probe.remove();
+  return color;
+}
+
 /** A color as the browser draws it: sRGB channels 0–255 and alpha 0–1. */
 export function rgba(color: string): [number, number, number, number] {
   const canvas = document.createElement('canvas');

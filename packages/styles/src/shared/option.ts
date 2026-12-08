@@ -21,13 +21,40 @@ import {
  * the list's width. Its grid's `display` is set only while it isn't
  * `hidden`, which Combobox hides filtered options with. In forced colors
  * the system paints every fill as the canvas, so the check alone shows
- * the selection.
+ * the selection, and the row the hover fill marks takes the system's
+ * highlight instead (`forcedHighlight`).
  *
  * The check is `::after`, drawn as Checkbox's (`./marks.ts`), and the
  * option switches it with `--uni-option-mark`: Tasty writes an own state
  * after the pseudo-element (`::after:where([data-selected])`), where it
  * never matches.
  */
+
+/**
+ * An option that shows the hover or pressed fill: under the focus, or
+ * under the pointer or a press where the list isn't read-only, unless it is
+ * disabled.
+ */
+const OPTION_HIGHLIGHTED =
+  '(@own(focused) | ((@own(hovered) | @own(pressed)) & !readonly)) & !@own(disabled)';
+
+/**
+ * A row under forced colors while `highlighted`, a row's state that shows
+ * its hover fill. The system paints that fill as the canvas, so the row
+ * takes the system's `Highlight` with its `HighlightText`, as native lists
+ * and menus mark the row under the focus or the pointer. While highlighted
+ * it stops following the system's colors (`forced-color-adjust: none`), or
+ * Chromium paints the canvas behind its text, and every color it shows is
+ * a system color: its marks draw in `currentcolor`, and the focus ring is
+ * the highlight's text color, a ring's width in from the edge so the
+ * highlight shows around it. Only then: the other rows, and
+ * what the consumer puts in them, keep the system's colors.
+ */
+export function forcedHighlight(highlighted: string): string {
+  return `(${highlighted}) & @uni-forced-colors`;
+}
+
+const HIGHLIGHT = forcedHighlight(OPTION_HIGHLIGHTED);
 
 export const optionStyles = {
   position: 'relative',
@@ -49,6 +76,7 @@ export const optionStyles = {
       '#uni-accent-surface-hover',
     '@own(selected) & @own(pressed) & !readonly': '#uni-accent-surface-pressed',
     '@own(disabled)': '#clear',
+    [HIGHLIGHT]: 'Highlight',
   },
   color: {
     '': '#uni-text-soft',
@@ -56,12 +84,15 @@ export const optionStyles = {
     '@own(disabled)': '#uni-disabled-text',
     '@uni-forced-colors': 'CanvasText',
     '(@uni-forced-colors & @own(disabled))': 'GrayText',
+    [HIGHLIGHT]: 'HighlightText',
   },
   outline: {
     '': '0 #clear / (-1ow)',
     '@own(focus-visible)': '1ow #uni-accent-outline / (-1ow)',
     '@own(focus-visible) & @uni-forced-colors': '1ow Highlight / (-1ow)',
+    [`@own(focus-visible) & ${HIGHLIGHT}`]: '1ow HighlightText / (-2ow)',
   },
+  forcedColorAdjust: { '': 'auto', [HIGHLIGHT]: 'none' },
   // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets: the type follows the page
   fontFamily: 'inherit',
   // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
