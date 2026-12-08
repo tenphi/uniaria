@@ -48,6 +48,7 @@ import { sliderStyles } from './slider';
 import { splitterStyles } from './splitter';
 import { switchStyles } from './switch';
 import { tabsStyles } from './tabs';
+import { tagFieldStyles } from './tag-field';
 import { tagGroupStyles } from './tag-group';
 import { textFieldStyles } from './text-field';
 import {
@@ -127,6 +128,7 @@ export const COMPONENTS = {
     },
   },
   'tag-group': { styles: tagGroupStyles },
+  'tag-field': { styles: tagFieldStyles },
   tree: { styles: treeStyles },
 } as const satisfies Record<string, ComponentStyles>;
 

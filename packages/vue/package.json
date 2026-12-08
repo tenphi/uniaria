@@ -165,6 +165,11 @@
       "types": "./dist/tag-group.d.ts",
       "default": "./dist/tag-group.js"
     },
+    "./tag-field": {
+      "uniaria-source": "./src/tag-field.ts",
+      "types": "./dist/tag-field.d.ts",
+      "default": "./dist/tag-field.js"
+    },
     "./tree": {
       "uniaria-source": "./src/tree.ts",
       "types": "./dist/tree.d.ts",

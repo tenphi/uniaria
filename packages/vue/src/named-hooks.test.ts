@@ -32,6 +32,7 @@ const ENTRIES = {
   'menu-list': () => import('./menu-list'),
   menu: () => import('./menu'),
   'tag-group': () => import('./tag-group'),
+  'tag-field': () => import('./tag-field'),
   tree: () => import('./tree'),
 };
 

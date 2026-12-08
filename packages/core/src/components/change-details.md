@@ -67,7 +67,7 @@ their `dismiss` events already report.
 | `step`       | A step up or down: a stepper, an arrow key, Page Up or Down, Home or End; a canvas's zoom keys, and its arrows (`createViewport`).                                                                                           |
 | `collapse`   | A splitter's panel collapsed or put back: Enter or a double-click.                                                                                                                                                           |
 | `resize`     | A splitter's space changed: its root resized, or panels came or went.                                                                                                                                                        |
-| `commit`     | Typed text taken as the value: a number field's on blur or Enter.                                                                                                                                                            |
+| `commit`     | Typed text taken as the value: a number field's on blur or Enter; typed, pasted and blurred text added as tags (TagField).                                                                                                   |
 | `scrub`      | A drag on a number field's scrub area stepped the value, and Escape or the window's blur put back the value it started from (NumberField's `scrubArea`; owner, 2026-12-08, #362).                                            |
 | `clear`      | Cleared: Escape in a combobox's or text field's input, or a clear button; Delete or Backspace on a span (`createSpans`), or on a tag, and a tag's remove button (TagGroup's `remove`).                                       |
 | `submit`     | A submit shortcut: Enter or Mod+Enter in a textarea (TextField's `valueSubmit`; owner, 2026-12-08, #362).                                                                                                                    |
@@ -129,35 +129,37 @@ differently for it.
 
 ## Components
 
-| Component                       | Value                    | Reasons                                                                                                               |
-| ------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| Checkbox, Switch, CheckboxGroup | selected, value          | `press`, `reset`                                                                                                      |
-| ToggleButton                    | `isSelected`             | `press`                                                                                                               |
-| RadioGroup                      | `value`                  | `press`, `navigation` (arrow keys), `reset`                                                                           |
-| TextInput, TextField            | `value`                  | `input`, `clear` (the `clear` part, Escape), `reset`                                                                  |
-| TextInput, TextField            | `valueSubmit`, an event  | `submit`                                                                                                              |
-| NumberField, NumberInput        | `value`                  | `step`, `commit` (typed text on blur, Enter or paste), `scrub` (the scrub area), `reset`                              |
-| Listbox                         | `value`                  | `option`, `navigation` (Shift+arrows, Ctrl+A)                                                                         |
-| Select                          | `value`                  | `option`, `navigation` (arrows and typing on the closed trigger), `input` (autofill), `reset`                         |
-| Select                          | `isOpen`                 | `trigger`, `option`, `escape`, `outside`, `blur`, `scroll`, `parent`, `browser`, `action`                             |
-| Combobox                        | `value`                  | `option`, `blur`, `reset`                                                                                             |
-| Combobox                        | `inputValue`             | `input`, `option`, `clear`, `blur`, `reset`, `action` (a value set in code writes its text)                           |
-| Combobox                        | `isOpen`                 | `trigger`, `typing`, `focus`, `option`, `escape`, `outside`, `blur`, `scroll`, `parent`, `browser`, `reset`, `action` |
-| Autocomplete                    | `value`                  | `option`                                                                                                              |
-| Autocomplete                    | `inputValue`             | `input`, `clear`, `reset`                                                                                             |
-| Popover                         | `isOpen`                 | `trigger`, `escape`, `outside`, `blur`, `scroll`, `close`, `parent`, `browser`, `action`                              |
-| Dialog                          | `isOpen`                 | `trigger`, `escape`, `outside`, `close` (a `method="dialog"` submit too), `browser`, `parent`, `action`               |
-| Tooltip                         | `isOpen`                 | `hover`, `focus`, `trigger`, `escape`, `action`                                                                       |
-| Tabs                            | `value`                  | `option` (a press, Enter or Space), `navigation` (arrows, Home and End), `action`                                     |
-| Field                           | `value`                  | `input`, `action`                                                                                                     |
-| Slider                          | `value`                  | `drag` (a thumb, and Escape back), `press` (the track), `step` (a key), `input` (a screen reader), `reset`, `action`  |
-| Splitter                        | `layout`                 | `drag`, `step` (arrows, Home and End), `collapse`, `reset` (a double-click), `resize`, `action`                       |
-| Disclosure                      | `isExpanded`             | `trigger`, `browser` (find in page), `action`                                                                         |
-| DisclosureGroup                 | `value`                  | `trigger`, `browser` (find in page), `action`                                                                         |
-| Tree                            | `value`                  | `option` (a row that selects), `press` (a row that checks), `navigation` (Shift with a key, Ctrl+A), `action`         |
-| Tree                            | `expandedKeys`           | `trigger` (a press, Enter or Space), `navigation` (Right, Left and `*`), `action`                                     |
-| TagGroup                        | `value`                  | `option` (a press, Enter or Space), `action`, `clear` (an agent's)                                                    |
-| TagGroup                        | `remove`, a commit event | `clear` (Delete, Backspace, the remove button), `action` (an agent's)                                                 |
+| Component                       | Value                    | Reasons                                                                                                                       |
+| ------------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| Checkbox, Switch, CheckboxGroup | selected, value          | `press`, `reset`                                                                                                              |
+| ToggleButton                    | `isSelected`             | `press`                                                                                                                       |
+| RadioGroup                      | `value`                  | `press`, `navigation` (arrow keys), `reset`                                                                                   |
+| TextInput, TextField            | `value`                  | `input`, `clear` (the `clear` part, Escape), `reset`                                                                          |
+| TextInput, TextField            | `valueSubmit`, an event  | `submit`                                                                                                                      |
+| NumberField, NumberInput        | `value`                  | `step`, `commit` (typed text on blur, Enter or paste), `scrub` (the scrub area), `reset`                                      |
+| Listbox                         | `value`                  | `option`, `navigation` (Shift+arrows, Ctrl+A)                                                                                 |
+| Select                          | `value`                  | `option`, `navigation` (arrows and typing on the closed trigger), `input` (autofill), `reset`                                 |
+| Select                          | `isOpen`                 | `trigger`, `option`, `escape`, `outside`, `blur`, `scroll`, `parent`, `browser`, `action`                                     |
+| Combobox                        | `value`                  | `option`, `blur`, `reset`                                                                                                     |
+| Combobox                        | `inputValue`             | `input`, `option`, `clear`, `blur`, `reset`, `action` (a value set in code writes its text)                                   |
+| Combobox                        | `isOpen`                 | `trigger`, `typing`, `focus`, `option`, `escape`, `outside`, `blur`, `scroll`, `parent`, `browser`, `reset`, `action`         |
+| Autocomplete                    | `value`                  | `option`                                                                                                                      |
+| Autocomplete                    | `inputValue`             | `input`, `clear`, `reset`                                                                                                     |
+| Popover                         | `isOpen`                 | `trigger`, `escape`, `outside`, `blur`, `scroll`, `close`, `parent`, `browser`, `action`                                      |
+| Dialog                          | `isOpen`                 | `trigger`, `escape`, `outside`, `close` (a `method="dialog"` submit too), `browser`, `parent`, `action`                       |
+| Tooltip                         | `isOpen`                 | `hover`, `focus`, `trigger`, `escape`, `action`                                                                               |
+| Tabs                            | `value`                  | `option` (a press, Enter or Space), `navigation` (arrows, Home and End), `action`                                             |
+| Field                           | `value`                  | `input`, `action`                                                                                                             |
+| Slider                          | `value`                  | `drag` (a thumb, and Escape back), `press` (the track), `step` (a key), `input` (a screen reader), `reset`, `action`          |
+| Splitter                        | `layout`                 | `drag`, `step` (arrows, Home and End), `collapse`, `reset` (a double-click), `resize`, `action`                               |
+| Disclosure                      | `isExpanded`             | `trigger`, `browser` (find in page), `action`                                                                                 |
+| DisclosureGroup                 | `value`                  | `trigger`, `browser` (find in page), `action`                                                                                 |
+| Tree                            | `value`                  | `option` (a row that selects), `press` (a row that checks), `navigation` (Shift with a key, Ctrl+A), `action`                 |
+| Tree                            | `expandedKeys`           | `trigger` (a press, Enter or Space), `navigation` (Right, Left and `*`), `action`                                             |
+| TagGroup                        | `value`                  | `option` (a press, Enter or Space), `action`, `clear` (an agent's)                                                            |
+| TagGroup                        | `remove`, a commit event | `clear` (Delete, Backspace, the remove button), `action` (an agent's)                                                         |
+| TagField                        | `value`                  | `commit` (Enter, a delimiter, a paste, Tab to the tags, blur), `clear` (a tag removed; an agent's `clear`), `action`, `reset` |
+| TagField                        | `inputValue`             | `input`, `commit` (the text an addition takes), `clear` (Escape, `clear()`), `action`, `reset`                                |
 
 A change an agent makes has the source `agent` and the reason `action`: `clear` when it clears a value, and `step` for a number field's steppers.
 

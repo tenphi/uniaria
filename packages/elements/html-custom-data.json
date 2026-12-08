@@ -2619,6 +2619,161 @@
       ]
     },
     {
+      "name": "uni-tag-field",
+      "description": {
+        "kind": "markdown",
+        "value": "A text input that turns what you type into tags, for a list of values such as recipients or labels."
+      },
+      "attributes": [
+        {
+          "name": "disabled-keys",
+          "description": {
+            "kind": "markdown",
+            "value": "Locked values: they stay, read as disabled, and can't be added once removed."
+          }
+        },
+        {
+          "name": "delimiters",
+          "description": {
+            "kind": "markdown",
+            "value": "Single characters that add the text before them and split a paste. `[]` for none."
+          }
+        },
+        {
+          "name": "max-tags",
+          "description": {
+            "kind": "markdown",
+            "value": "The most values the field holds, locked ones included."
+          }
+        },
+        {
+          "name": "commit-on-blur",
+          "description": {
+            "kind": "markdown",
+            "value": "Focus leaving the field adds the typed text. `commit-on-blur=\"false\"` turns it off."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "tag-list-label",
+          "description": {
+            "kind": "markdown",
+            "value": "The tag list's own name, read before the field's."
+          }
+        },
+        {
+          "name": "backspace-description",
+          "description": {
+            "kind": "markdown",
+            "value": "Describes the input while a tag can be removed, after keyboard input. `''` for none."
+          }
+        },
+        {
+          "name": "remove-label",
+          "description": {
+            "kind": "markdown",
+            "value": "The remove part's own name, read with its tag's."
+          }
+        },
+        {
+          "name": "remove-description",
+          "description": {
+            "kind": "markdown",
+            "value": "Describes a removable tag after keyboard input. `''` for none."
+          }
+        },
+        {
+          "name": "disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "Native `disabled` on the input; the tags leave the Tab order. A disabled fieldset around the field disables it too."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "readonly",
+          "description": {
+            "kind": "markdown",
+            "value": "Native `readonly` on the input; the tags still take focus, but nothing is added or removed."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "required",
+          "description": {
+            "kind": "markdown",
+            "value": "At least one value. `aria-required` on the input, and the native `required` while there are no values."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "invalid",
+          "description": {
+            "kind": "markdown",
+            "value": "`aria-invalid` on the input, and shows the `error` part. Unset in a Form, the form's errors decide it. A refusal makes it invalid."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "labelled-by",
+          "description": {
+            "kind": "markdown",
+            "value": "Ids of more elements that name the input."
+          }
+        },
+        {
+          "name": "described-by",
+          "description": {
+            "kind": "markdown",
+            "value": "Ids of more elements that describe the input."
+          }
+        },
+        {
+          "name": "name",
+          "description": { "kind": "markdown", "value": "Sets `name`." }
+        },
+        {
+          "name": "validation-trigger",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `validationTrigger`."
+          }
+        },
+        {
+          "name": "validation-delay",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `validationDelay`."
+          }
+        },
+        {
+          "name": "depends-on",
+          "description": { "kind": "markdown", "value": "Sets `dependsOn`." }
+        },
+        {
+          "name": "preserve",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `shouldPreserve`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "form",
+          "description": {
+            "kind": "markdown",
+            "value": "The id of the element its `form` link names; an empty value means none."
+          }
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/tag-field/"
+        }
+      ]
+    },
+    {
       "name": "uni-tree",
       "description": {
         "kind": "markdown",
@@ -3225,6 +3380,13 @@
           }
         },
         {
+          "name": "tag-field",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-tag-field>`: Optional."
+          }
+        },
+        {
           "name": "tag-group",
           "description": {
             "kind": "markdown",
@@ -3512,7 +3674,7 @@
           "name": "Description",
           "description": {
             "kind": "markdown",
-            "value": "- `description` of `<uni-button>`: Optional.\n- `description` of `<uni-toggle-button>`: Optional.\n- `description` of `<uni-field>`: UniAria writes its `id` (unless it has one).\n- `description` of `<uni-fieldset>`: Optional.\n- `description` of `<uni-text-field>`: As Field's description.\n- `description` of `<uni-checkbox>`: Optional.\n- `description` of `<uni-checkbox-group>`: Optional.\n- `description` of `<uni-dialog>`: Optional.\n- `description` of `<uni-popover>`: Optional.\n- `description` of `<uni-number-field>`: As Field's description.\n- `description` of `<uni-listbox>`: Optional.\n- `description` of `<uni-select>`: Optional.\n- `description` of `<uni-autocomplete>`: Optional.\n- `description` of `<uni-combobox>`: Optional.\n- `description` of `<uni-slider>`: As Field's description.\n- `description` of `<uni-tag-group>`: Optional.\n- `description` of `<uni-radio>`: Optional.\n- `description` of `<uni-radio-group>`: Optional.\n- `description` of `<uni-switch>`: Optional."
+            "value": "- `description` of `<uni-button>`: Optional.\n- `description` of `<uni-toggle-button>`: Optional.\n- `description` of `<uni-field>`: UniAria writes its `id` (unless it has one).\n- `description` of `<uni-fieldset>`: Optional.\n- `description` of `<uni-text-field>`: As Field's description.\n- `description` of `<uni-checkbox>`: Optional.\n- `description` of `<uni-checkbox-group>`: Optional.\n- `description` of `<uni-dialog>`: Optional.\n- `description` of `<uni-popover>`: Optional.\n- `description` of `<uni-number-field>`: As Field's description.\n- `description` of `<uni-listbox>`: Optional.\n- `description` of `<uni-select>`: Optional.\n- `description` of `<uni-autocomplete>`: Optional.\n- `description` of `<uni-combobox>`: Optional.\n- `description` of `<uni-slider>`: As Field's description.\n- `description` of `<uni-tag-group>`: Optional.\n- `description` of `<uni-tag-field>`: Optional.\n- `description` of `<uni-radio>`: Optional.\n- `description` of `<uni-radio-group>`: Optional.\n- `description` of `<uni-switch>`: Optional."
           }
         },
         {
@@ -3540,14 +3702,14 @@
           "name": "Error",
           "description": {
             "kind": "markdown",
-            "value": "- `error` of `<uni-field>`: UniAria writes its `id` (unless it has one), and `hidden` while the error isn't shown.\n- `error` of `<uni-text-field>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-checkbox>`: Optional.\n- `error` of `<uni-checkbox-group>`: Optional.\n- `error` of `<uni-number-field>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-listbox>`: Optional.\n- `error` of `<uni-select>`: Optional.\n- `error` of `<uni-autocomplete>`: Optional.\n- `error` of `<uni-combobox>`: Optional.\n- `error` of `<uni-form>`: Optional.\n- `error` of `<uni-slider>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-tag-group>`: Optional.\n- `error` of `<uni-radio-group>`: Optional.\n- `error` of `<uni-switch>`: Optional."
+            "value": "- `error` of `<uni-field>`: UniAria writes its `id` (unless it has one), and `hidden` while the error isn't shown.\n- `error` of `<uni-text-field>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-checkbox>`: Optional.\n- `error` of `<uni-checkbox-group>`: Optional.\n- `error` of `<uni-number-field>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-listbox>`: Optional.\n- `error` of `<uni-select>`: Optional.\n- `error` of `<uni-autocomplete>`: Optional.\n- `error` of `<uni-combobox>`: Optional.\n- `error` of `<uni-form>`: Optional.\n- `error` of `<uni-slider>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-tag-group>`: Optional.\n- `error` of `<uni-tag-field>`: Optional.\n- `error` of `<uni-radio-group>`: Optional.\n- `error` of `<uni-switch>`: Optional."
           }
         },
         {
           "name": "ErrorText",
           "description": {
             "kind": "markdown",
-            "value": "- `errorText` of `<uni-field>`: Optional.\n- `errorText` of `<uni-text-field>`: Optional.\n- `errorText` of `<uni-checkbox>`: Optional.\n- `errorText` of `<uni-checkbox-group>`: Optional.\n- `errorText` of `<uni-number-field>`: Optional.\n- `errorText` of `<uni-select>`: Optional.\n- `errorText` of `<uni-autocomplete>`.\n- `errorText` of `<uni-combobox>`: Optional.\n- `errorText` of `<uni-slider>`: Optional.\n- `errorText` of `<uni-radio-group>`: Optional.\n- `errorText` of `<uni-switch>`: Optional."
+            "value": "- `errorText` of `<uni-field>`: Optional.\n- `errorText` of `<uni-text-field>`: Optional.\n- `errorText` of `<uni-checkbox>`: Optional.\n- `errorText` of `<uni-checkbox-group>`: Optional.\n- `errorText` of `<uni-number-field>`: Optional.\n- `errorText` of `<uni-select>`: Optional.\n- `errorText` of `<uni-autocomplete>`.\n- `errorText` of `<uni-combobox>`: Optional.\n- `errorText` of `<uni-slider>`: Optional.\n- `errorText` of `<uni-tag-field>`: Optional.\n- `errorText` of `<uni-radio-group>`: Optional.\n- `errorText` of `<uni-switch>`: Optional."
           }
         },
         {
@@ -3603,7 +3765,7 @@
           "name": "HiddenSelect",
           "description": {
             "kind": "markdown",
-            "value": "- `hiddenSelect` of `<uni-select>`: Optional."
+            "value": "- `hiddenSelect` of `<uni-select>`: Optional.\n- `hiddenSelect` of `<uni-tag-field>`: Optional."
           }
         },
         {
@@ -3624,7 +3786,7 @@
           "name": "Input",
           "description": {
             "kind": "markdown",
-            "value": "- `input` of `<uni-text-field>`: UniAria writes Field's `id` (unless it has one), `aria-labelledby`, `aria-describedby`, `aria-invalid` and `aria-required`, plus `disabled`, `readonly` and the `value` property.\n- `input` of `<uni-checkbox>`: Required.\n- `input` of `<uni-number-field>`: UniAria writes Field's `id` (unless it has one), `aria-labelledby`, `aria-describedby`, `aria-invalid` and `aria-required`, plus `type=\"text\"`, `inputmode`, `autocomplete=\"off\"`, `autocorrect=\"off\"`, `spellcheck=\"false\"`, `aria-roledescription`, `disabled`, `readonly` and the `value` property (the text).\n- `input` of `<uni-autocomplete>`: The text.\n- `input` of `<uni-combobox>`: The text.\n- `input` of `<uni-slider>`: Inside `thumb`.\n- `input` of `<uni-radio>`: Required.\n- `input` of `<uni-switch>`: Required."
+            "value": "- `input` of `<uni-text-field>`: UniAria writes Field's `id` (unless it has one), `aria-labelledby`, `aria-describedby`, `aria-invalid` and `aria-required`, plus `disabled`, `readonly` and the `value` property.\n- `input` of `<uni-checkbox>`: Required.\n- `input` of `<uni-number-field>`: UniAria writes Field's `id` (unless it has one), `aria-labelledby`, `aria-describedby`, `aria-invalid` and `aria-required`, plus `type=\"text\"`, `inputmode`, `autocomplete=\"off\"`, `autocorrect=\"off\"`, `spellcheck=\"false\"`, `aria-roledescription`, `disabled`, `readonly` and the `value` property (the text).\n- `input` of `<uni-autocomplete>`: The text.\n- `input` of `<uni-combobox>`: The text.\n- `input` of `<uni-slider>`: Inside `thumb`.\n- `input` of `<uni-tag-field>`: The text being typed, never the value: it has no `name`.\n- `input` of `<uni-radio>`: Required.\n- `input` of `<uni-switch>`: Required."
           }
         },
         {
@@ -3680,7 +3842,7 @@
           "name": "Label",
           "description": {
             "kind": "markdown",
-            "value": "- `label` of `<uni-button>`: Optional.\n- `label` of `<uni-toggle-button>`: Optional.\n- `label` of `<uni-field>`: You own the content.\n- `label` of `<uni-text-field>`: As Field's label.\n- `label` of `<uni-checkbox>`: Names the checkbox.\n- `label` of `<uni-checkbox-group>`: Names the group.\n- `label` of `<uni-number-field>`: As Field's label.\n- `label` of `<uni-listbox>`: Optional.\n- `label` of `<uni-select>`: Names the trigger and the list.\n- `label` of `<uni-autocomplete>`: Names the input and the list.\n- `label` of `<uni-combobox>`: Names the input and the list.\n- `label` of `<uni-tabs>`: Optional.\n- `label` of `<uni-slider>`: Names the group and the thumbs.\n- `label` of `<uni-tag-group>`: Optional.\n- `label` of `<uni-radio>`: Names the radio.\n- `label` of `<uni-radio-group>`: Names the group.\n- `label` of `<uni-switch>`: Names the switch."
+            "value": "- `label` of `<uni-button>`: Optional.\n- `label` of `<uni-toggle-button>`: Optional.\n- `label` of `<uni-field>`: You own the content.\n- `label` of `<uni-text-field>`: As Field's label.\n- `label` of `<uni-checkbox>`: Names the checkbox.\n- `label` of `<uni-checkbox-group>`: Names the group.\n- `label` of `<uni-number-field>`: As Field's label.\n- `label` of `<uni-listbox>`: Optional.\n- `label` of `<uni-select>`: Names the trigger and the list.\n- `label` of `<uni-autocomplete>`: Names the input and the list.\n- `label` of `<uni-combobox>`: Names the input and the list.\n- `label` of `<uni-tabs>`: Optional.\n- `label` of `<uni-slider>`: Names the group and the thumbs.\n- `label` of `<uni-tag-group>`: Optional.\n- `label` of `<uni-tag-field>`: Names the input, and through it the tags and their remove buttons.\n- `label` of `<uni-radio>`: Names the radio.\n- `label` of `<uni-radio-group>`: Names the group.\n- `label` of `<uni-switch>`: Names the switch."
           }
         },
         {
@@ -3778,35 +3940,42 @@
           "name": "Tag",
           "description": {
             "kind": "markdown",
-            "value": "- `tag` of `<uni-tag-group>`, an item: give it a `data-key`: One per item: `role=\"row\"`, the roving `tabindex`, `aria-selected` while tags are selectable, `aria-disabled`, and `aria-label` or its label's id."
+            "value": "- `tag` of `<uni-tag-group>`, an item: give it a `data-key`: One per item: `role=\"row\"`, the roving `tabindex`, `aria-selected` while tags are selectable, `aria-disabled`, and `aria-label` or its label's id.\n- `tag` of `<uni-tag-field>`, an item: give it a `data-key`: One per value, inside the tag list: `role=\"row\"`, the roving `tabindex`, `aria-disabled` while locked, and `aria-label` or its label's id."
           }
         },
         {
           "name": "TagCell",
           "description": {
             "kind": "markdown",
-            "value": "- `tagCell` of `<uni-tag-group>`, an item: give it a `data-key`: Required: `role=\"gridcell\"`."
+            "value": "- `tagCell` of `<uni-tag-group>`, an item: give it a `data-key`: Required: `role=\"gridcell\"`.\n- `tagCell` of `<uni-tag-field>`, an item: give it a `data-key`: Required: `role=\"gridcell\"`."
           }
         },
         {
           "name": "TagDescription",
           "description": {
             "kind": "markdown",
-            "value": "- `tagDescription` of `<uni-tag-group>`, an item: give it a `data-key`: Optional."
+            "value": "- `tagDescription` of `<uni-tag-group>`, an item: give it a `data-key`: Optional.\n- `tagDescription` of `<uni-tag-field>`, an item: give it a `data-key`: Optional."
           }
         },
         {
           "name": "TagLabel",
           "description": {
             "kind": "markdown",
-            "value": "- `tagLabel` of `<uni-tag-group>`, an item: give it a `data-key`: Optional."
+            "value": "- `tagLabel` of `<uni-tag-group>`, an item: give it a `data-key`: Optional.\n- `tagLabel` of `<uni-tag-field>`, an item: give it a `data-key`: Optional."
+          }
+        },
+        {
+          "name": "TagList",
+          "description": {
+            "kind": "markdown",
+            "value": "- `tagList` of `<uni-tag-field>`: Holds the tags, below the wrapper or inside it before the input: `role=\"grid\"`, named \"Selected values\" with the field's label."
           }
         },
         {
           "name": "TagRemove",
           "description": {
             "kind": "markdown",
-            "value": "- `tagRemove` of `<uni-tag-group>`, an item: give it a `data-key`: Optional."
+            "value": "- `tagRemove` of `<uni-tag-group>`, an item: give it a `data-key`: Optional.\n- `tagRemove` of `<uni-tag-field>`, an item: give it a `data-key`: Optional."
           }
         },
         {
@@ -3869,7 +4038,7 @@
           "name": "Wrapper",
           "description": {
             "kind": "markdown",
-            "value": "- `wrapper` of `<uni-text-field>`: Optional.\n- `wrapper` of `<uni-checkbox>`: Optional.\n- `wrapper` of `<uni-number-field>`: Optional.\n- `wrapper` of `<uni-autocomplete>`: Optional.\n- `wrapper` of `<uni-combobox>`: Optional.\n- `wrapper` of `<uni-radio>`: Optional.\n- `wrapper` of `<uni-switch>`: Optional."
+            "value": "- `wrapper` of `<uni-text-field>`: Optional.\n- `wrapper` of `<uni-checkbox>`: Optional.\n- `wrapper` of `<uni-number-field>`: Optional.\n- `wrapper` of `<uni-autocomplete>`: Optional.\n- `wrapper` of `<uni-combobox>`: Optional.\n- `wrapper` of `<uni-tag-field>`: Optional.\n- `wrapper` of `<uni-radio>`: Optional.\n- `wrapper` of `<uni-switch>`: Optional."
           }
         }
       ]

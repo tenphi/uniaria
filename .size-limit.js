@@ -36,6 +36,7 @@ const COMPONENTS = {
   'menu-list': 'menuList',
   menu: 'menu',
   'tag-group': 'tagGroup',
+  'tag-field': 'tagField',
   tree: 'tree',
 };
 

@@ -668,13 +668,17 @@ Its own:
 | inputValue                | `string`                         | `''`      | yes      | `inputChange` | The input's text. No attribute; an element adopts the input's `value`, as TextField's does.                                       |
 | shouldHighlightFirstMatch | `boolean`                        | `false`   | no       | —             | Typing highlights the first match ([The highlight while typing](#the-highlight-while-typing)). Attribute `highlight-first-match`. |
 | hasPopup                  | `boolean`                        | `false`   | no       | —             | Popup mode, for definitions: no attribute.                                                                                        |
+| hasList                   | `boolean`                        | `true`    | no       | —             | `false` makes the input a plain text field, for definitions: no attribute (TagField spec, Changes outside this spec).             |
 | isOpen                    | `boolean`                        | `false`   | yes      | `openChange`  | Popup mode, no attribute: whether the list shows. Inline mode ignores it.                                                         |
 | popupTrigger              | `'input' \| 'focus' \| 'manual'` | `'input'` | no       | —             | Popup mode, no attribute: Combobox's `popoverTrigger`, which Combobox passes on to it.                                            |
 | isLoading                 | `boolean`                        | `false`   | no       | —             | The items are loading ([Loading](#loading)). Attribute `loading`.                                                                 |
 | loadingDelay              | `number`                         | `1000`    | no       | —             | Milliseconds `isLoading` stays on before `data-loading` shows ([Loading](#loading)). Attribute `loading-delay`.                   |
 
 `hasPopup` says the list sits in a popup; it is not `aria-haspopup`, which
-a combobox carries implicitly. `popupTrigger` is Combobox's
+a combobox carries implicitly. `hasList: false` is for a composer that shows
+no list, as TagField without suggestions: the input has no combo box
+attributes and no `autocomplete`, `autocorrect` or `spellcheck`, no key is
+handled, and nothing opens, filters or is announced. `popupTrigger` is Combobox's
 `popoverTrigger` under a name that doesn't assume a Popover. `buttonLabel`
 has no attribute either, since only popup mode has a button.
 

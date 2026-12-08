@@ -155,6 +155,11 @@
       "types": "./dist/tag-group/index.d.ts",
       "default": "./dist/tag-group/index.js"
     },
+    "./tag-field": {
+      "uniaria-source": "./src/components/tag-field/index.ts",
+      "types": "./dist/tag-field/index.d.ts",
+      "default": "./dist/tag-field/index.js"
+    },
     "./tree": {
       "uniaria-source": "./src/components/tree/index.ts",
       "types": "./dist/tree/index.d.ts",

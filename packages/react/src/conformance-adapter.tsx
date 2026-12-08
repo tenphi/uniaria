@@ -30,6 +30,7 @@ import { menuList } from '@uniaria/core/menu-list';
 import { numberField } from '@uniaria/core/number-field';
 import { select } from '@uniaria/core/select';
 import { slider } from '@uniaria/core/slider';
+import { tagField } from '@uniaria/core/tag-field';
 import { tagGroup } from '@uniaria/core/tag-group';
 import { textField } from '@uniaria/core/text-field';
 import { toggleButton } from '@uniaria/core/toggle-button';
@@ -85,6 +86,7 @@ const definitions: Readonly<Record<string, AnyDefinition>> = {
   'menu-list': menuList,
   menu,
   'tag-group': tagGroup,
+  'tag-field': tagField,
   tree,
 };
 

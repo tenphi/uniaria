@@ -46,7 +46,9 @@ export type PropAdoption =
  * questions 3), read again whenever they change: one item per `item` part
  * in document order, `{ key, textValue }` from its `data-key` and its
  * `data-text-value` or text, and one per `section` part, `{ key, items }`,
- * holding the item parts inside it.
+ * holding the item parts inside it. A bindable reads only the keys, as its
+ * `default<Key>`, until its value changes (TagField's value, from the
+ * `data-key`s of its tags; TagField spec, Props).
  */
 export interface ItemsAdoption {
   readonly item: string;

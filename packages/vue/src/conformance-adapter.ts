@@ -25,6 +25,7 @@ import { radio } from '@uniaria/core/radio';
 import { radioGroup } from '@uniaria/core/radio-group';
 import { select } from '@uniaria/core/select';
 import { slider } from '@uniaria/core/slider';
+import { tagField } from '@uniaria/core/tag-field';
 import { tagGroup } from '@uniaria/core/tag-group';
 import { toggleSwitch } from '@uniaria/core/switch';
 import { splitter } from '@uniaria/core/splitter';
@@ -90,6 +91,7 @@ const definitions: Readonly<Record<string, AnyDefinition>> = {
   'menu-list': menuList,
   menu,
   'tag-group': tagGroup,
+  'tag-field': tagField,
   tree,
 };
 

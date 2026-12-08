@@ -43,6 +43,7 @@ import './splitter';
 import './toolbar';
 import './menu-list';
 import './menu';
+import './tag-field';
 import './tag-group';
 import './tree';
 import type {

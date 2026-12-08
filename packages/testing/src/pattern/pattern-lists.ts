@@ -14,7 +14,7 @@
 
 /**
  * The composite patterns whose items sit in one list: listbox, tabs, radio
- * group, toolbar, menubar and tree view. Each checks its roles and states,
+ * group, toolbar, tag group, tag field, menubar and tree view. Each checks its roles and states,
  * then drives its keys from the tab stop and puts focus back where it was.
  * Adapted from UI SDK's `pattern-lists.ts`.
  */
@@ -618,6 +618,110 @@ export async function tagGroup(context: PatternContext): Promise<void> {
     homeEnd: 'always',
   });
   await returnTo(context, composite, start, arrows);
+}
+
+/** The roles of an input a tag field types in, besides a native one. */
+const TEXT_ROLES: readonly string[] = ['textbox', 'searchbox', 'combobox'];
+
+/** The text typed in an editable element. */
+const textOf = (el: Element): string =>
+  el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement
+    ? el.value
+    : (el.textContent ?? '');
+
+/**
+ * Tag field: a text input that adds what's typed as tags, as UniAria's
+ * TagField. The APG has no pattern for the two together: the input is a
+ * text field, or a combobox with suggestions, and the tags are a tag
+ * group's grid. The input is named; the tag list is named, and no grid is
+ * shown while it holds no tag, since a grid owns rows (ARIA); every tag is
+ * named and holds a gridcell, and every button in it is named; the tags
+ * are one tab stop; and Backspace in the empty input moves focus to the
+ * last tag that can be removed, without removing it. The arrows between
+ * tags are the `tag-group` pattern's, which checks the same root.
+ */
+export async function tagField(context: PatternContext): Promise<void> {
+  const { root } = context;
+  const input = [root, ...root.querySelectorAll('*')].find(
+    (el) =>
+      (isEditable(el) || TEXT_ROLES.includes(roleOf(el))) &&
+      isShown(el) &&
+      !isUnreachable(el),
+  );
+  if (!input) return missing(context, 'textbox or combobox', 'tag field');
+  requireName(context, input, 'combobox');
+  // Hidden while empty, so it is looked for among hidden elements too. An
+  // empty one may be no grid at all, as TagGroup's empty list is a group.
+  const grid = [root, ...root.querySelectorAll('[role="grid"]')].find(
+    (el) => roleOf(el) === 'grid',
+  );
+  if (!grid) {
+    if (!withRole(root, ['row']).length) return;
+    return missing(context, 'grid', 'tag field');
+  }
+  requireName(context, grid, 'grid');
+  if (!isShown(grid)) return;
+  checkOwned(context, grid, ['gridcell', 'button'], 'grid');
+  const rows = withRole(grid, ['row']);
+  if (!rows.length) {
+    return context.problem(
+      grid,
+      "is shown with no tag; hide the tag list while it's empty, since a grid owns at least one row (ARIA).",
+    );
+  }
+  for (const row of rows) {
+    requireName(context, row, 'grid');
+    if (!withRole(row, ['gridcell']).length) {
+      context.problem(
+        row,
+        "holds no gridcell; a row's content is in its cells, which ARIA requires (APG grid).",
+      );
+    }
+  }
+  for (const button of withRole(grid, ['button'])) {
+    requireName(context, button, 'grid');
+  }
+  const composite: Composite = {
+    container: grid,
+    items: () => withRole(grid, ['row']),
+    noun: 'tag',
+    source: 'grid',
+  };
+  checkTabStop(context, composite);
+  // Backspace reaches a tag it could remove; text typed takes it, and a
+  // field that can't change leaves it to the browser.
+  const target = rows.filter((row) => !isDisabledElement(row)).at(-1);
+  if (
+    !target ||
+    textOf(input) ||
+    isDisabledElement(input) ||
+    input.matches(':read-only') ||
+    isReadOnly(input) ||
+    isReadOnly(grid)
+  ) {
+    return;
+  }
+  await context.focus(input);
+  await context.press('Backspace');
+  const now = currentItem(context, composite);
+  if (now !== target) {
+    const active = context.active();
+    const outcome = now
+      ? `focus went to ${describeElement(now)}`
+      : active === input
+        ? 'focus stayed'
+        : `focus went to ${describeElement(active)}`;
+    context.problem(
+      input,
+      `Backspace in the empty input should move focus to the last tag that can be removed, ${describeElement(target)}, but ${outcome}; it reaches the tags without Shift+Tab.`,
+    );
+  } else if (withRole(grid, ['row']).length !== rows.length) {
+    context.problem(
+      input,
+      "Backspace in the empty input removed a tag; it only moves focus to the last one, so a held Backspace doesn't remove every tag.",
+    );
+  }
+  await context.focus(input);
 }
 
 export const MENU_ITEM_ROLES: readonly string[] = [

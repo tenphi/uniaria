@@ -36,6 +36,7 @@ const entries = {
   '@uniaria/vue/toolbar': () => import('./toolbar'),
   '@uniaria/vue/menu-list': () => import('./menu-list'),
   '@uniaria/vue/tag-group': () => import('./tag-group'),
+  '@uniaria/vue/tag-field': () => import('./tag-field'),
   '@uniaria/vue/menu': () => import('./menu'),
   '@uniaria/vue/tree': () => import('./tree'),
 };

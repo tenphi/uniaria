@@ -1,0 +1,18 @@
+/* The page's layout. The tag fields' look is @uniaria/styles' default. */
+:root {
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
+}
+body {
+  display: grid;
+  gap: 1rem;
+  margin: 1.5rem;
+  background: var(--uni-surface-color);
+  color: var(--uni-text-color);
+}
+.fields {
+  display: grid;
+  gap: 1.5rem;
+  max-inline-size: 22rem;
+}

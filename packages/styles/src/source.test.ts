@@ -27,6 +27,7 @@ import { toggleSwitch } from '@uniaria/core/switch';
 import { menu } from '@uniaria/core/menu';
 import { menuList } from '@uniaria/core/menu-list';
 import { tabs } from '@uniaria/core/tabs';
+import { tagField } from '@uniaria/core/tag-field';
 import { tagGroup } from '@uniaria/core/tag-group';
 import { textField } from '@uniaria/core/text-field';
 import { toggleButton } from '@uniaria/core/toggle-button';
@@ -73,6 +74,7 @@ const DEFINITIONS: Record<
   'menu-list': menuList,
   menu,
   'tag-group': tagGroup,
+  'tag-field': tagField,
   tree,
 };
 

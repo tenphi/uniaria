@@ -60,6 +60,8 @@
     "./dist/menu.js",
     "./src/tag-group.ts",
     "./dist/tag-group.js",
+    "./src/tag-field.ts",
+    "./dist/tag-field.js",
     "./src/tree.ts",
     "./dist/tree.js"
   ],
@@ -193,6 +195,11 @@
       "uniaria-source": "./src/tag-group.ts",
       "types": "./dist/tag-group.d.ts",
       "default": "./dist/tag-group.js"
+    },
+    "./tag-field": {
+      "uniaria-source": "./src/tag-field.ts",
+      "types": "./dist/tag-field.d.ts",
+      "default": "./dist/tag-field.js"
     },
     "./tree": {
       "uniaria-source": "./src/tree.ts",

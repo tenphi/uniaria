@@ -9,6 +9,7 @@ import './radio';
 import './radio-group';
 import './select';
 import './slider';
+import './tag-field';
 import './text-field';
 
 afterEach(() => {
@@ -20,7 +21,7 @@ const frames = () =>
     requestAnimationFrame(() => requestAnimationFrame(resolve)),
   );
 
-/** Every field the Field spec's step 1 covers, one of each, in a set. */
+/** Every field the Field spec's step 1 covers, and TagField, in a set. */
 const FIELDS = `
   <uni-text-field>
     <div data-uni="text-field">
@@ -80,7 +81,21 @@ const FIELDS = `
         <div data-element="Thumb"><input data-element="Input" type="range" /></div>
       </div>
     </div>
-  </uni-slider>`;
+  </uni-slider>
+  <uni-tag-field>
+    <div data-uni="tag-field">
+      <label data-element="Label">Recipients</label>
+      <div data-element="Wrapper"><input data-element="Input" /></div>
+      <div data-element="TagList">
+        <div data-element="Tag" data-key="Ana">
+          <div data-element="TagCell" data-key="Ana">
+            Ana<button data-element="TagRemove" data-key="Ana">×</button>
+          </div>
+        </div>
+      </div>
+      <select data-element="HiddenSelect" name="recipients"></select>
+    </div>
+  </uni-tag-field>`;
 
 const ROOTS = [
   'text-field',
@@ -91,6 +106,7 @@ const ROOTS = [
   'radio',
   'select',
   'slider',
+  'tag-field',
 ];
 
 function render(html: string): HTMLElement {
