@@ -61,6 +61,8 @@ export default defineConfig({
             'conformance/src/**/*.test.{ts,tsx}',
             // The documentation site's own code, such as its setup prompts.
             'apps/docs/lib/**/*.test.ts',
+            // The repository's own scripts, such as its release notes.
+            'scripts/**/*.test.mjs',
           ],
           exclude: [
             ...defaultExclude,
