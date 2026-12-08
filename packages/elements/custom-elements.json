@@ -5203,15 +5203,15 @@
         {
           "kind": "class",
           "name": "UniSlider",
-          "description": "A number, or a range of two, picked by dragging thumbs along a track, with keys that step it and a native range input in every thumb.",
+          "description": "A number, a range, or any number of values, picked by dragging thumbs along a track, with keys that step them and a native range input in every thumb.",
           "customElement": true,
           "tagName": "uni-slider",
           "superclass": { "name": "HTMLElement" },
           "attributes": [
             {
               "name": "default-value",
-              "description": "A number for one thumb, a pair for a range. Changes come from `valueChange`.",
-              "type": { "text": "number | readonly [number, number]" },
+              "description": "A number for one thumb, an array for a thumb per entry. Changes come from `valueChange`.",
+              "type": { "text": "number | readonly number[]" },
               "fieldName": "defaultValue"
             },
             {
@@ -5243,7 +5243,7 @@
             },
             {
               "name": "min-steps-between-thumbs",
-              "description": "The steps a range keeps between its thumbs. With 0 they may meet but not cross.",
+              "description": "The steps neighbouring thumbs keep between them. With 0 they may meet but not cross.",
               "type": { "text": "number" },
               "default": "0",
               "fieldName": "minStepsBetweenThumbs"
@@ -5263,7 +5263,7 @@
             },
             {
               "name": "start-thumb-label",
-              "description": "A range's first thumb is named this, then the label: \"Minimum Price\".",
+              "description": "A pair's first thumb is named this, then the label: \"Minimum Price\". `thumbLabels` wins.",
               "type": { "text": "string" },
               "fieldName": "startThumbLabel"
             },
@@ -5272,6 +5272,12 @@
               "description": "The second thumb's.",
               "type": { "text": "string" },
               "fieldName": "endThumbLabel"
+            },
+            {
+              "name": "thumb-labels",
+              "description": "Each thumb's name by index, then the label: \"Low Levels\". Wins over `startThumbLabel` and `endThumbLabel`.",
+              "type": { "text": "readonly string[]" },
+              "fieldName": "thumbLabels"
             },
             {
               "name": "disabled",
@@ -5354,14 +5360,14 @@
             {
               "kind": "field",
               "name": "value",
-              "type": { "text": "number | readonly [number, number]" },
-              "description": "A number for one thumb, a pair for a range. Changes come from `valueChange`. Reads the current value; setting it controls the value, and `undefined` lets it go."
+              "type": { "text": "number | readonly number[]" },
+              "description": "A number for one thumb, an array for a thumb per entry. Changes come from `valueChange`. Reads the current value; setting it controls the value, and `undefined` lets it go."
             },
             {
               "kind": "field",
               "name": "defaultValue",
-              "type": { "text": "number | readonly [number, number]" },
-              "description": "A number for one thumb, a pair for a range. Changes come from `valueChange`.",
+              "type": { "text": "number | readonly number[]" },
+              "description": "A number for one thumb, an array for a thumb per entry. Changes come from `valueChange`.",
               "attribute": "default-value"
             },
             {
@@ -5399,7 +5405,7 @@
               "kind": "field",
               "name": "minStepsBetweenThumbs",
               "type": { "text": "number" },
-              "description": "The steps a range keeps between its thumbs. With 0 they may meet but not cross.",
+              "description": "The steps neighbouring thumbs keep between them. With 0 they may meet but not cross.",
               "default": "0",
               "attribute": "min-steps-between-thumbs"
             },
@@ -5428,7 +5434,7 @@
               "kind": "field",
               "name": "startThumbLabel",
               "type": { "text": "string" },
-              "description": "A range's first thumb is named this, then the label: \"Minimum Price\".",
+              "description": "A pair's first thumb is named this, then the label: \"Minimum Price\". `thumbLabels` wins.",
               "attribute": "start-thumb-label"
             },
             {
@@ -5437,6 +5443,13 @@
               "type": { "text": "string" },
               "description": "The second thumb's.",
               "attribute": "end-thumb-label"
+            },
+            {
+              "kind": "field",
+              "name": "thumbLabels",
+              "type": { "text": "readonly string[]" },
+              "description": "Each thumb's name by index, then the label: \"Low Levels\". Wins over `startThumbLabel` and `endThumbLabel`.",
+              "attribute": "thumb-labels"
             },
             {
               "kind": "field",
@@ -5556,9 +5569,7 @@
           "events": [
             {
               "name": "valuechange",
-              "type": {
-                "text": "CustomEvent<number | readonly [number, number]>"
-              },
+              "type": { "text": "CustomEvent<number | readonly number[]>" },
               "description": "Every change: each step of a drag, each key, a track press, a screen reader's adjustment, a form reset, an agent's action. Never for a value you set. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {

@@ -17,10 +17,11 @@
 
 /**
  * Slider's arithmetic (`./spec.md`, Props and Keyboard), DOM-free: a value
- * kept on the step and between the bounds, a range kept sorted with its gap,
- * each thumb's own bounds, the thumb a press or a first move picks, where a
- * key takes a thumb, and the value text's decimals. Values sit on
- * `min + n × step`, as React Aria's and UI SDK's.
+ * kept on the step and between the bounds, an array of any length kept
+ * sorted with its neighbours the gap apart, each thumb's own bounds (its
+ * neighbours), the thumb a press or a first move picks, where a key takes a
+ * thumb, and the value text's decimals. Values sit on `min + n × step`, as
+ * React Aria's and UI SDK's.
  */
 
 import { decimalsOf } from '../../dom/decimals';
@@ -31,10 +32,13 @@ import {
   snapToStep,
 } from '../number-input/number';
 
-/** A number for one thumb, a pair for a range. */
-export type SliderValue = number | readonly [number, number];
+/**
+ * A number for one thumb, or an array with one entry per thumb: a pair for
+ * a range, or more (owner, 2026-12-08, #362).
+ */
+export type SliderValue = number | readonly number[];
 
-/** The bounds, the step and the gap a range keeps, in values. */
+/** The bounds, the step and the gap neighbouring thumbs keep, in values. */
 export interface SliderRange {
   readonly min: number;
   readonly max: number;
@@ -80,8 +84,8 @@ export function snapped(value: number, range: SliderRange): number {
   );
 }
 
-/** Whether a raw value is a range: a pair. */
-export function isRangeValue(raw: unknown): boolean {
+/** Whether a raw value is an array, which is reported as one. */
+export function isArrayValue(raw: unknown): boolean {
   return Array.isArray(raw);
 }
 
@@ -94,35 +98,49 @@ const numberOf = (raw: unknown): number | undefined => {
 
 /**
  * The values a raw value keeps, one per thumb: on the step, between the
- * bounds, a pair sorted and at least the gap apart where the range has
- * room. Without a value, the minimum.
+ * bounds, an array sorted with neighbours at least the gap apart where the
+ * range has room. An entry that is no number takes the one before it.
+ * Without a value, or with an empty array, one thumb at the minimum
+ * (Resolved questions 7).
  */
 export function valuesOf(raw: unknown, range: SliderRange): number[] {
-  if (Array.isArray(raw)) {
-    const first = snapped(numberOf(raw[0]) ?? range.min, range);
-    const second = snapped(numberOf(raw[1]) ?? first, range);
-    let low = Math.min(first, second);
-    let high = Math.max(first, second);
-    if (roundToStepPrecision(high - low, range.step) < range.gap) {
-      high = Math.min(addDecimal(low, range.gap), lastStep(range));
-      low = Math.max(
-        roundToStepPrecision(high - range.gap, range.step),
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return [snapped(numberOf(raw) ?? range.min, range)];
+  }
+  let previous = range.min;
+  const values = raw
+    .map((entry) => {
+      previous = snapped(numberOf(entry) ?? previous, range);
+      return previous;
+    })
+    .sort((a, b) => a - b);
+  // Up, then down, as a pair's ends always were: the top gives way first,
+  // then each thumb below it, and the minimum wins where there is no room.
+  const top = lastStep(range);
+  for (let index = 1; index < values.length; index++) {
+    const below = values[index - 1]!;
+    if (roundToStepPrecision(values[index]! - below, range.step) < range.gap) {
+      values[index] = Math.min(addDecimal(below, range.gap), top);
+    }
+  }
+  for (let index = values.length - 2; index >= 0; index--) {
+    const above = values[index + 1]!;
+    if (roundToStepPrecision(above - values[index]!, range.step) < range.gap) {
+      values[index] = Math.max(
+        roundToStepPrecision(above - range.gap, range.step),
         range.min,
       );
     }
-    return [low, high];
   }
-  return [snapped(numberOf(raw) ?? range.min, range)];
+  return values;
 }
 
-/** Values in a raw value's shape: a number, or a pair. */
+/** Values in a raw value's shape: a number, or an array. */
 export function shapeOf(
   values: readonly number[],
-  isRange: boolean,
+  isArray: boolean,
 ): SliderValue {
-  return isRange
-    ? [values[0] ?? 0, values[1] ?? values[0] ?? 0]
-    : (values[0] ?? 0);
+  return isArray ? [...values] : (values[0] ?? 0);
 }
 
 export function sameValues(
@@ -132,27 +150,36 @@ export function sameValues(
   return a.length === b.length && a.every((value, at) => value === b[at]);
 }
 
-/** A thumb's own bounds: the slider's, less the other thumb and the gap. */
+/**
+ * A thumb's own bounds: the slider's, less its neighbours and the gap
+ * (UI SDK's `boundsBetween`). They always hold the thumb's value: where the
+ * gaps don't fit in the range, `valuesOf` keeps thumbs closer than the gap,
+ * and bounds past the value would leave a native range with `min` above
+ * `max`.
+ */
 export function thumbBounds(
   values: readonly number[],
   index: number,
   range: SliderRange,
 ): { readonly lower: number; readonly upper: number } {
   const top = lastStep(range);
-  if (values.length < 2) return { lower: range.min, upper: top };
-  const [low = range.min, high = top] = values;
-  return index === 0
-    ? {
-        lower: range.min,
-        upper: Math.max(
+  const value = values[index];
+  const before = index > 0 ? values[index - 1] : undefined;
+  const after = values[index + 1];
+  const lower =
+    before === undefined
+      ? range.min
+      : Math.min(top, addDecimal(before, range.gap));
+  const upper =
+    after === undefined
+      ? top
+      : Math.max(
           range.min,
-          roundToStepPrecision(high - range.gap, range.step),
-        ),
-      }
-    : {
-        lower: Math.min(top, addDecimal(low, range.gap)),
-        upper: top,
-      };
+          roundToStepPrecision(after - range.gap, range.step),
+        );
+  return value === undefined
+    ? { lower, upper }
+    : { lower: Math.min(lower, value), upper: Math.max(upper, value) };
 }
 
 /**

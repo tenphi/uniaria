@@ -316,6 +316,62 @@ describe('the agent', () => {
     expect(far.error?.message).toContain('numbers from 0 to 100, not 200');
   });
 
+  it('takes a list in any order, as the thumbs keep it', async () => {
+    const { host } = render('default-value="[20, 75]"', { isRange: true });
+    const { commits } = record(host);
+    const agent = createAgent();
+    const moved = await agent.act({
+      steps: [{ ref: 'Price', action: 'setValue', args: [[60, 30]] }],
+    });
+    expect(moved.error).toBeUndefined();
+    expect((host as unknown as { value: unknown }).value).toEqual([30, 60]);
+    expect(commits).toEqual([[30, 60]]);
+    const same = await agent.act({
+      steps: [{ ref: 'Price', action: 'setValue', args: [[60, 30]] }],
+    });
+    expect(same.error).toBeUndefined();
+    expect(commits).toHaveLength(1);
+  });
+
+  it('says why a list landed elsewhere: the gap, or the steps', async () => {
+    const { host } = render(
+      'default-value="[20, 75]" min-steps-between-thumbs="10"',
+      { isRange: true },
+    );
+    const agent = createAgent();
+    const close = await agent.act({
+      steps: [{ ref: 'Price', action: 'setValue', args: [[50, 55]] }],
+    });
+    expect(close.error?.message).toContain(
+      'took [50,60], not [50,55]: its thumbs stay at least a set distance apart',
+    );
+    expect(close.error?.message).not.toContain('steps of');
+    expect((host as unknown as { value: unknown }).value).toEqual([50, 60]);
+    host.setAttribute('step', '5');
+    host.setAttribute('min-steps-between-thumbs', '0');
+    const between = await agent.act({
+      steps: [{ ref: 'Price', action: 'setValue', args: [[22, 73]] }],
+    });
+    expect(between.error?.message).toContain(
+      'took [20,75], not [22,73]: it moves in steps of 5',
+    );
+  });
+
+  it('asks a one-thumb list for a list of one number', async () => {
+    const { host } = render('default-value="[40]"');
+    const agent = createAgent();
+    const bare = await agent.act({
+      steps: [{ ref: 'Price', action: 'setValue', args: [50] }],
+    });
+    expect(bare.error?.message).toContain('a list of one number');
+    expect(bare.error?.message).not.toContain('1 numbers');
+    const listed = await agent.act({
+      steps: [{ ref: 'Price', action: 'setValue', args: [[50]] }],
+    });
+    expect(listed.error).toBeUndefined();
+    expect((host as unknown as { value: unknown }).value).toEqual([50]);
+  });
+
   it('says where a value between steps landed', async () => {
     const { host } = render('default-value="50" step="5"');
     const result = await createAgent().act({

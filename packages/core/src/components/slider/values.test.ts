@@ -29,7 +29,7 @@ describe('the props, made usable', () => {
   });
 });
 
-describe('the values one thumb or two keep', () => {
+describe('the values the thumbs keep', () => {
   it('snaps onto min + n × step and stays between the bounds', () => {
     expect(valuesOf(52.4, rangeOf(0, 100, 5, 0))).toEqual([50]);
     expect(valuesOf(52.5, rangeOf(0, 100, 5, 0))).toEqual([55]);
@@ -51,8 +51,21 @@ describe('the values one thumb or two keep', () => {
     expect(valuesOf([99, 100], rangeOf(0, 100, 1, 5))).toEqual([95, 100]);
   });
 
+  it('sorts any number, and keeps each pair of neighbours the gap apart', () => {
+    const gap = rangeOf(0, 100, 1, 5);
+    expect(valuesOf([80, 20, 50], PERCENT)).toEqual([20, 50, 80]);
+    expect(valuesOf([20, 22, 24], gap)).toEqual([20, 25, 30]);
+    expect(valuesOf([98, 99, 100], gap)).toEqual([90, 95, 100]);
+  });
+
+  it('reads an array of one as one thumb, and an empty one as the minimum', () => {
+    expect(valuesOf([30], PERCENT)).toEqual([30]);
+    expect(valuesOf([], rangeOf(10, 20, 1, 0))).toEqual([10]);
+  });
+
   it('is reported in the shape it came in', () => {
     expect(shapeOf([40], false)).toBe(40);
+    expect(shapeOf([40], true)).toEqual([40]);
     expect(shapeOf([20, 80], true)).toEqual([20, 80]);
   });
 
@@ -69,6 +82,22 @@ describe('each thumb', () => {
     expect(thumbBounds([20, 80], 0, range)).toEqual({ lower: 0, upper: 70 });
     expect(thumbBounds([20, 80], 1, range)).toEqual({ lower: 30, upper: 100 });
     expect(thumbBounds([50], 0, range)).toEqual({ lower: 0, upper: 100 });
+    expect(thumbBounds([20, 50, 80], 1, range)).toEqual({
+      lower: 30,
+      upper: 70,
+    });
+  });
+
+  it('keeps its value within its bounds when the gaps do not fit', () => {
+    const range = rangeOf(0, 10, 1, 6);
+    const values = valuesOf([0, 5, 10], range);
+    expect(values).toEqual([0, 4, 10]);
+    expect(thumbBounds(values, 1, range)).toEqual({ lower: 4, upper: 4 });
+    values.forEach((value, index) => {
+      const { lower, upper } = thumbBounds(values, index, range);
+      expect(lower).toBeLessThanOrEqual(value);
+      expect(upper).toBeGreaterThanOrEqual(value);
+    });
   });
 
   it('stops at its bounds, so thumbs never cross or push', () => {
@@ -94,6 +123,12 @@ describe('the thumb a press moves', () => {
     expect(thumbForPress([50, 50], 30).index).toBe(0);
     expect(thumbForPress([50, 50], 70).index).toBe(1);
     expect(thumbForPress([50, 50], 50)).toEqual({ index: null, stack: [0, 1] });
+    expect(thumbForPress([50, 50, 50], 40)).toEqual({
+      index: 0,
+      stack: [0, 1, 2],
+    });
+    expect(thumbForPress([20, 50, 50, 80], 60).index).toBe(2);
+    expect(thumbForDirection([1, 2], -1)).toBe(1);
     expect(thumbForDirection([0, 1], -1)).toBe(0);
     expect(thumbForDirection([0, 1], 1)).toBe(1);
   });

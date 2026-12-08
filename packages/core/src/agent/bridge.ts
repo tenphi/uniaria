@@ -1187,9 +1187,12 @@ export function createAgent(options: AgentOptions = {}): Agent {
           // A range slider's value is a list: one number for each thumb.
           const held = entry.reported.value;
           const count = Array.isArray(held) ? held.length : 0;
-          const expected = count
-            ? `a list of ${count} numbers, one for each thumb`
-            : 'a number';
+          const expected =
+            count === 1
+              ? 'a list of one number'
+              : count
+                ? `a list of ${count} numbers, one for each thumb`
+                : 'a number';
           if (count && (!Array.isArray(value) || value.length !== count)) {
             throw refuse(value, expected);
           }
@@ -1217,8 +1220,10 @@ export function createAgent(options: AgentOptions = {}): Agent {
             }
             return number;
           };
+          // In any order: the thumbs keep theirs, so the goal is the list
+          // the slider keeps, and the checks after compare with it.
           out[at] = count
-            ? (value as readonly unknown[]).map(toNumber)
+            ? (value as readonly unknown[]).map(toNumber).sort((a, b) => a - b)
             : toNumber(value);
           return;
         }
@@ -1535,11 +1540,24 @@ export function createAgent(options: AgentOptions = {}): Agent {
             now.length === asked.length &&
             now.some((each, at) => isMoved(each, asked[at]!)))
       ) {
-        const { step } = reported();
-        const steps =
-          typeof step === 'number' ? `: it moves in steps of ${step}` : '';
+        const { step, min } = reported();
+        // A list on its steps that moved was moved by the gap its thumbs
+        // keep, which the snapshot doesn't hold.
+        const isOffStep =
+          typeof step === 'number' &&
+          step > 0 &&
+          [asked].flat().some((value) => {
+            const along = (value - (typeof min === 'number' ? min : 0)) / step;
+            return Math.abs(along - Math.round(along)) > 1e-9;
+          });
+        const why =
+          typeof asked !== 'number' && !isOffStep
+            ? ': its thumbs stay at least a set distance apart'
+            : typeof step === 'number'
+              ? `: it moves in steps of ${step}`
+              : '';
         throw new Error(
-          `${action} on ${nameIn(entry)} took ${JSON.stringify(now)}, not ${JSON.stringify(goal.value)}${steps}. It is ${JSON.stringify(now)} now.`,
+          `${action} on ${nameIn(entry)} took ${JSON.stringify(now)}, not ${JSON.stringify(goal.value)}${why}. It is ${JSON.stringify(now)} now.`,
         );
       }
     }

@@ -62,7 +62,8 @@ export interface BehaviorHandle<D extends AnyDefinition> {
    * Props for one item part of one item (Listbox spec, Item parts), read
    * when the render reads them. Later changes reach the element through the
    * binder, so the component rendering the rows doesn't render again for
-   * them.
+   * them. An item's live DOM properties render as defaults from its first
+   * render, as a part's do.
    */
   getItemProps(part: ItemPartOf<D>, key: string): VuePartProps;
 }
@@ -93,11 +94,15 @@ interface Internal<D extends AnyDefinition> {
   readonly refs: Map<string, (target: unknown) => void>;
   /** Per item part and event type; the key comes from the element. */
   readonly itemHandlers: Map<string, (event: Event) => void>;
-  /** Per item part and key: its ref, and the props it last rendered. */
+  /**
+   * Per item part and key: its ref, its live defaults from its first
+   * render, and the props it last rendered.
+   */
   readonly items: Map<
     string,
     {
       readonly ref: (target: unknown) => void;
+      defaults?: Readonly<Record<string, unknown>>;
       rendered?: { readonly props: PartProps; readonly vue: VuePartProps };
     }
   >;
@@ -216,7 +221,7 @@ function createGetItemProps<D extends AnyDefinition>(
   internal: () => Internal<D>,
 ): (part: string, key: string) => VuePartProps {
   return (part, key) => {
-    const { instance, binder, itemHandlers, items } = internal();
+    const { instance, binder, itemHandlers, items, isServer } = internal();
     const props = instance.connectItem(part as never, key);
     const id = `${part}\n${key}`;
     let item = items.get(id);
@@ -239,7 +244,10 @@ function createGetItemProps<D extends AnyDefinition>(
       items.set(id, item);
     }
     if (item.rendered?.props === props) return item.rendered.vue;
-    const result = toVueAttrs(props, {});
+    // From the item's first render only, as a part's: a later one would
+    // reset the value attribute, which a form reset goes back to.
+    item.defaults ??= liveDefaults(props, isServer);
+    const result = toVueAttrs(props, { ...item.defaults });
     for (const type of Object.keys(props.on ?? {})) {
       const handlerKey = `${part}:${type}`;
       let handler = itemHandlers.get(handlerKey);

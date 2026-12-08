@@ -7,7 +7,7 @@ import {
 } from '../shared/field';
 
 /**
- * A thumb, either end's: 16 pixels round, centered on `--slider-position`
+ * A thumb, any of them: 16 pixels round, centered on `--slider-position`
  * by logical insets and margins, so a right-to-left page mirrors it with
  * no rule of its own. It is darker hovered and dragged, takes the danger
  * fill while invalid and the disabled one disabled, and shows the focus
@@ -146,11 +146,16 @@ export const sliderStyles = {
     forcedColorAdjust: { '': 'auto', '@uni-forced-colors': 'none' },
   },
   Thumb: {
-    // eslint-disable-next-line tasty/no-style-spread -- either end's thumb
+    // eslint-disable-next-line tasty/no-style-spread -- every thumb's look
     ...sliderThumbStyles,
   },
   EndThumb: {
-    // eslint-disable-next-line tasty/no-style-spread -- either end's thumb
+    // eslint-disable-next-line tasty/no-style-spread -- every thumb's look
+    ...sliderThumbStyles,
+  },
+  // Any number of thumbs, keyed by index.
+  IndexedThumb: {
+    // eslint-disable-next-line tasty/no-style-spread -- every thumb's look
     ...sliderThumbStyles,
   },
   Description: {

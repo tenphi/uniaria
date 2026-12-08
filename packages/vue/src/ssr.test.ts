@@ -1,3 +1,4 @@
+import { defineBehavior } from '@uniaria/core';
 import { button } from '@uniaria/core/button';
 import { checkbox } from '@uniaria/core/checkbox';
 import { combobox } from '@uniaria/core/combobox';
@@ -381,13 +382,49 @@ const Price = defineComponent(() => {
     ]);
 });
 
+const Levels = defineComponent(() => {
+  const ui = useBehavior(slider, {
+    defaultValue: [20, 50, 80],
+    thumbLabels: ['Low', 'Medium', 'High'],
+  });
+  return () =>
+    h('div', ui.parts.root, [
+      h('span', ui.parts.label, 'Levels'),
+      h(
+        'div',
+        ui.parts.track,
+        ['0', '1', '2'].map((key) =>
+          h('div', { key, ...ui.getItemProps('indexedThumb', key) }, [
+            h('input', ui.getItemProps('indexedInput', key)),
+          ]),
+        ),
+      ),
+    ]);
+});
+
 describe('Slider on the server', () => {
+  it('renders three indexed thumbs in place, each with its bounds and name', async () => {
+    const result = await html(Levels);
+    const root = result.match(/<div[^>]*>/)![0];
+    expect(root).toContain('--slider-start:20%');
+    expect(root).toContain('--slider-end:80%');
+    expect(root).toContain('--slider-position-1:50%');
+    const middle = result.match(/<input[^>]*>/g)![1]!;
+    expect(middle).toContain('min="20"');
+    expect(middle).toContain('max="80"');
+    expect(middle).toContain('value="50"');
+    expect(middle).toContain('aria-valuetext="50"');
+    expect(middle).toContain('aria-label="Medium"');
+    expect(result).toContain('--slider-position:50%');
+  });
+
   it('renders each thumb in place, with its bounds, value and name', async () => {
     const result = await html(Price);
     const root = result.match(/<div[^>]*>/)![0];
     expect(root).toContain('role="group"');
     expect(root).toContain('--slider-start:20%');
     expect(root).toContain('--slider-end:80%');
+    expect(root).toContain('--slider-position-0:20%');
     const [start, end] = result.match(/<input[^>]*>/g)!;
     expect(start).toContain('type="range"');
     expect(start).toContain('min="0"');
@@ -499,5 +536,41 @@ describe('Combobox on the server', () => {
     expect(banana).not.toContain('tabindex');
     expect(hidden).toContain('type="hidden"');
     expect(hidden).toContain('value="banana"');
+  });
+});
+
+/** Item parts with live values: an input per key, checked for "b". */
+const choices = defineBehavior({
+  name: 'choices',
+  parts: ['root'],
+  itemParts: ['choice'],
+  props: {},
+  setup: () => ({}),
+  connect: () => ({ root: { attrs: {} } }),
+  connectItem: (_view, _part, key) => ({
+    attrs: { type: 'checkbox' },
+    properties: { value: `value-${key}`, checked: key === 'b' },
+  }),
+});
+
+const Choices = defineComponent(() => {
+  const ui = useBehavior(choices, {});
+  return () =>
+    h(
+      'div',
+      ui.parts.root,
+      ['a', 'b'].map((key) =>
+        h('input', { key, ...ui.getItemProps('choice', key) }),
+      ),
+    );
+});
+
+describe('item parts on the server', () => {
+  it("render each item's live values as defaults, as parts do", async () => {
+    const [first, second] = (await html(Choices)).match(/<input[^>]*>/g)!;
+    expect(first).toContain('value="value-a"');
+    expect(first).not.toContain('checked');
+    expect(second).toContain('value="value-b"');
+    expect(second).toContain('checked');
   });
 });

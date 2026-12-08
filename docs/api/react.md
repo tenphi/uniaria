@@ -251,7 +251,9 @@ return (
 
 Item props are computed lazily, only for the items you render, and later
 changes reach each row's element directly, so moving the highlight renders
-nothing. One handler per part and event serves every item.
+nothing. One handler per part and event serves every item. An item's live
+values (an input's `value`, a checkbox's `checked`) render as a part's do:
+once, as defaults, from the item's first render.
 
 ## useBehaviorState
 
