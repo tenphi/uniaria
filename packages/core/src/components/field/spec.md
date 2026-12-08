@@ -245,13 +245,20 @@ disabled too:
   already disables the native controls in a `<fieldset disabled>` before
   scripts run, and the state follows when the parts attach.
 - **What follows** is what the behavior's own `isDisabled` does, unchanged
-  per behavior: its public `isDisabled`, `data-disabled` on its parts, the
-  native `disabled` it writes on a native control, `aria-disabled` on a
-  custom widget, refused presses, keys and actions, and no hover. The
-  `isDisabled` prop isn't changed: a fieldset adds to it, as a form's
-  `isDisabled` does (Form spec, What a bound field hands over). A field
-  stays in Form's `handleSubmit` values, as any disabled field does (Form
-  spec, The payload); a native post leaves its controls out.
+  per behavior: its public `isDisabled`, `data-disabled` on its parts,
+  `aria-disabled` on a custom widget, refused presses, keys and actions,
+  and no hover. The `isDisabled` prop isn't changed: a fieldset adds to
+  it, as a form's `isDisabled` does (Form spec, What a bound field hands
+  over). A field stays in Form's `handleSubmit` values, as any disabled
+  field does (Form spec, The payload); a native post leaves its controls
+  out.
+- **A native control is the browser's.** The `disabled` a behavior writes
+  on a native control (an input, a button, a hidden input or select it
+  submits through) stays its own `isDisabled` or its form's: the set
+  already disables a native control inside it, natively. A `disabled`
+  UniAria wrote for the set would follow it only after its change, so a
+  script that enables the set and then focuses or validates a field in
+  the same task would find the control still disabled.
 
 Built in two steps, each with its scenarios:
 
@@ -259,10 +266,9 @@ Built in two steps, each with its scenarios:
    follows the rule. Every field's disabled state is its Field's, so the
    fields built on Field follow it at once: TextField, NumberField,
    Select, Autocomplete, Combobox, TagField, Checkbox, Switch, Radio,
-   CheckboxGroup, RadioGroup and Slider. TextField writes `disabled` on its
-   input, so a screen reader that reads the attribute, as the virtual one
-   does, hears "disabled" there. A checkbox or a radio follows the set
-   through its own Field, and through its group's.
+   CheckboxGroup, RadioGroup and Slider. A checkbox or a radio follows
+   the set through its own Field, and its group's own `isDisabled` or its
+   form's through the group; a radio on its own follows it too.
 2. **The other controls.** Every other behavior with an `isDisabled` prop:
    Button and ToggleButton (and so the triggers composed from Button:
    Popover's, Dialog's and Menu's), Listbox, Tabs, Tree, TagGroup,
@@ -393,8 +399,8 @@ a TextField "Street" inside:
 | the set, legend and description                      | `group, Shipping address, Where we send your order`                                                                            |
 | the legend a `div`, not a `<legend>`                 | `group, Shipping address, Where we send your order`                                                                            |
 | disabled                                             | `group, Shipping address, Where we send your order, disabled`                                                                  |
-| the TextField in the disabled set                    | `textbox, Street, disabled`                                                                                                    |
-| a native `<input>` alone (Field) in the disabled set | `textbox, Street`: the virtual screen reader reads no inherited `disabled`, which browsers expose and real screen readers read |
+| the TextField in the disabled set                    | `textbox, Street`: the virtual screen reader reads no inherited `disabled`, which browsers expose and real screen readers read |
+| a native `<input>` alone (Field) in the disabled set | `textbox, Street`, the same                                                                                                    |
 
 ## Adapter surface
 
@@ -611,6 +617,14 @@ Decided by @tenphi on 2026-10-15.
    - **The root's native `disabled` only for its own `isDisabled`;**
      `data-disabled` and the public `isDisabled` also while a set around it
      disables it, as UI SDK's `inherited`.
+   - **No `disabled` written on a native control for a set,** as UI SDK's
+     input writes none: the browser disables it already, and at once when
+     the set is enabled again, where a `disabled` UniAria wrote would stay
+     until its watcher runs, a microtask later, and a field enabled and
+     then focused or validated in one task would stay barred. A screen
+     reader that reads only the control's own attribute, as the virtual
+     one does, hears no "disabled" on it; browsers expose the inherited
+     state, and real screen readers read it.
    - **The element reads a `disabled` on its root's markup** (`adopt` from
      the root's `disabled` property): `<fieldset disabled>` is how a person
      writes a disabled set, and the binder would otherwise remove it.
