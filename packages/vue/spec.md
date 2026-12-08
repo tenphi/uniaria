@@ -188,6 +188,8 @@ Vue's `v-bind` takes DOM names, so the conversion is smaller than React's:
   DOM properties: an `<input>`'s attribute, a `<textarea>`'s content
   (`^value` would set an attribute a textarea ignores). The adapter knows
   it renders on the server from the SSR context Vue's renderer provides.
+  An item part's live values render the same way, from the item's first
+  render.
 - **A component as a part.** A part may be a component that renders the
   element as its root, like a router link:
   `<RouterLink v-bind="docs.parts.root" to="/docs">`. Vue passes the part

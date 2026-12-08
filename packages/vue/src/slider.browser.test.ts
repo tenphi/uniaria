@@ -78,6 +78,8 @@ describe('Slider with three thumbs', () => {
     await nextTick();
     const thumbs = container.querySelectorAll<HTMLElement>('.thumb');
     const inputs = container.querySelectorAll('input');
+    // Vue renders each input's value once, as its default.
+    expect(inputs[1]!.defaultValue).toBe('50');
     const group = container.querySelector<HTMLElement>('[data-uni="slider"]')!;
     renders = 0;
 

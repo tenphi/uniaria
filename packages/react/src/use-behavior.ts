@@ -63,8 +63,9 @@ export interface BehaviorHandle<D extends AnyDefinition> {
   /**
    * Props for one item part of one item (Listbox spec, Item parts), from
    * this render. Later changes reach the element through the binder, so the
-   * component rendering the rows doesn't render again for them. Item parts
-   * take no live DOM properties as React defaults.
+   * component rendering the rows doesn't render again for them. An item's
+   * live DOM properties render as defaults from its first render, as a
+   * part's do.
    */
   getItemProps(part: ItemPartOf<D>, key: string): ReactPartProps;
 }
@@ -78,6 +79,16 @@ const DEFAULT_PROPS: Readonly<Record<string, string>> = {
   checked: 'defaultChecked',
 };
 
+/** A part's or an item's live properties as React defaults. */
+function liveDefaults(props: PartProps): Record<string, unknown> {
+  const result: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(props.properties ?? {})) {
+    const prop = DEFAULT_PROPS[name];
+    if (prop && value !== undefined) result[prop] = value;
+  }
+  return result;
+}
+
 interface Internal<D extends AnyDefinition> {
   readonly instance: Instance<D>;
   readonly binder: Binder;
@@ -89,11 +100,15 @@ interface Internal<D extends AnyDefinition> {
   readonly itemListeners: Map<string, (event: Event) => void>;
   /** The element each part, or item, listens on for `NATIVE_EVENTS`. */
   readonly listened: Map<string, Element>;
-  /** Per item part and key: its ref, and the props it last rendered. */
+  /**
+   * Per item part and key: its ref, its live defaults from its first
+   * render, and the props it last rendered.
+   */
   readonly items: Map<
     string,
     {
       readonly ref: (element: Element | null) => void;
+      defaults?: Readonly<Record<string, unknown>>;
       rendered?: { readonly props: PartProps; readonly react: ReactPartProps };
     }
   >;
@@ -327,7 +342,10 @@ function createGetItemProps<D extends AnyDefinition>(
       items.set(id, item);
     }
     if (item.rendered?.props === props) return item.rendered.react;
-    const result = toReactAttrs(props, {});
+    // From the item's first render only, as a part's: a later default would
+    // reset the value attribute, which a form reset goes back to.
+    item.defaults ??= liveDefaults(props);
+    const result = toReactAttrs(props, { ...item.defaults });
     for (const type of Object.keys(props.on ?? {})) {
       const name = reactEventName(type);
       // Listened for on the element: the ref.
@@ -364,12 +382,7 @@ function toReactParts<D extends AnyDefinition>(
     // attribute, which a form reset goes back to.
     let initial = defaults.get(part);
     if (!initial) {
-      const first: Record<string, unknown> = {};
-      for (const [name, value] of Object.entries(props.properties ?? {})) {
-        const prop = DEFAULT_PROPS[name];
-        if (prop && value !== undefined) first[prop] = value;
-      }
-      initial = first;
+      initial = liveDefaults(props);
       defaults.set(part, initial);
     }
     Object.assign(result, initial);

@@ -83,6 +83,10 @@ describe('Slider with three thumbs', () => {
     const element = render(<Levels />);
     const thumbs = element.querySelectorAll<HTMLElement>('.thumb');
     const inputs = element.querySelectorAll('input');
+    // The first paint, before the binder attaches: React renders each
+    // input's value as its default.
+    expect([...inputs].map((input) => input.value)).toEqual(['20', '50', '80']);
+    expect(inputs[1]!.defaultValue).toBe('50');
     const group = element.querySelector<HTMLElement>('[data-uni="slider"]')!;
     renders = 0;
 
