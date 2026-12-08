@@ -4,6 +4,12 @@
  * change through `ctx.owner()` (decision 11). The checkboxes stay Checkbox
  * instances; the group gives them their selected state, disabled and
  * read-only modes, and its required and invalid states and error.
+ *
+ * A parent ("select all") checkbox (spec, A parent checkbox; owner,
+ * 2026-12-08, #362) reads its state from `parentState()` and changes the
+ * others through `setAll()`. Its children are `allValues`, else the
+ * checkboxes that registered while started, in document order; those
+ * disabled or read-only by their own prop are locked, keeping their state.
  */
 
 import {
@@ -39,12 +45,50 @@ const isSame = (
   );
 };
 
+/** A checkbox in the group as it registers: one of its values, or its parent. */
+export interface CheckboxMember {
+  /** Whether it is the group's parent checkbox, which has no key. */
+  isParent(): boolean;
+  /** Its key in the group's value. */
+  value(): string | undefined;
+  /** Whether a parent's press leaves it alone: disabled or read-only by itself. */
+  isLocked(): boolean;
+  /** Its input's id, for a parent's `aria-controls`. */
+  inputId(): string;
+  input(): HTMLInputElement | null;
+}
+
+/** A parent checkbox's state: all, none or some of its children selected. */
+export type ParentState = 'checked' | 'unchecked' | 'mixed';
+
+// `Node.DOCUMENT_POSITION_FOLLOWING`, without reading `Node` on the server.
+const FOLLOWING = 4;
+
+/**
+ * The children in document order, those with no input yet after them in
+ * the order they registered.
+ */
+const inDocumentOrder = (
+  members: readonly CheckboxMember[],
+): CheckboxMember[] => {
+  const placed = members.filter((member) => member.input()?.isConnected);
+  const unplaced = members.filter((member) => !member.input()?.isConnected);
+  placed.sort((a, b) =>
+    a.input()!.compareDocumentPosition(b.input()!) & FOLLOWING ? -1 : 1,
+  );
+  return [...placed, ...unplaced];
+};
+
 export const checkboxGroup = defineBehavior({
   name: 'checkbox-group',
   parts: ['root', 'label', 'description', 'error', 'errorText'],
   links: [formLink],
   props: {
     value: bindable<readonly string[]>([], { attribute: false }),
+    // Every value a parent checkbox counts, before its checkboxes register.
+    allValues: prop<readonly string[] | undefined>(undefined, {
+      attribute: false,
+    }),
     isDisabled: prop(false),
     isReadOnly: prop(false, { attribute: 'readonly' }),
     ...validityProps,
@@ -64,12 +108,25 @@ export const checkboxGroup = defineBehavior({
       part: 'root',
       isDisabled: labelling.api.isDisabled,
     });
-    const checkboxes = () =>
-      Array.from(
+    // The checkboxes that registered while started, children and parents;
+    // `changed` counts the changes a member reports, so the parent follows.
+    const members = ctx.state<readonly CheckboxMember[]>([]);
+    const changed = ctx.state(0);
+    // Not a parent's: it submits nothing, and a failed submit focuses a
+    // child.
+    const checkboxes = () => {
+      const parents = new Set(
+        members
+          .get()
+          .filter((member) => member.isParent())
+          .map((member) => member.input()),
+      );
+      return Array.from(
         partElement(ctx, 'root')?.querySelectorAll<HTMLInputElement>(
           'input[type="checkbox"]',
         ) ?? [],
-      );
+      ).filter((checkbox) => !parents.has(checkbox));
+    };
     // In a form, the form holds the value (Form spec, Field binds).
     labelling.api.bindValue({
       value: props.value,
@@ -186,6 +243,77 @@ export const checkboxGroup = defineBehavior({
       });
     });
 
+    /** A checkbox joins while started; the returned function takes it out. */
+    const register = (member: CheckboxMember) => {
+      members.set([...members.get(), member]);
+      return () => {
+        members.set(members.get().filter((each) => each !== member));
+      };
+    };
+    /** A member's value, lock or input changed. */
+    const refresh = () => changed.set(changed.get() + 1);
+
+    // The registered children, in document order.
+    const children = ctx.memo(
+      () => [members.get(), changed.get()] as const,
+      (list, _version) =>
+        inDocumentOrder(
+          list.filter(
+            (member) => !member.isParent() && member.value() !== undefined,
+          ),
+        ),
+    );
+    /** The values a parent counts: `allValues`, else its checkboxes'. */
+    const childValues = (): readonly string[] => {
+      const all = props.allValues();
+      return all
+        ? keysOf(all)
+        : [...new Set(children().map((member) => member.value()!))];
+    };
+    /** The values a parent's press can change: not a locked checkbox's. */
+    const changeable = () => {
+      const locked = new Set(
+        children()
+          .filter((member) => member.isLocked())
+          .map((member) => member.value()!),
+      );
+      return childValues().filter((item) => !locked.has(item));
+    };
+    /**
+     * Checked while every child a press can change is selected (every
+     * child, when it can change none), unchecked while none is, else mixed.
+     */
+    const parentState = (): ParentState => {
+      const all = childValues();
+      const selected = new Set(value());
+      if (!all.some((item) => selected.has(item))) return 'unchecked';
+      const counted = changeable();
+      return (counted.length > 0 ? counted : all).every((item) =>
+        selected.has(item),
+      )
+        ? 'checked'
+        : 'mixed';
+    };
+    /**
+     * A parent's press: selects every child it can change, or clears them,
+     * leaving the rest of the value where it is.
+     */
+    const setAll = (isSelected: boolean, change?: ChangeOptions) => {
+      const items = changeable();
+      const current = value();
+      const next = isSelected
+        ? [...current, ...items.filter((item) => !current.includes(item))]
+        : current.filter((item) => !items.includes(item));
+      if (isSame(next, current)) return;
+      setValue(next, change);
+    };
+    /** The children's input ids, for a parent's `aria-controls`. */
+    const childIds = () =>
+      children()
+        .filter((member) => member.input() !== null)
+        .map((member) => member.inputId())
+        .join(' ');
+
     return {
       field: labelling,
       isFocusWithin: focusWithin.isFocusWithin,
@@ -197,6 +325,11 @@ export const checkboxGroup = defineBehavior({
       setSelected,
       setValue,
       adopt,
+      register,
+      refresh,
+      parentState,
+      setAll,
+      childIds,
       /** A checkbox is required while the group is and nothing is selected. */
       isItemRequired: () => props.isRequired() && value().length === 0,
       /** The group's error, while shown, for each checkbox's description. */
@@ -263,7 +396,9 @@ export const checkboxGroup = defineBehavior({
         run: (api, [keys]) => api.setValue(toKeys(keys), changeOf('action')),
       },
     },
-    items: (_api, members) => memberItems(members),
+    // A parent checkbox isn't one of its values.
+    items: (_api, members) =>
+      memberItems(members.filter((member) => !member.props.isParent)),
     isClosed: true,
   },
 });

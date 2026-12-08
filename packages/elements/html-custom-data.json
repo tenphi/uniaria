@@ -354,8 +354,16 @@
           "name": "value",
           "description": {
             "kind": "markdown",
-            "value": "The checkbox's key in a CheckboxGroup's value, written to the input's `value`. Required in a group."
+            "value": "The checkbox's key in a CheckboxGroup's value, written to the input's `value`. Required in a group, except on its parent."
           }
+        },
+        {
+          "name": "parent",
+          "description": {
+            "kind": "markdown",
+            "value": "The \"select all\" checkbox of its CheckboxGroup: its state comes from the others, and a press selects or clears them. Nothing outside a group."
+          },
+          "valueSet": "v"
         },
         {
           "name": "default-selected",
