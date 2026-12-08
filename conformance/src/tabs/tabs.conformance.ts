@@ -15,10 +15,30 @@
  *
  * Every scenario passes `items`, which React needs and the element then
  * takes as set; reading tabs from markup is the element's own test.
+ *
+ * Added on 2026-12-08 (owner, #362), at phase 32: the selection indicator's
+ * variables on the list (measured in layout pixels against its scrolled
+ * padding box, right to left, vertical, scaled, again on a size or `dir`
+ * change, kept while the list isn't rendered, removed without a tab to
+ * measure, following hover with `shouldIndicatorFollowHover`),
+ * `data-measured` and `data-activation-direction`; find in page with
+ * `isFindable`; link tabs. Panels hidden `until-found` are checked by their
+ * attribute, since the virtual screen reader reads their content.
  */
 
-import { defineConformance, h, partName, partSelector } from '@uniaria/testing';
-import type { KeyboardInput, Mounted, TemplateElement } from '@uniaria/testing';
+import {
+  defineConformance,
+  h,
+  nested,
+  partName,
+  partSelector,
+} from '@uniaria/testing';
+import type {
+  KeyboardInput,
+  Mounted,
+  TemplateElement,
+  TemplateNode,
+} from '@uniaria/testing';
 import { expect } from 'vitest';
 
 import type { TabsItem, TabsProps, TabsState } from './types';
@@ -266,6 +286,265 @@ const SCROLLING_TEMPLATE = [
     }),
   ),
 ];
+
+// Added on 2026-12-08 (owner, #362): the selection indicator, find in page
+// and link tabs, at phase 32.
+
+const CATCH_UP = { phase: 32 } as const;
+
+/**
+ * A list 400px wide with a 2px border and padding 5px 30px 5px 10px, whose
+ * tabs are 60px by 20px with 4px before each, so a tab's box differs from
+ * either end: in left-to-right text npm starts 14px from the list's padding
+ * edge and ends 366px before the other (the padding box is 440px wide);
+ * pnpm starts at 78 and yarn at 142. Right to left, npm starts 34px from the
+ * right. `ind-column` stacks the tabs: npm at the top 5, pnpm 25, yarn 45.
+ */
+const INDICATOR_STYLE = h(
+  'style',
+  null,
+  '.ind-list { display: flex; width: 400px; margin: 0;' +
+    ' padding: 5px 30px 5px 10px; border: 2px solid; box-sizing: content-box }' +
+    ' .ind-column { flex-direction: column }' +
+    ' .ind-tab { flex: none; width: 60px; height: 20px; margin: 0;' +
+    ' margin-inline-start: 4px; padding: 0; border: 0; box-sizing: border-box }',
+);
+
+interface IndicatorOptions {
+  /** The keys whose tabs are rendered, in order. */
+  readonly tabs?: readonly string[];
+  /** More classes on the list (`ind-column`). */
+  readonly listClass?: string;
+  /** Attributes on a box around the root (`dir`, a transform). */
+  readonly around?: Readonly<Record<string, string>>;
+}
+
+/**
+ * Tabs "Installation" in the measured list, between text fields, inside a
+ * box `#around`.
+ */
+function indicatorTabs({
+  tabs = keysOf(MANAGERS),
+  listClass = '',
+  around = {},
+}: IndicatorOptions = {}): TemplateElement[] {
+  return [
+    INDICATOR_STYLE,
+    h(
+      'div',
+      { id: 'around', ...around },
+      ...between(
+        installation({
+          tabs,
+          list: { class: `ind-list ${listClass}`.trim() },
+          tab: { class: 'ind-tab' },
+        }),
+      ),
+    ),
+  ];
+}
+
+const INDICATOR_SIDES = [
+  'start',
+  'end',
+  'top',
+  'bottom',
+  'width',
+  'height',
+] as const;
+
+type IndicatorBox = Record<(typeof INDICATOR_SIDES)[number], number | null>;
+
+/** A variable on the list as written, `''` while unset. */
+function indicatorValue(
+  mounted: MountedTabs,
+  side: (typeof INDICATOR_SIDES)[number],
+): string {
+  return getComputedStyle(mounted.part('list'))
+    .getPropertyValue(`--tabs-indicator-${side}`)
+    .trim();
+}
+
+/** The indicator's variables in whole pixels, `null` while unset. */
+function indicatorBox(mounted: MountedTabs): IndicatorBox {
+  const box = {} as IndicatorBox;
+  for (const side of INDICATOR_SIDES) {
+    const value = indicatorValue(mounted, side);
+    box[side] = value === '' ? null : Math.round(parseFloat(value));
+  }
+  return box;
+}
+
+/**
+ * A tab's box in the measured list, from its start and top; the list's
+ * padding box is 30px high in a row and 70px in a column.
+ */
+function boxAt(start: number, top = 5, listHeight = 30): IndicatorBox {
+  return {
+    start,
+    end: 440 - start - 60,
+    top,
+    bottom: listHeight - top - 20,
+    width: 60,
+    height: 20,
+  };
+}
+
+const NO_BOX: IndicatorBox = {
+  start: null,
+  end: null,
+  top: null,
+  bottom: null,
+  width: null,
+  height: null,
+};
+
+/** `data-activation-direction` on the root and on the list. */
+function directions(mounted: MountedTabs): (string | null)[] {
+  return ['root', 'list'].map((name) =>
+    mounted.part(name).getAttribute('data-activation-direction'),
+  );
+}
+
+/** Waits for two frames, for a measurement that shouldn't come. */
+function frames(): Promise<void> {
+  return new Promise((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+  );
+}
+
+/** Whether this browser has `hidden="until-found"` and find in page reveals. */
+const canFind = () => 'onbeforematch' in HTMLElement.prototype;
+
+/** A hidden findable panel's `hidden`: `until-found` where the browser has it. */
+const findableHidden = () => (canFind() ? 'until-found' : '');
+
+interface SeenChange {
+  readonly value: string;
+  readonly reason: string;
+}
+
+/**
+ * A consumer's `onValueChange` that cancels when `isCanceled` says so, and
+ * every change it saw, in order.
+ */
+function watchChanges(isCanceled: (value: string) => boolean = () => false): {
+  seen: SeenChange[];
+  onValueChange: TabsProps['onValueChange'];
+} {
+  const seen: SeenChange[] = [];
+  return {
+    seen,
+    onValueChange: (value, details) => {
+      if (isCanceled(value)) details.cancel();
+      seen.push({ value, reason: details.reason });
+    },
+  };
+}
+
+/**
+ * Tabs whose panels hold the command for their manager (`#<key>-command`),
+ * far below a link to `#yarn-command`.
+ */
+function linkedInstallation(): TemplateNode[] {
+  return [
+    h('a', { href: '#yarn-command' }, 'Yarn command'),
+    h('div', { style: 'height: 3000px' }),
+    h(
+      'div',
+      { part: 'root' },
+      h(
+        'div',
+        { part: 'list', 'aria-label': 'Installation' },
+        ...keysOf(MANAGERS).map((key) =>
+          h('button', { part: 'tab', 'data-key': key }, key),
+        ),
+      ),
+      ...keysOf(MANAGERS).map((key) =>
+        h(
+          'div',
+          { part: 'panel', 'data-key': key },
+          h('p', { id: `${key}-command` }, `Run ${key} install.`),
+        ),
+      ),
+    ),
+  ];
+}
+
+/**
+ * Follows a fragment link to `id`, inside a hidden panel: the browser's find
+ * in page reveal (`beforematch`), which a script can't fake. The page's URL
+ * and scroll go back afterwards.
+ */
+async function followLink(
+  mounted: MountedTabs,
+  id: string,
+  check: () => Promise<void>,
+): Promise<void> {
+  const link = mounted.container.querySelector<HTMLAnchorElement>(
+    `a[href="#${id}"]`,
+  )!;
+  try {
+    link.click();
+    await check();
+  } finally {
+    history.replaceState(null, '', location.pathname + location.search);
+    window.scrollTo(0, 0);
+  }
+}
+
+/** The spec's tabs as links to in-page routes (`#route-npm`). */
+const ROUTES: readonly TabsItem[] = MANAGERS.map(({ key }) => ({
+  key,
+  href: `#route-${key}`,
+}));
+
+/** Tabs "Installation" with `<a>` tabs, between text fields. */
+function linkTabs(
+  tab: Readonly<Record<string, string>> = {},
+): TemplateElement[] {
+  return between([
+    h(
+      'div',
+      { part: 'root' },
+      h(
+        'div',
+        { part: 'list', 'aria-label': 'Installation' },
+        ...keysOf(MANAGERS).map((key) =>
+          h('a', { part: 'tab', 'data-key': key, ...tab }, key),
+        ),
+      ),
+      ...keysOf(MANAGERS).map((key) =>
+        h('div', { part: 'panel', 'data-key': key }, `Run ${key} install.`),
+      ),
+    ),
+  ]);
+}
+
+/** The page's fragment: the route a link tab last followed, or `''`. */
+function route(): string {
+  return location.hash;
+}
+
+/**
+ * Runs `check` with the page's own click default (following a link,
+ * opening it elsewhere) prevented after every listener of UniAria's has
+ * run, so a click that would open a window opens none; the URL goes back
+ * afterwards.
+ */
+async function withRoutes(
+  check: () => Promise<void>,
+  { shouldBlockClicks = false } = {},
+): Promise<void> {
+  const block = (event: Event) => event.preventDefault();
+  if (shouldBlockClicks) window.addEventListener('click', block);
+  try {
+    await check();
+  } finally {
+    window.removeEventListener('click', block);
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+}
 
 export const tabsConformance = defineConformance<TabsProps, TabsState>(
   'tabs',
@@ -1544,6 +1823,801 @@ export const tabsConformance = defineConformance<TabsProps, TabsState>(
           expect(phrases).not.toContain('tabpanel, yarn');
         },
         PHASE,
+      );
+    });
+
+    group('selection indicator', () => {
+      scenario(
+        "writes the shown tab's box on the list in pixels, with data-measured, without a render",
+        async ({ mount, pointer }) => {
+          const mounted = await mount({
+            template: indicatorTabs(),
+            props: { items: MANAGERS },
+            events: EVENTS,
+          });
+          const renders = mounted.renderCount();
+          const list = mounted.part('list');
+          await expect.poll(() => indicatorBox(mounted)).toEqual(boxAt(14));
+          expect(list.hasAttribute('data-measured')).toBe(true);
+          for (const side of INDICATOR_SIDES) {
+            expect(indicatorValue(mounted, side), side).toMatch(/px$/);
+          }
+          await pointer.click(tab(mounted, 'yarn'));
+          await expect.poll(() => indicatorBox(mounted)).toEqual(boxAt(142));
+          expect(list.hasAttribute('data-measured')).toBe(true);
+          expect(changes(mounted)).toEqual(['yarn']);
+          expect(mounted.renderCount()).toBe(renders);
+        },
+        CATCH_UP,
+      );
+
+      scenario(
+        'measures a vertical list',
+        async ({ mount, keyboard }) => {
+          const mounted = await mount({
+            template: indicatorTabs({ listClass: 'ind-column' }),
+            props: { items: MANAGERS, orientation: 'vertical' },
+          });
+          await expect
+            .poll(() => indicatorBox(mounted))
+            .toEqual(boxAt(14, 5, 70));
+          await tabIn(mounted, keyboard);
+          await keyboard.press('ArrowDown');
+          await expect
+            .poll(() => indicatorBox(mounted))
+            .toEqual(boxAt(14, 25, 70));
+        },
+        CATCH_UP,
+      );
+
+      scenario(
+        'measures from the right in right-to-left text, and again when dir changes',
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: indicatorTabs({ around: { dir: 'rtl' } }),
+            props: { items: MANAGERS },
+          });
+          await expect.poll(() => indicatorBox(mounted)).toEqual(boxAt(34));
+          byId(mounted, 'around').setAttribute('dir', 'ltr');
+          await expect.poll(() => indicatorBox(mounted)).toEqual(boxAt(14));
+          byId(mounted, 'around').setAttribute('dir', 'rtl');
+          await expect.poll(() => indicatorBox(mounted)).toEqual(boxAt(34));
+        },
+        CATCH_UP,
+      );
+
+      scenario(
+        'measures again when a tab before the shown one changes size',
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: indicatorTabs(),
+            props: { items: MANAGERS, defaultValue: 'pnpm' },
+          });
+          await expect.poll(() => indicatorBox(mounted)).toEqual(boxAt(78));
+          tab(mounted, 'npm').style.width = '100px';
+          await expect.poll(() => indicatorBox(mounted)).toEqual(boxAt(118));
+        },
+        CATCH_UP,
+      );
+
+      scenario(
+        'ignores scroll in a list that scrolls: offsets are in its content',
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: SCROLLING_TEMPLATE,
+            props: { items: SCROLLING, value: 'tab-0' },
+          });
+          await expect.poll(() => indicatorBox(mounted).width).toBe(60);
+          mounted.part('list').scrollLeft = 100;
+          await mounted.setProps({ value: 'tab-5' });
+          await expect.poll(() => indicatorBox(mounted).start).toBe(300);
+          expect(indicatorBox(mounted).width).toBe(60);
+        },
+        CATCH_UP,
+      );
+
+      scenario(
+        'ignores a scale transform around the list: offsets are layout pixels',
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: indicatorTabs({
+              around: {
+                style: 'transform: scale(0.5); transform-origin: 0 0',
+              },
+            }),
+            props: { items: MANAGERS, defaultValue: 'pnpm' },
+          });
+          await expect.poll(() => indicatorBox(mounted)).toEqual(boxAt(78));
+        },
+        CATCH_UP,
+      );
+
+      scenario(
+        'keeps the last box while the list is not rendered, and measures once it is',
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: indicatorTabs(),
+            props: { items: MANAGERS, value: 'npm' },
+          });
+          await expect.poll(() => indicatorBox(mounted)).toEqual(boxAt(14));
+          const around = byId(mounted, 'around');
+          around.style.display = 'none';
+          await frames();
+          await mounted.setProps({ value: 'yarn' });
+          await frames();
+          expect(indicatorBox(mounted)).toEqual(boxAt(14));
+          expect(mounted.part('list').hasAttribute('data-measured')).toBe(true);
+          around.style.display = '';
+          await expect.poll(() => indicatorBox(mounted)).toEqual(boxAt(142));
+        },
+        CATCH_UP,
+      );
+
+      scenario(
+        'writes nothing while the shown tab is not rendered, and removes what it wrote',
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: indicatorTabs({ tabs: ['pnpm', 'yarn'] }),
+            props: { items: MANAGERS, value: null },
+          });
+          const list = mounted.part('list');
+          await frames();
+          await frames();
+          expect(indicatorBox(mounted)).toEqual(NO_BOX);
+          expect(list.hasAttribute('data-measured')).toBe(false);
+          await mounted.setProps({ value: 'yarn' });
+          await expect.poll(() => indicatorBox(mounted)).toEqual(boxAt(78));
+          expect(list.hasAttribute('data-measured')).toBe(true);
+          await mounted.setProps({ value: 'npm' });
+          await expect.poll(() => indicatorBox(mounted)).toEqual(NO_BOX);
+          expect(list.hasAttribute('data-measured')).toBe(false);
+        },
+        CATCH_UP,
+      );
+
+      scenario(
+        'shouldIndicatorFollowHover measures the hovered tab, held over the list, and the shown tab once the pointer leaves',
+        async ({ mount, pointer }) => {
+          const mounted = await mount({
+            template: indicatorTabs(),
+            props: { items: MANAGERS, shouldIndicatorFollowHover: true },
+          });
+          const renders = mounted.renderCount();
+          await pointer.moveOutside(mounted.part('list'));
+          await expect.poll(() => indicatorBox(mounted)).toEqual(boxAt(14));
+          await pointer.move(tab(mounted, 'yarn'));
+          await expect.poll(() => indicatorBox(mounted)).toEqual(boxAt(142));
+          // The list's middle is past its last tab: over the list, on no tab.
+          await pointer.move(mounted.part('list'));
+          await frames();
+          expect(indicatorBox(mounted)).toEqual(boxAt(142));
+          await pointer.moveOutside(mounted.part('list'));
+          await expect.poll(() => indicatorBox(mounted)).toEqual(boxAt(14));
+          expectShown(mounted, 'npm');
+          expect(directions(mounted)).toEqual(['none', 'none']);
+          expect(mounted.renderCount()).toBe(renders);
+        },
+        CATCH_UP,
+      );
+
+      scenario(
+        'without shouldIndicatorFollowHover, hover moves nothing',
+        async ({ mount, pointer }) => {
+          const mounted = await mount({
+            template: indicatorTabs(),
+            props: { items: MANAGERS },
+          });
+          await pointer.moveOutside(mounted.part('list'));
+          await expect.poll(() => indicatorBox(mounted)).toEqual(boxAt(14));
+          await pointer.move(tab(mounted, 'yarn'));
+          await frames();
+          expect(indicatorBox(mounted)).toEqual(boxAt(14));
+        },
+        CATCH_UP,
+      );
+    });
+
+    group('activation direction', () => {
+      scenario(
+        'is none until the shown tab changes, then the way it moved on screen',
+        async ({ mount, pointer, keyboard }) => {
+          const mounted = await mount({
+            template: indicatorTabs(),
+            props: { items: MANAGERS },
+          });
+          expect(directions(mounted)).toEqual(['none', 'none']);
+          await expect.poll(() => indicatorBox(mounted)).toEqual(boxAt(14));
+          expect(directions(mounted)).toEqual(['none', 'none']);
+          await pointer.click(tab(mounted, 'pnpm'));
+          await expect
+            .poll(() => directions(mounted))
+            .toEqual(['right', 'right']);
+          await keyboard.press('Home');
+          await expect
+            .poll(() => directions(mounted))
+            .toEqual(['left', 'left']);
+        },
+        CATCH_UP,
+      );
+
+      scenario(
+        'is physical: right to left, the next tab is to the left',
+        async ({ mount, pointer }) => {
+          const mounted = await mount({
+            template: indicatorTabs({ around: { dir: 'rtl' } }),
+            props: { items: MANAGERS },
+          });
+          await pointer.click(tab(mounted, 'pnpm'));
+          await expect
+            .poll(() => directions(mounted))
+            .toEqual(['left', 'left']);
+        },
+        CATCH_UP,
+      );
+
+      scenario(
+        'is up or down in a vertical list',
+        async ({ mount, keyboard }) => {
+          const mounted = await mount({
+            template: indicatorTabs({ listClass: 'ind-column' }),
+            props: { items: MANAGERS, orientation: 'vertical' },
+          });
+          await tabIn(mounted, keyboard);
+          await keyboard.press('End');
+          await expect
+            .poll(() => directions(mounted))
+            .toEqual(['down', 'down']);
+          await keyboard.press('ArrowUp');
+          await expect.poll(() => directions(mounted)).toEqual(['up', 'up']);
+        },
+        CATCH_UP,
+      );
+
+      scenario(
+        'is written in the same task as the new box',
+        async ({ mount, pointer }) => {
+          const mounted = await mount({
+            template: indicatorTabs(),
+            props: { items: MANAGERS },
+          });
+          await expect.poll(() => indicatorBox(mounted)).toEqual(boxAt(14));
+          const list = mounted.part('list');
+          const seen: [string | null, number | null][] = [];
+          const observer = new MutationObserver(() => {
+            seen.push([
+              list.getAttribute('data-activation-direction'),
+              indicatorBox(mounted).start,
+            ]);
+          });
+          observer.observe(list, { attributes: true });
+          try {
+            await pointer.click(tab(mounted, 'yarn'));
+            await expect.poll(() => indicatorBox(mounted).start).toBe(142);
+            await frames();
+          } finally {
+            observer.disconnect();
+          }
+          const moved = seen.filter(([direction]) => direction === 'right');
+          expect(moved.length).toBeGreaterThan(0);
+          for (const [, start] of moved) expect(start).toBe(142);
+        },
+        CATCH_UP,
+      );
+    });
+
+    group('find in page', () => {
+      scenario(
+        'isFindable makes hidden panels hidden="until-found" where the browser has it; off by default',
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: installation(),
+            props: { items: MANAGERS },
+          });
+          expect(panel(mounted, 'pnpm').getAttribute('hidden')).toBe('');
+          await mounted.setProps({ isFindable: true });
+          expect(panel(mounted, 'npm').hasAttribute('hidden')).toBe(false);
+          expect(panel(mounted, 'pnpm').getAttribute('hidden')).toBe(
+            findableHidden(),
+          );
+          expect(panel(mounted, 'yarn').getAttribute('hidden')).toBe(
+            findableHidden(),
+          );
+          expectShown(mounted, 'npm');
+        },
+        CATCH_UP,
+      );
+
+      scenario(
+        "a disabled tab's panel, and every panel of disabled Tabs, stays plainly hidden",
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: installation(),
+            props: {
+              items: MANAGERS,
+              isFindable: true,
+              disabledKeys: ['yarn'],
+            },
+          });
+          expect(panel(mounted, 'pnpm').getAttribute('hidden')).toBe(
+            findableHidden(),
+          );
+          expect(panel(mounted, 'yarn').getAttribute('hidden')).toBe('');
+          await mounted.setProps({ isDisabled: true });
+          expect(panel(mounted, 'pnpm').getAttribute('hidden')).toBe('');
+          expect(panel(mounted, 'yarn').getAttribute('hidden')).toBe('');
+        },
+        CATCH_UP,
+      );
+
+      scenario(
+        'a match in a hidden panel selects its tab with reason browser, moving no focus',
+        async ({ mount }) => {
+          const { seen, onValueChange } = watchChanges();
+          const mounted = await mount({
+            template: linkedInstallation(),
+            props: { items: MANAGERS, isFindable: true, onValueChange },
+          });
+          if (!canFind()) return;
+          await followLink(mounted, 'yarn-command', async () => {
+            await expect
+              .poll(() => seen)
+              .toEqual([{ value: 'yarn', reason: 'browser' }]);
+            await expect.poll(() => shownPanels(mounted)).toEqual(['yarn']);
+            expectShown(mounted, 'yarn');
+            expect(panel(mounted, 'npm').getAttribute('hidden')).toBe(
+              'until-found',
+            );
+            expect(focusedKey(mounted)).toBe(null);
+            expect(
+              panel(mounted, 'yarn').contains(activeElement(mounted)),
+            ).toBe(false);
+          });
+        },
+        CATCH_UP,
+      );
+
+      scenario(
+        'a match in manual activation selects too',
+        async ({ mount }) => {
+          const { seen, onValueChange } = watchChanges();
+          const mounted = await mount({
+            template: linkedInstallation(),
+            props: {
+              items: MANAGERS,
+              isFindable: true,
+              keyboardActivation: 'manual',
+              onValueChange,
+            },
+          });
+          if (!canFind()) return;
+          await followLink(mounted, 'yarn-command', async () => {
+            await expect.poll(() => shownPanels(mounted)).toEqual(['yarn']);
+            expect(seen).toEqual([{ value: 'yarn', reason: 'browser' }]);
+          });
+        },
+        CATCH_UP,
+      );
+
+      scenario(
+        'a controlled Tabs that keeps its value keeps the panel hidden and findable',
+        async ({ mount }) => {
+          const { seen, onValueChange } = watchChanges();
+          const mounted = await mount({
+            template: linkedInstallation(),
+            props: {
+              items: MANAGERS,
+              value: 'npm',
+              isFindable: true,
+              onValueChange,
+            },
+          });
+          if (!canFind()) return;
+          await followLink(mounted, 'yarn-command', async () => {
+            await expect
+              .poll(() => seen)
+              .toEqual([{ value: 'yarn', reason: 'browser' }]);
+            await expect
+              .poll(() => panel(mounted, 'yarn').getAttribute('hidden'))
+              .toBe('until-found');
+            expectShown(mounted, 'npm');
+          });
+        },
+        CATCH_UP,
+      );
+
+      scenario(
+        'a canceled change keeps the panel hidden and findable',
+        async ({ mount }) => {
+          const { seen, onValueChange } = watchChanges(() => true);
+          const mounted = await mount({
+            template: linkedInstallation(),
+            props: { items: MANAGERS, isFindable: true, onValueChange },
+          });
+          if (!canFind()) return;
+          await followLink(mounted, 'yarn-command', async () => {
+            await expect
+              .poll(() => seen)
+              .toEqual([{ value: 'yarn', reason: 'browser' }]);
+            await expect
+              .poll(() => panel(mounted, 'yarn').getAttribute('hidden'))
+              .toBe('until-found');
+            expectShown(mounted, 'npm');
+          });
+        },
+        CATCH_UP,
+      );
+
+      scenario(
+        'a match in a panel of Tabs inside a hidden panel shows both, innermost first',
+        async ({ mount }) => {
+          const inner: readonly TabsItem[] = [{ key: 'one' }, { key: 'two' }];
+          const mounted = await mount({
+            template: [
+              h('a', { href: '#two-command' }, 'Second command'),
+              h('div', { style: 'height: 3000px' }),
+              h(
+                'div',
+                { part: 'root' },
+                h(
+                  'div',
+                  { part: 'list', 'aria-label': 'Installation' },
+                  ...keysOf(MANAGERS).map((key) =>
+                    h('button', { part: 'tab', 'data-key': key }, key),
+                  ),
+                ),
+                h('div', { part: 'panel', 'data-key': 'npm' }, 'npm'),
+                h('div', { part: 'panel', 'data-key': 'pnpm' }, 'pnpm'),
+                h(
+                  'div',
+                  { part: 'panel', 'data-key': 'yarn' },
+                  nested(
+                    'tabs',
+                    { items: inner, isFindable: true },
+                    h(
+                      'div',
+                      { part: 'root' },
+                      h(
+                        'div',
+                        { part: 'list', 'aria-label': 'Steps' },
+                        h('button', { part: 'tab', 'data-key': 'one' }, 'One'),
+                        h('button', { part: 'tab', 'data-key': 'two' }, 'Two'),
+                      ),
+                      h('div', { part: 'panel', 'data-key': 'one' }, 'First.'),
+                      h(
+                        'div',
+                        { part: 'panel', 'data-key': 'two' },
+                        h('p', { id: 'two-command' }, 'Second.'),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            props: { items: MANAGERS, isFindable: true },
+            events: EVENTS,
+          });
+          if (!canFind()) return;
+          const outerTab = tab(mounted, 'yarn');
+          const innerTab = tab(mounted, 'two');
+          const selectedOrder: string[] = [];
+          const record = (records: MutationRecord[]) => {
+            for (const { target } of records) {
+              const element = target as HTMLElement;
+              if (element.getAttribute('aria-selected') === 'true') {
+                selectedOrder.push(element.dataset.key!);
+              }
+            }
+          };
+          const observer = new MutationObserver(record);
+          for (const element of [outerTab, innerTab]) {
+            observer.observe(element, {
+              attributes: true,
+              attributeFilter: ['aria-selected'],
+            });
+          }
+          try {
+            await followLink(mounted, 'two-command', async () => {
+              await expect.poll(() => changes(mounted)).toEqual(['yarn']);
+              await expect
+                .poll(() => innerTab.getAttribute('aria-selected'))
+                .toBe('true');
+              expect(outerTab.getAttribute('aria-selected')).toBe('true');
+              expect(panel(mounted, 'yarn').hasAttribute('hidden')).toBe(false);
+              expect(panel(mounted, 'two').hasAttribute('hidden')).toBe(false);
+            });
+            record(observer.takeRecords());
+            expect(selectedOrder).toEqual(['two', 'yarn']);
+          } finally {
+            observer.disconnect();
+          }
+        },
+        CATCH_UP,
+      );
+    });
+
+    group('links', () => {
+      scenario(
+        'an item with an href is a link tab: href, role tab, data-link, no type',
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: linkTabs(),
+            props: { items: ROUTES },
+          });
+          for (const key of keysOf(MANAGERS)) {
+            const element = tab(mounted, key);
+            expect(element.getAttribute('href'), key).toBe(`#route-${key}`);
+            expect(element.getAttribute('role'), key).toBe('tab');
+            expect(element.hasAttribute('data-link'), key).toBe(true);
+            expect(element.hasAttribute('type'), key).toBe(false);
+            expect(element.getAttribute('aria-controls'), key).toBe(
+              panel(mounted, key).id,
+            );
+          }
+          expect(tabStops(mounted)).toEqual(['0', '-1', '-1']);
+          expectShown(mounted, 'npm');
+        },
+        CATCH_UP,
+      );
+
+      scenario(
+        'a tab without an href is no link',
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: installation(),
+            props: { items: MANAGERS },
+          });
+          for (const element of mounted.parts('tab')) {
+            expect(element.hasAttribute('href')).toBe(false);
+            expect(element.hasAttribute('data-link')).toBe(false);
+          }
+        },
+        CATCH_UP,
+      );
+
+      scenario(
+        'a press selects the tab with reason option and the browser follows the link',
+        async ({ mount, pointer }) => {
+          await withRoutes(async () => {
+            const { seen, onValueChange } = watchChanges();
+            const mounted = await mount({
+              template: linkTabs(),
+              props: { items: ROUTES, onValueChange },
+            });
+            await pointer.click(tab(mounted, 'pnpm'));
+            await expect.poll(route).toBe('#route-pnpm');
+            expectShown(mounted, 'pnpm');
+            expect(seen).toEqual([{ value: 'pnpm', reason: 'option' }]);
+          });
+        },
+        CATCH_UP,
+      );
+
+      scenario(
+        'a press with Shift held, or on a link with another target, selects nothing',
+        async ({ mount, pointer, keyboard }) => {
+          await withRoutes(
+            async () => {
+              const mounted = await mount({
+                template: linkTabs(),
+                props: { items: ROUTES },
+                events: EVENTS,
+              });
+              await keyboard.down('Shift');
+              await pointer.click(tab(mounted, 'pnpm'));
+              await keyboard.up('Shift');
+              tab(mounted, 'yarn').setAttribute('target', '_blank');
+              await pointer.click(tab(mounted, 'yarn'));
+              await frames();
+              expectShown(mounted, 'npm');
+              expect(changes(mounted)).toEqual([]);
+            },
+            { shouldBlockClicks: true },
+          );
+        },
+        CATCH_UP,
+      );
+
+      scenario(
+        'Enter keeps its default: the browser follows the link and the tab is selected',
+        async ({ mount, keyboard }) => {
+          await withRoutes(async () => {
+            const { seen, onValueChange } = watchChanges();
+            const mounted = await mount({
+              template: linkTabs(),
+              props: {
+                items: ROUTES,
+                keyboardActivation: 'manual',
+                onValueChange,
+              },
+            });
+            const keys = watchKeys(mounted);
+            try {
+              await tabIn(mounted, keyboard);
+              await keyboard.press('ArrowRight');
+              expect(focusedKey(mounted)).toBe('pnpm');
+              expect(route()).toBe('');
+              await keyboard.press('Enter');
+              await expect.poll(route).toBe('#route-pnpm');
+              expectShown(mounted, 'pnpm');
+              expect(seen).toEqual([{ value: 'pnpm', reason: 'option' }]);
+              expect(keys.prevented.Enter).toBe(false);
+            } finally {
+              keys.stop();
+            }
+          });
+        },
+        CATCH_UP,
+      );
+
+      scenario(
+        'Space follows the link and selects the tab',
+        async ({ mount, keyboard }) => {
+          await withRoutes(async () => {
+            const { seen, onValueChange } = watchChanges();
+            const mounted = await mount({
+              template: linkTabs(),
+              props: {
+                items: ROUTES,
+                keyboardActivation: 'manual',
+                onValueChange,
+              },
+            });
+            await tabIn(mounted, keyboard);
+            await keyboard.press('End');
+            await keyboard.press('Space');
+            await expect.poll(route).toBe('#route-yarn');
+            expectShown(mounted, 'yarn');
+            expect(seen).toEqual([{ value: 'yarn', reason: 'option' }]);
+          });
+        },
+        CATCH_UP,
+      );
+
+      scenario(
+        'Shift with Enter or Space selects nothing',
+        async ({ mount, keyboard }) => {
+          await withRoutes(
+            async () => {
+              const mounted = await mount({
+                template: linkTabs(),
+                props: { items: ROUTES, keyboardActivation: 'manual' },
+                events: EVENTS,
+              });
+              await tabIn(mounted, keyboard);
+              await keyboard.press('ArrowRight');
+              await chord(keyboard, ['Shift'], 'Enter');
+              await chord(keyboard, ['Shift'], 'Space');
+              await frames();
+              expectShown(mounted, 'npm');
+              expect(changes(mounted)).toEqual([]);
+            },
+            { shouldBlockClicks: true },
+          );
+        },
+        CATCH_UP,
+      );
+
+      scenario(
+        'an arrow in automatic activation selects with reason navigation and follows the link',
+        async ({ mount, keyboard }) => {
+          await withRoutes(async () => {
+            const { seen, onValueChange } = watchChanges();
+            const mounted = await mount({
+              template: linkTabs(),
+              props: { items: ROUTES, onValueChange },
+            });
+            await tabIn(mounted, keyboard);
+            await keyboard.press('ArrowRight');
+            await expect.poll(route).toBe('#route-pnpm');
+            expectShown(mounted, 'pnpm');
+            expect(focusedKey(mounted)).toBe('pnpm');
+            await keyboard.press('End');
+            await expect.poll(route).toBe('#route-yarn');
+            expect(seen).toEqual([
+              { value: 'pnpm', reason: 'navigation' },
+              { value: 'yarn', reason: 'navigation' },
+            ]);
+          });
+        },
+        CATCH_UP,
+      );
+
+      scenario(
+        'an arrow in manual activation only moves focus',
+        async ({ mount, keyboard }) => {
+          await withRoutes(async () => {
+            const mounted = await mount({
+              template: linkTabs(),
+              props: { items: ROUTES, keyboardActivation: 'manual' },
+              events: EVENTS,
+            });
+            await tabIn(mounted, keyboard);
+            await keyboard.press('ArrowRight');
+            await frames();
+            expect(focusedKey(mounted)).toBe('pnpm');
+            expectShown(mounted, 'npm');
+            expect(route()).toBe('');
+            expect(changes(mounted)).toEqual([]);
+          });
+        },
+        CATCH_UP,
+      );
+
+      scenario(
+        'a disabled link tab has no href and a press does nothing',
+        async ({ mount, pointer }) => {
+          await withRoutes(async () => {
+            const mounted = await mount({
+              template: linkTabs(),
+              props: { items: ROUTES, disabledKeys: ['yarn'] },
+              events: EVENTS,
+            });
+            const yarn = tab(mounted, 'yarn');
+            expect(yarn.hasAttribute('href')).toBe(false);
+            expect(yarn.getAttribute('aria-disabled')).toBe('true');
+            await pointer.click(yarn);
+            await frames();
+            expectShown(mounted, 'npm');
+            expect(route()).toBe('');
+            expect(changes(mounted)).toEqual([]);
+            await mounted.setProps({ disabledKeys: [] });
+            expect(yarn.getAttribute('href')).toBe('#route-yarn');
+          });
+        },
+        CATCH_UP,
+      );
+
+      scenario(
+        'a controlled value its owner keeps keeps the tab, while the browser follows the link',
+        async ({ mount, pointer }) => {
+          await withRoutes(async () => {
+            const mounted = await mount({
+              template: linkTabs(),
+              props: { items: ROUTES, value: 'npm' },
+              events: EVENTS,
+            });
+            await pointer.click(tab(mounted, 'pnpm'));
+            await expect.poll(route).toBe('#route-pnpm');
+            expect(changes(mounted)).toEqual(['pnpm']);
+            expectShown(mounted, 'npm');
+          });
+        },
+        CATCH_UP,
+      );
+
+      scenario(
+        'a value the consumer sets shows the tab without following its link',
+        async ({ mount }) => {
+          await withRoutes(async () => {
+            const mounted = await mount({
+              template: linkTabs(),
+              props: { items: ROUTES, value: 'npm' },
+            });
+            await mounted.setProps({ value: 'yarn' });
+            await frames();
+            expectShown(mounted, 'yarn');
+            expect(route()).toBe('');
+          });
+        },
+        CATCH_UP,
+      );
+
+      scenario(
+        'reads a link tab as a tab',
+        async ({ mount, spoken }) => {
+          await mount({ template: linkTabs(), props: { items: ROUTES } });
+          const phrases = await spoken();
+          expect(phrases).toContain(
+            'tab, npm, selected, 1 control, position 1, set size 3',
+          );
+          expect(phrases).toContain(
+            'tab, pnpm, not selected, 1 control, position 2, set size 3',
+          );
+          expect(phrases.some((phrase) => phrase.startsWith('link'))).toBe(
+            false,
+          );
+        },
+        CATCH_UP,
       );
     });
   },
