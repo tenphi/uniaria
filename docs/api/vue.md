@@ -63,7 +63,7 @@ type, `<Name>Handle` (`SwitchHandle`). For a definition of your own, use
 ## useBehavior
 
 ```ts
-useBehavior<D>(definition: D, props?: MaybeRefOrGetter<PropsOf<D>>): BehaviorHandle<D>
+useBehavior<D>(definition: D, props?: BehaviorProps<D>): BehaviorHandle<D>
 ```
 
 Call it in `setup()` or `<script setup>`. It creates an instance of
@@ -481,12 +481,12 @@ without a second render. Nuxt needs nothing more. See
 
 ## Types
 
-| Type                | Description                                                            |
-| ------------------- | ---------------------------------------------------------------------- |
-| `BehaviorHandle<D>` | What `useBehavior` returns.                                            |
-| `<Name>Handle`      | What a named composable returns (`SwitchHandle`).                      |
-| `BehaviorProps<D>`  | What `useBehavior` takes: a getter, a ref, a reactive object or props. |
-| `VuePartProps`      | Props for one part: attributes, handlers, `style` and `ref`.           |
+| Type                | Description                                                                                                                                            |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `BehaviorHandle<D>` | What `useBehavior` returns.                                                                                                                            |
+| `<Name>Handle`      | What a named composable returns (`SwitchHandle`).                                                                                                      |
+| `BehaviorProps<D>`  | What `useBehavior` takes: a getter, a ref, a reactive object or props (`PropsOf<D, Event>`, whose change callbacks get `details.event` typed `Event`). |
+| `VuePartProps`      | Props for one part: attributes, handlers, `style` and `ref`.                                                                                           |
 
 Component props and state types come from each component's subpath:
 `ButtonProps` and `ButtonState` from `@uniaria/core/button`.

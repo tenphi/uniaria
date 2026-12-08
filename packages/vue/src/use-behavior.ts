@@ -70,9 +70,11 @@ export interface BehaviorHandle<D extends AnyDefinition> {
 /**
  * What `useBehavior` takes as props: a getter, a ref, a reactive object
  * such as the component's own `defineProps()`, or a plain object read once.
+ * The change and commit callbacks get `details.event` typed as the DOM
+ * event it is (`Event`).
  */
 export type BehaviorProps<D extends AnyDefinition> = MaybeRefOrGetter<
-  PropsOf<D>
+  PropsOf<D, Event>
 >;
 
 /** An element the binder will get, and the part props it rendered with. */
@@ -328,11 +330,13 @@ function propsReader<P>(source: MaybeRefOrGetter<P> | undefined): () => P {
 export function useBehavior<D extends AnyDefinition>(
   definition: D,
   // Optional when every prop is.
-  ...[props]: Partial<PropsOf<D>> extends PropsOf<D>
+  ...[props]: Partial<PropsOf<D, Event>> extends PropsOf<D, Event>
     ? [props?: NoInfer<BehaviorProps<D>>]
     : [props: NoInfer<BehaviorProps<D>>]
 ): BehaviorHandle<D> {
-  const read = propsReader(props);
+  // The runtime types `details.event` as `unknown`: it passes on the DOM
+  // event the binder's handlers got, so it is an `Event` here.
+  const read = propsReader(props) as () => PropsOf<D>;
   const instance = createInstance(definition, { props: read(), id: useId() });
   markRaw(instance);
   const internal: Internal<D> = {

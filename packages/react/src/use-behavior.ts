@@ -118,15 +118,22 @@ interface Internal<D extends AnyDefinition> {
   /** The owner provided on its part elements while started. */
   provision?: PartProvision;
   /** The props of the last render React committed, or of the first render. */
-  committed: PropsOf<D>;
+  committed: BehaviorProps<D>;
   /** The handle and props of the latest render, committed or not. */
   latest?: object;
-  latestProps?: PropsOf<D>;
+  latestProps?: BehaviorProps<D>;
   rendered?: {
     readonly connected: unknown;
     readonly parts: Record<string, ReactPartProps>;
   };
 }
+
+/**
+ * What `useBehavior` takes as props: the definition's props, with
+ * `details.event` typed as the DOM event it is (`Event`) in the change and
+ * commit callbacks.
+ */
+export type BehaviorProps<D extends AnyDefinition> = PropsOf<D, Event>;
 
 /**
  * Instances whose new props `useBehavior` is syncing after a commit. React's
@@ -422,12 +429,17 @@ function toReactParts<D extends AnyDefinition>(
  */
 export function useBehavior<D extends AnyDefinition>(
   definition: D,
-  props: NoInfer<PropsOf<D>>,
+  props: NoInfer<BehaviorProps<D>>,
 ): BehaviorHandle<D> {
   const id = useId();
   const ref = useRef<Internal<D> | null>(null);
   if (ref.current?.instance.definition !== definition) {
-    const instance = createInstance(definition, { props, id });
+    // The runtime types `details.event` as `unknown`: it passes on the DOM
+    // event the binder's handlers got, so it is an `Event` here.
+    const instance = createInstance(definition, {
+      props: props as PropsOf<D>,
+      id,
+    });
     ref.current = {
       instance,
       binder: createBinder(instance),

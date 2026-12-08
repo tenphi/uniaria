@@ -727,27 +727,27 @@ browser. See [Testing](./testing.md).
 
 ## Types
 
-| Type                                            | Description                                                                                                |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `PropsOf<D>`                                    | The props an adapter accepts for a definition: values, `default<Name>`, callbacks, `owner` and link props. |
-| `StateOf<D>`                                    | What `expose()` returns; `NoState`, an empty object, without `expose()`.                                   |
-| `ApiOf<D>`                                      | What `setup()` returns: the definition's internal API.                                                     |
-| `ActionsOf<D>`                                  | The public [actions](#actions): the members of `ApiOf<D>` listed in `actions`.                             |
-| `PartOf<D>`, `ItemPartOf<D>`                    | The part and item-part names.                                                                              |
-| `Instance<D>`                                   | A running component. See [Instance](#instance).                                                            |
-| `ChangeDetails`                                 | A change callback's second argument: `reason`, `source`, `event`, `cancel()`, `isCanceled`.                |
-| `ChangeReason`, `ChangeSource`                  | The [reasons and sources](../guide/state.md#why-a-value-changed) a change reports.                         |
-| `ChangeOptions`                                 | What `Bindable.set()` takes: from `changeOf()`, or a composed definition's details passed on.              |
-| `Definition`, `AnyDefinition`                   | A definition; `AnyDefinition` for code generic over definitions.                                           |
-| `PartProps`                                     | Framework-neutral part props.                                                                              |
-| `SetupContext`, `ViewContext`                   | What `setup()` and `expose()` or `connect()` receive.                                                      |
-| `Bindable<T>`, `Cell<T>`                        | A bindable as `setup()` reads it, and a piece of internal state.                                           |
-| `BindableKeyOf<D>`                              | The keys of a definition's bindables, which `getValue()` takes.                                            |
-| `ResetOptions<T>`                               | The options of a bindable's [`reset()`](#resetting-a-bindable).                                            |
-| `LinkKey<Name, Api>`, `Linked<Api>`, `Owned<D>` | A link key, and what `ctx.link()` and `ctx.owner()` return.                                                |
-| `Composed<D>`, `ComposeOptions`, `LinkOf<D>`    | What [`ctx.use()`](#composition) returns and takes, and the link keys a definition takes.                  |
-| `AgentSurface<State, Api>`, `AgentActionSpec`   | The [agent surface](#agent-surface) and one of its actions.                                                |
-| `AgentArg`, `AgentItem`, `AgentMember`          | An action's argument kind, an item, and an owned instance as `items` reads it.                             |
+| Type                                            | Description                                                                                                                                                                                   |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PropsOf<D, EventType?>`                        | The props an adapter accepts for a definition: values, `default<Name>`, callbacks, `owner` and link props. `EventType` types `details.event`: `unknown` by default, `Event` in React and Vue. |
+| `StateOf<D>`                                    | What `expose()` returns; `NoState`, an empty object, without `expose()`.                                                                                                                      |
+| `ApiOf<D>`                                      | What `setup()` returns: the definition's internal API.                                                                                                                                        |
+| `ActionsOf<D>`                                  | The public [actions](#actions): the members of `ApiOf<D>` listed in `actions`.                                                                                                                |
+| `PartOf<D>`, `ItemPartOf<D>`                    | The part and item-part names.                                                                                                                                                                 |
+| `Instance<D>`                                   | A running component. See [Instance](#instance).                                                                                                                                               |
+| `ChangeDetails<EventType?>`                     | A change callback's second argument: `reason`, `source`, `event`, `cancel()`, `isCanceled`.                                                                                                   |
+| `ChangeReason`, `ChangeSource`                  | The [reasons and sources](../guide/state.md#why-a-value-changed) a change reports.                                                                                                            |
+| `ChangeOptions`                                 | What `Bindable.set()` takes: from `changeOf()`, or a composed definition's details passed on.                                                                                                 |
+| `Definition`, `AnyDefinition`                   | A definition; `AnyDefinition` for code generic over definitions.                                                                                                                              |
+| `PartProps`                                     | Framework-neutral part props.                                                                                                                                                                 |
+| `SetupContext`, `ViewContext`                   | What `setup()` and `expose()` or `connect()` receive.                                                                                                                                         |
+| `Bindable<T>`, `Cell<T>`                        | A bindable as `setup()` reads it, and a piece of internal state.                                                                                                                              |
+| `BindableKeyOf<D>`                              | The keys of a definition's bindables, which `getValue()` takes.                                                                                                                               |
+| `ResetOptions<T>`                               | The options of a bindable's [`reset()`](#resetting-a-bindable).                                                                                                                               |
+| `LinkKey<Name, Api>`, `Linked<Api>`, `Owned<D>` | A link key, and what `ctx.link()` and `ctx.owner()` return.                                                                                                                                   |
+| `Composed<D>`, `ComposeOptions`, `LinkOf<D>`    | What [`ctx.use()`](#composition) returns and takes, and the link keys a definition takes.                                                                                                     |
+| `AgentSurface<State, Api>`, `AgentActionSpec`   | The [agent surface](#agent-surface) and one of its actions.                                                                                                                                   |
+| `AgentArg`, `AgentItem`, `AgentMember`          | An action's argument kind, an item, and an owned instance as `items` reads it.                                                                                                                |
 
 Each component subpath also exports `<Name>Props` and `<Name>State`, which are
 `PropsOf` and `StateOf` of its definition.

@@ -28,11 +28,11 @@ gives the agent bridge (`../agent/spec.md`, Change source) the source
 ## API
 
 ```ts
-interface ChangeDetails {
+interface ChangeDetails<EventType = unknown> {
   /** What asked for the change (Reasons). */
   readonly reason: ChangeReason;
   /** The DOM event behind it, when there is one. */
-  readonly event?: unknown;
+  readonly event?: EventType;
   /** Who asked (Sources). */
   readonly source: ChangeSource;
   /** Vetoes the change (Cancelling). */
@@ -44,9 +44,12 @@ type ChangeSource =
   'keyboard' | 'mouse' | 'touch' | 'pen' | 'virtual' | 'programmatic' | 'agent';
 ```
 
-`event` is `unknown` because the core runtime has no DOM types; it is the
-native event (React's and Vue's adapters pass native events already). An
-app narrows it: `details.event instanceof KeyboardEvent`.
+`event` is the native event (React's and Vue's adapters pass native events
+already). The core runtime has no DOM types, so it types `event` as
+`unknown`; the React and Vue adapters' props type it `Event`
+(`PropsOf<D, Event>`, their `BehaviorProps<D>`), as custom elements' change
+events do. An app narrows it further: `details.event instanceof
+KeyboardEvent`.
 
 Booleans read as predicates (`isCanceled`), as everywhere in UniAria.
 

@@ -6,14 +6,14 @@
  * then a few lines, a few dozen bytes on top of its definition.
  */
 
-import type { AnyDefinition, Instance, PropsOf, StateOf } from '@uniaria/core';
+import type { AnyDefinition, Instance, StateOf } from '@uniaria/core';
 
-import type { BehaviorHandle } from './use-behavior';
+import type { BehaviorHandle, BehaviorProps } from './use-behavior';
 import { useBehavior } from './use-behavior';
 
 /** A component's hook: `useButton(props?)`. */
 export type NamedHook<D extends AnyDefinition> = (
-  props?: PropsOf<D>,
+  props?: BehaviorProps<D>,
 ) => BehaviorHandle<D>;
 
 /** The accessors a collection may take, typed by the items it holds. */
@@ -52,7 +52,7 @@ export type CollectionProps<P, Item> = Omit<
 
 /** A collection component's hook, generic over its items: `useSelect({ items })`. */
 export type NamedCollectionHook<D extends AnyDefinition> = <Item = unknown>(
-  props?: CollectionProps<PropsOf<D>, Item>,
+  props?: CollectionProps<BehaviorProps<D>, Item>,
 ) => BehaviorHandle<D>;
 
 /** A component's state hook: `useButtonState(ui, selector, isEqual?)`. */
@@ -67,7 +67,7 @@ export function namedHook<D extends AnyDefinition>(
   name: string,
   definition: D,
 ): NamedHook<D> {
-  const useNamed: NamedHook<D> = (props = {} as PropsOf<D>) =>
+  const useNamed: NamedHook<D> = (props = {} as BehaviorProps<D>) =>
     useBehavior(definition, props);
   Object.defineProperty(useNamed, 'name', { value: `use${name}` });
   return useNamed;

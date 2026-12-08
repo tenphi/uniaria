@@ -40,12 +40,16 @@ export type ChangeReason =
 export type ChangeSource =
   'keyboard' | 'mouse' | 'touch' | 'pen' | 'virtual' | 'programmatic' | 'agent';
 
-/** The second argument of every change callback. */
-export interface ChangeDetails {
+/**
+ * The second argument of every change callback. `EventType` is what `event`
+ * holds: `unknown` to the DOM-free runtime, `Event` in the React and Vue
+ * adapters' props, which run where the DOM is.
+ */
+export interface ChangeDetails<EventType = unknown> {
   /** What asked for the change. */
   readonly reason: ChangeReason;
   /** The DOM event behind it, when there is one. */
-  readonly event?: unknown;
+  readonly event?: EventType;
   /** Who asked. */
   readonly source: ChangeSource;
   /**
