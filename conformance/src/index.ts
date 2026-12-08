@@ -308,6 +308,7 @@ export const suites = [
   // Fieldset, and the fields in a disabled fieldset (phase 27, #362).
   fieldsetConformance,
   // The other controls in a disabled fieldset (phase 28, #362).
-  fieldsetControlsConformance, // The TagField spec, step 2: suggestions (phase 34).
+  fieldsetControlsConformance,
+  // The TagField spec, step 2: suggestions (phase 34).
   tagFieldSuggestionsConformance,
 ];
