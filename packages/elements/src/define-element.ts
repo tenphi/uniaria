@@ -32,7 +32,9 @@
  *   attributes and delegates their listeners from the host's root. Item
  *   parts are every such element, keyed by the consumer's `data-key`; a prop
  *   that adopts `items` reads its collection from them while the consumer
- *   sets none, again whenever an item's text or `data-text-value` changes.
+ *   sets none, again whenever an item's text or `data-text-value` changes,
+ *   and a bindable that does takes their keys as its default until its
+ *   value changes (TagField's value, from its tags).
  *   In development, each scan reports markers that look like mistakes,
  *   once per page (`markers.ts`), and the first time an element becomes a
  *   part, attributes in its markup the binder is about to write over or
@@ -238,6 +240,10 @@ function levelOf(element: HTMLElement, attribute: string): number {
   const level = Math.floor(Number(element.getAttribute(attribute)));
   return Number.isFinite(level) && level > 1 ? level : 1;
 }
+
+/** The same entries, in any order. */
+const isSameSet = (a: readonly unknown[], b: readonly unknown[]) =>
+  a.length === b.length && b.every((entry) => a.includes(entry));
 
 /**
  * The collection an `items` adoption reads (`ItemsAdoption`): items and
@@ -733,6 +739,10 @@ export function defineElement<D extends AnyDefinition>(
           continue;
         }
         const items = readItems(found, adopt.items);
+        if (info.kind === 'bindable') {
+          this.#adoptKeys(info, items);
+          continue;
+        }
         const serialized = JSON.stringify(items);
         if (this.#adoptedItems.get(info.key) === serialized) continue;
         this.#adoptedItems.set(info.key, serialized);
@@ -779,6 +789,23 @@ export function defineElement<D extends AnyDefinition>(
               ]
             : this.instance.connectItem(part as never, key),
       });
+    }
+
+    /**
+     * A bindable that adopts `items` takes their keys as its default
+     * (TagField's value, from the `data-key`s of its tags), while the
+     * consumer sets neither and its value is still the default adopted
+     * last: once the value changes, the items are rendered from it.
+     */
+    #adoptKeys(info: PropInfo, items: readonly AdoptedItem[]): void {
+      const property = info.defaultKey!;
+      if (this.#explicit.has(property)) return;
+      const keys = [...new Set(items.map((item) => item.key))];
+      const adopted = (this.#values[property] ?? []) as readonly unknown[];
+      if (isSameSet(keys, adopted)) return;
+      const value = (this as unknown as Record<string, unknown>)[info.key];
+      if (!Array.isArray(value) || !isSameSet(value, adopted)) return;
+      this.#set(property, keys.length > 0 ? keys : undefined, false);
     }
 
     /**

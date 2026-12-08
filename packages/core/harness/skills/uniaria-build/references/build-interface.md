@@ -112,7 +112,7 @@ const wifi = useSwitch(() => ({
 </script>
 ```
 
-Attributes are the prop in kebab case without `is` or `should` (`disabled`, `default-selected`), properties keep the prop's name, and events are lowercase with the value in `detail` (`selectedchange`). Objects and functions, like `items`, are properties only. An element reads its starting state from your markup where HTML has one: `checked` on a radio or a checkbox (a radio group's value comes from its checked radio), `value` on an input, `href` on a link. `<uni-tag-field>` never creates its tags: render one per value from its `tagschange` event's `detail`, each part with the tag's `data-key`, and keep the rows that stay.
+Attributes are the prop in kebab case without `is` or `should` (`disabled`, `default-selected`), properties keep the prop's name, and events are lowercase with the value in `detail` (`selectedchange`). Objects and functions, like `items`, are properties only. An element reads its starting state from your markup where HTML has one: `checked` on a radio or a checkbox (a radio group's value comes from its checked radio), `value` on an input, `href` on a link, and the tags of a `<uni-tag-field>` (their `data-key`s are its values). `<uni-tag-field>` never creates its tags: render one per value from its `tagschange` event's `detail`, each part with the tag's `data-key`, and keep the rows that stay.
 
 ## 3. State
 

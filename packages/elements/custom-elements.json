@@ -6855,13 +6855,13 @@
               "kind": "field",
               "name": "value",
               "type": { "text": "readonly string[]" },
-              "description": "The values, in the order added. `null` holds none. Reads the current value; setting it controls the value, and `undefined` lets it go."
+              "description": "The values, in the order added. `null` holds none. The element takes an unset `defaultValue` from the tags in its markup. Reads the current value; setting it controls the value, and `undefined` lets it go."
             },
             {
               "kind": "field",
               "name": "defaultValue",
               "type": { "text": "readonly string[]" },
-              "description": "The values, in the order added. `null` holds none.",
+              "description": "The values, in the order added. `null` holds none. The element takes an unset `defaultValue` from the tags in its markup.",
               "default": "[]"
             },
             {

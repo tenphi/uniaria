@@ -146,7 +146,14 @@ changes. `tags` is a ref that changes only when a tag does.
   <div data-uni="tag-field">
     <label data-element="Label">Recipients</label>
     <div data-element="Wrapper"><input data-element="Input" /></div>
-    <div data-element="TagList"></div>
+    <div data-element="TagList">
+      <div data-element="Tag" data-key="ana@example.com">
+        <div data-element="TagCell" data-key="ana@example.com">
+          ana@example.com
+          <button data-element="TagRemove" data-key="ana@example.com">×</button>
+        </div>
+      </div>
+    </div>
     <p data-element="Error"><span data-element="ErrorText"></span></p>
     <select data-element="HiddenSelect" name="recipients"></select>
   </div>
@@ -188,16 +195,20 @@ changes. `tags` is a ref that changes only when a tag does.
   recipients.addEventListener('tagschange', (event) =>
     renderTags(event.detail),
   );
-  recipients.defaultValue = ['ana@example.com'];
-  renderTags(recipients.instance.getState().tags);
 </script>
 ```
 
 The element never creates a tag. Render one per value from the
-`tagschange` event's `detail`, and once from
-`element.instance.getState().tags` for the values it starts with; the
-element finds them by their `data-key`. Keep the rows that stay, since
-taking a focused row out of the page would blur it.
+`tagschange` event's `detail`; the element finds them by their `data-key`.
+Keep the rows that stay, since taking a focused row out of the page would
+blur it.
+
+The tags in your markup, as a server renders them, are the values it starts
+with: while you set neither `defaultValue` nor `value`, the element takes
+their `data-key`s as its `defaultValue`, again as rows come and go, until
+the value changes. A list without tags sets none. A `defaultValue` or
+`value` you set wins; render its tags once from
+`element.instance.getState().tags`.
 
 </Tab>
 </Tabs>
@@ -428,7 +439,7 @@ made from the tag list's id (see [Ids](../guide/accessibility.md#ids)).
 
 | Prop                               | Attribute                           | Type                                                        | Default                                           | Description                                                                                                                                      |
 | ---------------------------------- | ----------------------------------- | ----------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `value` / `defaultValue`           | — (properties)                      | `readonly string[]`                                         | `[]`                                              | The values, in the order added. `null` holds none.                                                                                               |
+| `value` / `defaultValue`           | — (properties)                      | `readonly string[]`                                         | `[]`                                              | The values, in the order added. `null` holds none. The element takes an unset `defaultValue` from the tags in its markup.                        |
 | `inputValue` / `defaultInputValue` | — (properties; the input's `value`) | `string`                                                    | `''`                                              | The text being typed.                                                                                                                            |
 | `delimiters`                       | `delimiters` (JSON)                 | `readonly string[]`                                         | `[',']`                                           | Single characters that add the text before them and split a paste. `[]` for none.                                                                |
 | `normalizeTag`                     | — (a property)                      | `(text: string) => string`                                  | as typed                                          | Rewrites a trimmed entry before the checks. `''` drops it.                                                                                       |

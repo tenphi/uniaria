@@ -7,7 +7,7 @@
  */
 
 import { keyboard, releaseInput } from '@uniaria/testing/browser';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import './tag-field';
 import type { UniTagFieldElement } from './tag-field';
@@ -133,4 +133,103 @@ it('clear() keeps the locked values', async () => {
   field.clear();
   await expect.poll(() => rowKeys(field)).toEqual(['Root']);
   expect(field.value).toEqual(['Root']);
+});
+
+/** The field's markup with `tags` written in, as a server renders it. */
+const FIELD = (tags: readonly string[], root = true) => {
+  const rows = tags
+    .map(
+      (key) =>
+        renderTag({ key, textValue: key, isDisabled: false, error: null })
+          .outerHTML,
+    )
+    .join('');
+  const parts = `
+    <label data-element="Label">Recipients</label>
+    <div data-element="Wrapper"><input data-element="Input" /></div>
+    <div data-element="TagList">${rows}</div>
+    <select data-element="HiddenSelect" name="recipients"></select>`;
+  return `<uni-tag-field>${root ? `<div data-uni="tag-field">${parts}</div>` : parts}</uni-tag-field>`;
+};
+
+/** Mounts `html` and renders each field's tags from `tagschange`. */
+function mount(html: string): HTMLElement {
+  const container = document.createElement('div');
+  container.innerHTML = html;
+  for (const field of container.querySelectorAll('uni-tag-field')) {
+    field.addEventListener('tagschange', (event) =>
+      renderTags(field, (event as CustomEvent<readonly TagFieldTag[]>).detail),
+    );
+  }
+  document.body.append(container);
+  return container;
+}
+
+describe('tags in the markup', () => {
+  it('are the default value when none is set', async () => {
+    const field = mount(`<form>${FIELD(['Ana', 'Bo'])}</form>`).querySelector(
+      'uni-tag-field',
+    )!;
+    await expect.poll(() => field.value).toEqual(['Ana', 'Bo']);
+    expect(field.defaultValue).toEqual(['Ana', 'Bo']);
+    expect(submitted(field)).toEqual(['Ana', 'Bo']);
+    await expect.poll(() => row(field, 'Bo').getAttribute('role')).toBe('row');
+  });
+
+  it('are followed while the value is still that default, and back on reset', async () => {
+    const field = mount(`<form>${FIELD(['Ana'])}</form>`).querySelector(
+      'uni-tag-field',
+    )!;
+    await expect.poll(() => field.value).toEqual(['Ana']);
+    // The page adds a row without a change: the default follows.
+    field.querySelector('[data-element="TagList"]')!.append(
+      renderTag({
+        key: 'Bo',
+        textValue: 'Bo',
+        isDisabled: false,
+        error: null,
+      }),
+    );
+    await expect.poll(() => field.value).toEqual(['Ana', 'Bo']);
+    expect(field.defaultValue).toEqual(['Ana', 'Bo']);
+
+    // Once the user changes the value, the rows follow it instead.
+    input(field).focus();
+    await type('Cy');
+    await keyboard.press('Enter');
+    await expect.poll(() => rowKeys(field)).toEqual(['Ana', 'Bo', 'Cy']);
+    expect(field.defaultValue).toEqual(['Ana', 'Bo']);
+
+    field.closest('form')!.reset();
+    await expect.poll(() => field.value).toEqual(['Ana', 'Bo']);
+    await expect.poll(() => rowKeys(field)).toEqual(['Ana', 'Bo']);
+  });
+
+  it('never make an empty list the default', async () => {
+    const container = mount(FIELD([]) + FIELD(['Ana']));
+    const [empty, emptied] = container.querySelectorAll('uni-tag-field');
+    await expect.poll(() => emptied!.value).toEqual(['Ana']);
+    expect(empty!.defaultValue).toBe(undefined);
+    expect(empty!.value).toEqual([]);
+
+    // The page takes the rows out without a change: nothing is adopted.
+    emptied!.querySelector('[data-element="TagList"]')!.replaceChildren();
+    await expect.poll(() => emptied!.value).toEqual([]);
+    expect(emptied!.defaultValue).toBe(undefined);
+  });
+
+  it('give way to a defaultValue or value the page sets', async () => {
+    const container = mount(FIELD(['Ana']) + FIELD(['Ana']));
+    const [byDefault, byValue] = container.querySelectorAll('uni-tag-field');
+    await expect.poll(() => byDefault!.value).toEqual(['Ana']);
+    await expect.poll(() => byValue!.value).toEqual(['Ana']);
+
+    byDefault!.defaultValue = ['Cy'];
+    byValue!.value = ['Dee'];
+    await expect.poll(() => byDefault!.value).toEqual(['Cy']);
+    await expect.poll(() => rowKeys(byDefault!)).toEqual(['Cy']);
+    await expect.poll(() => rowKeys(byValue!)).toEqual(['Dee']);
+    expect(byDefault!.defaultValue).toEqual(['Cy']);
+    expect(byValue!.value).toEqual(['Dee']);
+  });
 });

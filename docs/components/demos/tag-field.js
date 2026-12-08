@@ -19,8 +19,9 @@ function renderTag(tag) {
   return row;
 }
 
-// The field never creates a tag: the page renders one per value. Rows that
-// stay are kept, since taking a focused row out of the page would blur it.
+// The field never creates a tag: the page renders one per value, and the
+// tags in the markup are the values it starts with. Rows that stay are
+// kept, since taking a focused row out of the page would blur it.
 function renderTags(field, tags) {
   const list = field.querySelector('[data-element="TagList"]');
   const keys = new Set(tags.map((tag) => tag.key));
@@ -48,10 +49,4 @@ for (const field of [recipients, labels]) {
   field.addEventListener('valuechange', (event) => {
     log.textContent = `${field.id}: ${event.detail.join(', ') || 'none'}`;
   });
-}
-
-recipients.defaultValue = ['ana@example.com'];
-labels.defaultValue = ['triage', 'docs'];
-for (const field of [recipients, labels]) {
-  renderTags(field, field.instance.getState().tags);
 }

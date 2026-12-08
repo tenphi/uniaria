@@ -5,7 +5,18 @@
       <div data-element="Wrapper">
         <input data-element="Input" inputmode="email" autocomplete="off" />
       </div>
-      <div data-element="TagList"></div>
+      <div data-element="TagList">
+        <div data-element="Tag" data-key="ana@example.com">
+          <div data-element="TagCell" data-key="ana@example.com">
+            <span data-element="TagLabel" data-key="ana@example.com"
+              >ana@example.com</span
+            >
+            <button data-element="TagRemove" data-key="ana@example.com">
+              ×
+            </button>
+          </div>
+        </div>
+      </div>
       <p data-element="Description">
         Press Enter or a comma after each address.
       </p>
@@ -17,7 +28,20 @@
     <div data-uni="tag-field">
       <label data-element="Label">Labels</label>
       <div data-element="Wrapper">
-        <div data-element="TagList"></div>
+        <div data-element="TagList">
+          <div data-element="Tag" data-key="triage">
+            <div data-element="TagCell" data-key="triage">
+              <span data-element="TagLabel" data-key="triage">triage</span>
+              <button data-element="TagRemove" data-key="triage">×</button>
+            </div>
+          </div>
+          <div data-element="Tag" data-key="docs">
+            <div data-element="TagCell" data-key="docs">
+              <span data-element="TagLabel" data-key="docs">docs</span>
+              <button data-element="TagRemove" data-key="docs">×</button>
+            </div>
+          </div>
+        </div>
         <input data-element="Input" />
       </div>
       <p data-element="Description">Up to four. Triage stays.</p>

@@ -680,6 +680,13 @@ nested root apart exactly (`runtime/define.ts`: `partMarker()`):
 - State goes in through properties and out through events: the `isOpen`
   property means controlled, the `default-open` attribute means uncontrolled,
   and changes come out as `openchange` with the value in `detail`.
+- A prop the consumer leaves unset is adopted from the markup (`adopt`): a
+  part's tag, attribute or live property, or a collection from the item
+  parts (Collections). A bindable adopts into its `default<Key>`; one that
+  adopts items takes their `data-key`s as its default (owner, 2026-12-08,
+  #362: TagField's `defaultValue` from its tags), read again as they change
+  while the value is still the default it adopted, never an empty list. A
+  `value` or `default<Name>` the consumer sets wins.
 - A bindable's property reads the current value, controlled or not, like a
   native input's `value` or `checked` (owner decision, 2026-10-19), as the
   instance's state has it (NumberField's number, a group's value adopted

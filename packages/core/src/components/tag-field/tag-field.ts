@@ -178,7 +178,12 @@ export const tagField = defineBehavior({
   itemParts: ['tag', 'tagCell', 'tagLabel', 'tagDescription', 'tagRemove'],
   links: [formLink],
   props: {
-    value: bindable<readonly string[]>([], { attribute: false }),
+    // The element adopts an unset `defaultValue` from the `data-key`s of
+    // the tags in its markup.
+    value: bindable<readonly string[]>([], {
+      attribute: false,
+      adopt: { items: { item: 'tag', hasText: false } },
+    }),
     // Autocomplete's text. The element reads the input's text, as
     // TextField's does.
     inputValue: bindable('', {
