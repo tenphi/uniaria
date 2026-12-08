@@ -18,6 +18,7 @@ import './radio-group';
 import './select';
 import './switch';
 import './tabs';
+import './tag-field';
 import './tag-group';
 import './toggle-button';
 import './toolbar';
@@ -172,6 +173,39 @@ describe('checkPattern on UniAria elements', () => {
           </div>
         </div>
       </uni-tag-group>`);
+    await settle();
+    await checkPattern(root, 'tag-group');
+  });
+
+  it('tag field, its tags below the input', async () => {
+    const root = render(`
+      <uni-tag-field disabled-keys='["root"]'>
+        <div data-uni="tag-field">
+          <label data-element="Label">Recipients</label>
+          <div data-element="Wrapper"><input data-element="Input" /></div>
+          <div data-element="TagList">
+            <div data-element="Tag" data-key="ana">
+              <div data-element="TagCell" data-key="ana">
+                ana
+                <button data-element="TagRemove" data-key="ana">×</button>
+              </div>
+            </div>
+            <div data-element="Tag" data-key="root">
+              <div data-element="TagCell" data-key="root">
+                root
+                <button data-element="TagRemove" data-key="root">×</button>
+              </div>
+            </div>
+            <div data-element="Tag" data-key="bo">
+              <div data-element="TagCell" data-key="bo">
+                bo
+                <button data-element="TagRemove" data-key="bo">×</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </uni-tag-field>`);
+    root.querySelector('uni-tag-field')!.defaultValue = ['ana', 'root', 'bo'];
     await settle();
     await checkPattern(root, 'tag-group');
   });
