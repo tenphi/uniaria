@@ -193,6 +193,54 @@ function tagGroup(row: (key: string, name: string) => string): HTMLElement {
   return rove(root, '[role=row]', { hasHomeEnd: false });
 }
 
+interface TagFieldOptions {
+  /** The input's attributes, a label's `for` its id. */
+  readonly inputAttributes?: string;
+  /** The tag list's attributes; it is `hidden` with no tag unless given. */
+  readonly listAttributes?: string;
+  /** Whether Backspace in the empty input removes the last tag. */
+  readonly shouldBackspaceRemove?: boolean;
+}
+
+/**
+ * A tag field for recipients: an input and a named grid of `names` as
+ * tags, each with a remove button that keeps out of the tab order, the
+ * first tag the tab stop. Backspace in the empty input focuses the last
+ * tag, or removes it when told to.
+ */
+function tagField(
+  names: readonly string[],
+  {
+    inputAttributes = 'id="to"',
+    listAttributes = names.length ? '' : 'hidden',
+    shouldBackspaceRemove = false,
+  }: TagFieldOptions = {},
+): HTMLElement {
+  const root = render(`
+    <div>
+      <label for="to">Recipients</label>
+      <div role="grid" aria-label="Recipients" ${listAttributes}>${names
+        .map(
+          (name, index) => `
+        <div role="row" id="${name.toLowerCase()}" aria-label="${name}" tabindex="${index ? -1 : 0}">
+          <div role="gridcell">${name}<button type="button" tabindex="-1" aria-label="Remove ${name}">×</button></div>
+        </div>`,
+        )
+        .join('')}
+      </div>
+      <input ${inputAttributes} />
+    </div>`);
+  const input = root.querySelector('input')!;
+  input.addEventListener('keydown', (event) => {
+    const last = [...root.querySelectorAll<HTMLElement>('[role=row]')].at(-1);
+    if (event.key !== 'Backspace' || input.value || !last) return;
+    event.preventDefault();
+    if (shouldBackspaceRemove) last.remove();
+    else last.focus();
+  });
+  return root;
+}
+
 /**
  * A radio group of Small, Medium and Large, whose radios `checked` checks,
  * with the checked one, else the one at `stop`, taking Tab. Arrows and
@@ -378,6 +426,24 @@ describe('widgets that follow their pattern pass', () => {
     );
     await checkPattern(root, 'tag-group');
     expect(document.activeElement).toBe(root.querySelector('#apple'));
+  });
+
+  it('a tag field, whose Backspace in the empty input reaches the last tag', async () => {
+    const root = tagField(['Ana', 'Bo', 'Cara']);
+    await checkPattern(root, 'tag-field');
+    // Focus goes back to the input after Backspace.
+    expect(document.activeElement).toBe(root.querySelector('input'));
+    expect(root.querySelectorAll('[role=row]')).toHaveLength(3);
+  });
+
+  it('a tag field with no tag, its tag list hidden', async () => {
+    await checkPattern(tagField([]), 'tag-field');
+  });
+
+  it('a tag field with text typed, where Backspace edits the text', async () => {
+    const root = tagField(['Ana'], { inputAttributes: 'id="to" value="Bo"' });
+    await checkPattern(root, 'tag-field');
+    expect(root.querySelector('input')!.value).toBe('Bo');
   });
 
   it('a toolbar with an action shown only on hover, which keys skip', async () => {
@@ -730,6 +796,32 @@ describe('broken widgets fail with every problem in one error', () => {
     );
   });
 
+  it('a tag field with an unnamed input and an empty tag list shown', async () => {
+    const root = tagField([], { inputAttributes: '', listAttributes: '' });
+    expect(await problemsOf(root, 'tag-field')).toBe(
+      'checkPattern found 2 problems with the tag-field pattern:\n' +
+        '- input: has no accessible name; give it aria-label or aria-labelledby (APG combobox).\n' +
+        "- div[role=grid]: is shown with no tag; hide the tag list while it's empty, since a grid owns at least one row (ARIA).",
+    );
+  });
+
+  it('a tag field whose Backspace removes the last tag', async () => {
+    const root = tagField(['Ana', 'Bo'], { shouldBackspaceRemove: true });
+    expect(await problemsOf(root, 'tag-field')).toBe(
+      'checkPattern found 1 problem with the tag-field pattern:\n' +
+        '- input#to: Backspace in the empty input should move focus to the last tag that can be removed, div#bo[role=row], but focus stayed; it reaches the tags without Shift+Tab.',
+    );
+  });
+
+  it('a tag field whose tags are each a tab stop', async () => {
+    const root = tagField(['Ana', 'Bo']);
+    root.querySelector<HTMLElement>('#bo')!.tabIndex = 0;
+    expect(await problemsOf(root, 'tag-field')).toBe(
+      'checkPattern found 1 problem with the tag-field pattern:\n' +
+        '- div[role=grid]: has 2 tab stops (div#ana[role=row], div#bo[role=row]); a composite has one, and arrows move within it (APG grid).',
+    );
+  });
+
   it('a toolbar without Home and End', async () => {
     expect(await problemsOf(toolbar(false), 'toolbar')).toBe(
       'checkPattern found 2 problems with the toolbar pattern:\n' +
@@ -912,7 +1004,7 @@ describe('broken widgets fail with every problem in one error', () => {
       // too.
       checkPattern(render('<div role="grid"></div>'), 'grid'),
     ).rejects.toThrow(
-      'checkPattern doesn\'t support "grid" yet. It supports listbox, menu, menubar, tabs, tag-group, radio-group',
+      'checkPattern doesn\'t support "grid" yet. It supports listbox, menu, menubar, tabs, tag-group, tag-field, radio-group',
     );
   });
 });

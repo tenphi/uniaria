@@ -177,7 +177,7 @@ describe('checkPattern on UniAria elements', () => {
     await checkPattern(root, 'tag-group');
   });
 
-  it('tag field, its tags below the input', async () => {
+  it('tag field, its tags below the input, the last one locked', async () => {
     const root = render(`
       <uni-tag-field disabled-keys='["root"]'>
         <div data-uni="tag-field">
@@ -190,24 +190,39 @@ describe('checkPattern on UniAria elements', () => {
                 <button data-element="TagRemove" data-key="ana">×</button>
               </div>
             </div>
-            <div data-element="Tag" data-key="root">
-              <div data-element="TagCell" data-key="root">
-                root
-                <button data-element="TagRemove" data-key="root">×</button>
-              </div>
-            </div>
             <div data-element="Tag" data-key="bo">
               <div data-element="TagCell" data-key="bo">
                 bo
                 <button data-element="TagRemove" data-key="bo">×</button>
               </div>
             </div>
+            <div data-element="Tag" data-key="root">
+              <div data-element="TagCell" data-key="root">
+                root
+                <button data-element="TagRemove" data-key="root">×</button>
+              </div>
+            </div>
           </div>
         </div>
       </uni-tag-field>`);
-    root.querySelector('uni-tag-field')!.defaultValue = ['ana', 'root', 'bo'];
+    root.querySelector('uni-tag-field')!.defaultValue = ['ana', 'bo', 'root'];
     await settle();
+    // Backspace in the input skips the locked tag.
+    await checkPattern(root, 'tag-field');
     await checkPattern(root, 'tag-group');
+  });
+
+  it('tag field with no tag, its tag list hidden', async () => {
+    const root = render(`
+      <uni-tag-field>
+        <div data-uni="tag-field">
+          <label data-element="Label">Recipients</label>
+          <div data-element="Wrapper"><input data-element="Input" /></div>
+          <div data-element="TagList"></div>
+        </div>
+      </uni-tag-field>`);
+    await settle();
+    await checkPattern(root, 'tag-field');
   });
 
   it('radio group', async () => {
