@@ -78,7 +78,9 @@ const TYPOGRAPHY = [
   'font-variant',
   'font-variation-settings',
   'font-weight',
+  'hyphens',
   'letter-spacing',
+  'line-break',
   'line-height',
   'overflow-wrap',
   'tab-size',
@@ -92,12 +94,14 @@ const TYPOGRAPHY = [
 /**
  * The mirror carries no box, so its `scrollHeight` is the text's height;
  * `height: 0` lets it report a shrink, since a textarea's `scrollHeight`
- * never drops below its own height.
+ * never drops below its own height. Fixed at the viewport's corner, it
+ * adds nothing the page scrolls to, as one far off to the left would in a
+ * right-to-left page.
  */
 const MIRROR_STYLE = {
-  position: 'absolute',
+  position: 'fixed',
   top: '0',
-  left: '-9999px',
+  left: '0',
   'box-sizing': 'content-box',
   margin: '0',
   padding: '0',
@@ -126,19 +130,26 @@ function createMirror(document: Document): HTMLTextAreaElement {
 const px = (value: string): number => Number.parseFloat(value) || 0;
 
 /**
- * The width the text wraps in: no borders, padding or classic scrollbar.
- * `clientWidth` is the layout's, so a scaled ancestor (a dialog that opens
- * with `scale()`) doesn't narrow it as the on-screen rect would, and it
- * already leaves out borders and the scrollbar.
+ * The width the text wraps in: no borders, padding or classic scrollbar,
+ * as the layout has it, so a scaled ancestor (a dialog that opens with
+ * `scale()`) doesn't narrow it as the on-screen rect would. The computed
+ * `width` keeps a fraction of a pixel that `clientWidth` rounds away, which
+ * can move a word to the next line; with a classic scrollbar, which engines
+ * count differently in the computed width, `clientWidth` leaves it out.
  */
 function contentWidth(
   textarea: HTMLTextAreaElement,
   style: CSSStyleDeclaration,
 ): number {
-  return Math.max(
-    0,
-    textarea.clientWidth - px(style.paddingLeft) - px(style.paddingRight),
-  );
+  const borders = px(style.borderLeftWidth) + px(style.borderRightWidth);
+  const padding = px(style.paddingLeft) + px(style.paddingRight);
+  const hasScrollbar =
+    textarea.offsetWidth - textarea.clientWidth - borders >= 2;
+  const width = hasScrollbar
+    ? textarea.clientWidth - padding
+    : px(style.width) -
+      (style.boxSizing === 'border-box' ? borders + padding : 0);
+  return Math.max(0, width);
 }
 
 /** Grows a `<textarea>` part with its text while `isEnabled()` holds. */
@@ -171,8 +182,13 @@ export function createAutoResize(
       if (style.getPropertyValue(FIELD_SIZING) !== '' || style.height !== '') {
         return;
       }
-      /** Remembers a height someone else wrote, other than `own`. */
+      /**
+       * Remembers a height someone else wrote, other than `own`, when it is
+       * turned off; stopping and starting again (a remount) keeps that
+       * height, as any inline height the consumer set.
+       */
       const keepOverride = (own: string) => {
+        if (options.isEnabled()) return;
         if (style.height !== '' && style.height !== own) {
           overridden = { element: textarea, height: style.height };
         }
@@ -213,8 +229,10 @@ function mirrorFit(
   let written = '';
   let width = -1;
   let observer: ResizeObserver | undefined;
+  let isStopped = false;
 
   const stop = () => {
+    isStopped = true;
     setFit(undefined);
     observer?.disconnect();
     observer = undefined;
@@ -235,6 +253,8 @@ function mirrorFit(
       mirror.style.setProperty(name, computed.getPropertyValue(name));
     }
     mirror.style.width = `${available}px`;
+    // Hyphenation follows the language.
+    mirror.lang = textarea.closest('[lang]')?.getAttribute('lang') ?? '';
     mirror.value = textarea.value || textarea.placeholder;
     // `height` holds the padding and borders under `border-box` only.
     const box =
@@ -252,6 +272,11 @@ function mirrorFit(
 
   setFit(fit);
   fit();
+  // A web font that loads after the first measure changes how the text
+  // wraps; `loadingdone` isn't Baseline, `ready` is.
+  void document.fonts?.ready.then(() => {
+    if (!isStopped) fit();
+  });
   if (view.ResizeObserver) {
     observer = new view.ResizeObserver((entries) => {
       const entry = entries[entries.length - 1];

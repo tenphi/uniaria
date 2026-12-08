@@ -228,6 +228,11 @@ for every change event.
   goes back at once instead of staying on screen until blur: a cancel is a
   refusal the consumer has already given, so there is nothing to buffer
   (Value).
+- **In a form.** A field bound to a Form holds the form's value, and the
+  form's value is the form's (change details spec, Cancelling): `cancel()`
+  records the veto and the edit stays, with its caret where the edit left
+  it. A form filters with its own writes (`setValue()`). Clarified on
+  2026-12-08 (owner, #362).
 - **IME composition.** A cancelled composition step stays on screen while
   the composition lasts, since the input method owns the text then; at
   `compositionend` the text from before the composition goes back, with the
@@ -271,16 +276,19 @@ Aria's SearchField as the references.
   dialog around the field closes only once the field is empty (UI SDK).
   It skips an Escape that is already prevented, composing or held with a
   modifier, and a disabled or read-only field. Without a `clear` part, or
-  with nothing to clear, Escape propagates as before (Keyboard).
+  with nothing to clear, Escape propagates as before (Keyboard). A clear
+  the consumer cancels leaves Escape unprevented, so a dialog around the
+  field still closes.
 - **Cancelling.** A clear goes through `valueChange` like typing: the
   consumer can cancel it, and a controlled field clears once the consumer
   passes `''` back.
 - **During IME composition** (a phone keyboard composes every word, and
   stays open while a finger presses the button), a clear the consumer
-  doesn't cancel writes the empty value at once, which ends the
-  composition, instead of waiting for `compositionend` as other writes
-  do: the composed text would stay on screen, and the next composition
-  step would bring it back. An agent's `clear` and `setValue` do the same.
+  doesn't cancel ends the composition: the empty value is written at once,
+  or, controlled, as the owner's answer arrives on its next render,
+  instead of waiting for `compositionend` as other writes do. Otherwise
+  the composed text would stay on screen, and the next composition step
+  would bring it back. An agent's `clear` and `setValue` do the same.
   Added on 2026-12-08 (owner, #362).
 
 TextField doesn't name the button: a translated "Clear" is the consumer's,
@@ -312,8 +320,11 @@ does; Resolved questions 2 left it for later.
   inline and yield): an inline `field-sizing` or `height` the textarea
   already has is left alone, and a `height` someone else writes later (a
   person dragging the resize handle) stops the measuring until the prop is
-  turned off and on. Turning `shouldAutoResize` off removes what UniAria
-  wrote. It applies only after JavaScript runs; a consumer who wants the
+  turned off and on, which measures over that height; an instance that
+  stops and starts again (a remount) keeps it. Turning `shouldAutoResize`
+  off removes what UniAria wrote. `field-sizing: content` sizes the width
+  too, so a textarea that grows needs a width from the consumer's CSS
+  (`width: 100%`), as the mirror keeps the width it has. It applies only after JavaScript runs; a consumer who wants the
   first paint right where `field-sizing` exists writes it in their CSS.
 
 **Why a mirror, not the input itself.** UI SDK and React Spectrum measure

@@ -38,8 +38,11 @@ const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 /** The keys that submit a `<textarea>` (TextField spec, Submit shortcut). */
 export type SubmitShortcut = 'enter' | 'mod+enter';
 
-/** What became of a text set: taken, refused by a controlled owner, or cancelled. */
-type Outcome = 'taken' | 'refused' | 'canceled';
+/**
+ * What became of a text set: taken, refused (or not yet answered) by a
+ * controlled owner, or cancelled, so the text from before is back.
+ */
+export type TextOutcome = 'taken' | 'refused' | 'canceled';
 
 export const textInput = defineBehavior({
   name: 'text-input',
@@ -115,7 +118,7 @@ export const textInput = defineBehavior({
       typed: string,
       change: ChangeOptions,
       isTyping: boolean,
-    ): Outcome => {
+    ): TextOutcome => {
       const isControlled = props.value.isControlled();
       const isDrafted = isControlled && isTyping;
       if (isDrafted) pending.push(typed);
@@ -131,6 +134,12 @@ export const textInput = defineBehavior({
           isCanceled = true;
         },
       });
+      // A value bound to a form is the form's, so a cancel there only
+      // records the veto (change details spec, Cancelling): the text
+      // stayed, and nothing goes back.
+      if (isCanceled && Object.is(props.value.get(), typed)) {
+        isCanceled = false;
+      }
       if (isCanceled) {
         if (isDrafted) pending.pop();
         writeAgain();
@@ -148,26 +157,26 @@ export const textInput = defineBehavior({
      * spec, Runtime changes 3). Returns whether the value took.
      *
      * A text set from elsewhere (a clear, an agent) while an input method
-     * composes ends the composition: the value is written at once, which
-     * makes the browser drop it. Waiting for `compositionend` would keep
-     * the composed text on screen, and the next composition step would
-     * bring it back into the value (a phone keyboard composes every word).
+     * composes ends the composition unless it is cancelled: the value is
+     * written at once, which makes the browser drop it, and a controlled
+     * owner's answer, on its next render, is written as it arrives.
+     * Waiting for `compositionend` would keep the composed text on screen,
+     * and the next composition step would bring it back into the value (a
+     * phone keyboard composes every word).
      */
-    const setText = (
-      typed: string,
-      change: ChangeOptions,
-      isTyping = false,
-    ): boolean => {
-      const outcome = apply(typed, change, isTyping);
-      if (outcome === 'taken' && !isTyping && isComposing.get()) {
+    const changeText = (typed: string, change: ChangeOptions): TextOutcome => {
+      const outcome = apply(typed, change, false);
+      if (outcome !== 'canceled' && isComposing.get()) {
         ctx.batch(() => {
           restoring = undefined;
           isComposing.set(false);
           writeAgain();
         });
       }
-      return outcome === 'taken';
+      return outcome;
     };
+    const setText = (typed: string, change: ChangeOptions): boolean =>
+      changeText(typed, change) === 'taken';
 
     // Where the caret goes back to once a cancelled composition ends: an
     // input method owns its text until then (UI SDK's `typed()`).
@@ -217,7 +226,9 @@ export const textInput = defineBehavior({
     // Control elsewhere, and no other modifier may join it.
     const onKeyDown = (event: KeyboardEvent) => {
       const shortcut = props.submitShortcut();
-      if (!shortcut || event.key !== 'Enter') return;
+      // Another string, from an attribute, is no shortcut.
+      if (shortcut !== 'enter' && shortcut !== 'mod+enter') return;
+      if (event.key !== 'Enter') return;
       if (event.defaultPrevented || isComposingKey(event)) return;
       const element = event.target as HTMLTextAreaElement;
       if (element.localName !== 'textarea' || props.isDisabled()) return;
@@ -280,6 +291,7 @@ export const textInput = defineBehavior({
     return {
       text,
       setText,
+      changeText,
       /** Whether its element is a `<textarea>`, which agents see as one. */
       isTextarea: () => partElement(ctx, 'root')?.localName === 'textarea',
       /**

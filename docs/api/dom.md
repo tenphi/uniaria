@@ -2536,10 +2536,12 @@ Where [`supportsFieldSizing()`](#platform-and-support-checks) holds, it sets
 `field-sizing: content` inline. Elsewhere it measures a hidden copy of the
 textarea at the end of the body, laid out with its typography and width, and
 sets its inline `height`, again when the text or the textarea's width
-changes. CSS `min-height` and `max-height` bound both. An inline
-`field-sizing` or `height` already on the textarea wins, and a height
-written later by anything else, such as the resize handle, stops the
-measuring.
+changes, and once the page's fonts are ready. CSS `min-height` and
+`max-height` bound both. An inline `field-sizing` or `height` already on the
+textarea wins, and a height written later by anything else, such as the
+resize handle, stops the measuring until `isEnabled()` turns off and on,
+which measures over it. `field-sizing` sizes the width too, so give the
+textarea one.
 
 ### createPreview
 

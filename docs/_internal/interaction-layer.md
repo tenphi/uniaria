@@ -1034,13 +1034,19 @@ Firefox 152, Safari 26.2). Elsewhere it measures Cube UI Kit's off-screen
 mirror (MIT, its `use-auto-size-text-area.ts`), which copies the
 textarea's width and type, and sets an inline `height`: the mirror's
 `scrollHeight`, plus padding and borders under `border-box`, measured after
-each flush that changes the text and on a width change (ResizeObserver).
+each flush that changes the text, on a width change (ResizeObserver) and
+once `document.fonts.ready` settles (`loadingdone` isn't Baseline). The
+width is the layout's (the computed `width`, or `clientWidth` with a
+classic scrollbar), never the transformed rect; the mirror is
+`position: fixed` at the viewport's corner, so a right-to-left page gets no
+overflow to scroll to.
 UI SDK and React Spectrum measure the live textarea, which collapses it
 for a frame and moves a scrolled list beside it. Limits are the CSS
 `min-height` and `max-height`, as UI SDK's. An inline `field-sizing` or
 `height` the consumer set first wins, and a height someone else writes
-later (the resize handle) stops the fallback; turning the prop off removes
-only what it wrote. The fallback is tested by forcing it
+later (the resize handle) stops the fallback until the prop is turned off
+and on, which measures over it (a stop and start keeps it); turning the
+prop off removes only what it wrote. The fallback is tested by forcing it
 (`Symbol.for('@uniaria/fallbacks/v1')`, `{ fieldSizing: false }`).
 
 Hide outside (`hideOutside`, `keepVisible`), still to build: shadow DOM

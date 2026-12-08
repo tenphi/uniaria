@@ -197,10 +197,12 @@ export const textField = defineBehavior({
       const input = partElement(ctx, 'input');
       if (input && input.ownerDocument.activeElement !== input) input.focus();
     };
-    /** Empties the value as typing would, so the consumer may cancel it. */
-    const clear = (change: ChangeOptions) => {
-      text.api.setText('', change);
-    };
+    /**
+     * Empties the value as typing would, so the consumer may cancel it.
+     * Returns whether it was cancelled.
+     */
+    const clear = (change: ChangeOptions): boolean =>
+      text.api.changeText('', change) === 'canceled';
     // A pointer press never focuses the button: the input takes focus as
     // it starts, so a phone's keyboard stays open (React Aria). A key or a
     // screen reader's click moves focus there after clearing (UI SDK).
@@ -231,8 +233,9 @@ export const textField = defineBehavior({
         return;
       }
       if (!partElement(ctx, 'clear') || !canClear()) return;
-      event.preventDefault();
-      clear(changeOf('clear', event));
+      // A clear the consumer cancels leaves Escape to what's around, such
+      // as a dialog, which would never close otherwise.
+      if (!clear(changeOf('clear', event))) event.preventDefault();
     };
     const inputHandlers = mergeHandlers(text.api.handlers, {
       keydown: onInputKeyDown,

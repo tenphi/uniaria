@@ -421,6 +421,18 @@ describe('submit shortcut', () => {
     expect(submits).toEqual(['hi']);
   });
 
+  it('takes no other string as a shortcut, such as an attribute in capitals', () => {
+    const submits: string[] = [];
+    const { textarea } = startTextarea({
+      submitShortcut: 'Mod+Enter',
+      onValueSubmit: (value: string) => submits.push(value),
+    });
+    expect(enter(textarea)).toBe(false);
+    expect(enter(textarea, { metaKey: true })).toBe(false);
+    expect(enter(textarea, { ctrlKey: true })).toBe(false);
+    expect(submits).toEqual([]);
+  });
+
   it('submits the form the textarea names, through requestSubmit', () => {
     const form = document.createElement('form');
     form.id = 'compose';
@@ -555,6 +567,19 @@ describe('growing a textarea', () => {
       own.setProps({ shouldAutoResize: false });
       own.setProps({ shouldAutoResize: true });
       expect(own.textarea.style.height).toBe('50px');
+    });
+
+    it('keeps a dragged height when it stops and starts again, as on a remount', () => {
+      fallback();
+      const { instance, textarea, type } = startTextarea({
+        shouldAutoResize: true,
+      });
+      textarea.style.height = '100px';
+      type('a\nb');
+      instance.stop();
+      instance.start();
+      type('a\nb\nc');
+      expect(textarea.style.height).toBe('100px');
     });
 
     it('measures the layout width, under a scaled ancestor too', () => {

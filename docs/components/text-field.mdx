@@ -143,7 +143,9 @@ their native effects.
 With `shouldAutoResize` (the `auto-resize` attribute), a `<textarea>` grows
 and shrinks with its text. Bound it with CSS: `min-height` for the smallest
 height, `max-height` for the largest, past which the textarea scrolls.
-`rows` sets no minimum while it grows, so give `min-height` instead.
+`rows` sets no minimum while it grows, so give `min-height` instead. Give it a
+width too, such as `width: 100%`: `field-sizing: content` sizes the width as
+well, so without one the textarea is as narrow as its text.
 
 ```html
 <uni-text-field auto-resize>
@@ -151,7 +153,7 @@ height, `max-height` for the largest, past which the textarea scrolls.
   <textarea
     data-element="Input"
     rows="1"
-    style="min-height: 2.5rem; max-height: 12rem"
+    style="width: 100%; min-height: 2.5rem; max-height: 12rem"
   ></textarea>
 </uni-text-field>
 ```
@@ -159,14 +161,15 @@ height, `max-height` for the largest, past which the textarea scrolls.
 Where the browser supports `field-sizing: content`, UniAria sets it inline on
 the textarea and the browser does the sizing. Elsewhere it measures a hidden
 copy of the textarea at the end of the page and sets the textarea's inline
-`height`, measuring again whenever the text or the textarea's width changes.
+`height`, measuring again whenever the text or the textarea's width changes,
+and once the page's fonts have loaded.
 Measuring the textarea itself would collapse it for a moment, which moves a
 scrolled list beside it, such as a chat history above a message box.
 
 An inline `field-sizing` or `height` you set on the textarea wins, and so
 does a height someone sets later, such as by dragging the resize handle: the
-textarea stops growing until you turn the prop off and on. Turning it off
-removes what UniAria set. It starts once the script runs; for the first
+textarea stops growing until you turn the prop off and on, which grows it again
+from its text. Turning it off removes what UniAria set. It starts once the script runs; for the first
 paint to fit too, set `field-sizing: content` in your own CSS.
 
 ### Sending with a shortcut
@@ -347,6 +350,10 @@ method composes text, a cancelled step stays on screen until the composition
 ends, since the input method owns the text until then; then the text from
 before the composition goes back. An `input` event that leaves the text as
 it was, such as a selected character typed over itself, reports nothing.
+
+In a [Form](./form.mdx), the form holds the field's value, so `cancel()` only
+marks the change as refused: the text stays. Filter there by writing the value
+you want with the form's `setValue()`.
 
 `cancel()` sees the whole text after the edit, which suits rules about the
 result, such as a format or a maximum. To stop single characters before they
@@ -549,8 +556,9 @@ messages can follow the input: draw the focus ring on the wrapper with
 `[data-focused]`, color the label with `[data-invalid]`, float the label with
 `[data-filled]`. The error part also gets `hidden` while it isn't shown, and
 the clear button while there is nothing to clear. TextField sets no inline
-styles, except on a `<textarea>` that grows: `field-sizing: content`, or a
-`height`.
+styles, except on a `<textarea>` that grows (`field-sizing: content`, or a
+`height`) and on the clear button, which gets `touch-action`, as every pressable
+part does, unless it has one of its own.
 
 ### Default styles
 
