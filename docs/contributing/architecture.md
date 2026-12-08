@@ -49,8 +49,8 @@ in `packages/core/src/`.
   through `ctx.env`.
 - **No framework code in the core.** `@uniaria/core` never imports React or
   any other framework, and the adapters hold no component-specific behavior.
-- **ESLint enforces it.** The architecture-boundary blocks at the end of
-  `eslint.config.js` reject upward imports and framework imports, and forbid
+- **Oxlint enforces it.** The architecture-boundary blocks at the end of
+  `oxlint.config.ts` reject upward imports and framework imports, and forbid
   `stopPropagation` and `stopImmediatePropagation` in `components/`.
 - **Nothing runs at import.** No module touches `document` or `window` at
   module scope, so every entry imports in Node. The `ssr-safety.test.ts`

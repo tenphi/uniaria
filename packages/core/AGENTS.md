@@ -3,7 +3,7 @@
 Read the root [AGENTS.md](../../AGENTS.md) first. Local rules:
 
 - Layers inside `src/`: `components/` → `dom/` → `runtime/`, `collections/`.
-  Nothing imports upward. ESLint enforces it.
+  Nothing imports upward. Oxlint enforces it.
 - `runtime/` and `collections/` are DOM-free: `pnpm typecheck` also compiles
   them with `tsconfig.core.json`, which has no DOM lib. Host globals they may
   use are listed in `types/host.d.ts` (owner approval to extend).

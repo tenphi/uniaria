@@ -17,10 +17,10 @@ builds them is `apps/docs/`.
 | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `astro.config.ts`            | An Astro config with one integration, `cookbook()`.                                                                                                              |
 | `docs.config.ts`             | The site: `root: '../..'` (the repository), the title, description and repository link, edit links to `main`, the content sources, the navigation and the theme. |
-| `tasty.config.ts`            | What the Tasty ESLint rules accept: Cookbook's tokens, units, states and presets, plus whatever the site's theme adds.                                           |
+| `tasty.config.ts`            | What the Tasty lint rules accept: Cookbook's tokens, units, states and presets, plus whatever the site's theme adds.                                             |
 | `demo/<page>.ts`             | One bundle entry per component page, importing the element entries its demos use.                                                                                |
 | `scripts/build-demo.mjs`     | Builds those entries into `public/demo/<page>.js`.                                                                                                               |
-| `public/demo/`               | The built demo bundles. Generated, gitignored, and skipped by ESLint and Prettier.                                                                               |
+| `public/demo/`               | The built demo bundles. Generated, gitignored, and skipped by Oxlint and Prettier.                                                                               |
 | `social/preview.html`        | The social preview: the home page's hero as a 1200×630 card, in plain HTML and CSS, outside the site.                                                            |
 | `scripts/social-preview.mjs` | Renders that card into `public/social.jpg` (`pnpm -C apps/docs social`), which `docs.config.ts` sets as every page's social image.                               |
 
@@ -172,7 +172,7 @@ inside it, a part outside the root by `data-uni-part`
 (`[data-uni-part='popover-trigger']`), and state attributes. No external
 resources and no frameworks. The JavaScript does only what the demo needs
 to show, such as logging events into an `<output>`, in plain modern browser
-JavaScript; ESLint checks `docs/**/*.js` with browser globals.
+JavaScript; Oxlint checks `docs/**/*.js` with browser globals.
 
 **The bundle** gives the demo its elements. `apps/docs/demo/<page>.ts`
 imports the element entries the page's demos register, such as
@@ -217,9 +217,9 @@ style a custom component with `defineComponent()` or `tasty()` from
 `node_modules/@tenphi/cookbook/docs/`; read `customization-rules.md` first.
 The CSS inside a `Preview` frame is the demo's and is separate.
 
-ESLint checks the Tasty styles in `apps/docs/**/*.{ts,tsx}` with the strict
-rules of `@tenphi/eslint-plugin-tasty` (configured in the root
-`eslint.config.js`). The rules check every token, unit, state and preset
+Oxlint checks the Tasty styles in `apps/docs/**/*.{ts,tsx}` with the strict
+rules of `@tenphi/eslint-plugin-tasty`, which it runs as a JavaScript plugin
+(configured in the root `oxlint.config.ts`). The rules check every token, unit, state and preset
 against `apps/docs/tasty.config.ts`, which builds its list from Cookbook's
 defaults and the site's theme with `createValidationConfig(docs.theme)`, so
 a name the theme adds is accepted as soon as the theme declares it.
