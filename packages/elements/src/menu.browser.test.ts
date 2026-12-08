@@ -1,5 +1,5 @@
 import { createAgent } from '@uniaria/core/agent';
-import { releaseInput } from '@uniaria/testing/browser';
+import { pointer, releaseInput } from '@uniaria/testing/browser';
 import { afterEach, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
@@ -147,6 +147,33 @@ describe('<uni-menu> inside an item', () => {
       { value: 'share', label: 'Share' },
       { value: 'delete', label: 'Delete' },
     ]);
+  });
+
+  it('runs the item of a submenu that a press, drag and release from the trigger ends on, closing every level', async () => {
+    document.body.innerHTML = `<style>
+        [data-uni-part="menu-trigger"] { position: fixed; left: 20px; top: 20px; width: 120px; height: 30px; margin: 0 }
+        [data-uni="menu"] { width: 140px; margin: 0; padding: 0; border: 0 }
+        [data-element="Item"] { display: block; height: 24px; font: 14px/24px sans-serif }
+      </style>${TREE}`;
+    const root = document.querySelector<MenuHost>('#actions')!;
+    const share = document.querySelector<MenuHost>('#share')!;
+    const ran: string[] = [];
+    root.addEventListener('action', (event) => {
+      ran.push((event as CustomEvent<string>).detail);
+    });
+    const trigger = root.querySelector('button')!;
+    await pointer.down(trigger);
+    await expect.poll(() => root.isOpen).toBe(true);
+    // Resting on Share with the button held opens its submenu.
+    await pointer.move(byKey('share'));
+    await expect.poll(() => share.isOpen).toBe(true);
+    await pointer.move(byKey('copy-link'));
+    await expect.poll(() => document.activeElement).toBe(byKey('copy-link'));
+    await pointer.up();
+    await expect.poll(() => ran).toEqual(['copy-link']);
+    await expect.poll(() => root.isOpen).toBe(false);
+    expect(share.isOpen).toBe(false);
+    await expect.poll(() => document.activeElement).toBe(trigger);
   });
 
   it('opens a third level, closes one level at a time, and an item there closes them all', async () => {

@@ -431,7 +431,9 @@ enabled tag.
 - **Agents.** The [agent bridge](../guide/agents.md) lists a tag group as
   `tag-group` with its tags. While tags are selectable it reports `value`
   and `multiple` and takes `setValue` and `clear`; with `allowsRemoving` it
-  takes `remove`, which asks you to remove the tags as Delete does.
+  takes `remove`, which asks you to remove the tags as Delete does. With
+  `allowsEmptySelection: false` an agent can't empty the selection either:
+  it isn't offered `clear`, and a `setValue` with no tags doesn't take.
 
 ## Compared with other libraries
 

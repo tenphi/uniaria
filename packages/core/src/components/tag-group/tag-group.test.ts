@@ -137,6 +137,32 @@ describe('selection', () => {
     expect(kept.getState().value).toEqual(['apple']);
   });
 
+  it("keeps the agent's clear and an empty setValue from emptying it while allowsEmptySelection is off", () => {
+    const { clear } = tagGroup.agent!.actions!;
+    for (const selectionMode of ['single', 'multiple']) {
+      const kept = group({
+        selectionMode,
+        defaultValue: ['apple'],
+        allowsEmptySelection: false,
+      });
+      expect(clear!.isShown!(kept.api)).toBe(false);
+      expect(kept.batch(() => clear!.run(kept.api, []))).toBe(false);
+      expect(
+        kept.batch(() => kept.api.setValue([], { reason: 'action' })),
+      ).toBe(false);
+      expect(kept.getState().value).toEqual(['apple']);
+      // Any other selection still takes.
+      expect(
+        kept.batch(() => kept.api.setValue(['banana'], { reason: 'action' })),
+      ).toBe(true);
+      expect(kept.getState().value).toEqual(['banana']);
+    }
+    const tags = group({ selectionMode: 'multiple', defaultValue: ['apple'] });
+    expect(clear!.isShown!(tags.api)).toBe(true);
+    expect(tags.batch(() => clear!.run(tags.api, []))).toBe(true);
+    expect(tags.getState().value).toEqual([]);
+  });
+
   it('refuses a disabled tag, and every tag while read-only', () => {
     const actions: string[] = [];
     const onAction = (key: string) => actions.push(key);

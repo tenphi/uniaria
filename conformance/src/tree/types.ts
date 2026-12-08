@@ -2,7 +2,7 @@
  * Tree's props and public state, as the approved spec
  * (`packages/core/src/components/tree/spec.md`) defines them: step 1 of its
  * Steps, the tree itself, and step 2, virtualization with Listbox's props
- * (Resolved questions 9). Reordering comes in step 3.
+ * (Resolved questions 9), and step 3, reordering (Resolved questions 11).
  */
 
 /** The item shape the accessors read by default. */
@@ -39,7 +39,50 @@ export interface TreeVirtualizationProps {
   initialItemCount: number;
 }
 
-export interface TreeProps extends TreeVirtualizationProps {
+/** A row and its level from 1, in reading order (`createTreeReorder`'s). */
+export interface TreeReorderRow {
+  readonly key: string;
+  readonly level: number;
+}
+
+/** A reordering step, for `reorderAnnouncement` (step 3). */
+export interface TreeReorderMessage {
+  /** Picked up, moved, dropped, or put back where it was. */
+  readonly type: 'grab' | 'move' | 'drop' | 'cancel';
+  readonly key: string;
+  /** The row's text. */
+  readonly label: string;
+  /** Its parent's text, or `undefined` at the top level. */
+  readonly parent: string | undefined;
+  /** Its level, from 1. */
+  readonly level: number;
+  /** Its place among its siblings, from 1. */
+  readonly position: number;
+  /** How many siblings it has, itself included. */
+  readonly total: number;
+}
+
+/** `treeReorder`'s detail: where the row went, and every row after it. */
+export interface TreeReorderDetail {
+  readonly key: string;
+  /** Its new parent, or `null` at the top level. */
+  readonly parent: string | null;
+  /** Its place among the parent's children, from 0. */
+  readonly index: number;
+  readonly rows: readonly TreeReorderRow[];
+}
+
+/** Reordering's props (step 3, Resolved questions 11): opt in. */
+export interface TreeReorderingProps {
+  allowsReordering: boolean;
+  /** The deepest level a row may reach, from 1; no limit by default. */
+  maxLevel: number | undefined;
+  /** What screen readers hear for each step; English by default. */
+  reorderAnnouncement: (message: TreeReorderMessage) => string;
+}
+
+export interface TreeProps
+  extends TreeVirtualizationProps, TreeReorderingProps {
   items: readonly TreeItem[];
   disabledKeys: readonly string[];
   selectionMode: TreeSelectionMode;

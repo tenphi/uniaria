@@ -68,6 +68,16 @@ interface Gallery {
    * overlay above or below it; `page`, the viewport, for a modal dialog.
    */
   readonly layout?: 'grid' | 'popup' | 'centered' | 'page';
+  /**
+   * The id of an overlay to open once the page has settled, as a submenu
+   * opens from its menu once that one shows.
+   */
+  readonly opens?: string;
+  /**
+   * The page's direction, which the logical sides an overlay opens on
+   * follow (an `inline-end` submenu), as the top layer's do in CSS.
+   */
+  readonly dir?: 'rtl';
 }
 
 const BUTTON_VARIANTS = ['secondary', 'primary', 'quiet', 'danger'] as const;
@@ -383,6 +393,46 @@ const menuList = (props: { isRadio?: boolean; isDisabled?: boolean } = {}) => `
     }
     </div>
   </uni-menu-list>`;
+
+const submenu = (id: string, labels: readonly string[]) => `
+  <uni-menu id="${id}">
+    <div data-uni="menu">
+      <div data-element="List">${labels
+        .map(
+          (label) => `
+        <div data-element="Item" data-key="${label.toLowerCase().replace(' ', '-')}">${label}</div>`,
+        )
+        .join('')}
+      </div>
+    </div>
+  </uni-menu>`;
+
+// A menu open on Share's submenu: Share keeps its fill and its chevron
+// points at the submenu; Move's submenu is closed, and disabled Archive
+// shows no chevron, since a disabled item doesn't say it has one.
+const menuWithSubmenus = (id: string) => `
+  <uni-menu default-open disabled-keys='["archive"]'>
+    <button data-uni-part="menu-trigger">File</button>
+    <div data-uni="menu">
+      <div data-element="List">
+        <div data-element="Item" data-key="rename">Rename</div>
+        <div data-element="Item" data-key="share">
+          <span data-element="ItemLabel" data-key="share">Share</span>
+          ${submenu(id, ['Email', 'Copy link'])}
+        </div>
+        <div data-element="Item" data-key="move">
+          <span data-element="ItemLabel" data-key="move">Move to</span>
+          ${submenu(`${id}-move`, ['Inbox', 'Archive'])}
+        </div>
+        <div data-element="Item" data-key="archive">
+          <span data-element="ItemLabel" data-key="archive">Archive in</span>
+          ${submenu(`${id}-archive`, ['2025', '2026'])}
+        </div>
+        <hr />
+        <div data-element="Item" data-key="delete">Delete</div>
+      </div>
+    </div>
+  </uni-menu>`;
 
 const select = (props: PickerProps = {}) => `
   <uni-select placeholder="Pick a fruit"${pickerAttributes(props)}>
@@ -962,6 +1012,19 @@ const GALLERIES: readonly Gallery[] = [
     layout: 'popup',
   },
   {
+    name: 'menu-submenu',
+    html: menuWithSubmenus('share'),
+    layout: 'popup',
+    opens: 'share',
+  },
+  {
+    name: 'menu-submenu-rtl',
+    html: menuWithSubmenus('share'),
+    layout: 'popup',
+    opens: 'share',
+    dir: 'rtl',
+  },
+  {
     name: 'autocomplete',
     html: [
       autocomplete({ value: ['banana'] }),
@@ -1206,12 +1269,16 @@ describe.skipIf(!isReference)('screenshots', () => {
     afterAll(() =>
       emulateMedia({ colorScheme: null, contrast: null, forcedColors: null }),
     );
-    afterEach(unmount);
+    afterEach(() => {
+      unmount();
+      document.documentElement.removeAttribute('dir');
+    });
 
     test.for(GALLERIES)('$name', async (gallery) => {
       // A click resets the input modality, so only `isFocused` shows a ring.
       await pointer.click(rest);
       page.container.dataset.screenshot = gallery.layout ?? 'grid';
+      if (gallery.dir) document.documentElement.dir = gallery.dir;
       page.container.style.setProperty(
         '--columns',
         String(gallery.columns ?? 1),
@@ -1228,6 +1295,12 @@ describe.skipIf(!isReference)('screenshots', () => {
       }
       page.container.replaceChildren(content);
       await settle();
+      if (gallery.opens) {
+        const overlay = document.getElementById(gallery.opens) as
+          (HTMLElement & { open(): void }) | null;
+        overlay?.open();
+        await settle();
+      }
       if (gallery.isFocused) await tabInto();
       // An overlay opened on mount: wait out its entering frames.
       while (document.querySelector('[data-entering]')) {
