@@ -391,7 +391,7 @@ change it sets off, a press's included, reports the source `agent`.
 | Tooltip       | `tooltip`                  | `open`                                                         | `setOpen`                                                      | —              |
 | Field         | `field`                    | `errors`                                                       | —                                                              | —              |
 | Tabs          | `tabs`                     | `value` ← `selectedKey`                                        | `setValue`                                                     | its tabs       |
-| Slider        | `slider`                   | `value` (a list, one per thumb, for two or more), `min`, `max` | `setValue`                                                     | —              |
+| Slider        | `slider`                   | `value` (a number, or a list with one per thumb), `min`, `max` | `setValue`                                                     | —              |
 | Splitter      | `resizable`                | `layout`, `collapsed` ← `collapsedKeys`                        | `setLayout`, `collapse`, `expand`                              | its panels     |
 | Toolbar       | `toolbar`                  | `buttons`                                                      | `press`                                                        | —              |
 | Disclosure    | `collapsible`              | `open` ← `isExpanded`                                          | `setOpen`                                                      | —              |

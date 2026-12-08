@@ -12,9 +12,10 @@ import javascript from './demos/slider.js?raw';
 A slider picks a number by moving a thumb along a track, a range with two
 thumbs, or any number of values with a thumb each. Each thumb holds a native
 `<input type="range">`, which takes focus and the keys, submits the value
-with a form and lets a phone's screen reader adjust it with its own gestures. UniAria places nothing itself: it writes
-where each thumb and the fill go as CSS variables, and your CSS draws them,
-so a drag renders nothing in React or Vue.
+with a form and lets a phone's screen reader adjust it with its own gestures.
+UniAria places nothing itself: it writes where each thumb and the fill go as
+CSS variables, and your CSS draws them, so a drag renders nothing in React or
+Vue.
 
 It follows the WAI-ARIA [Slider pattern](https://www.w3.org/WAI/ARIA/apg/patterns/slider/),
 and the [Multi-Thumb Slider pattern](https://www.w3.org/WAI/ARIA/apg/patterns/slider-multithumb/)
@@ -526,8 +527,9 @@ prevented and nothing moves.
   does.
 - **Agents.** The [agent bridge](../guide/agents.md#components) lists Slider
   as `slider`, with `value`, `min` and `max`, and a `setValue` that takes a
-  number, or a list of one number per thumb. A value out of bounds is
-  refused, and one between steps lands on the step, which the result says.
+  number, or a list of one number per thumb in any order. A value out of
+  bounds is refused. One between steps lands on the step, and one too close
+  to its neighbour lands the gap away, which the result says.
 
 ## Compared with other libraries
 
