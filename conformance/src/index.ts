@@ -21,6 +21,7 @@ import { dialogItemsConformance } from './dialog/items.conformance';
 import { disclosureConformance } from './disclosure/disclosure.conformance';
 import { disclosureGroupConformance } from './disclosure-group/disclosure-group.conformance';
 import { fieldConformance } from './field/field.conformance';
+import { fieldsetConformance } from './fieldset/fieldset.conformance';
 import { formConformance } from './form/form.conformance';
 import { listboxConformance } from './listbox/listbox.conformance';
 import { listboxItemsConformance } from './listbox/items.conformance';
@@ -72,6 +73,7 @@ export {
   disclosureConformance,
   disclosureGroupConformance,
   fieldConformance,
+  fieldsetConformance,
   formConformance,
   listboxConformance,
   listboxItemsConformance,
@@ -134,6 +136,7 @@ export type {
   DisclosureGroupState,
 } from './disclosure-group/types';
 export type { FieldProps, FieldState } from './field/types';
+export type { FieldsetProps, FieldsetState } from './fieldset/types';
 export type {
   FormErrors,
   FormFieldState,
@@ -297,4 +300,6 @@ export const suites = [
   // The TagField spec, step 1: free-form tags (phase 26), and in a Form.
   tagFieldConformance,
   tagFieldFormConformance,
+  // Fieldset, and the fields in a disabled fieldset (phase 27, #362).
+  fieldsetConformance,
 ];

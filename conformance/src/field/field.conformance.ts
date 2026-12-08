@@ -5,7 +5,9 @@
  * the control (only parts that are rendered, never a hidden error), the
  * invalid, required and disabled states, public state, announcing a new
  * error, and spoken output. Everything here is phase 3, except Field's
- * whole public state, which includes Form's binding (phase 7).
+ * whole public state, which includes Form's binding (phase 7), and a
+ * disabled `<fieldset>` around the field, which disables it (phase 27; the
+ * spec's A disabled fieldset, owner, 2026-12-08, #362).
  */
 
 import { defineConformance, h } from '@uniaria/testing';
@@ -20,6 +22,9 @@ const PHASE = { phase: 3 } as const;
 
 /** Scenarios that need Form's binding. */
 const FORM_PHASE = { phase: 7 } as const;
+
+/** Scenarios where a disabled `<fieldset>` around the field disables it. */
+const FIELDSET_PHASE = { phase: 27 } as const;
 
 const PARTS = ['root', 'label', 'control', 'description', 'error'];
 
@@ -91,6 +96,32 @@ function expectOnEveryPart(
       `${attribute} on ${name}`,
     ).toBe(present);
   }
+}
+
+/**
+ * The consumer's own `<fieldset>`s in the mounted markup, outermost first.
+ * Field has no fieldset part, so scenarios set `disabled` on them directly,
+ * as a consumer's script would.
+ */
+function fieldsetsOf(mounted: MountedField): HTMLFieldSetElement[] {
+  return Array.from(mounted.container.querySelectorAll('fieldset'));
+}
+
+/**
+ * Field is disabled, as by `isDisabled`, or not: `data-disabled` on every
+ * part, the error hidden and unlinked while invalid, and `isDisabled` in its
+ * state. A fieldset changes it a microtask after it changes, so this waits.
+ */
+async function expectDisabled(
+  mounted: MountedField,
+  disabled: boolean,
+): Promise<void> {
+  await expect
+    .poll(() => mounted.part('root').hasAttribute('data-disabled'))
+    .toBe(disabled);
+  expectOnEveryPart(mounted, 'data-disabled', disabled);
+  expect(mounted.state().isDisabled).toBe(disabled);
+  expectErrorShown(mounted, !disabled);
 }
 
 /** Long enough for an announcement to reach its live region and be heard. */
@@ -692,6 +723,202 @@ export const fieldConformance = defineConformance<FieldProps, FieldState>(
           );
         },
         PHASE,
+      );
+    });
+
+    // The spec's A disabled fieldset: the browser's rule, followed live.
+    group('in a disabled fieldset', () => {
+      scenario(
+        'a disabled fieldset around it disables it, as isDisabled does',
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: h('fieldset', { disabled: '' }, email()),
+            props: { isInvalid: true },
+          });
+          await expectDisabled(mounted, true);
+          // The invalid state stays; only the error is hidden.
+          expect(mounted.part('control').getAttribute('aria-invalid')).toBe(
+            'true',
+          );
+          expectOnEveryPart(mounted, 'data-invalid', true);
+        },
+        FIELDSET_PHASE,
+      );
+
+      scenario(
+        'follows the fieldset as its disabled changes',
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: h('fieldset', null, email()),
+            props: { isInvalid: true },
+          });
+          const [fieldset] = fieldsetsOf(mounted);
+          await expectDisabled(mounted, false);
+
+          fieldset!.disabled = true;
+          await expectDisabled(mounted, true);
+
+          fieldset!.disabled = false;
+          await expectDisabled(mounted, false);
+        },
+        FIELDSET_PHASE,
+      );
+
+      scenario(
+        'its own isDisabled still disables it inside an enabled fieldset',
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: h('fieldset', null, email()),
+            props: { isInvalid: true, isDisabled: true },
+          });
+          const [fieldset] = fieldsetsOf(mounted);
+          await expectDisabled(mounted, true);
+
+          // A fieldset adds to the prop; enabling it changes nothing.
+          fieldset!.disabled = true;
+          fieldset!.disabled = false;
+          await expectDisabled(mounted, true);
+
+          await mounted.setProps({ isDisabled: false });
+          await expectDisabled(mounted, false);
+        },
+        FIELDSET_PHASE,
+      );
+
+      scenario(
+        "stays enabled inside the fieldset's first-child legend",
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: h(
+              'fieldset',
+              { disabled: '' },
+              h(
+                'legend',
+                null,
+                h(
+                  'span',
+                  { part: 'root' },
+                  h('input', { part: 'control', type: 'checkbox' }),
+                  h('label', { part: 'label' }, 'Same as shipping'),
+                  h('span', { part: 'error' }, 'Choose one'),
+                ),
+              ),
+            ),
+            props: { isInvalid: true },
+          });
+          // As HTML: the browser leaves the control enabled, and so does
+          // Field.
+          expect(mounted.part('control').matches(':disabled')).toBe(false);
+          await new Promise((resolve) => setTimeout(resolve));
+          expect(mounted.part('root').hasAttribute('data-disabled')).toBe(
+            false,
+          );
+          expect(mounted.state().isDisabled).toBe(false);
+          expect(mounted.part('error').hidden).toBe(false);
+        },
+        FIELDSET_PHASE,
+      );
+
+      scenario(
+        'is disabled inside a legend that is not the first legend',
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: h(
+              'fieldset',
+              { disabled: '' },
+              h('legend', null, 'Billing address'),
+              h(
+                'legend',
+                null,
+                h(
+                  'span',
+                  { part: 'root' },
+                  h('input', { part: 'control', type: 'checkbox' }),
+                  h('label', { part: 'label' }, 'Same as shipping'),
+                  h('span', { part: 'description' }, 'Bills go there'),
+                  h('span', { part: 'error' }, 'Choose one'),
+                ),
+              ),
+            ),
+            props: { isInvalid: true },
+          });
+          expect(mounted.part('control').matches(':disabled')).toBe(true);
+          await expectDisabled(mounted, true);
+        },
+        FIELDSET_PHASE,
+      );
+
+      scenario(
+        'a disabled outer fieldset disables a field in an inner one',
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: h('fieldset', null, h('fieldset', null, email())),
+            props: { isInvalid: true },
+          });
+          const [outer, inner] = fieldsetsOf(mounted);
+          await expectDisabled(mounted, false);
+
+          outer!.disabled = true;
+          await expectDisabled(mounted, true);
+
+          // Still disabled by the outer one.
+          inner!.disabled = true;
+          outer!.disabled = false;
+          await expectDisabled(mounted, true);
+
+          inner!.disabled = false;
+          await expectDisabled(mounted, false);
+        },
+        FIELDSET_PHASE,
+      );
+
+      scenario(
+        'watches its control when it has no root',
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: h(
+              'fieldset',
+              null,
+              h('label', { part: 'label' }, 'Email'),
+              h('input', { part: 'control', type: 'email' }),
+            ),
+          });
+          const [fieldset] = fieldsetsOf(mounted);
+          const control = mounted.part('control');
+          expect(control.hasAttribute('data-disabled')).toBe(false);
+
+          fieldset!.disabled = true;
+          await expect
+            .poll(() => control.hasAttribute('data-disabled'))
+            .toBe(true);
+          expect(mounted.part('label').hasAttribute('data-disabled')).toBe(
+            true,
+          );
+          expect(mounted.state().isDisabled).toBe(true);
+        },
+        FIELDSET_PHASE,
+      );
+
+      scenario(
+        'following a fieldset renders nothing',
+        async ({ mount }) => {
+          const mounted = await mount({
+            template: h('fieldset', null, email()),
+          });
+          const [fieldset] = fieldsetsOf(mounted);
+          const renders = mounted.renderCount();
+
+          fieldset!.disabled = true;
+          await expect
+            .poll(() => mounted.part('root').hasAttribute('data-disabled'))
+            .toBe(true);
+          fieldset!.disabled = false;
+          await expect
+            .poll(() => mounted.part('root').hasAttribute('data-disabled'))
+            .toBe(false);
+          expect(mounted.renderCount()).toBe(renders);
+        },
+        FIELDSET_PHASE,
       );
     });
   },
