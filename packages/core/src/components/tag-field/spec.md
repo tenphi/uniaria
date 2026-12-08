@@ -110,7 +110,7 @@ each with its own conformance scenarios and pull requests:
    multiple mode in a Popover, its button, picking and unpicking, typed
    text naming an option, remembered option texts, the limit disabling
    options, the first-match highlight and loading.
-3. **Clearing and creating.** The `clearButton` part, and the create
+3. **Clearing and creating.** The `clear` part, and the create
    option, a row that offers the typed text as a new value (Open questions
    6).
 
@@ -147,7 +147,7 @@ each with its own conformance scenarios and pull requests:
 | tagList      | any; usually `div`         | TagGroup's list attributes (`role="grid"`, `id` (unless it has one), `tabindex`, `aria-disabled`, `aria-readonly`); `aria-label` (`tagListLabel`), `aria-labelledby` (itself, then the label or `labelledBy`); `hidden` while there are no tags; state attributes                                                                                                                                                                          | TagGroup's `list`. Holds the tags, below the wrapper or inside it.                                                                                                                                             |
 | input        | `input`                    | Field's control attributes (`id`, `aria-labelledby`, `aria-describedby`, `aria-invalid`, `aria-required`), `required` while required and empty, `readonly`, `disabled`; TextInput's `value` property; with suggestions, Combobox's input attributes (`role="combobox"`, `aria-autocomplete`, `aria-expanded`, `aria-controls`, `aria-activedescendant`, `autocomplete="off"`, `autocorrect="off"`, `spellcheck="false"`); state attributes | The text being typed, never the value: it has no `name`. `type` is the consumer's (`text` or `search`). Without suggestions, `autocomplete`, `autocorrect` and `spellcheck` are the consumer's (`inputHints`). |
 | button       | `button`                   | Combobox's button attributes                                                                                                                                                                                                                                                                                                                                                                                                               | Optional; with suggestions (step 2). Opens and closes the list without taking focus.                                                                                                                           |
-| clearButton  | `button`                   | `type="button"` on a `button`, `role="button"` on any other element; `id` (unless it has one), `tabindex="-1"`, `aria-label` (`clearLabel`), `aria-labelledby` (itself, then the label or `labelledBy`), `hidden` while there is nothing to clear; state attributes                                                                                                                                                                        | Optional (step 3). Clears the text and every value that isn't locked ([Clearing and creating](#clearing-and-creating)). Its icon is the consumer's.                                                            |
+| clear        | `button`                   | `type="button"` on a `button`, `role="button"` on any other element; `id` (unless it has one), `tabindex="-1"`, `aria-label` (`clearLabel`), `aria-labelledby` (itself, then the label or `labelledBy`), `hidden` while there is nothing to clear; state attributes                                                                                                                                                                        | Optional (step 3). Clears the text and every value that isn't locked ([Clearing and creating](#clearing-and-creating)). Its icon is the consumer's.                                                            |
 | popover      | any; usually `div`         | Combobox's                                                                                                                                                                                                                                                                                                                                                                                                                                 | With suggestions (step 2). Render it always, after the input.                                                                                                                                                  |
 | arrow        | any                        | Popover's                                                                                                                                                                                                                                                                                                                                                                                                                                  | Optional.                                                                                                                                                                                                      |
 | list         | any; usually `ul` or `div` | Autocomplete's list attributes, with `aria-multiselectable="true"`                                                                                                                                                                                                                                                                                                                                                                         | With suggestions (step 2), inside the popover.                                                                                                                                                                 |
@@ -170,7 +170,7 @@ Item parts, keyed by the item's key (on elements, the consumer's
 
 The root carries `data-uni="tag-field"`; every other part, item parts
 included, carries `data-element` with the part's name capitalized
-(`TagList`, `ClearButton`, `Tag`, `TagRemove`, `Option`), as composed
+(`TagList`, `Clear`, `Tag`, `TagRemove`, `Option`), as composed
 definitions' parts take the outer definition's markers. TagGroup's label,
 description, error and empty parts are left out (`null`): TagField labels
 its tags with Autocomplete's Field (root AGENTS.md → One Field per
@@ -466,8 +466,9 @@ differs is the value:
 Step 3. #362 lists both for Combobox's catch-up with UI SDK too: TagField
 builds them so Combobox can take them unchanged.
 
-- **The clear button** (`clearButton`) clears the text and every value
-  that isn't locked, in one `valueChange` with reason `clear` (and an
+- **The clear button** (the `clear` part, named as TextField's, Select's
+  and Combobox's are: owner, 2026-12-08, #362) clears the text and every
+  value that isn't locked, in one `valueChange` with reason `clear` (and an
   `inputChange` when there was text), and closes nothing. Its removals
   are announced ("Removed Ana, Bo"). It shows while there is text or a
   value that isn't locked, and is hidden while disabled or read-only. It
@@ -560,8 +561,8 @@ On a tag, TagGroup's keys, with typeahead off, and these:
 | required, no values           | input          | `aria-required="true"`, `required`                                                                                                                          |
 | required, values              | input          | `aria-required="true"`, no `required`                                                                                                                       |
 | full                          | named parts    | `data-full`; options that aren't values `aria-disabled="true"`                                                                                              |
-| disabled                      | input, buttons | `disabled`; the tags out of the Tab order (TagGroup's disabled group); `clearButton` `hidden`                                                               |
-| read-only                     | input          | `readonly`; the tag list `aria-readonly="true"`, every `tagRemove` and the `clearButton` `hidden`                                                           |
+| disabled                      | input, buttons | `disabled`; the tags out of the Tab order (TagGroup's disabled group); `clear` `hidden`                                                                     |
+| read-only                     | input          | `readonly`; the tag list `aria-readonly="true"`, every `tagRemove` and the `clear` `hidden`                                                                 |
 | any                           | hiddenSelect   | `multiple`, `aria-hidden="true"`, `tabindex="-1"`, one `<option value={key} selected>` per value; `disabled` while disabled                                 |
 
 ## Focus
@@ -673,18 +674,18 @@ Disabled and read-only refuse every action, as for every component.
 
 ## Styling tokens
 
-| Token                                                             | On                                      | Meaning                                                                                                           |
-| ----------------------------------------------------------------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `data-focus-within`, `data-focus-visible`                         | named parts                             | Focus is in the field, from the keyboard.                                                                         |
-| `data-disabled`, `data-readonly`, `data-required`, `data-invalid` | named parts                             | Field's; `data-invalid` also while a refusal shows.                                                               |
-| `data-full`                                                       | named parts                             | `maxTags` values are there.                                                                                       |
-| `data-open`, `data-entering`, `data-exiting`                      | named parts                             | With suggestions: Popover's.                                                                                      |
-| `data-empty`                                                      | named parts                             | With suggestions: no option matches.                                                                              |
-| `data-loading`                                                    | named parts                             | With suggestions: Autocomplete's.                                                                                 |
-| TagGroup's tag tokens                                             | tag, tagRemove                          | `data-focused`, `data-focus-visible`, `data-hovered`, `data-pressed`, `data-disabled` (locked), `data-removable`. |
-| `data-invalid`                                                    | tag                                     | `validateTag` refuses the value.                                                                                  |
-| Listbox's option tokens, `data-matched`                           | option, optionText                      | As in Combobox; `data-selected` on the picked options.                                                            |
-| `hidden`                                                          | tagList, clearButton, create, tagRemove | Written while there are no tags, nothing to clear, nothing to create, or a tag can't be removed.                  |
+| Token                                                             | On                                | Meaning                                                                                                           |
+| ----------------------------------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `data-focus-within`, `data-focus-visible`                         | named parts                       | Focus is in the field, from the keyboard.                                                                         |
+| `data-disabled`, `data-readonly`, `data-required`, `data-invalid` | named parts                       | Field's; `data-invalid` also while a refusal shows.                                                               |
+| `data-full`                                                       | named parts                       | `maxTags` values are there.                                                                                       |
+| `data-open`, `data-entering`, `data-exiting`                      | named parts                       | With suggestions: Popover's.                                                                                      |
+| `data-empty`                                                      | named parts                       | With suggestions: no option matches.                                                                              |
+| `data-loading`                                                    | named parts                       | With suggestions: Autocomplete's.                                                                                 |
+| TagGroup's tag tokens                                             | tag, tagRemove                    | `data-focused`, `data-focus-visible`, `data-hovered`, `data-pressed`, `data-disabled` (locked), `data-removable`. |
+| `data-invalid`                                                    | tag                               | `validateTag` refuses the value.                                                                                  |
+| Listbox's option tokens, `data-matched`                           | option, optionText                | As in Combobox; `data-selected` on the picked options.                                                            |
+| `hidden`                                                          | tagList, clear, create, tagRemove | Written while there are no tags, nothing to clear, nothing to create, or a tag can't be removed.                  |
 
 No CSS variables. `hidden`, the popover's positioning and the hidden
 select's visually hidden styles are the only styles UniAria writes.
@@ -809,7 +810,7 @@ UI Kit's names that differ are listed here once, for the migration:
 - `tagProps(value)` splits: a string `children` is `getTagTextValue`,
   `isDisabled` is `disabledKeys`, and a theme or an icon is the consumer's,
   rendered from `tags`.
-- `isClearable` is rendering the `clearButton` part; `onClear` is a
+- `isClearable` is rendering the `clear` part; `onClear` is a
   `valueChange` with reason `clear`.
 - `tagPlacement` is where the consumer puts the `tagList` (Open questions
   2); `hidePlaceholderWithTags` is the consumer's, from `value`.
