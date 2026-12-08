@@ -51,11 +51,35 @@
  *
  * A layer never closes itself: it calls `onDismiss` with the reason, and the
  * component sets its open state.
+ *
+ * Persistent layers (owner, 2026-12-08, #362; `bindPersistentLayer`) stay
+ * live above every layer, as a toast region must, after UI SDK's
+ * `bindPersistentLayer`:
+ *
+ * - A press in one closes no layer it doesn't hold and is never blocked, and
+ *   focus moving into one closes no layer on blur. A layer inside it, or
+ *   opened from inside it, still closes for a press elsewhere in it.
+ * - Hiding outside a modal (`./hide-outside.ts`) keeps it exposed, and focus
+ *   scopes (`./focus-scope.ts`) let focus into it.
+ * - Shown in the top layer as a manual popover, it is shown again whenever a
+ *   layer's popover opens, since the top layer stacks in the order things
+ *   were shown. Never while a modal `<dialog>` is open: the browser makes
+ *   everything outside the dialog inert whatever the order (probed in
+ *   Chromium, Firefox and WebKit), so a region drawn above it would only
+ *   send presses to its backdrop.
  */
 
 import { isComposing } from './events';
-import { isPressOutside } from './interact-outside';
+import { exposePersistentLayer } from './hide-outside';
+import { isPressOutside, pressTargetOf } from './interact-outside';
 import { modalityTracker } from './modality';
+import {
+  isInPersistentLayer,
+  isInPersistentLayerApart,
+  persistentLayerRegistry,
+  persistentLayersIn,
+} from './persistent-layer';
+import { restoreFocus } from './restore-focus';
 import type { InteractionContext } from './types';
 import { partEffect } from './types';
 import { isVirtualClick } from './virtual-click';
@@ -175,14 +199,53 @@ function mayClose(entry: Entry, target: Element): boolean {
 }
 
 /**
- * Top down, the layers a press is outside of, up to a layer that holds it
- * or a modal one, which counts only on top.
+ * The layer's element and the element that opened it, then the same for the
+ * layer that holds that element, and so on down: a submenu, its item, the
+ * menu, the menu's trigger.
+ */
+function anchorsOf(entries: readonly Entry[], entry: Entry): Element[] {
+  const anchors: Element[] = [];
+  let current: Entry | undefined = entry;
+  while (current && !anchors.includes(current.element)) {
+    const element: HTMLElement = current.element;
+    const source: Element | null = current.options.source?.() ?? null;
+    anchors.push(element);
+    if (source) anchors.push(source);
+    const from: Element = source ?? element;
+    current = entries.findLast(
+      (other): boolean =>
+        other.element !== element && other.element.contains(from),
+    );
+  }
+  return anchors;
+}
+
+/**
+ * Whether `node` sits in a persistent layer that the layer wasn't opened
+ * from, directly or through the layers that opened it (`anchorsOf`).
+ */
+function isInPersistentLayerBeside(
+  entries: readonly Entry[],
+  entry: Entry,
+  node: Node | null,
+): boolean {
+  return (
+    node !== null && isInPersistentLayerApart(node, anchorsOf(entries, entry))
+  );
+}
+
+/**
+ * Top down, the layers a press is outside of, up to a layer that holds it,
+ * a modal one, which counts only on top, or one a persistent layer the press
+ * is in sits beside.
  */
 function layersOutside(entries: readonly Entry[], event: Event): Entry[] {
   const outside: Entry[] = [];
+  const target = pressTargetOf(event);
   for (let index = entries.length - 1; index >= 0; index--) {
     const entry = entries[index]!;
     if (!isPressOutside(entry.element, event)) break;
+    if (isInPersistentLayerBeside(entries, entry, target)) break;
     if (entry.options.isModal?.()) {
       if (index === entries.length - 1) outside.push(entry);
       break;
@@ -252,6 +315,8 @@ function listen(view: Window, stack: Stack): () => void {
     for (const entry of pressed) {
       if (!stack.entries.includes(entry)) continue;
       if (!isPressOutside(entry.element, event)) continue;
+      const start = pressTargetOf(event);
+      if (isInPersistentLayerBeside(stack.entries, entry, start)) continue;
       if (mayClose(entry, target)) entry.dismiss('outside');
     }
   };
@@ -400,6 +465,7 @@ export function createLayer(
     const onFocusOut = (event: FocusEvent) => {
       const next = event.relatedTarget as Element | null;
       if (!next || element.contains(next)) return;
+      if (isInPersistentLayerBeside(stack.entries, entry, next)) return;
       if (!options.shouldCloseOnBlur?.(next)) return;
       const above = stack.entries.slice(stack.entries.indexOf(entry) + 1);
       if (above.some((layer) => layer.element.contains(next))) return;
@@ -439,5 +505,170 @@ export function createLayer(
   return {
     isClosingPress: () =>
       current?.stack.pressed?.includes(current.entry) ?? false,
+  };
+}
+
+const noop = () => undefined;
+
+/** Whether `element` is a popover shown in the top layer. */
+function isOpenPopover(element: Element): element is HTMLElement {
+  return 'showPopover' in element && element.matches(':popover-open');
+}
+
+/**
+ * Whether a modal `<dialog>` is open in the document, or as one of the
+ * window's layers inside a shadow root.
+ */
+function isModalDialogOpen(doc: Document, stack: Stack): boolean {
+  return (
+    doc.querySelector('dialog:modal') !== null ||
+    stack.entries.some((entry) => entry.element.matches('dialog:modal'))
+  );
+}
+
+/** The focused element, inside any shadow root. */
+function deepActiveElement(doc: Document): Element | null {
+  let active = doc.activeElement;
+  while (active?.shadowRoot?.activeElement) {
+    active = active.shadowRoot.activeElement;
+  }
+  return active;
+}
+
+/**
+ * Shows a popover again, which moves it to the top of the top layer, and
+ * keeps focus where it was: hiding sends focus inside the popover back to
+ * where it was before the popover showed.
+ */
+function showAgain(element: HTMLElement): void {
+  const doc = element.ownerDocument;
+  const focused = deepActiveElement(doc);
+  try {
+    element.hidePopover();
+    element.showPopover();
+  } catch {
+    // A `beforetoggle` listener took it out of the page meanwhile.
+    return;
+  }
+  if (focused?.isConnected && focused !== deepActiveElement(doc)) {
+    restoreFocus(focused as HTMLElement, { preventScroll: true });
+  }
+}
+
+/** Shows `element` again if it is a manual popover in the top layer. */
+function raise(element: Element, stack: Stack): void {
+  if (!element.isConnected || !isOpenPopover(element)) return;
+  // `showPopover()` on an auto popover would close the others.
+  if (element.popover !== 'manual') return;
+  if (isModalDialogOpen(element.ownerDocument, stack)) return;
+  showAgain(element);
+}
+
+/**
+ * Whether `opened` is a layer's popover that neither sits in a persistent
+ * layer nor was opened from one, directly or through other layers (a menu
+ * in a toast, or its submenu, stays above the toast). Popovers no layer
+ * owns are left alone: one that shows itself again to stay on top, as an
+ * extension's may, would race the persistent layers forever.
+ */
+function isLayerPopover(stack: Stack, opened: Element): boolean {
+  if (isInPersistentLayer(opened)) return false;
+  const entry = stack.entries.findLast(
+    (candidate) =>
+      candidate.element === opened ||
+      candidate.element.contains(opened) ||
+      opened.contains(candidate.element),
+  );
+  return (
+    !!entry &&
+    !anchorsOf(stack.entries, entry).some((anchor) =>
+      isInPersistentLayer(anchor),
+    )
+  );
+}
+
+/** Documents that raise persistent layers, with how many bindings each. */
+const raising = new WeakMap<Document, { count: number; stop(): void }>();
+
+/**
+ * Shows the window's persistent layers again, in the order they were bound,
+ * above each popover a layer opens in `doc`. One listener per document,
+ * counted by binding. Returns the function that lets go of it.
+ */
+function raiseAbovePopovers(doc: Document, view: Window): () => void {
+  let entry = raising.get(doc);
+  if (!entry) {
+    const stack = stackFor(view);
+    const onBeforeToggle = (event: Event) => {
+      const opened = event.target as Element | null;
+      if ((event as ToggleEvent).newState !== 'open' || !opened) return;
+      // `beforetoggle` comes before the popover is shown; it is by then.
+      queueMicrotask(() => {
+        if (!isOpenPopover(opened) || !isLayerPopover(stack, opened)) return;
+        for (const layer of persistentLayersIn(view)) raise(layer, stack);
+      });
+    };
+    // `beforetoggle` doesn't bubble, so the document hears it while
+    // capturing. It doesn't leave a shadow root either: a popover opened
+    // inside one raises nothing.
+    doc.addEventListener('beforetoggle', onBeforeToggle, true);
+    entry = {
+      count: 0,
+      stop: () => doc.removeEventListener('beforetoggle', onBeforeToggle, true),
+    };
+    raising.set(doc, entry);
+  }
+  const current = entry;
+  current.count += 1;
+  let isHeld = true;
+  return () => {
+    if (!isHeld) return;
+    isHeld = false;
+    current.count -= 1;
+    if (current.count > 0) return;
+    current.stop();
+    raising.delete(doc);
+  };
+}
+
+/**
+ * Keeps `element` live above every layer, as a toast region must (owner,
+ * 2026-12-08, #362): a press in it closes no layer and is never blocked,
+ * focus may move into it, and hiding outside a modal leaves it exposed.
+ * While it is shown as a manual popover, it goes back above each popover a
+ * layer opens. Returns the function that undoes it.
+ */
+export function bindPersistentLayer(element: Element): () => void {
+  const view = element.ownerDocument.defaultView;
+  if (!view) return noop;
+  const registry = persistentLayerRegistry(view);
+  const isFirst = !registry.has(element);
+  registry.set(element, (registry.get(element) ?? 0) + 1);
+  const conceal = exposePersistentLayer(element);
+  const stopRaising = raiseAbovePopovers(element.ownerDocument, view);
+  // Bound while a layer's popover is open: go above it now.
+  const stack = stackFor(view);
+  if (
+    isFirst &&
+    stack.entries.some(
+      (entry) =>
+        isOpenPopover(entry.element) && isLayerPopover(stack, entry.element),
+    )
+  ) {
+    raise(element, stack);
+  }
+
+  let isBound = true;
+  return () => {
+    if (!isBound) return;
+    isBound = false;
+    stopRaising();
+    const count = (registry.get(element) ?? 1) - 1;
+    if (count > 0) {
+      registry.set(element, count);
+      return;
+    }
+    registry.delete(element);
+    conceal();
   };
 }

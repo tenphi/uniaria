@@ -31,7 +31,7 @@ the items marked for a real device or screen reader stay open.
 | 4. Focus-within        | Built                                                 | `dom/focus-within.ts`, its tests                                                |
 | 5. Focus scope         | Built, except as noted                                | `dom/focus-scope.ts`, `dom/focusable.ts`, their tests                           |
 | 6. Interact outside    | Built                                                 | `dom/interact-outside.ts`, layer tests                                          |
-| 7. Dismissable layers  | Built; blocked presses outside (2026-12-07)           | `dom/layers.ts`, its tests; Dialog and Popover conformance                      |
+| 7. Dismissable layers  | Built, with blocked presses and persistent layers     | `dom/layers.ts`, `dom/persistent-layer.ts`; Dialog and Popover conformance      |
 | 8. Scroll lock         | Built; iOS unverified on a device                     | `dom/scroll-lock.ts`, its tests                                                 |
 | 9. aria-hidden outside | Built, except shadow DOM                              | `dom/hide-outside.ts`, `hide-outside.browser.test.ts`                           |
 | 10. Live announcer     | Built                                                 | `dom/announcer.ts`, `announcer.browser.test.ts`                                 |
@@ -48,7 +48,9 @@ the items marked for a real device or screen reader stay open.
 | 21. Canvas             | Built, with connections; pinch unverified on a device | `dom/canvas.ts`, `dom/connect.ts`, their browser tests                          |
 | 22. Virtualization     | Built; Listbox and Tree run on it                     | `dom/virtualizer.ts`, `dom/virtual.ts`, `virtual/`, their tests                 |
 | 23. Pending actions    | Specified (2026-12-08, #362); not built               | `dom/pending.ts`; Button and Menu conformance                                   |
-| 25. Preview            | Built, standalone; `createStagedPreview` in history   | `dom/preview.ts`, `history/staged-preview.ts`, their tests                      |
+| 24. Input history      | Built                                                 | `dom/input-history.ts`, its tests                                               |
+| 25. Scroll picker      | Built, standalone; not a Listbox option               | `dom/scroll-picker.ts`, its browser tests, `<uni-listbox>`'s in elements        |
+| 26. Preview            | Built, standalone; `createStagedPreview` in history   | `dom/preview.ts`, `history/staged-preview.ts`, their tests                      |
 
 Press is complete. Button's touch scenarios use real touch input, which only
 Chromium takes in the harness (DevTools `Input.dispatchTouchEvent`), so
@@ -187,8 +189,9 @@ need a spec change.
 Focus scope, not built yet: the focus manager (§5.44-45; Toolbar walks
 the tabbable elements in its root with `focusableWalker` itself, as React
 Aria's `useToolbar` does with its own), the cancelable restore event (§5.22-23),
-waiting for CSS transitions before restoring in virtual modality (§5.25),
-the top-layer exception (§5.11) and shadow DOM (§5.49). Focus-within doesn't
+waiting for CSS transitions before restoring in virtual modality (§5.25)
+and shadow DOM (§5.49). The top-layer exception (§5.11) is persistent
+layers (below). Focus-within doesn't
 watch for a focused control becoming disabled in Firefox (§4.7).
 
 Typeahead is a DOM-free core (`createTypeahead`, `findByText`) that each
@@ -367,6 +370,35 @@ the browser's touch slop and scroll apply. On a phone, open
 `/stick-to-bottom-touch.html` on the docs site
 (`apps/docs/public/stick-to-bottom-touch.html`, its script built from
 `apps/docs/demo/stick-to-bottom-touch.ts`).
+
+Scroll picker (#362, decided 2026-12-08) is UI SDK's `bindScrollPicker`, a
+standalone binding on the element that scrolls, so no component's API
+changed: the option at the center of a scroll-snapping listbox is its
+value. From UI SDK: scrolling selects what the center passes and settles on
+the nearest enabled option at rest (`scrollend`, else 120 ms without a
+scroll, since `scrollend` is only Baseline 2025); the list's own selection
+glides there without selecting on the way; a mouse drag turns snapping off,
+coasts after a flick (`projectDistance`) and presses nothing on release;
+Page Up and Page Down where the list doesn't take them; `--picker-offset`;
+measuring through a scaling transform and right to left. Beyond UI SDK:
+UniAria's Listbox moves only focus with its keys, so focus a key moves
+between options selects and centers it, after the key's handler is done,
+since the Listbox scrolls the focused option into view afterwards (End used
+to cut the glide short); Tab into the list goes on to the selected option,
+which the wheel may have moved since the option focused last (Firefox
+scrolls the focused option into view first); a glide something cut short
+goes on to its option once more; focus from a pointer or a screen reader selects
+nothing; a disabled or read-only list selects nothing and settles back on
+its value; the center is the snapport's, inside `scroll-padding`; an
+instant scroll of its own that something moved within the frame counts as
+a person's scroll; Page keys reach a list in a shadow root; and the click a
+drag's release causes is consumed and prevented, never stopped. Not built,
+and each needs a Listbox spec change: a Listbox prop that binds it, a way
+to keep the Listbox from scrolling the focused option into view (UI SDK's
+`keepInView`), and selection that follows focus. React Aria and Cube UI
+Kit have no wheel picker: their date and time fields are spinbutton
+segments. Touch and momentum are the browser's own scrolling, unverified
+on a device.
 
 Drag (issue #111) is React Aria's `useMove`, which Cube UI Kit's resizable
 panels and column resizers use, with UI SDK's `bindDrag` additions. From
@@ -776,6 +808,26 @@ leaves keys typed in a text field to it, so the input's arrows stay its own
 inside a composite (#150). Not built: UI Kit's optimistic value while an
 async save runs, which is the definition's.
 
+Input history (owner, 2026-12-08, #362) is UI SDK's `createInputHistory`:
+ArrowUp brings back the previous value, ArrowDown the next, and ArrowDown
+past the newest the draft; edits to a value brought back last until the
+entries change, and with `getEntryKey` entries made again keep the place.
+A text input gives both arrows to it; a textarea only from its first row
+going up and its last going down, wrapped rows counted, and never with
+text selected. Keys with a modifier, an IME's, keys already handled, a
+read-only field, an open popup (`aria-expanded="true"`, `data-open`) and
+number, email and password inputs are left alone. React Aria and Cube UI
+Kit have none. Where it differs from UI SDK: `write` gets the change's
+details (reason `navigation`) and a value is refused only when they are
+cancelled, as with `requestChange()`, since a controlled bindable's
+`set()` returns `false` until the owner renders; the edge is `isAtEdge`;
+the wrapped rows are measured with a range over a hidden copy's text
+rather than a zero-width space, which would add a place to wrap, and
+without Chromium's non-standard `createValueRange`; and setting the caret
+on an input without a selection (email, number) is skipped rather than
+thrown. It takes no setup context: it renders nothing and adds no
+listener.
+
 Lasso (issue #122) is UI SDK's `createLasso` on `createDrag`, for which
 the drag gained `shouldStart` (a press on an item is left alone, default and
 focus included) and `pointerTypes`. React Aria and Cube UI Kit have no
@@ -970,8 +1022,8 @@ one option at a time, the last ask carried out, a choice `accept()`ed.
 Hide outside (`hideOutside`, `keepVisible`), still to build: shadow DOM
 (§9.20). Containment and the observer stop at shadow boundaries, so a target
 inside a shadow root gets its host hidden. It keeps the live announcer
-(`[data-uni-live-announcer]`) exposed but has no top-layer marker yet
-(§9.9-10; see Open questions). §9.16 and §9.21 still need a real screen
+(`[data-uni-live-announcer]`) and persistent layers exposed (§9.9-10; see
+Where UniAria differs). §9.16 and §9.21 still need a real screen
 reader.
 
 Scroll lock has both strategies (§8.1-13). The iOS one is tested with a
@@ -1055,6 +1107,50 @@ These are decided; follow them rather than the catalogue.
   element until the returned function releases it; hosts stack, the topmost
   one still in the document has it, and the container goes back to the start
   of `<body>` after the last. A move waits the 100 ms Safari delay again.
+- **Persistent layers** (owner, 2026-12-08, #362).
+  `bindPersistentLayer(element)` keeps a region, such as a toast region,
+  live above every layer, after UI SDK's function of that name. React Aria
+  marks such a region with `data-react-aria-top-layer` (§5.11, 6.7, 9.9).
+  The registry is per window under
+  `Symbol.for('@uniaria/persistent-layers/v1')`: a `Map` from each element
+  to how many bindings hold it. `isInPersistentLayer(node)` reads it.
+  - A press in it closes no layer and is never blocked, and Escape there
+    closes none. A layer inside the region, or opened from it (its `source`
+    is in it, as a menu in a toast, or in a layer opened from it, as that
+    menu's submenu), still closes for a press elsewhere in it; UI SDK and
+    React Aria ignore every press in the region.
+    `interactOutside` ignores presses in it too, as React Aria's does.
+  - Focus moving into it closes no layer on blur, and a containing focus
+    scope doesn't pull it back, as React Aria's `FocusScope` lets focus into
+    the top layer. UI SDK's popups close when focus moves into it.
+  - `hideOutside` keeps it exposed. One bound while a call is active is
+    exposed at once: each call reveals what it hid on the way to it and
+    hides the other children instead, leaving what newer calls expose.
+    Unbound, it is hidden again. A call from a copy of UniAria from before
+    persistent layers keeps hiding it.
+  - Shown as a manual popover, it is shown again (`hidePopover()`, then
+    `showPopover()`, focus kept) above each popover a layer opens, from a
+    capturing `beforetoggle` listener and a microtask, so before the next
+    paint; UI SDK waits for `toggle`, a task later. As in UI SDK, one
+    listener per document serves every binding, counted, and shows each
+    region once. Only a layer's popover counts, and not one in the region
+    or opened from it, directly or through other layers, so a popover that
+    shows itself again to stay on top can't race it, as in UI SDK. An auto
+    popover is left alone, since showing it would close the others. The
+    event doesn't leave a shadow root, so a popover that opens in one
+    raises nothing yet. UI SDK's `keepOnTop`, which keeps toasts above
+    other persistent layers, is not built.
+  - A native modal `<dialog>` wins. Probed in Chromium, Firefox and WebKit:
+    everything outside an open modal dialog is inert, a popover shown after
+    it or shown again included, and a press there hits the dialog, so its
+    backdrop. CSS `interactivity: auto` exists only in Chromium and doesn't
+    lift it. So the region is never shown again while a `dialog:modal` is
+    open: drawn above, it would only send presses to the backdrop and close
+    the dialog. UI SDK's modals are manual popovers with `inert` on the
+    page, which it lifts for the region; UniAria's Dialog uses `showModal()`.
+    So `bindPersistentLayer` can't replace `hostAnnouncer`: the live
+    announcer still has to move into an open modal dialog to be heard (see
+    Open questions).
 - **Presence** (`dom/presence.ts`, Dialog spec, Resolved questions 5).
   `createPresence(ctx, { part, isOpen })` reports `isShown`, `isEntering` and
   `isExiting`. Opening shows at once and is entering for two frames, so a
@@ -1278,9 +1374,12 @@ options)` places a floating part against an anchor while active and
 
 ## Open questions for the owner
 
-- **Top-layer marker.** React Aria keeps toasts reachable through
-  `data-react-aria-top-layer` (§5.11, 6.7, 9.9). UniAria needs its own marker
-  when toasts arrive. `hideOutside` keeps only the live announcer for now.
+- **Toasts under a modal dialog.** A region outside an open modal
+  `<dialog>` is inert, persistent layer or not, so toasts there can't be
+  pressed, focused or heard while it is open. Toast will need a choice:
+  host the region inside the open dialog, as `hostAnnouncer` does, or build
+  Dialog on a manual popover with `inert` on the page, as UI SDK does, which
+  gives up the native modal's own focus trap and inertness.
 
 ## Catalogue conventions
 

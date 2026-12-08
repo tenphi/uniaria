@@ -202,19 +202,102 @@ A checkbox can move in or out of a group at any time. See
 
 ### Select all
 
-A "select all" checkbox stays outside the group, with no `value`, and you
-compute its state from the group's value:
+A checkbox with `isParent` (the `parent` attribute) is the group's parent: a
+"select all" checkbox that stands for the others. It finds its group as any
+checkbox does, but it needs no `value` and isn't one of the group's
+checkboxes: it never enters the group's value and submits nothing.
+
+<Tabs label="Select all">
+<Tab label="React">
 
 ```tsx
-const all = useCheckbox({
-  labelElementType: 'span',
-  isSelected: value.length === channels.length,
-  isIndeterminate: value.length > 0 && value.length < channels.length,
-  onSelectedChange: (isSelected) => setValue(isSelected ? channels : []),
+function SelectAll(props: { children: ReactNode }) {
+  const all = useCheckbox({ isParent: true, labelElementType: 'span' });
+  return (
+    <label {...all.parts.root}>
+      <input {...all.parts.input} />
+      <span {...all.parts.indicator} />
+      <span {...all.parts.label}>{props.children}</span>
+    </label>
+  );
+}
+```
+
+Render `<SelectAll>Every channel</SelectAll>` inside the
+`<OwnerProvider owner={group}>`, next to the channels.
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<!-- SelectAll.vue -->
+<script setup lang="ts">
+import { useCheckbox } from '@uniaria/vue/checkbox';
+
+const all = useCheckbox(() => ({ isParent: true, labelElementType: 'span' }));
+</script>
+
+<template>
+  <label v-bind="all.parts.root">
+    <input v-bind="all.parts.input" />
+    <span v-bind="all.parts.indicator" />
+    <span v-bind="all.parts.label"><slot /></span>
+  </label>
+</template>
+```
+
+Render `<SelectAll>Every channel</SelectAll>` inside the group's component,
+next to the channels.
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-checkbox parent>
+  <label data-uni="checkbox">
+    <input data-element="Input" type="checkbox" />
+    <span data-element="Indicator"></span>
+    <span data-element="Label">Every channel</span>
+  </label>
+</uni-checkbox>
+```
+
+Put it inside the `<uni-checkbox-group>`, or anywhere with
+`group="notify"`.
+
+</Tab>
+</Tabs>
+
+- **Its state** follows the other checkboxes: unchecked while none is
+  selected, checked while every one it can change is, and mixed otherwise.
+  Mixed is the input's `indeterminate` property, `data-indeterminate` and
+  `isIndeterminate`; checked is `checked`, `data-selected` and
+  `isSelected`. Its own `isSelected` and `isIndeterminate` are unused.
+- **A press** on an unchecked or mixed parent selects every checkbox it can
+  change, and a press on a checked one clears them, in one `valuechange`.
+  Newly selected values go last, and values with no checkbox stay. A
+  controlled group is only asked, as for any checkbox in it.
+- **A disabled or read-only checkbox keeps its state.** The parent can't
+  change it, so it shows checked once every other checkbox is selected,
+  and a press then clears the others. A group whose checkboxes are all
+  disabled shows checked only when all of them are.
+- **`allValues`** lists every value the parent stands for. Pass it when the
+  group renders only some of its checkboxes (a virtualized list, a page of
+  results): a press then selects the values not on screen too. It also
+  gives the parent its state in server HTML, before any checkbox has
+  started; without it, the parent counts the checkboxes that have started
+  and shows unchecked until they do.
+
+```tsx
+const group = useCheckboxGroup({
+  allValues: channels.map((channel) => channel.id),
+  value,
+  onValueChange: setValue,
 });
 ```
 
-See [Checkbox](./checkbox.mdx) for the indeterminate state.
+For a "select all" checkbox outside a group, compute its state yourself:
+see [Checkbox](./checkbox.mdx#indeterminate).
 
 ### In a form
 
@@ -265,7 +348,8 @@ A checkbox in a group takes from it:
   empty.
 - **Invalid:** the group's, or its own, with the group's error added to its
   `aria-describedby` while shown.
-- **Indeterminate** stays its own.
+- **Indeterminate** stays its own, except on the group's parent checkbox
+  (see Select all).
 
 ## Props
 
@@ -273,6 +357,7 @@ A checkbox in a group takes from it:
 | ------------------ | --------------------- | ------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `value`            | — (property)          | `readonly string[]` | —        | The selected checkboxes' values, controlled. Pair it with `onValueChange`. `null` selects nothing.                                  |
 | `defaultValue`     | — (property)          | `readonly string[]` | `[]`     | The starting value, uncontrolled. The element starts from the checkboxes checked in its markup.                                     |
+| `allValues`        | — (property)          | `readonly string[]` | —        | Every value a parent checkbox stands for, rendered or not. Without it, the parent counts the group's checkboxes. See Select all.    |
 | `name`             | `name`                | `string`            | —        | Written to every checkbox's input while set.                                                                                        |
 | `isDisabled`       | `disabled`            | `boolean`           | `false`  | Disables every checkbox natively, and writes `aria-disabled="true"` on the root. Hides the error.                                   |
 | `isReadOnly`       | `readonly`            | `boolean`           | `false`  | Makes every checkbox read-only.                                                                                                     |
@@ -289,10 +374,10 @@ form](./form.mdx#field-props-for-the-form).
 
 ## Events
 
-| Event         | Callback prop   | Detail              | When                                                                                                         |
-| ------------- | --------------- | ------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `valuechange` | `onValueChange` | `readonly string[]` | A checkbox in the group was toggled, or a form reset asks for the default. A newly selected value goes last. |
-| `focuschange` | `onFocusChange` | `boolean`           | Focus entered or left the group, such as for a form that validates on blur.                                  |
+| Event         | Callback prop   | Detail              | When                                                                                                                                          |
+| ------------- | --------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `valuechange` | `onValueChange` | `readonly string[]` | A checkbox in the group was toggled, its parent checkbox was pressed, or a form reset asks for the default. A newly selected value goes last. |
+| `focuschange` | `onFocusChange` | `boolean`           | Focus entered or left the group, such as for a form that validates on blur.                                                                   |
 
 `onValueChange(value, details)` reports the reason `press`, `reset`, or
 `action` when an [agent](../guide/agents.md) sets it. See [Why a value
@@ -384,6 +469,10 @@ checkboxes are and as the APG describes, and Space toggles it.
   each checkbox. The error is linked to each, so focus anywhere explains it.
 - **Label the group** with a label part or `labelledBy`: a group without a
   name tells screen reader users nothing about the checkboxes in it.
+- **A parent checkbox** reads "checkbox, Every channel, not checked, 2
+  controls": its `aria-controls` lists the other checkboxes' inputs, kept
+  current as they come and go. Browsers read its mixed state from the
+  native `indeterminate` property, as "mixed" or "half checked".
 - **Focus.** The group moves no focus.
 
 ## Compared with other libraries
@@ -398,3 +487,9 @@ checkboxes are and as the APG describes, and Space toggles it.
   the DOM, React context or an id, and can move between groups.
 - **No orientation prop.** Cube UI Kit's only switches the layout; a row of
   checkboxes is your CSS.
+- **A parent checkbox** in the group, as UI SDK's `parent`, where React Aria
+  and Cube UI Kit leave "select all" to you. It shows what a press does:
+  with only disabled checkboxes unchecked it shows checked, and a press
+  clears the others, where UI SDK shows it mixed and a press unchecks. A
+  press on a mixed parent selects all, without the APG example's cycle back
+  to the earlier partial selection.

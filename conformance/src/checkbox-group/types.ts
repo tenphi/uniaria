@@ -6,6 +6,7 @@
 export interface CheckboxGroupProps {
   value: readonly string[];
   defaultValue: readonly string[];
+  allValues: readonly string[] | undefined;
   name: string | undefined;
   isDisabled: boolean;
   isReadOnly: boolean;

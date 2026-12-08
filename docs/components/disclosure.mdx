@@ -21,7 +21,8 @@ together. It comes as two definitions:
   height.
 - **DisclosureGroup** (`disclosureGroup`) holds which of its disclosures are
   expanded, as a list of their `value`s. Without `allowsMultipleExpanded`,
-  expanding one collapses the others.
+  expanding one collapses the others, and `isCollapsible: false` keeps the
+  expanded one from collapsing.
 
 It follows the WAI-ARIA [Disclosure pattern](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/),
 and the [Accordion pattern](https://www.w3.org/WAI/ARIA/apg/patterns/accordion/)
@@ -213,6 +214,59 @@ The group has no actions of its own: an "Expand all" button sets its `value`
 (with `allowsMultipleExpanded`), and each disclosure's
 [actions](#actions) work in a group too.
 
+### Keeping one expanded
+
+With `isCollapsible: false`, a group that expands one disclosure at a time
+keeps the expanded one from collapsing, so one section always shows. Pair it
+with `defaultValue`, which names the section to start with: the group
+expands none by itself.
+
+<Tabs label="Keeping one expanded">
+<Tab label="React">
+
+```tsx
+const settings = useDisclosureGroup({
+  isCollapsible: false,
+  defaultValue: ['profile'],
+});
+```
+
+</Tab>
+<Tab label="Vue">
+
+```ts
+const settings = useDisclosureGroup({
+  isCollapsible: false,
+  defaultValue: ['profile'],
+});
+```
+
+</Tab>
+<Tab label="Custom element">
+
+```html
+<uni-disclosure-group collapsible="false" default-value='["profile"]'>
+  …
+</uni-disclosure-group>
+```
+
+</Tab>
+</Tabs>
+
+The expanded disclosure's trigger gets `aria-disabled="true"`, as the
+Accordion pattern asks: it stays focusable, so keyboard and screen reader
+users still reach it and hear that it is expanded, but a press, Enter or
+Space on it does nothing, and so do its `collapse()` action and an agent's
+`setOpen(false)`. It shows no `data-hovered` or `data-pressed`, and no
+`data-disabled`: the disclosure isn't disabled, and its panel is the one
+showing. Style the trigger with `[aria-disabled='true']`, for a default
+cursor say.
+
+Expanding another disclosure, with a press, its `expand()` action or find
+in page, still collapses the kept one, and the new one is kept instead. A
+`value` you set is yours: setting `[]` collapses them all. With
+`allowsMultipleExpanded`, `isCollapsible` does nothing.
+
 ### Finding the group
 
 A disclosure with a `value` finds its group in one of three ways:
@@ -344,11 +398,12 @@ Disclosure:
 
 DisclosureGroup:
 
-| Prop                     | Attribute              | Type                | Default | Description                                                                          |
-| ------------------------ | ---------------------- | ------------------- | ------- | ------------------------------------------------------------------------------------ |
-| `value` / `defaultValue` | `default-value` (JSON) | `readonly string[]` | `[]`    | The expanded disclosures' `value`s. Reported by `valuechange`.                       |
-| `allowsMultipleExpanded` | `multiple`             | `boolean`           | `false` | Several disclosures can be expanded. Without it, expanding one collapses the others. |
-| `isDisabled`             | `disabled`             | `boolean`           | `false` | Disables every disclosure in it.                                                     |
+| Prop                     | Attribute              | Type                | Default | Description                                                                                                                                                                       |
+| ------------------------ | ---------------------- | ------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `value` / `defaultValue` | `default-value` (JSON) | `readonly string[]` | `[]`    | The expanded disclosures' `value`s. Reported by `valuechange`.                                                                                                                    |
+| `allowsMultipleExpanded` | `multiple`             | `boolean`           | `false` | Several disclosures can be expanded. Without it, expanding one collapses the others.                                                                                              |
+| `isDisabled`             | `disabled`             | `boolean`           | `false` | Disables every disclosure in it.                                                                                                                                                  |
+| `isCollapsible`          | `collapsible`          | `boolean`           | `true`  | Whether a press collapses the expanded disclosure. `collapsible="false"` keeps it expanded, without `allowsMultipleExpanded` (see [Keeping one expanded](#keeping-one-expanded)). |
 
 ## Events
 
@@ -382,10 +437,10 @@ well as UniAria's.
 
 ## Actions
 
-| Action       | What it does                                                                                      |
-| ------------ | ------------------------------------------------------------------------------------------------- |
-| `expand()`   | Asks to expand the disclosure, as a press on its collapsed trigger does. Nothing while disabled.  |
-| `collapse()` | Asks to collapse the disclosure, as a press on its expanded trigger does. Nothing while disabled. |
+| Action       | What it does                                                                                                                            |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `expand()`   | Asks to expand the disclosure, as a press on its collapsed trigger does. Nothing while disabled.                                        |
+| `collapse()` | Asks to collapse the disclosure, as a press on its expanded trigger does. Nothing while disabled, or while its group keeps it expanded. |
 
 Both report `action`, and in a group go through it. Controlled, an action
 only reports the change. Call them as `section.actions.expand()` in React and
@@ -434,6 +489,7 @@ On the custom elements, read `element.instance.getState()`. See
 | `data-exiting`                                                           | Every part of a disclosure           | It is collapsing, until the panel's animations end.                    |
 | `data-disabled`                                                          | Every part, and the group's root     | Disabled, by itself or its group; on the group's root, the group is.   |
 | `data-multiple`                                                          | The group's root                     | `allowsMultipleExpanded`.                                              |
+| `aria-disabled="true"`                                                   | trigger                              | Its group keeps it expanded (`isCollapsible: false`).                  |
 | `data-hovered`, `data-pressed`, `data-focused`, `data-focus-visible`     | trigger, triggerFrame, triggerExtras | As on a [Button](./button.mdx).                                        |
 | `--panel-height`, `--panel-width`                                        | panel                                | `0px` closed, its measured size while it opens or closes, `auto` open. |
 
@@ -450,7 +506,8 @@ tab holds only the page's layout. The styles key on the roots, so wrap the
 parts in one (`data-uni="disclosure"` inside `<uni-disclosure>`). The
 trigger is a quiet button the width of the row, lighter under the pointer
 and darker pressed, with a ring inside it on keyboard focus and a chevron at
-its end that points up while expanded. The frame sets the heading and the
+its end that points up while expanded. One its group keeps expanded has the
+default cursor. The frame sets the heading and the
 extras side by side. The panel's height eases with `--panel-height`, it
 clips its content, and its content lines up with the trigger's text. A group
 stacks its disclosures with no gap. Your heading's margins and font stay
@@ -458,10 +515,10 @@ yours.
 
 ## Keyboard
 
-| Key          | Behavior                                                                                 |
-| ------------ | ---------------------------------------------------------------------------------------- |
-| Enter, Space | On the trigger: toggles the disclosure, on release, as a button. Nothing while disabled. |
-| Tab          | The browser's: into an expanded panel's content after the trigger, else past the panel.  |
+| Key          | Behavior                                                                                                                       |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| Enter, Space | On the trigger: toggles the disclosure, on release, as a button. Nothing while disabled, or while its group keeps it expanded. |
+| Tab          | The browser's: into an expanded panel's content after the trigger, else past the panel.                                        |
 
 Nothing else is handled: the Accordion pattern no longer moves between
 triggers with the arrow keys, so Tab does, as between any buttons.
@@ -479,7 +536,8 @@ triggers with the arrow keys, so Tab does, as between any buttons.
   level 3", then "button, Shipping, 1 control, not expanded". Expanded, the
   trigger reads "expanded", then the panel "group, Shipping" and its content.
   "1 control" is the panel the trigger controls. A disabled trigger reads
-  "disabled".
+  "disabled", and so does one its group keeps expanded: "button, Shipping,
+  1 control, disabled, expanded".
 - **Regions.** `panelRole: 'region'` makes each panel a landmark, named by
   its trigger. Use it for a few large sections with headings in them; past
   about six, landmarks crowd the page.
@@ -506,3 +564,6 @@ triggers with the arrow keys, so Tab does, as between any buttons.
   Kit and a native `<details>` lose it.
 - **The size variables** are `--panel-height` and `--panel-width`. React Aria
   names them `--disclosure-panel-height` and `--disclosure-panel-width`.
+- **A group can keep one expanded** with `isCollapsible: false`, as UI SDK's
+  `collapsible: false` and Radix's default single accordion do. React Aria
+  and Cube UI Kit always let the expanded one collapse.

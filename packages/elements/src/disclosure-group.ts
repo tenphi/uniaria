@@ -2,8 +2,9 @@
  * `@uniaria/elements/disclosure-group` — registers `<uni-disclosure-group>`
  * on import: an accordion. Its disclosures are `<uni-disclosure>` elements
  * (`@uniaria/elements/disclosure`) with a `value`; one without stays on its
- * own. `default-value` takes the expanded values as JSON, and `multiple`
- * lets several stay expanded.
+ * own. `default-value` takes the expanded values as JSON, `multiple` lets
+ * several stay expanded, and `collapsible="false"` keeps the expanded one
+ * from collapsing.
  *
  * ```html
  * <uni-disclosure-group default-value='["shipping"]'>

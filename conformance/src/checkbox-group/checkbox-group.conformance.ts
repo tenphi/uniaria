@@ -7,7 +7,8 @@
  * and spoken output, and the `name` and focus-visible the gate 3 API review
  * added (@tenphi, 2026-10-16). The checkboxes are nested Checkbox
  * components; their own behavior is Checkbox's suite. Everything here is
- * phase 3.
+ * phase 3, except the parent checkbox (phase 24; owner, 2026-12-08, #362),
+ * whose state and press come from the group's other checkboxes.
  */
 
 import { defineConformance, h, nested, partSelector } from '@uniaria/testing';
@@ -23,6 +24,7 @@ import type { CheckboxGroupProps, CheckboxGroupState } from './types';
 type MountedGroup = Mounted<CheckboxGroupProps, CheckboxGroupState>;
 
 const PHASE = { phase: 3 } as const;
+const PARENT = { phase: 24 } as const;
 
 const PARTS = ['root', 'label', 'description', 'error'];
 
@@ -54,6 +56,59 @@ function option(
       h('span', { part: 'label' }, label),
     ),
   );
+}
+
+/** The group's parent checkbox "Select all", with no name of its own. */
+function parent(
+  props: Readonly<Record<string, unknown>> = {},
+): TemplateComponent {
+  return nested(
+    'checkbox',
+    { isParent: true, labelElementType: 'span', ...props },
+    h(
+      'label',
+      { part: 'root' },
+      h('input', { part: 'input', type: 'checkbox' }),
+      h('span', { part: 'label' }, 'Select all'),
+    ),
+  );
+}
+
+/** Email and SMS after a parent checkbox, or the options given. */
+function withParent(
+  options: readonly TemplateComponent[] = [
+    option('email', 'Email'),
+    option('sms', 'SMS'),
+  ],
+): TemplateElement[] {
+  return notify({ options: [parent(), ...options], hasDescription: false });
+}
+
+/** The parent's input and root, the first checkbox in each template. */
+function parentParts(mounted: MountedGroup): {
+  input: HTMLInputElement;
+  root: HTMLElement;
+} {
+  return {
+    input: inputs(mounted)[0]!,
+    root: boxParts(mounted, 'root')[0]!,
+  };
+}
+
+/** The parent's shown state, from its input and its root's attributes. */
+function parentState(mounted: MountedGroup): string {
+  const { input, root } = parentParts(mounted);
+  const shown = input.indeterminate
+    ? 'mixed'
+    : input.checked
+      ? 'checked'
+      : 'unchecked';
+  const marked = root.hasAttribute('data-indeterminate')
+    ? 'mixed'
+    : root.hasAttribute('data-selected')
+      ? 'checked'
+      : 'unchecked';
+  return shown === marked ? shown : `${shown}, marked ${marked}`;
 }
 
 interface NotifyOptions {
@@ -694,6 +749,231 @@ export const checkboxGroupConformance = defineConformance<
         );
       },
       PHASE,
+    );
+  });
+
+  group('a parent checkbox', () => {
+    scenario(
+      'shows unchecked, mixed or checked from the other checkboxes',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({ template: withParent(), events: EVENTS });
+        const [, email, sms] = inputs(mounted);
+        expect(parentState(mounted)).toBe('unchecked');
+
+        await pointer.click(email!);
+        expect(parentState(mounted)).toBe('mixed');
+        await pointer.click(sms!);
+        expect(parentState(mounted)).toBe('checked');
+        await pointer.click(email!);
+        expect(parentState(mounted)).toBe('mixed');
+        expect(mounted.state().value).toEqual(['sms']);
+      },
+      PARENT,
+    );
+
+    scenario(
+      'a press on an unchecked or mixed parent selects every checkbox, and one on a checked parent clears them',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({ template: withParent(), events: EVENTS });
+        const { input } = parentParts(mounted);
+
+        await pointer.click(input);
+        expect(mounted.state().value).toEqual(['email', 'sms']);
+        expect(checked(mounted)).toEqual([true, true, true]);
+        await pointer.click(input);
+        expect(mounted.state().value).toEqual([]);
+        expect(checked(mounted)).toEqual([false, false, false]);
+
+        await pointer.click(inputs(mounted)[2]!);
+        await pointer.click(input);
+        // Newly selected values go last; the others stay where they are.
+        expect(changes(mounted)).toEqual([
+          ['email', 'sms'],
+          [],
+          ['sms'],
+          ['sms', 'email'],
+        ]);
+        expect(parentState(mounted)).toBe('checked');
+      },
+      PARENT,
+    );
+
+    scenario(
+      'Space on the parent does what a press does',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: withParent(),
+          props: { defaultValue: ['sms'] },
+          events: EVENTS,
+        });
+        parentParts(mounted).input.focus();
+        await keyboard.press('Space');
+        expect(changes(mounted)).toEqual([['sms', 'email']]);
+        await keyboard.press('Space');
+        expect(changes(mounted)).toEqual([['sms', 'email'], []]);
+        expect(parentState(mounted)).toBe('unchecked');
+      },
+      PARENT,
+    );
+
+    scenario(
+      'a disabled or read-only checkbox keeps its state, and the parent counts only the others',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: withParent([
+            option('email', 'Email'),
+            option('sms', 'SMS', { isDisabled: true }),
+            option('push', 'Push', { isReadOnly: true }),
+          ]),
+          props: { defaultValue: ['sms'] },
+          events: EVENTS,
+        });
+        const { input } = parentParts(mounted);
+        expect(parentState(mounted)).toBe('mixed');
+
+        await pointer.click(input);
+        expect(mounted.state().value).toEqual(['sms', 'email']);
+        // Push, read-only, stays as it was, and a press can change no other.
+        expect(checked(mounted)).toEqual([true, true, true, false]);
+        expect(parentState(mounted)).toBe('checked');
+
+        await pointer.click(input);
+        expect(mounted.state().value).toEqual(['sms']);
+        expect(parentState(mounted)).toBe('mixed');
+      },
+      PARENT,
+    );
+
+    scenario(
+      'a parent whose checkboxes are all disabled changes nothing',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: withParent([
+            option('email', 'Email', { isDisabled: true }),
+            option('sms', 'SMS', { isDisabled: true }),
+          ]),
+          events: EVENTS,
+        });
+        await pointer.click(parentParts(mounted).input);
+        expect(changes(mounted)).toEqual([]);
+        expect(parentState(mounted)).toBe('unchecked');
+      },
+      PARENT,
+    );
+
+    scenario(
+      'controlled: a press on the parent only asks, and it shows the value until the consumer accepts',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: withParent(),
+          props: { value: ['email'] },
+          events: EVENTS,
+        });
+        await pointer.click(parentParts(mounted).input);
+        expect(changes(mounted)).toEqual([['email', 'sms']]);
+        expect(parentState(mounted)).toBe('mixed');
+
+        await mounted.setProps({ value: ['email', 'sms'] });
+        expect(parentState(mounted)).toBe('checked');
+      },
+      PARENT,
+    );
+
+    scenario(
+      "aria-controls lists the other checkboxes' inputs, by the ids they carry",
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: withParent([
+            option('email', 'Email'),
+            option('sms', 'SMS', {}, { id: 'sms-box' }),
+          ]),
+        });
+        const [, email, sms] = inputs(mounted);
+        expect(sms!.id).toBe('sms-box');
+        expect(parentParts(mounted).input.getAttribute('aria-controls')).toBe(
+          `${email!.id} sms-box`,
+        );
+      },
+      PARENT,
+    );
+
+    scenario(
+      'the parent adds no value and submits nothing',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: h('form', null, ...withParent()),
+          props: { name: 'channels' },
+          events: EVENTS,
+        });
+        const { input } = parentParts(mounted);
+        await pointer.click(input);
+        expect(mounted.state().value).toEqual(['email', 'sms']);
+        expect(input.hasAttribute('name')).toBe(false);
+        const form = mounted.container.querySelector('form')!;
+        expect([...new FormData(form).entries()]).toEqual([
+          ['channels', 'email'],
+          ['channels', 'sms'],
+        ]);
+      },
+      PARENT,
+    );
+
+    scenario(
+      'allValues gives the parent its state without its checkboxes, and a press selects every value',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: notify({ options: [parent()], hasDescription: false }),
+          props: { allValues: ['email', 'sms', 'push'], defaultValue: ['sms'] },
+          events: EVENTS,
+        });
+        const { input } = parentParts(mounted);
+        expect(parentState(mounted)).toBe('mixed');
+
+        await pointer.click(input);
+        expect(changes(mounted)).toEqual([['sms', 'email', 'push']]);
+        expect(parentState(mounted)).toBe('checked');
+        await pointer.click(input);
+        expect(changes(mounted).at(-1)).toEqual([]);
+        expect(parentState(mounted)).toBe('unchecked');
+      },
+      PARENT,
+    );
+
+    scenario(
+      'a disabled group disables the parent too',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: withParent(),
+          props: { isDisabled: true },
+        });
+        expect(parentParts(mounted).input.disabled).toBe(true);
+      },
+      PARENT,
+    );
+
+    scenario(
+      'pressing the parent never re-renders the owner',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({ template: withParent(), events: EVENTS });
+        const renders = mounted.renderCount();
+
+        await pointer.click(parentParts(mounted).input);
+        await pointer.click(inputs(mounted)[1]!);
+        expect(changes(mounted)).toEqual([['email', 'sms'], ['sms']]);
+        expect(mounted.renderCount()).toBe(renders);
+      },
+      PARENT,
+    );
+
+    scenario(
+      'reads the parent with the checkboxes it controls',
+      async ({ mount, spoken }) => {
+        await mount({ template: withParent() });
+        expect(await spoken()).toContain(
+          'checkbox, Select all, not checked, 2 controls',
+        );
+      },
+      PARENT,
     );
   });
 

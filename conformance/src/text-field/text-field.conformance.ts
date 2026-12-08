@@ -4,18 +4,35 @@
  * native input or textarea, the value (uncontrolled, controlled and
  * buffered, form reset), disabled and read-only, hover and focus on every
  * part, the wrapper press, public state, render counts and spoken output.
- * Field's own linking is Field's suite. Everything here is phase 3.
+ * Field's own linking is Field's suite. Everything here is phase 3, except
+ * what TextField caught up with UI SDK on 2026-12-08 (owner, #362): the
+ * `clear` part and Escape, `data-filled`, a textarea that grows, the
+ * submit shortcut and filtering keystrokes with `cancel()`, at phase 24.
+ * IME composition, which Playwright can't drive in every engine, is left
+ * to TextInput's browser tests.
  */
 
 import { defineConformance, h } from '@uniaria/testing';
-import type { Mounted, TemplateElement, TemplateNode } from '@uniaria/testing';
+import type {
+  KeyboardInput,
+  Mounted,
+  TemplateElement,
+  TemplateNode,
+} from '@uniaria/testing';
 import { expect } from 'vitest';
 
-import type { TextFieldProps, TextFieldState } from './types';
+import type {
+  TextFieldProps,
+  TextFieldState,
+  ValueChangeDetails,
+} from './types';
 
 type MountedField = Mounted<TextFieldProps, TextFieldState>;
 
 const PHASE = { phase: 3 } as const;
+
+/** The catch-up with UI SDK (owner, 2026-12-08, #362). */
+const CATCH_UP = { phase: 24 } as const;
 
 const PARTS = ['root', 'wrapper', 'label', 'input', 'description', 'error'];
 
@@ -109,6 +126,129 @@ function expectOnEveryPart(
 /** A form with the field and a reset button. */
 function inForm(field: TemplateElement): TemplateElement {
   return h('form', null, field, h('button', { type: 'reset' }, 'Reset'));
+}
+
+/** The consumer's clear button, named "Clear". */
+function clearButton(): TemplateElement {
+  return h(
+    'button',
+    { part: 'clear', type: 'button', 'aria-label': 'Clear' },
+    '×',
+  );
+}
+
+/** The email field with a clear button after the input, in the wrapper. */
+function clearable(): TemplateElement {
+  return h(
+    'div',
+    { part: 'root' },
+    h('label', { part: 'label' }, 'Email'),
+    h(
+      'div',
+      { part: 'wrapper' },
+      h('input', { part: 'input', name: 'email' }),
+      clearButton(),
+    ),
+    h('p', { part: 'description' }, 'We never share it'),
+    h('p', { part: 'error' }, 'Enter a valid email'),
+  );
+}
+
+/** Every part of `clearable()`. */
+const CLEARABLE_PARTS = [...PARTS, 'clear'];
+
+/** The events the catch-up scenarios record. */
+const SUBMIT_EVENTS = ['valueChange', 'valueSubmit'];
+
+/** The `valueSubmit` details so far, in order. */
+function submits(mounted: MountedField): unknown[] {
+  return mounted.events
+    .filter((event) => event.name === 'valueSubmit')
+    .map((event) => event.detail);
+}
+
+/**
+ * A labelled textarea whose lines are 20px high, with no padding or
+ * border, so its height is its lines times 20 while it grows. `style`
+ * adds the consumer's own CSS.
+ */
+function message(style = ''): TemplateElement {
+  return h(
+    'div',
+    { part: 'root' },
+    h('label', { part: 'label' }, 'Message'),
+    h('textarea', {
+      part: 'input',
+      name: 'message',
+      rows: '1',
+      style: `font: 16px/20px monospace; padding: 0; border: 0; width: 240px; resize: none; ${style}`,
+    }),
+  );
+}
+
+/** The textarea's rendered height, in CSS pixels. */
+function heightOf(mounted: MountedField): number {
+  return mounted.part('input').getBoundingClientRect().height;
+}
+
+/** Whether every `keydown` that reached the window was prevented, in order. */
+function watchKeydowns(): { prevented: boolean[]; stop(): void } {
+  const prevented: boolean[] = [];
+  const onKeyDown = (event: KeyboardEvent) => {
+    prevented.push(event.defaultPrevented);
+  };
+  window.addEventListener('keydown', onKeyDown);
+  return {
+    prevented,
+    stop: () => window.removeEventListener('keydown', onKeyDown),
+  };
+}
+
+/** Holds `modifiers` while pressing `key`. */
+async function chord(
+  keyboard: KeyboardInput,
+  modifiers: readonly string[],
+  key: string,
+): Promise<void> {
+  for (const modifier of modifiers) await keyboard.down(modifier);
+  await keyboard.press(key);
+  for (const modifier of [...modifiers].reverse()) await keyboard.up(modifier);
+}
+
+/** Mod: Meta (Command) on Apple devices, Control elsewhere. */
+function mod(): string {
+  return /^(Mac|iPhone|iPad)/i.test(navigator.platform) ? 'Meta' : 'Control';
+}
+
+/** A change a consumer saw, and whether they cancelled it. */
+interface SeenChange {
+  readonly value: string;
+  readonly reason: string;
+  readonly isCanceled: boolean;
+}
+
+/**
+ * A consumer's `onValueChange` that cancels the values `isRefused` says no
+ * to, and every change it saw, in order.
+ */
+function refusing(isRefused: (value: string) => boolean): {
+  seen: SeenChange[];
+  onValueChange: (value: string, details: ValueChangeDetails) => void;
+} {
+  const seen: SeenChange[] = [];
+  return {
+    seen,
+    onValueChange: (value, details) => {
+      const isCanceled = isRefused(value);
+      if (isCanceled) details.cancel();
+      seen.push({ value, reason: details.reason, isCanceled });
+    },
+  };
+}
+
+/** Anything but digits, as a digits-only field refuses. */
+function isNotDigits(value: string): boolean {
+  return !/^\d*$/.test(value);
 }
 
 export const textFieldConformance = defineConformance<
@@ -788,6 +928,675 @@ export const textFieldConformance = defineConformance<
         expect.soft(await screenReader.spoken()).toMatch(heard.typed);
       },
       { ...PHASE, needs: ['screenReader'] },
+    );
+  });
+
+  group('clearing', () => {
+    scenario(
+      'the clear part stays out of the tab order and is hidden until there is text to clear',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({ template: clearable() });
+        const input = inputOf(mounted);
+        const clear = mounted.part('clear');
+        expect(clear.getAttribute('tabindex')).toBe('-1');
+        expect(clear.hidden).toBe(true);
+
+        input.focus();
+        await typeText(keyboard, 'a');
+        expect(clear.hidden).toBe(false);
+        expect(clear.getAttribute('tabindex')).toBe('-1');
+
+        await keyboard.press('Backspace');
+        expect(clear.hidden).toBe(true);
+      },
+      CATCH_UP,
+    );
+
+    scenario(
+      'the clear part hides while the field is disabled or read-only, even with text',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: clearable(),
+          props: { defaultValue: 'jane', isDisabled: true },
+        });
+        const clear = mounted.part('clear');
+        expect(clear.hidden).toBe(true);
+
+        await mounted.setProps({ isDisabled: false, isReadOnly: true });
+        expect(clear.hidden).toBe(true);
+
+        await mounted.setProps({ isReadOnly: false });
+        expect(clear.hidden).toBe(false);
+      },
+      CATCH_UP,
+    );
+
+    scenario(
+      'a press clears the value and keeps focus in the input',
+      async ({ mount, keyboard, pointer }) => {
+        const mounted = await mount({
+          template: clearable(),
+          events: EVENTS,
+        });
+        const input = inputOf(mounted);
+        const clear = mounted.part('clear');
+        input.focus();
+        await typeText(keyboard, 'ab');
+        mounted.clearEvents();
+
+        await pointer.click(clear);
+        expect(changes(mounted)).toEqual(['']);
+        expect(input.value).toBe('');
+        expect(mounted.state().value).toBe('');
+        expect(document.activeElement).toBe(input);
+        expect(clear.hidden).toBe(true);
+      },
+      CATCH_UP,
+    );
+
+    scenario(
+      'a press with focus elsewhere moves focus to the input, never to the button',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: [h('button', { type: 'button' }, 'Before'), clearable()],
+          props: { defaultValue: 'jane' },
+          events: EVENTS,
+        });
+        mounted.container.querySelector<HTMLElement>('button')!.focus();
+
+        await pointer.click(mounted.part('clear'));
+        expect(changes(mounted)).toEqual(['']);
+        expect(document.activeElement).toBe(inputOf(mounted));
+      },
+      CATCH_UP,
+    );
+
+    scenario(
+      'a controlled field asks for an empty value and clears once the consumer passes it',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: clearable(),
+          props: { value: 'jane' },
+          events: EVENTS,
+        });
+        const input = inputOf(mounted);
+
+        await pointer.click(mounted.part('clear'));
+        expect(changes(mounted)).toEqual(['']);
+        expect(input.value).toBe('jane');
+
+        await mounted.setProps({ value: '' });
+        expect(input.value).toBe('');
+        expect(mounted.part('clear').hidden).toBe(true);
+      },
+      CATCH_UP,
+    );
+
+    scenario(
+      'Escape clears a filled field that has a clear part and is prevented; on an empty one it propagates',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: clearable(),
+          events: EVENTS,
+        });
+        const input = inputOf(mounted);
+        input.focus();
+        await typeText(keyboard, 'ab');
+        mounted.clearEvents();
+        const keys = watchKeydowns();
+        try {
+          await keyboard.press('Escape');
+          expect(changes(mounted)).toEqual(['']);
+          expect(input.value).toBe('');
+          expect(document.activeElement).toBe(input);
+
+          await keyboard.press('Escape');
+          expect(changes(mounted)).toEqual(['']);
+          expect(keys.prevented).toEqual([true, false]);
+        } finally {
+          keys.stop();
+        }
+      },
+      CATCH_UP,
+    );
+
+    scenario(
+      'Escape is left alone without a clear part',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: email(),
+          props: { defaultValue: 'jane' },
+          events: EVENTS,
+        });
+        const input = inputOf(mounted);
+        input.focus();
+        const keys = watchKeydowns();
+        try {
+          await keyboard.press('Escape');
+          expect(keys.prevented).toEqual([false]);
+        } finally {
+          keys.stop();
+        }
+        expect(input.value).toBe('jane');
+        expect(changes(mounted)).toEqual([]);
+      },
+      CATCH_UP,
+    );
+
+    scenario(
+      'Escape is left alone in a read-only field',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: clearable(),
+          props: { defaultValue: 'jane', isReadOnly: true },
+          events: EVENTS,
+        });
+        const input = inputOf(mounted);
+        input.focus();
+        const keys = watchKeydowns();
+        try {
+          await keyboard.press('Escape');
+          expect(keys.prevented).toEqual([false]);
+        } finally {
+          keys.stop();
+        }
+        expect(input.value).toBe('jane');
+        expect(changes(mounted)).toEqual([]);
+      },
+      CATCH_UP,
+    );
+
+    scenario(
+      'reads the clear button only while it can clear',
+      async ({ mount, spoken }) => {
+        const mounted = await mount({ template: clearable() });
+        expect(await spoken()).not.toContain('button, Clear');
+
+        await mounted.setProps({ defaultValue: 'jane' });
+        const phrases = await spoken();
+        expect(phrases).toContain('textbox, Email, jane, We never share it');
+        expect(phrases).toContain('button, Clear');
+      },
+      CATCH_UP,
+    );
+  });
+
+  group('input group', () => {
+    scenario(
+      'data-filled marks every part while the input has text',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({ template: clearable() });
+        const input = inputOf(mounted);
+        for (const name of CLEARABLE_PARTS) {
+          expect(
+            mounted.part(name).hasAttribute('data-filled'),
+            `data-filled on ${name}`,
+          ).toBe(false);
+        }
+
+        input.focus();
+        await typeText(keyboard, 'a');
+        for (const name of CLEARABLE_PARTS) {
+          expect(
+            mounted.part(name).hasAttribute('data-filled'),
+            `data-filled on ${name}`,
+          ).toBe(true);
+        }
+
+        await keyboard.press('Backspace');
+        expect(mounted.part('wrapper').hasAttribute('data-filled')).toBe(false);
+      },
+      CATCH_UP,
+    );
+
+    scenario(
+      'data-filled follows a controlled value, and typed text the consumer has not answered',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: clearable(),
+          props: { value: 'jane' },
+        });
+        const wrapper = mounted.part('wrapper');
+        expect(wrapper.hasAttribute('data-filled')).toBe(true);
+
+        await mounted.setProps({ value: '' });
+        expect(wrapper.hasAttribute('data-filled')).toBe(false);
+
+        inputOf(mounted).focus();
+        await typeText(keyboard, 'b');
+        expect(mounted.state().value).toBe('');
+        expect(wrapper.hasAttribute('data-filled')).toBe(true);
+      },
+      CATCH_UP,
+    );
+
+    scenario(
+      'a press on an element with a tabindex inside the wrapper keeps its own focus',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: email({
+            inWrapper: [h('span', { id: 'chip', tabindex: '-1' }, 'Work')],
+          }),
+        });
+        const chip = mounted.container.querySelector('#chip')!;
+        await pointer.click(chip);
+        expect(document.activeElement).toBe(chip);
+      },
+      CATCH_UP,
+    );
+  });
+
+  group('growing a textarea', () => {
+    scenario(
+      'shouldAutoResize grows a textarea line by line and shrinks it back',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: message(),
+          props: { shouldAutoResize: true },
+        });
+        const input = mounted.part('input');
+        await expect.poll(() => heightOf(mounted)).toBeCloseTo(20, 0);
+
+        input.focus();
+        await typeText(keyboard, 'a');
+        await keyboard.press('Enter');
+        await typeText(keyboard, 'b');
+        await keyboard.press('Enter');
+        await typeText(keyboard, 'c');
+        await expect.poll(() => heightOf(mounted)).toBeCloseTo(60, 0);
+
+        for (let index = 0; index < 4; index++) {
+          await keyboard.press('Backspace');
+        }
+        expect((input as HTMLTextAreaElement).value).toBe('a');
+        await expect.poll(() => heightOf(mounted)).toBeCloseTo(20, 0);
+      },
+      CATCH_UP,
+    );
+
+    scenario(
+      'grows to fit a value set from outside',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: message(),
+          props: { shouldAutoResize: true, value: 'one' },
+        });
+        await expect.poll(() => heightOf(mounted)).toBeCloseTo(20, 0);
+
+        await mounted.setProps({ value: 'one\ntwo\nthree\nfour' });
+        await expect.poll(() => heightOf(mounted)).toBeCloseTo(80, 0);
+      },
+      CATCH_UP,
+    );
+
+    scenario(
+      'stops at the CSS max-height, and the textarea scrolls past it',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: message('max-height: 40px;'),
+          props: { shouldAutoResize: true, defaultValue: 'a\nb\nc\nd\ne' },
+        });
+        const input = mounted.part('input');
+        await expect.poll(() => heightOf(mounted)).toBeCloseTo(40, 0);
+        expect(input.scrollHeight).toBeGreaterThan(input.clientHeight);
+      },
+      CATCH_UP,
+    );
+
+    scenario(
+      'keeps its rows without shouldAutoResize, and goes back to them when it is turned off',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: message(),
+          props: { defaultValue: 'a\nb\nc' },
+        });
+        const rowsHeight = heightOf(mounted);
+
+        await mounted.setProps({ shouldAutoResize: true });
+        await expect.poll(() => heightOf(mounted)).toBeCloseTo(60, 0);
+
+        await mounted.setProps({ shouldAutoResize: false });
+        await expect.poll(() => heightOf(mounted)).toBeCloseTo(rowsHeight, 0);
+      },
+      CATCH_UP,
+    );
+
+    scenario(
+      "the consumer's inline height wins",
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: message('height: 50px;'),
+          props: { shouldAutoResize: true },
+        });
+        mounted.part('input').focus();
+        await typeText(keyboard, 'a');
+        await keyboard.press('Enter');
+        await typeText(keyboard, 'b');
+        await keyboard.press('Enter');
+        await typeText(keyboard, 'c');
+        expect(heightOf(mounted)).toBeCloseTo(50, 0);
+      },
+      CATCH_UP,
+    );
+  });
+
+  group('submit shortcut', () => {
+    scenario(
+      "'enter': Enter reports valueSubmit outside a form and adds no line; Shift+Enter adds one",
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: message(),
+          props: { submitShortcut: 'enter' },
+          events: SUBMIT_EVENTS,
+        });
+        const input = mounted.part('input') as HTMLTextAreaElement;
+        input.focus();
+        await typeText(keyboard, 'hi');
+        await keyboard.press('Enter');
+        expect(submits(mounted)).toEqual(['hi']);
+        expect(input.value).toBe('hi');
+
+        await chord(keyboard, ['Shift'], 'Enter');
+        await typeText(keyboard, 'yo');
+        expect(input.value).toBe('hi\nyo');
+        expect(submits(mounted)).toEqual(['hi']);
+
+        await keyboard.press('Enter');
+        expect(submits(mounted)).toEqual(['hi', 'hi\nyo']);
+      },
+      CATCH_UP,
+    );
+
+    scenario(
+      "'mod+enter': Enter adds a line and Mod+Enter submits",
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: message(),
+          props: { submitShortcut: 'mod+enter' },
+          events: SUBMIT_EVENTS,
+        });
+        const input = mounted.part('input') as HTMLTextAreaElement;
+        input.focus();
+        await typeText(keyboard, 'a');
+        await keyboard.press('Enter');
+        await typeText(keyboard, 'b');
+        expect(input.value).toBe('a\nb');
+        expect(submits(mounted)).toEqual([]);
+
+        await chord(keyboard, [mod()], 'Enter');
+        expect(submits(mounted)).toEqual(['a\nb']);
+        expect(input.value).toBe('a\nb');
+      },
+      CATCH_UP,
+    );
+
+    scenario(
+      'another modifier with the shortcut leaves the key alone',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: message(),
+          props: { submitShortcut: 'enter' },
+          events: SUBMIT_EVENTS,
+        });
+        mounted.part('input').focus();
+        await typeText(keyboard, 'a');
+        await chord(keyboard, ['Alt'], 'Enter');
+        await chord(keyboard, [mod()], 'Enter');
+        expect(submits(mounted)).toEqual([]);
+      },
+      CATCH_UP,
+    );
+
+    scenario(
+      'in a form, the shortcut submits the form instead of reporting valueSubmit',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: h('form', null, message()),
+          props: { submitShortcut: 'enter' },
+          events: SUBMIT_EVENTS,
+        });
+        const form = mounted.container.querySelector('form')!;
+        let submitted = 0;
+        form.addEventListener('submit', (event) => {
+          event.preventDefault();
+          submitted += 1;
+        });
+        const input = mounted.part('input') as HTMLTextAreaElement;
+        input.focus();
+        await typeText(keyboard, 'hi');
+        await keyboard.press('Enter');
+        expect(submitted).toBe(1);
+        expect(submits(mounted)).toEqual([]);
+        expect(input.value).toBe('hi');
+      },
+      CATCH_UP,
+    );
+
+    scenario(
+      'without submitShortcut, Enter adds a line and submits nothing',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: h('form', null, message()),
+          events: SUBMIT_EVENTS,
+        });
+        const form = mounted.container.querySelector('form')!;
+        let submitted = 0;
+        form.addEventListener('submit', (event) => {
+          event.preventDefault();
+          submitted += 1;
+        });
+        const input = mounted.part('input') as HTMLTextAreaElement;
+        input.focus();
+        await typeText(keyboard, 'a');
+        await keyboard.press('Enter');
+        expect(input.value).toBe('a\n');
+        expect(submitted).toBe(0);
+        expect(submits(mounted)).toEqual([]);
+      },
+      CATCH_UP,
+    );
+
+    scenario(
+      'an input leaves Enter to the browser',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: email({ input: h('input', { part: 'input' }) }),
+          props: { submitShortcut: 'enter' },
+          events: SUBMIT_EVENTS,
+        });
+        inputOf(mounted).focus();
+        await typeText(keyboard, 'a');
+        const keys = watchKeydowns();
+        try {
+          await keyboard.press('Enter');
+          expect(keys.prevented).toEqual([false]);
+        } finally {
+          keys.stop();
+        }
+        expect(submits(mounted)).toEqual([]);
+      },
+      CATCH_UP,
+    );
+  });
+
+  group('catch-up renders', () => {
+    scenario(
+      'clearing, growing and submitting never re-render the owner',
+      async ({ mount, keyboard, pointer }) => {
+        const mounted = await mount({
+          template: h(
+            'div',
+            { part: 'root' },
+            h('label', { part: 'label' }, 'Message'),
+            h(
+              'div',
+              { part: 'wrapper' },
+              h('textarea', { part: 'input', rows: '1' }),
+              clearButton(),
+            ),
+          ),
+          props: { shouldAutoResize: true, submitShortcut: 'enter' },
+          events: SUBMIT_EVENTS,
+        });
+        const renders = mounted.renderCount();
+        mounted.part('input').focus();
+        await typeText(keyboard, 'hi');
+        await chord(keyboard, ['Shift'], 'Enter');
+        await typeText(keyboard, 'yo');
+        await keyboard.press('Enter');
+        await pointer.click(mounted.part('clear'));
+        await typeText(keyboard, 'a');
+        await keyboard.press('Escape');
+
+        expect(submits(mounted)).toEqual(['hi\nyo']);
+        expect(mounted.renderCount()).toBe(renders);
+      },
+      CATCH_UP,
+    );
+  });
+
+  group('filtering keystrokes', () => {
+    scenario(
+      'a cancelled edit goes back with its caret, and an accepted one stays',
+      async ({ mount, keyboard }) => {
+        const digits = refusing(isNotDigits);
+        const mounted = await mount({
+          template: email({ input: h('input', { part: 'input' }) }),
+          props: { onValueChange: digits.onValueChange },
+        });
+        const input = inputOf(mounted);
+        input.focus();
+        await typeText(keyboard, '12');
+        await keyboard.press('ArrowLeft');
+        await keyboard.press('a');
+        expect(input.value).toBe('12');
+        expect([input.selectionStart, input.selectionEnd]).toEqual([1, 1]);
+        expect(mounted.state().value).toBe('12');
+
+        await keyboard.press('3');
+        expect(input.value).toBe('132');
+        expect([input.selectionStart, input.selectionEnd]).toEqual([2, 2]);
+        expect(mounted.state().value).toBe('132');
+        expect(digits.seen).toEqual([
+          { value: '1', reason: 'input', isCanceled: false },
+          { value: '12', reason: 'input', isCanceled: false },
+          { value: '1a2', reason: 'input', isCanceled: true },
+          { value: '132', reason: 'input', isCanceled: false },
+        ]);
+      },
+      CATCH_UP,
+    );
+
+    scenario(
+      'a cancelled edit in a controlled field goes back at once with its caret, not on blur',
+      async ({ mount, keyboard }) => {
+        const digits = refusing(isNotDigits);
+        const mounted = await mount({
+          template: email({ input: h('input', { part: 'input' }) }),
+          props: { value: '12', onValueChange: digits.onValueChange },
+        });
+        const input = inputOf(mounted);
+        input.focus();
+        await keyboard.press('End');
+        await keyboard.press('ArrowLeft');
+        await keyboard.press('a');
+        expect(input.value).toBe('12');
+        expect([input.selectionStart, input.selectionEnd]).toEqual([1, 1]);
+        expect(document.activeElement).toBe(input);
+
+        await keyboard.press('End');
+        await keyboard.press('3');
+        expect(input.value).toBe('123');
+        expect(mounted.state().value).toBe('12');
+
+        await mounted.setProps({ value: '123' });
+        expect(input.value).toBe('123');
+        expect(digits.seen).toEqual([
+          { value: '1a2', reason: 'input', isCanceled: true },
+          { value: '123', reason: 'input', isCanceled: false },
+        ]);
+      },
+      CATCH_UP,
+    );
+
+    scenario(
+      'an input event that leaves the text as it was reports nothing',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: email({ input: h('input', { part: 'input' }) }),
+          props: { defaultValue: 'abc' },
+          events: EVENTS,
+        });
+        const input = inputOf(mounted);
+        input.focus();
+        await keyboard.press('End');
+        await chord(keyboard, ['Shift'], 'ArrowLeft');
+        await keyboard.press('c');
+        expect(input.value).toBe('abc');
+        expect(changes(mounted)).toEqual([]);
+
+        await keyboard.press('d');
+        expect(changes(mounted)).toEqual(['abcd']);
+      },
+      CATCH_UP,
+    );
+
+    scenario(
+      'a cancelled clear keeps the text, from the clear part and from Escape',
+      async ({ mount, keyboard, pointer }) => {
+        const keep = refusing((value) => value === '');
+        const mounted = await mount({
+          template: clearable(),
+          props: { defaultValue: 'jane', onValueChange: keep.onValueChange },
+        });
+        const input = inputOf(mounted);
+        const clear = mounted.part('clear');
+
+        await pointer.click(clear);
+        expect(input.value).toBe('jane');
+        expect(mounted.state().value).toBe('jane');
+        expect(clear.hidden).toBe(false);
+        expect(document.activeElement).toBe(input);
+
+        await keyboard.press('Escape');
+        expect(input.value).toBe('jane');
+        expect(mounted.state().value).toBe('jane');
+        expect(mounted.part('wrapper').hasAttribute('data-filled')).toBe(true);
+        expect(keep.seen).toEqual([
+          { value: '', reason: 'clear', isCanceled: true },
+          { value: '', reason: 'clear', isCanceled: true },
+        ]);
+      },
+      CATCH_UP,
+    );
+
+    scenario(
+      'cancelling never re-renders the owner',
+      async ({ mount, keyboard, pointer }) => {
+        const digits = refusing((value) => value === '' || isNotDigits(value));
+        const mounted = await mount({
+          template: clearable(),
+          props: { defaultValue: '12', onValueChange: digits.onValueChange },
+        });
+        const input = inputOf(mounted);
+        const renders = mounted.renderCount();
+        input.focus();
+        await keyboard.press('End');
+        await keyboard.press('a');
+        await keyboard.press('3');
+        await pointer.click(mounted.part('clear'));
+        await keyboard.press('Escape');
+
+        expect(input.value).toBe('123');
+        expect(digits.seen.map((change) => change.isCanceled)).toEqual([
+          true,
+          false,
+          true,
+          true,
+        ]);
+        expect(mounted.renderCount()).toBe(renders);
+      },
+      CATCH_UP,
     );
   });
 });

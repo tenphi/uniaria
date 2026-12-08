@@ -198,6 +198,8 @@ and `data-indeterminate` on every part. It is presentational and independent
 of `isSelected`. A click selects an indeterminate checkbox that isn't
 selected, as the browser does, and the dash stays as long as the prop is
 true: you clear it. A "select all" checkbox computes both from its rows.
+In a [CheckboxGroup](./checkbox-group.mdx), `isParent` does it for you (see
+[Select all](./checkbox-group.mdx#select-all)).
 
 <Tabs label="Indeterminate">
 <Tab label="React">
@@ -312,22 +314,23 @@ You own every part's content. UniAria fills none of them.
 
 ## Props
 
-| Prop                      | Attribute                 | Type       | Default   | Description                                                                                                                  |
-| ------------------------- | ------------------------- | ---------- | --------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `isSelected`              | — (property)              | `boolean`  | —         | The state, controlled. Pair it with `onSelectedChange`.                                                                      |
-| `defaultSelected`         | `default-selected`        | `boolean`  | `false`   | The starting state, uncontrolled. The element adopts the input's `checked`.                                                  |
-| `isIndeterminate`         | `indeterminate`           | `boolean`  | `false`   | Shows the dash. See Indeterminate.                                                                                           |
-| `isDisabled`              | `disabled`                | `boolean`  | `false`   | Native `disabled`: not focusable, never toggles, not submitted. Hides the error.                                             |
-| `isFocusableWhenDisabled` | `focusable-when-disabled` | `boolean`  | `false`   | While disabled, `aria-disabled` instead of `disabled`: focusable, so a tooltip can explain it, but never toggles or submits. |
-| `isReadOnly`              | `readonly`                | `boolean`  | `false`   | `aria-readonly="true"`, and every toggle is cancelled. Focusable and submitted.                                              |
-| `isRequired`              | `required`                | `boolean`  | `false`   | `aria-required="true"`, not the native `required`.                                                                           |
-| `isInvalid`               | `invalid`                 | `boolean`  | —         | `aria-invalid="true"`, and shows and announces the error. Unset in a [Form](./form.mdx), the form's errors decide it.        |
-| `value`                   | `value`                   | `string`   | —         | The checkbox's key in a CheckboxGroup's value, written to the input's `value`. Required in a group.                          |
-| `owner`                   | `group` (an id)           | `Instance` | —         | The [CheckboxGroup](./checkbox-group.mdx) of a checkbox that isn't inside it.                                                |
-| `inputId`                 | —                         | `string`   | generated | The input's `id` while the input has none of its own.                                                                        |
-| `labelElementType`        | — (read from the tag)     | `string`   | `'label'` | The label part's tag. `'span'` inside a `label` wrapper or root; only a `label` gets `for`.                                  |
-| `labelledBy`              | `labelled-by`             | `string`   | —         | More ids for `aria-labelledby`, after the label part's.                                                                      |
-| `describedBy`             | `described-by`            | `string`   | —         | More ids for `aria-describedby`, after the description's and the error's.                                                    |
+| Prop                      | Attribute                 | Type       | Default   | Description                                                                                                                                                                      |
+| ------------------------- | ------------------------- | ---------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `isSelected`              | — (property)              | `boolean`  | —         | The state, controlled. Pair it with `onSelectedChange`.                                                                                                                          |
+| `defaultSelected`         | `default-selected`        | `boolean`  | `false`   | The starting state, uncontrolled. The element adopts the input's `checked`.                                                                                                      |
+| `isIndeterminate`         | `indeterminate`           | `boolean`  | `false`   | Shows the dash. See Indeterminate.                                                                                                                                               |
+| `isDisabled`              | `disabled`                | `boolean`  | `false`   | Native `disabled`: not focusable, never toggles, not submitted. Hides the error.                                                                                                 |
+| `isFocusableWhenDisabled` | `focusable-when-disabled` | `boolean`  | `false`   | While disabled, `aria-disabled` instead of `disabled`: focusable, so a tooltip can explain it, but never toggles or submits.                                                     |
+| `isReadOnly`              | `readonly`                | `boolean`  | `false`   | `aria-readonly="true"`, and every toggle is cancelled. Focusable and submitted.                                                                                                  |
+| `isRequired`              | `required`                | `boolean`  | `false`   | `aria-required="true"`, not the native `required`.                                                                                                                               |
+| `isInvalid`               | `invalid`                 | `boolean`  | —         | `aria-invalid="true"`, and shows and announces the error. Unset in a [Form](./form.mdx), the form's errors decide it.                                                            |
+| `value`                   | `value`                   | `string`   | —         | The checkbox's key in a CheckboxGroup's value, written to the input's `value`. Required in a group, except on its parent.                                                        |
+| `isParent`                | `parent`                  | `boolean`  | `false`   | The "select all" checkbox of its [CheckboxGroup](./checkbox-group.mdx#select-all): its state comes from the others, and a press selects or clears them. Nothing outside a group. |
+| `owner`                   | `group` (an id)           | `Instance` | —         | The [CheckboxGroup](./checkbox-group.mdx) of a checkbox that isn't inside it.                                                                                                    |
+| `inputId`                 | —                         | `string`   | generated | The input's `id` while the input has none of its own.                                                                                                                            |
+| `labelElementType`        | — (read from the tag)     | `string`   | `'label'` | The label part's tag. `'span'` inside a `label` wrapper or root; only a `label` gets `for`.                                                                                      |
+| `labelledBy`              | `labelled-by`             | `string`   | —         | More ids for `aria-labelledby`, after the label part's.                                                                                                                          |
+| `describedBy`             | `described-by`            | `string`   | —         | More ids for `aria-describedby`, after the description's and the error's.                                                                                                        |
 
 In a [Form](./form.mdx), Checkbox also takes `name`, `form`, `validate`,
 `validationTrigger`, `validationDelay`, `validationMessages`, `dependsOn`,
@@ -358,18 +361,18 @@ beside UniAria's.
 
 ## State
 
-| Field             | Type      | Meaning                                                                                        |
-| ----------------- | --------- | ---------------------------------------------------------------------------------------------- |
-| `isSelected`      | `boolean` | The current state: the controlled value, the uncontrolled one, or the group's.                 |
-| `isIndeterminate` | `boolean` | The `isIndeterminate` prop.                                                                    |
-| `isFocused`       | `boolean` | The input has focus.                                                                           |
-| `isFocusVisible`  | `boolean` | The input has focus from a keyboard or assistive technology.                                   |
-| `isHovered`       | `boolean` | A mouse or pen is over the wrapper (without one, the root) or the input. Never while disabled. |
-| `isDisabled`      | `boolean` | Disabled, by the prop or the group.                                                            |
-| `isReadOnly`      | `boolean` | Read-only, by the prop or the group.                                                           |
-| `isRequired`      | `boolean` | Required, by the prop or the group.                                                            |
-| `isInvalid`       | `boolean` | Invalid, by the prop or the group.                                                             |
-| `isErrorShown`    | `boolean` | The error part is shown: invalid and not disabled.                                             |
+| Field             | Type      | Meaning                                                                                            |
+| ----------------- | --------- | -------------------------------------------------------------------------------------------------- |
+| `isSelected`      | `boolean` | The current state: the controlled value, the uncontrolled one, or the group's.                     |
+| `isIndeterminate` | `boolean` | The `isIndeterminate` prop; on a group's parent checkbox, whether some of the others are selected. |
+| `isFocused`       | `boolean` | The input has focus.                                                                               |
+| `isFocusVisible`  | `boolean` | The input has focus from a keyboard or assistive technology.                                       |
+| `isHovered`       | `boolean` | A mouse or pen is over the wrapper (without one, the root) or the input. Never while disabled.     |
+| `isDisabled`      | `boolean` | Disabled, by the prop or the group.                                                                |
+| `isReadOnly`      | `boolean` | Read-only, by the prop or the group.                                                               |
+| `isRequired`      | `boolean` | Required, by the prop or the group.                                                                |
+| `isInvalid`       | `boolean` | Invalid, by the prop or the group.                                                                 |
+| `isErrorShown`    | `boolean` | The error part is shown: invalid and not disabled.                                                 |
 
 To render something from state in React or Vue, select it, and the component
 renders again only when that value changes (Vue gives a ref):
