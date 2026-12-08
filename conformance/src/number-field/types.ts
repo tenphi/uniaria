@@ -24,6 +24,22 @@ export interface NumberFieldProps {
   labelElementType: string;
   labelledBy: string | undefined;
   describedBy: string | undefined;
+  /** Added on 2026-12-08 (owner, #362): which way the scrub area drags. */
+  scrubOrientation: 'horizontal' | 'vertical';
+  /** Added on 2026-12-08 (owner, #362): CSS pixels a scrub moves per step. */
+  pixelsPerStep: number | undefined;
+  /**
+   * The consumer's change callback, for scenarios that read a change's
+   * reason (the scrub area; owner, 2026-12-08, #362). It is passed as a
+   * consumer passes it: the prop in React and Vue, and on the element a
+   * `valuechange` listener.
+   */
+  onValueChange: (value: number | null, details: ValueChangeDetails) => void;
+}
+
+/** What a scenario reads from a change's details. */
+export interface ValueChangeDetails {
+  readonly reason: string;
 }
 
 export interface NumberFieldState {
@@ -38,4 +54,6 @@ export interface NumberFieldState {
   isRequired: boolean;
   isInvalid: boolean;
   isErrorShown: boolean;
+  /** Added on 2026-12-08 (owner, #362): a scrub is under way. */
+  isScrubbing: boolean;
 }
