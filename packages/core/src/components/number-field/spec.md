@@ -2,7 +2,7 @@
 
 Status: approved by @tenphi on 2026-10-17. Since 2026-12-06 (owner, #146),
 NumberField is Field and NumberInput: NumberInput holds the number behavior
-this spec describes (Value, Keyboard, Pointer, touch and wheel,
+this spec describes (Value, Keyboard, Pointer, touch and wheel, Scrubbing,
 Announcements, Focus), and NumberField adds Field's labelling, the form
 value and the tooltip link ([NumberInput](../composition.md#numberinput)).
 
@@ -21,6 +21,12 @@ The input is a native `<input type="text">`, not `type="number"`: a number
 input can't show a currency symbol, a percent sign or grouping, and its
 selection APIs throw.
 
+Added on 2026-12-08 (owner, #362), catching up with UI SDK's number input:
+a **scrub area**, a part dragged sideways (or up and down) to step the
+value, as the labels of a design tool's number fields are (Scrubbing). The
+mouse is locked while it drags where the browser allows it, and an
+optional drawn cursor stands in for the hidden one.
+
 - **WAI-ARIA pattern:** [Spinbutton](https://www.w3.org/WAI/ARIA/apg/patterns/spinbutton/)
   (`references/aria-practices/content/patterns/spinbutton/`, the quantity
   example). NumberField follows its keys and its buttons; the input's role is
@@ -31,7 +37,9 @@ selection APIs throw.
   `../composition.md`); Button (`ctx.use`, twice) for the increment and
   decrement parts; `press` and the live announcer from `dom/`. New in
   `dom/`: phone detection for the keyboard (`inputmode`). New dependency,
-  approved: `@internationalized/number` (Resolved questions 9).
+  approved: `@internationalized/number` (Resolved questions 9). Since
+  2026-12-08 (owner, #362): `createDrag` from `dom/` for the scrub area,
+  which gains pointer lock behind feature detection (Scrubbing).
 - **Owner:** none.
 - **Tooltip:** takes a Tooltip through its `tooltip` link (Tooltip spec,
   Resolved questions 2), as TextField: hover, focus and keys count on the
@@ -48,7 +56,20 @@ Not part of NumberField:
   the form checks `minValue`, `maxValue` and `step` and decides it (Form
   spec, Changes to approved specs).
 - **Scrubbing** (Zag's drag-to-change handle with pointer lock): pointer lock
-  is not Baseline. It can come later as its own part.
+  is not Baseline. It can come later as its own part. Changed on 2026-12-08
+  (owner, #362): it came as the `scrubArea` part, with pointer lock only
+  where the browser has it and steps by distance elsewhere (Scrubbing;
+  Resolved questions 12 and 13).
+- **Several scrub areas for one field**, or one outside the field (UI SDK
+  connects any number, through a controller). One `scrubArea` part, inside
+  the root, covers the label and the letter or icon beside the input
+  (Resolved questions 12).
+- **A smaller step with Alt** (UI SDK's `smallStep`). NumberField has no
+  step finer than `step`, which a commit snaps to (Resolved questions 16).
+- **A commit event at the end of a scrub** (UI SDK's `onValueCommit`).
+  `valueChange` already reports only commits and steps, never keystrokes,
+  and a scrub's steps are steps, as a held button's are (Resolved
+  questions 17).
 - **Formatting while typing** (grouping digits as they are typed): no reference
   does it; the text is formatted when it is committed.
 - **Numbers beyond a double** (big integers, exact decimals): values are
@@ -65,17 +86,19 @@ Not part of NumberField:
 
 ## Anatomy
 
-| Part        | Element               | Attributes UniAria owns                                                                                                                                                                                                                                                                | Notes                                                                                                                                                                               |
-| ----------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| root        | any; usually `div`    | state attributes                                                                                                                                                                                                                                                                       | Optional. The outermost element, around the label, the wrapper, the hidden input, the description and the error. No role (Resolved questions 1).                                    |
-| wrapper     | any; usually `div`    | state attributes                                                                                                                                                                                                                                                                       | Optional. The box around the input and the buttons. No role. A press on it outside any control focuses the input, as TextField's.                                                   |
-| label       | `label` by default    | as Field                                                                                                                                                                                                                                                                               |                                                                                                                                                                                     |
-| input       | `input`               | as Field's control; `type="text"`, `inputmode` (Keyboard on phones), `autocomplete="off"`, `autocorrect="off"`, `spellcheck="false"`, `aria-roledescription` (Resolved questions 1), `disabled`, `readonly`, the `value` property (the text), state attributes                         | The consumer owns `placeholder`, `autofocus`, `enterkeyhint`, `size`, `tabindex` and `form`. Not `name`: the hidden input carries it, so the form gets the number and not the text. |
-| increment   | `button`              | Button's (`type="button"`); `id` (unless it has one), `tabindex="-1"`, `aria-label` (`incrementLabel`, else "Increase"), `aria-labelledby` (itself and the label, with the default name only), `aria-controls` (the input), `aria-disabled` while it can't step (Resolved questions 5) | Optional. Out of the Tab order, as in the APG, React Aria and Zag: the arrow keys do the same. Still reachable by touch, voice control and a screen reader's browse mode.           |
-| decrement   | `button`              | as increment, with `decrementLabel`                                                                                                                                                                                                                                                    | Optional.                                                                                                                                                                           |
-| hiddenInput | `input type="hidden"` | the `value` property (the committed number, `''` when empty), `disabled` while the field is                                                                                                                                                                                            | Optional; the consumer puts `name` here (Resolved questions 4).                                                                                                                     |
-| description | any                   | as Field                                                                                                                                                                                                                                                                               |                                                                                                                                                                                     |
-| error       | any                   | as Field                                                                                                                                                                                                                                                                               |                                                                                                                                                                                     |
+| Part        | Element               | Attributes UniAria owns                                                                                                                                                                                                                                                                | Notes                                                                                                                                                                                                                                                                                                               |
+| ----------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| root        | any; usually `div`    | state attributes                                                                                                                                                                                                                                                                       | Optional. The outermost element, around the label, the wrapper, the hidden input, the description and the error. No role (Resolved questions 1).                                                                                                                                                                    |
+| wrapper     | any; usually `div`    | state attributes                                                                                                                                                                                                                                                                       | Optional. The box around the input and the buttons. No role. A press on it outside any control focuses the input, as TextField's.                                                                                                                                                                                   |
+| label       | `label` by default    | as Field                                                                                                                                                                                                                                                                               |                                                                                                                                                                                                                                                                                                                     |
+| input       | `input`               | as Field's control; `type="text"`, `inputmode` (Keyboard on phones), `autocomplete="off"`, `autocorrect="off"`, `spellcheck="false"`, `aria-roledescription` (Resolved questions 1), `disabled`, `readonly`, the `value` property (the text), state attributes                         | The consumer owns `placeholder`, `autofocus`, `enterkeyhint`, `size`, `tabindex` and `form`. Not `name`: the hidden input carries it, so the form gets the number and not the text.                                                                                                                                 |
+| increment   | `button`              | Button's (`type="button"`); `id` (unless it has one), `tabindex="-1"`, `aria-label` (`incrementLabel`, else "Increase"), `aria-labelledby` (itself and the label, with the default name only), `aria-controls` (the input), `aria-disabled` while it can't step (Resolved questions 5) | Optional. Out of the Tab order, as in the APG, React Aria and Zag: the arrow keys do the same. Still reachable by touch, voice control and a screen reader's browse mode.                                                                                                                                           |
+| decrement   | `button`              | as increment, with `decrementLabel`                                                                                                                                                                                                                                                    | Optional.                                                                                                                                                                                                                                                                                                           |
+| scrubArea   | any; usually `span`   | state attributes, `data-scrubbing`, `data-orientation`; inline `touch-action: none` and `user-select: none` while it can scrub, unless it has inline values of its own                                                                                                                 | Optional; added on 2026-12-08 (owner, #362). Dragged to step the value (Scrubbing). Anywhere inside the root: in the label around its text, or a letter or icon in the wrapper beside the input. No role, no ARIA, not focusable: a pointer-only affordance (Resolved questions 20). The consumer owns its content. |
+| scrubCursor | any; usually `span`   | `aria-hidden="true"`, `data-scrubbing`, `hidden` unless a scrub runs with the pointer locked; inline `position: fixed`, `left: 0`, `top: 0`, `pointer-events: none` and, while shown, `translate` (where the cursor is)                                                                | Optional; added on 2026-12-08 (owner, #362). Stands in for the mouse cursor the browser hides under pointer lock (Scrubbing; Resolved questions 14). The consumer owns its content, an icon.                                                                                                                        |
+| hiddenInput | `input type="hidden"` | the `value` property (the committed number, `''` when empty), `disabled` while the field is                                                                                                                                                                                            | Optional; the consumer puts `name` here (Resolved questions 4).                                                                                                                                                                                                                                                     |
+| description | any                   | as Field                                                                                                                                                                                                                                                                               |                                                                                                                                                                                                                                                                                                                     |
+| error       | any                   | as Field                                                                                                                                                                                                                                                                               |                                                                                                                                                                                                                                                                                                                     |
 
 Changed on 2026-10-19 (owner): the box is now the `wrapper` part; the root is
 the optional outermost element.
@@ -86,6 +109,12 @@ input), `data-focused`, `data-focus-visible`, `data-disabled`, `data-readonly`,
 description and error. The buttons carry Button's own: `data-pressed`,
 `data-hovered`, `data-focus-visible`, and `data-disabled` while they can't
 step (at a bound, read-only or the field disabled).
+
+Added on 2026-12-08 (owner, #362): the scrub area carries the field's state
+attributes too, and `data-scrubbing` marks the root, wrapper, label,
+input, description, error, scrub area and drawn cursor while a scrub runs.
+The scrub area also carries `data-orientation` (`horizontal` or
+`vertical`, from `scrubOrientation`).
 
 Without `incrementLabel` and `decrementLabel`, the buttons are named
 "Increase" and "Decrease" followed by the field's label, through
@@ -101,50 +130,53 @@ part that has none (root AGENTS.md → DOM, lifecycle and SSR).
 
 ## Props
 
-| Prop             | Type                       | Default                     | Bindable | Change event  | Notes                                                                                                                                                              |
-| ---------------- | -------------------------- | --------------------------- | -------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| value            | `number \| null`           | `null`                      | yes      | `valueChange` | The committed number; `null` when empty (Resolved questions 3). Reported on commit and on each step, never per keystroke. See Value.                               |
-| minValue         | `number \| undefined`      | —                           | no       | —             | Commits and steps stay at or above it. A minus sign can be typed only when it is unset or below 0.                                                                 |
-| maxValue         | `number \| undefined`      | —                           | no       | —             | Commits and steps stay at or below it.                                                                                                                             |
-| step             | `number \| undefined`      | —                           | no       | —             | When set, a commit snaps to it, counted from `minValue` (or 0). Steps move by it, else by 1, or 0.01 for `style: 'percent'` (1%).                                  |
-| pageStep         | `number \| undefined`      | 10 steps                    | no       | —             | What PageUp and PageDown move by (Resolved questions 6).                                                                                                           |
-| formatOptions    | `Intl.NumberFormatOptions` | `{}`                        | no       | —             | How the number is shown and read: `style` (`currency`, `percent`, `unit`), fraction digits, grouping, `signDisplay`, `currencySign`. Property only on the element. |
-| locale           | `string \| undefined`      | the input's language        | no       | —             | A BCP 47 tag; without it, the input's `lang` (the nearest one), else the browser's language (Resolved questions 10).                                               |
-| isWheelDisabled  | `boolean`                  | `false`                     | no       | —             | Turns off the wheel while focused (Resolved questions 7).                                                                                                          |
-| isDisabled       | `boolean`                  | `false`                     | no       | —             | As TextField's; the buttons can't step and the hidden input is disabled, so the form leaves the value out, as a disabled native field.                             |
-| isReadOnly       | `boolean`                  | `false`                     | no       | —             | As TextField's; no keys, wheel or buttons change it. Element attribute `readonly`.                                                                                 |
-| isRequired       | `boolean`                  | `false`                     | no       | —             | Field's.                                                                                                                                                           |
-| isInvalid        | `boolean`                  | `false`                     | no       | —             | Field's.                                                                                                                                                           |
-| incrementLabel   | `string \| undefined`      | "Increase" and the label    | no       | —             | The increment button's whole name (Resolved questions 2).                                                                                                          |
-| decrementLabel   | `string \| undefined`      | "Decrease" and the label    | no       | —             | The decrement button's whole name.                                                                                                                                 |
-| roleDescription  | `string \| undefined`      | `'Number field'` in English | no       | —             | The input's `aria-roledescription`. Without it, none outside English, so a screen reader says its own role word (Resolved questions 1 and 2).                      |
-| inputId          | `string \| undefined`      | generated                   | no       | —             | As TextField's.                                                                                                                                                    |
-| labelElementType | `string`                   | `'label'`                   | no       | —             | As TextField's.                                                                                                                                                    |
-| labelledBy       | `string \| undefined`      | —                           | no       | —             | As TextField's; also names the buttons.                                                                                                                            |
-| describedBy      | `string \| undefined`      | —                           | no       | —             | As TextField's.                                                                                                                                                    |
+| Prop             | Type                         | Default                     | Bindable | Change event  | Notes                                                                                                                                                                                                         |
+| ---------------- | ---------------------------- | --------------------------- | -------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| value            | `number \| null`             | `null`                      | yes      | `valueChange` | The committed number; `null` when empty (Resolved questions 3). Reported on commit and on each step, never per keystroke. See Value.                                                                          |
+| minValue         | `number \| undefined`        | —                           | no       | —             | Commits and steps stay at or above it. A minus sign can be typed only when it is unset or below 0.                                                                                                            |
+| maxValue         | `number \| undefined`        | —                           | no       | —             | Commits and steps stay at or below it.                                                                                                                                                                        |
+| step             | `number \| undefined`        | —                           | no       | —             | When set, a commit snaps to it, counted from `minValue` (or 0). Steps move by it, else by 1, or 0.01 for `style: 'percent'` (1%).                                                                             |
+| pageStep         | `number \| undefined`        | 10 steps                    | no       | —             | What PageUp and PageDown move by (Resolved questions 6).                                                                                                                                                      |
+| formatOptions    | `Intl.NumberFormatOptions`   | `{}`                        | no       | —             | How the number is shown and read: `style` (`currency`, `percent`, `unit`), fraction digits, grouping, `signDisplay`, `currencySign`. Property only on the element.                                            |
+| locale           | `string \| undefined`        | the input's language        | no       | —             | A BCP 47 tag; without it, the input's `lang` (the nearest one), else the browser's language (Resolved questions 10).                                                                                          |
+| isWheelDisabled  | `boolean`                    | `false`                     | no       | —             | Turns off the wheel while focused (Resolved questions 7).                                                                                                                                                     |
+| scrubOrientation | `'horizontal' \| 'vertical'` | `'horizontal'`              | no       | —             | Added on 2026-12-08 (owner, #362). Which way the scrub area drags: right increases (left in a right-to-left page), or up increases (Scrubbing; Resolved questions 15). Element attribute `scrub-orientation`. |
+| pixelsPerStep    | `number`                     | `2`                         | no       | —             | Added on 2026-12-08 (owner, #362). How far, in CSS pixels, a scrub moves for one step (Resolved questions 15). A value that isn't above 0 is 2. Element attribute `pixels-per-step`.                          |
+| isDisabled       | `boolean`                    | `false`                     | no       | —             | As TextField's; the buttons can't step and the hidden input is disabled, so the form leaves the value out, as a disabled native field.                                                                        |
+| isReadOnly       | `boolean`                    | `false`                     | no       | —             | As TextField's; no keys, wheel or buttons change it. Element attribute `readonly`.                                                                                                                            |
+| isRequired       | `boolean`                    | `false`                     | no       | —             | Field's.                                                                                                                                                                                                      |
+| isInvalid        | `boolean`                    | `false`                     | no       | —             | Field's.                                                                                                                                                                                                      |
+| incrementLabel   | `string \| undefined`        | "Increase" and the label    | no       | —             | The increment button's whole name (Resolved questions 2).                                                                                                                                                     |
+| decrementLabel   | `string \| undefined`        | "Decrease" and the label    | no       | —             | The decrement button's whole name.                                                                                                                                                                            |
+| roleDescription  | `string \| undefined`        | `'Number field'` in English | no       | —             | The input's `aria-roledescription`. Without it, none outside English, so a screen reader says its own role word (Resolved questions 1 and 2).                                                                 |
+| inputId          | `string \| undefined`        | generated                   | no       | —             | As TextField's.                                                                                                                                                                                               |
+| labelElementType | `string`                     | `'label'`                   | no       | —             | As TextField's.                                                                                                                                                                                               |
+| labelledBy       | `string \| undefined`        | —                           | no       | —             | As TextField's; also names the buttons.                                                                                                                                                                       |
+| describedBy      | `string \| undefined`        | —                           | no       | —             | As TextField's.                                                                                                                                                                                               |
 
 ## Events
 
-| Event         | Detail           | When                                                                                                                                              |
-| ------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `valueChange` | `number \| null` | A commit or a step changed the value, or a form reset requests the default. Never for a value the consumer sets.                                  |
-| `focusChange` | `boolean`        | The input gained or lost focus, as TextField's. In React the input's `onFocus`, `onBlur`, `onKeyDown`, `onInput` and `onPaste` belong to UniAria. |
+| Event         | Detail           | When                                                                                                                                                                 |
+| ------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `valueChange` | `number \| null` | A commit or a step changed the value, a scrub stepped it (since 2026-12-08, owner, #362), or a form reset requests the default. Never for a value the consumer sets. |
+| `focusChange` | `boolean`        | The input gained or lost focus, as TextField's. In React the input's `onFocus`, `onBlur`, `onKeyDown`, `onInput` and `onPaste` belong to UniAria.                    |
 
 ## Public state
 
-| Field          | Type             | Meaning                                                                            |
-| -------------- | ---------------- | ---------------------------------------------------------------------------------- |
-| value          | `number \| null` | The committed value.                                                               |
-| canIncrement   | `boolean`        | A step up would change the value: not at the maximum, not read-only, not disabled. |
-| canDecrement   | `boolean`        | The same, down.                                                                    |
-| isFocused      | `boolean`        | As TextField's.                                                                    |
-| isFocusVisible | `boolean`        | As TextField's.                                                                    |
-| isHovered      | `boolean`        | As TextField's: the pointer is over the input.                                     |
-| isDisabled     | `boolean`        | The prop.                                                                          |
-| isReadOnly     | `boolean`        | The prop.                                                                          |
-| isRequired     | `boolean`        | The prop.                                                                          |
-| isInvalid      | `boolean`        | The prop.                                                                          |
-| isErrorShown   | `boolean`        | Field's: invalid and not disabled.                                                 |
+| Field          | Type             | Meaning                                                                                                            |
+| -------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------ |
+| value          | `number \| null` | The committed value.                                                                                               |
+| canIncrement   | `boolean`        | A step up would change the value: not at the maximum, not read-only, not disabled.                                 |
+| canDecrement   | `boolean`        | The same, down.                                                                                                    |
+| isFocused      | `boolean`        | As TextField's.                                                                                                    |
+| isFocusVisible | `boolean`        | As TextField's.                                                                                                    |
+| isHovered      | `boolean`        | As TextField's: the pointer is over the input.                                                                     |
+| isDisabled     | `boolean`        | The prop.                                                                                                          |
+| isReadOnly     | `boolean`        | The prop.                                                                                                          |
+| isRequired     | `boolean`        | The prop.                                                                                                          |
+| isInvalid      | `boolean`        | The prop.                                                                                                          |
+| isErrorShown   | `boolean`        | Field's: invalid and not disabled.                                                                                 |
+| isScrubbing    | `boolean`        | Added on 2026-12-08 (owner, #362). A scrub is under way: from the drag past 3 px until the scrub ends (Scrubbing). |
 
 `canIncrement` and `canDecrement` follow the text as it is typed, as React
 Aria's do: typing 100 with a maximum of 15 makes `canIncrement` false before
@@ -317,6 +349,88 @@ for the phone after hydration.
   doesn't scroll meanwhile. A mostly horizontal scroll and a pinch zoom
   (Ctrl+wheel) are left alone.
 
+## Scrubbing
+
+Added on 2026-12-08 (owner, #362), catching up with UI SDK's number input
+(`references/ui-sdk/packages/core/src/components/number-input/`). A drag on
+the `scrubArea` part steps the value, as the labels of a design tool's
+number fields do: the "W" beside a width, an arrow icon, or the label's own
+text. React Aria and Cube UI Kit have none.
+
+- **Starting.** The main mouse button, a touch or a pen pressed on the area
+  starts a scrub once the pointer moves 3 px along either axis. The press's
+  default is prevented, so focus stays where it was, no text is selected
+  and no native drag starts. A press on a control inside the area (the
+  input, a button, a link, an element with a `tabindex`) is the control's,
+  so the area may go around the whole box. While the field is disabled or
+  read-only the area does nothing.
+- **Direction and distance.** With `scrubOrientation: 'horizontal'`, the
+  default, moving right increases the value and moving left decreases it;
+  in a right-to-left page (the area's `direction` as the scrub starts) left
+  increases, as a horizontal slider runs from the start. With `'vertical'`,
+  up increases. Every `pixelsPerStep` CSS pixels (2 by default) along that
+  axis is one step, and the other axis is ignored. The distance counts from
+  where the press started, the first 3 px included, adds up across moves
+  and carries its remainder over, so a slow drag steps as far as a fast
+  one.
+- **Steps.** A scrub's step is a stepper's: from the typed text, onto the
+  step, within `minValue` and `maxValue`, and nothing at a bound
+  (Stepping). Shift held during a move steps by `pageStep` instead. The
+  steps one move covers are one change.
+- **Reporting.** Each change commits at once and reports `valueChange` with
+  the reason `scrub`, as each repeat of a held button reports one with
+  `step`. Nothing more is reported when the scrub ends (Resolved
+  questions 17). A controlled field shows the consumer's value, and the
+  next move steps from it.
+- **Pointer lock.** Where the browser has it (`requestPointerLock`, not
+  Baseline: no Safari on iOS), a mouse scrub asks for it once the pointer
+  has moved 3 px, so the drag can go on past the screen's edges, and moves
+  are then read from `movementX` and `movementY`. A refusal (Safari can
+  refuse, as can a page without a recent user gesture) leaves the scrub
+  unlocked. Unlocked, and for a touch or a pen, which never lock, moves
+  are measured from `clientX` and `clientY`, since `movementX` is 0 in
+  Safari and scaled on Android Chrome, so the scrub stops where the
+  pointer can go no further. The lock is released when the scrub ends
+  (Resolved questions 13).
+- **The drawn cursor.** The browser hides the cursor while the pointer is
+  locked, so the `scrubCursor` part, when there is one, stands in for it:
+  its `hidden` goes while a scrub runs locked, and it sits at the pointer
+  with `position: fixed` and `translate`, follows the movement and wraps
+  around at the viewport's edges. It is placed from the viewport even
+  inside an element that makes a containing block for fixed elements (a
+  `transform`, a `filter`): that offset is measured once as it shows; a
+  scale isn't undone. Its own margins stay, so negative margins center an
+  icon on the point. Unlocked it stays hidden, and the consumer's CSS
+  cursor on the area (`cursor: ew-resize`) shows (Resolved questions 14).
+- **A click without a drag** (released before moving 3 px) focuses the
+  input with its text selected, ready to type, and reports nothing (UI
+  SDK). A screen reader's click on the area does the same. The click a
+  drag's release causes is prevented, so a scrub inside a link or a label
+  neither follows it nor moves focus (Resolved questions 21).
+- **Ending.** Releasing the pointer ends the scrub with the value it
+  reached. Escape, prevented so a dialog around stays open, and the window
+  losing focus cancel it and put back the value it started from, reported
+  with the reason `scrub`, as a slider's drag does. A `pointercancel`, the
+  field turning disabled or read-only and unmounting end it where it is.
+  Under pointer lock the browser takes Escape to release the lock, and may
+  keep that press from the page: the scrub then goes on unlocked until the
+  next Escape or the release (Resolved questions 18).
+- **Announcements.** The steps of a scrub announce nothing. When it ends,
+  the new text is announced once, assertively, if it differs from the text
+  it started with (Announcements; Resolved questions 22).
+- **Touch.** While it can scrub, the area gets `touch-action: none` inline,
+  so a finger scrubs instead of scrolling the page, and `user-select: none`
+  (and `-webkit-user-select`), so a long press doesn't select its text,
+  each unless the area has an inline value of its own. Disabled or
+  read-only, they go, and a touch scrolls.
+- **State.** `isScrubbing` is true, and `data-scrubbing` marks the field
+  parts, the area and the drawn cursor, from the moment the drag passes 3
+  px until it ends. A press that hasn't moved yet isn't a scrub (Resolved
+  questions 19).
+- **No keyboard path.** The area is a pointer-only shortcut: no role, no
+  ARIA, not focusable. The input's own keys step the value (Resolved
+  questions 20).
+
 ## Announcements
 
 The input is a text box, so a screen reader doesn't read a value that changes
@@ -324,29 +438,36 @@ under it. After a step (keys, buttons, wheel) and after a commit that changed
 what was typed (clamped, snapped, rounded or formatted), NumberField announces
 the new text through the live announcer, assertively, as React Aria does, with
 a minus sign that VoiceOver reads as minus (U+2212). Typing announces nothing:
-the screen reader already echoes it (Resolved questions 8).
+the screen reader already echoes it (Resolved questions 8). Added on
+2026-12-08 (owner, #362): a scrub announces its new text once, when it ends,
+not each of its steps (Scrubbing).
 
 ## ARIA and state attributes per state
 
-| State             | Part         | Attributes                                                                                                       |
-| ----------------- | ------------ | ---------------------------------------------------------------------------------------------------------------- |
-| idle              | input        | Field's `id`, `aria-labelledby`, `aria-describedby`; `type="text"`, `inputmode`, `aria-roledescription`; `value` |
-|                   | increment    | `type="button"`, `tabindex="-1"`, `aria-label`, `aria-labelledby`, `aria-controls`                               |
-|                   | hiddenInput  | `value` (the number, or `''`)                                                                                    |
-| at the maximum    | increment    | + `aria-disabled="true"`, `data-disabled`                                                                        |
-| at the minimum    | decrement    | + `aria-disabled="true"`, `data-disabled`                                                                        |
-| hovered           | field parts  | + `data-hovered`                                                                                                 |
-| focused           | field parts  | + `data-focused`; + `data-focus-visible` after keyboard or virtual focus                                         |
-| read-only         | input        | + `readonly`                                                                                                     |
-|                   | field parts  | + `data-readonly`                                                                                                |
-|                   | both buttons | + `aria-disabled="true"`, `data-disabled`                                                                        |
-| disabled          | input        | + `disabled`                                                                                                     |
-|                   | field parts  | + `data-disabled`; the error hidden (Field)                                                                      |
-|                   | both buttons | + `aria-disabled="true"`, `data-disabled`                                                                        |
-|                   | hiddenInput  | + `disabled`                                                                                                     |
-| invalid, required | as Field     | `aria-invalid="true"`, `aria-required="true"`, `data-invalid`, `data-required`                                   |
-| on iOS            | input        | − `aria-roledescription`, so VoiceOver reads the required state (React Aria)                                     |
-| another language  | input        | − `aria-roledescription` unless `roleDescription` is passed (Resolved questions 2)                               |
+| State                     | Part                                | Attributes                                                                                                       |
+| ------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| idle                      | input                               | Field's `id`, `aria-labelledby`, `aria-describedby`; `type="text"`, `inputmode`, `aria-roledescription`; `value` |
+|                           | increment                           | `type="button"`, `tabindex="-1"`, `aria-label`, `aria-labelledby`, `aria-controls`                               |
+|                           | hiddenInput                         | `value` (the number, or `''`)                                                                                    |
+| at the maximum            | increment                           | + `aria-disabled="true"`, `data-disabled`                                                                        |
+| at the minimum            | decrement                           | + `aria-disabled="true"`, `data-disabled`                                                                        |
+| hovered                   | field parts                         | + `data-hovered`                                                                                                 |
+| focused                   | field parts                         | + `data-focused`; + `data-focus-visible` after keyboard or virtual focus                                         |
+| read-only                 | input                               | + `readonly`                                                                                                     |
+|                           | field parts                         | + `data-readonly`                                                                                                |
+|                           | both buttons                        | + `aria-disabled="true"`, `data-disabled`                                                                        |
+| disabled                  | input                               | + `disabled`                                                                                                     |
+|                           | field parts                         | + `data-disabled`; the error hidden (Field)                                                                      |
+|                           | both buttons                        | + `aria-disabled="true"`, `data-disabled`                                                                        |
+|                           | hiddenInput                         | + `disabled`                                                                                                     |
+| invalid, required         | as Field                            | `aria-invalid="true"`, `aria-required="true"`, `data-invalid`, `data-required`                                   |
+| on iOS                    | input                               | − `aria-roledescription`, so VoiceOver reads the required state (React Aria)                                     |
+| another language          | input                               | − `aria-roledescription` unless `roleDescription` is passed (Resolved questions 2)                               |
+| idle                      | scrubArea                           | `data-orientation`; no role and no ARIA; inline `touch-action: none`, `user-select: none`                        |
+|                           | scrubCursor                         | `aria-hidden="true"`, `hidden`; inline `position: fixed`, `left: 0`, `top: 0`, `pointer-events: none`            |
+| scrubbing                 | field parts, scrubArea, scrubCursor | + `data-scrubbing`                                                                                               |
+| scrubbing, pointer locked | scrubCursor                         | − `hidden`; + inline `translate` (the pointer's place)                                                           |
+| read-only or disabled     | scrubArea                           | − the inline `touch-action` and `user-select`                                                                    |
 
 The input gets no `aria-valuenow`, `aria-valuemin`, `aria-valuemax` or
 `aria-valuetext`: they belong to the spinbutton role (Resolved questions 1).
@@ -355,20 +476,25 @@ The input gets no `aria-valuenow`, `aria-valuemin`, `aria-valuemax` or
 
 Focus stays on the input. NumberField moves it only for a press on the wrapper
 (to the input) and a button press when the input isn't focused (Pointer, touch
-and wheel). The buttons are out of the Tab order.
+and wheel). The buttons are out of the Tab order. Added on 2026-12-08 (owner,
+#362): a scrub leaves focus where it was, and a click on the scrub area
+without a drag moves it to the input, with its text selected (Scrubbing).
 
 ## Styling tokens
 
 UniAria is not a styling library: the consumer's CSS comes separately and binds
 to these tokens. UniAria sets no look.
 
-| Token                                                                                                                   | On                                              | Meaning                                                    |
-| ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------- |
-| `data-uni="number-field"`                                                                                               | root                                            | The root part.                                             |
-| `data-element`                                                                                                          | every other part                                | Which part an element is.                                  |
-| `data-hovered`, `data-focused`, `data-focus-visible`, `data-disabled`, `data-readonly`, `data-invalid`, `data-required` | root, wrapper, label, input, description, error | The field's state, as TextField's.                         |
-| `data-pressed`, `data-hovered`, `data-focus-visible`, `data-disabled`                                                   | increment, decrement                            | Button's own; `data-disabled` while the button can't step. |
-| `value`, `canIncrement`, `canDecrement`, `isFocused`, `isFocusVisible`, `isHovered`, `isInvalid`, …                     | public state (`useBehaviorState`)               | The same, for a framework's own bindings.                  |
+| Token                                                                                                                   | On                                                                      | Meaning                                                                                                                                |
+| ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `data-uni="number-field"`                                                                                               | root                                                                    | The root part.                                                                                                                         |
+| `data-element`                                                                                                          | every other part                                                        | Which part an element is.                                                                                                              |
+| `data-hovered`, `data-focused`, `data-focus-visible`, `data-disabled`, `data-readonly`, `data-invalid`, `data-required` | root, wrapper, label, input, description, error                         | The field's state, as TextField's.                                                                                                     |
+| `data-pressed`, `data-hovered`, `data-focus-visible`, `data-disabled`                                                   | increment, decrement                                                    | Button's own; `data-disabled` while the button can't step.                                                                             |
+| `data-scrubbing`                                                                                                        | root, wrapper, label, input, description, error, scrubArea, scrubCursor | A scrub is under way (added on 2026-12-08, owner, #362).                                                                               |
+| `data-orientation`                                                                                                      | scrubArea                                                               | `horizontal` or `vertical`: which way it drags, for a cursor such as `ew-resize` or `ns-resize`.                                       |
+| `hidden`                                                                                                                | scrubCursor                                                             | Gone while a scrub runs with the pointer locked; style it as hidden (`[hidden] { display: none }`) if the cursor's CSS sets `display`. |
+| `value`, `canIncrement`, `canDecrement`, `isFocused`, `isFocusVisible`, `isHovered`, `isInvalid`, `isScrubbing`, …      | public state (`useBehaviorState`)                                       | The same, for a framework's own bindings.                                                                                              |
 
 ## Expected spoken output
 
@@ -376,18 +502,20 @@ Probed with `@guidepup/virtual-screen-reader` for a `label` "Quantity" and the
 input as decided (a text box with the role description "Number field"); the
 scenarios confirm them in both engines.
 
-| State                                            | Spoken phrase                                              |
-| ------------------------------------------------ | ---------------------------------------------------------- |
-| empty                                            | `Number field, Quantity`                                   |
-| 1024 in `en-US`                                  | `Number field, Quantity, 1,024`                            |
-| 12.5 as euros, label "Price"                     | `Number field, Price, €12.50`                              |
-| read-only                                        | `Number field, Quantity, 5, read only`                     |
-| disabled                                         | `Number field, Quantity, 5, disabled`                      |
-| invalid and required, with an error "At most 10" | `Number field, Quantity, 5, At most 10, invalid, required` |
-| 5 with `lang="de"`, label "Menge"                | `textbox, Menge, 5`                                        |
-| the increment button, browsing                   | `button, Increase Quantity, 1 control`                     |
-| at the maximum, browsing                         | `button, Increase Quantity, 1 control, disabled`           |
-| after ArrowUp from 5 (live announcer)            | `assertive: 6`                                             |
+| State                                                                    | Spoken phrase                                                                |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| empty                                                                    | `Number field, Quantity`                                                     |
+| 1024 in `en-US`                                                          | `Number field, Quantity, 1,024`                                              |
+| 12.5 as euros, label "Price"                                             | `Number field, Price, €12.50`                                                |
+| read-only                                                                | `Number field, Quantity, 5, read only`                                       |
+| disabled                                                                 | `Number field, Quantity, 5, disabled`                                        |
+| invalid and required, with an error "At most 10"                         | `Number field, Quantity, 5, At most 10, invalid, required`                   |
+| 5 with `lang="de"`, label "Menge"                                        | `textbox, Menge, 5`                                                          |
+| the increment button, browsing                                           | `button, Increase Quantity, 1 control`                                       |
+| at the maximum, browsing                                                 | `button, Increase Quantity, 1 control, disabled`                             |
+| after ArrowUp from 5 (live announcer)                                    | `assertive: 6`                                                               |
+| a scrub area around the label's text "Width", and a drawn cursor, at 100 | `Number field, Width, 100`: the area adds nothing, and the cursor isn't read |
+| after a scrub from 100 to 110 (live announcer)                           | `assertive: 110`, once                                                       |
 
 A spinbutton instead (Resolved questions 1) reads `spinbutton, Quantity, max
 value 10, min value 0, 1024`: the number in `aria-valuenow`, not the text, so a
@@ -433,8 +561,43 @@ return (
 </uni-number-field>
 ```
 
+A scrub area, added on 2026-12-08 (owner, #362): the label's text, as in a
+design tool, with a drawn cursor for when the pointer is locked.
+
+```tsx
+// React
+const width = useBehavior(numberField, { defaultValue: 100, minValue: 0 });
+return (
+  <div {...width.parts.root}>
+    <label {...width.parts.label}>
+      <span {...width.parts.scrubArea}>Width</span>
+    </label>
+    <div {...width.parts.wrapper}>
+      <input {...width.parts.input} />
+    </div>
+    <span {...width.parts.scrubCursor}>
+      <ArrowsHorizontalIcon />
+    </span>
+  </div>
+);
+```
+
+```html
+<!-- Custom element: "W" beside the input, scrubbed up and down -->
+<uni-number-field default-value="100" scrub-orientation="vertical">
+  <div data-uni="number-field">
+    <div data-element="Wrapper">
+      <span data-element="ScrubArea" aria-hidden="true">W</span>
+      <input data-element="Input" aria-label="Width" />
+    </div>
+    <span data-element="ScrubCursor">↕</span>
+  </div>
+</uni-number-field>
+```
+
 Element attributes: `default-value`, `min-value`, `max-value`, `step`,
-`page-step`, `locale`, `wheel-disabled`, `disabled`, `readonly`, `required`,
+`page-step`, `locale`, `wheel-disabled`, `scrub-orientation`,
+`pixels-per-step`, `disabled`, `readonly`, `required`,
 `invalid`, `increment-label`, `decrement-label`, `role-description`,
 `labelled-by`, `described-by`. Properties: those by prop name, `formatOptions`
 and `value` (controlled). Events: `valuechange`, `focuschange`.
@@ -496,6 +659,24 @@ noted. Each row was decided with the resolved questions.
 | 15  | Holding a button                                | 400 ms, then every 60 ms; touch 600 ms                                 | Zag: 300 ms, 50 ms; SWC: 400 ms, every 5 frames                                                            | React Aria's                                                                       |
 | 16  | Locale                                          | React Aria's `I18nProvider` (UI Kit: i18next)                          | SWC: `lang`, then `<html lang>`, then the browser's                                                        | Prop, else the input's `lang`, else the browser's (Q10)                            |
 
+## Differences from UI SDK
+
+Added on 2026-12-08 (owner, #362), for the scrub area. React Aria and Cube
+UI Kit have no scrub area, so UI SDK's number input is the only reference.
+
+| Where                      | UI SDK                                                                                         | UniAria                                                                                       | Why                                                                                                           |
+| -------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| How many areas, and where  | Any number, anywhere in the root, or outside it through a controller or `for`                  | One `scrubArea` part, anywhere inside the root                                                | One part covers the label and the "W" beside the input; several need an item part (Q12)                       |
+| Orientation and distance   | Props of each area (`orientation`, `pixelsPerStep`)                                            | Props of the field (`scrubOrientation`, `pixelsPerStep`)                                      | Parts take no props of their own; `orientation` alone would read as the field's (Q15)                         |
+| Right-to-left              | Right increases                                                                                | Left increases                                                                                | A horizontal slider runs from the start too (Q15)                                                             |
+| Steps with a modifier      | Shift: the large step; Alt: a tenth of a step, which values then snap to                       | Shift: `pageStep`; no Alt                                                                     | Values snap to `step` everywhere else in NumberField (Q16)                                                    |
+| When it ends               | `onValueCommit`                                                                                | Nothing more                                                                                  | NumberField has no commit event; each step already reported (Q17)                                             |
+| Escape and the window blur | Nothing; the browser releases the lock                                                         | Put back the value it started from                                                            | As a slider's drag; a scrub that went too far can be undone (Q18)                                             |
+| `isScrubbing`              | From the press                                                                                 | From the drag passing 3 px                                                                    | A click on the area isn't a scrub, so styles don't flash for one (Q19)                                        |
+| Inline styles on the area  | `touch-action: none` and `user-select: none` always, over the consumer's `style`               | Only while it can scrub, each yielding to the consumer's inline value                         | AGENTS.md: inline rules yield; a disabled field lets a touch scroll                                           |
+| The drawn cursor           | Rendered only while scrubbing; `visibility: hidden` unlocked; placed from its containing block | Always rendered, `hidden` unless locked; placed from the viewport inside a transformed parent | Nothing is created or removed (no re-render); a cursor inside a transformed dialog lands at the pointer (Q14) |
+| Announcements              | None                                                                                           | The new text once, when it ends                                                               | As NumberField's steps; a screen reader user can scrub with a mouse too (Q22)                                 |
+
 ## Deviations from the WAI-ARIA pattern
 
 The input is a text box with a role description, not a `spinbutton`
@@ -504,6 +685,26 @@ spinbutton's text ("we can't focus a spin button with VO"), and a text box
 reads the formatted text without `aria-valuetext`. The APG's keys and buttons
 stay; only the role differs. The APG's `aria-invalid` for a value out of range
 comes from the consumer's `isInvalid` (Resolved questions 11).
+
+The scrub area has no keyboard path and no role (Resolved questions 20). It
+is a pointer shortcut to what the input's keys do; the APG has no such part.
+
+## Changes outside this spec
+
+Added on 2026-12-08 (owner, #362).
+
+- **Composition spec, NumberInput:** the `scrubArea` and `scrubCursor`
+  parts, the `scrubOrientation` and `pixelsPerStep` props and the
+  `isScrubbing` state; Scrubbing joins the sections that move there.
+- **Change details spec:** a `scrub` reason, and NumberField's and
+  NumberInput's reasons gain it.
+- **`dom/`:** `createDrag` asks for pointer lock when a definition wants it
+  (`shouldLockPointer`), for a mouse once the drag starts, behind
+  `supportsPointerLock()` in `dom/support.ts`, and reports whether the
+  pointer is locked; it releases the lock when the drag ends. Its moves are
+  read from `movementX` and `movementY` while locked.
+- **Conformance:** the public-state scenario expects `isScrubbing` too, and
+  moves to the scrub area's phase with the scenarios added for it.
 
 ## Resolved questions
 
@@ -583,6 +784,76 @@ Decided by @tenphi on 2026-10-17, each as recommended.
     an error that says why, where UniAria's own `aria-invalid` would say
     "invalid" without a reason and disagree with Field. Decided (same day):
     the consumer's (Value, Controlled).
+
+Decided on 2026-12-08 (owner, #362), catching up with UI SDK's scrub area:
+
+12. **How many areas.** (a) One `scrubArea` part, which may sit anywhere
+    inside the root: around the label's text, or a letter or an icon in the
+    wrapper beside the input. (b) Any number of areas, as UI SDK allows,
+    which in UniAria is an item part: each area would need a `data-key` and
+    the consumer would list them. (c) Areas outside the root too, linked by
+    id. One area is what design tools show for a number field, and a
+    consumer who wants a second drives the value from their own drag.
+    Decided: (a). Several areas, and an area outside the root, are left out
+    until a consumer needs them.
+13. **Pointer lock.** Not Baseline (no Safari on iOS), so it is detected,
+    asked for only for a mouse and only once the drag has moved 3 px (a
+    click never shows the browser's lock banner), and a refusal, thrown or
+    rejected, leaves the scrub unlocked. Unlocked moves are measured from
+    `clientX` and `clientY`, not `movementX` (0 in Safari, scaled on Android
+    Chrome), so the scrub stops at the screen's edge. The lock is released
+    when the scrub ends, also when it was granted after the end. Decided:
+    as described.
+14. **The drawn cursor.** An optional `scrubCursor` part, `aria-hidden`,
+    `hidden` unless a scrub runs locked, placed inline with
+    `position: fixed`, `left: 0`, `top: 0`, `pointer-events: none` and a
+    `translate` that follows the movement and wraps at the viewport's
+    edges, as UI SDK's. Rendering it always and toggling `hidden` keeps
+    scrubbing free of renders in React and Vue; UI SDK renders it only
+    while scrubbing. Where a parent makes a containing block for fixed
+    elements (a transformed dialog), the offset is measured once as it
+    shows and taken off, so the cursor still sits at the pointer. Decided:
+    as described.
+15. **The props.** `scrubOrientation` (`'horizontal'`, the default, or
+    `'vertical'`) and `pixelsPerStep` (2), on the field, since parts take no
+    props of their own. A field-level `orientation` would read as the
+    field's own layout. Right increases, and left in a right-to-left page,
+    as a horizontal slider runs from the start; up increases. UI SDK
+    doesn't mirror. A `pixelsPerStep` not above 0 counts as 2. Decided: as
+    described.
+16. **Steps with a modifier.** Shift steps by `pageStep`, the larger step
+    PageUp and PageDown take. UI SDK's Alt steps by a tenth of a step and
+    snaps values to it; NumberField snaps every value to `step`, so a fine
+    step would be undone by the next commit. Decided: Shift only.
+17. **What a scrub reports.** Each move that steps commits and reports
+    `valueChange` with the reason `scrub`, as a held stepper reports each
+    repeat. UI SDK also reports `onValueCommit` when an interaction ends;
+    NumberField has no commit event, and adding one is a change of its own.
+    Decided: `valueChange` per step, nothing at the end.
+18. **Ending and cancelling.** The release keeps the value. Escape
+    (prevented, so a dialog around stays open) and the window losing focus
+    put back the value the scrub started from, as a slider's drag does,
+    reported with the reason `scrub`. A `pointercancel`, the field turning
+    disabled or read-only, and unmounting keep the value it reached. Under
+    pointer lock the browser takes the first Escape to release the lock,
+    and the scrub goes on unlocked. UI SDK has no cancel. Decided: as
+    described.
+19. **When it is a scrub.** `isScrubbing` and `data-scrubbing` start once
+    the drag passes 3 px and end when it ends. UI SDK sets them on the
+    press, so a click on the area flashes the scrubbing style. Decided:
+    from the drag.
+20. **No keyboard path.** The area has no role, no ARIA and no `tabindex`:
+    the input's keys already step the value, and a second focusable thing
+    that does the same is noise. A screen reader reads the area as the text
+    it holds. While the field is disabled or read-only the area does
+    nothing and its inline styles go. Decided: as described.
+21. **A click on the area.** Released before the drag starts, it focuses the
+    input and selects its text, as UI SDK's, unless that click was already
+    prevented. A screen reader's click (no pointer) does the same. The
+    click a drag's release causes is prevented. Decided: as described.
+22. **Announcements.** A scrub announces the new text once when it ends,
+    assertively, if the text changed: each step announced would flood the
+    live region. UI SDK announces nothing. Decided: once at the end.
 
 ## Open questions
 
