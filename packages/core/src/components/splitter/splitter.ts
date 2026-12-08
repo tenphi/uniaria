@@ -38,6 +38,15 @@
  * - **A disabled `<fieldset>`** around the root disables it as `isDisabled`
  *   does (Field spec, A disabled fieldset; owner, 2026-12-08, #362): the
  *   handles leave the tab order and take no keys or drags.
+ * - **Disabled handles** (`disabledHandleKeys`; owner, 2026-12-08, #362)
+ *   take no input, and a person's or an agent's move of another handle
+ *   stops at them (`./layout.ts`); the app's `collapse()`, `expand()` and
+ *   `layout` move panels across them, as UI SDK's controller does.
+ * - **Saving** (`storageKey`; owner, 2026-12-08, #362) writes the layout on
+ *   every commit (`./saved-layouts.ts`). Until the first change, an
+ *   uncontrolled layout follows the entry saved for its panels, read when
+ *   the splitter starts and when the panels change, before
+ *   `defaultLayout`, so starting from it reports nothing.
  */
 
 import {
@@ -56,6 +65,7 @@ import {
 } from '../../dom';
 import type { DomHandlers, DomPartProps, DragDetail } from '../../dom';
 import { createPendingCommit } from '../../dom/pending-commit';
+import type { ValueStorage } from '../../preferences';
 import type { AgentItem, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
 import { createInlineStyles } from './inline-styles';
@@ -69,6 +79,7 @@ import {
   isAbsolute,
   isCollapsed,
   isSameLayout,
+  keepLocked,
   keepPixels,
   fitLayout,
   resizeAt,
@@ -76,6 +87,7 @@ import {
   toggleTarget,
 } from './layout';
 import type { PanelBounds, SplitterSize } from './layout';
+import { createSavedLayouts } from './saved-layouts';
 
 export type { SplitterSize } from './layout';
 
@@ -103,6 +115,7 @@ type Orientation = 'horizontal' | 'vertical';
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 
 const NO_KEYS: readonly string[] = [];
+const NO_LOCKS: readonly boolean[] = [];
 
 /** How a pointer collapses: past half the way below the minimum. */
 const POINTER_THRESHOLD = 0.5;
@@ -138,6 +151,10 @@ interface Session {
   readonly isReversed: boolean;
 }
 
+/** Whether a `storageKey` names where to save. */
+const isStorageKey = (key: unknown): key is string =>
+  typeof key === 'string' && key !== '';
+
 export const splitter = defineBehavior({
   name: 'splitter',
   parts: ['root'],
@@ -170,6 +187,12 @@ export const splitter = defineBehavior({
     step: prop(1),
     pageStep: prop(10),
     isDisabled: prop(false),
+    // The handles people can't move, by the key of the panel before each
+    // (Disabled handles).
+    disabledHandleKeys: prop<readonly string[]>([], { type: 'json' }),
+    // Where the layout is saved, and started from (Saving the layout).
+    storageKey: prop<string | undefined>(undefined, { type: 'string' }),
+    storage: prop<ValueStorage | undefined>(undefined, { attribute: false }),
   },
   events: {
     layoutCommit: event<SplitterLayout>({ hasDetails: true }),
@@ -236,13 +259,44 @@ export const splitter = defineBehavior({
       (list, pixels, rem): readonly PanelBounds[] =>
         list.map((panel) => boundsOf(panel, pixels, rem)),
     );
+    // The layout saved for these panels (Saving the layout): read when the
+    // splitter starts, and when the panels change. Before it starts, only
+    // from a storage the server reads too, so hydration matches.
+    const saved = createSavedLayouts(props.storage);
+    const starts = ctx.state(0);
+    ctx.effect(() => {
+      starts.set(starts.get() + 1);
+    });
+    const savedEntry = ctx.memo(
+      () => [keys().join('\n'), starts.get()] as const,
+      (_list, started) => {
+        const key = props.storageKey();
+        return isStorageKey(key) ? saved.read(key, keys(), started > 0) : null;
+      },
+    );
+    /**
+     * Whether the layout still comes from its defaults: uncontrolled and
+     * not changed yet, so a saved entry comes before `defaultLayout`.
+     */
+    const followsDefault = () =>
+      !props.layout.isControlled() &&
+      props.layout.get() === props.layout.getDefault();
+
     /** The kept layout, in panel order. */
     const sizes = ctx.memo(
-      () => [props.layout.get(), keys(), bounds()] as const,
-      (record, list, panelBounds): readonly number[] =>
-        typeof record === 'object' && record !== null
-          ? carryLayout(record, list, panelBounds)
-          : initialLayout(panelBounds),
+      () =>
+        [
+          props.layout.get(),
+          keys(),
+          bounds(),
+          followsDefault() ? savedEntry() : null,
+        ] as const,
+      (record, list, panelBounds, entry): readonly number[] => {
+        const from = entry ?? record;
+        return typeof from === 'object' && from !== null
+          ? carryLayout(from, list, panelBounds)
+          : initialLayout(panelBounds);
+      },
     );
     const toRecord = (next: readonly number[]): SplitterLayout =>
       Object.freeze(
@@ -284,6 +338,19 @@ export const splitter = defineBehavior({
     const isDisabled = () => props.isDisabled() || isInDisabledFieldset();
     const isIdle = () => isDisabled() || !isKnown();
 
+    /** Each handle's lock, by its index (Disabled handles). */
+    const lockedHandles = ctx.memo(
+      () => [keys(), props.disabledHandleKeys()] as const,
+      (list, disabled): readonly boolean[] => {
+        if (!Array.isArray(disabled) || disabled.length === 0) return NO_LOCKS;
+        const set = new Set(disabled.map(String));
+        return list.slice(0, -1).map((key) => set.has(key));
+      },
+    );
+    /** Whether a person can't move this handle, on its own or with all. */
+    const isHandleLocked = (key: string | null): boolean =>
+      key !== null && lockedHandles()[keys().indexOf(key)] === true;
+
     // The size each panel had before it last collapsed, for expand(): set
     // by collapse(), and by a watcher for drags, keys and a controlled
     // layout.
@@ -314,6 +381,29 @@ export const splitter = defineBehavior({
       isSame: isSameLayout,
     });
 
+    /** Reports the layout as done, and saves it under `storageKey`. */
+    const commitLayout = (change: ChangeOptions) => {
+      const key = props.storageKey();
+      if (isStorageKey(key)) saved.save(key, keys(), sizes());
+      ctx.emit('layoutCommit', layout(), change);
+    };
+
+    /**
+     * Commits a drag's or a held key's layout once it ends: now, when it
+     * took; when a controlled layout hasn't caught up yet, once the
+     * consumer passes back the last one it asked for.
+     */
+    const commitEnd = (
+      start: readonly number[],
+      last: readonly number[],
+      change: ChangeOptions,
+    ) => {
+      if (!isSameLayout(sizes(), start)) commitLayout(change);
+      else if (props.layout.isControlled() && !isSameLayout(last, start)) {
+        pending.after(last, false, true, () => commitLayout(change));
+      }
+    };
+
     /**
      * Asks for a layout and commits it once it took: Enter, a double-click,
      * an action. Returns whether it took.
@@ -323,15 +413,22 @@ export const splitter = defineBehavior({
       if (isSameLayout(next, sizes())) return false;
       const isTaken = request(next, change);
       pending.after(next, isTaken, props.layout.isControlled(), () =>
-        ctx.emit('layoutCommit', layout(), change),
+        commitLayout(change),
       );
       return isTaken;
     };
 
     const indexOf = (key: string) => keys().indexOf(key);
 
-    /** Collapses a collapsible panel to its collapsed size (Actions). */
-    const collapse = (key: string, change: ChangeOptions): boolean => {
+    /**
+     * Collapses a collapsible panel to its collapsed size (Actions). A
+     * person's and an agent's stop at the locked handles; the app's don't.
+     */
+    const collapse = (
+      key: string,
+      change: ChangeOptions,
+      locked: readonly boolean[] = NO_LOCKS,
+    ): boolean => {
       const index = indexOf(key);
       const panel = bounds()[index];
       if (!panel?.isCollapsible || !isKnown()) return false;
@@ -343,6 +440,7 @@ export const splitter = defineBehavior({
         index,
         panel.collapsed,
         KEY_THRESHOLD,
+        locked,
       );
       if (!isCollapsed(panel, next[index]!)) return false;
       restored.set(key, current[index]!);
@@ -351,9 +449,13 @@ export const splitter = defineBehavior({
 
     /**
      * Puts a collapsed panel back at the size it had before it collapsed,
-     * or its minimum (Actions).
+     * or its minimum (Actions), stopping at `locked` handles as `collapse`.
      */
-    const expand = (key: string, change: ChangeOptions): boolean => {
+    const expand = (
+      key: string,
+      change: ChangeOptions,
+      locked: readonly boolean[] = NO_LOCKS,
+    ): boolean => {
       const index = indexOf(key);
       const panel = bounds()[index];
       if (!panel || !isKnown()) return false;
@@ -363,7 +465,14 @@ export const splitter = defineBehavior({
         panel.max,
         Math.max(panel.min, restored.get(key) ?? panel.min),
       );
-      const next = resizePanel(current, bounds(), index, target, KEY_THRESHOLD);
+      const next = resizePanel(
+        current,
+        bounds(),
+        index,
+        target,
+        KEY_THRESHOLD,
+        locked,
+      );
       if (isCollapsed(panel, next[index]!)) return false;
       return changeNow(next, change);
     };
@@ -376,17 +485,18 @@ export const splitter = defineBehavior({
      */
     const toggle = (index: number, domEvent: Event, isDoubleClick: boolean) => {
       const target = toggleTarget(bounds(), index);
+      const locked = lockedHandles();
       if (target !== null) {
         const key = keys()[target]!;
         const change = changeOf('collapse', domEvent);
         return isCollapsed(bounds()[target]!, sizes()[target]!)
-          ? expand(key, change)
-          : collapse(key, change);
+          ? expand(key, change, locked)
+          : collapse(key, change, locked);
       }
       if (!isDoubleClick) return false;
       const initial = initialLayout(bounds())[index]!;
       return changeNow(
-        resizePanel(sizes(), bounds(), index, initial, KEY_THRESHOLD),
+        resizePanel(sizes(), bounds(), index, initial, KEY_THRESHOLD, locked),
         changeOf('reset', domEvent),
       );
     };
@@ -407,7 +517,9 @@ export const splitter = defineBehavior({
 
     const drag = createDrag(ctx, {
       element: () => (pressedKey === null ? null : handleElement(pressedKey)),
-      isDisabled: isIdle,
+      // Disabling the handle dragged ends the drag as finished, as
+      // disabling the splitter does (Disabled handles).
+      isDisabled: () => isIdle() || isHandleLocked(session?.key ?? pressedKey),
       shouldCancelOnEscape: () => true,
       allowsKeyboard: () => false,
       onDragStart() {
@@ -441,6 +553,7 @@ export const splitter = defineBehavior({
           drag.index,
           delta,
           POINTER_THRESHOLD,
+          lockedHandles(),
         );
         if (isSameLayout(next, drag.last)) return;
         drag.last = next;
@@ -462,9 +575,7 @@ export const splitter = defineBehavior({
           return;
         }
         // The layout that took: a cancelled or refused change isn't one.
-        if (isMoved) {
-          ctx.emit('layoutCommit', layout(), changeOf('drag', detail.event));
-        }
+        commitEnd(drag.start, drag.last, changeOf('drag', detail.event));
       },
     });
 
@@ -473,6 +584,8 @@ export const splitter = defineBehavior({
       readonly key: string;
       readonly code: string;
       readonly start: readonly number[];
+      /** The last layout it asked for. */
+      last: readonly number[];
       event: Event;
     } | null = null;
     /** Commits what the keys moved, as the key is released or focus leaves. */
@@ -484,13 +597,11 @@ export const splitter = defineBehavior({
         draggingKey.set(null);
       }
       // The layout that took: a cancelled or refused change isn't one.
-      if (!isSameLayout(sizes(), held.start)) {
-        ctx.emit(
-          'layoutCommit',
-          layout(),
-          changeOf('step', domEvent ?? held.event),
-        );
-      }
+      commitEnd(
+        held.start,
+        held.last,
+        changeOf('step', domEvent ?? held.event),
+      );
     };
 
     /** How far a key moves handle `index`, or `null` for a key it ignores. */
@@ -517,7 +628,7 @@ export const splitter = defineBehavior({
       // system, like Alt with Left Arrow going back (UI SDK). Only Shift
       // changes the step.
       if (keyEvent.altKey || keyEvent.ctrlKey || keyEvent.metaKey) return;
-      if (isIdle() || drag.isDragging()) return;
+      if (isIdle() || isHandleLocked(key) || drag.isDragging()) return;
       const index = indexOf(key);
       if (index === -1 || index >= keys().length - 1) return;
       if (keyEvent.key === 'Enter') {
@@ -546,11 +657,20 @@ export const splitter = defineBehavior({
         key,
         code: keyEvent.key,
         start: sizes(),
+        last: sizes(),
         event: keyEvent,
       };
       pressing.event = keyEvent;
-      const next = resizeAt(sizes(), bounds(), index, delta, KEY_THRESHOLD);
+      const next = resizeAt(
+        sizes(),
+        bounds(),
+        index,
+        delta,
+        KEY_THRESHOLD,
+        lockedHandles(),
+      );
       if (isSameLayout(next, sizes())) return;
+      pressing.last = next;
       request(next, changeOf('step', keyEvent));
     };
 
@@ -558,8 +678,15 @@ export const splitter = defineBehavior({
       if (pressing?.key === key && pressing.code === keyEvent.key)
         endKeys(keyEvent);
     };
-    // Stopping commits what a held key moved, as it commits a drag.
+    // Stopping commits what a held key moved, as it commits a drag, and so
+    // does disabling the handle it moves.
     ctx.effect(() => () => endKeys());
+    ctx.watch(
+      () => isHandleLocked(pressing?.key ?? null),
+      (isLocked) => {
+        if (isLocked) endKeys();
+      },
+    );
 
     // Measuring the space (Space, in the module notes).
     let root: HTMLElement | null = null;
@@ -659,10 +786,19 @@ export const splitter = defineBehavior({
     });
     ctx.watch(props.orientation, () => ctx.afterFlush(resize));
 
-    // A panel came or went: the layout carried over is reported.
+    // A panel came or went: the layout carried over is reported, or the one
+    // saved for the new set of panels, which comes first (Saving the
+    // layout). A splitter that had no panels starts from it unreported.
     ctx.watch(
       () => keys().join('\n'),
-      () => {
+      (_list, previous) => {
+        const entry = savedEntry();
+        if (entry && !props.layout.isControlled() && isKnown()) {
+          if (previous !== '') {
+            request(carryLayout(entry, keys(), bounds()), changeOf('resize'));
+          }
+          return;
+        }
         const record = props.layout.get();
         if (typeof record !== 'object' || record === null || !isKnown()) {
           return;
@@ -743,6 +879,7 @@ export const splitter = defineBehavior({
           focusedKey.get(),
           hoveredKey.get(),
           focusWithin.isFocusVisible(),
+          lockedHandles(),
         ] as const,
       (...state) => state,
     );
@@ -752,6 +889,13 @@ export const splitter = defineBehavior({
       if (isOn) hoveredKey.set(null);
       ctx.invalidateItems();
     });
+    // A handle disabled on its own isn't hovered either.
+    ctx.watch(
+      () => isHandleLocked(hoveredKey.get()),
+      (isLocked) => {
+        if (isLocked) hoveredKey.set(null);
+      },
+    );
     // A handle that unmounts under a resting pointer gets no pointerleave,
     // and one that unmounts with focus no focusout.
     ctx.itemEffect('handle', (key) => () => {
@@ -786,6 +930,7 @@ export const splitter = defineBehavior({
       if (handlers) return handlers;
       handlers = mergeHandlers({
         pointerdown(pointerEvent) {
+          if (isHandleLocked(key)) return;
           pressedKey = key;
           drag.handlers.pointerdown?.(pointerEvent as never);
         },
@@ -793,7 +938,8 @@ export const splitter = defineBehavior({
         keyup: (keyEvent) => onHandleKeyUp(key, keyEvent),
         dblclick(mouseEvent) {
           const index = indexOf(key);
-          if (isIdle() || index === -1 || index >= keys().length - 1) return;
+          if (isIdle() || isHandleLocked(key)) return;
+          if (index === -1 || index >= keys().length - 1) return;
           endKeys();
           toggle(index, mouseEvent, true);
         },
@@ -807,6 +953,7 @@ export const splitter = defineBehavior({
         },
         pointerenter(pointerEvent) {
           if (pointerEvent.pointerType === 'touch' || isIdle()) return;
+          if (isHandleLocked(key)) return;
           const element = handleElement(key);
           if (
             pointerEvent.pointerType === 'mouse' &&
@@ -874,6 +1021,8 @@ export const splitter = defineBehavior({
       isHidden,
       isIdle,
       isDisabled,
+      lockedHandles,
+      isHandleLocked,
       indexOf,
       isDragging: () => draggingKey.get() !== null,
       draggingKey: () => draggingKey.get(),
@@ -914,10 +1063,20 @@ export const splitter = defineBehavior({
       /** Expands a panel: the public action, reported with `action`. */
       expand: (key: string): boolean => expand(String(key), changeOf('action')),
       /**
+       * An agent's collapse, which acts for a person: it stops at the
+       * disabled handles, as Enter does (Agent bridge).
+       */
+      agentCollapse: (key: string): boolean =>
+        collapse(String(key), changeOf('action'), lockedHandles()),
+      /** An agent's expand, stopping at the disabled handles. */
+      agentExpand: (key: string): boolean =>
+        expand(String(key), changeOf('action'), lockedHandles()),
+      /**
        * Sets a whole layout by key, fitted to the bounds, committed with
        * `action`: the agent bridge's `setLayout`. Throws, changing nothing,
-       * for a layout that leaves out a panel (as UI SDK refuses one) or
-       * that fitting would change.
+       * for a layout that leaves out a panel (as UI SDK refuses one), that
+       * fitting would change, or that moves a disabled handle, since an
+       * agent acts for a person (as UI SDK's `agentLocked`).
        */
       setLayout(value: unknown): boolean {
         if (
@@ -967,7 +1126,15 @@ export const splitter = defineBehavior({
               'the layout adds up to 100 and each panel stays within its bounds.',
           );
         }
-        return changeNow(next, changeOf('action'));
+        const kept = keepLocked(sizes(), next, lockedHandles(), 0.5);
+        if (!kept) {
+          const disabled = keys().filter((_, index) => lockedHandles()[index]);
+          throw new Error(
+            `setLayout can’t move a disabled handle: ${disabled.map((key) => `"${key}"`).join(', ')} ${disabled.length === 1 ? 'stays' : 'stay'} where ${disabled.length === 1 ? 'it is' : 'they are'}. ` +
+              `The layout now: ${JSON.stringify(toRecord(sizes().map(Math.round)))}.`,
+          );
+        }
+        return changeNow(kept, changeOf('action'));
       },
       /** The panels as agents see them: each one's key. */
       agentItems: (): AgentItem[] =>
@@ -1023,26 +1190,32 @@ export const splitter = defineBehavior({
     if (index === -1 || index >= count - 1) return { attrs: {} };
     const isKnown = api.isKnown();
     const sizes = api.sizes();
-    const range = isKnown ? handleBounds(sizes, api.bounds(), index) : null;
+    const locked = api.lockedHandles();
+    const range = isKnown
+      ? handleBounds(sizes, api.bounds(), index, locked)
+      : null;
     const isFocused = api.focusedKey() === key;
+    // Disabled with the splitter, or on its own (Disabled handles).
+    const isOff = isDisabled || locked[index] === true;
     const handle: DomPartProps = {
       attrs: {
         role: 'separator',
         // A focusable separator needs a value, so none until the layout is
         // known (ARIA and state attributes per state).
-        tabindex: isDisabled || !isKnown ? undefined : '0',
+        tabindex: isOff || !isKnown ? undefined : '0',
         'aria-orientation':
           orientation === 'vertical' ? 'horizontal' : 'vertical',
         'aria-controls': itemId(api.base(), 'panel', key),
         'aria-valuenow': range ? String(Math.round(sizes[index]!)) : undefined,
         'aria-valuemin': range ? String(Math.round(range.min)) : undefined,
         'aria-valuemax': range ? String(Math.round(range.max)) : undefined,
-        'aria-disabled': isDisabled ? 'true' : undefined,
+        'aria-disabled': isOff ? 'true' : undefined,
         ...state,
+        'data-disabled': flag(isOff),
         'data-dragging': flag(api.draggingKey() === key),
         'data-focused': flag(isFocused),
         'data-focus-visible': flag(isFocused && api.isFocusVisible()),
-        'data-hovered': flag(!isDisabled && api.hoveredKey() === key),
+        'data-hovered': flag(!isOff && api.hoveredKey() === key),
       },
       style: api.handleStyle(key),
       on: api.handleHandlers(key),
@@ -1059,13 +1232,15 @@ export const splitter = defineBehavior({
     },
     actions: {
       setLayout: { run: (api, [layout]) => api.setLayout(layout) },
+      // An agent acts for a person, so its moves stop at the disabled
+      // handles (Agent bridge).
       collapse: {
         args: ['item'],
-        run: (api, [key]) => api.collapse(String(key)),
+        run: (api, [key]) => api.agentCollapse(String(key)),
       },
       expand: {
         args: ['item'],
-        run: (api, [key]) => api.expand(String(key)),
+        run: (api, [key]) => api.agentExpand(String(key)),
       },
     },
     items: (api) => api.agentItems(),

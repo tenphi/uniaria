@@ -220,6 +220,22 @@ describe('part props', () => {
     expect(handle.attrs['data-disabled']).toBe('');
   });
 
+  it('a disabled handle leaves the tab order, keeping its value; the others stay', () => {
+    const instance = install({
+      panels: [{ key: 'files' }, { key: 'editor' }, { key: 'preview' }],
+      disabledHandleKeys: ['files'],
+    });
+    const files = instance.connectItem('handle', 'files').attrs;
+    expect(files.tabindex).toBeUndefined();
+    expect(files['aria-disabled']).toBe('true');
+    expect(files['data-disabled']).toBe('');
+    expect(files['aria-valuenow']).toBeDefined();
+    const editor = instance.connectItem('handle', 'editor').attrs;
+    expect(editor.tabindex).toBe('0');
+    expect(editor['aria-disabled']).toBeUndefined();
+    expect(instance.connect().root.attrs['data-disabled']).toBeUndefined();
+  });
+
   it('a vertical splitter stacks, its handles horizontal separators', () => {
     const instance = install({ orientation: 'vertical' });
     expect(instance.connect().root.style?.['flex-direction']).toBe('column');
@@ -447,6 +463,36 @@ describe('the agent bridge', () => {
     expect(() => run(instance, 'setLayout', { files: '50' })).toThrow(
       'as numbers',
     );
+  });
+
+  it('stops at a disabled handle: collapse and expand refuse, setLayout keeps it', () => {
+    const { log, props } = recorder();
+    const instance = install({
+      panels: [
+        { key: 'files', minSize: 20, isCollapsible: true },
+        { key: 'editor' },
+        { key: 'preview' },
+      ],
+      defaultLayout: { files: 30, editor: 40, preview: 30 },
+      disabledHandleKeys: ['files'],
+      ...props,
+    });
+    expect(run(instance, 'collapse', 'files')).toBe(false);
+    expect(() =>
+      run(instance, 'setLayout', { files: 40, editor: 30, preview: 30 }),
+    ).toThrow('can’t move a disabled handle: "files" stays where it is');
+    expect(instance.getState().layout).toEqual({
+      files: 30,
+      editor: 40,
+      preview: 30,
+    });
+    expect(log).toEqual([]);
+    expect(
+      run(instance, 'setLayout', { files: 30, editor: 20, preview: 50 }),
+    ).toBe(true);
+    expect(log).toEqual(['change action 30/20/50', 'commit action 30/20/50']);
+    // The public actions still move it.
+    expect(instance.actions.collapse('files')).toBe(true);
   });
 
   it('setLayout refuses, changing nothing, a layout that leaves out a panel', () => {

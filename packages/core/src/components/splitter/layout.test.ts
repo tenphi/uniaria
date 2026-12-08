@@ -11,6 +11,7 @@ import {
   isAbsolute,
   isCollapsed,
   isSameLayout,
+  keepLocked,
   keepPixels,
   resizeAt,
   resizePanel,
@@ -118,6 +119,82 @@ describe('resizeAt', () => {
     expectLayout(resizeAt([50, 50], panels, 0, -42.5), [0, 100]);
     expectLayout(resizeAt([20, 80], panels, 0, -1, 1), [0, 100]);
     expectLayout(resizeAt([0, 100], panels, 0, 1, 1), [20, 80]);
+  });
+});
+
+describe('locked handles', () => {
+  const three = bounds({}, {}, {});
+
+  it('moves nothing at a locked handle', () => {
+    const layout = [30, 40, 30];
+    expect(resizeAt(layout, three, 0, 10, 0.5, [true, false])).toBe(layout);
+    expectLayout(
+      resizeAt(layout, three, 1, 10, 0.5, [true, false]),
+      [30, 50, 20],
+    );
+  });
+
+  it('shrinks no panel past a locked handle', () => {
+    const panels = bounds({}, { minSize: 10 }, {});
+    // Unlocked, the rest would come out of the last panel.
+    expectLayout(resizeAt([30, 40, 30], panels, 0, 50), [80, 10, 10]);
+    expectLayout(
+      resizeAt([30, 40, 30], panels, 0, 50, 0.5, [false, true]),
+      [60, 10, 30],
+    );
+    expectLayout(
+      resizeAt([30, 40, 30], panels, 1, -50, 0.5, [true, false]),
+      [30, 10, 60],
+    );
+  });
+
+  it('gives a locked handle the range it would have, and the others theirs up to it', () => {
+    expect(handleBounds([30, 40, 30], three, 0, [true, false])).toEqual({
+      min: 0,
+      max: 100,
+    });
+    expect(handleBounds([30, 40, 30], three, 0, [false, true])).toEqual({
+      min: 0,
+      max: 70,
+    });
+    expect(handleBounds([30, 40, 30], three, 1, [true, false])).toEqual({
+      min: 0,
+      max: 70,
+    });
+  });
+
+  it('resizes a panel only through a handle that isn’t locked', () => {
+    expectLayout(
+      resizePanel([30, 40, 30], three, 1, 50, 1, [true, false]),
+      [30, 50, 20],
+    );
+    const layout = [30, 40, 30];
+    expect(resizePanel(layout, three, 0, 50, 1, [true, false])).toBe(layout);
+  });
+});
+
+describe('keepLocked', () => {
+  it('passes a layout through without a locked handle', () => {
+    const next = [20, 50, 30];
+    expect(keepLocked([30, 40, 30], next, [false, false], 0.5)).toBe(next);
+  });
+
+  it('refuses a layout that moves a locked handle', () => {
+    expect(keepLocked([30, 40, 30], [40, 30, 30], [true, false], 0.5)).toBe(
+      null,
+    );
+  });
+
+  it('puts a locked handle back where it sits, scaling the panels on each side', () => {
+    // The first handle sits at 30.2 in the second layout: within tolerance.
+    expectLayout(
+      keepLocked([30, 40, 30], [30.2, 19.8, 50], [true, false], 0.5)!,
+      [30, (19.8 / 69.8) * 70, (50 / 69.8) * 70],
+    );
+    expectLayout(
+      keepLocked([25, 25, 25, 25], [25, 10, 40, 25], [true, false, true], 0.5)!,
+      [25, 10, 40, 25],
+    );
   });
 });
 

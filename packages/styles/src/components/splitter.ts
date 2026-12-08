@@ -11,7 +11,8 @@ import type { Styles } from '@tenphi/tasty';
  *
  * The handle is what the pointer presses, so a `::before` widens it to 8
  * pixels across, centered on the line, and to 24 under a coarse pointer
- * (WCAG 2.5.8), over the panels' edges. The cursor is the resize one on
+ * (WCAG 2.5.8), over the panels' edges; a disabled handle, the splitter's
+ * or one on its own, keeps only the line. The cursor is the resize one on
  * the handle, and on the whole splitter while a drag is on. Panels scroll
  * their content, so a panel collapsed to nothing shows none of it, and
  * ease their size when a key or a collapse changes it, never while a drag
@@ -86,16 +87,18 @@ export const splitterStyles = {
     },
 
     // The area a press reaches, centered on the line. A pseudo-element has
-    // no state of its own, so the handle sets its insets.
+    // no state of its own, so the handle sets its insets. A disabled handle
+    // takes no press, so it leaves the panels' edges to them.
     '$uni-handle-inline-inset': {
       '': '-4px',
       '@uni-coarse-pointer': '-12px',
-      '@own(orientation=vertical)': '0',
+      '@own(orientation=vertical) | @own(disabled)': '0',
     },
     '$uni-handle-block-inset': {
       '': '0',
       '@own(orientation=vertical)': '-4px',
       '@own(orientation=vertical) & @uni-coarse-pointer': '-12px',
+      '@own(disabled)': '0',
     },
     '&::before': {
       content: '""',

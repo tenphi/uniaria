@@ -41,7 +41,10 @@
  *
  * Item parts (Listbox spec, Item parts) are bound per part and key. After a
  * flush the binder writes only the items the instance reports invalidated,
- * so moving focus in a long list rewrites two rows, not all of them.
+ * so moving focus in a long list rewrites two rows, not all of them, and
+ * skips an item whose cached props it wrote last. An adapter whose render
+ * may have committed older props over them has it write one again
+ * (`rewriteItem()`).
  *
  * Custom elements also pass their host: the binder then delegates each
  * part's listeners for it from the host's root, the document or a shadow
@@ -84,6 +87,13 @@ export interface Binder {
   stop(): void;
   /** Writes the current part props to every attached element. */
   apply(): void;
+  /**
+   * Writes an item's current props even when they are the ones written
+   * last: a framework committed a render's older props over them, as React
+   * does after a flush in the middle of its commit (a focused item that
+   * blurs as React removes its `tabindex`).
+   */
+  rewriteItem(part: string, key: string): void;
 }
 
 export interface ItemTarget {
@@ -559,6 +569,12 @@ export function createBinder<D extends AnyDefinition>(
       if (unsubscribe && entry) writeItem(entry);
       // Invalidates the key, so its other parts are written on the flush.
       instance.attachItem(part as never, key, element);
+    },
+    rewriteItem(part, key) {
+      const entry = items.get(itemEntryId(part, key));
+      if (!unsubscribe || !entry) return;
+      entry.last = undefined;
+      writeItem(entry);
     },
     itemOf(element) {
       const target = targets.get(element);
