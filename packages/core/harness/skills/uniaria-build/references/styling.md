@@ -33,7 +33,7 @@ Overlays get `--anchor-width`, `--available-width` and `--available-height` on t
 
 A Disclosure's panel gets `--panel-height` and `--panel-width`: `0px` closed, its measured size while it opens or closes, `auto` open. Give it `block-size: var(--panel-height); overflow: clip` and a `height` transition to animate it; the clip also keeps a closed panel's padding off screen, since find in page hides it with `content-visibility`, not `display: none`.
 
-A Slider places nothing itself: it writes `--slider-position` on each thumb, and `--slider-start` and `--slider-end` on its root, as percentages of the track. Give the track `position: relative`, the thumbs `position: absolute; inset-inline-start: var(--slider-position)`, and the fill `inset-inline-start: var(--slider-start); inset-inline-end: calc(100% - var(--slider-end))`.
+A Slider places nothing itself: it writes `--slider-position` on each thumb, and `--slider-start`, `--slider-end` and each thumb's `--slider-position-<index>` on its root, as percentages of the track. Give the track `position: relative`, the thumbs `position: absolute; inset-inline-start: var(--slider-position)`, and the fill `inset-inline-start: var(--slider-start); inset-inline-end: calc(100% - var(--slider-end))`.
 
 ## Plain CSS
 

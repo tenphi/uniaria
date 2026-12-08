@@ -2059,14 +2059,14 @@
       "name": "uni-slider",
       "description": {
         "kind": "markdown",
-        "value": "A number, or a range of two, picked by dragging thumbs along a track, with keys that step it and a native range input in every thumb."
+        "value": "A number, a range, or any number of values, picked by dragging thumbs along a track, with keys that step them and a native range input in every thumb."
       },
       "attributes": [
         {
           "name": "default-value",
           "description": {
             "kind": "markdown",
-            "value": "A number for one thumb, a pair for a range. Changes come from `valueChange`."
+            "value": "A number for one thumb, an array for a thumb per entry. Changes come from `valueChange`."
           }
         },
         {
@@ -2098,7 +2098,7 @@
           "name": "min-steps-between-thumbs",
           "description": {
             "kind": "markdown",
-            "value": "The steps a range keeps between its thumbs. With 0 they may meet but not cross."
+            "value": "The steps neighbouring thumbs keep between them. With 0 they may meet but not cross."
           }
         },
         {
@@ -2120,12 +2120,19 @@
           "name": "start-thumb-label",
           "description": {
             "kind": "markdown",
-            "value": "A range's first thumb is named this, then the label: \"Minimum Price\"."
+            "value": "A pair's first thumb is named this, then the label: \"Minimum Price\". `thumbLabels` wins."
           }
         },
         {
           "name": "end-thumb-label",
           "description": { "kind": "markdown", "value": "The second thumb's." }
+        },
+        {
+          "name": "thumb-labels",
+          "description": {
+            "kind": "markdown",
+            "value": "Each thumb's name by index, then the label: \"Low Levels\". Wins over `startThumbLabel` and `endThumbLabel`."
+          }
         },
         {
           "name": "disabled",
@@ -3773,6 +3780,20 @@
           "description": {
             "kind": "markdown",
             "value": "- `increment` of `<uni-number-field>`: Optional."
+          }
+        },
+        {
+          "name": "IndexedInput",
+          "description": {
+            "kind": "markdown",
+            "value": "- `indexedInput` of `<uni-slider>`, an item: give it a `data-key`: Inside its `indexedThumb`, with the same key."
+          }
+        },
+        {
+          "name": "IndexedThumb",
+          "description": {
+            "kind": "markdown",
+            "value": "- `indexedThumb` of `<uni-slider>`, an item: give it a `data-key`: Any number of thumbs, one per value, keyed by the thumb's index (`\"0\"`, `\"1\"`, …): `getItemProps('indexedThumb', key)`, or `data-key` on the element."
           }
         },
         {
