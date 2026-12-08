@@ -2592,13 +2592,14 @@ it holds `hidden`, `aria-hidden` and the size variables. `aria-hidden` is
 set from the moment the panel closes, so content still collapsing isn't
 read.
 
-| Option              | Description                                                                                |
-| ------------------- | ------------------------------------------------------------------------------------------ |
-| `part`              | The panel part.                                                                            |
-| `isOpen()`          | Whether the panel is open.                                                                 |
-| `isFindable?()`     | A closed panel stays findable by find in page, where the browser can.                      |
-| `onReveal?(event)`  | Find in page matched text in the closed panel: open it, with `changeOf('browser', event)`. |
-| `shouldSkipExit?()` | Read as it closes: `true` hides it at once.                                                |
+| Option               | Description                                                                                |
+| -------------------- | ------------------------------------------------------------------------------------------ |
+| `part`               | The panel part.                                                                            |
+| `isOpen()`           | Whether the panel is open.                                                                 |
+| `isFindable?()`      | A closed panel stays findable by find in page, where the browser can.                      |
+| `onReveal?(event)`   | Find in page matched text in the closed panel: open it, with `changeOf('browser', event)`. |
+| `shouldSkipExit?()`  | Read as it closes: `true` hides it at once.                                                |
+| `shouldSkipEnter?()` | Read as it opens: `true` opens it at its full size at once, as a panel that starts open.   |
 
 It returns `isShown()`, `isEntering()` and `isExiting()`, as
 `createPresence` does, and `panelProps()`.

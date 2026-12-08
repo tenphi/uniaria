@@ -225,6 +225,12 @@ A disclosure with a `value` finds its group in one of three ways:
   as it sets up.
 - **Elsewhere, by id.** The `group` attribute names the id of the
   `<uni-disclosure-group>` element, in the same document or shadow root.
+
+A `<uni-disclosure>` that finds its group only after it connected, because
+the group's element is defined later or sits further down the page, takes
+the group's state as its starting state: its panel shows it at once, without
+animating.
+
 - **Elsewhere, in React or Vue.** Pass the group's instance as the
   disclosure's `owner` prop:
   `useDisclosure({ value: 'billing', owner: faq.instance })`.

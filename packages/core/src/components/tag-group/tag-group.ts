@@ -529,6 +529,7 @@ export const tagGroup = defineBehavior({
       canRemove,
       isSelectable,
       allowsRemoving: props.allowsRemoving,
+      allowsEmptySelection: props.allowsEmptySelection,
       hintId: hint.id,
       hoveredKey: () => hoveredKey.get(),
       hoveredRemove: () => hoveredRemove.get(),
@@ -549,10 +550,17 @@ export const tagGroup = defineBehavior({
       },
       /**
        * Sets the selection at once: the agent bridge's path. Refused while
-       * tags aren't selectable, disabled or read-only.
+       * tags aren't selectable, disabled or read-only, and emptying it while
+       * `allowsEmptySelection` is off, as React Aria's `clearSelection`
+       * keeps it.
        */
       setValue: (next: readonly string[], change: ChangeOptions): boolean =>
-        !isSelectable() || props.isDisabled() || props.isReadOnly()
+        !isSelectable() ||
+        props.isDisabled() ||
+        props.isReadOnly() ||
+        (next.length === 0 &&
+          value().length > 0 &&
+          !props.allowsEmptySelection())
           ? false
           : props.value.set(next, change),
       /** Asks to remove tags as Delete does: the agent bridge's path. */
@@ -729,9 +737,10 @@ export const tagGroup = defineBehavior({
         run: (api, [keys]) => api.setValue(toKeys(keys), changeOf('action')),
         isShown: (api) => api.isSelectable(),
       },
+      // Never while the selection can't be empty.
       clear: {
         run: (api) => api.setValue([], changeOf('clear')),
-        isShown: (api) => api.isSelectable(),
+        isShown: (api) => api.isSelectable() && api.allowsEmptySelection(),
       },
       remove: {
         args: ['items'],
