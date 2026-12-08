@@ -267,6 +267,12 @@ handlers for the part, and the id of the long press description for its
   clicks the part. A click with no pointer behind it (a screen reader,
   `element.click()`) presses with `pointerType: 'virtual'`.
   `isVirtualClick(event)` tells them apart.
+- **Disabled.** While `isDisabled()` returns `true`, no press starts, and
+  the part's Enter, Space and click defaults are prevented, so a submit
+  button or a link does nothing. The click a keyboard press that just ran
+  causes (Space on a submit button, a link Space opens) still belongs to
+  that press, even when the press made the part disabled, as going pending
+  does.
 - **Nesting.** Only the innermost pressable handles a press inside nested
   pressable parts.
 - **Style.** It sets `touch-action: pan-x pan-y pinch-zoom` inline on the
@@ -365,6 +371,56 @@ the link's own `target`, `download` and `rel` apply, and a click listener's
 on a Mac ignores a synthetic click's modifiers, so there, with a modifier
 held, the link gets the `keydown` WebKit opens a link on, as React Aria's
 `openLink` does. Ignore the click in your own press handling.
+
+### createPending
+
+```ts
+createPending(ctx, options: PendingOptions): Pending
+```
+
+Keeps a component, or one of its items, pending while an
+[action event](./core.md#event)'s wait runs, as Button and MenuList do.
+
+| Option            | Description                                                                                                       |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `part`            | The part whose document the announcement goes to: the root.                                                       |
+| `announcement?()` | What screen readers hear once something has been pending for a second; `'Loading'` by default, `''` says nothing. |
+| `isPending?()`    | The consumer's `isPending`: the whole component is pending while it returns `true`.                               |
+
+| Method              | Description                                                                                                                                   |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `track(wait, key?)` | Keeps `key`, or the whole component without one, pending until `wait` settles. Resolves with whether it resolved; `undefined` without a wait. |
+| `isPending(key?)`   | Whether the item `key` is pending, or without a key the whole component.                                                                      |
+| `keys()`            | The keys pending now, in the order they started: the same array until they change, for a `pendingKeys` state.                                 |
+| `isAnyPending()`    | Whether anything is pending.                                                                                                                  |
+
+```ts
+setup(ctx) {
+  const pending = createPending(ctx, {
+    part: 'root',
+    isPending: ctx.props.isPending,
+    announcement: ctx.props.pendingAnnouncement,
+  });
+  const press = createPress(ctx, {
+    part: 'root',
+    isDisabled: () => ctx.props.isDisabled() || pending.isPending(),
+    onPress: (detail) =>
+      void pending.track(ctx.emit('press', detail, changeOf('press', detail))),
+  });
+  return { ...press, isPending: () => pending.isPending() };
+},
+```
+
+- **Refusing** is yours: treat what is pending as disabled for running,
+  and write `aria-disabled="true"`, `aria-busy="true"` and `data-pending` on
+  it, keeping its focus.
+- **A rejection** ends pending, resolves `track()` with `false` and warns in
+  development with the reason; it never surfaces as an unhandled rejection.
+  It keeps no error state: the callback that returned the Promise holds it.
+- **Announcement.** Once anything has been pending for 1000 ms, the live
+  announcer says `announcement()` politely, once, since screen readers don't
+  read a change to `aria-busy`. Settling first, or the instance stopping,
+  cancels it; nothing is said on settle.
 
 ### createDescription
 

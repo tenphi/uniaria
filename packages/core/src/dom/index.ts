@@ -15,7 +15,7 @@
  * positioning (one
  * wrapper, by script or by the consumer's CSS anchor positioning), in-view
  * and truncation checks, page-wide settings (`configure`), owner and link lookup, form
- * resets once no listener can cancel them, platform checks, and feature
+ * resets once no listener can cancel them, pending actions, platform checks, and feature
  * detection with the development switch for fallbacks.
  *
  * Nothing here may touch `document` or `window` at module scope.
@@ -123,6 +123,8 @@ export type {
 } from './description';
 export { createRepeatPress } from './repeat-press';
 export type { RepeatPress, RepeatPressOptions } from './repeat-press';
+export { createPending } from './pending';
+export type { Pending, PendingOptions } from './pending';
 export { createStickToBottom } from './stick-to-bottom';
 export type { StickToBottom, StickToBottomOptions } from './stick-to-bottom';
 export { createDrag } from './drag';
