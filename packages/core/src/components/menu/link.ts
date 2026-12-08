@@ -23,8 +23,12 @@ export interface MenuSubmenu {
   /** Moves focus to its first item, as a key on its open trigger item does. */
   focusFirst(): void;
   close(change: ChangeOptions): void;
-  /** Closes it as Escape does, reporting `dismiss`. */
-  dismiss(event?: unknown): void;
+  /**
+   * Closes its level on top as Escape does, reporting `dismiss`: a submenu
+   * of its own that is open, else itself. Says whether it closed one; not
+   * while keyboard dismissal is off.
+   */
+  dismiss(event?: unknown): boolean;
 }
 
 /** What a menu tells the menus inside its items. */
