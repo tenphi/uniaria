@@ -388,8 +388,15 @@ export function createRovingFocus(
   };
 
   // A new tab stop rewrites the items that gain and lose `tabindex="0"`.
+  // Focus the root holds while no item could take it (an empty list
+  // tabbed into) goes on to the first one that can, as focus landing on
+  // the root does (`rootProps()`), once it renders.
   ctx.watch(tabStop, (next, previous) => {
     ctx.invalidateItems([next, previous].filter((key) => key !== null));
+    if (previous !== null || next === null) return;
+    ctx.afterFlush(() => {
+      if (tabStop() === next && rootElement()?.matches(':focus')) focus(next);
+    });
   });
 
   const rootElement = () => (options.root?.() as HTMLElement | null) ?? null;
@@ -468,6 +475,13 @@ export function createRovingFocus(
     collection: options.collection,
     element: (key) => options.element(key),
     isItemFocusable: canFocus,
+    // A virtualized list's row scrolled out of view: the next row of the
+    // old order still takes focus, scrolled into view.
+    focusUnrendered: (key) => {
+      if (!options.layout?.()?.span(key)) return false;
+      focus(key);
+      return true;
+    },
     container: rootElement,
     ...(options.fallback ? { fallback: options.fallback } : {}),
   });

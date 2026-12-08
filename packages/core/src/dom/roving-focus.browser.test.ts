@@ -612,6 +612,23 @@ describe('createRovingFocus: a layout', () => {
     );
   });
 
+  it('moves focus to the next row of the old order when the focused one goes, rendered or not', async () => {
+    const { instance, buttons, add, remove } = list();
+    // Focused far from the rendered rows, as after scrolling away.
+    add('row50');
+    buttons.get('row50')!.focus();
+    scrolled.length = 0;
+    remove('row50');
+    await new Promise((resolve) => setTimeout(resolve));
+    // Not the rendered row9: row51, scrolled to and focused once it renders.
+    expect(instance.api.roving.tabStop()).toBe('row51');
+    expect(scrolled).toEqual(['row51']);
+    add('row51');
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(buttons.get('row51')),
+    );
+  });
+
   it('scrolls to a row End moves to before it renders', async () => {
     const { instance, buttons } = list();
     buttons.get('row0')!.focus();
@@ -1086,6 +1103,28 @@ describe('createRovingFocus: the root', () => {
     expect(document.activeElement).toBe(document.body);
     root.focus();
     expect(document.activeElement).toBe(buttons.get('strike'));
+  });
+
+  it('sends focus it holds to the first item that arrives', async () => {
+    const { root, buttons, setItems, add } = render({}, []);
+    root.focus();
+    expect(document.activeElement).toBe(root);
+    setItems([{ key: 'bold' }, { key: 'italic' }]);
+    add('bold');
+    add('italic');
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(buttons.get('bold')),
+    );
+    expect(root.getAttribute('tabindex')).toBe('-1');
+  });
+
+  it('leaves focus elsewhere when items arrive', async () => {
+    const { buttons, setItems, add } = render({}, []);
+    setItems([{ key: 'bold' }]);
+    add('bold');
+    await settle();
+    await settle();
+    expect(document.activeElement).not.toBe(buttons.get('bold'));
   });
 
   it('takes focus when the last item goes', async () => {

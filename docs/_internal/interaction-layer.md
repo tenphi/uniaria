@@ -206,14 +206,19 @@ does.
 Focus recovery (issue #113) follows the data, as Listbox's own does: when
 the focused item leaves the collection or can't take focus anymore, focus
 moves a microtask later to the next item of the old order that can, else the
-previous one, else a container, without scrolling, and only while focus is
+previous one, else a container, without scrolling (a row a virtualized
+list hasn't rendered is scrolled to and focused once it renders, as
+Listbox's virtual focus is), and only while focus is
 lost (on the body, or still in the item, read in the item's own tree, since
 in a shadow root the document's `activeElement` is the host; UI SDK reads
 the document's). `createRovingFocus` runs it for
 every composite built on it. Listbox keeps its own code for it, since it
 also moves its virtual focus and pins virtualized rows. Not built: keeping
 focus on an item that renders again as a new element under the same key (UI
-SDK's `keepFocus`); `createReorder` puts focus back on a moved item itself. Page Up and Page Down
+SDK's `keepFocus`); `createReorder` puts focus back on a moved item itself,
+also when the consumer applies the move later and a keyed diff (Vue's)
+drops focus, until the person acts again. Focus on the root of an empty
+composite goes to the first item that arrives. Page Up and Page Down
 come with grids: `gridMove()`'s `pageRows`. A `fallback` that returns
 `undefined` keeps the rule for that item, so a tree sends focus to the
 branch that closed around the focused row (React Aria's tree) and leaves a

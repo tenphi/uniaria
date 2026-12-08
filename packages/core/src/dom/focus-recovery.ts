@@ -18,7 +18,10 @@
  *   Whether focus is in the item is read in the item's own tree, so it
  *   holds in a shadow root, where the document's active element is the
  *   host.
- * - Focus moves without scrolling, as Listbox's does.
+ * - Focus moves without scrolling, as Listbox's does. An item that isn't
+ *   rendered, like a row a virtualized list scrolled away, is skipped,
+ *   unless `focusUnrendered()` takes it: roving focus scrolls such a row
+ *   into view and focuses it once it renders, as virtualized Listbox does.
  *
  * Spread `itemProps(key)` into each item's part props: its `focusin` and
  * `focusout` handlers note the item that holds focus, and keep it while its
@@ -78,6 +81,12 @@ export interface FocusRecoveryOptions {
   element(key: string): HTMLElement | null;
   /** Whether an item can take focus now; enabled items by default. */
   isItemFocusable?(key: string): boolean;
+  /**
+   * Moves focus to an item that isn't rendered, such as a row a
+   * virtualized list scrolled away, and says whether it will. Without it,
+   * or when it returns `false`, recovery skips the item.
+   */
+  focusUnrendered?(key: string): boolean;
   /** Where focus goes when no item can take it, such as the list itself. */
   readonly container?: () => HTMLElement | null;
   /**
@@ -106,28 +115,42 @@ export function createFocusRecovery(
   const canFocus = (key: string) =>
     options.isItemFocusable?.(key) ?? options.collection().isEnabled(key);
 
-  const target = (lost: LostFocus, keys: readonly string[]) => {
+  /**
+   * Moves focus on from `lost`: to the element `fallback()` chose, else
+   * the next item of the old order that can take focus, else the previous,
+   * else the container.
+   */
+  const recover = (lost: LostFocus, keys: readonly string[]) => {
+    const focusOn = (element: HTMLElement | null) => {
+      if (element?.isConnected) element.focus({ preventScroll: true });
+    };
     const chosen = options.fallback?.(lost);
-    if (chosen !== undefined) return chosen;
+    if (chosen !== undefined) {
+      focusOn(chosen);
+      return;
+    }
     const list = options.collection();
-    const elementOf = (key: string | undefined, isEnabledOnly: boolean) => {
-      if (key === undefined || key === lost.key || !canFocus(key)) return null;
-      if (isEnabledOnly && !list.isEnabled(key)) return null;
+    /** Whether focus moved to the item, or will once it renders. */
+    const tryItem = (key: string | undefined, isEnabledOnly: boolean) => {
+      if (key === undefined || key === lost.key || !canFocus(key)) return false;
+      if (isEnabledOnly && !list.isEnabled(key)) return false;
       const element = options.element(key);
-      return element?.isConnected ? element : null;
+      if (element?.isConnected) {
+        focusOn(element);
+        return true;
+      }
+      return options.focusUnrendered?.(key) ?? false;
     };
     // An enabled item first, when disabled ones can take focus too.
     for (const isEnabledOnly of [true, false]) {
       for (let index = lost.index + 1; index < keys.length; index++) {
-        const element = elementOf(keys[index], isEnabledOnly);
-        if (element) return element;
+        if (tryItem(keys[index], isEnabledOnly)) return;
       }
       for (let index = lost.index - 1; index >= 0; index--) {
-        const element = elementOf(keys[index], isEnabledOnly);
-        if (element) return element;
+        if (tryItem(keys[index], isEnabledOnly)) return;
       }
     }
-    return options.container?.() ?? null;
+    focusOn(options.container?.() ?? null);
   };
 
   ctx.watch(options.collection, (_next, previous) => {
@@ -149,9 +172,7 @@ export function createFocusRecovery(
         !active.isConnected ||
         (!!lost.element &&
           lost.element.contains(focusedElementIn(lost.element)));
-      if (!isLost) return;
-      const next = target(lost, previous.keys);
-      if (next?.isConnected) next.focus({ preventScroll: true });
+      if (isLost) recover(lost, previous.keys);
     });
   });
 
