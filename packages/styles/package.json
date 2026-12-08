@@ -195,7 +195,7 @@
   "scripts": {
     "build": "tsdown",
     "screenshots": "sh scripts/screenshots.sh",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json --incremental --tsBuildInfoFile node_modules/.cache/tsc/tsconfig.tsbuildinfo"
   },
   "repository": {
     "type": "git",

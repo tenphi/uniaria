@@ -109,7 +109,8 @@ export condition, so tests and type checks never need a build first.
 | `pnpm typecheck`                                 | Type-checks every workspace package, including the DOM-free core configuration.                                                                    |
 | `pnpm lint` / `pnpm lint:fix`                    | ESLint, including the architecture boundaries and the Tasty rules for the site.                                                                    |
 | `pnpm format` / `pnpm format:check`              | Prettier: single quotes, semicolons, trailing commas, 80 columns.                                                                                  |
-| `pnpm hygiene` / `pnpm hygiene:fix`              | Lint, format check and type check in one go; the `:fix` variant fixes lint and formats first.                                                      |
+| `pnpm check`                                     | What CI would fail on, before a push (see [How changes land](#how-changes-land)); `--all` runs every browser test in Chromium.                     |
+| `pnpm hygiene` / `pnpm hygiene:fix`              | Lint, format check and type check in one go, each cached; the `:fix` variant fixes lint and formats first.                                         |
 | `pnpm check:conformance`                         | Fails when an unpushed commit changes both conformance scenarios and implementation.                                                               |
 | `pnpm check:harness`                             | Writes the docs `@uniaria/core` ships to coding agents, checks the `uniaria-build` skill against the code and validates the harness.               |
 | `pnpm bench`                                     | Times UniAria's Button, React Aria's and a plain one in a production build; rewrites `packages/react/bench/results.md`.                            |
@@ -177,18 +178,20 @@ branch carries a whole piece of work (the implementation, its tests, docs
 and changeset), not one commit. The owner merges and releases.
 
 1. Branch from an up-to-date `main`.
-2. `pnpm hygiene`, and fix what it reports.
-3. `pnpm test`: every project passes.
-4. `pnpm format`, then commit.
-5. `pnpm changeset` for every user-visible change to a published package:
+2. `pnpm format`, then commit.
+3. `pnpm changeset` for every user-visible change to a published package:
    `minor` for a feature or a breaking change while versions are 0.x,
    `patch` for the rest. Tests, docs and tooling need none.
-6. `pnpm check:conformance`: no commit on the branch touches both
-   conformance and implementation. Split a commit that does; scenarios and
-   implementation also go in separate pull requests.
-7. Push the branch and open a pull request against `main`
+4. `pnpm check`, and fix what it reports. It runs lint, the format check,
+   the type check, the DOM-free tests and `pnpm check:conformance` side by
+   side, then the browser tests the branch's changes reach, in Chromium
+   (see [Testing](./testing.md#running-tests)). `pnpm check:conformance`
+   fails when a commit on the branch touches both conformance and
+   implementation: split it, since scenarios and implementation also go in
+   separate pull requests.
+5. Push the branch and open a pull request against `main`
    (`gh pr create`); a draft while it waits for a spec's approval.
-8. Watch CI (`gh pr checks --watch`) and fix a failure in a follow-up
+6. Watch CI (`gh pr checks --watch`) and fix a failure in a follow-up
    commit.
 
 The same steps are in `.cursor/commands/submit-changes.md`.
@@ -197,28 +200,34 @@ The same steps are in `.cursor/commands/submit-changes.md`.
 
 `.github/workflows/ci.yml` runs on every push to `main` and on every pull
 request, on Ubuntu with Node 22. Its jobs run side by side, and a new push
-to a pull request cancels the run for the previous one:
+cancels the run for the previous commit. A push to `main` that merges a pull
+request up to date with `main` runs nothing: its files are those the pull
+request's CI passed on, which the `changes` job checks.
 
 - **`checks`:** `pnpm install --frozen-lockfile`, then `pnpm lint`,
-  `pnpm format:check`, `pnpm typecheck`, `pnpm build`, the agent harness
+  `pnpm format:check`, the type check of every package but the site (the
+  `docs` job checks it), `pnpm build`, the agent harness
   (`pnpm check:harness && pnpm exec harnesspm sync --check`) and
   `pnpm test:node`.
-- **`browser`:** the `browser` project, one job per engine, each in
-  Playwright's Docker image for the Playwright the lockfile installs, which
-  has the browsers and their system libraries. That runs the conformance
-  scenarios in three engines and every adapter, spoken-output checks
-  included; only the scenarios that need a real screen reader wait for the
-  nightly run. Firefox runs its files one at a time, so it is split in four
-  jobs: each adapter's conformance file, and the rest. A pull request that
-  changes only `docs/`, Markdown or `.changeset/` skips these jobs, since no
-  test reads those files.
+- **`browser`:** the `browser` project, in Playwright's Docker image for
+  the Playwright the lockfile installs, which has the browsers and their
+  system libraries. That runs the conformance scenarios in three engines and
+  every adapter, spoken-output checks included; only the scenarios that need
+  a real screen reader wait for the nightly run. Chromium and WebKit run in
+  a job each, three files per core. Firefox runs its files one at a time,
+  so it is split in four jobs: each adapter's conformance files, and the
+  rest. A pull request that changes only `docs/`, Markdown or `.changeset/`
+  skips these jobs, since no test reads those files.
 - **`docs`:** `pnpm -C apps/docs validate` (see
   [Documentation](./documentation.md)).
-- **`conformance-separation`:** `scripts/check-conformance-separation.mjs`
-  checks each pushed commit, or a pull request's whole diff, for changes to
-  both `conformance/` and non-test files under `packages/*/src/`. On a pull
-  request only the owner's `conformance-approved` label overrides it; on a
-  push nothing does.
+
+`.github/workflows/conformance.yml` runs
+`scripts/check-conformance-separation.mjs` on its own, so a later push never
+cancels it: it checks each commit a push adds, or a pull request's whole
+diff, for changes to both `conformance/` and non-test files under
+`packages/*/src/`. On a pull request only the owner's `conformance-approved`
+label overrides it, and adding the label runs it again; on a push nothing
+does.
 
 Real screen readers run nightly in a separate workflow; see
 [Testing](./testing.md#real-screen-readers).

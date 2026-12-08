@@ -46,6 +46,7 @@ needed first.
 ## Running tests
 
 ```sh
+pnpm check                                       # before a push: see below
 pnpm test                                        # node, then browser
 pnpm test:node                                   # only the DOM-free tests
 pnpm test:browser                                # all three engines
@@ -58,8 +59,18 @@ of a test's name. Conformance tests are named after the suite and the
 adapter, such as `checkbox (react)`:
 
 ```sh
-pnpm vitest run --project "browser (webkit)" packages/react/src/conformance.browser.test.ts -t "checkbox (react)"
+pnpm vitest run --project "browser (webkit)" packages/react/src/conformance- -t "checkbox (react)"
 ```
+
+`pnpm check` runs what CI would fail on, quickly enough to run before every
+push. Side by side, it runs lint, the format check and the type check, which
+keep caches in `node_modules/.cache` and so re-check only what changed, the
+DOM-free tests, the conformance separation check and, when the branch changes
+the site, its checks. Then it runs the browser tests the branch's changes
+reach (`vitest --changed`, from where the branch left `main`, uncommitted
+files included) in Chromium, three files per core, since browser tests mostly
+wait rather than compute. `pnpm check --all` runs every browser test in
+Chromium. CI runs them all in every engine.
 
 If one engine fails to launch on your machine, run the others by project
 name (`browser (chromium)`, `browser (firefox)`, `browser (webkit)`) and rely
@@ -136,7 +147,7 @@ A scenario declares the roadmap phase whose features it needs
 (`{ phase: 2 }`; 1 by default). An adapter's run declares the phase it has
 reached, `runConformance(adapter, suites, { phase: 7 })`, and later scenarios
 are reported as skipped, not failed. Raise the phase in the adapter's
-`conformance.browser.test.ts` as the roadmap advances.
+`conformance-suites.ts` as the roadmap advances.
 
 ### The agent bridge
 
@@ -149,9 +160,12 @@ the bridge, `@uniaria/core/agent`, as an app does.
 
 ### Every adapter
 
-`packages/react/src/conformance.browser.test.ts`,
-`packages/vue/src/conformance.browser.test.ts` and
-`packages/elements/src/conformance.browser.test.ts` run every suite:
+`packages/react/src/conformance-suites.ts`,
+`packages/vue/src/conformance-suites.ts` and
+`packages/elements/src/conformance-suites.ts` run every suite, in four
+files each (`conformance-1.browser.test.ts` to `conformance-4`), since a
+file is what Vitest runs in parallel: the first three hold the slowest
+components, Combobox alone in the first, and the fourth the rest.
 
 - **React** renders the template inside StrictMode, so every scenario also
   runs through a double mount, spreading `ui.parts.<name>` onto the part

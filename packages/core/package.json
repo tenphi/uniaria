@@ -207,7 +207,7 @@
     "harness:docs": "node scripts/agent-docs.mjs",
     "harness:check": "node scripts/agent-docs.mjs && node scripts/check-skill.mjs && harnesspm check harness",
     "prepack": "pnpm harness:check",
-    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.core.json"
+    "typecheck": "tsc -p tsconfig.json --incremental --tsBuildInfoFile node_modules/.cache/tsc/tsconfig.tsbuildinfo && tsc -p tsconfig.core.json --incremental --tsBuildInfoFile node_modules/.cache/tsc/tsconfig.core.tsbuildinfo"
   },
   "repository": {
     "type": "git",
