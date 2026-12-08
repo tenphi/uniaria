@@ -1,5 +1,42 @@
 # @uniaria/core
 
+## 0.18.0
+
+### Minor Changes
+
+- [#359](https://github.com/tenphi/uniaria/pull/359) [`6f4dd54`](https://github.com/tenphi/uniaria/commit/6f4dd545f77bef299d87aeec1742fc4c9e0e768c) Thanks [@tenphi](https://github.com/tenphi)! - `details.event` is typed `Event` in React's and Vue's change and commit callbacks, so reading the row a context menu was asked on, or the key that closed a popover, needs no cast. `ChangeDetails` and `PropsOf` take the event's type as an optional parameter (`unknown` by default, as the DOM-free runtime has it), and `@uniaria/react` exports `BehaviorProps<D>`, what `useBehavior` takes, as `@uniaria/vue` does.
+
+- [#349](https://github.com/tenphi/uniaria/pull/349) [`a118a68`](https://github.com/tenphi/uniaria/commit/a118a6815cefe3cf065bcd8f341c37fec94e86bd) Thanks [@tenphi](https://github.com/tenphi)! - Tree reorders: with `allowsReordering`, Alt+Enter picks a row up with the rows under it (Enter and Space still press it), the arrows, Home and End move it, and Enter, Space or Alt+Enter drop it, while Escape or Tab put it back; a mouse or pen drags a row, with a copy following the pointer. A row goes to the top level or into an open branch, `maxLevel` caps the depth, and the tree shows the move in `renderedKeys` and every row's level and position until the drop reports `treeReorder` (`treereorder` on `<uni-tree>`) with `{ key, parent, index, rows }` for you to apply to `items`. Moving rows get `data-moving`, dragged ones `data-dragging`, and `reorderAnnouncement` words what screen readers hear. `createTreeReorder` in `@uniaria/core/dom` now passes rows whose element is `hidden` as rows it has none.
+
+- [#346](https://github.com/tenphi/uniaria/pull/346) [`9e80519`](https://github.com/tenphi/uniaria/commit/9e80519ebc985e3429547c8f0a27efbe144257f4) Thanks [@tenphi](https://github.com/tenphi)! - Tree virtualizes: pass `virtualizer` from `@uniaria/core/virtual`, wrap the root in the new `scroller` part (`data-uni-part="tree-scroller"`), and render the `renderedKeys` state, reported with `renderedKeysChange` (`renderedkeyschange` on `<uni-tree>`), instead of every row. It takes Listbox's `itemSize`, `shouldMeasureItems`, `overscan` and `initialItemCount`, keeps the focused row, the tab stop and the branches around them rendered, and Home, End, the page keys and typeahead reach rows that aren't rendered, scroll them in and focus them. `isVirtualized` joins its state, and `data-virtualized` marks the root and the scroller. `createRovingFocus` in `@uniaria/core/dom` takes a `layout()` for a virtualized list: the page keys measure by it, and focus scrolls to an item by its position, before it renders.
+
+### Patch Changes
+
+- [#344](https://github.com/tenphi/uniaria/pull/344) [`b2f0a68`](https://github.com/tenphi/uniaria/commit/b2f0a686746871a5b56d5143e54580ba2a14fe3c) Thanks [@tenphi](https://github.com/tenphi)! - A disclosure that its DisclosureGroup expands renders its panel shown on the first render and in server HTML, in React (inside `OwnerProvider`) and Vue: the panel was `hidden`, at `--panel-height: 0px`, until hydration. `createPresence` and `createPanel` follow `isOpen()` until they first start, so an owner linked after setup counts.
+
+- [#352](https://github.com/tenphi/uniaria/pull/352) [`5f1503c`](https://github.com/tenphi/uniaria/commit/5f1503cc13ee371fee6e3be0463c899de2b0b9be) Thanks [@tenphi](https://github.com/tenphi)! - A `<uni-disclosure>` whose group links only after it started (a `<uni-disclosure-group>` defined later, or a `group` id of an element further down the page) no longer animates its panel on page load: the group's state is its starting state, shown at once, as a disclosure that starts expanded shows it. Later changes animate as before. `createPanel` takes `shouldSkipEnter()` for this, as it takes `shouldSkipExit()`.
+
+- [#344](https://github.com/tenphi/uniaria/pull/344) [`b2f0a68`](https://github.com/tenphi/uniaria/commit/b2f0a686746871a5b56d5143e54580ba2a14fe3c) Thanks [@tenphi](https://github.com/tenphi)! - A DisclosureGroup change reports `expandedChange` on the disclosures it collapsed before the ones it expanded, as the docs say, wherever each sits: opening a section above the open one reported the expanded section first, so a consumer that followed the open section by these reports ended on none.
+
+- [#355](https://github.com/tenphi/uniaria/pull/355) [`93446df`](https://github.com/tenphi/uniaria/commit/93446dfe856aac96e98f11c637fc9b5fd603e0e0) Thanks [@tenphi](https://github.com/tenphi)! - In Chromium, removing a focused item no longer reports focus leaving its list and coming back. Chromium fires `focusout` as the focused element is removed, so TagGroup, Listbox, Tabs, Tree, MenuList and Select reported `focusChange` (and `isFocusWithin`, `data-focus-within`) as `false`, then `true` once focus moved to the next item. Focus within now waits for such an item's list to move focus back, and still ends, once, when nothing does.
+
+- [#342](https://github.com/tenphi/uniaria/pull/342) [`911d7f4`](https://github.com/tenphi/uniaria/commit/911d7f4ff2496fced866ee2683a9fc149417885e) Thanks [@tenphi](https://github.com/tenphi)! - Menu's press, drag and release reaches into submenus: with a mouse or pen held from the trigger, resting on an item with a submenu opens it, and releasing on one of its items, at any level, runs that item and closes every level, as a release on the menu's own items does.
+
+- [#350](https://github.com/tenphi/uniaria/pull/350) [`2d4df84`](https://github.com/tenphi/uniaria/commit/2d4df84ef277a2ac9c42309d64fab276a772ed56) Thanks [@tenphi](https://github.com/tenphi)! - A Menu open from the start (`defaultOpen`, or `isOpen` on mount) is placed as `open()` places it: a submenu beside its item, and a context menu at its target's center. Before, only a menu with a trigger was, since Popover falls back to the trigger; a submenu or a context menu open on mount was never placed and showed at the viewport's top-left.
+
+- [#358](https://github.com/tenphi/uniaria/pull/358) [`e1c59df`](https://github.com/tenphi/uniaria/commit/e1c59df6ea1d5e9aa7ea2c75e124a33e600cbf89) Thanks [@tenphi](https://github.com/tenphi)! - Menu: Escape with a submenu the pointer opened closes only that submenu, as it does for one the keyboard opened, and leaves focus where it was. An item the pointer crosses on its way to an open submenu no longer shows as hovered once the pointer rests beside it.
+
+- [#353](https://github.com/tenphi/uniaria/pull/353) [`653b823`](https://github.com/tenphi/uniaria/commit/653b8239443ed04eacb2a899c5cee5bca3915d03) Thanks [@tenphi](https://github.com/tenphi)! - TagGroup's agent bridge no longer empties a selection that `allowsEmptySelection: false` keeps: `clear` isn't offered then, and `setValue` with no tags is refused, as React Aria's `clearSelection` keeps the selection.
+
+- [#344](https://github.com/tenphi/uniaria/pull/344) [`b2f0a68`](https://github.com/tenphi/uniaria/commit/b2f0a686746871a5b56d5143e54580ba2a14fe3c) Thanks [@tenphi](https://github.com/tenphi)! - Toolbar no longer takes focus back from the page: after focus left a control for the page itself (a click on its text, `blur()`), that control leaving the page or being disabled later moved focus to the next control.
+
+- [#363](https://github.com/tenphi/uniaria/pull/363) [`f059660`](https://github.com/tenphi/uniaria/commit/f05966003c5d18d24a62430cbcb9e84f84ca0ef1) Thanks [@tenphi](https://github.com/tenphi)! - Focus fixes from the Tree review, in every composite built on roving focus:
+  
+  - Removing the focused row of a virtualized list (Tree, or your own with `createRovingFocus` and a `layout`) while it is scrolled away now moves focus to the next row of the old order, scrolled into view, rather than to the first row that happens to be rendered.
+  - An empty list that has focus moves it to the first item once items arrive, so the arrow keys work without tabbing out and back.
+  - A row dropped with the keyboard keeps focus when the app applies the new order later, after a server answers, and a keyed diff (Vue's) moves its node.
+  - Tree's spec now says what the code does: Tab enters at the first enabled row, not at a disabled first row.
+
 ## 0.17.0
 
 ### Minor Changes

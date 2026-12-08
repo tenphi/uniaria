@@ -1,5 +1,20 @@
 # @uniaria/elements
 
+## 0.18.0
+
+### Minor Changes
+
+- [#356](https://github.com/tenphi/uniaria/pull/356) [`29312a3`](https://github.com/tenphi/uniaria/commit/29312a33a2e4fdbc4173db663c99d3858502506b) Thanks [@tenphi](https://github.com/tenphi)! - A custom element's change and commit events carry the DOM event behind the change as `event.event`, as `details.event` in React and Vue. A menu around a tree reads from it which row its context menu was asked on, including after an iOS long press or Control+Enter on a Mac, which fire no `contextmenu`.
+
+- [#349](https://github.com/tenphi/uniaria/pull/349) [`a118a68`](https://github.com/tenphi/uniaria/commit/a118a6815cefe3cf065bcd8f341c37fec94e86bd) Thanks [@tenphi](https://github.com/tenphi)! - Tree reorders: with `allowsReordering`, Alt+Enter picks a row up with the rows under it (Enter and Space still press it), the arrows, Home and End move it, and Enter, Space or Alt+Enter drop it, while Escape or Tab put it back; a mouse or pen drags a row, with a copy following the pointer. A row goes to the top level or into an open branch, `maxLevel` caps the depth, and the tree shows the move in `renderedKeys` and every row's level and position until the drop reports `treeReorder` (`treereorder` on `<uni-tree>`) with `{ key, parent, index, rows }` for you to apply to `items`. Moving rows get `data-moving`, dragged ones `data-dragging`, and `reorderAnnouncement` words what screen readers hear. `createTreeReorder` in `@uniaria/core/dom` now passes rows whose element is `hidden` as rows it has none.
+
+- [#346](https://github.com/tenphi/uniaria/pull/346) [`9e80519`](https://github.com/tenphi/uniaria/commit/9e80519ebc985e3429547c8f0a27efbe144257f4) Thanks [@tenphi](https://github.com/tenphi)! - Tree virtualizes: pass `virtualizer` from `@uniaria/core/virtual`, wrap the root in the new `scroller` part (`data-uni-part="tree-scroller"`), and render the `renderedKeys` state, reported with `renderedKeysChange` (`renderedkeyschange` on `<uni-tree>`), instead of every row. It takes Listbox's `itemSize`, `shouldMeasureItems`, `overscan` and `initialItemCount`, keeps the focused row, the tab stop and the branches around them rendered, and Home, End, the page keys and typeahead reach rows that aren't rendered, scroll them in and focus them. `isVirtualized` joins its state, and `data-virtualized` marks the root and the scroller. `createRovingFocus` in `@uniaria/core/dom` takes a `layout()` for a virtualized list: the page keys measure by it, and focus scrolls to an item by its position, before it renders.
+
+### Patch Changes
+
+- Updated dependencies [[`b2f0a68`](https://github.com/tenphi/uniaria/commit/b2f0a686746871a5b56d5143e54580ba2a14fe3c), [`5f1503c`](https://github.com/tenphi/uniaria/commit/5f1503cc13ee371fee6e3be0463c899de2b0b9be), [`b2f0a68`](https://github.com/tenphi/uniaria/commit/b2f0a686746871a5b56d5143e54580ba2a14fe3c), [`6f4dd54`](https://github.com/tenphi/uniaria/commit/6f4dd545f77bef299d87aeec1742fc4c9e0e768c), [`93446df`](https://github.com/tenphi/uniaria/commit/93446dfe856aac96e98f11c637fc9b5fd603e0e0), [`911d7f4`](https://github.com/tenphi/uniaria/commit/911d7f4ff2496fced866ee2683a9fc149417885e), [`2d4df84`](https://github.com/tenphi/uniaria/commit/2d4df84ef277a2ac9c42309d64fab276a772ed56), [`e1c59df`](https://github.com/tenphi/uniaria/commit/e1c59df6ea1d5e9aa7ea2c75e124a33e600cbf89), [`653b823`](https://github.com/tenphi/uniaria/commit/653b8239443ed04eacb2a899c5cee5bca3915d03), [`b2f0a68`](https://github.com/tenphi/uniaria/commit/b2f0a686746871a5b56d5143e54580ba2a14fe3c), [`f059660`](https://github.com/tenphi/uniaria/commit/f05966003c5d18d24a62430cbcb9e84f84ca0ef1), [`a118a68`](https://github.com/tenphi/uniaria/commit/a118a6815cefe3cf065bcd8f341c37fec94e86bd), [`9e80519`](https://github.com/tenphi/uniaria/commit/9e80519ebc985e3429547c8f0a27efbe144257f4)]:
+  - @uniaria/core@0.18.0
+
 ## 0.17.0
 
 ### Minor Changes
