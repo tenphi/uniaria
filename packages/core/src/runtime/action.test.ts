@@ -95,6 +95,31 @@ describe('action events', () => {
     expect(order).toEqual(['second', 'returned', 'first']);
   });
 
+  it('settle only once every wait has, rejecting with the first rejection', async () => {
+    let resolveSlow!: () => void;
+    const slow = new Promise<void>((done) => (resolveSlow = done));
+    const instance = createInstance(pressable, {
+      props: {
+        onPress: (_detail: string, details: ActionDetails) => {
+          details.waitUntil(Promise.reject(new Error('first')));
+          details.waitUntil(slow);
+        },
+      },
+    });
+    let isSettled = false;
+    const wait = instance.api.press('save');
+    const outcome = wait!.then(
+      () => 'resolved',
+      (error: Error) => error.message,
+    );
+    void outcome.then(() => (isSettled = true));
+    await new Promise((done) => setTimeout(done, 10));
+    // The rejected wait doesn't end it while the slow one runs.
+    expect(isSettled).toBe(false);
+    resolveSlow();
+    expect(await outcome).toBe('first');
+  });
+
   it('throw from waitUntil() once the callback returned', () => {
     let held: ActionDetails | undefined;
     const instance = createInstance(pressable, {

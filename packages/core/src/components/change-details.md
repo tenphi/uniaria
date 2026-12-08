@@ -191,7 +191,9 @@ onPress?: (event: PressEvent, details: ActionDetails) => unknown;
 - **`waitUntil()`** works only while the event is reported, as
   `ExtendableEvent.waitUntil()` does: a call after the callback returned,
   or after the element's event finished dispatching, throws. Several waits
-  are one, which settles when every one has (`Promise.all`).
+  are one, which settles when every one has, and rejects with the first
+  rejection once every one has (`Promise.allSettled`), so pending never
+  ends while a wait still runs.
 - **Reporting one.** `ctx.emit(name, detail, change?)` returns what the
   action waits for: `undefined` when nothing waited, else a Promise of the
   waits. `change` carries the source and the event, as `changeOf()` makes

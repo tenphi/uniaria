@@ -98,7 +98,16 @@ export function createActionReport(change?: ChangeOptions): ActionReport {
         waits.push(returned);
       }
       if (waits.length === 0) return undefined;
-      return Promise.all(waits);
+      // Settled once every wait has, so a wait that rejects early doesn't
+      // end pending while the others still run; then rejects with the
+      // first reason, so a failure is still reported.
+      return Promise.allSettled(waits).then((results) => {
+        const failure = results.find((result) => result.status === 'rejected');
+        if (failure) throw failure.reason;
+        return results.map((result) =>
+          result.status === 'fulfilled' ? result.value : undefined,
+        );
+      });
     },
   };
 }
