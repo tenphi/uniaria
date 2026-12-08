@@ -5,21 +5,27 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, labeled, unlabeled]
 
-# A new push to a pull request cancels the run for its previous commit. Label
-# changes get a group of their own, so adding `conformance-approved` never
-# cancels the tests, and pushes to main never cancel anything.
+# A new push cancels the run for the previous commit, on a pull request and
+# on `main`: only the newest commit needs its checks, and it holds every
+# earlier one. The conformance separation check, which must see every
+# pushed commit, is a workflow of its own (conformance.yml).
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}-${{ (github.event.action == 'labeled' || github.event.action == 'unlabeled') && 'labels' || 'code' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  # To find the pull request a push to `main` merged and its CI run.
+  actions: read
+  pull-requests: read
 
 jobs:
   # Lint, format check, type check, build and the DOM-free tests (the `node`
   # Vitest project).
   checks:
-    # Label changes only matter to the conformance check below.
-    if: github.event.action != 'labeled' && github.event.action != 'unlabeled'
+    needs: changes
+    if: needs.changes.outputs.tested != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -45,8 +51,9 @@ jobs:
       - name: Format check
         run: pnpm format:check
 
+      # Every package but the site, which the docs job checks.
       - name: Type check
-        run: pnpm typecheck
+        run: pnpm -r --filter '!@uniaria/docs' typecheck
 
       - name: Build
         run: pnpm build
@@ -57,15 +64,23 @@ jobs:
       - name: Test
         run: pnpm test:node
 
-  # Whether the browser tests run: a pull request that changes only `docs/`,
-  # Markdown or changesets can't change what they test, since no test reads
-  # those files. The docs job still checks the site. Also the Playwright the
-  # repository installs, whose Docker image the browser jobs run in.
+  # What this run needs to check.
+  #
+  # - `tested`: a push to `main` whose files are exactly those a pull
+  #   request's CI passed on, which is the commit a pull request up to date
+  #   with `main` merges into. Its checks would only repeat that run, so
+  #   none run. A pull request's run keeps the files it checked (the tree of
+  #   the merge commit it ran on) for this.
+  # - `browser`: a pull request that changes only `docs/`, Markdown or
+  #   changesets can't change what the browser tests test, since no test
+  #   reads those files. The docs job still checks the site.
+  # - `playwright`: the Playwright the repository installs, whose Docker
+  #   image the browser jobs run in.
   changes:
-    if: github.event.action != 'labeled' && github.event.action != 'unlabeled'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
+      tested: ${{ steps.tested.outputs.tested }}
       browser: ${{ steps.check.outputs.browser }}
       playwright: ${{ steps.playwright.outputs.version }}
 
@@ -74,6 +89,45 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
+
+      - name: Keep the files this run checks
+        if: github.event_name == 'pull_request'
+        run: git rev-parse 'HEAD^{tree}' > tree
+
+      - name: Upload them
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: tested-tree
+          path: tree
+          retention-days: 30
+
+      # The pull request a push merged, its latest CI runs that passed, and
+      # whether one of them checked these files.
+      - name: Check whether a pull request's CI checked these files
+        id: tested
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+            --jq '[.[] | select(.merged_at != null)][0].head.sha // empty')
+          tested=false
+          if [ -n "$head" ]; then
+            runs=$(gh api \
+              "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=pull_request&head_sha=$head&status=success&per_page=5" \
+              --jq '.workflow_runs[].id')
+            for run in $runs; do
+              if gh run download "$run" -R "$GITHUB_REPOSITORY" -n tested-tree -D "tested/$run" 2>/dev/null \
+                && [ "$(cat "tested/$run/tree")" = "$tree" ]; then
+                echo "CI run $run checked these files: https://github.com/$GITHUB_REPOSITORY/actions/runs/$run"
+                tested=true
+                break
+              fi
+            done
+          fi
+          echo "tested=$tested" >> "$GITHUB_OUTPUT"
 
       # The file list goes to grep as a string, not through a pipe: with
       # `pipefail`, `grep -q` stopping early could fail `git diff` and the
@@ -108,14 +162,19 @@ jobs:
           test -n "$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-  # The `browser` Vitest project, one job per engine, side by side. Firefox
-  # runs its files one at a time (vitest.config.ts), so it is split in four:
-  # each adapter's conformance file, which take most of its time, and the
-  # rest. Files are picked by name rather than with `--shard`, which assigns
-  # them by path hash and could put two conformance files in one job.
+  # The `browser` Vitest project. Chromium and WebKit run in a job each,
+  # with three files per core side by side: browser tests mostly wait for
+  # timers, transitions and frames rather than compute, so the runner's four
+  # cores keep twelve pages going, where Vitest's default is a core each but
+  # one. Each adapter's conformance suites are four files
+  # (`conformance-<n>.browser.test.ts`) for this, since a file is what
+  # Vitest runs in parallel. Firefox runs its files one at a time
+  # (vitest.config.ts), so its adapters' conformance files run in a job per
+  # adapter and its other files in one more. Files are picked by name
+  # rather than with `--shard`, which assigns them by path hash.
   browser:
     needs: changes
-    if: needs.changes.outputs.browser == 'true'
+    if: needs.changes.outputs.tested != 'true' && needs.changes.outputs.browser == 'true'
     name: browser (${{ matrix.id }})
     runs-on: ubuntu-latest
     # Playwright's Docker image for the installed Playwright: the browsers
@@ -139,18 +198,18 @@ jobs:
             browser: webkit
           - id: firefox-elements
             browser: firefox
-            files: packages/elements/src/conformance.browser.test.ts
+            files: packages/elements/src/conformance-
           - id: firefox-react
             browser: firefox
-            files: packages/react/src/conformance.browser.test.ts
+            files: packages/react/src/conformance-
           - id: firefox-vue
             browser: firefox
-            files: packages/vue/src/conformance.browser.test.ts
-          # Excludes the three files by name, so a new adapter's conformance
-          # file runs here rather than nowhere.
+            files: packages/vue/src/conformance-
+          # Excludes the three adapters' files by name, so a new adapter's
+          # conformance files run here rather than nowhere.
           - id: firefox-rest
             browser: firefox
-            files: --exclude 'packages/{elements,react,vue}/src/conformance.browser.test.ts'
+            files: --exclude 'packages/{elements,react,vue}/src/conformance-*.browser.test.ts'
 
     steps:
       - name: Checkout
@@ -169,7 +228,14 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Test
-        run: pnpm vitest run --project "browser (${{ matrix.browser }})" ${{ matrix.files }}
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          workers=
+          if [ "$BROWSER" != firefox ]; then
+            workers="--maxWorkers=$(( $(nproc) * 3 ))"
+          fi
+          pnpm vitest run --project "browser ($BROWSER)" $workers ${{ matrix.files }}
 
       # A screenshot that no longer matches its reference leaves the actual
       # and diff images in Vitest's attachments (packages/styles/spec.md →
@@ -187,7 +253,8 @@ jobs:
   # link checks, the production build with its demo bundles, and the built
   # output's checks. The owner publishes it by hand (pages.yml).
   docs:
-    if: github.event.action != 'labeled' && github.event.action != 'unlabeled'
+    needs: changes
+    if: needs.changes.outputs.tested != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -209,30 +276,3 @@ jobs:
 
       - name: Validate and build
         run: pnpm -C apps/docs validate
-
-  # Conformance scenarios and implementation never change in the same commit
-  # or pull request (AGENTS.md → Conformance). On pull requests it re-runs
-  # when labels change, so the owner's `conformance-approved` label takes
-  # effect without a new push.
-  conformance-separation:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7.0.1
-        with:
-          fetch-depth: 0
-
-      - name: Check each pushed commit
-        if: github.event_name == 'push'
-        run: node scripts/check-conformance-separation.mjs
-        env:
-          COMMIT_RANGE: ${{ github.event.before }}..${{ github.sha }}
-
-      - name: Check the pull request
-        if: github.event_name == 'pull_request'
-        run: node scripts/check-conformance-separation.mjs
-        env:
-          PR_BASE: origin/${{ github.base_ref }}
-          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}

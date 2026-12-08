@@ -4,9 +4,10 @@ name: Release
 # nothing reaches npm without the owner. With changesets in `.changeset/`,
 # a run opens or updates the "chore: version packages" pull request; once
 # it is merged, the next run publishes the versions it set, tags them and
-# creates their GitHub releases. Publishing uses npm trusted publishing
-# (OIDC): each package's settings on npmjs.com name this workflow and the
-# `release` environment.
+# creates their GitHub releases. A run that publishes needs CI to have
+# passed on its commit, and checks that instead of running CI again.
+# Publishing uses npm trusted publishing (OIDC): each package's settings on
+# npmjs.com name this workflow and the `release` environment.
 on:
   workflow_dispatch:
 
@@ -18,51 +19,39 @@ permissions:
   contents: write
   pull-requests: write
   id-token: write
+  # To read whether CI passed on the commit.
+  actions: read
 
 jobs:
-  # The Playwright the repository installs, read as ci.yml's `changes` job
-  # reads it: the root importer's `playwright` in the lockfile.
-  playwright:
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      version: ${{ steps.playwright.outputs.version }}
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7.0.1
-
-      - name: Playwright version
-        id: playwright
-        run: |
-          version=$(awk '
-            /^  \.:$/ { root = 1; next }
-            /^  [^ ]/ { root = 0 }
-            root && /^      playwright:$/ { found = 1; next }
-            found && /^        version:/ { print $2; exit }
-          ' pnpm-lock.yaml)
-          test -n "$version"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-
   release:
-    needs: playwright
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    # CI's image for its browser jobs (ci.yml), where the screenshot
-    # references are made: the browsers and their system libraries come with
-    # it, so nothing is downloaded from a package mirror, which timed this
-    # job out twice on 2026-10-26. User 1001 is the runner's, which owns the
-    # workspace and `$HOME`; Firefox refuses to run as root there.
-    container:
-      image: mcr.microsoft.com/playwright:v${{ needs.playwright.outputs.version }}-noble
-      options: --init --ipc=host --user 1001
-    timeout-minutes: 30
+    timeout-minutes: 15
     environment: release
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
+
+      # CI checked this commit already: lint, types, the build, every test in
+      # every engine and the site. A run that publishes only builds what it
+      # checked, so it needs CI to have passed rather than running it again.
+      # A run that opens the version pull request publishes nothing.
+      - name: Check that CI passed on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ls .changeset/*.md 2>/dev/null | grep -qv '/README.md$'; then
+            echo 'Changesets to version: this run opens the version pull request.'
+            exit 0
+          fi
+          conclusion=$(gh api \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&per_page=1" \
+            --jq '.workflow_runs[0] | .conclusion // .status // "missing"')
+          if [ "$conclusion" != success ]; then
+            echo "::error::CI on $GITHUB_SHA is $conclusion. Release once it has passed."
+            exit 1
+          fi
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6.1.0
@@ -78,10 +67,6 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-
-      # What CI checks, again on the commit being released.
-      - name: Check
-        run: pnpm lint && pnpm format:check && pnpm typecheck && pnpm build && pnpm test
 
       - name: Clear the npm token, for OIDC
         run: npm config delete //registry.npmjs.org/:_authToken || true

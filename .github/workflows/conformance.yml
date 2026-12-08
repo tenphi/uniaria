@@ -1,0 +1,45 @@
+name: Conformance separation
+
+# Conformance scenarios and implementation never change in the same commit
+# or pull request (AGENTS.md → Conformance). Its own workflow, apart from CI:
+# on pull requests it runs again when labels change, so the owner's
+# `conformance-approved` label takes effect without a new push, and on
+# `main` it checks the commits each push adds, so a later push never cancels
+# it, as one does CI's tests.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+concurrency:
+  group: conformance-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  conformance-separation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Check each pushed commit
+        if: github.event_name == 'push'
+        run: node scripts/check-conformance-separation.mjs
+        env:
+          COMMIT_RANGE: ${{ github.event.before }}..${{ github.sha }}
+
+      - name: Check the pull request
+        if: github.event_name == 'pull_request'
+        run: node scripts/check-conformance-separation.mjs
+        env:
+          PR_BASE: origin/${{ github.base_ref }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
