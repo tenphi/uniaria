@@ -138,12 +138,13 @@ through events:
   It isn't `composed`, so it doesn't leave a shadow root you put the element
   in. The `on<Event>` callbacks of the React API don't exist on elements.
 - **Change events** (`openchange`, `selectedchange`, `valuechange`) are
-  cancelable and carry the change's `reason` and `source` as properties:
+  cancelable and carry the change's `reason`, `source` and `event` (the DOM
+  event behind it, when there is one) as properties:
   `event.preventDefault()` cancels the change, and an uncontrolled value goes
   back. Type a listener's event as `UniChangeEvent<T>`. See
   [State](../guide/state.md#why-a-value-changed). A commit event, such as
-  Slider's `valuecommit`, carries `reason` and `source` too, and can't be
-  cancelled.
+  Slider's `valuecommit`, carries `reason`, `source` and `event` too, and
+  can't be cancelled.
 
 ### Controlled and uncontrolled
 

@@ -166,12 +166,13 @@ A change an agent makes has the source `agent` and the reason `action`: `clear` 
    exported from `@uniaria/core`; `changeOf(reason, event?, element?)` from
    `@uniaria/core/dom` builds the options with the source.
 5. Custom elements: a change event (`openchange`, `selectedchange`,
-   `valuechange`) is cancelable and carries `reason` and `source` as
-   properties; `detail` is still the value. `preventDefault()` cancels.
+   `valuechange`) is cancelable and carries `reason`, `source` and `event`
+   (the DOM event behind it, or `undefined`) as properties; `detail` is
+   still the value. `preventDefault()` cancels.
 6. An event declared `event<Detail>({ hasDetails: true })` reports a change
    that is done, with its details: its callback gets `(detail, details)`
    and `ctx.emit(name, detail, change)` passes them. On a custom element it
-   carries `reason` and `source` and can't be cancelled. Splitter's
+   carries `reason`, `source` and `event` and can't be cancelled. Splitter's
    `layoutCommit` is the first.
 
 ## Testing

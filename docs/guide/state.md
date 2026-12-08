@@ -128,8 +128,9 @@ const menu = usePopover({
   decisions: components never behave differently for it.
 
 On a custom element, a change event is cancelable and carries the same
-details as properties: `event.reason`, `event.source`. `event.detail` is
-still the value, and `event.preventDefault()` cancels the change:
+details as properties: `event.reason`, `event.source`, and `event.event`
+for the DOM event behind it. `event.detail` is still the value, and
+`event.preventDefault()` cancels the change:
 
 ```js
 popover.addEventListener('openchange', (event) => {

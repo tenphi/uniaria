@@ -280,7 +280,7 @@
             {
               "name": "selectedchange",
               "type": { "text": "CustomEvent<boolean>" },
-              "description": "A press asks to toggle. The detail is the requested value, the opposite of the current one. `detail` is the new `isSelected`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "A press asks to toggle. The detail is the requested value, the opposite of the current one. `detail` is the new `isSelected`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "pressstart",
@@ -556,7 +556,7 @@
             {
               "name": "valuechange",
               "type": { "text": "CustomEvent<unknown>" },
-              "description": "`detail` is the new `value`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "`detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             }
           ]
         }
@@ -815,7 +815,7 @@
             {
               "name": "valuechange",
               "type": { "text": "CustomEvent<string>" },
-              "description": "The user changed the text (every `input` event, input-method composition included), or a form reset asks for the default. Never for a value you set. `detail` is the new `value`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "The user changed the text (every `input` event, input-method composition included), or a form reset asks for the default. Never for a value you set. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "focuschange",
@@ -1139,7 +1139,7 @@
             {
               "name": "selectedchange",
               "type": { "text": "CustomEvent<boolean>" },
-              "description": "The user toggled the checkbox (right before the native `change`), or a form reset asks for its default. `detail` is the new `isSelected`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "The user toggled the checkbox (right before the native `change`), or a form reset asks for its default. `detail` is the new `isSelected`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "focuschange",
@@ -1384,7 +1384,7 @@
             {
               "name": "valuechange",
               "type": { "text": "CustomEvent<readonly string[]>" },
-              "description": "A checkbox in the group was toggled, or a form reset asks for the default. A newly selected value goes last. `detail` is the new `value`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "A checkbox in the group was toggled, or a form reset asks for the default. A newly selected value goes last. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "focuschange",
@@ -1573,7 +1573,7 @@
             {
               "name": "openchange",
               "type": { "text": "CustomEvent<boolean>" },
-              "description": "The trigger, a dismissal, the close part or a dialog form asks to open or close it. Never when you set `isOpen`. `detail` is the new `isOpen`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "The trigger, a dismissal, the close part or a dialog form asks to open or close it. Never when you set `isOpen`. `detail` is the new `isOpen`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "dismiss",
@@ -1825,7 +1825,7 @@
             {
               "name": "openchange",
               "type": { "text": "CustomEvent<boolean>" },
-              "description": "The trigger, a dismissal or the close part asks to open or close it. Never when you set `isOpen`. `detail` is the new `isOpen`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "The trigger, a dismissal or the close part asks to open or close it. Never when you set `isOpen`. `detail` is the new `isOpen`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "dismiss",
@@ -2025,7 +2025,7 @@
             {
               "name": "openchange",
               "type": { "text": "CustomEvent<boolean>" },
-              "description": "Hover, focus, Escape, a press, scrolling or another tooltip opening asks to open or close it. Never when you set `isOpen`. `detail` is the new `isOpen`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "Hover, focus, Escape, a press, scrolling or another tooltip opening asks to open or close it. Never when you set `isOpen`. `detail` is the new `isOpen`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             }
           ]
         }
@@ -2409,7 +2409,7 @@
             {
               "name": "valuechange",
               "type": { "text": "CustomEvent<number | null>" },
-              "description": "A commit or a step changed the value, or a form reset asks for the default. Never for a value you set. `detail` is the new `value`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "A commit or a step changed the value, or a form reset asks for the default. Never for a value you set. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "focuschange",
@@ -2758,7 +2758,7 @@
             {
               "name": "valuechange",
               "type": { "text": "CustomEvent<readonly string[]>" },
-              "description": "The user changed the selection: a press, Enter, Space, a range or Ctrl+A. Never for a value you set. `detail` is the new `value`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "The user changed the selection: a press, Enter, Space, a range or Ctrl+A. Never for a value you set. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "action",
@@ -3264,12 +3264,12 @@
             {
               "name": "valuechange",
               "type": { "text": "CustomEvent<readonly string[]>" },
-              "description": "The user changed the selection, in the list or by typing or ArrowLeft and ArrowRight on the closed trigger. Never for a value you set. `detail` is the new `value`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "The user changed the selection, in the list or by typing or ArrowLeft and ArrowRight on the closed trigger. Never for a value you set. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "openchange",
               "type": { "text": "CustomEvent<boolean>" },
-              "description": "The user opened or closed the list. Once per change, never for an `isOpen` you set. `detail` is the new `isOpen`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "The user opened or closed the list. Once per change, never for an `isOpen` you set. `detail` is the new `isOpen`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "focuschange",
@@ -3733,17 +3733,17 @@
             {
               "name": "valuechange",
               "type": { "text": "CustomEvent<readonly string[]>" },
-              "description": "The user changed the selection with Enter or a press. Never per keystroke, never for a value you set. `detail` is the new `value`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "The user changed the selection with Enter or a press. Never per keystroke, never for a value you set. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "inputchange",
               "type": { "text": "CustomEvent<string>" },
-              "description": "The text changed: typing, pasting, an input method's text, or Escape clearing it. `detail` is the new `inputValue`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "The text changed: typing, pasting, an input method's text, or Escape clearing it. `detail` is the new `inputValue`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "openchange",
               "type": { "text": "CustomEvent<boolean>" },
-              "description": "`detail` is the new `isOpen`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "`detail` is the new `isOpen`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "action",
@@ -4336,17 +4336,17 @@
             {
               "name": "valuechange",
               "type": { "text": "CustomEvent<readonly string[]>" },
-              "description": "The value settled to something new: an option chosen, or the text settling. Never per keystroke, never for a value you set. `detail` is the new `value`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "The value settled to something new: an option chosen, or the text settling. Never per keystroke, never for a value you set. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "inputchange",
               "type": { "text": "CustomEvent<string>" },
-              "description": "The text changed: typing, pasting, a chosen option's text written in, or the text going back as it settles. `detail` is the new `inputValue`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "The text changed: typing, pasting, a chosen option's text written in, or the text going back as it settles. `detail` is the new `inputValue`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "openchange",
               "type": { "text": "CustomEvent<boolean>" },
-              "description": "The user opened or closed the list. Once per change, never for an `isOpen` you set. `detail` is the new `isOpen`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "The user opened or closed the list. Once per change, never for an `isOpen` you set. `detail` is the new `isOpen`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "focuschange",
@@ -4741,7 +4741,7 @@
             {
               "name": "valuechange",
               "type": { "text": "CustomEvent<string | null>" },
-              "description": "The user selected another tab: a press, or a key (an arrow, Home or End when automatic; Enter or Space when manual). Never for a value you set, and never for the tab shown. `detail` is the new `value`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "The user selected another tab: a press, or a key (an arrow, Home or End when automatic; Enter or Space when manual). Never for a value you set, and never for the tab shown. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             }
           ]
         }
@@ -4912,7 +4912,7 @@
             {
               "name": "expandedchange",
               "type": { "text": "CustomEvent<boolean>" },
-              "description": "A press, find in page or an action expanded or collapsed it. In a group, also when another disclosure's expanding collapsed it. `detail` is the new `isExpanded`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "A press, find in page or an action expanded or collapsed it. In a group, also when another disclosure's expanding collapsed it. `detail` is the new `isExpanded`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             }
           ]
         }
@@ -5013,7 +5013,7 @@
             {
               "name": "valuechange",
               "type": { "text": "CustomEvent<readonly string[]>" },
-              "description": "A press, find in page or an action changed which disclosures are expanded: once per change, with every value. `detail` is the new `value`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "A press, find in page or an action changed which disclosures are expanded: once per change, with every value. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             }
           ]
         }
@@ -5400,7 +5400,7 @@
               "type": {
                 "text": "CustomEvent<number | readonly [number, number]>"
               },
-              "description": "Every change: each step of a drag, each key, a track press, a screen reader's adjustment, a form reset, an agent's action. Never for a value you set. `detail` is the new `value`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "Every change: each step of a drag, each key, a track press, a screen reader's adjustment, a form reset, an agent's action. Never for a value you set. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "valuecommit",
@@ -5547,7 +5547,7 @@
               "type": {
                 "text": "CustomEvent<Readonly<Record<string, number>>>"
               },
-              "description": "Every change: each move of a drag, each key, a collapse, an action, and the space changing under panels with pixel sizes. Never for a layout you set. `detail` is the new `layout`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "Every change: each move of a drag, each key, a collapse, an action, and the space changing under panels with pixel sizes. Never for a layout you set. `detail` is the new `layout`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "layoutcommit",
@@ -5809,7 +5809,7 @@
             {
               "name": "valuechange",
               "type": { "text": "CustomEvent<readonly string[]>" },
-              "description": "A checkable item was pressed, or Enter or Space ran it. Never for a value you set. `detail` is the new `value`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "A checkable item was pressed, or Enter or Space ran it. Never for a value you set. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "action",
@@ -6168,12 +6168,12 @@
             {
               "name": "valuechange",
               "type": { "text": "CustomEvent<unknown[]>" },
-              "description": "A checkable item changed `value`, as on MenuList. `detail` is the new `value`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "A checkable item changed `value`, as on MenuList. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "openchange",
               "type": { "text": "CustomEvent<boolean>" },
-              "description": "The trigger, an item, a dismissal or Tab opened or closed the menu. Never for an `isOpen` you set. `detail` is the new `isOpen`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "The trigger, an item, a dismissal or Tab opened or closed the menu. Never for an `isOpen` you set. `detail` is the new `isOpen`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "action",
@@ -6465,7 +6465,7 @@
             {
               "name": "valuechange",
               "type": { "text": "CustomEvent<readonly string[]>" },
-              "description": "A press, Enter or Space changed the selection. Never for a value you set. `detail` is the new `value`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "A press, Enter or Space changed the selection. Never for a value you set. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "remove",
@@ -6824,12 +6824,12 @@
             {
               "name": "valuechange",
               "type": { "text": "CustomEvent<readonly string[]>" },
-              "description": "Rows were selected or checked. Never for a value you set. `detail` is the new `value`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "Rows were selected or checked. Never for a value you set. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "expandedkeyschange",
               "type": { "text": "CustomEvent<readonly string[]>" },
-              "description": "A branch opened or closed: a press, a key or an action. Never for keys you set. `detail` is the new `expandedKeys`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "A branch opened or closed: a press, a key or an action. Never for keys you set. `detail` is the new `expandedKeys`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "action",
@@ -7234,7 +7234,7 @@
             {
               "name": "valuechange",
               "type": { "text": "CustomEvent<string | null>" },
-              "description": "A radio was selected by a click, Space or an arrow key, or a form reset asks for the default. `detail` is the new `value`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "A radio was selected by a click, Space or an arrow key, or a form reset asks for the default. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "focuschange",
@@ -7519,7 +7519,7 @@
             {
               "name": "selectedchange",
               "type": { "text": "CustomEvent<boolean>" },
-              "description": "The user toggled the switch (right before the native `change`), or a form reset asks for its default. `detail` is the new `isSelected`, and `reason` and `source` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "The user toggled the switch (right before the native `change`), or a form reset asks for its default. `detail` is the new `isSelected`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "focuschange",
