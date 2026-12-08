@@ -232,7 +232,8 @@ Its own:
 | createLabel          | `(text: string) => string`                                  | `'Add "Cara"'`                                    | no       | —             | Step 3: the create option's name. Property only.                                                                                                                                                                                                                                                     |
 
 `TagFieldRejection` is `{ reason, text, maxTags }`, where `text` is the
-refused text as typed and `reason` is one of:
+refused text as typed (the option's text when Enter refuses the
+highlighted option: [Suggestions](#suggestions)) and `reason` is one of:
 
 | Reason      | When                                                                   | Default message              |
 | ----------- | ---------------------------------------------------------------------- | ---------------------------- |
@@ -351,10 +352,16 @@ Each part is checked in this order. Accepted values are appended in one
 3. **A custom value** when no option is named: without suggestions, or
    with `allowsCustomValue`, `normalizeTag(part)` is the value, and `''`
    drops the part with no message. With suggestions and no custom values,
-   the part is refused as `unlisted`, except on blur, where it is dropped
-   with no message (Combobox reverts unlisted text the same way).
-4. **Disabled.** A disabled option, or a custom value in `disabledKeys`
-   that isn't a value yet: `disabled`.
+   the part is refused as `unlisted`, its text staying, from Enter, a
+   delimiter, a paste and Tab into the tags, where focus stays in the
+   field. When focus leaves the field it is dropped with no message
+   instead, and its text leaves the input, as Combobox reverts unlisted
+   text (owner, 2026-12-08, #362).
+4. **Disabled.** A disabled option (`isItemDisabled`, `disabledKeys`), or
+   a custom value in `disabledKeys` that isn't a value yet: `disabled`.
+   An option disabled only because the field is full
+   ([Suggestions](#suggestions)) goes on to the limit, whose message says
+   why (owner, 2026-12-08, #362).
 5. **Duplicate.** The value is there already, or earlier in the same
    paste: `duplicate`.
 6. **Limit.** `maxTags` values are there, counting the parts accepted
@@ -367,7 +374,8 @@ The text the accepted parts came from leaves the input once the change
 takes (`createPendingCommit`: at once uncontrolled, once the value arrives
 when controlled); a change that doesn't take (cancelled, or a controlled
 value that doesn't follow) leaves the text where it was. The filter then
-shows every option (Autocomplete's `showAll()`). The values added are
+shows every option (Autocomplete's `showAll()`), and an open list stays
+open, as after a pick (owner, 2026-12-08, #362). The values added are
 announced politely, once they took, from `addAnnouncement` ("Added Ana").
 
 ### Refusals
@@ -441,8 +449,10 @@ differs is the value:
   the user can pick several in a row (React Aria, UI Kit, UI SDK).
 - **Typed text means add** (Resolved questions 16). Enter on a picked
   option while text is typed refuses it as a duplicate and takes the text
-  out, rather than removing it: the user typed it to add it. A press, or
-  Enter with no text typed, still unpicks it.
+  out, rather than removing it: the user typed it to add it. The message
+  names the option (`"Bo" is already added`), whatever part of it was
+  typed (owner, 2026-12-08, #362). A press, or Enter with no text typed,
+  still unpicks it.
 - **After a pick** the text leaves the input and the filter shows every
   option (`showAll()`), as after typed text is added.
 - **The highlight** clears as the user types, as in Combobox, unless
