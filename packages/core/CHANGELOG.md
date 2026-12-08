@@ -1,5 +1,11 @@
 # @uniaria/core
 
+## 0.18.1
+
+### Patch Changes
+
+- [#368](https://github.com/tenphi/uniaria/pull/368) [`571b30d`](https://github.com/tenphi/uniaria/commit/571b30d5518985e9a66eb4c648902450701b39e0) Thanks [@tenphi](https://github.com/tenphi)! - With `shouldFocusOnHover` (Select, Combobox, Autocomplete's popup), an option that opens or scrolls under a mouse that isn't moving no longer takes the highlight or focus: only the pointer's next real move does, as in MenuList. Before, typing in a combo box with the mouse resting where its list opens highlighted the option that landed under the pointer, so Enter picked an option the user never pointed at. The option under the pointer still gets `data-hovered` at once.
+
 ## 0.18.0
 
 ### Minor Changes
