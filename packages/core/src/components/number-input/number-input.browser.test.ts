@@ -7,7 +7,7 @@ import { numberInput } from './number-input';
 // NumberInput has no element and no conformance suite of its own:
 // NumberField's covers it through composition (composition spec). These
 // cover NumberInput on its own in a disabled fieldset (Field spec, A
-// disabled fieldset, step 2).
+// disabled fieldset, step 2), its scrub area included.
 
 const stops: (() => void)[] = [];
 
@@ -19,14 +19,34 @@ afterEach(() => {
 /** Lets the fieldset's change reach the input, and the flush after it. */
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 
+const FALLBACKS = Symbol.for('@uniaria/fallbacks/v1');
+
+/** A synthetic mouse event at `x`, on the scrub area's row. */
+const mouse = (type: string, x: number, on: EventTarget = document) =>
+  on.dispatchEvent(
+    new PointerEvent(type, {
+      pointerId: 7,
+      pointerType: 'mouse',
+      isPrimary: true,
+      button: 0,
+      buttons: type === 'pointerup' ? 0 : 1,
+      bubbles: true,
+      cancelable: true,
+      clientX: x,
+      clientY: 210,
+    }),
+  );
+
 /**
  * A started NumberInput at 5 inside a `<fieldset>`, its listeners
- * delegated from the set as a custom element's would be.
+ * delegated from the set as a custom element's would be. Its scrub area is
+ * 40 by 20 at (100, 200).
  */
 function start(props: Record<string, unknown> = {}) {
   const set = document.createElement('fieldset');
   set.innerHTML = `<legend>Quantity</legend>
 <div id="root">
+  <span id="scrubArea" style="position: fixed; left: 100px; top: 200px; width: 40px; height: 20px">Qty</span>
   <button type="button" id="decrement">-</button>
   <input id="input" aria-label="Quantity">
   <button type="button" id="increment">+</button>
@@ -43,7 +63,13 @@ function start(props: Record<string, unknown> = {}) {
     env: { document },
   });
   const binder = createBinder(instance, { host: set });
-  for (const part of ['root', 'input', 'increment', 'decrement'] as const) {
+  for (const part of [
+    'root',
+    'scrubArea',
+    'input',
+    'increment',
+    'decrement',
+  ] as const) {
     binder.attach(part, byId(part));
   }
   instance.start();
@@ -58,6 +84,7 @@ function start(props: Record<string, unknown> = {}) {
       isDisabled: boolean;
       canIncrement: boolean;
       canDecrement: boolean;
+      isScrubbing: boolean;
     };
   const key = (name: string) =>
     byId('input').dispatchEvent(
@@ -70,6 +97,7 @@ function start(props: Record<string, unknown> = {}) {
   return {
     set: set as HTMLFieldSetElement,
     root: byId('root'),
+    scrubArea: byId('scrubArea'),
     input: byId('input') as HTMLInputElement,
     increment: byId('increment'),
     state,
@@ -123,6 +151,36 @@ describe('in a disabled fieldset', () => {
     key('ArrowUp');
     await settle();
     expect(changes).toEqual([6]);
+  });
+
+  it('scrubs nothing while the set is disabled, and ends a scrub it disables', async () => {
+    Reflect.set(window, FALLBACKS, { pointerLock: false });
+    stops.push(() => Reflect.deleteProperty(window, FALLBACKS));
+    const { set, scrubArea, state, changes } = start();
+    expect(scrubArea.style.touchAction).toBe('none');
+    mouse('pointerdown', 120, scrubArea);
+    mouse('pointermove', 130);
+    expect(state().isScrubbing).toBe(true);
+    expect(changes).toEqual([10]);
+
+    // The set turning disabled ends the scrub where it is.
+    set.disabled = true;
+    await settle();
+    expect(state().isScrubbing).toBe(false);
+    expect(scrubArea.hasAttribute('data-scrubbing')).toBe(false);
+    expect(scrubArea.style.touchAction).toBe('');
+    expect(scrubArea.style.getPropertyValue('user-select')).toBe('');
+    mouse('pointermove', 150);
+    mouse('pointerup', 150);
+    expect(changes).toEqual([10]);
+
+    // While it stays disabled, no scrub starts.
+    mouse('pointerdown', 120, scrubArea);
+    mouse('pointermove', 140);
+    expect(state().isScrubbing).toBe(false);
+    mouse('pointerup', 140);
+    expect(changes).toEqual([10]);
+    expect(state().value).toBe(10);
   });
 
   it('keeps its own isDisabled as the native disabled', async () => {

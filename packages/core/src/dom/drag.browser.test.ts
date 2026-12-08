@@ -252,6 +252,9 @@ describe('createDrag', () => {
     other.element.dispatchEvent(escape);
     expect(escape.defaultPrevented).toBe(true);
     expect(other.log.at(-1)).toBe('dragend mouse 0,0 canceled');
+    // The end carries the key that canceled it, where the pointer last was.
+    expect(other.details.at(-1)?.event).toBe(escape);
+    expect(other.details.at(-1)?.x).toBe(other.center.x + 10);
     // The release that follows reports nothing more.
     pointer('pointerup', other.center);
     expect(other.log.at(-1)).toBe('dragend mouse 0,0 canceled');
@@ -530,6 +533,233 @@ describe('createDrag', () => {
       await expect.poll(() => clicks).toEqual([true]);
     } finally {
       document.removeEventListener('click', listener);
+    }
+  });
+});
+
+/**
+ * Pointer lock, stood in for: a synthetic press carries no user activation,
+ * so the browser refuses a real request. `grant` says how a request ends:
+ * granted at once or `later()`, or refused by a throw or a rejection.
+ */
+function standInLock(
+  element: HTMLElement,
+  grant: 'now' | 'later' | 'throw' | 'reject' = 'now',
+) {
+  let locked: Element | null = null;
+  const lock = { requests: 0, exits: 0, later: (): void => undefined };
+  const change = (to: Element | null) => {
+    locked = to;
+    document.dispatchEvent(new Event('pointerlockchange'));
+  };
+  const proto = Element.prototype as Partial<Element>;
+  const hasLock = typeof proto.requestPointerLock === 'function';
+  // `supportsPointerLock()` reads the prototype.
+  if (!hasLock) {
+    Object.defineProperty(proto, 'requestPointerLock', {
+      configurable: true,
+      value: () => undefined,
+    });
+  }
+  Object.defineProperty(document, 'pointerLockElement', {
+    configurable: true,
+    get: () => locked,
+  });
+  Object.defineProperty(document, 'exitPointerLock', {
+    configurable: true,
+    value: () => {
+      lock.exits += 1;
+      if (locked) change(null);
+    },
+  });
+  Object.defineProperty(element, 'requestPointerLock', {
+    configurable: true,
+    value: () => {
+      lock.requests += 1;
+      if (grant === 'throw') {
+        throw new DOMException('Refused', 'NotAllowedError');
+      }
+      if (grant === 'reject') {
+        document.dispatchEvent(new Event('pointerlockerror'));
+        return Promise.reject(new DOMException('Refused', 'NotAllowedError'));
+      }
+      if (grant === 'later') {
+        lock.later = () => change(element);
+        return Promise.resolve();
+      }
+      change(element);
+      return Promise.resolve();
+    },
+  });
+  stops.push(() => {
+    Reflect.deleteProperty(document, 'pointerLockElement');
+    Reflect.deleteProperty(document, 'exitPointerLock');
+    if (!hasLock) Reflect.deleteProperty(proto, 'requestPointerLock');
+  });
+  return { lock, unlock: () => change(null) };
+}
+
+const moves = (details: DragDetail[]) =>
+  details.map((detail) => [
+    detail.type,
+    detail.offsetX,
+    detail.offsetY,
+    detail.isPointerLocked,
+  ]);
+
+describe('createDrag with pointer lock', () => {
+  it('locks the pointer once a mouse drag starts, moves by movementX while locked and unlocks at the end', () => {
+    const { element, details, center } = mount({
+      shouldLockPointer: () => true,
+    });
+    const { lock } = standInLock(element);
+    pointer('pointerdown', center, element);
+    expect(lock.requests).toBe(0);
+    pointer('pointermove', { x: center.x + 5, y: center.y });
+    expect(lock.requests).toBe(1);
+    expect(document.pointerLockElement).toBe(element);
+    // Locked, the pointer stays put and only reports its movement.
+    pointer('pointermove', {
+      x: center.x + 5,
+      y: center.y,
+      movementX: 10,
+      movementY: -4,
+    });
+    expect(details.at(-1)?.x).toBe(center.x + 5);
+    expect(details.at(-1)?.deltaX).toBe(10);
+    pointer('pointerup', { x: center.x + 5, y: center.y });
+    expect(lock.exits).toBe(1);
+    expect(document.pointerLockElement).toBe(null);
+    expect(moves(details)).toEqual([
+      ['dragstart', 5, 0, false],
+      ['drag', 5, 0, false],
+      ['drag', 15, -4, true],
+      ['dragend', 15, -4, true],
+    ]);
+  });
+
+  it('goes on from where the offsets were when the lock ends during a drag', () => {
+    const { element, details, center } = mount({
+      shouldLockPointer: () => true,
+    });
+    const { unlock } = standInLock(element);
+    pointer('pointerdown', center, element);
+    pointer('pointermove', { x: center.x + 5, y: center.y });
+    pointer('pointermove', { x: center.x + 5, y: center.y, movementX: 10 });
+    unlock();
+    // The pointer shows again where it was locked: its first position
+    // counts from the offsets the lock reached.
+    pointer('pointermove', { x: center.x + 7, y: center.y });
+    pointer('pointermove', { x: center.x + 9, y: center.y });
+    pointer('pointerup', { x: center.x + 9, y: center.y });
+    expect(moves(details).slice(2)).toEqual([
+      ['drag', 15, 0, true],
+      ['drag', 17, 0, false],
+      ['dragend', 17, 0, false],
+    ]);
+  });
+
+  it('keeps the next drags’ locks after a lock lost during a drag', () => {
+    const { element, center } = mount({ shouldLockPointer: () => true });
+    const { lock, unlock } = standInLock(element);
+    pointer('pointerdown', center, element);
+    pointer('pointermove', { x: center.x + 5, y: center.y });
+    expect(document.pointerLockElement).toBe(element);
+    // The browser lets go of it mid-drag (Escape under lock).
+    unlock();
+    pointer('pointermove', { x: center.x + 7, y: center.y });
+    pointer('pointerup', { x: center.x + 7, y: center.y });
+    for (const _drag of [2, 3]) {
+      const exits = lock.exits;
+      pointer('pointerdown', center, element);
+      pointer('pointermove', { x: center.x + 5, y: center.y });
+      expect(document.pointerLockElement).toBe(element);
+      expect(lock.exits).toBe(exits);
+      pointer('pointerup', { x: center.x + 5, y: center.y });
+      expect(document.pointerLockElement).toBe(null);
+      expect(lock.exits).toBe(exits + 1);
+    }
+  });
+
+  it('leaves alone a lock it didn’t ask for', () => {
+    const { element, details, center } = mount();
+    const { lock } = standInLock(element);
+    // Something else locked the pointer to the part.
+    element.requestPointerLock();
+    pointer('pointerdown', center, element);
+    pointer('pointermove', {
+      x: center.x + 5,
+      y: center.y,
+      movementX: 40,
+    });
+    pointer('pointerup', { x: center.x + 5, y: center.y });
+    expect(moves(details)).toEqual([
+      ['dragstart', 5, 0, false],
+      ['drag', 5, 0, false],
+      ['dragend', 5, 0, false],
+    ]);
+    expect(lock.exits).toBe(0);
+    expect(document.pointerLockElement).toBe(element);
+  });
+
+  it('gives back at once a lock granted after the drag ended', () => {
+    const { element, center } = mount({ shouldLockPointer: () => true });
+    const { lock } = standInLock(element, 'later');
+    pointer('pointerdown', center, element);
+    pointer('pointermove', { x: center.x + 5, y: center.y });
+    pointer('pointerup', { x: center.x + 5, y: center.y });
+    expect(lock.requests).toBe(1);
+    expect(lock.exits).toBe(0);
+    lock.later();
+    expect(lock.exits).toBe(1);
+    expect(document.pointerLockElement).toBe(null);
+  });
+
+  it('leaves the drag following the pointer when the lock is refused', async () => {
+    for (const grant of ['throw', 'reject'] as const) {
+      const { element, details, center } = mount({
+        shouldLockPointer: () => true,
+      });
+      const { lock } = standInLock(element, grant);
+      pointer('pointerdown', center, element);
+      pointer('pointermove', { x: center.x + 5, y: center.y });
+      pointer('pointermove', { x: center.x + 9, y: center.y, movementX: 50 });
+      pointer('pointerup', { x: center.x + 9, y: center.y });
+      await Promise.resolve();
+      expect(lock.requests).toBe(1);
+      expect(moves(details)).toEqual([
+        ['dragstart', 5, 0, false],
+        ['drag', 5, 0, false],
+        ['drag', 9, 0, false],
+        ['dragend', 9, 0, false],
+      ]);
+      for (const stop of stops.splice(0)) stop();
+      document.body.replaceChildren();
+    }
+  });
+
+  it('locks only for a mouse, only when asked, and only where the browser has pointer lock', () => {
+    const drag = (options: Options, pointerType = 'mouse') => {
+      const { element, center } = mount(options);
+      const { lock } = standInLock(element);
+      pointer('pointerdown', { ...center, pointerType }, element);
+      pointer('pointermove', { x: center.x + 5, y: center.y, pointerType });
+      pointer('pointerup', { x: center.x + 5, y: center.y, pointerType });
+      const requests = lock.requests;
+      for (const stop of stops.splice(0)) stop();
+      document.body.replaceChildren();
+      return requests;
+    };
+    expect(drag({})).toBe(0);
+    expect(drag({ shouldLockPointer: () => false })).toBe(0);
+    expect(drag({ shouldLockPointer: () => true }, 'pen')).toBe(0);
+    expect(drag({ shouldLockPointer: () => true })).toBe(1);
+    const fallbacks = Symbol.for('@uniaria/fallbacks/v1');
+    Reflect.set(window, fallbacks, { pointerLock: false });
+    try {
+      expect(drag({ shouldLockPointer: () => true })).toBe(0);
+    } finally {
+      Reflect.deleteProperty(window, fallbacks);
     }
   });
 });

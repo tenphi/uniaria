@@ -148,7 +148,7 @@ Each component reports these reasons:
 | ToggleButton                    | `isSelected`    | `press`                                                                                                                      |
 | RadioGroup                      | `value`         | `press`, `navigation` (arrow keys), `reset`                                                                                  |
 | TextInput, TextField            | `value`         | `input`, `clear` (TextField's clear button and Escape), `reset`                                                              |
-| NumberInput, NumberField        | `value`         | `step`, `commit` (typed text on blur, Enter or paste), `reset`                                                               |
+| NumberInput, NumberField        | `value`         | `step`, `scrub` (the scrub area, and Escape back), `commit` (typed text on blur, Enter or paste), `reset`                    |
 | Listbox                         | `value`         | `option`, `navigation` (Shift+arrows, Ctrl+A)                                                                                |
 | Select                          | `value`         | `option`, `navigation` (arrows and typing on the closed trigger), `input` (autofill), `reset`                                |
 | Select                          | `isOpen`        | `trigger`, `option`, `escape`, `outside`, `blur`, `scroll`, `parent`, `browser`, `action`                                    |

@@ -929,7 +929,7 @@
       "name": "uni-number-field",
       "description": {
         "kind": "markdown",
-        "value": "A text input for a number, formatted and parsed for the locale, with stepper buttons, keys, the wheel and announcements."
+        "value": "A text input for a number, formatted and parsed for the locale, with stepper buttons, keys, the wheel, a scrub area and announcements."
       },
       "attributes": [
         {
@@ -1033,6 +1033,21 @@
           "description": {
             "kind": "markdown",
             "value": "The input's `aria-roledescription`. None in other languages unless you pass one."
+          }
+        },
+        {
+          "name": "scrub-orientation",
+          "description": {
+            "kind": "markdown",
+            "value": "Which way the scrub area drags: right (left in right-to-left) or up increases."
+          },
+          "values": [{ "name": "horizontal" }, { "name": "vertical" }]
+        },
+        {
+          "name": "pixels-per-step",
+          "description": {
+            "kind": "markdown",
+            "value": "How many pixels a scrub moves for one step."
           }
         },
         {
@@ -3948,6 +3963,20 @@
           "description": {
             "kind": "markdown",
             "value": "- `scroller` of `<uni-listbox>`: Only when virtualized: the box that scrolls, around the list.\n- `scroller` of `<uni-select>`: Only when virtualized: the box that scrolls, around the list.\n- `scroller` of `<uni-autocomplete>`: Only when virtualized: the box that scrolls, around the list.\n- `scroller` of `<uni-combobox>`: Only when virtualized: the box that scrolls, around the list."
+          }
+        },
+        {
+          "name": "ScrubArea",
+          "description": {
+            "kind": "markdown",
+            "value": "- `scrubArea` of `<uni-number-field>`: Optional."
+          }
+        },
+        {
+          "name": "ScrubCursor",
+          "description": {
+            "kind": "markdown",
+            "value": "- `scrubCursor` of `<uni-number-field>`: Optional."
           }
         },
         {

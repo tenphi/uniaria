@@ -325,6 +325,7 @@ export {
   supportsAnchorPositioning,
   supportsFieldSizing,
   supportsHiddenUntilFound,
+  supportsPointerLock,
   supportsPopover,
 } from './support';
 export { isTruncated } from './truncation';

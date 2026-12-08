@@ -13,7 +13,7 @@ document.getElementById('deposit').formatOptions = {
 };
 
 form.addEventListener('valuechange', (event) => {
-  log.textContent = `valuechange on ${event.target.id}: ${event.detail}`;
+  log.textContent = `valuechange on ${event.target.id}: ${event.detail} (${event.reason})`;
 });
 
 // The hidden inputs give the form plain numbers, whatever the text shows.
