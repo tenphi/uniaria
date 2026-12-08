@@ -3,9 +3,16 @@ import type { Styles } from '@tenphi/tasty';
 import { itemDescriptionStyles, itemLabelStyles } from './item';
 import { optionPartStyles, optionStyles } from './option';
 
-/** A checkbox or a radio item: room for its check at the end. */
-const checkable =
-  '@own(:is([role="menuitemcheckbox"], [role="menuitemradio"]))';
+/**
+ * An item with a mark at its end: a checkbox or a radio item, for its
+ * check, or one that opens a submenu, for its chevron. Menu writes
+ * `aria-haspopup="menu"` on that one while it is enabled (Menu spec, ARIA).
+ */
+const marked =
+  '@own(:is([role="menuitemcheckbox"], [role="menuitemradio"], [aria-haspopup="menu"]))';
+
+/** An item that opens a submenu. */
+const opensSubmenu = '@own([aria-haspopup="menu"])';
 
 /**
  * A menu item, MenuList's and Menu's: an option's row (`./option.ts`), as
@@ -14,14 +21,22 @@ const checkable =
  * option's check, a radio's too, as React Spectrum's menus do; only
  * checkable items keep room for it. A link item is a row like the others,
  * without its underline.
+ *
+ * An item that opens a submenu shows a chevron where the check would be,
+ * pointing to the end of the reading direction, as UI Kit's right icon,
+ * and keeps the hover fill while its submenu is open (`data-open`), so the
+ * row it came from stays marked. The chevron is `::before`, Tree's toggle
+ * drawn the same way, switched by custom properties as the option's check
+ * is (`./option.ts`). Its box sits a little past the check's toward the
+ * end, so the turned borders center on the check's column.
  */
 export const menuItemStyles = {
   // eslint-disable-next-line tasty/no-style-spread -- the shared row, the same as an option's
   ...optionStyles,
-  inlinePadding: { '': '1x', [checkable]: '1x 2.5x' },
+  inlinePadding: { '': '1x', [marked]: '1x 2.5x' },
   fill: {
     '': '#clear',
-    '@own(focused) | @own(hovered)': '#uni-surface-hover',
+    '@own(focused) | @own(hovered) | @own(open)': '#uni-surface-hover',
     '@own(pressed)': '#uni-surface-pressed',
     '@own(disabled)': '#clear',
   },
@@ -37,6 +52,22 @@ export const menuItemStyles = {
     '[icon] auto [label] minmax(0, 1fr) [suffix] auto [extras] auto [shortcut] auto',
   gridRows: { '': 'auto', '@own(:has(> ItemDescription))': 'auto auto' },
   cursor: { '': 'pointer', '@own(disabled)': 'default' },
+
+  '$uni-menu-chevron': { '': 'none', [opensSubmenu]: '""' },
+  '$uni-menu-chevron-turn': { '': '-45deg', '@own(:dir(rtl))': '135deg' },
+
+  // Two borders of a 6-pixel square, turned to point.
+  '&::before': {
+    content: '$uni-menu-chevron',
+    position: 'absolute',
+    inlineInset: '(1x + .1875rem) end',
+    blockInset: '(50% - .1875rem) start',
+    boxSizing: 'border-box',
+    inlineSize: 'fixed .375rem',
+    blockSize: 'fixed .375rem',
+    border: '1.5bw #current right bottom',
+    rotate: '$uni-menu-chevron-turn',
+  },
 } satisfies Styles;
 
 /**
