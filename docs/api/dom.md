@@ -2456,6 +2456,31 @@ from the newest. It renders
 nothing and needs no setup context, so a component of your own can use it
 outside a definition: pass `event.nativeEvent` from React.
 
+### createAutoResize
+
+```ts
+createAutoResize(ctx, options: AutoResizeOptions): void
+```
+
+Grows a `<textarea>` part with its text, as
+[TextField's `shouldAutoResize`](../components/text-field.mdx#growing-with-its-text)
+does. Any other element is left alone.
+
+| Option        | Description                                                                          |
+| ------------- | ------------------------------------------------------------------------------------ |
+| `part`        | The part that may be a `<textarea>`.                                                 |
+| `isEnabled()` | Whether it grows now, such as a prop. Turning it off removes what it wrote.          |
+| `text()`      | The text the textarea shows. Where it measures, it measures again when this changes. |
+
+Where [`supportsFieldSizing()`](#platform-and-support-checks) holds, it sets
+`field-sizing: content` inline. Elsewhere it measures a hidden copy of the
+textarea at the end of the body, laid out with its typography and width, and
+sets its inline `height`, again when the text or the textarea's width
+changes. CSS `min-height` and `max-height` bound both. An inline
+`field-sizing` or `height` already on the textarea wins, and a height
+written later by anything else, such as the resize handle, stops the
+measuring.
+
 ### Input modality
 
 Focus-visible state comes from one tracker per window that records whether
@@ -3380,14 +3405,15 @@ so they work as they are in every framework.
 | `supportsPopover(view)`                                                            | The Popover API.                                                                                                                                                                                                                                                       |
 | `supportsAnchorPositioning(view)`                                                  | CSS anchor positioning on a popover.                                                                                                                                                                                                                                   |
 | `supportsHiddenUntilFound(view)`                                                   | `hidden="until-found"`, which find in page can open. [`createPanel`](#createpanel) falls back to plain `hidden` without it.                                                                                                                                            |
+| `supportsFieldSizing(view)`                                                        | CSS `field-sizing: content`. [`createAutoResize`](#createautoresize) measures a hidden copy without it.                                                                                                                                                                |
 | `isComposing(event)`                                                               | An IME composition owns the key, including Safari's commit keydown after `compositionend`.                                                                                                                                                                             |
 | `isTruncated(element)`                                                             | The element cuts its text off: it clips what overflows it, and its content is wider than its box, measured to a fraction of a pixel, or it wraps and is taller by more than a pixel (a line clamp). Never an element that isn't rendered. An overflow tooltip asks it. |
 
 For tests, a window property under `Symbol.for('@uniaria/fallbacks/v1')`
 forces a fallback in a browser that has the feature:
-`{ popover: false }`, `{ anchorPositioning: false }` or
-`{ hiddenUntilFound: false }`. Components read it
-when they start.
+`{ popover: false }`, `{ anchorPositioning: false }`,
+`{ hiddenUntilFound: false }` or `{ fieldSizing: false }`. Components read
+it when they start.
 
 ## For adapter authors
 

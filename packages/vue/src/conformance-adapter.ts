@@ -237,9 +237,21 @@ export const vueAdapter: ConformanceAdapter = {
     let instance: Instance | undefined;
     let actions: object = {};
     const current = shallowRef(resolveProps(props));
-    const callbacks: Record<string, (detail: unknown) => void> = {};
+    // Any `on<Event>` prop the scenario passes is the consumer's callback.
+    // A recorded event still reaches it, with everything the component
+    // passes (a change's details, to cancel it), and what it returns (a
+    // wait) goes back to the component.
+    const callbacks: Record<
+      string,
+      (detail: unknown, ...details: readonly unknown[]) => unknown
+    > = {};
     for (const name of events) {
-      callbacks[callbackName(name)] = (detail) => record(name, detail);
+      const key = callbackName(name);
+      callbacks[key] = (detail, ...details) => {
+        record(name, detail);
+        const own = current.value[key];
+        return typeof own === 'function' ? own(detail, ...details) : undefined;
+      };
     }
 
     const Harness = defineComponent({

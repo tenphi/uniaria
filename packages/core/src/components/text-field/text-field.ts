@@ -6,12 +6,24 @@
  * read-only mode, the form reset of its own value, its state on every part,
  * and a press on the wrapper that focuses the input. The browser keeps doing
  * the editing.
+ *
+ * Caught up with UI SDK's input group on 2026-12-08 (owner, #362): the
+ * `clear` part and Escape empty the field, and `data-filled` marks every
+ * part while the input shows text. Growing a textarea, its submit shortcut
+ * and cancelling a typed edit are TextInput's, passed through.
  */
 
-import { changeOf, partEffect, partElement } from '../../dom';
-import type { DomPartProps } from '../../dom';
+import {
+  changeOf,
+  createPress,
+  isComposing,
+  mergeHandlers,
+  partEffect,
+  partElement,
+} from '../../dom';
+import type { DomPartProps, PressEvent } from '../../dom';
 import { onFormReset } from '../../dom/form-reset';
-import type { ChangeDetails, PartProps } from '../../runtime';
+import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { formFieldProps, heldReader, readFormProps } from '../field/binding';
 import {
@@ -22,6 +34,7 @@ import {
 import { formLink } from '../form/link';
 import type { Name } from '../form/values';
 import { textInput } from '../text-input/text-input';
+import type { SubmitShortcut } from '../text-input/text-input';
 import { linkTooltip, tooltipLink } from '../tooltip/link';
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
@@ -40,6 +53,7 @@ export const textField = defineBehavior({
     'description',
     'error',
     'errorText',
+    'clear',
   ],
   links: [tooltipLink, formLink],
   props: {
@@ -61,9 +75,17 @@ export const textField = defineBehavior({
       type: 'string',
       adopt: { part: 'input', attribute: 'name' },
     }),
+    // TextInput's, passed through (TextField spec, Growing a textarea and
+    // Submit shortcut).
+    shouldAutoResize: prop(false, { attribute: 'auto-resize' }),
+    submitShortcut: prop<SubmitShortcut | undefined>(undefined, {
+      attribute: 'submit-shortcut',
+      type: 'string',
+    }),
   },
   events: {
     focusChange: event<boolean>(),
+    valueSubmit: event<string>({ hasDetails: true }),
   },
   setup(ctx) {
     const { props } = ctx;
@@ -94,6 +116,10 @@ export const textField = defineBehavior({
         isReadOnly: labelling.api.isReadOnly(),
         onFocusChange: (isFocused: boolean) =>
           ctx.emit('focusChange', isFocused),
+        shouldAutoResize: props.shouldAutoResize(),
+        submitShortcut: props.submitShortcut(),
+        onValueSubmit: (value: string, details: ChangeDetails) =>
+          ctx.emit('valueSubmit', value, details),
       }),
       { parts: { root: 'input' } },
     );
@@ -141,25 +167,86 @@ export const textField = defineBehavior({
     });
 
     // The wrapper draws the box around the input, so a press on it outside
-    // any control focuses the input.
+    // any control focuses the input. A target no longer in the document (a
+    // button that removed itself) is left alone, as in UI SDK.
     const focusInput = (event: MouseEvent) => {
       const input = partElement(ctx, 'input');
       const wrapper = partElement(ctx, 'wrapper');
+      const target = event.target as Element;
       if (
         !input ||
         !wrapper ||
         event.button !== 0 ||
+        !target.isConnected ||
         labelling.api.isDisabled()
       ) {
         return;
       }
-      const control = (event.target as Element).closest(CONTROLS);
+      const control = target.closest(CONTROLS);
       if (control && wrapper.contains(control)) return;
       event.preventDefault();
       input.focus();
     };
 
-    return { field: labelling, text, focusInput };
+    // Clearing (TextField spec, Clearing): the `clear` part and Escape
+    // empty a field that shows text and can change.
+    const isFilled = () => (text.api.text() ?? '') !== '';
+    const canClear = () =>
+      isFilled() && !labelling.api.isDisabled() && !labelling.api.isReadOnly();
+    const focusField = () => {
+      const input = partElement(ctx, 'input');
+      if (input && input.ownerDocument.activeElement !== input) input.focus();
+    };
+    /** Empties the value as typing would, so the consumer may cancel it. */
+    const clear = (change: ChangeOptions) => {
+      text.api.setText('', change);
+    };
+    // A pointer press never focuses the button: the input takes focus as
+    // it starts, so a phone's keyboard stays open (React Aria). A key or a
+    // screen reader's click moves focus there after clearing (UI SDK).
+    const clearPress = createPress(ctx, {
+      part: 'clear',
+      isDisabled: () => !canClear(),
+      shouldPreventFocusOnPress: () => true,
+      onPressStart: (event: PressEvent) => {
+        if (
+          event.pointerType !== 'keyboard' &&
+          event.pointerType !== 'virtual'
+        ) {
+          focusField();
+        }
+      },
+      onPress: (event: PressEvent) => {
+        clear(changeOf('clear', event));
+        focusField();
+      },
+    });
+    // Escape clears a filled field that has a clear button, as a native
+    // search field does; prevented, so a dialog around it stays open until
+    // it is empty (UI SDK). Otherwise it propagates.
+    const onInputKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (isComposing(event) || event.repeat) return;
+      if (event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) {
+        return;
+      }
+      if (!partElement(ctx, 'clear') || !canClear()) return;
+      event.preventDefault();
+      clear(changeOf('clear', event));
+    };
+    const inputHandlers = mergeHandlers(text.api.handlers, {
+      keydown: onInputKeyDown,
+    });
+
+    return {
+      field: labelling,
+      text,
+      focusInput,
+      isFilled,
+      canClear,
+      clearPress,
+      inputHandlers,
+    };
   },
   expose({ props, api }) {
     const { isFocused, isFocusVisible, isHovered } = api.text.state();
@@ -185,6 +272,7 @@ export const textField = defineBehavior({
       'data-focused': flag(isFocused),
       'data-focus-visible': flag(isFocusVisible),
       'data-readonly': flag(api.field.api.isReadOnly()),
+      'data-filled': flag(api.isFilled()),
     };
     const withState = (part: PartProps): PartProps => ({
       ...part,
@@ -195,9 +283,20 @@ export const textField = defineBehavior({
       attrs: { ...parts.root.attrs, ...state },
       on: { mousedown: api.focusInput },
     };
-    const input: PartProps = {
-      ...text,
+    const input: DomPartProps = {
+      ...(text as DomPartProps),
       attrs: { ...text.attrs, ...control.attrs, ...state },
+      on: api.inputHandlers,
+    };
+    // Out of the tab order, and there only while it can clear.
+    const clear: DomPartProps = {
+      attrs: {
+        ...parts.root.attrs,
+        ...state,
+        tabindex: '-1',
+        hidden: flag(!api.canClear()),
+      },
+      on: api.clearPress.handlers,
     };
     return {
       root: withState(parts.root),
@@ -207,6 +306,7 @@ export const textField = defineBehavior({
       description: withState(parts.description),
       error: withState(parts.error),
       errorText: withState(parts.errorText),
+      clear,
     };
   },
   // The agent bridge's input or textarea (agent bridge spec, Components):

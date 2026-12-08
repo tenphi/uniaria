@@ -11,8 +11,30 @@ body {
   background: var(--uni-surface-color);
   color: var(--uni-text-color);
 }
-.form {
+.form,
+#message {
   display: grid;
   gap: 1rem;
   max-inline-size: 20rem;
+}
+/* A growing textarea's bounds. */
+#bio textarea {
+  min-block-size: 4.5em;
+  max-block-size: 9em;
+}
+#message textarea {
+  max-block-size: 7.5em;
+}
+/* The clear buttons, which the default styles leave to you. */
+[data-element='Clear'] {
+  padding: 0 0.375rem;
+  border: 0;
+  border-radius: 0.25rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+[data-element='Clear']:hover {
+  background: var(--uni-surface-hover-color);
 }

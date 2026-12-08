@@ -2,10 +2,12 @@
  * The custom-elements side of the mount contract (root AGENTS.md → The mount
  * contract): renders a conformance template as plain DOM, the way a consumer
  * writes it, wraps the part elements in the component's host, and applies
- * props as properties. Test support only; not exported.
+ * props as properties, and any callback prop (`on<Event>`) as a listener for
+ * its event, where `preventDefault()` cancels a change and `waitUntil()`
+ * takes what the callback returns. Test support only; not exported.
  */
 
-import { answers, domEventName } from '@uniaria/core';
+import { answers, callbackName, domEventName } from '@uniaria/core';
 import type { AnyDefinition } from '@uniaria/core';
 import { virtualizer } from '@uniaria/core/virtual';
 import type {
@@ -202,9 +204,58 @@ export const elementsAdapter: ConformanceAdapter = {
         nestedHost.setAttribute(key.attribute ?? key.name, host.id);
       }
     }
+    // Any `on<Event>` prop is a callback a consumer passes as a listener
+    // for its event. The details come from the event: its `reason`,
+    // `source` and `event`, `preventDefault()` as `cancel()`, and its
+    // `waitUntil()`, where it has one, which also takes what the callback
+    // returns (a wait).
+    const { events: hostEvents } = (host as UniElement<AnyDefinition>).instance
+      .definition.schema;
+    const callbacks = new Map<string, unknown>();
+    const listen = (event: string) => {
+      host.addEventListener(domEventName(event), (domEvent) => {
+        const callback = callbacks.get(event);
+        if (domEvent.target !== host || typeof callback !== 'function') return;
+        const uniEvent = domEvent as CustomEvent &
+          Partial<Record<'reason' | 'source' | 'event', unknown>> & {
+            waitUntil?: (wait: unknown) => void;
+          };
+        const { waitUntil } = uniEvent;
+        const canWait = typeof waitUntil === 'function';
+        // Details as React and Vue get them, for an event that has any.
+        const details =
+          uniEvent.reason === undefined && !canWait
+            ? []
+            : [
+                {
+                  reason: uniEvent.reason,
+                  source: uniEvent.source,
+                  event: uniEvent.event,
+                  cancel: () => domEvent.preventDefault(),
+                  get isCanceled() {
+                    return domEvent.defaultPrevented;
+                  },
+                  ...(canWait && {
+                    waitUntil: (wait: unknown) =>
+                      waitUntil.call(domEvent, wait),
+                  }),
+                },
+              ];
+        const wait = (
+          callback as (detail: unknown, ...details: unknown[]) => unknown
+        )(uniEvent.detail, ...details);
+        if (wait !== undefined && canWait) waitUntil.call(domEvent, wait);
+      });
+    };
     const apply = (next: Readonly<Record<string, unknown>>) => {
       for (const [key, value] of Object.entries(resolveProps(next))) {
-        (host as unknown as Record<string, unknown>)[key] = value;
+        const event = hostEvents.find((name) => callbackName(name) === key);
+        if (event === undefined) {
+          (host as unknown as Record<string, unknown>)[key] = value;
+          continue;
+        }
+        if (!callbacks.has(event)) listen(event);
+        callbacks.set(event, value);
       }
     };
     apply(props);

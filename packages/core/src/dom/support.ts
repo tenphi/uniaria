@@ -5,7 +5,8 @@
  * that have the feature, so tests can run both paths (Popover spec, Resolved
  * questions 2): a window property under
  * `Symbol.for('@uniaria/fallbacks/v1')`, `{ popover: false }`,
- * `{ anchorPositioning: false }` or `{ hiddenUntilFound: false }`.
+ * `{ anchorPositioning: false }`, `{ hiddenUntilFound: false }` or
+ * `{ fieldSizing: false }`.
  * Components read it when they start.
  * Positioning doesn't detect: the page picks its mode (`./settings.ts`), and
  * CSS mode only warns without anchor positioning.
@@ -17,6 +18,7 @@ interface Fallbacks {
   readonly popover?: boolean;
   readonly anchorPositioning?: boolean;
   readonly hiddenUntilFound?: boolean;
+  readonly fieldSizing?: boolean;
 }
 
 function forced(view: Window): Fallbacks {
@@ -57,4 +59,18 @@ export function supportsHiddenUntilFound(
 ): boolean {
   if (forced(view).hiddenUntilFound === false) return false;
   return 'onbeforematch' in view.HTMLElement.prototype;
+}
+
+/**
+ * `field-sizing: content`, which sizes a textarea to its text (not
+ * Baseline: Chrome 123, Firefox 152, Safari 26.2). Without it a growing
+ * textarea measures a mirror (`./auto-resize.ts`).
+ */
+export function supportsFieldSizing(view: Window & typeof globalThis): boolean {
+  if (forced(view).fieldSizing === false) return false;
+  const css = view.CSS as typeof CSS | undefined;
+  return (
+    typeof css?.supports === 'function' &&
+    css.supports('field-sizing', 'content')
+  );
 }

@@ -50,6 +50,7 @@ the items marked for a real device or screen reader stay open.
 | 23. Pending actions    | Specified (2026-12-08, #362); not built               | `dom/pending.ts`; Button and Menu conformance                                   |
 | 24. Input history      | Built                                                 | `dom/input-history.ts`, its tests                                               |
 | 25. Scroll picker      | Built, standalone; not a Listbox option               | `dom/scroll-picker.ts`, its browser tests, `<uni-listbox>`'s in elements        |
+| 26. Auto-resize        | Built (2026-12-08, #362)                              | `dom/auto-resize.ts`, TextInput's browser tests; TextField conformance          |
 
 Press is complete. Button's touch scenarios use real touch input, which only
 Chromium takes in the harness (DevTools `Input.dispatchTouchEvent`), so
@@ -992,6 +993,24 @@ returns its wait: a Promise the callback returned or passed to
 - A Promise from opening a popup (Dialog's `openForResult()`, marked by the
   runtime's `popupResult()`) isn't a wait when a callback returns it, so
   `ctx.emit()` never returns it.
+
+Auto-resize (#362, the TextField spec's Growing with its text) is UI SDK's
+`fitContent` as `createAutoResize(ctx, { part, isEnabled, text })` in
+`dom/auto-resize.ts`, which TextInput runs for `shouldAutoResize`. A
+`<textarea>` part gets an inline `field-sizing: content` where
+`supportsFieldSizing()` says the browser has it (Baseline low: Chrome 123,
+Firefox 152, Safari 26.2). Elsewhere it measures Cube UI Kit's off-screen
+mirror (MIT, its `use-auto-size-text-area.ts`), which copies the
+textarea's width and type, and sets an inline `height`: the mirror's
+`scrollHeight`, plus padding and borders under `border-box`, measured after
+each flush that changes the text and on a width change (ResizeObserver).
+UI SDK and React Spectrum measure the live textarea, which collapses it
+for a frame and moves a scrolled list beside it. Limits are the CSS
+`min-height` and `max-height`, as UI SDK's. An inline `field-sizing` or
+`height` the consumer set first wins, and a height someone else writes
+later (the resize handle) stops the fallback; turning the prop off removes
+only what it wrote. The fallback is tested by forcing it
+(`Symbol.for('@uniaria/fallbacks/v1')`, `{ fieldSizing: false }`).
 
 Hide outside (`hideOutside`, `keepVisible`), still to build: shadow DOM
 (§9.20). Containment and the observer stop at shadow boundaries, so a target

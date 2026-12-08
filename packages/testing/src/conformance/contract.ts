@@ -18,7 +18,16 @@ import type { TemplateNode } from './template';
 export interface MountRequest {
   /** Definition name: `button`. */
   readonly component: string;
-  /** Initial props, passed the way the adapter's consumers pass them. */
+  /**
+   * Initial props, passed the way the adapter's consumers pass them. A
+   * callback for any of the component's events (`on<Event>`, such as
+   * `onValueChange`) is the prop in React and Vue, also when the event is
+   * recorded, and what it returns goes back to the component. On an
+   * element it is a listener for the event, and its details come from the
+   * event: `reason`, `source` and `event`, `preventDefault()` as
+   * `cancel()`, and the event's `waitUntil()`, where it has one, which
+   * also takes what the callback returns.
+   */
   readonly props: Readonly<Record<string, unknown>>;
   /** The consumer's markup. Part elements carry `part`. */
   readonly template: readonly TemplateNode[];
