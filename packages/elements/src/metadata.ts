@@ -164,7 +164,7 @@ function eventsOf(entry: ElementEntry) {
           documented ?? `\`${event}\`, with its details in \`detail\`.`,
       };
     }
-    const cancel = `\`detail\` is the new \`${info.key}\`, and \`reason\` and \`source\` say why. Cancelable: \`preventDefault()\` keeps the value.`;
+    const cancel = `\`detail\` is the new \`${info.key}\`, and \`reason\`, \`source\` and \`event\` say why. Cancelable: \`preventDefault()\` keeps the value.`;
     return {
       name,
       type: { text: `CustomEvent<${typeText(entry, info)}>` },

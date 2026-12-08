@@ -153,8 +153,8 @@ With `{ hasDetails: true }`, the callback also gets the change's details as
 its second argument, as a bindable's change callback does: a commit event,
 such as Slider's `valueCommit: event<SliderValue>({ hasDetails: true })`,
 reported with `ctx.emit('valueCommit', value, changeOf('drag', event))`. On
-a custom element its DOM event carries `reason` and `source` and can't be
-cancelled. A `<key>Commit` event with details also tells the
+a custom element its DOM event carries `reason`, `source` and `event` and
+can't be cancelled. A `<key>Commit` event with details also tells the
 [agent bridge](./agent.md#observedchange) that a person's steps on `<key>`
 are committed.
 

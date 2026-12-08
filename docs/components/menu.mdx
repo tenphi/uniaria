@@ -311,8 +311,11 @@ return (
 </Tabs>
 
 To know which row it was asked on, read `details.event.target` in
-`onOpenChange(isOpen, details)`, or listen for `contextmenu` on the target
-yourself: a menu already open moves without reporting `openchange`.
+`onOpenChange(isOpen, details)`, or `event.event.target` in the element's
+`openchange`, as a [tree's rows](./tree.mdx#context-menus-on-rows) do. With
+`shouldBlockOutsidePress: false`, a menu already open moves to a new point
+without reporting `openchange`, so listen for `contextmenu` on the target
+too.
 
 - **A right click outside** closes the menu and, by default, does nothing
   else, so the browser's menu doesn't show. With

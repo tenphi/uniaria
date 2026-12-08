@@ -83,8 +83,9 @@ each with its own conformance scenarios and pull requests:
   in the later spec for grid mode and inline actions (Menu's Resolved
   questions 12), with `createRovingFocus`'s `hasItemControls()` (Resolved
   questions 1).
-- **Row context menus** (UI Kit's `contextMenu`). They wait for Menu's
-  context menus (its step 2) and need a target per row.
+- **Row context menus** (UI Kit's `contextMenu`) need nothing from Tree:
+  one Menu whose `target` holds the tree, with the row read from the event
+  that opened it (the Tree page, Context menus on rows).
 - **A tree in a popup** (a tree select, UI Kit's `FilterPicker` tree mode):
   a later composite, with virtual focus driven from a search field, as
   Autocomplete drives Listbox (UI Kit's `_activeKey` and `_onRowAction`).

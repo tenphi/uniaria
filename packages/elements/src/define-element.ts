@@ -123,12 +123,19 @@ export type ElementProperties<D extends AnyDefinition> = {
 
 /**
  * A value's change event (`selectedchange`, `openchange`, `valuechange`):
- * `detail` is the value, `reason` and `source` say why and who (change
- * details spec), and `preventDefault()` cancels the change.
+ * `detail` is the value, `reason` and `source` say why and who, `event` is
+ * the DOM event behind it, when there is one (change details spec), and
+ * `preventDefault()` cancels the change.
  */
 export type UniChangeEvent<T = unknown> = CustomEvent<T> & {
   readonly reason: ChangeReason;
   readonly source: ChangeSource;
+  /**
+   * The DOM event that asked, as `details.event` in React and Vue: its
+   * target tells which descendant a context menu was asked on, including
+   * the iOS hold and Control+Enter that fire no `contextmenu`.
+   */
+  readonly event: Event | undefined;
 };
 
 export type UniElement<D extends AnyDefinition> = HTMLElement &
@@ -147,6 +154,16 @@ export type UniElement<D extends AnyDefinition> = HTMLElement &
 export interface UniElementConstructor<D extends AnyDefinition> {
   new (): UniElement<D>;
   readonly prototype: UniElement<D>;
+}
+
+/** The details a change or commit event carries as its own properties. */
+function detailsOf(details: ChangeDetails) {
+  return {
+    reason: details.reason,
+    source: details.source,
+    // Always a DOM event in the browser, from any realm (an iframe's).
+    event: details.event as Event | undefined,
+  };
 }
 
 function convert(info: PropInfo, value: string | null): unknown {
@@ -438,8 +455,8 @@ export function defineElement<D extends AnyDefinition>(
     constructor() {
       super();
       // A value's change event is cancelable and carries the change's
-      // reason and source; `preventDefault()` cancels the change (change
-      // details spec). `detail` is still the value.
+      // reason, source and event; `preventDefault()` cancels the change
+      // (change details spec). `detail` is still the value.
       const changeEvents = new Set(
         definition.schema.props.flatMap((info) =>
           info.changeEvent ? [info.changeEvent] : [],
@@ -453,12 +470,7 @@ export function defineElement<D extends AnyDefinition>(
                 bubbles: true,
                 cancelable: true,
               });
-              if (details) {
-                Object.assign(changeEvent, {
-                  reason: details.reason,
-                  source: details.source,
-                });
-              }
+              if (details) Object.assign(changeEvent, detailsOf(details));
               if (!this.dispatchEvent(changeEvent)) details?.cancel();
             }
           : (detail: unknown, details?: ChangeDetails) => {
@@ -468,12 +480,7 @@ export function defineElement<D extends AnyDefinition>(
               });
               // A commit event (`layoutcommit`) says why and who, as a
               // change event does, and can't be cancelled.
-              if (details) {
-                Object.assign(plainEvent, {
-                  reason: details.reason,
-                  source: details.source,
-                });
-              }
+              if (details) Object.assign(plainEvent, detailsOf(details));
               this.dispatchEvent(plainEvent);
             };
       }

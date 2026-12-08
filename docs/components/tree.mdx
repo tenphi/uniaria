@@ -361,6 +361,215 @@ A disabled row still takes focus, so a screen reader reads it as disabled,
 with its description saying why, and it opens and closes. A press, Enter or
 Space on it selects, checks and runs nothing.
 
+### Context menus on rows
+
+One [Menu](./menu.mdx#context-menus) gives every row a context menu: render
+its `target` part around the tree, and read the row from the event that
+opened it, `details.event` in `onOpenChange(isOpen, details)`. Its target is
+in the row however the menu was asked for: a right click or a long press
+lands on it, and a key or a screen reader asks on the row that has focus. A
+right click focuses the row, and closing the menu gives focus back to it.
+
+Put each row's key in a `data-key` of your own (markup rows have one
+already) so the row says which it is, and keep it for the action the menu
+reports once it closes. Where no row is, cancel the opening, or show
+actions that need no row, such as New file. The examples take `files` and
+`rows` from [Usage](#usage).
+
+<Tabs label="Context menus on rows">
+<Tab label="React">
+
+```tsx
+import { useRef } from 'react';
+import { useMenu } from '@uniaria/react/menu';
+import { useTree } from '@uniaria/react/tree';
+
+const fileActions = [
+  { key: 'rename', textValue: 'Rename' },
+  { key: 'delete', textValue: 'Delete' },
+];
+
+export function Files(props: {
+  onFileAction(action: string, file: string): void;
+}) {
+  const tree = useTree({ items: files, defaultExpandedKeys: ['src'] });
+  // The row the menu was asked on, for its action.
+  const asked = useRef<string | null>(null);
+  const menu = useMenu({
+    items: fileActions,
+    onOpenChange: (isOpen, details) => {
+      if (!isOpen) return;
+      // `event` is typed `unknown`: the runtime doesn't know the DOM.
+      const event = details.event as Event | undefined;
+      const target = event?.target as Element | undefined;
+      const row = target?.closest<HTMLElement>('[role="treeitem"]');
+      asked.current = row?.dataset.key ?? null;
+      // Outside every row, no menu.
+      if (!asked.current) details.cancel();
+    },
+    onAction: (action) => props.onFileAction(action, asked.current!),
+  });
+  return (
+    <>
+      <div {...menu.parts.target}>
+        <div {...tree.parts.root} aria-label="Files">
+          {rows.map((file) => (
+            <div
+              key={file.key}
+              data-key={file.key}
+              {...tree.getItemProps('item', file.key)}
+            >
+              {file.items && (
+                <span {...tree.getItemProps('itemToggle', file.key)} />
+              )}
+              <span {...tree.getItemProps('itemLabel', file.key)}>
+                {file.textValue}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div {...menu.parts.root}>
+        <div {...menu.parts.list} aria-label="File actions">
+          {fileActions.map((item) => (
+            <div key={item.key} {...menu.getItemProps('item', item.key)}>
+              {item.textValue}
+            </div>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+```
+
+Opening the menu, or asking for it on another row, renders nothing again.
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+import { useMenu } from '@uniaria/vue/menu';
+import { useTree } from '@uniaria/vue/tree';
+
+const fileActions = [
+  { key: 'rename', textValue: 'Rename' },
+  { key: 'delete', textValue: 'Delete' },
+];
+
+const emit = defineEmits<{ fileAction: [action: string, file: string] }>();
+
+const tree = useTree({ items: files, defaultExpandedKeys: ['src'] });
+// The row the menu was asked on, for its action.
+let asked: string | null = null;
+const menu = useMenu({
+  items: fileActions,
+  onOpenChange: (isOpen, details) => {
+    if (!isOpen) return;
+    // `event` is typed `unknown`: the runtime doesn't know the DOM.
+    const event = details.event as Event | undefined;
+    const target = event?.target as Element | undefined;
+    const row = target?.closest<HTMLElement>('[role="treeitem"]');
+    asked = row?.dataset.key ?? null;
+    // Outside every row, no menu.
+    if (!asked) details.cancel();
+  },
+  onAction: (action) => emit('fileAction', action, asked!),
+});
+</script>
+
+<template>
+  <div v-bind="menu.parts.target">
+    <div v-bind="tree.parts.root" aria-label="Files">
+      <div
+        v-for="file in rows"
+        :key="file.key"
+        :data-key="file.key"
+        v-bind="tree.getItemProps('item', file.key)"
+      >
+        <span
+          v-if="file.items"
+          v-bind="tree.getItemProps('itemToggle', file.key)"
+        />
+        <span v-bind="tree.getItemProps('itemLabel', file.key)">
+          {{ file.textValue }}
+        </span>
+      </div>
+    </div>
+  </div>
+  <div v-bind="menu.parts.root">
+    <div v-bind="menu.parts.list" aria-label="File actions">
+      <div
+        v-for="item in fileActions"
+        :key="item.key"
+        v-bind="menu.getItemProps('item', item.key)"
+      >
+        {{ item.textValue }}
+      </div>
+    </div>
+  </div>
+</template>
+```
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-menu id="file-actions">
+  <div data-uni-part="menu-target">
+    <uni-tree default-expanded-keys='["src"]'>
+      <div data-uni="tree" aria-label="Files">
+        <div data-element="Item" data-key="src" data-level="1">
+          <span data-element="ItemToggle" data-key="src"></span>
+          <span data-element="ItemLabel" data-key="src">src</span>
+        </div>
+        <div data-element="Item" data-key="index" data-level="2">
+          <span data-element="ItemLabel" data-key="index">index.ts</span>
+        </div>
+        <div data-element="Item" data-key="readme" data-level="1">
+          <span data-element="ItemLabel" data-key="readme">README.md</span>
+        </div>
+      </div>
+    </uni-tree>
+  </div>
+  <div data-uni="menu">
+    <div data-element="List" aria-label="File actions">
+      <div data-element="Item" data-key="rename">Rename</div>
+      <div data-element="Item" data-key="delete">Delete</div>
+    </div>
+  </div>
+</uni-menu>
+
+<script type="module">
+  import '@uniaria/elements/menu';
+  import '@uniaria/elements/tree';
+
+  const menu = document.querySelector('#file-actions');
+  // The row the menu was asked on, for its action.
+  let asked = null;
+  menu.addEventListener('openchange', (event) => {
+    if (!event.detail) return;
+    const row = event.event?.target.closest('[role="treeitem"]');
+    asked = row?.dataset.key ?? null;
+    // Outside every row, no menu.
+    if (!asked) event.preventDefault();
+  });
+  menu.addEventListener('action', (event) => {
+    console.log(event.detail, asked);
+  });
+</script>
+```
+
+The menu's `openchange` carries the event that opened it as `event.event`.
+
+</Tab>
+</Tabs>
+
+A context menu is hard to find for many people, and a row can't hold a
+button of its own, so offer the same actions outside the tree too, such as
+in a toolbar that acts on the selected row.
+
 ### Virtualization
 
 A tree of thousands of rows can render only the ones in and near the view,
