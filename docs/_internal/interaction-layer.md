@@ -48,6 +48,7 @@ the items marked for a real device or screen reader stay open.
 | 21. Canvas             | Built, with connections; pinch unverified on a device | `dom/canvas.ts`, `dom/connect.ts`, their browser tests                          |
 | 22. Virtualization     | Built; Listbox and Tree run on it                     | `dom/virtualizer.ts`, `dom/virtual.ts`, `virtual/`, their tests                 |
 | 23. Pending actions    | Specified (2026-12-08, #362); not built               | `dom/pending.ts`; Button and Menu conformance                                   |
+| 24. Input history      | Built                                                 | `dom/input-history.ts`, its tests                                               |
 
 Press is complete. Button's touch scenarios use real touch input, which only
 Chromium takes in the harness (DevTools `Input.dispatchTouchEvent`), so
@@ -774,6 +775,26 @@ focusable element around the input, not to what had focus. Roving focus
 leaves keys typed in a text field to it, so the input's arrows stay its own
 inside a composite (#150). Not built: UI Kit's optimistic value while an
 async save runs, which is the definition's.
+
+Input history (owner, 2026-12-08, #362) is UI SDK's `createInputHistory`:
+ArrowUp brings back the previous value, ArrowDown the next, and ArrowDown
+past the newest the draft; edits to a value brought back last until the
+entries change, and with `getEntryKey` entries made again keep the place.
+A text input gives both arrows to it; a textarea only from its first row
+going up and its last going down, wrapped rows counted, and never with
+text selected. Keys with a modifier, an IME's, keys already handled, a
+read-only field, an open popup (`aria-expanded="true"`, `data-open`) and
+number, email and password inputs are left alone. React Aria and Cube UI
+Kit have none. Where it differs from UI SDK: `write` gets the change's
+details (reason `navigation`) and a value is refused only when they are
+cancelled, as with `requestChange()`, since a controlled bindable's
+`set()` returns `false` until the owner renders; the edge is `isAtEdge`;
+the wrapped rows are measured with a range over a hidden copy's text
+rather than a zero-width space, which would add a place to wrap, and
+without Chromium's non-standard `createValueRange`; and setting the caret
+on an input without a selection (email, number) is skipped rather than
+thrown. It takes no setup context: it renders nothing and adds no
+listener.
 
 Lasso (issue #122) is UI SDK's `createLasso` on `createDrag`, for which
 the drag gained `shouldStart` (a press on an item is left alone, default and
