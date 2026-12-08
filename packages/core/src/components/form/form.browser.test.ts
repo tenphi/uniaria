@@ -113,6 +113,27 @@ it('holds the field value under its name', async () => {
   });
 });
 
+it("a field's cancel leaves the typed text and its caret, since the form holds the value", async () => {
+  const { form: owner, input } = signup(
+    {},
+    {
+      isRequired: false,
+      onValueChange: (value: string, details: { cancel(): void }) => {
+        if (!/^\d*$/.test(value)) details.cancel();
+      },
+    },
+  );
+  // An email input has no caret to read.
+  input.type = 'text';
+  input.focus();
+  await userEvent.keyboard('1a');
+  expect(input.value).toBe('1a');
+  expect(input.selectionStart).toBe(2);
+  await userEvent.keyboard('b');
+  expect(input.value).toBe('1ab');
+  expect(owner.getState().values).toEqual({ email: '1ab' });
+});
+
 it('checks on blur and shows the first error', async () => {
   const { input, error, errorText } = signup();
   input.focus();

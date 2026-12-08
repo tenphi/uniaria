@@ -12,9 +12,11 @@ import javascript from './demos/text-field.js?raw';
 A text field is a native `<input>` or `<textarea>` with a label, a description
 and an error message. It has [Field](./field.mdx) built in for the labelling,
 and adds the value, read-only mode, form reset, and hover and focus state on
-every part. The browser keeps doing the editing: typing, selection, input
-methods, autofill, undo, Enter submitting the form from an `<input>` and adding
-a line in a `<textarea>`.
+every part. It can also refuse keystrokes, clear itself from a button or
+Escape, grow a `<textarea>` with its text and send it with Enter. The browser
+keeps doing the editing: typing, selection, input methods, autofill, undo,
+Enter submitting the form from an `<input>` and adding a line in a
+`<textarea>`.
 
 A native text control needs no WAI-ARIA pattern. Labelling follows the APG
 practice on
@@ -134,15 +136,132 @@ separate TextArea component, and Enter adds a line instead of submitting.
 ```
 
 Native attributes such as `maxlength`, `pattern` or `rows` are yours and keep
-their native effects. Growing a textarea with its content isn't built in.
+their native effects.
+
+### Growing with its text
+
+With `shouldAutoResize` (the `auto-resize` attribute), a `<textarea>` grows
+and shrinks with its text. Bound it with CSS: `min-height` for the smallest
+height, `max-height` for the largest, past which the textarea scrolls.
+`rows` sets no minimum while it grows, so give `min-height` instead. Give it a
+width too, such as `width: 100%`: `field-sizing: content` sizes the width as
+well, so without one the textarea is as narrow as its text.
+
+```html
+<uni-text-field auto-resize>
+  <label data-element="Label">Notes</label>
+  <textarea
+    data-element="Input"
+    rows="1"
+    style="width: 100%; min-height: 2.5rem; max-height: 12rem"
+  ></textarea>
+</uni-text-field>
+```
+
+Where the browser supports `field-sizing: content`, UniAria sets it inline on
+the textarea and the browser does the sizing. Elsewhere it measures a hidden
+copy of the textarea at the end of the page and sets the textarea's inline
+`height`, measuring again whenever the text or the textarea's width changes,
+and once the page's fonts have loaded.
+Measuring the textarea itself would collapse it for a moment, which moves a
+scrolled list beside it, such as a chat history above a message box.
+
+An inline `field-sizing` or `height` you set on the textarea wins, and so
+does a height someone sets later, such as by dragging the resize handle: the
+textarea stops growing until you turn the prop off and on, which grows it again
+from its text. Turning it off removes what UniAria set. It starts once the script runs; for the first
+paint to fit too, set `field-sizing: content` in your own CSS.
+
+### Sending with a shortcut
+
+`submitShortcut` (the `submit-shortcut` attribute) makes keys in a
+`<textarea>` submit, as in a chat's message box:
+
+| `submitShortcut` | Submits                                        | A new line  |
+| ---------------- | ---------------------------------------------- | ----------- |
+| unset            | nothing                                        | Enter       |
+| `'enter'`        | Enter                                          | Shift+Enter |
+| `'mod+enter'`    | ⌘ Enter on macOS and iOS, Ctrl+Enter elsewhere | Enter       |
+
+When the textarea belongs to a form, the shortcut submits the form with
+`requestSubmit()`, so the form validates and fires `submit` as for a submit
+button. Outside a form, the field reports `valueSubmit` with its text:
+
+<Tabs label="Sending with a shortcut">
+<Tab label="React">
+
+```tsx
+const message = useTextField({
+  shouldAutoResize: true,
+  submitShortcut: 'enter',
+  onValueSubmit: (text) => send(text),
+});
+return (
+  <div {...message.parts.root}>
+    <label {...message.parts.label}>Message</label>
+    <textarea {...message.parts.input} rows={1} />
+  </div>
+);
+```
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+const message = useTextField(() => ({
+  shouldAutoResize: true,
+  submitShortcut: 'enter',
+  onValueSubmit: (text) => send(text),
+}));
+</script>
+
+<template>
+  <div v-bind="message.parts.root">
+    <label v-bind="message.parts.label">Message</label>
+    <textarea v-bind="message.parts.input" rows="1"></textarea>
+  </div>
+</template>
+```
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-text-field id="message" auto-resize submit-shortcut="enter">
+  <div data-uni="text-field">
+    <label data-element="Label">Message</label>
+    <textarea data-element="Input" rows="1"></textarea>
+  </div>
+</uni-text-field>
+
+<script type="module">
+  document
+    .querySelector('#message')
+    .addEventListener('valuesubmit', (event) => {
+      send(event.detail);
+    });
+</script>
+```
+
+</Tab>
+</Tabs>
+
+The shortcut takes no other modifier: Alt, Shift, or the other of Ctrl and
+⌘ held with it leaves the key alone. It skips a key your own handler
+prevented, the Enter that commits an input method's text, and a disabled
+field; a read-only one still submits. Holding the keys down submits once. On
+an `<input>`, Enter already submits its form, so the prop does nothing there.
 
 ### Prefixes and suffixes
 
 The `wrapper` part is the box around the input, where icons, units, a prefix
 or a clear button go. A press anywhere on it outside the input and outside any
-other control (a link, a button, a label) focuses the input, so the whole box
-behaves like the input. Hover and focus are written on every part, so the box
-can show the hover and focus styles.
+other control (a link, a button, an input, a label, editable content or
+anything with a `tabindex`) focuses the input, so the whole box behaves like
+the input. Hover and focus are written on every part, and `data-filled` while
+the input shows text, so the box can show the hover and focus styles, and a
+floating label or a counter can follow the text.
 
 ```html
 <uni-text-field>
@@ -153,6 +272,95 @@ can show the hover and focus styles.
   </div>
 </uni-text-field>
 ```
+
+### Clear button
+
+Render a `<button type="button">` as the `clear` part, usually inside the
+wrapper, and name it: the button's content and `aria-label` are yours, so
+the name is in your language.
+
+```html
+<uni-text-field>
+  <label data-element="Label">Search</label>
+  <div data-element="Wrapper">
+    <input data-element="Input" type="search" name="q" />
+    <button data-element="Clear" type="button" aria-label="Clear">×</button>
+  </div>
+</uni-text-field>
+```
+
+UniAria keeps the button `hidden` while there is nothing to clear, and while
+the field is disabled or read-only, and out of the Tab order
+(`tabindex="-1"`). A press empties the field and leaves focus in the input:
+a mouse, pen or touch press focuses the input as it starts, so a phone's
+keyboard stays open, and a screen reader's click moves focus there after
+clearing. With a clear button, Escape in the input clears it too, as in a
+native search field, and is prevented, so a dialog around the field closes
+only on the next Escape, once the field is empty. Without one, Escape is left
+to you.
+
+A clear reports `valueChange` with `''` and the reason `clear`, so you can
+cancel it like any change, and a controlled field clears once you pass `''`
+back. A clear while an input method composes a word, as a phone keyboard
+does, ends the composition, so the word doesn't come back.
+
+### Filtering keystrokes
+
+To refuse an edit, cancel its change: the input shows the text from before
+the edit again, with the caret where it was, and nothing renders. A field
+that takes only digits:
+
+<Tabs label="Filtering keystrokes">
+<Tab label="React">
+
+```tsx
+const code = useTextField({
+  onValueChange: (value, details) => {
+    if (!/^\d*$/.test(value)) details.cancel();
+  },
+});
+```
+
+</Tab>
+<Tab label="Vue">
+
+```ts
+const code = useTextField(() => ({
+  onValueChange: (value, details) => {
+    if (!/^\d*$/.test(value)) details.cancel();
+  },
+}));
+```
+
+</Tab>
+<Tab label="HTML">
+
+```js
+code.addEventListener('valuechange', (event) => {
+  if (!/^\d*$/.test(event.detail)) event.preventDefault();
+});
+```
+
+</Tab>
+</Tabs>
+
+This works controlled or not: a cancelled edit goes back at once, even while
+a controlled field keeps other typed text on screen for you. While an input
+method composes text, a cancelled step stays on screen until the composition
+ends, since the input method owns the text until then; then the text from
+before the composition goes back. An `input` event that leaves the text as
+it was, such as a selected character typed over itself, reports nothing.
+
+In a [Form](./form.mdx), the form holds the field's value, so `cancel()` only
+marks the change as refused: the text stays. Filter there by writing the value
+you want with the form's `setValue()`.
+
+`cancel()` sees the whole text after the edit, which suits rules about the
+result, such as a format or a maximum. To stop single characters before they
+ever show, prevent the input's `beforeinput` event instead: the browser
+never applies the edit and the caret never moves. Chromium doesn't let a
+composition be stopped that way, which `cancel()` handles when the
+composition ends.
 
 ### Controlled value
 
@@ -213,6 +421,8 @@ that updates late loses no keystrokes and the caret stays put:
 - Any other `value`, such as a transformed one or one set from elsewhere,
   replaces the text at once, and the caret moves to the end.
 - Text you never accept goes back to your `value` when the input loses focus.
+- An edit you cancel goes back at once, with its caret (see
+  [Filtering keystrokes](#filtering-keystrokes)).
 - While an input method is composing text, a new `value` waits until the
   composition ends.
 
@@ -236,15 +446,16 @@ and shows the first error in the `errorText` part. Without a form, set
 
 ## Anatomy
 
-| Part          | Element               | Notes                                                                                                                                                                                                                                                                    |
-| ------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `root`        | any; usually `div`    | Optional. The outermost element, around the other parts. No role.                                                                                                                                                                                                        |
-| `wrapper`     | any; usually `div`    | Optional. The box around the input and your prefix or suffix. No role. A press on it outside any control focuses the input.                                                                                                                                              |
-| `label`       | `label` by default    | As [Field](./field.mdx)'s label.                                                                                                                                                                                                                                         |
-| `input`       | `input` or `textarea` | UniAria writes Field's `id` (unless it has one), `aria-labelledby`, `aria-describedby`, `aria-invalid` and `aria-required`, plus `disabled`, `readonly` and the `value` property. You own `name`, `type`, `placeholder`, `autocomplete` and the other native attributes. |
-| `description` | any                   | As Field's description.                                                                                                                                                                                                                                                  |
-| `error`       | any                   | As Field's error: hidden until `isInvalid`.                                                                                                                                                                                                                              |
-| `errorText`   | any, inside `error`   | Optional. In a [Form](./form.mdx), UniAria writes the first error's text here; leave it out to render errors yourself.                                                                                                                                                   |
+| Part          | Element                | Notes                                                                                                                                                                                                                                                                    |
+| ------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `root`        | any; usually `div`     | Optional. The outermost element, around the other parts. No role.                                                                                                                                                                                                        |
+| `wrapper`     | any; usually `div`     | Optional. The box around the input and your prefix or suffix. No role. A press on it outside any control focuses the input.                                                                                                                                              |
+| `label`       | `label` by default     | As [Field](./field.mdx)'s label.                                                                                                                                                                                                                                         |
+| `input`       | `input` or `textarea`  | UniAria writes Field's `id` (unless it has one), `aria-labelledby`, `aria-describedby`, `aria-invalid` and `aria-required`, plus `disabled`, `readonly` and the `value` property. You own `name`, `type`, `placeholder`, `autocomplete` and the other native attributes. |
+| `clear`       | `button type="button"` | Optional, usually inside the wrapper. UniAria writes `tabindex="-1"`, and `hidden` while there is nothing to clear. You own its content, its name (`aria-label`) and `type="button"`.                                                                                    |
+| `description` | any                    | As Field's description.                                                                                                                                                                                                                                                  |
+| `error`       | any                    | As Field's error: hidden until `isInvalid`.                                                                                                                                                                                                                              |
+| `errorText`   | any, inside `error`    | Optional. In a [Form](./form.mdx), UniAria writes the first error's text here; leave it out to render errors yourself.                                                                                                                                                   |
 
 A part keeps an `id` you give it, and everything that refers to the part
 follows it; UniAria writes an `id` only on a part that has none (see
@@ -256,18 +467,20 @@ props, not on the input: UniAria writes those attributes and removes yours.
 
 ## Props
 
-| Prop                     | Attribute                                                 | Type                 | Default   | Description                                                                                                                           |
-| ------------------------ | --------------------------------------------------------- | -------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `value` / `defaultValue` | `default-value`; the `value` property makes it controlled | `string`             | `''`      | The text. Changes come from `valueChange`.                                                                                            |
-| `isDisabled`             | `disabled`                                                | `boolean`            | `false`   | Native `disabled` on the input. Marks every part and hides the error.                                                                 |
-| `isReadOnly`             | `readonly`                                                | `boolean`            | `false`   | Native `readonly`: the input stays focusable and selectable, but can't be edited.                                                     |
-| `isRequired`             | `required`                                                | `boolean`            | `false`   | `aria-required="true"` on the input, never the native `required`.                                                                     |
-| `isInvalid`              | `invalid`                                                 | `boolean`            | —         | `aria-invalid="true"` on the input. Shows, links and announces the error. Unset in a [Form](./form.mdx), the form's errors decide it. |
-| `inputId`                | —                                                         | `string`             | generated | The input's `id` while the input has none of its own.                                                                                 |
-| `labelElementType`       | — (read from the label's tag)                             | `string`             | `'label'` | The label's tag; `for` goes on a `label` only.                                                                                        |
-| `labelledBy`             | `labelled-by`                                             | `string`             | —         | More ids for the input's `aria-labelledby`, after the label's.                                                                        |
-| `describedBy`            | `described-by`                                            | `string`             | —         | More ids for the input's `aria-describedby`, after the description and the error.                                                     |
-| `tooltip`                | `tooltip` (the tooltip's id)                              | a Tooltip's instance | —         | A [Tooltip](./tooltip.mdx) for the input. Without it, the element links the `<uni-tooltip>` it sits in directly.                      |
+| Prop                     | Attribute                                                 | Type                     | Default   | Description                                                                                                                                        |
+| ------------------------ | --------------------------------------------------------- | ------------------------ | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `value` / `defaultValue` | `default-value`; the `value` property makes it controlled | `string`                 | `''`      | The text. Changes come from `valueChange`.                                                                                                         |
+| `isDisabled`             | `disabled`                                                | `boolean`                | `false`   | Native `disabled` on the input. Marks every part and hides the error.                                                                              |
+| `isReadOnly`             | `readonly`                                                | `boolean`                | `false`   | Native `readonly`: the input stays focusable and selectable, but can't be edited.                                                                  |
+| `isRequired`             | `required`                                                | `boolean`                | `false`   | `aria-required="true"` on the input, never the native `required`.                                                                                  |
+| `isInvalid`              | `invalid`                                                 | `boolean`                | —         | `aria-invalid="true"` on the input. Shows, links and announces the error. Unset in a [Form](./form.mdx), the form's errors decide it.              |
+| `inputId`                | —                                                         | `string`                 | generated | The input's `id` while the input has none of its own.                                                                                              |
+| `labelElementType`       | — (read from the label's tag)                             | `string`                 | `'label'` | The label's tag; `for` goes on a `label` only.                                                                                                     |
+| `labelledBy`             | `labelled-by`                                             | `string`                 | —         | More ids for the input's `aria-labelledby`, after the label's.                                                                                     |
+| `describedBy`            | `described-by`                                            | `string`                 | —         | More ids for the input's `aria-describedby`, after the description and the error.                                                                  |
+| `tooltip`                | `tooltip` (the tooltip's id)                              | a Tooltip's instance     | —         | A [Tooltip](./tooltip.mdx) for the input. Without it, the element links the `<uni-tooltip>` it sits in directly.                                   |
+| `shouldAutoResize`       | `auto-resize`                                             | `boolean`                | `false`   | A `<textarea>` grows and shrinks with its text, within its CSS `min-height` and `max-height`. See [Growing with its text](#growing-with-its-text). |
+| `submitShortcut`         | `submit-shortcut`                                         | `'enter' \| 'mod+enter'` | —         | The keys that submit a `<textarea>`: its form, else `valueSubmit`. See [Sending with a shortcut](#sending-with-a-shortcut).                        |
 
 In a [Form](./form.mdx), TextField also takes `name`, `form`, `validate`,
 `validationTrigger`, `validationDelay`, `validationMessages`, `dependsOn`,
@@ -276,24 +489,28 @@ form](./form.mdx#field-props-for-the-form).
 
 ## Events
 
-| Event         | Callback prop   | Detail    | When                                                                                                                                                 |
-| ------------- | --------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `valuechange` | `onValueChange` | `string`  | The user changed the text (every `input` event, input-method composition included), or a form reset asks for the default. Never for a value you set. |
-| `focuschange` | `onFocusChange` | `boolean` | The input gained or lost focus. A good moment to validate.                                                                                           |
+| Event         | Callback prop   | Detail    | When                                                                                                                                                             |
+| ------------- | --------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `valuechange` | `onValueChange` | `string`  | The user changed the text (every `input` event, input-method composition included), cleared it, or a form reset asks for the default. Never for a value you set. |
+| `focuschange` | `onFocusChange` | `boolean` | The input gained or lost focus. A good moment to validate.                                                                                                       |
+| `valuesubmit` | `onValueSubmit` | `string`  | The submit shortcut in a `<textarea>` outside a form: the text. In a form, the form submits instead.                                                             |
 
-`onValueChange(value, details)` reports the reason `input`, `reset`, or
-`action` and `clear` when an [agent](../guide/agents.md) sets or clears it.
-See [Why a value changed](../guide/state.md#why-a-value-changed).
+`onValueChange(value, details)` reports the reason `input` for typing,
+`clear` for the clear button and Escape, `reset`, or `action` and `clear`
+when an [agent](../guide/agents.md) sets or clears it; `details.cancel()`
+refuses the change. `onValueSubmit(text, details)` reports the reason
+`submit`, with the `keydown` as `details.event`. See
+[Why a value changed](../guide/state.md#why-a-value-changed).
 
 The custom element dispatches each event on itself, bubbling, with the value
 in `detail`; `valuechange` is cancelable and carries the same `reason` and
 `source` as properties, and `event.preventDefault()` cancels the change. In
-React, the input's `onFocus`, `onBlur`, `onInput`, `onPointerEnter`,
-`onPointerLeave`, `onCompositionStart` and `onCompositionEnd` come from
-UniAria, and passing your own after the spread replaces them: use the events
-above, or add yours with [`mergeProps`](../api/react.md#mergeprops) so both
-run. `onChange`, `onKeyDown` and the rest are yours. In Vue, a listener of your own
-runs beside UniAria's.
+React, the input's `onFocus`, `onBlur`, `onInput`, `onKeyDown`,
+`onPointerEnter`, `onPointerLeave`, `onCompositionStart` and
+`onCompositionEnd` come from UniAria, and passing your own after the spread
+replaces them: use the events above, or add yours with
+[`mergeProps`](../api/react.md#mergeprops) so both run. `onChange` and the
+rest are yours. In Vue, a listener of your own runs beside UniAria's.
 
 ## State
 
@@ -321,22 +538,27 @@ On the custom element, read `element.instance.getState()`. See
 
 ## Styling
 
-| Attribute               | When                                                    |
-| ----------------------- | ------------------------------------------------------- |
-| `data-uni="text-field"` | On the root, always.                                    |
-| `data-element="<Part>"` | On every other part, always.                            |
-| `data-hovered`          | A mouse or pen is over the input.                       |
-| `data-focused`          | The input has focus.                                    |
-| `data-focus-visible`    | The input has focus from a keyboard or a screen reader. |
-| `data-disabled`         | The field is disabled.                                  |
-| `data-readonly`         | The field is read-only.                                 |
-| `data-invalid`          | The field is invalid.                                   |
-| `data-required`         | The field is required.                                  |
+| Attribute               | When                                                            |
+| ----------------------- | --------------------------------------------------------------- |
+| `data-uni="text-field"` | On the root, always.                                            |
+| `data-element="<Part>"` | On every other part, always.                                    |
+| `data-hovered`          | A mouse or pen is over the input.                               |
+| `data-focused`          | The input has focus.                                            |
+| `data-focus-visible`    | The input has focus from a keyboard or a screen reader.         |
+| `data-disabled`         | The field is disabled.                                          |
+| `data-readonly`         | The field is read-only.                                         |
+| `data-invalid`          | The field is invalid.                                           |
+| `data-required`         | The field is required.                                          |
+| `data-filled`           | The input shows text, typed text you haven't accepted included. |
 
 Every state attribute goes on every part, so the box, the label and the
 messages can follow the input: draw the focus ring on the wrapper with
-`[data-focused]`, color the label with `[data-invalid]`. The error part also
-gets `hidden` while it isn't shown. TextField sets no inline styles.
+`[data-focused]`, color the label with `[data-invalid]`, float the label with
+`[data-filled]`. The error part also gets `hidden` while it isn't shown, and
+the clear button while there is nothing to clear. TextField sets no inline
+styles, except on a `<textarea>` that grows (`field-sizing: content`, or a
+`height`) and on the clear button, which gets `touch-action`, as every pressable
+part does, unless it has one of its own.
 
 ### Default styles
 
@@ -346,17 +568,22 @@ The wrapper is the box, with the focus ring on any focus inside it and the
 danger border while invalid; the input is bare inside it, beside your own prefix
 or suffix. Read-only, the box takes a fill a step off the surface, unless the
 placeholder shows. Without a wrapper the input has no box: use
-[Field](./field.mdx) around a native input for that.
+[Field](./field.mdx) around a native input for that. The clear button keeps
+the look you give it.
 
 ## Keyboard
 
-TextField handles no keys; the input keeps its native editing.
+The input keeps its native editing. TextField handles Escape with a clear
+button, and Enter with a submit shortcut.
 
-| Key    | Behavior                                                                            |
-| ------ | ----------------------------------------------------------------------------------- |
-| Enter  | In an `<input>`, submits its form, natively. In a `<textarea>`, adds a line.        |
-| Escape | Not handled: it reaches your handlers and closes a dialog around the field.         |
-| Tab    | Moves focus normally. A disabled input leaves the Tab order; a read-only one stays. |
+| Key                     | Behavior                                                                                                                                         |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Enter                   | In an `<input>`, submits its form, natively. In a `<textarea>`, adds a line; with `submitShortcut: 'enter'`, submits instead.                    |
+| Shift+Enter             | In a `<textarea>`, adds a line.                                                                                                                  |
+| ⌘ Enter, Ctrl+Enter     | With `submitShortcut: 'mod+enter'` in a `<textarea>`, submits: ⌘ on macOS and iOS, Ctrl elsewhere.                                               |
+| Escape                  | With a clear button and text in the input, clears it. Otherwise it isn't handled: it reaches your handlers and closes a dialog around the field. |
+| Tab                     | Moves focus normally, past the clear button. A disabled input leaves the Tab order; a read-only one stays.                                       |
+| Enter, Space on `clear` | Clears, then focuses the input. A screen reader reaches the button in browse mode.                                                               |
 
 ## Accessibility
 
@@ -375,6 +602,11 @@ TextField handles no keys; the input keeps its native editing.
   value the user should still be able to find and copy.
 - **Tooltips.** A [Tooltip](./tooltip.mdx) linked through `tooltip` describes
   the input, and typing closes it.
+- **Clear button.** It is read "button, Clear" after the textbox in browse
+  mode, and only while it can clear: it is `hidden` otherwise. Clearing
+  announces nothing of its own, since focus stays in the input, which now
+  reads empty. Give it a name in your language with its content or
+  `aria-label`.
 
 ## Compared with other libraries
 
@@ -393,3 +625,20 @@ TextField handles no keys; the input keeps its native editing.
   resets, as a native input does; React Aria keeps the one it started with. A
   controlled field without `defaultValue` goes back to the value it started
   with, as in React Aria.
+- **Clear button.** As in React Aria's SearchField, it is out of the Tab
+  order and a pointer press focuses the input as it starts. Escape clears
+  only a field with a clear button and text, as in UI SDK, where React Aria's
+  SearchField clears any filled one; a field without one leaves Escape to a
+  dialog around it.
+- **Cancelling an edit** puts back the text and the caret, as UI SDK's
+  `cancel()` does. React Aria has no way to refuse a keystroke but
+  `beforeinput`.
+- **A growing textarea** measures a hidden copy where `field-sizing` is
+  missing, where UI SDK and React Spectrum measure the textarea itself, which
+  moves a scrolled list beside it. Its limits are CSS `min-height` and
+  `max-height`, as in UI SDK.
+- **The submit shortcut** submits the form when there is one, and reports
+  `valueSubmit` only outside a form. UI SDK's React textarea lets an
+  `onSubmit` take the form's place; a custom element can't tell whether
+  anything listens, so UniAria lets the form decide in every adapter. A held
+  key submits once, and no extra modifier counts.

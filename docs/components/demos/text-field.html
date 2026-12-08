@@ -5,6 +5,9 @@
       <div data-element="Wrapper">
         <span aria-hidden="true">@</span>
         <input data-element="Input" name="username" autocomplete="username" />
+        <button data-element="Clear" type="button" aria-label="Clear username">
+          ×
+        </button>
       </div>
       <p data-element="Description">Letters, digits and underscores.</p>
       <p data-element="Error" hidden>
@@ -13,19 +16,32 @@
     </div>
   </uni-text-field>
 
-  <uni-text-field id="bio">
+  <uni-text-field id="bio" auto-resize>
     <div data-uni="text-field">
       <label data-element="Label">Bio</label>
       <div data-element="Wrapper">
-        <textarea
-          data-element="Input"
-          name="bio"
-          rows="3"
-          maxlength="160"
-        ></textarea>
+        <textarea data-element="Input" name="bio" maxlength="160"></textarea>
       </div>
       <p data-element="Description">0 of 160 characters</p>
     </div>
   </uni-text-field>
 </form>
-<output id="log">Type a username with a space, then leave the field.</output>
+
+<uni-text-field id="message" auto-resize submit-shortcut="enter">
+  <div data-uni="text-field">
+    <label data-element="Label">Message</label>
+    <div data-element="Wrapper">
+      <textarea
+        data-element="Input"
+        rows="1"
+        placeholder="Enter sends, Shift+Enter adds a line"
+      ></textarea>
+      <button data-element="Clear" type="button" aria-label="Clear message">
+        ×
+      </button>
+    </div>
+  </div>
+</uni-text-field>
+<output id="log">
+  Type a space in the username, then a symbol, and leave the field.
+</output>

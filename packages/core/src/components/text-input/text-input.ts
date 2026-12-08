@@ -2,17 +2,28 @@
  * TextInput, from the composition spec (`../composition.md`): a native
  * `<input>` or `<textarea>` with TextField's value handling, moved here so
  * every text control shares it. The value is uncontrolled, or controlled and
- * buffered as Cube UI Kit's is; it is never written mid-composition, goes
- * back to its default on a form reset, and is written again after the
- * native reset. Hover and focus come with it. It has no labelling: the
+ * buffered as Cube UI Kit's is; it is never written mid-composition, except
+ * by a text set from elsewhere (a clear, an agent), which ends the
+ * composition; it goes back to its default on a form reset, and is written
+ * again after the native reset. Hover and focus come with it. It has no labelling: the
  * behavior around it (TextField, NumberField, Autocomplete, a consumer's)
  * names it, and maps its `root` part onto its own input.
+ *
+ * Caught up with UI SDK on 2026-12-08 (owner, #362; TextField spec): a
+ * typed edit the consumer cancels goes back with its caret, at once or at
+ * `compositionend`, and an `input` event that leaves the text as it was
+ * reports nothing; a `<textarea>` grows with its text (`shouldAutoResize`,
+ * `createAutoResize`) and submits on a shortcut (`submitShortcut`): its
+ * form, or `valueSubmit` outside one.
  */
 
 import {
   changeOf,
+  createAutoResize,
   createFocus,
   createHover,
+  isApple,
+  isComposing as isComposingKey,
   mergeHandlers,
   partEffect,
   partElement,
@@ -24,6 +35,15 @@ import { bindable, defineBehavior, event, prop } from '../../runtime';
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 
+/** The keys that submit a `<textarea>` (TextField spec, Submit shortcut). */
+export type SubmitShortcut = 'enter' | 'mod+enter';
+
+/**
+ * What became of a text set: taken, refused (or not yet answered) by a
+ * controlled owner, or cancelled, so the text from before is back.
+ */
+export type TextOutcome = 'taken' | 'refused' | 'canceled';
+
 export const textInput = defineBehavior({
   name: 'text-input',
   parts: ['root'],
@@ -31,9 +51,15 @@ export const textInput = defineBehavior({
     value: bindable(''),
     isDisabled: prop(false),
     isReadOnly: prop(false, { attribute: 'readonly' }),
+    shouldAutoResize: prop(false, { attribute: 'auto-resize' }),
+    submitShortcut: prop<SubmitShortcut | undefined>(undefined, {
+      attribute: 'submit-shortcut',
+      type: 'string',
+    }),
   },
   events: {
     focusChange: event<boolean>(),
+    valueSubmit: event<string>({ hasDetails: true }),
   },
   setup(ctx) {
     const { props } = ctx;
@@ -84,22 +110,23 @@ export const textInput = defineBehavior({
     const writeAgain = () => resync.set(resync.get() + 1);
 
     /**
-     * Sets the text: the one path for typing and an agent (agent bridge
-     * spec, Runtime changes 3). Typing keeps a controlled value's draft on
-     * screen until the owner answers; a text set at once has no draft, so
-     * the field shows what the owner took. Returns whether the value took.
+     * Sets the text, and says what became of it. Typing keeps a controlled
+     * value's draft on screen until the owner answers; a text set at once
+     * has no draft, so the field shows what the owner took.
      */
-    const setText = (
+    const apply = (
       typed: string,
       change: ChangeOptions,
-      isTyping = false,
-    ): boolean => {
+      isTyping: boolean,
+    ): TextOutcome => {
       const isControlled = props.value.isControlled();
       const isDrafted = isControlled && isTyping;
       if (isDrafted) pending.push(typed);
       // A cancelled edit, here or by a composer the change passed on to,
-      // puts the value back in the element. A controlled one the owner
-      // doesn't take goes back through the pending drafts.
+      // puts the text from before it back in the element, a draft the
+      // owner hasn't answered included (Filtering keystrokes). A
+      // controlled one the owner doesn't take goes back through the
+      // pending drafts.
       let isCanceled = false;
       const isTaken = props.value.set(typed, {
         ...change,
@@ -107,25 +134,127 @@ export const textInput = defineBehavior({
           isCanceled = true;
         },
       });
+      // A value bound to a form is the form's, so a cancel there only
+      // records the veto (change details spec, Cancelling): the text
+      // stayed, and nothing goes back.
+      if (isCanceled && Object.is(props.value.get(), typed)) {
+        isCanceled = false;
+      }
       if (isCanceled) {
-        drop();
+        if (isDrafted) pending.pop();
         writeAgain();
-        return false;
+        return 'canceled';
       }
       // The draft goes on once the owner heard the change, so what reads
       // the text while it does (the agent bridge's report) reads the text
       // from before; it flushes with the change all the same.
       if (isDrafted) draft.set(typed);
       else if (!isTaken) writeAgain();
-      return isTaken;
+      return isTaken ? 'taken' : 'refused';
+    };
+    /**
+     * Sets the text: the one path for typing and an agent (agent bridge
+     * spec, Runtime changes 3). Returns whether the value took.
+     *
+     * A text set from elsewhere (a clear, an agent) while an input method
+     * composes ends the composition unless it is cancelled: the value is
+     * written at once, which makes the browser drop it, and a controlled
+     * owner's answer, on its next render, is written as it arrives.
+     * Waiting for `compositionend` would keep the composed text on screen,
+     * and the next composition step would bring it back into the value (a
+     * phone keyboard composes every word).
+     */
+    const changeText = (typed: string, change: ChangeOptions): TextOutcome => {
+      const outcome = apply(typed, change, false);
+      if (outcome !== 'canceled' && isComposing.get()) {
+        ctx.batch(() => {
+          restoring = undefined;
+          isComposing.set(false);
+          writeAgain();
+        });
+      }
+      return outcome;
+    };
+    const setText = (typed: string, change: ChangeOptions): boolean =>
+      changeText(typed, change) === 'taken';
+
+    // Where the caret goes back to once a cancelled composition ends: an
+    // input method owns its text until then (UI SDK's `typed()`).
+    let restoring: { caret: number | null } | undefined;
+    /** Puts the text on screen back in `element`, with the caret at `caret`. */
+    const putBack = (element: HTMLInputElement, caret: number | null) => {
+      const shown = text() ?? '';
+      if (element.value !== shown) element.value = shown;
+      if (caret !== null) element.setSelectionRange(caret, caret);
     };
     const onInput = (event: Event) => {
-      setText(
-        (event.target as HTMLInputElement).value,
-        changeOf('input', event),
-        true,
-      );
+      const element = event.target as HTMLInputElement;
+      const typed = element.value;
+      const before = text() ?? '';
+      // Typing a selected character over itself changes nothing, and some
+      // browsers repeat the committed text after `compositionend`.
+      if (typed === before) return;
+      const caret = element.selectionStart;
+      if (apply(typed, changeOf('input', event), true) !== 'canceled') {
+        restoring = undefined;
+        return;
+      }
+      // The caret moves back by what the edit added (UI SDK's `typed()`).
+      const at =
+        caret === null
+          ? null
+          : Math.min(
+              before.length,
+              Math.max(0, caret - (typed.length - before.length)),
+            );
+      if (isComposing.get() || (event as InputEvent).isComposing) {
+        restoring = { caret: at };
+      } else {
+        putBack(element, at);
+      }
     };
+    const onCompositionEnd = (event: CompositionEvent) => {
+      isComposing.set(false);
+      if (!restoring) return;
+      const { caret } = restoring;
+      restoring = undefined;
+      putBack(event.target as HTMLInputElement, caret);
+    };
+
+    // The submit shortcut (TextField spec, Submit shortcut): the textarea's
+    // form, else `valueSubmit`. Mod is Command on Apple's platforms and
+    // Control elsewhere, and no other modifier may join it.
+    const onKeyDown = (event: KeyboardEvent) => {
+      const shortcut = props.submitShortcut();
+      // Another string, from an attribute, is no shortcut.
+      if (shortcut !== 'enter' && shortcut !== 'mod+enter') return;
+      if (event.key !== 'Enter') return;
+      if (event.defaultPrevented || isComposingKey(event)) return;
+      const element = event.target as HTMLTextAreaElement;
+      if (element.localName !== 'textarea' || props.isDisabled()) return;
+      const view = element.ownerDocument.defaultView;
+      const isMac = view !== null && isApple(view);
+      const hasMod = isMac ? event.metaKey : event.ctrlKey;
+      const hasOther = isMac ? event.ctrlKey : event.metaKey;
+      if (event.shiftKey || event.altKey || hasOther) return;
+      if (hasMod !== (shortcut === 'mod+enter')) return;
+      event.preventDefault();
+      // One submit per press: a held key's repeats only add no lines.
+      if (event.repeat) return;
+      const { form } = element;
+      if (form && view) {
+        // From the prototype: a control named `requestSubmit` shadows it.
+        view.HTMLFormElement.prototype.requestSubmit.call(form);
+      } else {
+        ctx.emit('valueSubmit', text() ?? '', changeOf('submit', event));
+      }
+    };
+
+    createAutoResize(ctx, {
+      part: 'root',
+      isEnabled: props.shouldAutoResize,
+      text,
+    });
 
     // Form reset goes back to the default, as a native field does: an
     // uncontrolled input follows defaultValue again, even one set after
@@ -162,6 +291,7 @@ export const textInput = defineBehavior({
     return {
       text,
       setText,
+      changeText,
       /** Whether its element is a `<textarea>`, which agents see as one. */
       isTextarea: () => partElement(ctx, 'root')?.localName === 'textarea',
       /**
@@ -180,8 +310,9 @@ export const textInput = defineBehavior({
       isComposing: () => isComposing.get(),
       handlers: mergeHandlers(hover.handlers, focus.handlers, {
         input: onInput,
+        keydown: onKeyDown,
         compositionstart: () => isComposing.set(true),
-        compositionend: () => isComposing.set(false),
+        compositionend: onCompositionEnd,
       }),
     };
   },

@@ -337,6 +337,22 @@
           "valueSet": "v"
         },
         {
+          "name": "auto-resize",
+          "description": {
+            "kind": "markdown",
+            "value": "A `<textarea>` grows and shrinks with its text, within its CSS `min-height` and `max-height`. See Growing with its text."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "submit-shortcut",
+          "description": {
+            "kind": "markdown",
+            "value": "The keys that submit a `<textarea>`: its form, else `valueSubmit`. See Sending with a shortcut."
+          },
+          "values": [{ "name": "enter" }, { "name": "mod+enter" }]
+        },
+        {
           "name": "tooltip",
           "description": {
             "kind": "markdown",
@@ -3432,6 +3448,13 @@
           "description": {
             "kind": "markdown",
             "value": "- `button` of `<uni-autocomplete>`.\n- `button` of `<uni-combobox>`: Optional."
+          }
+        },
+        {
+          "name": "Clear",
+          "description": {
+            "kind": "markdown",
+            "value": "- `clear` of `<uni-text-field>`: Optional, usually inside the wrapper."
           }
         },
         {

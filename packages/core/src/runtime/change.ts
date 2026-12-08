@@ -34,6 +34,7 @@ export type ChangeReason =
   | 'drag'
   | 'collapse'
   | 'resize'
+  | 'submit'
   | 'action';
 
 /** Who asked for a change. */

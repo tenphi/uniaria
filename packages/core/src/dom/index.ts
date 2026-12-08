@@ -139,6 +139,8 @@ export type {
 } from './description';
 export { createRepeatPress } from './repeat-press';
 export type { RepeatPress, RepeatPressOptions } from './repeat-press';
+export { createAutoResize } from './auto-resize';
+export type { AutoResizeOptions } from './auto-resize';
 export { createPending } from './pending';
 export type { Pending, PendingOptions } from './pending';
 export { createStickToBottom } from './stick-to-bottom';
@@ -320,6 +322,7 @@ export type {
 } from './press';
 export {
   supportsAnchorPositioning,
+  supportsFieldSizing,
   supportsHiddenUntilFound,
   supportsPopover,
 } from './support';

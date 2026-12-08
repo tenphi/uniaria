@@ -54,9 +54,10 @@ const phases = new Map<(typeof suites)[number], number>([
 // 24), Toolbar (phase 16), MenuList (phase 17), Menu,
 // with its context menus (phase 18), submenus (phase 19) and press, drag and
 // release into a submenu (phase 22), Tree (phase 20) with its virtualization
-// (phase 22) and reordering (phase 23), TagGroup (phase 21), and
-// CheckboxGroup with its parent checkbox (phase 24). Pending actions
-// (phase 25, #362) raise Button, MenuList and Menu.
+// (phase 22) and reordering (phase 23), TagGroup (phase 21), CheckboxGroup
+// with its parent checkbox (phase 24), and TextField with its catch-up
+// with UI SDK (phase 24). Pending actions (phase 25, #362) raise Button,
+// MenuList and Menu.
 const componentPhases = new Map<string, number>([
   ['button', 25],
   ['disclosure', 15],
@@ -67,6 +68,7 @@ const componentPhases = new Map<string, number>([
   ['tree', 23],
   ['tag-group', 21],
   ['checkbox-group', 24],
+  ['text-field', 24],
 ]);
 
 // A file is what Vitest runs in parallel, and every suite in one file took

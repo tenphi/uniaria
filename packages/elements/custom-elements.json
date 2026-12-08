@@ -695,6 +695,19 @@
               "fieldName": "shouldPreserve"
             },
             {
+              "name": "auto-resize",
+              "description": "A `<textarea>` grows and shrinks with its text, within its CSS `min-height` and `max-height`. See Growing with its text.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "shouldAutoResize"
+            },
+            {
+              "name": "submit-shortcut",
+              "description": "The keys that submit a `<textarea>`: its form, else `valueSubmit`. See Sending with a shortcut.",
+              "type": { "text": "'enter' | 'mod+enter'" },
+              "fieldName": "submitShortcut"
+            },
+            {
               "name": "tooltip",
               "description": "A Tooltip for the input. Without it, the element links the `<uni-tooltip>` it sits in directly.",
               "type": { "text": "string" }
@@ -835,6 +848,21 @@
             },
             {
               "kind": "field",
+              "name": "shouldAutoResize",
+              "type": { "text": "boolean" },
+              "description": "A `<textarea>` grows and shrinks with its text, within its CSS `min-height` and `max-height`. See Growing with its text.",
+              "default": "false",
+              "attribute": "auto-resize"
+            },
+            {
+              "kind": "field",
+              "name": "submitShortcut",
+              "type": { "text": "'enter' | 'mod+enter'" },
+              "description": "The keys that submit a `<textarea>`: its form, else `valueSubmit`. See Sending with a shortcut.",
+              "attribute": "submit-shortcut"
+            },
+            {
+              "kind": "field",
               "name": "instance",
               "type": { "text": "Instance" },
               "readonly": true,
@@ -845,12 +873,17 @@
             {
               "name": "valuechange",
               "type": { "text": "CustomEvent<string>" },
-              "description": "The user changed the text (every `input` event, input-method composition included), or a form reset asks for the default. Never for a value you set. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "The user changed the text (every `input` event, input-method composition included), cleared it, or a form reset asks for the default. Never for a value you set. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "focuschange",
               "type": { "text": "CustomEvent" },
               "description": "The input gained or lost focus. A good moment to validate."
+            },
+            {
+              "name": "valuesubmit",
+              "type": { "text": "CustomEvent" },
+              "description": "The submit shortcut in a `<textarea>` outside a form: the text. In a form, the form submits instead."
             }
           ]
         }
