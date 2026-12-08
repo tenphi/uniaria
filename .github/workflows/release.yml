@@ -101,6 +101,8 @@ jobs:
           NPM_CONFIG_PROVENANCE: ${{ !github.event.repository.private }}
 
       # One version for every package (the `fixed` group), so one release.
+      # Its tag goes on the commit checked out and published, not on `main`,
+      # which may have moved on since the job started (#354).
       - name: Create the GitHub release
         if: steps.changesets.outputs.published == 'true'
         uses: actions/github-script@v9.0.0
@@ -114,6 +116,7 @@ jobs:
               owner: context.repo.owner,
               repo: context.repo.repo,
               tag_name: tag,
+              target_commitish: context.sha,
               name: tag,
               generate_release_notes: true,
               prerelease: first.version.startsWith('0.'),
