@@ -7,8 +7,9 @@
  * press), link opening, context menus, focus and focus-visible, hover,
  * the shared input-modality tracker, focus-within, focus scopes, the
  * focusable/tabbable rules, the live announcer, outside interaction, the
- * dismissable layer stack, hiding everything outside a modal, scroll lock,
- * focus restoration, presence (enter and exit phases), drag, reordering,
+ * dismissable layer stack, persistent layers that stay live above it,
+ * hiding everything outside a modal, scroll lock, focus restoration,
+ * presence (enter and exit phases), drag, reordering,
  * moving, resizing, spans on tracks, a canvas's pan and zoom and the
  * connections drawn on it,
  * positioning (one
@@ -71,7 +72,8 @@ export {
 export type { Modality, ModalityEvent, ModalityTracker } from './modality';
 export { interactOutside } from './interact-outside';
 export type { InteractOutsideHandlers } from './interact-outside';
-export { createLayer, isTopLayer } from './layers';
+export { bindPersistentLayer, createLayer, isTopLayer } from './layers';
+export { isInPersistentLayer } from './persistent-layer';
 export { openLink } from './link';
 export type { LinkModifiers } from './link';
 export type { DismissReason, Layer, LayerOptions } from './layers';

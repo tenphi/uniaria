@@ -27,7 +27,11 @@
  *   by one.
  * - Live announcer containers (`[data-uni-live-announcer]`) count as
  *   targets: the announcer sits beside the app in `<body>` and must stay
- *   audible while a modal is open.
+ *   audible while a modal is open. So do persistent layers
+ *   (`bindPersistentLayer`, `./persistent-layer.ts`), such as a toast
+ *   region. One bound while a call is active is exposed at once: what the
+ *   call hid on the way to it is revealed, and its other children hidden
+ *   instead. Unbound, it is hidden again.
  * - An element someone else already hid is left alone with its subtree and
  *   not tracked, so revert removes exactly what this call added.
  * - Overlapping calls share reference counts, one per attribute, kept per
@@ -53,6 +57,8 @@
  * Shadow DOM is not supported yet (§9.20): containment and the observer stop
  * at shadow boundaries.
  */
+
+import { persistentLayersIn } from './persistent-layer';
 
 export interface HideOutsideOptions {
   /**
@@ -106,6 +112,15 @@ interface ActiveCall {
   suspend(): void;
   /** Catches up on what changed while suspended, then observes again. */
   resume(): void;
+  /**
+   * Exposes a persistent layer bound while the call is active, revealing
+   * what the call hid on the way to it. Optional, so the shape stays the
+   * one copies from before persistent layers share: their calls keep
+   * hiding it.
+   */
+  expose?(element: Element): void;
+  /** Hides a persistent layer again once nothing binds it. */
+  conceal?(element: Element): void;
 }
 
 type StateWindow = Window & { [KEY]?: SharedState };
@@ -247,7 +262,48 @@ export function hideOutside(
     for (const announcer of start.querySelectorAll(LIVE_ANNOUNCER)) {
       visibleElements.add(announcer);
     }
+    for (const layer of persistentLayersIn(view)) {
+      if (start.contains(layer)) visibleElements.add(layer);
+    }
     visit(start);
+  };
+
+  /** Whether a newer call keeps something inside `element` exposed. */
+  const holdsNewerVisible = (element: Element) =>
+    state.calls
+      .slice(state.calls.indexOf(call) + 1)
+      .some((newer) =>
+        [...newer.visible].some((node) => element.contains(node)),
+      );
+
+  const expose = (element: Element) => {
+    if (!root.contains(element)) return;
+    visibleElements.add(element);
+    const path: Element[] = [];
+    for (
+      let current: Element | null = element;
+      current && current !== root;
+      current = current.parentElement
+    ) {
+      path.unshift(current);
+    }
+    // Top down: reveal what this call hid on the way, and hide the other
+    // children instead, except what a newer call keeps exposed.
+    for (const ancestor of path) {
+      if (!hiddenElements.delete(ancestor)) continue;
+      reveal(ancestor);
+      sync(state, ancestor);
+      for (const child of ancestor.children) {
+        if (!holdsNewerVisible(child)) visit(child);
+      }
+    }
+  };
+
+  const conceal = (element: Element) => {
+    if (!visibleElements.delete(element)) return;
+    const parent = element.parentElement;
+    if (!parent || !root.contains(element) || isCovered(parent)) return;
+    visit(element);
   };
 
   /**
@@ -294,6 +350,8 @@ export function hideOutside(
       walk(root);
       observer.observe(root, OBSERVE);
     },
+    expose,
+    conceal,
   };
 
   state.calls.at(-1)?.suspend();
@@ -319,6 +377,19 @@ export function hideOutside(
     }
     // What this call lifted goes back to the newest call left with a say.
     for (const element of liftedElements) sync(state, element);
+  };
+}
+
+/**
+ * Exposes a persistent layer to every active call in its window, revealing
+ * what they hid on the way to it. Returns the function that hides it again
+ * in the calls active then.
+ */
+export function exposePersistentLayer(element: Element): () => void {
+  const view = element.ownerDocument.defaultView as StateWindow | null;
+  for (const call of view?.[KEY]?.calls ?? []) call.expose?.(element);
+  return () => {
+    for (const call of view?.[KEY]?.calls ?? []) call.conceal?.(element);
   };
 }
 
