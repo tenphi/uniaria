@@ -13,6 +13,7 @@ import { agentConformance } from './agent/agent.conformance';
 import { autocompleteConformance } from './autocomplete/autocomplete.conformance';
 import { buttonConformance } from './button/button.conformance';
 import { buttonItemsConformance } from './button/items.conformance';
+import { buttonPendingConformance } from './button/pending.conformance';
 import { checkboxConformance } from './checkbox/checkbox.conformance';
 import { checkboxGroupConformance } from './checkbox-group/checkbox-group.conformance';
 import { dialogConformance } from './dialog/dialog.conformance';
@@ -26,8 +27,10 @@ import { listboxItemsConformance } from './listbox/items.conformance';
 import { listboxVirtualizationConformance } from './listbox/virtualization.conformance';
 import { menuConformance } from './menu/menu.conformance';
 import { menuContextConformance } from './menu/context.conformance';
+import { menuPendingConformance } from './menu/pending.conformance';
 import { menuSubmenuConformance } from './menu/submenu.conformance';
 import { menuListConformance } from './menu-list/menu-list.conformance';
+import { menuListPendingConformance } from './menu-list/pending.conformance';
 import { numberFieldConformance } from './number-field/number-field.conformance';
 import { popoverConformance } from './popover/popover.conformance';
 import { popoverInlineConformance } from './popover/inline.conformance';
@@ -57,6 +60,7 @@ export {
   autocompleteConformance,
   buttonConformance,
   buttonItemsConformance,
+  buttonPendingConformance,
   checkboxConformance,
   checkboxGroupConformance,
   dialogConformance,
@@ -71,6 +75,8 @@ export {
   menuConformance,
   menuContextConformance,
   menuListConformance,
+  menuListPendingConformance,
+  menuPendingConformance,
   menuSubmenuConformance,
   numberFieldConformance,
   popoverConformance,
@@ -100,7 +106,12 @@ export type {
   AutocompleteProps,
   AutocompleteState,
 } from './autocomplete/types';
-export type { ButtonProps, ButtonState, PressEvent } from './button/types';
+export type {
+  ActionDetails,
+  ButtonProps,
+  ButtonState,
+  PressEvent,
+} from './button/types';
 export type { CheckboxProps, CheckboxState } from './checkbox/types';
 export type {
   CheckboxGroupProps,
@@ -265,4 +276,8 @@ export const suites = [
   treeReorderingConformance,
   // The TagGroup spec (phase 21).
   tagGroupConformance,
+  // Pending actions (phase 25, #362): Button, MenuList and Menu.
+  buttonPendingConformance,
+  menuListPendingConformance,
+  menuPendingConformance,
 ];

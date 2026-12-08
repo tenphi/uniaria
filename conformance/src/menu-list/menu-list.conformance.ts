@@ -11,7 +11,9 @@
  * popup, opening and closing.
  *
  * Phase 17. Every scenario here is skipped until the implementation raises
- * the adapters to it.
+ * the adapters to it. `pendingKeys` joined the public state on 2026-12-08
+ * (owner, #362): the exact public-state scenario is phase 25, with the
+ * pending actions.
  *
  * Every scenario passes `items`; reading them from markup is the element's
  * own test. Items are focused by script, since WebKit's Tab skips them.
@@ -49,6 +51,12 @@ import type { MenuItem, MenuListProps, MenuListState } from '../menu/types';
 type MountedList = Mounted<MenuListProps, MenuListState>;
 
 const PHASE = { phase: 17 } as const;
+/**
+ * `pendingKeys` in the public state (spec, Pending actions; owner,
+ * 2026-12-08, #362): the exact public-state scenario lists it, so it waits
+ * for the phase the pending scenarios run at (`./pending.conformance.ts`).
+ */
+const PENDING_STATE = { phase: 25 } as const;
 
 const EVENTS = ['action', 'valueChange'];
 
@@ -976,6 +984,7 @@ export const menuListConformance = defineConformance<
           value: ['name'],
           focusedKey: null,
           isDisabled: false,
+          pendingKeys: [],
         });
         focusItem(mounted, 'name');
         await keyboard.press('ArrowDown');
@@ -985,7 +994,7 @@ export const menuListConformance = defineConformance<
         byId(mounted, 'after').focus();
         expect(mounted.state().focusedKey).toBe(null);
       },
-      PHASE,
+      PENDING_STATE,
     );
 
     scenario(
