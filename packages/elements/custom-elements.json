@@ -3681,6 +3681,13 @@
             },
             {
               "kind": "field",
+              "name": "hasList",
+              "type": { "text": "boolean" },
+              "description": "The `hasList` prop.",
+              "default": "true"
+            },
+            {
+              "kind": "field",
               "name": "isOpen",
               "type": { "text": "boolean" },
               "description": "The current `isOpen`. Reads the current value; setting it controls the value, and `undefined` lets it go."
@@ -6637,6 +6644,19 @@
             },
             {
               "kind": "field",
+              "name": "allowsTypeahead",
+              "type": { "text": "boolean" },
+              "description": "The `allowsTypeahead` prop.",
+              "default": "true"
+            },
+            {
+              "kind": "field",
+              "name": "getFocusFallback",
+              "type": { "text": "string" },
+              "description": "The `getFocusFallback` prop."
+            },
+            {
+              "kind": "field",
               "name": "instance",
               "type": { "text": "Instance" },
               "readonly": true,
@@ -6682,6 +6702,459 @@
           "declaration": {
             "name": "UniTagGroup",
             "module": "dist/tag-group.js"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "dist/tag-field.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "UniTagField",
+          "description": "A text input that turns what you type into tags, for a list of values such as recipients or labels.",
+          "customElement": true,
+          "tagName": "uni-tag-field",
+          "superclass": { "name": "HTMLElement" },
+          "attributes": [
+            {
+              "name": "disabled-keys",
+              "description": "Locked values: they stay, read as disabled, and can't be added once removed.",
+              "type": { "text": "readonly string[]" },
+              "default": "[]",
+              "fieldName": "disabledKeys"
+            },
+            {
+              "name": "delimiters",
+              "description": "Single characters that add the text before them and split a paste. `[]` for none.",
+              "type": { "text": "readonly string[]" },
+              "fieldName": "delimiters"
+            },
+            {
+              "name": "max-tags",
+              "description": "The most values the field holds, locked ones included.",
+              "type": { "text": "number" },
+              "default": "null",
+              "fieldName": "maxTags"
+            },
+            {
+              "name": "commit-on-blur",
+              "description": "Focus leaving the field adds the typed text. `commit-on-blur=\"false\"` turns it off.",
+              "type": { "text": "boolean" },
+              "default": "true",
+              "fieldName": "shouldCommitOnBlur"
+            },
+            {
+              "name": "tag-list-label",
+              "description": "The tag list's own name, read before the field's.",
+              "type": { "text": "string" },
+              "default": "\"Selected values\"",
+              "fieldName": "tagListLabel"
+            },
+            {
+              "name": "backspace-description",
+              "description": "Describes the input while a tag can be removed, after keyboard input. `''` for none.",
+              "type": { "text": "string" },
+              "default": "\"Press Backspace to go to the selected values.\"",
+              "fieldName": "backspaceDescription"
+            },
+            {
+              "name": "remove-label",
+              "description": "The remove part's own name, read with its tag's.",
+              "type": { "text": "string" },
+              "default": "\"Remove\"",
+              "fieldName": "removeLabel"
+            },
+            {
+              "name": "remove-description",
+              "description": "Describes a removable tag after keyboard input. `''` for none.",
+              "type": { "text": "string" },
+              "default": "\"Press Delete to remove tag.\"",
+              "fieldName": "removeDescription"
+            },
+            {
+              "name": "disabled",
+              "description": "Native `disabled` on the input; the tags leave the Tab order.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isDisabled"
+            },
+            {
+              "name": "readonly",
+              "description": "Native `readonly` on the input; the tags still take focus, but nothing is added or removed.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isReadOnly"
+            },
+            {
+              "name": "required",
+              "description": "At least one value. `aria-required` on the input, and the native `required` while there are no values.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isRequired"
+            },
+            {
+              "name": "invalid",
+              "description": "`aria-invalid` on the input, and shows the `error` part. Unset in a Form, the form's errors decide it. A refusal makes it invalid.",
+              "type": { "text": "boolean" },
+              "fieldName": "isInvalid"
+            },
+            {
+              "name": "labelled-by",
+              "description": "Ids of more elements that name the input.",
+              "type": { "text": "string" },
+              "fieldName": "labelledBy"
+            },
+            {
+              "name": "described-by",
+              "description": "Ids of more elements that describe the input.",
+              "type": { "text": "string" },
+              "fieldName": "describedBy"
+            },
+            {
+              "name": "name",
+              "description": "Sets `name`.",
+              "type": { "text": "string" },
+              "fieldName": "name"
+            },
+            {
+              "name": "validation-trigger",
+              "description": "Sets `validationTrigger`.",
+              "type": { "text": "string" },
+              "fieldName": "validationTrigger"
+            },
+            {
+              "name": "validation-delay",
+              "description": "Sets `validationDelay`.",
+              "type": { "text": "number" },
+              "fieldName": "validationDelay"
+            },
+            {
+              "name": "depends-on",
+              "description": "Sets `dependsOn`.",
+              "type": { "text": "unknown[]" },
+              "default": "[]",
+              "fieldName": "dependsOn"
+            },
+            {
+              "name": "preserve",
+              "description": "Sets `shouldPreserve`.",
+              "type": { "text": "boolean" },
+              "default": "true",
+              "fieldName": "shouldPreserve"
+            },
+            {
+              "name": "form",
+              "description": "The id of the element its `form` link names; an empty value means none.",
+              "type": { "text": "string" }
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": { "text": "readonly string[]" },
+              "description": "The values, in the order added. `null` holds none. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": { "text": "readonly string[]" },
+              "description": "The values, in the order added. `null` holds none.",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "inputValue",
+              "type": { "text": "string" },
+              "description": "The text being typed. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultInputValue",
+              "type": { "text": "string" },
+              "description": "The text being typed.",
+              "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "disabledKeys",
+              "type": { "text": "readonly string[]" },
+              "description": "Locked values: they stay, read as disabled, and can't be added once removed.",
+              "default": "[]",
+              "attribute": "disabled-keys"
+            },
+            {
+              "kind": "field",
+              "name": "delimiters",
+              "type": { "text": "readonly string[]" },
+              "description": "Single characters that add the text before them and split a paste. `[]` for none.",
+              "attribute": "delimiters"
+            },
+            {
+              "kind": "field",
+              "name": "normalizeTag",
+              "type": { "text": "(text: string) => string" },
+              "description": "Rewrites a trimmed entry before the checks. `''` drops it."
+            },
+            {
+              "kind": "field",
+              "name": "validateTag",
+              "type": {
+                "text": "(value: string) => boolean | string | null | undefined"
+              },
+              "description": "`false` refuses a value, a string refuses it with that message. Also marks values already there that fail."
+            },
+            {
+              "kind": "field",
+              "name": "maxTags",
+              "type": { "text": "number" },
+              "description": "The most values the field holds, locked ones included.",
+              "default": "null",
+              "attribute": "max-tags"
+            },
+            {
+              "kind": "field",
+              "name": "shouldCommitOnBlur",
+              "type": { "text": "boolean" },
+              "description": "Focus leaving the field adds the typed text. `commit-on-blur=\"false\"` turns it off.",
+              "default": "true",
+              "attribute": "commit-on-blur"
+            },
+            {
+              "kind": "field",
+              "name": "getTagTextValue",
+              "type": { "text": "(key: string) => string | undefined" },
+              "description": "A tag's text, where it isn't the value itself."
+            },
+            {
+              "kind": "field",
+              "name": "tagListLabel",
+              "type": { "text": "string" },
+              "description": "The tag list's own name, read before the field's.",
+              "default": "\"Selected values\"",
+              "attribute": "tag-list-label"
+            },
+            {
+              "kind": "field",
+              "name": "valueDescription",
+              "type": { "text": "(labels: readonly string[]) => string" },
+              "description": "Describes the input while there are values. Return `''` for none."
+            },
+            {
+              "kind": "field",
+              "name": "backspaceDescription",
+              "type": { "text": "string" },
+              "description": "Describes the input while a tag can be removed, after keyboard input. `''` for none.",
+              "default": "\"Press Backspace to go to the selected values.\"",
+              "attribute": "backspace-description"
+            },
+            {
+              "kind": "field",
+              "name": "addAnnouncement",
+              "type": { "text": "(labels: readonly string[]) => string" },
+              "description": "What screen readers hear once added values took. Return `''` to say nothing."
+            },
+            {
+              "kind": "field",
+              "name": "rejectionMessage",
+              "type": { "text": "(rejection: TagFieldRejection) => string" },
+              "description": "A refusal's message, from its `reason`, `text` and `maxTags`."
+            },
+            {
+              "kind": "field",
+              "name": "removeLabel",
+              "type": { "text": "string" },
+              "description": "The remove part's own name, read with its tag's.",
+              "default": "\"Remove\"",
+              "attribute": "remove-label"
+            },
+            {
+              "kind": "field",
+              "name": "removeDescription",
+              "type": { "text": "string" },
+              "description": "Describes a removable tag after keyboard input. `''` for none.",
+              "default": "\"Press Delete to remove tag.\"",
+              "attribute": "remove-description"
+            },
+            {
+              "kind": "field",
+              "name": "removeAnnouncement",
+              "type": { "text": "(labels: readonly string[]) => string" },
+              "description": "What screen readers hear once removed values left. Return `''` to say nothing."
+            },
+            {
+              "kind": "field",
+              "name": "tagListId",
+              "type": { "text": "string" },
+              "description": "The tag list's id while it has none of its own. Tag ids are made from it."
+            },
+            {
+              "kind": "field",
+              "name": "isDisabled",
+              "type": { "text": "boolean" },
+              "description": "Native `disabled` on the input; the tags leave the Tab order.",
+              "default": "false",
+              "attribute": "disabled"
+            },
+            {
+              "kind": "field",
+              "name": "isReadOnly",
+              "type": { "text": "boolean" },
+              "description": "Native `readonly` on the input; the tags still take focus, but nothing is added or removed.",
+              "default": "false",
+              "attribute": "readonly"
+            },
+            {
+              "kind": "field",
+              "name": "isRequired",
+              "type": { "text": "boolean" },
+              "description": "At least one value. `aria-required` on the input, and the native `required` while there are no values.",
+              "default": "false",
+              "attribute": "required"
+            },
+            {
+              "kind": "field",
+              "name": "isInvalid",
+              "type": { "text": "boolean" },
+              "description": "`aria-invalid` on the input, and shows the `error` part. Unset in a Form, the form's errors decide it. A refusal makes it invalid.",
+              "attribute": "invalid"
+            },
+            {
+              "kind": "field",
+              "name": "inputId",
+              "type": { "text": "string" },
+              "description": "The input's id while it has none of its own."
+            },
+            {
+              "kind": "field",
+              "name": "labelElementType",
+              "type": { "text": "string" },
+              "description": "The tag you render as the label. Only a `label` gets `for`.",
+              "default": "\"label\""
+            },
+            {
+              "kind": "field",
+              "name": "labelledBy",
+              "type": { "text": "string" },
+              "description": "Ids of more elements that name the input.",
+              "attribute": "labelled-by"
+            },
+            {
+              "kind": "field",
+              "name": "describedBy",
+              "type": { "text": "string" },
+              "description": "Ids of more elements that describe the input.",
+              "attribute": "described-by"
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": { "text": "string" },
+              "description": "The `name` prop.",
+              "attribute": "name"
+            },
+            {
+              "kind": "field",
+              "name": "validate",
+              "type": { "text": "string" },
+              "description": "The `validate` prop."
+            },
+            {
+              "kind": "field",
+              "name": "validationTrigger",
+              "type": { "text": "string" },
+              "description": "The `validationTrigger` prop.",
+              "attribute": "validation-trigger"
+            },
+            {
+              "kind": "field",
+              "name": "validationDelay",
+              "type": { "text": "number" },
+              "description": "The `validationDelay` prop.",
+              "attribute": "validation-delay"
+            },
+            {
+              "kind": "field",
+              "name": "validationMessages",
+              "type": { "text": "string" },
+              "description": "The `validationMessages` prop."
+            },
+            {
+              "kind": "field",
+              "name": "dependsOn",
+              "type": { "text": "unknown[]" },
+              "description": "The `dependsOn` prop.",
+              "default": "[]",
+              "attribute": "depends-on"
+            },
+            {
+              "kind": "field",
+              "name": "isEqual",
+              "type": { "text": "string" },
+              "description": "The `isEqual` prop."
+            },
+            {
+              "kind": "field",
+              "name": "shouldPreserve",
+              "type": { "text": "boolean" },
+              "description": "The `shouldPreserve` prop.",
+              "default": "true",
+              "attribute": "preserve"
+            },
+            {
+              "kind": "field",
+              "name": "instance",
+              "type": { "text": "Instance" },
+              "readonly": true,
+              "description": "The behavior instance the element drives."
+            },
+            {
+              "kind": "method",
+              "name": "clear",
+              "description": "The `clear` action, as `instance.actions.clear()`."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": { "text": "CustomEvent<readonly string[]>" },
+              "description": "Values were added or removed, `clear()` ran, or a form reset asks for the default. Never for a value you set. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+            },
+            {
+              "name": "inputchange",
+              "type": { "text": "CustomEvent<string>" },
+              "description": "The text changed: typing, pasting, Escape, or an addition taking the text out. `detail` is the new `inputValue`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+            },
+            {
+              "name": "focuschange",
+              "type": { "text": "CustomEvent" },
+              "description": "Focus entered or left the field. The input, the tags and their remove buttons count as one."
+            },
+            {
+              "name": "tagschange",
+              "type": { "text": "CustomEvent" },
+              "description": "A tag came, went or changed its text, its lock or its error. For custom elements, which render their tags from it."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "UniTagField",
+          "declaration": {
+            "name": "UniTagField",
+            "module": "dist/tag-field.js"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "uni-tag-field",
+          "declaration": {
+            "name": "UniTagField",
+            "module": "dist/tag-field.js"
           }
         }
       ]

@@ -1,0 +1,646 @@
+---
+title: TagField
+description: A text input that turns what you type into tags, for a list of values such as recipients or labels.
+---
+
+import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
+
+import css from './demos/tag-field.css?raw';
+import html from './demos/tag-field.html?raw';
+import javascript from './demos/tag-field.js?raw';
+
+A tag field is a field whose value is a list of short texts: the recipients
+of a message, the labels of an issue, a list of allowed hosts. You type one
+at a time into a text input; Enter or a comma adds it as a tag, and a pasted
+list adds one tag per entry. Backspace in the empty input reaches the tags,
+and Delete removes one. There is no native element for it: `<input
+multiple>` takes several values only for `type="email"`, with no tags and no
+way to remove one.
+
+TagField is a [field](./field.mdx): a label, a description and an error
+around the input, and a form value, `string[]`. Its tags are a
+[TagGroup](./tag-group.mdx)'s, one tab stop the arrow keys move through.
+Unlike a TagGroup, a TagField owns its tags: they are its value, and it
+removes them itself.
+
+The input is a plain text field. The tags follow the WAI-ARIA
+[layout grid](https://www.w3.org/WAI/ARIA/apg/patterns/grid/) pattern, as
+its pill list for message recipients does.
+
+<Preview
+  title="Tag fields"
+  scripts={['/demo/tag-field.js']}
+  html={html}
+  css={css}
+  javascript={javascript}
+/>
+
+## Usage
+
+<Tabs label="Usage">
+<Tab label="React">
+
+```tsx
+import { useState } from 'react';
+import { useTagField, useTagFieldState } from '@uniaria/react/tag-field';
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function Recipients() {
+  const [recipients, setRecipients] = useState<readonly string[]>([]);
+  const field = useTagField({
+    value: recipients,
+    onValueChange: setRecipients,
+    normalizeTag: (text) => text.toLowerCase(),
+    validateTag: (value) => EMAIL.test(value) || 'Enter an email address',
+  });
+  const tags = useTagFieldState(field, (state) => state.tags);
+  return (
+    <div {...field.parts.root}>
+      <label {...field.parts.label}>Recipients</label>
+      <div {...field.parts.wrapper}>
+        <input {...field.parts.input} />
+      </div>
+      <div {...field.parts.tagList}>
+        {tags.map((tag) => (
+          <div key={tag.key} {...field.getItemProps('tag', tag.key)}>
+            <div {...field.getItemProps('tagCell', tag.key)}>
+              <span {...field.getItemProps('tagLabel', tag.key)}>
+                {tag.textValue}
+              </span>
+              <button {...field.getItemProps('tagRemove', tag.key)}>×</button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <p {...field.parts.error}>
+        <span {...field.parts.errorText} />
+      </p>
+    </div>
+  );
+}
+```
+
+`tags` holds one entry per value: its key, its text, whether it is locked
+and its error. The component renders again when a tag comes, goes or
+changes, never as you type or move between the tags: UniAria writes those
+changes to the elements.
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+import { ref } from 'vue';
+import { useTagField, useTagFieldState } from '@uniaria/vue/tag-field';
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const recipients = ref<readonly string[]>([]);
+const field = useTagField(() => ({
+  value: recipients.value,
+  onValueChange: (value: readonly string[]) => {
+    recipients.value = value;
+  },
+  normalizeTag: (text: string) => text.toLowerCase(),
+  validateTag: (value: string) => EMAIL.test(value) || 'Enter an email address',
+}));
+const tags = useTagFieldState(field, (state) => state.tags);
+</script>
+
+<template>
+  <div v-bind="field.parts.root">
+    <label v-bind="field.parts.label">Recipients</label>
+    <div v-bind="field.parts.wrapper">
+      <input v-bind="field.parts.input" />
+    </div>
+    <div v-bind="field.parts.tagList">
+      <div
+        v-for="tag in tags"
+        :key="tag.key"
+        v-bind="field.getItemProps('tag', tag.key)"
+      >
+        <div v-bind="field.getItemProps('tagCell', tag.key)">
+          <span v-bind="field.getItemProps('tagLabel', tag.key)">
+            {{ tag.textValue }}
+          </span>
+          <button v-bind="field.getItemProps('tagRemove', tag.key)">×</button>
+        </div>
+      </div>
+    </div>
+    <p v-bind="field.parts.error">
+      <span v-bind="field.parts.errorText"></span>
+    </p>
+  </div>
+</template>
+```
+
+Pass the props as a function, so the field reads `value` again when it
+changes. `tags` is a ref that changes only when a tag does.
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-tag-field id="recipients">
+  <div data-uni="tag-field">
+    <label data-element="Label">Recipients</label>
+    <div data-element="Wrapper"><input data-element="Input" /></div>
+    <div data-element="TagList"></div>
+    <p data-element="Error"><span data-element="ErrorText"></span></p>
+    <select data-element="HiddenSelect" name="recipients"></select>
+  </div>
+</uni-tag-field>
+
+<script type="module">
+  import '@uniaria/elements/tag-field';
+
+  const recipients = document.querySelector('#recipients');
+  const list = recipients.querySelector('[data-element="TagList"]');
+
+  function renderTag(tag) {
+    const part = (name, tagName = 'div') => {
+      const element = document.createElement(tagName);
+      element.dataset.element = name;
+      element.dataset.key = tag.key;
+      return element;
+    };
+    const row = part('Tag');
+    const cell = part('TagCell');
+    const remove = part('TagRemove', 'button');
+    remove.textContent = '×';
+    cell.append(tag.textValue, remove);
+    row.append(cell);
+    return row;
+  }
+
+  function renderTags(tags) {
+    const keys = new Set(tags.map((tag) => tag.key));
+    for (const row of [...list.children]) {
+      if (!keys.has(row.dataset.key)) row.remove();
+    }
+    for (const tag of tags) {
+      const selector = `[data-element="Tag"][data-key="${CSS.escape(tag.key)}"]`;
+      if (!list.querySelector(selector)) list.append(renderTag(tag));
+    }
+  }
+
+  recipients.addEventListener('tagschange', (event) =>
+    renderTags(event.detail),
+  );
+  recipients.defaultValue = ['ana@example.com'];
+  renderTags(recipients.instance.getState().tags);
+</script>
+```
+
+The element never creates a tag. Render one per value from the
+`tagschange` event's `detail`, and once from
+`element.instance.getState().tags` for the values it starts with; the
+element finds them by their `data-key`. Keep the rows that stay, since
+taking a focused row out of the page would blur it.
+
+</Tab>
+</Tabs>
+
+### Adding tags
+
+What you type is added:
+
+- **On Enter**: the whole text. Enter never submits a form around the field,
+  even in an empty input, so a half-typed list isn't sent by accident.
+- **On a delimiter**, a comma by default: the text before the caret. The
+  delimiter isn't typed, and the text after the caret stays.
+- **From a paste** of several entries, split at the delimiters and at line
+  breaks: every entry is added. A paste with no delimiter or line break goes
+  into the text as usual, for you to finish.
+- **From text that arrives with a delimiter in it**, from autocorrect, an
+  input method or a drop: every entry before the last delimiter.
+- **When focus leaves the field**, or Tab moves it from the input to a tag:
+  the whole text. `shouldCommitOnBlur: false` turns this off; a press on a
+  tag always keeps the text.
+
+`delimiters` takes single characters: `[',', ';']`, or `[]` for values that
+hold commas, which only Enter and pasted line breaks then separate. Nothing
+is added while an input method is composing, or while the field is disabled
+or read-only.
+
+Values are added in the order typed, with one `valueChange` per addition,
+however many entries it holds. The text they came from leaves the input once
+the change took. A screen reader hears "Added Ana", once for each addition.
+
+### Checks and refusals
+
+Each entry goes through these checks, in order:
+
+1. **Trimmed.** A blank entry is skipped.
+2. **`normalizeTag`** rewrites it, as `(text) => text.toLowerCase()` does in
+   the demo. Returning `''` drops it without a message.
+3. **Locked.** A value in `disabledKeys` that isn't in the field can't be
+   added.
+4. **Duplicate.** A value already in the field, or earlier in the same
+   paste, isn't added twice.
+5. **The limit.** Past `maxTags` values, nothing more is added. The entries
+   before the limit still are.
+6. **`validateTag`**: return `false` to refuse the value, or a string to
+   refuse it with that message. Anything else accepts it.
+
+A refused entry stays in the input as you typed it, so you can fix it; a
+duplicate leaves the input, since its tag is already there. The message is
+the field's error while it shows: the input is invalid, and the `error`
+part shows the message in its `errorText` part, ahead of a form's own
+error. It is announced on every attempt. Editing the text, Escape, a later
+entry that goes through and focus leaving an empty input clear it. In a
+[Form](./form.mdx), a refusal still showing at submit fails the submit, so
+refused text isn't lost silently.
+
+The messages are English by default: `"Ana" is already added`, `"Ana" is
+not available`, `You can add up to 3` and `"Ana" is not a valid value`.
+`rejectionMessage` replaces them (see [Translations](#translations)).
+
+A value that `validateTag` refuses but that is already in the field, set by
+you or loaded from a server, isn't removed: its tag gets `data-invalid` and
+is described by the message, and its entry in `tags` holds it as `error`.
+The field stays valid; check the whole list in a form's `validate`.
+
+### Removing tags
+
+- **Delete or Backspace** on the focused tag. A key held down removes one
+  tag.
+- **A press on its `tagRemove` part**, which doesn't move focus.
+- **`clear()`**, which removes every value that isn't locked and clears the
+  text.
+
+After the focused tag is removed, focus goes to the next tag, else the
+previous one, and to the input once no tag that can take focus is left. A
+screen reader hears "Removed Ana". `clear()` and the values you set say
+nothing.
+
+Backspace in the empty input focuses the last tag that can be removed,
+without removing it, so a second Backspace removes it. A held Backspace stops
+at the empty input.
+
+### Tags below or inside the box
+
+Where you render the `tagList` decides how the keys move between the input
+and the tags. TagField reads it from the page, and nothing is moved.
+
+- **Below the box**, the `tagList` after the `wrapper`, as in the first
+  demo: the arrow keys in the input move the caret only, and Tab goes from
+  the input to the tags.
+- **Inside the box**, the `tagList` inside the `wrapper` before the input,
+  as in the second demo: ArrowLeft at the start of the text goes to the last
+  tag, and ArrowRight on the last tag goes back to the input. Shift+Tab goes
+  from the input to the tags. Right to left, the two arrows swap.
+
+On a tag, Escape goes back to the input, and typing a character goes back to
+the input and types it there.
+
+### Locked values
+
+A value in `disabledKeys` is locked: its tag stays, takes focus and is read
+as disabled, its remove part is hidden, and neither Delete, `clear()` nor an
+agent removes it. You can still take it out of a controlled `value`.
+`maxTags` counts locked values too.
+
+### Forms
+
+Put your `name`, and `form` if needed, on the `hiddenSelect` part, an empty
+`<select>`. UniAria writes one selected `<option>` per value, so a native
+form submits every value under that name. The input holds only the text
+being typed, so it has no `name`.
+
+- With `isRequired`, the field needs at least one value. The input gets
+  `aria-required`, and the native `required` while there are no values, so
+  the browser blocks an empty submit at the input.
+- Text left in the input is added as focus leaves, before the submit button
+  takes the click.
+- Resetting the form goes back to `defaultValue` and clears the text and any
+  refusal.
+
+In a [Form](./form.mdx), the form holds the values under the field's `name`,
+checks them whenever a tag is added or removed, and submits them natively
+even without the hidden select. See [Forms](../guide/forms.md).
+
+### Controlled value and text
+
+<Tabs label="Controlled">
+<Tab label="React">
+
+```tsx
+const [value, setValue] = useState<readonly string[]>(['ana@example.com']);
+const [inputValue, setInputValue] = useState('');
+const field = useTagField({
+  value,
+  onValueChange: setValue,
+  inputValue,
+  onInputChange: setInputValue,
+});
+```
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+const value = ref<readonly string[]>(['ana@example.com']);
+const inputValue = ref('');
+const field = useTagField(() => ({
+  value: value.value,
+  onValueChange: (keys: readonly string[]) => (value.value = keys),
+  inputValue: inputValue.value,
+  onInputChange: (text: string) => (inputValue.value = text),
+}));
+</script>
+```
+
+</Tab>
+<Tab label="HTML">
+
+```js
+const field = document.querySelector('uni-tag-field');
+field.value = ['ana@example.com'];
+field.addEventListener('valuechange', (event) => {
+  field.value = event.detail;
+});
+```
+
+Setting the `value` or `inputValue` property makes it controlled. Set
+`defaultValue` or `defaultInputValue` to let the element keep its own.
+Reading the property gives the current value either way.
+
+</Tab>
+</Tabs>
+
+Typed text leaves the input only once the values took: while `value` is
+controlled, once your new value arrives. If you keep the old value, the text
+stays where it was.
+
+### Translations
+
+The texts a screen reader hears and the refusal messages are English by
+default. Replace them whole:
+
+```tsx
+const field = useTagField({
+  tagListLabel: 'Ausgewählte Werte',
+  valueDescription: (labels) => `Ausgewählt: ${labels.join(', ')}.`,
+  backspaceDescription: 'Mit der Rücktaste zu den ausgewählten Werten.',
+  addAnnouncement: (labels) => `${labels.join(', ')} hinzugefügt`,
+  removeLabel: 'Entfernen',
+  removeDescription: 'Mit Entf entfernen.',
+  removeAnnouncement: (labels) => `${labels.join(', ')} entfernt`,
+  rejectionMessage: ({ reason, text, maxTags }) =>
+    reason === 'limit'
+      ? `Höchstens ${maxTags}`
+      : reason === 'duplicate'
+        ? `„${text}“ ist schon dabei`
+        : `„${text}“ ist nicht gültig`,
+});
+```
+
+On the element, `tagListLabel`, `backspaceDescription`, `removeLabel` and
+`removeDescription` are attributes; the functions are properties.
+
+## Anatomy
+
+| Part             | Element                   | Notes                                                                                                                                                                                                                            |
+| ---------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `root`           | any, usually `div`        | Optional. The outermost element, around every other part.                                                                                                                                                                        |
+| `label`          | `label` by default        | Names the input, and through it the tags and their remove buttons. UniAria writes its `for`, so a click focuses the input.                                                                                                       |
+| `wrapper`        | any, usually `div`        | Optional. The box around the input, and around the tags when they go inside it. A press on it outside any control focuses the input.                                                                                             |
+| `tagList`        | any, usually `div`        | Holds the tags, below the wrapper or inside it before the input: `role="grid"`, named "Selected values" with the field's label. `hidden` while there are no values. Not a `ul`, which can't be a grid.                           |
+| `input`          | `input`                   | The text being typed, never the value: it has no `name`. UniAria writes Field's `id` (unless it has one), `aria-labelledby`, `aria-describedby`, `aria-invalid`, `aria-required` and `required`, plus `disabled` and `readonly`. |
+| `description`    | any                       | Optional. Describes the input.                                                                                                                                                                                                   |
+| `error`          | any                       | Optional. Shows a refusal, else a form's error; hidden otherwise.                                                                                                                                                                |
+| `errorText`      | any, inside `error`       | Optional. UniAria writes a refusal's message here, else a form's first error.                                                                                                                                                    |
+| `hiddenSelect`   | `select`, empty           | Optional. Put `name` and `form` here: UniAria writes one selected `<option>` per value, so a native form submits them. Hidden from everyone.                                                                                     |
+| `tag`            | any, usually `div`        | One per value, inside the tag list: `role="row"`, the roving `tabindex`, `aria-disabled` while locked, and `aria-label` or its label's id.                                                                                       |
+| `tagCell`        | any, the tag's only child | Required: `role="gridcell"`. Everything the tag shows goes inside it.                                                                                                                                                            |
+| `tagLabel`       | any, inside the cell      | Optional. Names the tag instead of its text.                                                                                                                                                                                     |
+| `tagDescription` | any, inside the cell      | Optional. Describes the tag.                                                                                                                                                                                                     |
+| `tagRemove`      | `button`, inside the cell | Optional. Removes its tag on a press. Out of the Tab order and the arrows' reach, named with its tag; `hidden` while the tag can't be removed.                                                                                   |
+
+Every tag part carries the tag's `data-key` in markup. A part keeps an `id`
+you give it, and everything that refers to the part follows it; tag ids are
+made from the tag list's id (see [Ids](../guide/accessibility.md#ids)).
+
+## Props
+
+| Prop                               | Attribute                           | Type                                                        | Default                                           | Description                                                                                                                                      |
+| ---------------------------------- | ----------------------------------- | ----------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `value` / `defaultValue`           | — (properties)                      | `readonly string[]`                                         | `[]`                                              | The values, in the order added. `null` holds none.                                                                                               |
+| `inputValue` / `defaultInputValue` | — (properties; the input's `value`) | `string`                                                    | `''`                                              | The text being typed.                                                                                                                            |
+| `delimiters`                       | `delimiters` (JSON)                 | `readonly string[]`                                         | `[',']`                                           | Single characters that add the text before them and split a paste. `[]` for none.                                                                |
+| `normalizeTag`                     | — (a property)                      | `(text: string) => string`                                  | as typed                                          | Rewrites a trimmed entry before the checks. `''` drops it.                                                                                       |
+| `validateTag`                      | — (a property)                      | `(value: string) => boolean \| string \| null \| undefined` | —                                                 | `false` refuses a value, a string refuses it with that message. Also marks values already there that fail.                                       |
+| `maxTags`                          | `max-tags`                          | `number`                                                    | `Infinity`                                        | The most values the field holds, locked ones included.                                                                                           |
+| `disabledKeys`                     | `disabled-keys` (JSON)              | `readonly string[]`                                         | `[]`                                              | Locked values: they stay, read as disabled, and can't be added once removed.                                                                     |
+| `shouldCommitOnBlur`               | `commit-on-blur`                    | `boolean`                                                   | `true`                                            | Focus leaving the field adds the typed text. `commit-on-blur="false"` turns it off.                                                              |
+| `getTagTextValue`                  | — (a property)                      | `(key: string) => string \| undefined`                      | the key                                           | A tag's text, where it isn't the value itself.                                                                                                   |
+| `isDisabled`                       | `disabled`                          | `boolean`                                                   | `false`                                           | Native `disabled` on the input; the tags leave the Tab order.                                                                                    |
+| `isReadOnly`                       | `readonly`                          | `boolean`                                                   | `false`                                           | Native `readonly` on the input; the tags still take focus, but nothing is added or removed.                                                      |
+| `isRequired`                       | `required`                          | `boolean`                                                   | `false`                                           | At least one value. `aria-required` on the input, and the native `required` while there are no values.                                           |
+| `isInvalid`                        | `invalid`                           | `boolean`                                                   | —                                                 | `aria-invalid` on the input, and shows the `error` part. Unset in a [Form](./form.mdx), the form's errors decide it. A refusal makes it invalid. |
+| `tagListLabel`                     | `tag-list-label`                    | `string`                                                    | `'Selected values'`                               | The tag list's own name, read before the field's.                                                                                                |
+| `valueDescription`                 | — (a property)                      | `(labels: readonly string[]) => string`                     | `Selected: …`                                     | Describes the input while there are values. Return `''` for none.                                                                                |
+| `backspaceDescription`             | `backspace-description`             | `string`                                                    | `'Press Backspace to go to the selected values.'` | Describes the input while a tag can be removed, after keyboard input. `''` for none.                                                             |
+| `addAnnouncement`                  | — (a property)                      | `(labels: readonly string[]) => string`                     | `Added …`                                         | What screen readers hear once added values took. Return `''` to say nothing.                                                                     |
+| `rejectionMessage`                 | — (a property)                      | `(rejection: TagFieldRejection) => string`                  | English, per reason                               | A refusal's message, from its `reason`, `text` and `maxTags`.                                                                                    |
+| `removeLabel`                      | `remove-label`                      | `string`                                                    | `'Remove'`                                        | The remove part's own name, read with its tag's.                                                                                                 |
+| `removeDescription`                | `remove-description`                | `string`                                                    | `'Press Delete to remove tag.'`                   | Describes a removable tag after keyboard input. `''` for none.                                                                                   |
+| `removeAnnouncement`               | — (a property)                      | `(labels: readonly string[]) => string`                     | `Removed …`                                       | What screen readers hear once removed values left. Return `''` to say nothing.                                                                   |
+| `inputId`                          | —                                   | `string`                                                    | generated                                         | The input's id while it has none of its own.                                                                                                     |
+| `tagListId`                        | —                                   | `string`                                                    | generated                                         | The tag list's id while it has none of its own. Tag ids are made from it.                                                                        |
+| `labelElementType`                 | — (the label's tag)                 | `string`                                                    | `'label'`                                         | The tag you render as the label. Only a `label` gets `for`.                                                                                      |
+| `labelledBy`                       | `labelled-by`                       | `string`                                                    | —                                                 | Ids of more elements that name the input.                                                                                                        |
+| `describedBy`                      | `described-by`                      | `string`                                                    | —                                                 | Ids of more elements that describe the input.                                                                                                    |
+
+`TagFieldRejection` is `{ reason, text, maxTags }`: `text` is the refused
+entry as typed, and `reason` says why: `duplicate`, `disabled` (a locked
+value), `limit`, or `invalid` (`validateTag` refused it without a message
+of its own).
+
+In a [Form](./form.mdx), TagField also takes `name`, `form`, `validate`,
+`validationTrigger`, `validationDelay`, `validationMessages`, `dependsOn`,
+`isEqual` and `shouldPreserve`: see [Field props for the
+form](./form.mdx#field-props-for-the-form). Its trigger is `change`: the
+form checks the values when a tag is added or removed, never as you type.
+
+Development builds warn when the input has no name (no `label` part, no
+`labelledBy` and no `aria-label` on the input), when `value` holds a key
+twice, and when the input's `type` has no caret position, such as `email` or
+`number`, which Backspace and the arrows read: use `inputmode` instead.
+
+## Events
+
+| Event         | Callback prop   | Detail                   | When                                                                                                               |
+| ------------- | --------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `valuechange` | `onValueChange` | `readonly string[]`      | Values were added or removed, `clear()` ran, or a form reset asks for the default. Never for a value you set.      |
+| `inputchange` | `onInputChange` | `string`                 | The text changed: typing, pasting, Escape, or an addition taking the text out.                                     |
+| `focuschange` | `onFocusChange` | `boolean`                | Focus entered or left the field. The input, the tags and their remove buttons count as one.                        |
+| `tagschange`  | `onTagsChange`  | `readonly TagFieldTag[]` | A tag came, went or changed its text, its lock or its error. For custom elements, which render their tags from it. |
+
+`onValueChange(value, details)` reports the reason `commit` for typed or
+pasted text, `clear` for Delete, Backspace and the remove part, `action` for
+`clear()`, `reset`, and `action` or `clear` when an
+[agent](../guide/agents.md) changes the values. Focus leaving the field adds
+the typed text first, then reports `focusChange(false)`, so a form that
+checks on blur sees the new value. See [Why a value
+changed](../guide/state.md#why-a-value-changed).
+
+`TagFieldTag` is `{ key, textValue, isDisabled, error }`, where `error` is
+`validateTag`'s message for a value already there, or `null`.
+
+The element dispatches each event on itself, bubbling, with the detail in
+`event.detail`; `valuechange` and `inputchange` are cancelable and carry the
+same `reason` and `source` as properties, and `event.preventDefault()`
+cancels the change.
+
+## Actions
+
+| Action    | What it does                                                                                                                                               |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `clear()` | Removes every value that isn't locked and clears the text, in one change with the reason `action`. Announces nothing. Nothing while disabled or read-only. |
+
+In React and Vue it is on the handle (`field.actions.clear()`); on the custom
+element it is a method (`document.querySelector('uni-tag-field').clear()`).
+
+## State
+
+| Field                                                 | Type                        | Meaning                                                                             |
+| ----------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------- |
+| `value`                                               | `readonly string[]`         | The values.                                                                         |
+| `inputValue`                                          | `string`                    | The text being typed.                                                               |
+| `tags`                                                | `readonly TagFieldTag[]`    | One per value, in order, for rendering the tags.                                    |
+| `rejection`                                           | `TagFieldRejection \| null` | The refusal shown now, with its `message`, or `null`.                               |
+| `isFull`                                              | `boolean`                   | `maxTags` values are there.                                                         |
+| `isDisabled`, `isReadOnly`, `isRequired`, `isInvalid` | `boolean`                   | The props of the same names, or the form's; `isInvalid` also while a refusal shows. |
+| `isErrorShown`                                        | `boolean`                   | The `error` part is shown, a refusal included.                                      |
+| `isFocusWithin`                                       | `boolean`                   | Focus is in the field, as `focusChange` counts it.                                  |
+| `isFocusVisible`                                      | `boolean`                   | That focus came from the keyboard.                                                  |
+
+Select what you render, and the component renders again only when it
+changes:
+
+```tsx
+const tags = useTagFieldState(field, (state) => state.tags);
+```
+
+On the custom element, read `element.instance.getState()`. See
+[State](../guide/state.md).
+
+## Styling
+
+| Attribute                                 | On                        | When                                                     |
+| ----------------------------------------- | ------------------------- | -------------------------------------------------------- |
+| `data-uni="tag-field"`                    | root                      | Always.                                                  |
+| `data-element="<Part>"`                   | every other part          | Always.                                                  |
+| `data-focus-within`, `data-focus-visible` | named parts               | Focus is in the field, from the keyboard for the second. |
+| `data-disabled`                           | named parts               | The field is disabled.                                   |
+| `data-readonly`                           | named parts               | The field is read-only.                                  |
+| `data-required`                           | named parts               | The field is required.                                   |
+| `data-invalid`                            | named parts               | The field is invalid, or a refusal shows.                |
+| `data-full`                               | named parts               | `maxTags` values are there.                              |
+| `data-focused`, `data-focus-visible`      | tag                       | It has focus, from the keyboard for the second.          |
+| `data-hovered`, `data-pressed`            | tag, tagRemove            | A mouse or pen is over it, or it is being pressed.       |
+| `data-disabled`                           | tag                       | It is locked.                                            |
+| `data-removable`                          | tag                       | It can be removed now.                                   |
+| `data-invalid`                            | tag                       | `validateTag` refuses its value.                         |
+| `hidden`                                  | tagList, tagRemove, error | No values; a tag that can't be removed; no error.        |
+
+Whether there are values is the tag list's `hidden`, so a placeholder can
+show only before the first one:
+
+```css
+[data-uni='tag-field']:has([data-element='TagList']:not([hidden]))
+  [data-element='Input']::placeholder {
+  color: transparent;
+}
+```
+
+UniAria writes no styles but the hidden select's, which hide it visually.
+
+### Default styles
+
+The optional [`@uniaria/styles`](../guide/default-styles.md) package styles
+every part, as in the demo above, whose CSS tab holds only the page's layout.
+The label, description and error are Field's, and the wrapper is the field's
+box, as [TextField](./text-field.mdx)'s is. The tags are
+[TagGroup](./tag-group.mdx#default-styles)'s chips in a row that wraps: below
+the box, or inside it, where the box wraps too and the input takes the rest
+of the last row, one row as tall as a text field. A locked tag fades, and a
+value `validateTag` refuses takes the danger colors.
+
+## Keyboard
+
+On the input. Keys with Ctrl or Meta, keys while an input method is
+composing, and keys your own handler already prevented are left alone.
+
+| Key                    | Behavior                                                                                                                     |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Enter                  | Adds the text. Never submits a form, even with the input empty.                                                              |
+| A delimiter            | Adds the text before the caret. The delimiter isn't typed.                                                                   |
+| Backspace, empty input | Focuses the last tag that can be removed, without removing it. A held key stops here.                                        |
+| Escape                 | Clears the text and any refusal. With neither, it isn't handled, so a dialog around the field closes.                        |
+| ArrowLeft              | With the tags inside the box and the caret at the start: the last tag. Otherwise the caret moves. ArrowRight, right to left. |
+| Tab, Shift+Tab         | Move focus normally. Moving to a tag adds the text, and so does leaving the field.                                           |
+
+On a tag, [TagGroup's keys](./tag-group.mdx#keyboard), without typeahead,
+and these:
+
+| Key                   | Behavior                                                                              |
+| --------------------- | ------------------------------------------------------------------------------------- |
+| ArrowRight            | With the tags inside the box, on the last tag: back to the input, caret at the start. |
+| ArrowLeft             | With the tags inside the box, on the first tag: stays. The arrows don't wrap there.   |
+| Delete, Backspace     | Removes the focused tag unless it is locked. A held key removes one.                  |
+| Escape                | Back to the input.                                                                    |
+| A printable character | Back to the input, where the character is typed at the end of the text.               |
+| Enter, Space          | Nothing; they never submit a form.                                                    |
+
+The tags are one tab stop, on the tag focused last, else the first enabled
+one. With no values there is none.
+
+## Accessibility
+
+- **Spoken output.** A field labelled "Recipients" reads "textbox,
+  Recipients" while empty, and with two values, after a key, "textbox,
+  Recipients, Selected: Ana, Bo. Press Backspace to go to the selected
+  values." The tag list reads "grid, Selected values Recipients", a tag
+  "row, Ana, Press Delete to remove tag.", a locked one "disabled" instead of
+  the hint, and a remove part "button, Remove Ana".
+- **What changed.** Additions and removals are announced politely, "Added
+  Ana" and "Removed Ana", once they took; several values at once are one
+  announcement. A refusal is announced as the field's error, assertively, on
+  each attempt. Your own changes say nothing.
+- **The values on the input.** A screen reader in the input hears the values
+  already added, from its description, without leaving it. For a long list,
+  make `valueDescription` summarize: "12 selected".
+- **Labels.** A placeholder isn't a label: always render the label part, or
+  pass `labelledBy`.
+- **Remove buttons** stay out of the Tab order and the arrows' reach: Delete
+  covers the keyboard, and pointers and a screen reader's virtual cursor
+  still reach them.
+- **Agents.** The [agent bridge](../guide/agents.md) lists a tag field as
+  `tag-field`, with its values and the typed text. It takes `add`, which runs
+  the checks Enter does, `remove` and `setValue`, which never remove a locked
+  value, `clear`, and `setQuery` for the text.
+
+## Compared with other libraries
+
+- **Cube UI Kit's TagInput** is the model for most of the behavior:
+  delimiters and split pastes, refused text staying with its message,
+  duplicates refused, values already there marked invalid, Backspace
+  reaching the last tag without removing it, the arrows between the input
+  and the tags inside the box, Escape and typing on a tag going back to the
+  input, "Added" and "Removed", and locked tags. It also offers suggestions
+  from a list; TagField takes free-form values only.
+- **React Aria** has no tag field: a multiple combo box keeps custom text as
+  text, and its tags are a TagGroup you wire up yourself. Enter on an empty
+  input submits the form there; here it never does.
+- **UI SDK's combobox** with `multiple` takes only options, removes the last
+  chip on Backspace and keeps its chips out of the Tab order. Here Backspace
+  only reaches the tag, so a second press removes it, and the tags are one
+  tab stop.
+- **Forms.** React Aria and UI SDK render a hidden input per value; here one
+  hidden `<select multiple>` submits them all, so the element never creates
+  nodes in your markup.

@@ -1,0 +1,31 @@
+<div class="fields">
+  <uni-tag-field id="recipients">
+    <div data-uni="tag-field">
+      <label data-element="Label">Recipients</label>
+      <div data-element="Wrapper">
+        <input data-element="Input" inputmode="email" autocomplete="off" />
+      </div>
+      <div data-element="TagList"></div>
+      <p data-element="Description">
+        Press Enter or a comma after each address.
+      </p>
+      <p data-element="Error"><span data-element="ErrorText"></span></p>
+    </div>
+  </uni-tag-field>
+
+  <uni-tag-field id="labels" max-tags="4" disabled-keys='["triage"]'>
+    <div data-uni="tag-field">
+      <label data-element="Label">Labels</label>
+      <div data-element="Wrapper">
+        <div data-element="TagList"></div>
+        <input data-element="Input" />
+      </div>
+      <p data-element="Description">Up to four. Triage stays.</p>
+      <p data-element="Error"><span data-element="ErrorText"></span></p>
+    </div>
+  </uni-tag-field>
+</div>
+
+<output id="log"
+  >Type an address and press Enter, or paste a few separated by commas.</output
+>

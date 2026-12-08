@@ -292,6 +292,7 @@ const stop = observe(
 | Menu          | `menu`                         | `open`, `value`, while an item can be checked      | `setOpen`, `activate`, with its items                                         |
 | Tree          | `tree`                         | `expanded`, and `value` or `checked`               | `setExpanded`, `expand`, `collapse`, with its rows as items                   |
 | TagGroup      | `tag-group`                    | `value`, `multiple`, while tags are selectable     | `setValue`, `clear` while selectable; `remove` while removable; with its tags |
+| TagField      | `tag-field`                    | `value`, `query` (the typed text)                  | `add`, `remove`, `setValue`, `clear`, `setQuery`, with its values             |
 | Field         | `field`, while it shows errors | `errors`                                           | —                                                                             |
 
 A radio is its group's item, and a checkbox in a group is listed on its own

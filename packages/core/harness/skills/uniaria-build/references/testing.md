@@ -41,7 +41,7 @@ Call `releaseInput()` after each test, so a held key or button doesn't leak into
 
 ## Check a pattern
 
-`checkPattern(root, pattern)` checks roles, required states, names, id references and one tab stop, then presses the pattern's keys with real input and checks focus never falls to the body. It throws one error listing every problem. Patterns: `listbox`, `menu`, `menubar`, `tabs`, `radio-group`, `toolbar`, `tag-group`, `tree`, `dialog`, `alertdialog`, `disclosure`, `accordion`, `combobox`, `slider`, `switch`, `checkbox`. Run it on every widget you built yourself, and on a shipped one whose markup you changed. Open a dialog or a menu before you check it.
+`checkPattern(root, pattern)` checks roles, required states, names, id references and one tab stop, then presses the pattern's keys with real input and checks focus never falls to the body. It throws one error listing every problem. Patterns: `listbox`, `menu`, `menubar`, `tabs`, `radio-group`, `toolbar`, `tag-group`, `tree`, `dialog`, `alertdialog`, `disclosure`, `accordion`, `combobox`, `slider`, `switch`, `checkbox`. A tag field's tags are a `tag-group`. Run it on every widget you built yourself, and on a shipped one whose markup you changed. Open a dialog or a menu before you check it.
 
 ```ts
 import { defineElement } from '@uniaria/elements';
