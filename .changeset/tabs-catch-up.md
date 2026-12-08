@@ -1,0 +1,6 @@
+---
+'@uniaria/core': minor
+'@uniaria/elements': minor
+---
+
+Tabs measures its selection indicator: the list carries `--tabs-indicator-start`, `-end`, `-top`, `-bottom`, `-width` and `-height`, the shown tab's box against the list's padding box (start and end follow right-to-left text, the list's scroll and a scale around it), with `data-measured` once they hold one. They update on a selection, a resize, a `dir` change and a change in the tabs, and keep their last value while the list isn't rendered. `shouldIndicatorFollowHover` (attribute `indicator-follow-hover`) measures the tab under a mouse or pen instead, and `data-activation-direction` on the root and the list says which way the selection last moved (`left`, `right`, `up`, `down` or `none`). `isFindable` (attribute `findable`) hides closed panels with `hidden="until-found"` where the browser supports it, so find in page shows the panel that holds a match and selects its tab, reporting the `browser` reason. A tab rendered as `<a>` with an item `href` (`getHref`; `data-href` on `<uni-tabs>`) is a link tab: Enter, Space, an arrow or a click selects it and follows the link, a click with a modifier key, a `download` or another `target` follows it without selecting, and a disabled link tab has no `href`.

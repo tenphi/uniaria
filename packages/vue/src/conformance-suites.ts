@@ -45,7 +45,7 @@ const phases = new Map<(typeof suites)[number], number>([
   [selectConformance, 13],
   [selectItemsConformance, 13],
   [splitterConformance, 11],
-  [tabsConformance, 9],
+  [tabsConformance, 32],
   [sliderConformance, 29],
   // Tooltip's default delay of 500ms (phase 14, #259).
   [tooltipConformance, 14],
