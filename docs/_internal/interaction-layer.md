@@ -31,7 +31,7 @@ the items marked for a real device or screen reader stay open.
 | 4. Focus-within        | Built                                                 | `dom/focus-within.ts`, its tests                                                |
 | 5. Focus scope         | Built, except as noted                                | `dom/focus-scope.ts`, `dom/focusable.ts`, their tests                           |
 | 6. Interact outside    | Built                                                 | `dom/interact-outside.ts`, layer tests                                          |
-| 7. Dismissable layers  | Built; blocked presses outside (2026-12-07)           | `dom/layers.ts`, its tests; Dialog and Popover conformance                      |
+| 7. Dismissable layers  | Built, with blocked presses and persistent layers     | `dom/layers.ts`, `dom/persistent-layer.ts`; Dialog and Popover conformance      |
 | 8. Scroll lock         | Built; iOS unverified on a device                     | `dom/scroll-lock.ts`, its tests                                                 |
 | 9. aria-hidden outside | Built, except shadow DOM                              | `dom/hide-outside.ts`, `hide-outside.browser.test.ts`                           |
 | 10. Live announcer     | Built                                                 | `dom/announcer.ts`, `announcer.browser.test.ts`                                 |
@@ -188,8 +188,9 @@ need a spec change.
 Focus scope, not built yet: the focus manager (§5.44-45; Toolbar walks
 the tabbable elements in its root with `focusableWalker` itself, as React
 Aria's `useToolbar` does with its own), the cancelable restore event (§5.22-23),
-waiting for CSS transitions before restoring in virtual modality (§5.25),
-the top-layer exception (§5.11) and shadow DOM (§5.49). Focus-within doesn't
+waiting for CSS transitions before restoring in virtual modality (§5.25)
+and shadow DOM (§5.49). The top-layer exception (§5.11) is persistent
+layers (below). Focus-within doesn't
 watch for a focused control becoming disabled in Firefox (§4.7).
 
 Typeahead is a DOM-free core (`createTypeahead`, `findByText`) that each
@@ -998,8 +999,8 @@ returns its wait: a Promise the callback returned or passed to
 Hide outside (`hideOutside`, `keepVisible`), still to build: shadow DOM
 (§9.20). Containment and the observer stop at shadow boundaries, so a target
 inside a shadow root gets its host hidden. It keeps the live announcer
-(`[data-uni-live-announcer]`) exposed but has no top-layer marker yet
-(§9.9-10; see Open questions). §9.16 and §9.21 still need a real screen
+(`[data-uni-live-announcer]`) and persistent layers exposed (§9.9-10; see
+Where UniAria differs). §9.16 and §9.21 still need a real screen
 reader.
 
 Scroll lock has both strategies (§8.1-13). The iOS one is tested with a
@@ -1083,6 +1084,50 @@ These are decided; follow them rather than the catalogue.
   element until the returned function releases it; hosts stack, the topmost
   one still in the document has it, and the container goes back to the start
   of `<body>` after the last. A move waits the 100 ms Safari delay again.
+- **Persistent layers** (owner, 2026-12-08, #362).
+  `bindPersistentLayer(element)` keeps a region, such as a toast region,
+  live above every layer, after UI SDK's function of that name. React Aria
+  marks such a region with `data-react-aria-top-layer` (§5.11, 6.7, 9.9).
+  The registry is per window under
+  `Symbol.for('@uniaria/persistent-layers/v1')`: a `Map` from each element
+  to how many bindings hold it. `isInPersistentLayer(node)` reads it.
+  - A press in it closes no layer and is never blocked, and Escape there
+    closes none. A layer inside the region, or opened from it (its `source`
+    is in it, as a menu in a toast, or in a layer opened from it, as that
+    menu's submenu), still closes for a press elsewhere in it; UI SDK and
+    React Aria ignore every press in the region.
+    `interactOutside` ignores presses in it too, as React Aria's does.
+  - Focus moving into it closes no layer on blur, and a containing focus
+    scope doesn't pull it back, as React Aria's `FocusScope` lets focus into
+    the top layer. UI SDK's popups close when focus moves into it.
+  - `hideOutside` keeps it exposed. One bound while a call is active is
+    exposed at once: each call reveals what it hid on the way to it and
+    hides the other children instead, leaving what newer calls expose.
+    Unbound, it is hidden again. A call from a copy of UniAria from before
+    persistent layers keeps hiding it.
+  - Shown as a manual popover, it is shown again (`hidePopover()`, then
+    `showPopover()`, focus kept) above each popover a layer opens, from a
+    capturing `beforetoggle` listener and a microtask, so before the next
+    paint; UI SDK waits for `toggle`, a task later. As in UI SDK, one
+    listener per document serves every binding, counted, and shows each
+    region once. Only a layer's popover counts, and not one in the region
+    or opened from it, directly or through other layers, so a popover that
+    shows itself again to stay on top can't race it, as in UI SDK. An auto
+    popover is left alone, since showing it would close the others. The
+    event doesn't leave a shadow root, so a popover that opens in one
+    raises nothing yet. UI SDK's `keepOnTop`, which keeps toasts above
+    other persistent layers, is not built.
+  - A native modal `<dialog>` wins. Probed in Chromium, Firefox and WebKit:
+    everything outside an open modal dialog is inert, a popover shown after
+    it or shown again included, and a press there hits the dialog, so its
+    backdrop. CSS `interactivity: auto` exists only in Chromium and doesn't
+    lift it. So the region is never shown again while a `dialog:modal` is
+    open: drawn above, it would only send presses to the backdrop and close
+    the dialog. UI SDK's modals are manual popovers with `inert` on the
+    page, which it lifts for the region; UniAria's Dialog uses `showModal()`.
+    So `bindPersistentLayer` can't replace `hostAnnouncer`: the live
+    announcer still has to move into an open modal dialog to be heard (see
+    Open questions).
 - **Presence** (`dom/presence.ts`, Dialog spec, Resolved questions 5).
   `createPresence(ctx, { part, isOpen })` reports `isShown`, `isEntering` and
   `isExiting`. Opening shows at once and is entering for two frames, so a
@@ -1306,9 +1351,12 @@ options)` places a floating part against an anchor while active and
 
 ## Open questions for the owner
 
-- **Top-layer marker.** React Aria keeps toasts reachable through
-  `data-react-aria-top-layer` (§5.11, 6.7, 9.9). UniAria needs its own marker
-  when toasts arrive. `hideOutside` keeps only the live announcer for now.
+- **Toasts under a modal dialog.** A region outside an open modal
+  `<dialog>` is inert, persistent layer or not, so toasts there can't be
+  pressed, focused or heard while it is open. Toast will need a choice:
+  host the region inside the open dialog, as `hostAnnouncer` does, or build
+  Dialog on a manual popover with `inert` on the page, as UI SDK does, which
+  gives up the native modal's own focus trap and inertness.
 
 ## Catalogue conventions
 

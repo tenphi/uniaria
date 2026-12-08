@@ -888,9 +888,16 @@
           "attributes": [
             {
               "name": "value",
-              "description": "The checkbox's key in a CheckboxGroup's value, written to the input's `value`. Required in a group.",
+              "description": "The checkbox's key in a CheckboxGroup's value, written to the input's `value`. Required in a group, except on its parent.",
               "type": { "text": "string" },
               "fieldName": "value"
+            },
+            {
+              "name": "parent",
+              "description": "The \"select all\" checkbox of its CheckboxGroup: its state comes from the others, and a press selects or clears them. Nothing outside a group.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isParent"
             },
             {
               "name": "default-selected",
@@ -1005,8 +1012,16 @@
               "kind": "field",
               "name": "value",
               "type": { "text": "string" },
-              "description": "The checkbox's key in a CheckboxGroup's value, written to the input's `value`. Required in a group.",
+              "description": "The checkbox's key in a CheckboxGroup's value, written to the input's `value`. Required in a group, except on its parent.",
               "attribute": "value"
+            },
+            {
+              "kind": "field",
+              "name": "isParent",
+              "type": { "text": "boolean" },
+              "description": "The \"select all\" checkbox of its CheckboxGroup: its state comes from the others, and a press selects or clears them. Nothing outside a group.",
+              "default": "false",
+              "attribute": "parent"
             },
             {
               "kind": "field",
@@ -1297,6 +1312,12 @@
             },
             {
               "kind": "field",
+              "name": "allValues",
+              "type": { "text": "readonly string[]" },
+              "description": "Every value a parent checkbox stands for, rendered or not. Without it, the parent counts the group's checkboxes. See Select all."
+            },
+            {
+              "kind": "field",
               "name": "isDisabled",
               "type": { "text": "boolean" },
               "description": "Disables every checkbox natively, and writes `aria-disabled=\"true\"` on the root. Hides the error.",
@@ -1414,7 +1435,7 @@
             {
               "name": "valuechange",
               "type": { "text": "CustomEvent<readonly string[]>" },
-              "description": "A checkbox in the group was toggled, or a form reset asks for the default. A newly selected value goes last. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "A checkbox in the group was toggled, its parent checkbox was pressed, or a form reset asks for the default. A newly selected value goes last. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "focuschange",

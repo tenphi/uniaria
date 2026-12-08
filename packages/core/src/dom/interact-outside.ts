@@ -27,10 +27,16 @@
  * Unlike React Aria, nothing is stopped: the outside element still gets its
  * events, as with the browser's own popover light dismiss.
  *
+ * A press in a persistent layer (`./persistent-layer.ts`, such as a toast
+ * region) that doesn't hold the element isn't outside it, as React Aria
+ * ignores `[data-react-aria-top-layer]`.
+ *
  * A press on a modal `<dialog>`'s `::backdrop` targets the dialog itself
  * (probed in Chromium and WebKit), so a point outside the dialog's border
  * box counts as outside it.
  */
+
+import { isInPersistentLayerApart } from './persistent-layer';
 
 export interface InteractOutsideHandlers {
   /** The press started outside, on `pointerdown`. */
@@ -60,6 +66,21 @@ export function isPressOutside(element: Element, event: Event): boolean {
   );
 }
 
+/** The node a press event started at, inside any shadow root. */
+export function pressTargetOf(event: Event): Node | null {
+  return (event.composedPath()[0] ?? event.target) as Node | null;
+}
+
+/**
+ * Whether a press lands outside `element` and outside every persistent
+ * layer that doesn't hold it.
+ */
+function isOutside(element: Element, event: Event): boolean {
+  if (!isPressOutside(element, event)) return false;
+  const target = pressTargetOf(event);
+  return !target || !isInPersistentLayerApart(target, [element]);
+}
+
 /** Listens for presses outside `element`; returns the function that stops. */
 export function interactOutside(
   element: Element,
@@ -69,7 +90,7 @@ export function interactOutside(
   let isPointerDown = false;
 
   const onPointerDown = (event: PointerEvent) => {
-    isPointerDown = event.button === 0 && isPressOutside(element, event);
+    isPointerDown = event.button === 0 && isOutside(element, event);
     if (isPointerDown) handlers.onStart?.(event);
   };
 
@@ -77,7 +98,7 @@ export function interactOutside(
     const wasPointerDown = isPointerDown;
     isPointerDown = false;
     if (!wasPointerDown || event.button !== 0) return;
-    if (isPressOutside(element, event)) handlers.onInteract?.(event);
+    if (isOutside(element, event)) handlers.onInteract?.(event);
   };
 
   document.addEventListener('pointerdown', onPointerDown, true);

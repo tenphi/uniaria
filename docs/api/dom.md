@@ -2568,7 +2568,8 @@ Runs a focus scope on a part while `isActive()` holds, after React Aria's
 
 Scopes nest by when they start, not only by where they sit in the DOM: a
 scope that starts while another is active is its child, and only the
-innermost active scope contains.
+innermost active scope contains. Focus may move into a region bound with
+`bindPersistentLayer` without being pulled back.
 
 ### restoreFocus
 
@@ -2666,6 +2667,52 @@ It returns `{ isClosingPress() }`: a press that started outside will close
 this layer when it completes. `isTopLayer(element)` tells whether an element
 is the topmost open layer in its window.
 
+### bindPersistentLayer
+
+```ts
+bindPersistentLayer(element: Element): () => void
+```
+
+Keeps a region live above every layer, such as a toast region. Bind it once
+the region is in the page, and call the function it returns when the region
+goes away.
+
+```ts
+import { bindPersistentLayer } from '@uniaria/core/dom';
+
+const region = document.querySelector<HTMLElement>('#toasts')!;
+region.popover = 'manual';
+region.showPopover();
+const unbind = bindPersistentLayer(region);
+```
+
+While it is bound:
+
+- **A press inside it** closes no popover, menu or dialog, and is never
+  blocked. A layer inside the region, or opened from a button in it, still
+  closes for a press elsewhere in the region, and so does a submenu opened
+  from that layer.
+- **Focus** may move into it. A popover that closes on blur stays open, and
+  a modal popover doesn't pull focus back. Escape inside it closes nothing.
+- **`hideOutside`** leaves it exposed, also when you bind it while a modal
+  popover is open.
+- **Shown as a manual popover** (`popover="manual"`), it is shown again
+  above each popover a layer opens, and above one already open when you bind
+  it. The top layer stacks in the order things were shown, so a popover
+  opened later would cover it otherwise. A popover opened from inside the
+  region, or from a popover opened from it, stays above it. A popover that
+  opens inside a shadow root doesn't raise it.
+
+`isInPersistentLayer(node)` tells whether a node is inside a bound region,
+for your own outside-press or shortcut handling.
+
+A modal `<dialog>` still wins. The browser makes everything outside an open
+modal dialog inert, in whatever order things were shown, and no script can
+lift that. So while one is open, a region outside it can't be pressed,
+focused or read, and it isn't shown again above the dialog or above a popover
+inside it. Put what must stay live during a modal dialog inside the dialog,
+as `hostAnnouncer` does for the live announcer.
+
 ### interactOutside
 
 ```ts
@@ -2675,9 +2722,10 @@ interactOutside(element, { onStart?, onInteract? }): () => void
 Listens for presses outside `element` and returns the function that stops.
 `onStart` hears the primary-button `pointerdown` outside, `onInteract` the
 `click` that completes it. Keyboard and focus never count, and neither does
-a press whose target was removed from the document. Nothing is stopped: the
-outside element still gets its events. A press on a modal `<dialog>`'s
-backdrop counts as outside the dialog.
+a press whose target was removed from the document, or a press inside a
+region bound with `bindPersistentLayer` that doesn't hold `element`. Nothing
+is stopped: the outside element still gets its events. A press on a modal
+`<dialog>`'s backdrop counts as outside the dialog.
 
 ### hideOutside
 
@@ -2697,7 +2745,8 @@ the outside inert.
 | `shouldUseInert` | Uses `inert` instead, which also takes the outside out of the tab order and hit-testing. |
 
 Calls nest and can be reverted in any order, an element someone else hid
-stays theirs, and the live announcer stays exposed. `keepVisible(element)`
+stays theirs, and the live announcer and regions bound with
+`bindPersistentLayer` stay exposed. `keepVisible(element)`
 keeps an element added later exposed to the newest call, as a non-modal
 popover opened from inside a modal needs. Shadow roots aren't supported yet.
 

@@ -29,6 +29,11 @@
  * another, or while another is active, is its child. Only the innermost
  * active scope contains. The registry is per window under `Symbol.for`.
  *
+ * Focus may move into a persistent layer (`bindPersistentLayer`, such as a
+ * toast region) while a scope contains, as React Aria lets it into
+ * `[data-react-aria-top-layer]`: it isn't pulled back, and the scope stays
+ * as it was until focus comes back.
+ *
  * UniAria never stops propagation: the Tab-out redirect prevents the default,
  * and containment skips Tab events whose default was prevented.
  */
@@ -41,6 +46,7 @@ import {
   lastFocusable,
 } from './focusable';
 import { modalityTrackerFor } from './modality';
+import { isInPersistentLayerApart } from './persistent-layer';
 import { restoreFocus } from './restore-focus';
 import type { InteractionContext } from './types';
 import { partEffect } from './types';
@@ -215,6 +221,7 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
 
   const onFocusIn = (event: FocusEvent) => {
     const target = event.target as HTMLElement;
+    if (isInPersistentLayerApart(target, [element])) return;
     const { active } = registry;
     const isEntering = !active || isAncestor(active, scope);
     if (shouldContainOwn()) {
@@ -259,7 +266,8 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
         !active ||
         !shouldContainOwn() ||
         !shouldContain(registry, scope) ||
-        isInChildScope(registry, active, scope)
+        isInChildScope(registry, active, scope) ||
+        isInPersistentLayerApart(active, [element])
       ) {
         return;
       }

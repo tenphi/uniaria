@@ -597,6 +597,11 @@ nested root apart exactly (`runtime/define.ts`: `partMarker()`):
   trigger closes it without reopening, and `shouldCloseOnInteractOutside`
   keeps it open for chosen targets. A modal `<dialog>` makes the outside
   inert natively, so a press outside a dialog only dismisses it.
+- A region bound with `dom/` `bindPersistentLayer` (a toast region; owner,
+  2026-12-08, #362) stays live above every layer: a press or focus there
+  closes and blocks no layer, `hideOutside` leaves it exposed, and as a
+  manual popover it is shown again above each popover a layer opens. A
+  modal `<dialog>` still makes it inert: no script lifts that.
 - Nested overlays coordinate through the global layer stack: a press closes
   every layer it is outside of, top down, stopping at one that holds it or a
   modal dialog, and closing a layer closes the layers opened from inside it.
