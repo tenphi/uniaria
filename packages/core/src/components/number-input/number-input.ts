@@ -820,11 +820,14 @@ export const numberInput = defineBehavior({
         if (!started) return;
         // Escape and the window losing focus put back the value it started
         // from, as a slider's drag does; the rest keep what it reached.
+        // Back to the text it started with, it announces nothing: a
+        // controlled value still shows the scrubbed one until it renders.
         if (detail.cause === 'escape' || detail.cause === 'blur') {
           draft.set(undefined);
           if (!Object.is(started.value, committed())) {
             report(started.value, changeOf('scrub', detail.event));
           }
+          return;
         }
         const after = text();
         if (after !== started.text) say(after);

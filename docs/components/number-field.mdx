@@ -720,8 +720,9 @@ sign is allowed, else `decimal` when the format shows fractions, else
   keeps it.
 - **Scrubbing** is a pointer shortcut: the scrub area has no role, isn't
   focusable and adds nothing to what is read, and the input's keys do the
-  same. When a scrub ends, its new text is announced once, not each step. A
-  screen reader's click on the area focuses the input.
+  same. When a scrub ends, its new text is announced once, not each step,
+  and a scrub Escape cancels announces nothing. A screen reader's click on
+  the area focuses the input.
 - **Errors.** A value out of range is yours to report: set `isInvalid` and
   write an error that says why, which Field announces and links.
 

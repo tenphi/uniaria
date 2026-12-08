@@ -599,7 +599,8 @@ Each `detail` has the `type` (`dragstart`, `drag` or `dragend`), the
 the press, the pointer's `x` and `y` in client coordinates (the part's
 center for a key; while the pointer is locked, where it was locked),
 `isPointerLocked`, `isCanceled`, on `dragend` the `cause`, the modifier
-keys, and the `event` behind it, to pass to `changeOf()`. It returns
+keys, and the `event` behind it, to pass to `changeOf()`: the key's
+`keydown` for a `dragend` Escape caused. It returns
 `isDragging()`, `handlers` to merge into the part's props
 (`mergeHandlers()`), and `cancel()`.
 
@@ -649,8 +650,8 @@ keys, and the `event` behind it, to pass to `changeOf()`. It returns
   hides the pointer and keeps it still: the offsets go on by `movementX`
   and `movementY`, and `isPointerLocked` is true. A refused lock leaves the
   drag following the pointer, and a lock that ends mid-drag goes on from
-  where the offsets were. Touch and pen never lock. NumberField's scrub
-  area uses it.
+  where the offsets were. Touch and pen never lock, and a lock the drag
+  didn't ask for is left alone. NumberField's scrub area uses it.
 
 ```ts
 // A splitter between two panes, as a WAI-ARIA window splitter. `size` is a

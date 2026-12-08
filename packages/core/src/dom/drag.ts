@@ -62,7 +62,8 @@
  *   `movementX` and `movementY`; the offsets go on from where they were
  *   either way. A refusal, thrown or rejected, leaves the drag unlocked.
  *   The lock is released when the drag ends, and one granted after it, at
- *   once.
+ *   once. Only a lock the drag asked for counts: one held for something
+ *   else is left alone.
  *
  * Parts get `touch-action: none` inline, unless they have an inline value
  * of their own or touch doesn't drag (`pointerTypes`), so a touch drags
@@ -137,7 +138,7 @@ export interface DragDetail {
   readonly cause?: DragEndCause;
   /**
    * The event behind the report, for `changeOf()`: the last pointer event,
-   * or the key's `keydown`.
+   * the key's `keydown`, or on a `dragend` Escape ended, its `keydown`.
    */
   readonly event: PointerEvent | KeyboardEvent;
   readonly shiftKey: boolean;
@@ -224,6 +225,8 @@ interface Running {
   baseX: number;
   baseY: number;
   isLocked: boolean;
+  /** Set once this drag asked for pointer lock: releases it. */
+  releaseLock: (() => void) | undefined;
   last: PointerEvent;
   stop(): void;
 }
@@ -236,15 +239,24 @@ function lockedIn(element: Element): Element | null {
 
 /**
  * Asks for pointer lock on `element`, quietly: a refusal throws in some
- * browsers and rejects in others. A lock granted once `isOver()` releases
- * at once.
+ * browsers and rejects in others. Returns what the drag calls as it ends:
+ * it releases the lock, or one granted later at once. The listeners go as
+ * soon as nothing more can come, also when the lock ends mid-drag, so a
+ * later request's grant never reaches them.
  */
-function requestLock(element: HTMLElement, isOver: () => boolean): void {
+function requestLock(element: HTMLElement): () => void {
   const doc = element.ownerDocument;
+  let isOver = false;
+  let wasGranted = false;
   const onChange = () => {
-    if (!isOver()) return;
-    forget();
-    if (lockedIn(element) === element) doc.exitPointerLock();
+    if (lockedIn(element) === element) {
+      wasGranted = true;
+      if (!isOver) return;
+      forget();
+      doc.exitPointerLock();
+    } else if (wasGranted) {
+      forget();
+    }
   };
   const forget = () => {
     doc.removeEventListener('pointerlockchange', onChange);
@@ -257,6 +269,10 @@ function requestLock(element: HTMLElement, isOver: () => boolean): void {
   } catch {
     forget();
   }
+  return () => {
+    isOver = true;
+    onChange();
+  };
 }
 
 export function createDrag(
@@ -305,11 +321,13 @@ export function createDrag(
     altKey: event.altKey,
   });
 
+  /** `pointer` places it; `event` is behind it, Escape's key on a cancel. */
   const pointerDetail = (
     type: DragDetail['type'],
     drag: Running,
-    event: PointerEvent,
+    pointer: PointerEvent,
     cause?: DragEndCause,
+    event: PointerEvent | KeyboardEvent = pointer,
   ) =>
     detail(
       type,
@@ -321,8 +339,8 @@ export function createDrag(
         deltaY: drag.offsetY - drag.reportedY,
         offsetX: drag.offsetX,
         offsetY: drag.offsetY,
-        x: event.clientX,
-        y: event.clientY,
+        x: pointer.clientX,
+        y: pointer.clientY,
         isPointerLocked: drag.isLocked,
       },
       cause,
@@ -334,7 +352,10 @@ export function createDrag(
    * was, or where the offsets stood when a lock ended.
    */
   const track = (drag: Running, event: PointerEvent) => {
-    const isLocked = lockedIn(drag.element) === drag.element;
+    // Only a lock this drag asked for: one held for something else isn't
+    // its business.
+    const isLocked =
+      drag.releaseLock !== undefined && lockedIn(drag.element) === drag.element;
     if (isLocked) {
       drag.offsetX += event.movementX;
       drag.offsetY += event.movementY;
@@ -349,17 +370,25 @@ export function createDrag(
     drag.isLocked = isLocked;
   };
 
-  /** Ends the drag; `event` is the last pointer event. */
-  const end = (drag: Running, event: PointerEvent, cause: DragEndCause) => {
+  /**
+   * Ends the drag; `pointer` is the last pointer event, and `event` the
+   * one that ended it, if not that one.
+   */
+  const end = (
+    drag: Running,
+    pointer: PointerEvent,
+    cause: DragEndCause,
+    event: PointerEvent | KeyboardEvent = pointer,
+  ) => {
     if (running !== drag) return;
     running = null;
-    if (event !== drag.last) track(drag, event);
+    if (pointer !== drag.last) track(drag, pointer);
     drag.stop();
     ctx.batch(() => {
       isDragging.set(false);
       if (!drag.hasStarted) return;
       options.onDragEnd?.({
-        ...pointerDetail('dragend', drag, event, cause),
+        ...pointerDetail('dragend', drag, pointer, cause, event),
         deltaX: 0,
         deltaY: 0,
       });
@@ -450,7 +479,7 @@ export function createDrag(
           view &&
           supportsPointerLock(view)
         ) {
-          requestLock(element, () => running !== drag);
+          drag.releaseLock = requestLock(element);
         }
       }
       if (drag.offsetX === drag.reportedX && drag.offsetY === drag.reportedY) {
@@ -474,7 +503,7 @@ export function createDrag(
       if (key.key !== 'Escape' || !drag.hasStarted) return;
       if (!(options.shouldCancelOnEscape?.() ?? false)) return;
       key.preventDefault();
-      abandon(drag, 'escape');
+      abandon(drag, 'escape', key);
     };
     // The window lost focus (another window, a system dialog): the drag
     // goes on where nobody sees it, so it ends as canceled.
@@ -508,6 +537,7 @@ export function createDrag(
       baseX: event.clientX,
       baseY: event.clientY,
       isLocked: false,
+      releaseLock: undefined,
       last: event,
       stop() {
         for (const [type, listener] of listeners) {
@@ -518,7 +548,7 @@ export function createDrag(
         if (element.hasPointerCapture?.(event.pointerId)) {
           element.releasePointerCapture(event.pointerId);
         }
-        if (lockedIn(element) === element) doc.exitPointerLock();
+        drag.releaseLock?.();
         if (pointerType === 'touch') restoreTextSelection(element);
       },
     };
@@ -576,11 +606,15 @@ export function createDrag(
    * focus, `cancel()`, disabled, stopped): the click its release causes is
    * still the drag's.
    */
-  const abandon = (drag: Running, cause: DragEndCause) => {
+  const abandon = (
+    drag: Running,
+    cause: DragEndCause,
+    event?: KeyboardEvent,
+  ) => {
     if (drag.hasMovedFar) {
       preventReleaseClick(drag.element.ownerDocument, drag.down.pointerId);
     }
-    end(drag, drag.last, cause);
+    end(drag, drag.last, cause, event);
   };
 
   const cancelWith = (cause: DragEndCause) => {

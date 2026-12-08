@@ -447,7 +447,11 @@ switch's `{ pointerLock: false }`). While locked, the offsets go on by
 locked; when the lock ends mid-drag, the offsets go on from where they were
 and `clientX` counts from there. A refusal, thrown or rejected, leaves the
 drag unlocked; the drag releases the lock when it ends, and one granted
-after that at once. Each report's `isPointerLocked` says which. React Aria
+after that at once. Its listeners go once nothing more can come, also when
+the lock ends mid-drag, so a stale one never releases a later drag's lock.
+Only a lock the drag asked for counts: one held for something else is
+neither read nor released. Each report's `isPointerLocked` says which; a
+`dragend` Escape caused carries its `keydown`. React Aria
 and Cube UI Kit have no pointer lock. Touch and pen never lock, and the
 lock's own Escape, which the browser may keep from the page, leaves the
 drag going on unlocked, unverified on a real device or Safari.

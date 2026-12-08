@@ -252,6 +252,9 @@ describe('createDrag', () => {
     other.element.dispatchEvent(escape);
     expect(escape.defaultPrevented).toBe(true);
     expect(other.log.at(-1)).toBe('dragend mouse 0,0 canceled');
+    // The end carries the key that canceled it, where the pointer last was.
+    expect(other.details.at(-1)?.event).toBe(escape);
+    expect(other.details.at(-1)?.x).toBe(other.center.x + 10);
     // The release that follows reports nothing more.
     pointer('pointerup', other.center);
     expect(other.log.at(-1)).toBe('dragend mouse 0,0 canceled');
@@ -654,6 +657,49 @@ describe('createDrag with pointer lock', () => {
       ['drag', 17, 0, false],
       ['dragend', 17, 0, false],
     ]);
+  });
+
+  it('keeps the next drags’ locks after a lock lost during a drag', () => {
+    const { element, center } = mount({ shouldLockPointer: () => true });
+    const { lock, unlock } = standInLock(element);
+    pointer('pointerdown', center, element);
+    pointer('pointermove', { x: center.x + 5, y: center.y });
+    expect(document.pointerLockElement).toBe(element);
+    // The browser lets go of it mid-drag (Escape under lock).
+    unlock();
+    pointer('pointermove', { x: center.x + 7, y: center.y });
+    pointer('pointerup', { x: center.x + 7, y: center.y });
+    for (const _drag of [2, 3]) {
+      const exits = lock.exits;
+      pointer('pointerdown', center, element);
+      pointer('pointermove', { x: center.x + 5, y: center.y });
+      expect(document.pointerLockElement).toBe(element);
+      expect(lock.exits).toBe(exits);
+      pointer('pointerup', { x: center.x + 5, y: center.y });
+      expect(document.pointerLockElement).toBe(null);
+      expect(lock.exits).toBe(exits + 1);
+    }
+  });
+
+  it('leaves alone a lock it didn’t ask for', () => {
+    const { element, details, center } = mount();
+    const { lock } = standInLock(element);
+    // Something else locked the pointer to the part.
+    element.requestPointerLock();
+    pointer('pointerdown', center, element);
+    pointer('pointermove', {
+      x: center.x + 5,
+      y: center.y,
+      movementX: 40,
+    });
+    pointer('pointerup', { x: center.x + 5, y: center.y });
+    expect(moves(details)).toEqual([
+      ['dragstart', 5, 0, false],
+      ['drag', 5, 0, false],
+      ['dragend', 5, 0, false],
+    ]);
+    expect(lock.exits).toBe(0);
+    expect(document.pointerLockElement).toBe(element);
   });
 
   it('gives back at once a lock granted after the drag ended', () => {

@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from 'vitest';
 
-import { createBinder } from '../../dom';
+import { createBinder, destroyAnnouncer } from '../../dom';
 import { createInstance } from '../../runtime';
 import { numberField } from './number-field';
 
@@ -288,13 +288,12 @@ function scrubbing(
   { isInFieldset = false } = {},
 ) {
   const changes: (number | null)[] = [];
-  const instance = createInstance(numberField, {
-    props: {
-      locale: 'en-US',
-      onValueChange: (value: number | null) => changes.push(value),
-      ...props,
-    } as never,
-  });
+  const all: Record<string, unknown> = {
+    locale: 'en-US',
+    onValueChange: (value: number | null) => changes.push(value),
+    ...props,
+  };
+  const instance = createInstance(numberField, { props: all as never });
   const host = document.createElement('uni-number-field');
   const area = document.createElement('span');
   area.setAttribute(
@@ -315,12 +314,39 @@ function scrubbing(
   binder.attach('scrubCursor', cursor);
   instance.start();
   binder.start();
-  cleanups.push(() => {
+  const unmount = () => {
     binder.stop();
     instance.stop();
-  });
-  return { instance, area, input, cursor, changes, fieldset };
+  };
+  cleanups.push(unmount);
+  return {
+    instance,
+    props: all,
+    area,
+    input,
+    cursor,
+    changes,
+    fieldset,
+    unmount,
+  };
 }
+
+/** What the assertive live region holds now. */
+function heard(): string[] {
+  const region = document.querySelector(
+    '[data-uni-live-announcer] [aria-live="assertive"]',
+  );
+  return [...(region?.children ?? [])].map((node) => node.textContent ?? '');
+}
+
+const escape = () =>
+  document.body.dispatchEvent(
+    new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+    }),
+  );
 
 /** A synthetic mouse event at exact coordinates, with its movement. */
 function mouseAt(
@@ -497,4 +523,121 @@ it('scrubs nothing in a disabled fieldset, and ends a scrub when it turns disabl
   mouseAt('pointermove', { x: 130, y: 210 });
   mouseAt('pointerup', { x: 130, y: 210 });
   expect(changes).toEqual([55, 60]);
+});
+
+it('steps a controlled value on from the consumer’s, and announces nothing when Escape puts it back', async () => {
+  withoutPointerLock();
+  cleanups.push(() => destroyAnnouncer());
+  const requested: (number | null)[] = [];
+  const { area, input, instance, props } = scrubbing({
+    value: 50,
+    onValueChange: (value: number | null) => {
+      requested.push(value);
+      // The consumer's value comes back with its next render, as in React,
+      // and it may be another: 55 becomes 70.
+      queueMicrotask(() => {
+        current = { ...current, value: value === 55 ? 70 : value };
+        instance.setProps(current as never);
+        instance.sync();
+      });
+    },
+  });
+  let current = props;
+  const settle = () => new Promise((resolve) => setTimeout(resolve));
+  mouseAt('pointerdown', { x: 120, y: 210 }, area);
+  mouseAt('pointermove', { x: 130, y: 210 });
+  await settle();
+  expect(input.value).toBe('70');
+  // The next step goes on from the consumer's value.
+  mouseAt('pointermove', { x: 132, y: 210 });
+  await settle();
+  expect(requested).toEqual([55, 71]);
+  expect(input.value).toBe('71');
+
+  escape();
+  expect(instance.getState().isScrubbing).toBe(false);
+  expect(requested).toEqual([55, 71, 50]);
+  await settle();
+  expect(input.value).toBe('50');
+  mouseAt('pointerup', { x: 132, y: 210 });
+  // Back to the text it started with: nothing to announce.
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(heard()).toEqual([]);
+
+  // A scrub that keeps its value announces it.
+  mouseAt('pointerdown', { x: 120, y: 210 }, area);
+  mouseAt('pointermove', { x: 130, y: 210 });
+  await settle();
+  mouseAt('pointerup', { x: 130, y: 210 });
+  await expect.poll(heard).toEqual(['70']);
+});
+
+it('keeps the value a scrub reached when a pointercancel ends it', () => {
+  withoutPointerLock();
+  const { area, instance, changes } = scrubbing({ defaultValue: 50 });
+  mouseAt('pointerdown', { x: 120, y: 210 }, area);
+  mouseAt('pointermove', { x: 130, y: 210 });
+  mouseAt('pointercancel', { x: 130, y: 210 });
+  expect(instance.getState().isScrubbing).toBe(false);
+  mouseAt('pointermove', { x: 150, y: 210 });
+  mouseAt('pointerup', { x: 150, y: 210 });
+  expect(changes).toEqual([55]);
+  expect(instance.getState().value).toBe(55);
+});
+
+it('ends a scrub where it is when the field turns disabled or read-only', () => {
+  for (const change of [{ isDisabled: true }, { isReadOnly: true }]) {
+    withoutPointerLock();
+    const { area, instance, changes, props } = scrubbing({ defaultValue: 50 });
+    mouseAt('pointerdown', { x: 120, y: 210 }, area);
+    mouseAt('pointermove', { x: 130, y: 210 });
+    instance.setProps({ ...props, ...change } as never);
+    instance.sync();
+    const name = Object.keys(change).join();
+    expect(instance.getState().isScrubbing, name).toBe(false);
+    expect(area.style.touchAction, name).toBe('');
+    mouseAt('pointermove', { x: 150, y: 210 });
+    mouseAt('pointerup', { x: 150, y: 210 });
+    expect(changes, name).toEqual([55]);
+    expect(instance.getState().value, name).toBe(55);
+    for (const cleanup of cleanups.splice(0)) cleanup();
+    document.body.replaceChildren();
+  }
+});
+
+it('keeps the value and releases the lock when it unmounts mid-scrub', () => {
+  const { area, instance, changes, unmount } = scrubbing({ defaultValue: 50 });
+  standInLock(area);
+  mouseAt('pointerdown', { x: 120, y: 210 }, area);
+  mouseAt('pointermove', { x: 130, y: 210 });
+  expect(document.pointerLockElement).toBe(area);
+  mouseAt('pointermove', { x: 130, y: 210, movementX: 10 });
+  expect(changes).toEqual([55, 60]);
+  unmount();
+  expect(document.pointerLockElement).toBe(null);
+  expect(instance.getState().value).toBe(60);
+  expect(changes).toEqual([55, 60]);
+});
+
+it('reports the value Escape puts back with the key behind it', () => {
+  withoutPointerLock();
+  const seen: string[] = [];
+  const { area } = scrubbing({
+    defaultValue: 50,
+    onValueChange: (
+      value: number | null,
+      details: { reason: string; source: string; event?: Event },
+    ) => {
+      seen.push(
+        `${value} ${details.reason} ${details.source} ${details.event?.type}`,
+      );
+    },
+  });
+  mouseAt('pointerdown', { x: 120, y: 210 }, area);
+  mouseAt('pointermove', { x: 130, y: 210 });
+  escape();
+  expect(seen).toEqual([
+    '55 scrub mouse pointermove',
+    '50 scrub keyboard keydown',
+  ]);
 });
