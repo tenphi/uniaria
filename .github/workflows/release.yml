@@ -102,23 +102,34 @@ jobs:
 
       # One version for every package (the `fixed` group), so one release.
       # Its tag goes on the commit checked out and published, not on `main`,
-      # which may have moved on since the job started (#354).
+      # which may have moved on since the job started, and its notes are the
+      # published changelogs', not the pull requests merged between two tags
+      # (#354).
       - name: Create the GitHub release
         if: steps.changesets.outputs.published == 'true'
         uses: actions/github-script@v9.0.0
         with:
           script: |
+            const { readChangelogs, releaseNotes } = await import(
+              `${process.env.GITHUB_WORKSPACE}/scripts/release-notes.mjs`
+            );
             const [first] = JSON.parse(
               process.env.PUBLISHED_PACKAGES,
             );
             const tag = `v${first.version}`;
+            const body = releaseNotes(
+              first.version,
+              readChangelogs(process.env.GITHUB_WORKSPACE),
+              { repo: `${context.repo.owner}/${context.repo.repo}` },
+            );
             await github.rest.repos.createRelease({
               owner: context.repo.owner,
               repo: context.repo.repo,
               tag_name: tag,
               target_commitish: context.sha,
               name: tag,
-              generate_release_notes: true,
+              body: body ?? '',
+              generate_release_notes: body === null,
               prerelease: first.version.startsWith('0.'),
             });
         env:
