@@ -1,19 +1,20 @@
 ---
 title: History
-description: '@uniaria/core/history: change history, staging and undo on top of the agent bridge, and an undo stack for your own components.'
+description: '@uniaria/core/history: change history, staging, previews and undo on top of the agent bridge, and an undo stack for your own components.'
 ---
 
 `@uniaria/core/history` steps back through the changes on a page, undoes
 only what an AI agent did, and tries values on the page that can be taken
-back. `createHistory` and `stageChanges` work on top of the
-[agent bridge](./agent.md): they hear changes through its `subscribe()` and
-put values back through its `act()`, so they wire to no component and add
-nothing to the bridge's own bundle. `createUndoStack` keeps the history of
+back. `createHistory`, `stageChanges` and `createStagedPreview` work on top
+of the [agent bridge](./agent.md): they hear changes through its
+`subscribe()` and put values back through its `act()`, so they wire to no
+component and add nothing to the bridge's own bundle. `createUndoStack` keeps the history of
 any state, for components you write yourself.
 
 ```ts
 import {
   createHistory,
+  createStagedPreview,
   createUndoStack,
   describeEntry,
   stageChanges,
@@ -125,6 +126,60 @@ and resolves with the ones it didn't put back:
 suggestion. Staging listens for those later edits until `revert()` ends or
 `accept()` is called. The first of the two decides: `accept()` once
 `revert()` began does nothing, and the rollback still keeps later edits.
+
+## createStagedPreview
+
+```ts
+createStagedPreview(agent: Agent, options: StagedPreviewOptions): StagedPreview
+```
+
+Tries a list of options on the page's controls, one at a time, like the
+presets of a settings form or an assistant's alternatives: pointing at one
+puts its values on the real form, and moving away takes them back. It
+shows each option with [`stageChanges`](#stagechanges), so `allow` decides,
+a controlled component can refuse, and taking an option back keeps a field
+someone changed meanwhile. `changesOf(key)` gives an option's values, as
+`stageChanges` takes them.
+
+```ts
+const presets = {
+  compact: [
+    { ref: 'Density', value: 'compact' },
+    { ref: 'Font size', value: 12 },
+  ],
+  roomy: [{ ref: 'Density', value: 'roomy' }],
+};
+const staged = createStagedPreview(agent, {
+  changesOf: (key) => presets[key] ?? [],
+});
+```
+
+| Member        | Description                                                                                                                                             |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `show(key)`   | Puts an option's values on, taking the last option's off first, so an option never leaves a value it doesn't set. `null` only takes them off.           |
+| `choose(key)` | Keeps an option's values, as when the person picks it, putting them on first when another option or none shows. A later `show(null)` takes nothing off. |
+| `clear()`     | Takes the values shown off: `show(null)`.                                                                                                               |
+| `shownKey()`  | The option whose values are on the page, or `null`.                                                                                                     |
+| `applied()`   | The changes the option shown put on, each with the value it replaced.                                                                                   |
+
+Each of `show()`, `choose()` and `clear()` resolves once the page shows
+what was asked last, with the values that didn't go back on the way, as
+`revert()` reports them. Putting values on waits on the bridge, so asks
+made meanwhile wait too, and only the last one is carried out: a pointer
+that crosses five presets while the first goes on shows the fifth, not
+each in turn.
+
+It pairs with [`createPreview`](./dom.md#createpreview), which turns a
+hover, a slide or the arrow keys into a preview: send each preview and
+each choice on.
+
+```ts
+const preview = createPreview(ctx, {
+  item: 'preset',
+  onPreviewChange: (key) => void staged.show(key),
+  onChoose: (key) => void staged.choose(key),
+});
+```
 
 ## createUndoStack
 

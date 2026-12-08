@@ -50,6 +50,7 @@ the items marked for a real device or screen reader stay open.
 | 23. Pending actions    | Built for Button and MenuList (2026-12-08, #362)      | `dom/pending.ts`, its tests; Button, MenuList and Menu conformance              |
 | 24. Input history      | Built                                                 | `dom/input-history.ts`, its tests                                               |
 | 25. Scroll picker      | Built, standalone; not a Listbox option               | `dom/scroll-picker.ts`, its browser tests, `<uni-listbox>`'s in elements        |
+| 26. Preview            | Built, standalone; `createStagedPreview` in history   | `dom/preview.ts`, `history/staged-preview.ts`, their tests                      |
 
 Press is complete. Button's touch scenarios use real touch input, which only
 Chromium takes in the harness (DevTools `Input.dispatchTouchEvent`), so
@@ -997,6 +998,31 @@ returns its wait: a Promise the callback returned or passed to
 - A Promise from opening a popup (Dialog's `openForResult()`, marked by the
   runtime's `popupResult()`) isn't a wait when a callback returns it, so
   `ctx.emit()` never returns it.
+
+Preview (#362, decided 2026-12-08) is UI SDK's `createPreview`
+(`foundation/direct-manipulation/preview.ts`): a preview beside the value,
+so the page shows `preview ?? value` and the value changes once, on a
+choice. From UI SDK: a press on an option slides across the others,
+measured once, each previewing in turn, letting go on one chooses it and
+off them puts the page back; Escape ends a slide; Enter or Space chooses
+what shows, else the focused option; Escape puts the page back and is left
+alone with nothing shown; the chosen option and disabled ones preview as
+nothing; only a keyboard preview (`navigation`, passed to `show()` from
+roving focus's `onMove`) is announced, with `label` and `message`. Beyond
+UI SDK: `itemProps()` brings `data-previewing` and every handler, hover
+included, and leaving one option for the next clears nothing between;
+focus leaving the options (or `group`) clears, except mid-slide and when
+the window loses focus, where UI SDK leaves that to the consumer; every
+change carries change details, and cancelling them refuses a preview or a
+choice; letting go on the chosen option chooses it, as a click does; the
+window losing focus and `pointercancel` end a slide; a slide's click is
+prevented and consumed, a click no slide took (a screen reader's) chooses;
+options get `touch-action: none` inline unless set, or when touch doesn't
+slide (`slidePointerTypes`); the announcement is polite. Roving focus's
+handlers go first, so its typeahead keeps Space. React Aria and Cube UI Kit
+have no preview. `createStagedPreview` in `@uniaria/core/history` shows
+options that are values for the page's controls through `stageChanges`:
+one option at a time, the last ask carried out, a choice `accept()`ed.
 
 Hide outside (`hideOutside`, `keepVisible`), still to build: shadow DOM
 (§9.20). Containment and the observer stop at shadow boundaries, so a target

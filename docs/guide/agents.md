@@ -359,7 +359,9 @@ await history.undoSource('agent');
 `stageChanges()` tries an agent's suggestion on the real controls and takes
 it back if the person says no. Values go back as an agent's steps, so your
 `allow` is asked; a private field's value is never put back, and a field the
-person edited after staging keeps their edit.
+person edited after staging keeps their edit. `createStagedPreview()` does
+the same for a list of options, such as presets: hovering one shows its
+values on the form, and choosing it keeps them.
 
 ## Not included
 

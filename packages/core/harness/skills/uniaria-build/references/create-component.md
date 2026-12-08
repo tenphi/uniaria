@@ -71,7 +71,7 @@ export const disclosure = defineBehavior({
 
 ## 3. The behaviors to build on
 
-From `@uniaria/core/dom`: `createPress` (one press for mouse, touch, keyboard and screen readers), `createFocus` with focus-visible, `createHover`, `createFocusWithin`, `createRovingFocus` (one tab stop and arrow keys across items), `partEffect` for anything that needs a part's element, `mergeHandlers` to combine handlers on one part and `mergePartProps` to combine whole part props. From `@uniaria/core/collections`: `createSelection` and `arrowDirection`. Their pages are `api/dom.md` and `api/collections.md`.
+From `@uniaria/core/dom`: `createPress` (one press for mouse, touch, keyboard and screen readers), `createFocus` with focus-visible, `createHover`, `createFocusWithin`, `createRovingFocus` (one tab stop and arrow keys across items), `partEffect` for anything that needs a part's element, `mergeHandlers` to combine handlers on one part and `mergePartProps` to combine whole part props, and `createPreview` for options people try before they choose one (a theme, a font). From `@uniaria/core/collections`: `createSelection` and `arrowDirection`. Their pages are `api/dom.md` and `api/collections.md`.
 
 - Never read a prop once and keep it: call the reader where you need the value.
 - Never call `stopPropagation()`: nested overlays and composed parts rely on events reaching them.

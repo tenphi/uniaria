@@ -198,8 +198,9 @@ off.
 **Asking for a change.** The interactions that change a value
 (`createReorder`, `createTransfer`, `createTreeReorder`, `createMove`,
 `createResize`, `createSpans`, `createViewport`, `createConnect`,
-`createArea`, `createCellRange` and `createInputHistory`) ask for it through a callback that gets
-the change's details: pass them on to your bindable's `set()`. A change is
+`createArea`, `createCellRange`, `createInputHistory` and `createPreview`) ask
+for it through a callback that gets the change's details: pass them on to
+your bindable's `set()`. A change is
 refused only when those details are cancelled, by you with
 `change.cancel()` or by the bindable's owner cancelling the details it got.
 Then the interaction puts its draft back and says so. A controlled value
@@ -2514,6 +2515,122 @@ are new each time: give them `getEntryKey`, or every key press starts over
 from the newest. It renders
 nothing and needs no setup context, so a component of your own can use it
 outside a definition: pass `event.nativeEvent` from React.
+
+### createPreview
+
+```ts
+createPreview(ctx, options: PreviewOptions): Preview
+```
+
+Lets people try an option before they choose it: a font on a note, a theme
+on the page, a filter on a photo. Pointing at an option shows it, choosing
+keeps it, and moving away puts the page back. After UI SDK's
+`createPreview`.
+
+The preview is state of its own beside your value: the option being tried,
+or `null` most of the time. Wherever the page reads the value, read
+`previewKey() ?? value` instead. The value changes once, when someone
+chooses.
+
+| Option                          | Description                                                                                                                  |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `item`                          | The item part whose items are the options.                                                                                   |
+| `group?`                        | The part around the options: focus moving anywhere inside it keeps the preview. Without it, moving between the options does. |
+| `value?()`                      | The chosen option's key now. It previews as nothing, since trying it changes nothing.                                        |
+| `onChoose(key, change)`         | Chooses an option. Pass `change` on to your value's bindable `set()`.                                                        |
+| `preview?()`                    | The option previewed now, for a preview you keep yourself, such as in a bindable. Without it, the preview keeps its own.     |
+| `onPreviewChange?(key, change)` | Hears the preview change, to `key` or `null`, with why: `hover`, `drag`, `navigation`, `escape`, `blur`, `option`, `action`. |
+| `isDisabled?(key)`              | An option that can't be previewed or chosen.                                                                                 |
+| `shouldPreviewOnHover?()`       | A mouse or a pen over an option previews it; `true`.                                                                         |
+| `slidePointerTypes?`            | The pointers that press and slide: `['mouse', 'touch', 'pen']`.                                                              |
+| `label?(key)`                   | An option's name for screen readers; its key by default.                                                                     |
+| `message?(label)`               | What screen readers hear when the keyboard previews one: "Previewing Serif. Enter to keep it." by default.                   |
+
+It returns:
+
+| Member                  | Description                                                                                                            |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `previewKey()`          | The option previewed now, or `null`.                                                                                   |
+| `isSliding()`           | Whether a press slides across the options now.                                                                         |
+| `itemProps(key)`        | An option's `data-previewing` while it shows, and its pointer, click, key and focus handlers.                          |
+| `show(key, change?)`    | Previews an option. The chosen option, a disabled one and `null` end the preview. Returns whether the preview changed. |
+| `clear(change?)`        | Ends the preview. Returns whether there was one.                                                                       |
+| `choose(key?, change?)` | Chooses `key`, or the option previewed now, and ends the preview. Returns whether the choice stands.                   |
+
+- **Hover.** A mouse or a pen over an option previews it, and leaving the
+  options puts the page back. Moving from one option to the next shows the
+  next one without going back in between.
+- **Press and slide.** A press on an option previews it and follows the
+  pointer across the others, each in turn, like a scrub. Letting go on an
+  option chooses it; letting go away from them all puts the page back. The
+  click that release causes is prevented and marked consumed
+  ([`isConsumedClick`](#createcontextmenu)), so a press of yours on the
+  option skips it.
+- **Touch.** Options get `touch-action: none` inline, unless they have an
+  inline value of their own, so a finger slides instead of scrolling the
+  page. In a long list that scrolls, leave `'touch'` out of
+  `slidePointerTypes`: a finger then scrolls, and a tap chooses.
+- **Keyboard.** The arrows are yours. Where your roving focus moves, call
+  `show(key, changeOf('navigation', event))`: screen readers hear the
+  option's name and how to keep it. Enter or Space chooses what shows, else
+  the focused option. Escape puts the page back; with nothing previewed, it
+  is left for what's around, like a popup.
+- **Ending.** Escape, the window losing focus and the browser taking the
+  pointer (a scroll) end a slide and put the page back. So does focus
+  leaving the options (or `group`), except while a press slides and when
+  the window loses focus. Stopping the instance puts the page back too.
+- **Refusing.** `change.cancel()` in `onPreviewChange` refuses a preview,
+  and in `onChoose` a choice. The preview ends after a choice either way.
+
+```ts
+import {
+  changeOf,
+  createPreview,
+  createRovingFocus,
+  mergePartProps,
+} from '@uniaria/core/dom';
+
+setup(ctx) {
+  // fonts: prop([]), value: bindable<string | null>(null)
+  const { fonts, value } = ctx.props;
+  const preview = createPreview(ctx, {
+    item: 'font',
+    value: () => value.get(),
+    onChoose: (key, change) => value.set(key, change),
+    label: (key) => fonts().find((font) => font.key === key)?.textValue ?? key,
+  });
+  const roving = createRovingFocus(ctx, {
+    part: 'font',
+    items: fonts,
+    axis: () => 'vertical',
+    onMove: (key, event) => preview.show(key, changeOf('navigation', event)),
+  });
+  return { preview, roving };
+},
+// The page shows `preview ?? value`.
+expose: ({ api, props }) => ({
+  preview: api.preview.previewKey(),
+  value: props.value.get(),
+}),
+connectItem: ({ api, props }, _part, key) =>
+  // Roving focus first, so a Space it takes while typing ahead doesn't choose.
+  mergePartProps(api.roving.itemProps(key), api.preview.itemProps(key), {
+    attrs: {
+      role: 'option',
+      'aria-selected': String(props.value.get() === key),
+    },
+  }),
+```
+
+```css
+[data-element='Font'][data-previewing] {
+  outline: 2px dashed;
+}
+```
+
+To try options that are values for the page's controls, such as a preset
+of a settings form, show each one with
+[`createStagedPreview`](./history.md#createstagedpreview).
 
 ### Input modality
 
