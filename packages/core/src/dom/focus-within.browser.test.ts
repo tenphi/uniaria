@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
 import { createInstance, defineBehavior, prop } from '../runtime';
+import { markRecoverable } from './focus-recovery';
 import { createFocusWithin } from './focus-within';
 
 const group = defineBehavior({
@@ -45,6 +46,13 @@ function mount(props: { isDisabled?: boolean } = {}) {
 afterEach(() => {
   document.body.replaceChildren();
 });
+
+/** Past the two tasks focus within waits after a removal. */
+const settle = async () => {
+  for (let task = 0; task < 3; task++) {
+    await new Promise((resolve) => setTimeout(resolve));
+  }
+};
 
 describe('createFocusWithin', () => {
   it('is visible after keyboard input inside, not after a click', async () => {
@@ -90,6 +98,65 @@ describe('createFocusWithin', () => {
     byId('one').focus();
     byId('one').remove();
     byId('outside').focus();
+    expect(isFocusWithin()).toBe(false);
+  });
+
+  it('stays within when the list of a removed item moves focus back inside', async () => {
+    // Chromium fires focusout for nowhere as the focused element is removed,
+    // while it is still in the page; recovery then focuses another item.
+    const { root, byId, instance, isFocusWithin } = mount();
+    const changes: boolean[] = [];
+    instance.subscribe(() => changes.push(isFocusWithin()));
+    markRecoverable(byId('one'));
+
+    byId('one').focus();
+    byId('one').remove();
+    await Promise.resolve();
+    byId('two').focus();
+    await settle();
+    expect(changes).toEqual([true]);
+
+    // Or a task after the removal, as Tabs moves it.
+    const three = document.createElement('button');
+    root.append(three);
+    markRecoverable(byId('two'));
+    byId('two').remove();
+    setTimeout(() => three.focus());
+    await settle();
+    expect(changes).toEqual([true]);
+    expect(isFocusWithin()).toBe(true);
+  });
+
+  it('ends once when nothing moves focus back inside', async () => {
+    const { root, byId, instance, isFocusWithin } = mount();
+    const changes: boolean[] = [];
+    instance.subscribe(() => changes.push(isFocusWithin()));
+    let hasFocusOut = false;
+    root.addEventListener('focusout', () => (hasFocusOut = true));
+    markRecoverable(byId('one'));
+
+    byId('one').focus();
+    byId('one').remove();
+    await settle();
+    // Where the removal fires a focusout, focus within ends now; elsewhere
+    // when focus lands outside.
+    expect(isFocusWithin()).toBe(!hasFocusOut);
+    byId('outside').focus();
+    expect(changes).toEqual([true, false]);
+
+    // Focus leaving an item for nowhere while it stays ends it too.
+    markRecoverable(byId('two'));
+    byId('two').focus();
+    byId('two').blur();
+    await settle();
+    expect(isFocusWithin()).toBe(false);
+    expect(changes).toEqual([true, false, true, false]);
+
+    // The window losing focus keeps the item focused, and ends it at once.
+    byId('two').focus();
+    byId('two').dispatchEvent(
+      new FocusEvent('focusout', { bubbles: true, relatedTarget: null }),
+    );
     expect(isFocusWithin()).toBe(false);
   });
 

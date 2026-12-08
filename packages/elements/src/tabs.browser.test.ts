@@ -48,6 +48,23 @@ describe('removing the focused tab', () => {
     expect(document.activeElement).toBe(tab('a'));
   });
 
+  it('stays focused within while focus moves on', async () => {
+    // Chromium reports the removal as focus leaving for nowhere.
+    const { host, tab } = render();
+    await settle();
+    const changes: boolean[] = [];
+    host.instance.subscribe(() => {
+      const { isFocusWithin } = host.instance.getState();
+      if (changes.at(-1) !== isFocusWithin) changes.push(isFocusWithin);
+    });
+    tab('a').focus();
+    await userEvent.keyboard('{ArrowRight}');
+    tab('b').remove();
+    await settle();
+    expect(document.activeElement).toBe(tab('a'));
+    expect(changes).toEqual([true]);
+  });
+
   it('moves focus to the selected tab when it wasn’t selected', async () => {
     const { tab } = render('keyboard-activation="manual"');
     await settle();
