@@ -2,8 +2,10 @@
  * Browser side of the conformance input helpers: real mouse, keyboard and
  * touch input through the Playwright commands in `../commands.ts`. Held
  * buttons, keys and fingers are tracked so the runner can release them after
- * each scenario, even one that failed mid-press, and a lifted finger so the
- * next scenario's mouse isn't taken for the one iOS emulates after a touch.
+ * each scenario, even one that failed mid-press, a native drag WebKit left
+ * open so the next scenario's press starts with a `pointerdown`, and a
+ * lifted finger so the next scenario's mouse isn't taken for the one iOS
+ * emulates after a touch.
  * The first key after focus moves to another frame waits until WebKit sends
  * keys there.
  */
@@ -44,6 +46,34 @@ let isFingerDown = false;
 let hasLiftedFinger = false;
 let touchSupport: Promise<boolean> | undefined;
 
+/**
+ * Whether a native drag started that the page has had no `pointerup` or
+ * `pointercancel` after. A press that drags selected text drags it, and
+ * WebKit ends that drag with `dragend` alone: it still takes the button for
+ * held, so its next press comes as a `pointermove` with no `pointerdown`.
+ * Chromium cancels the pointer as the drag starts, and Firefox's automation
+ * starts no native drag.
+ */
+let isDragLeftOpen = false;
+const watchedViews = new WeakSet<Window>();
+
+function watchNativeDrags(view: Window): void {
+  if (watchedViews.has(view)) return;
+  watchedViews.add(view);
+  const close = () => {
+    isDragLeftOpen = false;
+  };
+  view.addEventListener(
+    'dragstart',
+    () => {
+      isDragLeftOpen = true;
+    },
+    true,
+  );
+  view.addEventListener('pointerup', close, true);
+  view.addEventListener('pointercancel', close, true);
+}
+
 /** Whether this browser takes `touch` input (Chromium only). */
 export function isTouchSupported(): Promise<boolean> {
   return (touchSupport ??= commands.uniTouchSupported());
@@ -71,6 +101,7 @@ export function selectorFor(element: Element): string {
 
 const down: PointerInput['down'] = async (target, options) => {
   const button = options?.button ?? 'left';
+  watchNativeDrags(target.ownerDocument.defaultView ?? window);
   await commands.uniPointerDown(selectorFor(target), button);
   heldButtons.add(button);
 };
@@ -231,11 +262,17 @@ export const touch: TouchInput = {
 
 /**
  * Releases every button and key a scenario left held, and cancels a touch
- * left down, so it presses nothing in the next scenario. After a finger
- * lifted, it also waits until the page takes the mouse for a mouse again.
+ * left down, so it presses nothing in the next scenario. After a native drag
+ * WebKit left open, it releases the button once more, which gives the page
+ * the `pointerup` it missed. After a finger lifted, it also waits until the
+ * page takes the mouse for a mouse again.
  */
 export async function releaseInput(): Promise<void> {
   for (const button of [...heldButtons]) await up({ button });
+  if (isDragLeftOpen) {
+    isDragLeftOpen = false;
+    await commands.uniPointerUp('left');
+  }
   for (const key of [...heldKeys]) await keyUp(key);
   if (isFingerDown) {
     await commands.uniTouch('touchCancel');

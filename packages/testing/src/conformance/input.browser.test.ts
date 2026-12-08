@@ -57,6 +57,39 @@ test('pointer.wheel resolves in a task after its event, once every listener has 
   expect(isResolved).toBe(true);
 });
 
+test('after a native drag the browser left open, releaseInput lets the next press start with a pointerdown', async () => {
+  // A drag over text that is already selected drags it. WebKit ends that
+  // drag with `dragend` and no `pointerup` or `pointercancel`, so it still
+  // takes the button for held: its next press came as a `pointermove`, and
+  // the next scenario's press started nothing.
+  document.body.innerHTML = `
+    <span id="text" style="position: fixed; left: 100px; top: 200px; width: 40px; height: 20px">Width</span>
+    <span id="mark" style="position: fixed; left: 139px; top: 209px; width: 2px; height: 2px; pointer-events: none"></span>`;
+  const text = document.getElementById('text')!;
+  const mark = document.getElementById('mark')!;
+  for (let i = 0; i < 2; i++) {
+    await pointer.down(text);
+    await pointer.move(mark);
+    await pointer.up();
+  }
+  await releaseInput();
+
+  const pressed: string[] = [];
+  const record = (event: PointerEvent) => {
+    if (event.buttons !== 0) pressed.push(event.type);
+  };
+  document.addEventListener('pointerdown', record);
+  document.addEventListener('pointermove', record);
+  try {
+    await pointer.down(text);
+    await pointer.up();
+  } finally {
+    document.removeEventListener('pointerdown', record);
+    document.removeEventListener('pointermove', record);
+  }
+  expect(pressed).toEqual(['pointerdown']);
+});
+
 test('after a touch, releaseInput waits until the page takes the mouse for a mouse', async (context) => {
   if (!(await isTouchSupported())) context.skip('touch is Chromium only');
   // In a fast run, the next scenario's mouse came while the page still took
