@@ -165,7 +165,7 @@ jobs:
   # The `browser` Vitest project. Chromium and WebKit run in a job each,
   # with several files per core side by side (`per-core`): browser tests
   # mostly wait for timers, transitions and frames rather than compute, so
-  # the runner's four cores keep eight to twelve pages going, where
+  # the runner's four cores keep eight pages going, where
   # Vitest's default is a core each but one. Each adapter's conformance
   # suites are four files (`conformance-<n>.browser.test.ts`) for this,
   # since a file is what Vitest runs in parallel. Firefox runs its files
@@ -193,11 +193,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Two per core: at three, timers drift enough to fail scenarios
+          # that wait out a delay or an animation (WebKit's submenu and
+          # dialog exits, Chromium's tooltip warm-up).
           - id: chromium
             browser: chromium
-            per-core: 3
-          # Two per core: at three, WebKit's timers drift enough to fail
-          # scenarios that wait out a delay or an animation.
+            per-core: 2
           - id: webkit
             browser: webkit
             per-core: 2

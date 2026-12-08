@@ -12,9 +12,10 @@
  *    four times as long, and a test's timeout runs out.
  * 3. The browser tests the branch's changes reach, in Chromium only:
  *    `vitest --changed`, from where the branch left `main`, files not
- *    committed yet included. Three files per core, since browser tests
- *    mostly wait rather than compute. CI runs every browser test, in
- *    Firefox and WebKit too.
+ *    committed yet included. Two files per core, since browser tests
+ *    mostly wait rather than compute; at three, a scenario that waits out
+ *    a delay can run out of time. CI runs every browser test, in Firefox
+ *    and WebKit too.
  *
  * A step that fails stops the ones after it.
  *
@@ -95,7 +96,7 @@ const isPassed = await run(
     'run',
     '--project',
     'browser (chromium)',
-    `--maxWorkers=${Math.min(16, availableParallelism() * 3)}`,
+    `--maxWorkers=${Math.min(16, availableParallelism() * 2)}`,
     '--passWithNoTests',
     ...(isAll ? [] : ['--changed', base]),
   ],
