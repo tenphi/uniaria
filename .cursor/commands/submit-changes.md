@@ -11,15 +11,11 @@ Start from an up-to-date `main` (`git switch main && git pull --rebase`),
 then `git switch -c <short-name>`. Keep adding to the same branch until the
 work is ready for review.
 
-## 2. Check
-
-Run `pnpm hygiene` and `pnpm test`. Stop and fix failures before continuing.
-
-## 3. Format
+## 2. Format
 
 Run `pnpm format` before committing.
 
-## 4. Commit
+## 3. Commit
 
 Use **Conventional Commits**:
 
@@ -36,19 +32,23 @@ type(scope): short description
 - Never commit anything under `specs/` or `references/`, and do not add
   markdown files that are not in the repo yet unless the user staged them.
 
-## 5. Changeset
+## 4. Changeset
 
 Run `pnpm changeset` for every user-visible change to a published package:
 `minor` for a feature or a breaking change while versions are 0.x, `patch`
 for the rest. Tests, docs and tooling need none.
 
-## 6. Check conformance separation
+## 5. Check
 
-Run `pnpm check:conformance`. It fails if a commit on the branch touches both
-`conformance/` and implementation under `packages/*/src/`; split that commit
-before pushing.
+Run `pnpm check`, after committing. Side by side, it runs lint, the format
+check, the type check, the DOM-free tests, `pnpm check:conformance` (which
+fails if a commit on the branch touches both `conformance/` and
+implementation under `packages/*/src/`: split that commit) and the site's
+checks when the branch changes the site; then the browser tests the
+branch's changes reach, in Chromium. Stop and fix failures, and commit
+again, before continuing. CI runs every test in all three engines.
 
-## 7. Pull request
+## 6. Pull request
 
 - Push the branch: `git push -u origin <short-name>`.
 - Open a pull request against `main` with `gh pr create`; a draft while it

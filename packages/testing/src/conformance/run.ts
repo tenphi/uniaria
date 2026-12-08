@@ -108,6 +108,13 @@ export function runConformance(
       afterEach(async () => {
         await releaseInput();
         await stopListening();
+        // Blur before unmounting too: Firefox hides its validation bubble
+        // when the invalid control blurs, and removing a focused element
+        // fires no blur, so a bubble a scenario left open (Form reports a
+        // control it doesn't bind) would swallow the next one's pointer.
+        if (document.activeElement instanceof HTMLElement) {
+          document.activeElement.blur();
+        }
         for (const { mount, container } of mounted.splice(0)) {
           await mount.unmount();
           container.remove();

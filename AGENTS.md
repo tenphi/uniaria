@@ -93,6 +93,7 @@ uniaria/
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------ |
 | `pnpm install`                                   | Install. Versions younger than 14 days are refused on purpose.                             |
 | `pnpm build`                                     | Build every published package with tsdown (ESM, `.d.ts`, sourcemaps).                      |
+| `pnpm check`                                     | Check what CI would fail on, before a push (see Before pushing changes).                   |
 | `pnpm test`                                      | All tests: `node` project, then `browser` (Chromium, Firefox, WebKit).                     |
 | `pnpm test:node`                                 | Only the DOM-free tests.                                                                   |
 | `pnpm test:browser`                              | Only the browser tests.                                                                    |
@@ -101,7 +102,7 @@ uniaria/
 | `pnpm typecheck`                                 | Type-check every package, including the DOM-free core config.                              |
 | `pnpm lint` / `pnpm lint:fix`                    | ESLint, including architecture boundaries.                                                 |
 | `pnpm format` / `pnpm format:check`              | Prettier.                                                                                  |
-| `pnpm hygiene`                                   | Lint, format check and typecheck in one go.                                                |
+| `pnpm hygiene`                                   | Lint, format check and typecheck in one go, each cached in `node_modules/.cache`.          |
 | `pnpm check:conformance`                         | Check that no unpushed commit changes both conformance and implementation. CI runs it too. |
 | `pnpm check:harness`                             | Write the docs `@uniaria/core` ships to agents and validate its harness. CI runs it too.   |
 | `pnpm metadata`                                  | Rewrite `@uniaria/elements`' editor metadata. `pnpm test:node` fails while it is stale.    |
@@ -1065,11 +1066,12 @@ per entry point, without limits).
 ## Releasing
 
 Only the owner releases. `.github/workflows/release.yml` runs by hand, never
-on a push (`gh workflow run release.yml` on `main`, once its CI passed). With
-changesets in `.changeset/`, a run opens or updates the "chore: version
-packages" pull request; once it is merged, the next run checks the commit
-again, publishes the new versions to npm with trusted publishing, and creates
-the GitHub release. The published packages share one version, the `fixed`
+on a push (`gh workflow run release.yml` on `main`). With changesets in
+`.changeset/`, a run opens or updates the "chore: version packages" pull
+request; once it is merged, the next run publishes the new versions to npm
+with trusted publishing and creates the GitHub release. It doesn't test the
+commit again: it fails unless CI passed on it, so start it once that run
+has. The published packages share one version, the `fixed`
 group in `.changeset/config.json`. The documentation site deploys on its own,
 also by hand (`gh workflow run pages.yml` on `main`).
 
@@ -1083,21 +1085,26 @@ request per commit. The owner merges and releases. Follow
 At minimum:
 
 1. **Branch** from an up-to-date `main`.
-2. `pnpm hygiene` — lint, format check, typecheck. Fix errors before going on.
-3. `pnpm test` — all projects pass.
-4. **Commit** with Conventional Commits (`feat`, `fix`, `refactor`, `test`,
+2. **Commit** with Conventional Commits (`feat`, `fix`, `refactor`, `test`,
    `docs`, `chore`, `perf`, `ci`); scope is the component or layer
    (`feat(checkbox): …`, `fix(runtime): …`). Conformance scenarios and
    implementation go in separate commits, and separate pull requests
    (Conformance).
-5. **Changeset.** `pnpm changeset` for every user-visible change to a
+3. **Changeset.** `pnpm changeset` for every user-visible change to a
    published package: `minor` for a feature or a breaking change while
    versions are 0.x, `patch` for the rest. Tests, docs and tooling need
    none.
-6. `pnpm check:conformance` — no commit on the branch touches both.
-7. **Push** the branch and open a pull request against `main` with
-   `gh pr create`. Make sure its CI passes, fixing a failure in a follow-up
-   commit, and leave the merge to the owner.
+4. `pnpm check` (`scripts/check.mjs`) passes. Side by side, it runs lint,
+   the format check and the type check (cached, so they re-check only what
+   changed), the DOM-free tests, `pnpm check:conformance` on the branch's
+   commits and, when the branch changes the site, its checks; then the
+   browser tests the branch's changes reach, in Chromium. Fix what it
+   reports and commit again. For a change one engine may break, also run
+   its tests there (`pnpm vitest run --project "browser (webkit)" <files>`).
+5. **Push** the branch and open a pull request against `main` with
+   `gh pr create`. CI runs every test in every engine: make sure it passes,
+   fixing a failure in a follow-up commit, and leave the merge to the
+   owner.
 
 <!-- BEGIN:harnesspm — generated by `harnesspm sync`. Do not edit. To change a rule, run `npx -y @harnesspm/cli why <ID>`. -->
 

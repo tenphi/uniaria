@@ -114,7 +114,7 @@ decision it implements.
   `definitions` maps in `packages/react/src/conformance-adapter.tsx` and
   `packages/vue/src/conformance-adapter.ts`, and import its element entry in
   `packages/elements/src/conformance-adapter.ts`.
-  Each adapter's `conformance.browser.test.ts` runs suites up to the roadmap
+  Each adapter's `conformance-suites.ts` runs suites up to the roadmap
   phase it declares; raise it as the roadmap advances.
 
 ## 4. Adapters and docs
