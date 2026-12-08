@@ -392,8 +392,8 @@ export function createTreeReorder(
   };
 
   /** Puts focus back where it is in `key`'s row, once a render moved it. */
-  const keepFocus = (key: string, focused = focusIn(element(key))) =>
-    keepItemFocus(ctx, key, element, handleOf, focused);
+  const keepFocusIn = (key: string, focused = focusIn(element(key))) =>
+    keepItemFocus(key, element, handleOf, focused);
 
   /** Ends the draft without a word: a stop, or the item removed. */
   const endDraft = () => {
@@ -438,7 +438,7 @@ export function createTreeReorder(
     say('grab', key, rows);
     if (!isPointer) {
       watchFocus(key);
-      keepFocus(key);
+      keepFocusIn(key);
     }
     return true;
   };
@@ -537,7 +537,7 @@ export function createTreeReorder(
     if (!rows || rows === current.rows) return false;
     draft.set({ ...current, rows, hasMoved: true });
     say('move', current.key, rows);
-    if (!current.isPointer) keepFocus(current.key);
+    if (!current.isPointer) keepFocusIn(current.key);
     return true;
   };
 
@@ -553,7 +553,7 @@ export function createTreeReorder(
     if (!current) return;
     endDraft();
     say('cancel', current.key, options.rows());
-    if (!current.isPointer && shouldRefocus) keepFocus(current.key);
+    if (!current.isPointer && shouldRefocus) keepFocusIn(current.key);
   };
 
   const drop = (event?: Event) => {
@@ -577,7 +577,7 @@ export function createTreeReorder(
     } else {
       say('drop', current.key, current.rows);
     }
-    if (!current.isPointer) keepFocus(current.key);
+    if (!current.isPointer) keepFocusIn(current.key);
   };
 
   /** Where a pointer drag started, to keep the row under the pointer. */
@@ -771,7 +771,7 @@ export function createTreeReorder(
       pressed = null;
       if (detail.isCanceled) cancel();
       else drop(detail.event);
-      if (key !== undefined && focused) keepFocus(key, focused);
+      if (key !== undefined && focused) keepFocusIn(key, focused);
     },
   });
 
@@ -825,7 +825,7 @@ export function createTreeReorder(
     );
     if (!isTaken) return false;
     say('drop', key, next);
-    if (focused) keepFocus(key, focused);
+    if (focused) keepFocusIn(key, focused);
     return true;
   };
 

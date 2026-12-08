@@ -214,11 +214,19 @@ lost (on the body, or still in the item, read in the item's own tree, since
 in a shadow root the document's `activeElement` is the host; UI SDK reads
 the document's). `createRovingFocus` runs it for
 every composite built on it. Listbox keeps its own code for it, since it
-also moves its virtual focus and pins virtualized rows. Not built: keeping
-focus on an item that renders again as a new element under the same key (UI
-SDK's `keepFocus`); `createReorder` puts focus back on a moved item itself,
-also when the consumer applies the move later and a keyed diff (Vue's)
-drops focus, until the person acts again. Focus on the root of an empty
+also moves its virtual focus and pins virtualized rows. `keepFocus`
+(owner, 2026-12-08, #362; UI SDK's) keeps focus on an element a script
+moves or a framework renders anew under the same key: it puts lost focus
+back a microtask and a task later, and after every later change in the
+element's tree (a mutation observer, since Firefox and WebKit drop focus
+without a `focusout`), until the person acts again, focus goes elsewhere,
+or 10 s pass. Lost means on the body, on a removed, disabled or inert
+element, or on an ancestor (UI SDK's rule); UI SDK tries only once and
+reads the document's `activeElement`. `createReorder`, `createTransfer`,
+`createTreeReorder` and `createSpans` use it for the item they move, also
+when the consumer applies the move later and a keyed diff (Vue's) drops
+focus. React Aria has no such helper: an item of its collections focuses
+itself when it renders as the focused key. Focus on the root of an empty
 composite goes to the first item that arrives. Page Up and Page Down
 come with grids: `gridMove()`'s `pageRows`. A `fallback` that returns
 `undefined` keeps the rule for that item, so a tree sends focus to the
