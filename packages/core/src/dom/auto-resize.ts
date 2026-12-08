@@ -47,8 +47,8 @@
  * - An inline value the consumer set wins (AGENTS.md): an inline
  *   `field-sizing` or `height` already there is left alone, and a `height`
  *   someone else writes later (dragging the resize handle) stops the
- *   measuring until it is turned off and on. Turning it off removes what it
- *   wrote.
+ *   measuring until it is turned off and on: turning it on again removes
+ *   that height and measures. Turning it off removes what it wrote.
  */
 
 import { supportsFieldSizing } from './support';
@@ -125,24 +125,19 @@ function createMirror(document: Document): HTMLTextAreaElement {
 
 const px = (value: string): number => Number.parseFloat(value) || 0;
 
-/** The width the text wraps in: no borders, padding or classic scrollbar. */
+/**
+ * The width the text wraps in: no borders, padding or classic scrollbar.
+ * `clientWidth` is the layout's, so a scaled ancestor (a dialog that opens
+ * with `scale()`) doesn't narrow it as the on-screen rect would, and it
+ * already leaves out borders and the scrollbar.
+ */
 function contentWidth(
   textarea: HTMLTextAreaElement,
   style: CSSStyleDeclaration,
 ): number {
-  const borders = px(style.borderLeftWidth) + px(style.borderRightWidth);
-  // A classic scrollbar narrows the text; an overlay one is 0 here.
-  const scrollbar = Math.max(
-    0,
-    Math.round(textarea.offsetWidth - textarea.clientWidth - borders),
-  );
   return Math.max(
     0,
-    textarea.getBoundingClientRect().width -
-      borders -
-      scrollbar -
-      px(style.paddingLeft) -
-      px(style.paddingRight),
+    textarea.clientWidth - px(style.paddingLeft) - px(style.paddingRight),
   );
 }
 
@@ -153,6 +148,9 @@ export function createAutoResize(
 ): void {
   // The mirror's measure, while one measures.
   let fit: (() => void) | undefined;
+  // A height someone else wrote while it grew the textarea, left there when
+  // it stopped: turning it on again measures over it.
+  let overridden: { element: Element; height: string } | undefined;
   // The binder has written the text by the time the flush is over.
   ctx.watch(options.text, () => ctx.afterFlush(() => fit?.()));
 
@@ -165,18 +163,30 @@ export function createAutoResize(
       const { style } = textarea;
       const view = textarea.ownerDocument.defaultView;
       if (!view) return;
+      const left = overridden;
+      overridden = undefined;
+      if (left?.element === textarea && style.height === left.height) {
+        style.removeProperty('height');
+      }
       if (style.getPropertyValue(FIELD_SIZING) !== '' || style.height !== '') {
         return;
       }
+      /** Remembers a height someone else wrote, other than `own`. */
+      const keepOverride = (own: string) => {
+        if (style.height !== '' && style.height !== own) {
+          overridden = { element: textarea, height: style.height };
+        }
+      };
       if (supportsFieldSizing(view)) {
         style.setProperty(FIELD_SIZING, 'content');
         return () => {
+          keepOverride('');
           if (style.getPropertyValue(FIELD_SIZING) === 'content') {
             style.removeProperty(FIELD_SIZING);
           }
         };
       }
-      return mirrorFit(textarea, view, (next) => {
+      return mirrorFit(textarea, view, keepOverride, (next) => {
         fit = next;
       });
     },
@@ -187,11 +197,13 @@ export function createAutoResize(
 /**
  * Sizes `textarea` from a mirror until it is cleaned up, or until someone
  * else writes its height. `setFit` receives the measure, for a change of
- * text, and `undefined` once it stops.
+ * text, and `undefined` once it stops; `keepOverride` hears, at clean-up,
+ * the height it last wrote, so a height that isn't it is remembered.
  */
 function mirrorFit(
   textarea: HTMLTextAreaElement,
   view: Window & typeof globalThis,
+  keepOverride: (own: string) => void,
   setFit: (fit: (() => void) | undefined) => void,
 ): () => void {
   const { style } = textarea;
@@ -251,6 +263,7 @@ function mirrorFit(
   }
   return () => {
     const isOwn = written !== '' && style.height === written;
+    keepOverride(written);
     stop();
     if (isOwn) style.removeProperty('height');
   };

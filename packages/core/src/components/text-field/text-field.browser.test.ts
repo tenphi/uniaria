@@ -37,7 +37,7 @@ function start(props: Record<string, unknown> = {}) {
     instance.setProps({ ...instance.getProps(), ...next } as never);
     instance.sync();
   };
-  return { instance, input, setProps };
+  return { instance, binder, input, setProps };
 }
 
 /** What the browser does for one IME step: new text, then `input`. */
@@ -70,4 +70,63 @@ it('reports composition text but never writes the value mid-composition', () => 
 
   input.dispatchEvent(new CompositionEvent('compositionend'));
   expect(input.value).toBe('x');
+});
+
+it('a clear pressed mid-composition empties the input at once, and the composition ends', () => {
+  const changes: string[] = [];
+  const { instance, binder, input } = start({
+    onValueChange: (value: string) => changes.push(value),
+  });
+  const clear = document.createElement('button');
+  clear.type = 'button';
+  document.body.append(clear);
+  binder.attach('clear', clear);
+
+  input.focus();
+  input.dispatchEvent(new CompositionEvent('compositionstart'));
+  compose(input, 'に');
+  expect(input.value).toBe('に');
+
+  // A screen reader's click, as a phone keyboard keeps composing while a
+  // finger presses the button beside it.
+  clear.addEventListener('click', (event) => {
+    const on = instance.connect().clear.on as Record<
+      string,
+      (event: Event) => void
+    >;
+    on.click?.(event);
+  });
+  clear.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+  expect(changes).toEqual(['に', '']);
+  expect(input.value).toBe('');
+  input.dispatchEvent(new CompositionEvent('compositionend'));
+  expect(input.value).toBe('');
+  expect(instance.getState().value).toBe('');
+});
+
+it('controlled, a clear pressed mid-composition empties the input once the owner takes it', () => {
+  const { instance, binder, input, setProps } = start({
+    value: '',
+    onValueChange: (value: string) => setProps({ value }),
+  });
+  const clear = document.createElement('button');
+  clear.type = 'button';
+  document.body.append(clear);
+  binder.attach('clear', clear);
+
+  input.focus();
+  input.dispatchEvent(new CompositionEvent('compositionstart'));
+  compose(input, 'に');
+  expect(input.value).toBe('に');
+
+  clear.addEventListener('click', (event) => {
+    const on = instance.connect().clear.on as Record<
+      string,
+      (event: Event) => void
+    >;
+    on.click?.(event);
+  });
+  clear.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
+  expect(input.value).toBe('');
+  expect(instance.getState().value).toBe('');
 });

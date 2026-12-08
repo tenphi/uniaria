@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createBinder } from '../../dom';
+import { changeOf, createBinder } from '../../dom';
 import { createInstance } from '../../runtime';
 import type { ChangeDetails } from '../../runtime';
 import { textInput } from './text-input';
@@ -151,6 +151,20 @@ it('controlled without a default, a form reset asks for the value it mounted wit
 });
 
 /**
+ * A font named, not `monospace`: each engine maps that to a font of its
+ * own, and in CI's image one is 8px wide and taller than a 20px line.
+ * Liberation Mono's glyphs fit the line.
+ */
+const TEXTAREA_FONT = '16px/20px "Liberation Mono", monospace';
+
+/** How wide `text` is in the textareas' font. */
+function textWidth(text: string): number {
+  const context = document.createElement('canvas').getContext('2d')!;
+  context.font = TEXTAREA_FONT;
+  return context.measureText(text).width;
+}
+
+/**
  * A started TextInput on a textarea with 20px lines and no box, so its
  * height is its lines times 20 while it grows; `style` adds to it.
  */
@@ -159,7 +173,7 @@ function startTextarea(props: Record<string, unknown> = {}, style = '') {
   textarea.rows = 1;
   textarea.setAttribute(
     'style',
-    `font: 16px/20px monospace; padding: 0; border: 0; width: 240px; resize: none; ${style}`,
+    `font: ${TEXTAREA_FONT}; padding: 0; border: 0; width: 240px; resize: none; ${style}`,
   );
   document.body.append(textarea);
   const instance = createInstance(textInput, {
@@ -300,6 +314,46 @@ describe('filtering keystrokes', () => {
     expect(instance.getState().value).toBe('y');
   });
 
+  it('a text set from elsewhere mid-composition is written at once, and ends the composition', () => {
+    const seen: string[] = [];
+    const { instance, input } = start({
+      onValueChange: (value: string) => seen.push(value),
+    });
+    input.focus();
+    input.dispatchEvent(new CompositionEvent('compositionstart'));
+    edit(input, 'か', 1, {
+      isComposing: true,
+      inputType: 'insertCompositionText',
+    });
+    expect(input.value).toBe('か');
+
+    instance.api.setText('', changeOf('clear'));
+    expect(input.value).toBe('');
+    expect(instance.getState().value).toBe('');
+    // A value from outside is written now too, with no composition to wait
+    // for, and a compositionend that comes late puts nothing back.
+    input.dispatchEvent(new CompositionEvent('compositionend'));
+    expect(input.value).toBe('');
+    expect(seen).toEqual(['か', '']);
+  });
+
+  it('a text set from elsewhere that the consumer cancels leaves the composition alone', () => {
+    const { instance, input } = start({
+      onValueChange: (value: string, details: ChangeDetails) => {
+        if (value === '') details.cancel();
+      },
+    });
+    input.focus();
+    input.dispatchEvent(new CompositionEvent('compositionstart'));
+    edit(input, 'か', 1, {
+      isComposing: true,
+      inputType: 'insertCompositionText',
+    });
+    expect(instance.api.setText('', changeOf('clear'))).toBe(false);
+    expect(input.value).toBe('か');
+    expect(instance.api.isComposing()).toBe(true);
+  });
+
   it('an input event that leaves the text as it was reports nothing', () => {
     const seen: string[] = [];
     const { input } = start({
@@ -402,6 +456,20 @@ describe('growing a textarea', () => {
     expect(textarea.style.getPropertyValue('field-sizing')).toBe('');
   });
 
+  it('turned off and on after a drag, grows again over the dragged height', ({
+    skip,
+  }) => {
+    if (!CSS.supports('field-sizing', 'content')) skip();
+    const { textarea, setProps } = startTextarea({ shouldAutoResize: true });
+    // The resize handle writes an inline height, which stops the growing.
+    textarea.style.height = '100px';
+    setProps({ shouldAutoResize: false });
+    expect(textarea.style.height).toBe('100px');
+    setProps({ shouldAutoResize: true });
+    expect(textarea.style.height).toBe('');
+    expect(textarea.style.getPropertyValue('field-sizing')).toBe('content');
+  });
+
   describe('without field-sizing', () => {
     const fallback = () => {
       Reflect.set(window, FALLBACKS, { fieldSizing: false });
@@ -454,13 +522,15 @@ describe('growing a textarea', () => {
 
     it('measures again when its width changes', async () => {
       fallback();
-      const { textarea, type, height } = startTextarea({
-        shouldAutoResize: true,
-      });
-      // 30 characters of a 9.6px monospace font fit in 288px, not in 240.
-      type('x '.repeat(15));
+      const text = 'x '.repeat(15);
+      const width = textWidth(text);
+      const { textarea, type, height } = startTextarea(
+        { shouldAutoResize: true },
+        `width: ${Math.floor(width * 0.6)}px;`,
+      );
+      type(text);
       expect(height()).toBe(40);
-      textarea.style.width = '400px';
+      textarea.style.width = `${Math.ceil(width * 1.5)}px`;
       await expect.poll(height).toBe(20);
     });
 
@@ -478,6 +548,29 @@ describe('growing a textarea', () => {
       expect(height()).toBe(100);
       setProps({ shouldAutoResize: false });
       expect(textarea.style.height).toBe('100px');
+      // Turned on again, it measures over the height that stopped it.
+      setProps({ shouldAutoResize: true });
+      expect(textarea.style.height).toBe('40px');
+      // The consumer's own height, there before it started, stays.
+      own.setProps({ shouldAutoResize: false });
+      own.setProps({ shouldAutoResize: true });
+      expect(own.textarea.style.height).toBe('50px');
+    });
+
+    it('measures the layout width, under a scaled ancestor too', () => {
+      fallback();
+      document.body.style.transform = 'scale(0.5)';
+      stops.push(() => document.body.style.removeProperty('transform'));
+      const text = 'x '.repeat(15);
+      // One line wide, though half as wide on screen.
+      const { textarea, type } = startTextarea(
+        { shouldAutoResize: true },
+        `width: ${Math.ceil(textWidth(text) * 1.5)}px;`,
+      );
+      type(text);
+      expect(textarea.style.height).toBe('20px');
+      type(`${text}\n${text}`);
+      expect(textarea.style.height).toBe('40px');
     });
 
     it('removes its height and the mirror when turned off', () => {

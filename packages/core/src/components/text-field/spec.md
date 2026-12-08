@@ -189,7 +189,8 @@ and React never controls the input.
 - **IME composition.** `valueChange` reports composition text, as React Aria,
   Lion and Cube UI Kit do. TextField never writes the value while composing,
   which would break the IME; a write that arrives then waits for
-  `compositionend`.
+  `compositionend`. A clear is the exception (Clearing): it writes at once
+  and ends the composition.
 - **Form reset.** On the form's `reset` event (skipped when
   `defaultPrevented`, as React Aria and Zag do) the field goes back to its
   default, as a native field goes back to its `value` attribute: the
@@ -274,6 +275,13 @@ Aria's SearchField as the references.
 - **Cancelling.** A clear goes through `valueChange` like typing: the
   consumer can cancel it, and a controlled field clears once the consumer
   passes `''` back.
+- **During IME composition** (a phone keyboard composes every word, and
+  stays open while a finger presses the button), a clear the consumer
+  doesn't cancel writes the empty value at once, which ends the
+  composition, instead of waiting for `compositionend` as other writes
+  do: the composed text would stay on screen, and the next composition
+  step would bring it back. An agent's `clear` and `setValue` do the same.
+  Added on 2026-12-08 (owner, #362).
 
 TextField doesn't name the button: a translated "Clear" is the consumer's,
 as every UniAria component leaves visible and accessible text to it.

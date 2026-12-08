@@ -2,9 +2,10 @@
  * TextInput, from the composition spec (`../composition.md`): a native
  * `<input>` or `<textarea>` with TextField's value handling, moved here so
  * every text control shares it. The value is uncontrolled, or controlled and
- * buffered as Cube UI Kit's is; it is never written mid-composition, goes
- * back to its default on a form reset, and is written again after the
- * native reset. Hover and focus come with it. It has no labelling: the
+ * buffered as Cube UI Kit's is; it is never written mid-composition, except
+ * by a text set from elsewhere (a clear, an agent), which ends the
+ * composition; it goes back to its default on a form reset, and is written
+ * again after the native reset. Hover and focus come with it. It has no labelling: the
  * behavior around it (TextField, NumberField, Autocomplete, a consumer's)
  * names it, and maps its `root` part onto its own input.
  *
@@ -145,12 +146,28 @@ export const textInput = defineBehavior({
     /**
      * Sets the text: the one path for typing and an agent (agent bridge
      * spec, Runtime changes 3). Returns whether the value took.
+     *
+     * A text set from elsewhere (a clear, an agent) while an input method
+     * composes ends the composition: the value is written at once, which
+     * makes the browser drop it. Waiting for `compositionend` would keep
+     * the composed text on screen, and the next composition step would
+     * bring it back into the value (a phone keyboard composes every word).
      */
     const setText = (
       typed: string,
       change: ChangeOptions,
       isTyping = false,
-    ): boolean => apply(typed, change, isTyping) === 'taken';
+    ): boolean => {
+      const outcome = apply(typed, change, isTyping);
+      if (outcome === 'taken' && !isTyping && isComposing.get()) {
+        ctx.batch(() => {
+          restoring = undefined;
+          isComposing.set(false);
+          writeAgain();
+        });
+      }
+      return outcome === 'taken';
+    };
 
     // Where the caret goes back to once a cancelled composition ends: an
     // input method owns its text until then (UI SDK's `typed()`).
