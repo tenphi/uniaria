@@ -1,6 +1,9 @@
 # Checkbox spec
 
-Status: approved by @tenphi on 2026-10-15
+Status: approved by @tenphi on 2026-10-15. Changed on 2026-12-08 (owner,
+#362): `isParent`, a group's parent checkbox, whose selected and
+indeterminate states come from its group (CheckboxGroup spec, A parent
+checkbox).
 
 ## Summary
 
@@ -43,7 +46,8 @@ Not part of Checkbox:
 - **Groups.** CheckboxGroup (`../checkbox-group/spec.md`): the `string[]`
   value, the group label, and group-wide disabled, read-only, required and
   invalid states. A checkbox finds its group through `ctx.owner()` and
-  takes them from it; that spec's "A checkbox in a group" has the rules.
+  takes them from it; that spec's "A checkbox in a group" has the rules,
+  and its "A parent checkbox" those of a checkbox with `isParent`.
 - **A disabled `<fieldset>`** disables the input natively, but `isDisabled`
   and `data-disabled` don't follow it. Zag watches for it; UniAria can when a
   form or group needs it.
@@ -90,20 +94,21 @@ part that has none (root AGENTS.md → DOM, lifecycle and SSR).
 
 ## Props
 
-| Prop                    | Type                  | Default   | Bindable | Change event     | Notes                                                                                                                                           |
-| ----------------------- | --------------------- | --------- | -------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| isSelected              | `boolean`             | `false`   | yes      | `selectedChange` | The input's `checked` property. See Selection. The name follows React Aria, Cube UI Kit and ToggleButton. A controlled `null` reads as `false`. |
-| isIndeterminate         | `boolean`             | `false`   | no       | —                | The input's `indeterminate` property. Presentational, as in React Aria and Cube UI Kit: see Selection.                                          |
-| isDisabled              | `boolean`             | `false`   | no       | —                | Native `disabled` on the input, plus Field's `isDisabled` (marks every part, hides the error).                                                  |
-| isFocusableWhenDisabled | `boolean`             | `false`   | no       | —                | As Radio's: `aria-disabled` instead of `disabled`, so a tooltip can explain it; never toggles, never submitted (Resolved questions 3).          |
-| isReadOnly              | `boolean`             | `false`   | no       | —                | `aria-readonly="true"`, and every toggle is cancelled. Not the `readonly` attribute (see Selection). Attribute `readonly`.                      |
-| isRequired              | `boolean`             | `false`   | no       | —                | Field's: `aria-required`, never native `required`.                                                                                              |
-| isInvalid               | `boolean`             | `false`   | no       | —                | Field's: `aria-invalid`, shows and announces the error.                                                                                         |
-| inputId                 | `string \| undefined` | generated | no       | —                | Field's `controlId`: the input's `id` where the input has none of its own.                                                                      |
-| labelElementType        | `string`              | `'label'` | no       | —                | Field's. Pass `'span'` for a label part inside a `label` wrapper or root. The element reads the label's tag.                                    |
-| labelledBy              | `string \| undefined` | —         | no       | —                | Field's.                                                                                                                                        |
-| describedBy             | `string \| undefined` | —         | no       | —                | Field's.                                                                                                                                        |
-| value                   | `string \| undefined` | —         | no       | —                | The key in a CheckboxGroup's value; required in a group. Written to the input's `value` when set, so a form submits it.                         |
+| Prop                    | Type                  | Default   | Bindable | Change event     | Notes                                                                                                                                                                                                                                                                |
+| ----------------------- | --------------------- | --------- | -------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| isSelected              | `boolean`             | `false`   | yes      | `selectedChange` | The input's `checked` property. See Selection. The name follows React Aria, Cube UI Kit and ToggleButton. A controlled `null` reads as `false`.                                                                                                                      |
+| isIndeterminate         | `boolean`             | `false`   | no       | —                | The input's `indeterminate` property. Presentational, as in React Aria and Cube UI Kit: see Selection. Unused on a group's parent checkbox.                                                                                                                          |
+| isDisabled              | `boolean`             | `false`   | no       | —                | Native `disabled` on the input, plus Field's `isDisabled` (marks every part, hides the error).                                                                                                                                                                       |
+| isFocusableWhenDisabled | `boolean`             | `false`   | no       | —                | As Radio's: `aria-disabled` instead of `disabled`, so a tooltip can explain it; never toggles, never submitted (Resolved questions 3).                                                                                                                               |
+| isReadOnly              | `boolean`             | `false`   | no       | —                | `aria-readonly="true"`, and every toggle is cancelled. Not the `readonly` attribute (see Selection). Attribute `readonly`.                                                                                                                                           |
+| isRequired              | `boolean`             | `false`   | no       | —                | Field's: `aria-required`, never native `required`.                                                                                                                                                                                                                   |
+| isInvalid               | `boolean`             | `false`   | no       | —                | Field's: `aria-invalid`, shows and announces the error.                                                                                                                                                                                                              |
+| inputId                 | `string \| undefined` | generated | no       | —                | Field's `controlId`: the input's `id` where the input has none of its own.                                                                                                                                                                                           |
+| labelElementType        | `string`              | `'label'` | no       | —                | Field's. Pass `'span'` for a label part inside a `label` wrapper or root. The element reads the label's tag.                                                                                                                                                         |
+| labelledBy              | `string \| undefined` | —         | no       | —                | Field's.                                                                                                                                                                                                                                                             |
+| describedBy             | `string \| undefined` | —         | no       | —                | Field's.                                                                                                                                                                                                                                                             |
+| value                   | `string \| undefined` | —         | no       | —                | The key in a CheckboxGroup's value; required in a group, except on a parent. Written to the input's `value` when set, so a form submits it.                                                                                                                          |
+| isParent                | `boolean`             | `false`   | no       | —                | The parent ("select all") checkbox of its CheckboxGroup: its selected and indeterminate states come from the group's other checkboxes, and a press selects or clears them (CheckboxGroup spec, A parent checkbox). Attribute `parent`. Does nothing outside a group. |
 
 ## Events
 
@@ -117,7 +122,7 @@ part that has none (root AGENTS.md → DOM, lifecycle and SSR).
 | Field           | Type      | Meaning                                                                                        |
 | --------------- | --------- | ---------------------------------------------------------------------------------------------- |
 | isSelected      | `boolean` | The current state.                                                                             |
-| isIndeterminate | `boolean` | The prop.                                                                                      |
+| isIndeterminate | `boolean` | The prop; a group's parent checkbox's, its group's mixed state.                                |
 | isFocused       | `boolean` | The input has focus.                                                                           |
 | isFocusVisible  | `boolean` | Focus arrived by keyboard or assistive technology.                                             |
 | isHovered       | `boolean` | A mouse or pen is over the wrapper (without one, the root) or the input; never while disabled. |
@@ -152,6 +157,14 @@ accessibility tree reads only the properties), and ARIA in HTML disallows it.
   and Checkbox sets it again while the prop stays true. The consumer clears
   it; a select-all checkbox computes both from its rows, and the APG's
   mixed-state cycle (mixed, all, none, mixed) is consumer logic on top.
+
+  Changed on 2026-12-08 (owner, #362): inside a CheckboxGroup, a checkbox
+  with `isParent` is that select-all checkbox. Its group computes its
+  selected and indeterminate states from the group's other checkboxes, and
+  a press on it selects or clears them (CheckboxGroup spec, A parent
+  checkbox); its own `isIndeterminate` is unused. Anywhere else,
+  indeterminate stays presentational, as above.
+
 - **Read-only.** `aria-readonly="true"`, and Checkbox cancels the input's
   `click` (`preventDefault`), so neither a click, a label click nor Space
   toggles it, and no `input` or `change` fires; the browser restores
@@ -307,8 +320,8 @@ return (
 
 Element attributes: `default-selected`, `indeterminate`, `disabled`,
 `focusable-when-disabled`, `readonly`, `required`, `invalid`, `value`, `group` (the id of its
-`<uni-checkbox-group>`, when not inside it), `labelled-by`,
-`described-by`.
+`<uni-checkbox-group>`, when not inside it), `parent` (its group's parent
+checkbox), `labelled-by`, `described-by`.
 Properties: `isSelected` (controlled), `defaultSelected`, `isIndeterminate`.
 Events: `selectedchange`, `focuschange`. The element adopts the input's
 `checked` property and the label's tag; the input keeps its `id`.
@@ -317,7 +330,8 @@ Events: `selectedchange`, `focuschange`. The element adopts the input's
 
 Checkbox backs UI Kit's Checkbox standalone; inside `Checkbox.Group` it waits
 for CheckboxGroup. Tree's checkboxes and TableView's select-all
-(`isSelected` plus `isIndeterminate`) use it unchanged.
+(`isSelected` plus `isIndeterminate`) use it unchanged; a select-all
+checkbox inside a group can be its parent instead (`isParent`).
 
 - `isSelected`, `defaultSelected` and `onChange(isSelected)` map to
   `isSelected`, `defaultSelected` and `onSelectedChange`. Casting `null` and
