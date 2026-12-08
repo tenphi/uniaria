@@ -1,6 +1,6 @@
 ---
 title: Tree
-description: Nested rows that open and close, with selection or checkboxes, links, typeahead and lazy children.
+description: Nested rows that open and close, with selection or checkboxes, links, typeahead, lazy children and reordering.
 ---
 
 import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
@@ -17,7 +17,8 @@ The tree gets `role="tree"` and each row `role="treeitem"`. UniAria moves
 focus between the rows and handles the arrows, Home and End, the page keys
 and typeahead; Right and Left open and close branches. Rows can be
 selected, checked as checkboxes, or be links, and a row reports `action`
-when it is pressed.
+when it is pressed. A tree can also let people move its rows, with the
+keyboard or a mouse.
 
 It follows the WAI-ARIA [Tree View pattern](https://www.w3.org/WAI/ARIA/apg/patterns/treeview/).
 
@@ -563,6 +564,184 @@ listener, so a row the keyboard moves to exists before the next paint.
 - **Before layout.** Until the scroller has a size (on the server, or in a
   closed popover), the first `initialItemCount` rows render.
 
+### Reordering
+
+With `allowsReordering`, people move rows: up and down, and in and out of
+branches, each row with every row under it. The keyboard and a mouse both
+move them. While a row moves, the tree shows it in its new place, and the
+drop reports `treeReorder` once: apply it to `items`, and the row stays
+there. Until you do, the rows stay as `items` has them.
+
+A row moves through the rows the tree shows, so render the keys in the
+`renderedKeys` state, as a virtualized tree does, rather than every row
+from your data: they follow the move.
+
+<Tabs label="Reordering">
+<Tab label="React">
+
+```tsx
+import { useState } from 'react';
+import type { TreeReorderDetail } from '@uniaria/core/tree';
+import { useTree, useTreeState } from '@uniaria/react/tree';
+
+export function Outline(props: { files: File[] }) {
+  const [files, setFiles] = useState(props.files);
+  const tree = useTree({
+    items: files,
+    defaultExpandedKeys: ['src'],
+    allowsReordering: true,
+    onTreeReorder: (move) => setFiles((list) => moveFile(list, move)),
+  });
+  const keys = useTreeState(tree, (state) => state.renderedKeys);
+  const byKey = new Map(flatten(files).map((file) => [file.key, file]));
+  return (
+    <div {...tree.parts.root} aria-label="Outline">
+      {keys.map((key) => (
+        <div key={key} {...tree.getItemProps('item', key)}>
+          {byKey.get(key)!.items && (
+            <span {...tree.getItemProps('itemToggle', key)} />
+          )}
+          <span {...tree.getItemProps('itemLabel', key)}>
+            {byKey.get(key)!.textValue}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Moves the row `key` under `parent` (`null`: the top level), at `index`. */
+function moveFile(files: File[], { key, parent, index }: TreeReorderDetail) {
+  let moved: File | undefined;
+  const without = (list: File[]): File[] =>
+    list.flatMap((file) => {
+      if (file.key === key) {
+        moved = file;
+        return [];
+      }
+      return [file.items ? { ...file, items: without(file.items) } : file];
+    });
+  const into = (list: File[]): File[] =>
+    parent === null
+      ? list.toSpliced(index, 0, moved!)
+      : list.map((file) =>
+          file.key === parent
+            ? { ...file, items: (file.items ?? []).toSpliced(index, 0, moved!) }
+            : file.items
+              ? { ...file, items: into(file.items) }
+              : file,
+        );
+  return into(without(files));
+}
+```
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+import type { TreeReorderDetail } from '@uniaria/core/tree';
+import { useTree, useTreeState } from '@uniaria/vue/tree';
+import { computed, ref } from 'vue';
+
+const props = defineProps<{ files: File[] }>();
+const files = ref(props.files);
+
+const tree = useTree(() => ({
+  items: files.value,
+  defaultExpandedKeys: ['src'],
+  allowsReordering: true,
+  onTreeReorder: (move: TreeReorderDetail) => {
+    files.value = moveFile(files.value, move);
+  },
+}));
+const keys = useTreeState(tree, (state) => state.renderedKeys);
+const byKey = computed(
+  () => new Map(flatten(files.value).map((file) => [file.key, file])),
+);
+</script>
+
+<template>
+  <div v-bind="tree.parts.root" aria-label="Outline">
+    <div v-for="key in keys" :key="key" v-bind="tree.getItemProps('item', key)">
+      <span
+        v-if="byKey.get(key)!.items"
+        v-bind="tree.getItemProps('itemToggle', key)"
+      />
+      <span v-bind="tree.getItemProps('itemLabel', key)">
+        {{ byKey.get(key)!.textValue }}
+      </span>
+    </div>
+  </div>
+</template>
+```
+
+`moveFile` is the React tab's.
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-tree id="outline" allows-reordering default-expanded-keys='["src"]'>
+  <div data-uni="tree" aria-label="Outline"></div>
+</uni-tree>
+
+<script type="module">
+  import '@uniaria/elements/tree';
+  import { files } from './files.js'; // [{ key, textValue, items? }, …]
+
+  const element = document.querySelector('#outline');
+  // render(keys) as in Virtualization: the rows the tree shows, in order,
+  // a moving row included.
+  element.addEventListener('renderedkeyschange', (event) => {
+    render(event.detail.keys);
+  });
+  element.addEventListener('treereorder', (event) => {
+    element.items = moveFile(element.items, event.detail);
+  });
+  element.items = files;
+</script>
+```
+
+Rows from markup stay where they are, so a reorderable element needs the
+`items` property and renders its rows itself. `moveFile` is the React
+tab's.
+
+</Tab>
+</Tabs>
+
+- **Keyboard.** Enter and Space press a row, so **Alt+Enter** picks it up
+  (⌥↩ on a Mac). Then ArrowUp and ArrowDown move it among the rows on
+  screen, ArrowLeft takes it out of its branch and ArrowRight into the
+  branch above it, and Home and End move it to the first or last place.
+  Enter, Space or Alt+Enter drop it; Escape, Tab or focus going elsewhere
+  puts it back. Focus stays on the row, and other keys do nothing until
+  it drops.
+- **Pointer.** A mouse or pen drags a row once it moves 3px; a press that
+  doesn't move still presses it. Up and down it goes between rows, and
+  each 24px sideways is a level. A copy of the row follows the pointer
+  (`data-drag-preview`), while the row shows where it would drop. Near the
+  edge of a scroller the tree scrolls. Escape ends the drag. Touch scrolls
+  the tree, so it doesn't drag rows.
+- **Where a row goes.** To the top level, or into an open branch. Never
+  into a leaf, a closed branch, or under itself: a row stays on screen
+  with focus. `maxLevel` keeps the deepest row it carries within that
+  level. Disabled rows can't be picked up, and make way for rows that are.
+- **The report.** `treeReorder` gives the row's `key`, its new `parent`
+  (`null` at the top level), its `index` among the parent's children, and
+  `rows`: every row in the new order with its `level`, closed branches'
+  rows included. It comes once, at the drop, and not when the row drops
+  where it started. Leave `items` as they are to refuse it.
+- **Announcements.** Screen readers hear each step: "Picked up Guide, level
+  2 in Docs, position 1 of 2", then where it moves and where it drops.
+  `reorderAnnouncement` words them in your page's language: it gets the
+  step's `type` (`grab`, `move`, `drop`, `cancel`), the row's `label`, its
+  `parent`'s label, its `level`, `position` and the `total` of its
+  siblings.
+- **Virtualized trees** reorder too, among the rows rendered in and near
+  the view: Home and End reach the first and last of those, and a drag
+  near the scroller's edge scrolls on.
+
 ## Anatomy
 
 | Part              | Element                    | Notes                                                                                                                                                                              |
@@ -601,6 +780,9 @@ Every item part carries the row's key in `data-key` in markup.
 | `shouldMeasureItems`                                                                    | `measure-items`                | `boolean`                                        | `false`  | `itemSize` is an estimate, and each rendered row is measured.                                                        |
 | `overscan`                                                                              | `overscan`                     | `number`                                         | `10`     | Rows rendered beyond each edge of the view.                                                                          |
 | `initialItemCount`                                                                      | `initial-item-count`           | `number`                                         | `20`     | Rows rendered before the scroller has a size.                                                                        |
+| `allowsReordering`                                                                      | `allows-reordering`            | `boolean`                                        | `false`  | Rows can be moved with Alt+Enter and dragged (see [Reordering](#reordering)).                                        |
+| `maxLevel`                                                                              | `max-level`                    | `number`                                         | —        | The deepest level a moved row, or a row under it, may reach, from 1.                                                 |
+| `reorderAnnouncement`                                                                   | — (a property)                 | `(message: TreeReorderMessage) => string`        | English  | What screen readers hear for each step of a move. `''` says nothing.                                                 |
 
 ## Events
 
@@ -609,14 +791,17 @@ Every item part carries the row's key in `data-key` in markup.
 | `valuechange`        | `onValueChange`        | `readonly string[]`           | Rows were selected or checked. Never for a value you set.                                                                                     |
 | `expandedkeyschange` | `onExpandedKeysChange` | `readonly string[]`           | A branch opened or closed: a press, a key or an action. Never for keys you set.                                                               |
 | `action`             | `onAction`             | `string` (the key)            | A row was pressed, or Enter or Space reached it, after any other change. Not for a link, which navigates, a disabled row, or the toggle part. |
-| `renderedkeyschange` | `onRenderedKeysChange` | `{ keys: readonly string[] }` | The rows to render changed. Only virtualized trees need it.                                                                                   |
+| `renderedkeyschange` | `onRenderedKeysChange` | `{ keys: readonly string[] }` | The rows to render changed: virtualized trees, and trees that reorder.                                                                        |
+| `treereorder`        | `onTreeReorder`        | `TreeReorderDetail`           | A moved row dropped somewhere new: `{ key, parent, index, rows }`. Apply it to `items` to agree.                                              |
 
 Both changes carry their details second (see
 [Why a value changed](../guide/state.md#why-a-value-changed)): for `value`,
 `option` for a row that selects, `press` for one that checks and
 `navigation` for Shift with a key and Ctrl+A; for `expandedKeys`,
 `trigger` for a press, Enter or Space, `navigation` for Right, Left and
-`*`, and `action` for an action.
+`*`, and `action` for an action. `onTreeReorder` gets them second too,
+with the reason `drag`; calling `cancel()` on them announces the row going
+back rather than dropping, and keeping `items` as they are keeps it there.
 
 The element dispatches each event on itself, bubbling, with the detail in
 `event.detail`; `valuechange` and `expandedkeyschange` are cancelable and
@@ -677,6 +862,9 @@ for one row. On the custom element, read `element.instance.getState()`. See
 | `data-hovered`       | item                           | A mouse or pen is over it, and it isn't disabled.                 |
 | `data-pressed`       | item, itemToggle, itemCheckbox | It is being pressed.                                              |
 | `data-disabled`      | every part                     | The row is disabled, or the whole tree.                           |
+| `data-moving`        | item                           | The row is picked up, or under the row that is.                   |
+| `data-dragging`      | item                           | A pointer drags the row, or the row it is under.                  |
+| `data-drag-preview`  | a copy of the dragged row      | The copy that follows the pointer, above the page.                |
 | `hidden`             | item, empty                    | A row under a closed branch; the empty part while there are rows. |
 
 ```css
@@ -726,6 +914,19 @@ On a row:
 | Ctrl+Shift+Home, Ctrl+Shift+End | `multiple`: selects to the first or last row (⌘ on Apple platforms).                                           |
 | Shift+Space                     | `multiple`: selects the range from the anchor to the row.                                                      |
 | Ctrl+A                          | `multiple`: selects every enabled row on screen (⌘A on Apple platforms).                                       |
+| Alt+Enter                       | With `allowsReordering`: picks the row up with the rows under it, or drops the row picked up.                  |
+
+While a row is picked up:
+
+| Key                     | Behavior                                                                                   |
+| ----------------------- | ------------------------------------------------------------------------------------------ |
+| ArrowDown, ArrowUp      | Moves it past the next or previous row on screen, into an open branch it reaches.          |
+| ArrowRight, ArrowLeft   | Into the branch above it, or out of its own. Swapped right to left.                        |
+| Home, End               | To the first or last place it fits.                                                        |
+| Enter, Space, Alt+Enter | Drops it, and reports `treeReorder` if it moved.                                           |
+| Escape                  | Puts it back.                                                                              |
+| Tab                     | Puts it back, and moves on as usual.                                                       |
+| Any other key           | Nothing, so typeahead, the page keys and `*` don't move focus away from it until it drops. |
 
 A press on a row does what Enter and Space do: a link opens; otherwise the
 row is checked, or selected, a branch without a checkbox opens or closes,
@@ -751,6 +952,9 @@ first.
 - **Focus** moves to the branch that closes around it, and to a
   neighboring row when its row is removed.
 - **Hover** marks the row under a mouse or pen; it doesn't move focus.
+- **Moving rows.** A row picked up keeps focus as it moves, and screen
+  readers hear each step through a live region: its level, its parent and
+  its place among its siblings ("Guide, level 2 in Src, position 1 of 3").
 - **Spoken output.** An open branch in a selecting tree reads "treeitem,
   Docs, expanded, level 1, position 1, not selected, set size 2"; a checked
   leaf "treeitem, Apple, checked, level 2, position 1, set size 2"; a
@@ -779,4 +983,7 @@ first.
 - **UI SDK's tree** is the model for the agent bridge's names and the
   checkbox strategies. It loads children itself; here you load them, with
   `loadingKeys`.
-- **Reordering** isn't here yet.
+- **Reordering** is UI SDK's tree reorder, with React Aria's Alt+Enter to
+  pick a row up where Enter acts. Cube UI Kit's tree table drops only on
+  rows that take children; here a row goes into an open branch only, so
+  it never leaves the screen with focus.

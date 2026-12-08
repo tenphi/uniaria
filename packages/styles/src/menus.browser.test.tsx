@@ -2,7 +2,8 @@
  * Menu's submenus with the default styles, mounted through both adapters
  * with the same markup (spec: Testing → Components): the chevron of an
  * item that opens one, the fill it keeps while its submenu is open, and
- * the submenu beside it, in both directions and in forced colors.
+ * the submenu beside it, in both directions and in forced colors, where
+ * the item under the pointer and the open one take the system highlight.
  */
 
 import '@uniaria/elements/menu';
@@ -12,7 +13,7 @@ import { useBehavior } from '@uniaria/react';
 import { emulateMedia, pointer, releaseInput } from '@uniaria/testing/browser';
 import { afterEach, describe, expect, test } from 'vitest';
 
-import { rgba } from './testing/browser';
+import { rgba, systemColor } from './testing/browser';
 import {
   isChromium,
   mountHtml,
@@ -255,6 +256,29 @@ describe.each(adapters)('%s', (_name, mount) => {
         expect(chevron.content).not.toBe('none');
         expect(chevron.borderRightColor).not.toBe(background);
         expect(rgba(chevron.borderRightColor)[3]).toBe(1);
+      },
+    );
+
+    test.runIf(isChromium)(
+      'in forced colors, the item under the pointer and the one whose submenu is open take the system highlight',
+      async () => {
+        await emulateMedia({ forcedColors: 'active' });
+        await mount();
+        await openShare();
+        const highlight = rgba(systemColor('Highlight'));
+        const text = rgba(systemColor('HighlightText'));
+        for (const row of [item('share'), item('email')]) {
+          expect(style(row).forcedColorAdjust).toBe('none');
+          expect(rgba(style(row).backgroundColor)).toEqual(highlight);
+          expect(rgba(style(row).color)).toEqual(text);
+        }
+        // The chevron draws in the highlight's text.
+        expect(rgba(style(item('share'), '::before').borderRightColor)).toEqual(
+          text,
+        );
+        const rename = item('rename');
+        expect(style(rename).forcedColorAdjust).toBe('auto');
+        expect(rgba(style(rename).backgroundColor)).not.toEqual(highlight);
       },
     );
   });
