@@ -47,8 +47,9 @@ for internal state", and this package's [spec](./spec.md). Local rules:
   plugin. Several apps on one page need their own `app.config.idPrefix`,
   since `useId()` counts per app.
 - `src/conformance-adapter.ts` implements the mount contract and
-  `src/conformance.browser.test.ts` runs every suite. Raise its `phase` as
-  the roadmap advances, and register each new definition in the adapter's
+  `src/conformance-suites.ts` runs every suite, in the four files
+  `src/conformance-<n>.browser.test.ts`. Raise its `phase` as the roadmap
+  advances, and register each new definition in the adapter's
   `definitions` map, as in React's. It binds a template's `id` and
   `aria-haspopup` after `v-bind`, as React's renders them after the spread.
 - `vue` stays a peer dependency (`^3.5.0`: `useId()`).

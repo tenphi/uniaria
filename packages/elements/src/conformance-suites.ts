@@ -1,6 +1,7 @@
 /**
  * Every conformance suite against the custom-elements adapter, up to the
- * roadmap phase it has reached.
+ * roadmap phase it has reached, in four shards that
+ * `conformance-<n>.browser.test.ts` run, so a browser runs them in parallel.
  */
 
 import {
@@ -61,7 +62,27 @@ const componentPhases = new Map<string, number>([
   ['tree', 23],
   ['tag-group', 21],
 ]);
-for (const suite of suites) {
-  const phase = phases.get(suite) ?? componentPhases.get(suite.component) ?? 7;
-  runConformance(elementsAdapter, [suite], { phase });
+
+// A file is what Vitest runs in parallel, and every suite in one file took
+// over five minutes in Chromium. Each of the first three shards holds the
+// slow components it names (Combobox alone takes about 100 seconds), and the
+// fourth holds the rest, new components included, for about as long. Move a
+// component out of the fourth when its file outgrows Combobox's.
+const shards: readonly (readonly string[])[] = [
+  ['combobox'],
+  ['tooltip', 'menu'],
+  ['popover', 'tree', 'select', 'autocomplete', 'form'],
+];
+
+/** Runs the suites of one shard, 1 to 4, in roadmap order. */
+export function runConformanceShard(shard: number): void {
+  for (const suite of suites) {
+    const named = shards.findIndex((components) =>
+      components.includes(suite.component),
+    );
+    if ((named === -1 ? shards.length : named) + 1 !== shard) continue;
+    const phase =
+      phases.get(suite) ?? componentPhases.get(suite.component) ?? 7;
+    runConformance(elementsAdapter, [suite], { phase });
+  }
 }
