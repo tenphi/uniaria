@@ -88,6 +88,18 @@ describe('each thumb', () => {
     });
   });
 
+  it('keeps its value within its bounds when the gaps do not fit', () => {
+    const range = rangeOf(0, 10, 1, 6);
+    const values = valuesOf([0, 5, 10], range);
+    expect(values).toEqual([0, 4, 10]);
+    expect(thumbBounds(values, 1, range)).toEqual({ lower: 4, upper: 4 });
+    values.forEach((value, index) => {
+      const { lower, upper } = thumbBounds(values, index, range);
+      expect(lower).toBeLessThanOrEqual(value);
+      expect(upper).toBeGreaterThanOrEqual(value);
+    });
+  });
+
   it('stops at its bounds, so thumbs never cross or push', () => {
     expect(moveThumb([20, 80], 0, 95, PERCENT)).toEqual([80, 80]);
     expect(moveThumb([20, 80], 1, 3, rangeOf(0, 100, 1, 5))).toEqual([20, 25]);

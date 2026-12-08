@@ -435,6 +435,15 @@ describe('any number of thumbs', () => {
     expect(single.part('input').attrs['aria-label']).toBe('Master');
   });
 
+  it('read thumbLabels only as a list, never a string', () => {
+    const { part } = start({
+      defaultValue: [20, 80],
+      thumbLabels: 'Low' as never,
+    });
+    expect(part('input').attrs['aria-label']).toBe('Minimum');
+    expect(part('endInput').attrs['aria-label']).toBe('Maximum');
+  });
+
   it('move only the keyed thumb, between its neighbours', () => {
     const { instance, changes, commits } = start({
       defaultValue: [20, 50, 80],

@@ -152,7 +152,10 @@ export function sameValues(
 
 /**
  * A thumb's own bounds: the slider's, less its neighbours and the gap
- * (UI SDK's `boundsBetween`).
+ * (UI SDK's `boundsBetween`). They always hold the thumb's value: where the
+ * gaps don't fit in the range, `valuesOf` keeps thumbs closer than the gap,
+ * and bounds past the value would leave a native range with `min` above
+ * `max`.
  */
 export function thumbBounds(
   values: readonly number[],
@@ -160,21 +163,23 @@ export function thumbBounds(
   range: SliderRange,
 ): { readonly lower: number; readonly upper: number } {
   const top = lastStep(range);
+  const value = values[index];
   const before = index > 0 ? values[index - 1] : undefined;
   const after = values[index + 1];
-  return {
-    lower:
-      before === undefined
-        ? range.min
-        : Math.min(top, addDecimal(before, range.gap)),
-    upper:
-      after === undefined
-        ? top
-        : Math.max(
-            range.min,
-            roundToStepPrecision(after - range.gap, range.step),
-          ),
-  };
+  const lower =
+    before === undefined
+      ? range.min
+      : Math.min(top, addDecimal(before, range.gap));
+  const upper =
+    after === undefined
+      ? top
+      : Math.max(
+          range.min,
+          roundToStepPrecision(after - range.gap, range.step),
+        );
+  return value === undefined
+    ? { lower, upper }
+    : { lower: Math.min(lower, value), upper: Math.max(upper, value) };
 }
 
 /**
