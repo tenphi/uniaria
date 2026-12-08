@@ -75,3 +75,11 @@ radio before its group) waits, and links when the owner connects.
 Everything UniAria writes after the first render goes straight to the DOM,
 without a render. Style the state attributes, not framework state, and the
 page looks right from the first paint after hydration.
+
+## Saved preferences
+
+The server can't read localStorage or sessionStorage, so a choice saved
+there, like a dark color scheme, isn't in the server HTML. Keep what the
+server must render in a cookie, and render a color scheme's inline script
+in `<head>`, so the first paint shows the saved scheme. See
+[Preferences](../api/preferences.md#server-rendering).

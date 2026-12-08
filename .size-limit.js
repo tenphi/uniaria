@@ -209,6 +209,21 @@ const gesture = [
   },
 ];
 
+/**
+ * Storages, preferences, the color scheme and the pointer kind (#362).
+ * @type {Check[]}
+ */
+const preferences = [
+  {
+    name: '@uniaria/core/preferences',
+    path: 'packages/core/dist/preferences/index.js',
+    import: {
+      'packages/core/dist/preferences/index.js':
+        '{ createLocalStorage, createSessionStorage, createCookieStorage, createPreference, createColorScheme, createPointerKind }',
+    },
+  },
+];
+
 export default [
   ...adapters,
   ...elements,
@@ -216,4 +231,5 @@ export default [
   ...agent,
   ...asyncOptions,
   ...gesture,
+  ...preferences,
 ];
