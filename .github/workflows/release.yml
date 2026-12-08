@@ -89,22 +89,24 @@ jobs:
       # Its tag goes on the commit checked out and published, not on `main`,
       # which may have moved on since the job started, and its notes are the
       # published changelogs', not the pull requests merged between two tags
-      # (#354).
+      # (#354): back to the last version npm has, compared from the commit
+      # npm published it from, so a version that was never published still
+      # shows (#381).
       - name: Create the GitHub release
         if: steps.changesets.outputs.published == 'true'
         uses: actions/github-script@v9.0.0
         with:
           script: |
-            const { readChangelogs, releaseNotes } = await import(
+            const { publishedReleaseNotes } = await import(
               `${process.env.GITHUB_WORKSPACE}/scripts/release-notes.mjs`
             );
             const [first] = JSON.parse(
               process.env.PUBLISHED_PACKAGES,
             );
             const tag = `v${first.version}`;
-            const body = releaseNotes(
+            const body = await publishedReleaseNotes(
               first.version,
-              readChangelogs(process.env.GITHUB_WORKSPACE),
+              process.env.GITHUB_WORKSPACE,
               { repo: `${context.repo.owner}/${context.repo.repo}` },
             );
             await github.rest.repos.createRelease({

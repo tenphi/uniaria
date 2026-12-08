@@ -217,6 +217,68 @@ describe('in a group', () => {
     expect(items[0]!.connect().trigger.attrs.disabled).toBeUndefined();
   });
 
+  it('keeps the expanded one with isCollapsible: false, refusing every way to collapse it', () => {
+    const { group, items, log, expanded } = faq({
+      isCollapsible: false,
+      defaultValue: ['returns'],
+    });
+    const [shipping, returns] = items;
+    const trigger = () => returns!.connect().trigger.attrs;
+    expect(trigger()['aria-disabled']).toBe('true');
+    expect(trigger().disabled).toBeUndefined();
+    expect(trigger()['data-disabled']).toBeUndefined();
+    expect(trigger().tabindex).toBe('0');
+    expect(returns!.getState().isDisabled).toBe(false);
+    expect(shipping!.connect().trigger.attrs['aria-disabled']).toBeUndefined();
+
+    returns!.actions.collapse();
+    expect(returns!.api.setExpanded(false, { reason: 'action' })).toBe(false);
+    expect(log).toEqual([]);
+    expect(expanded()).toEqual(['returns']);
+
+    // Another one replaces it, and is kept in its place.
+    shipping!.actions.expand();
+    expect(expanded()).toEqual(['shipping']);
+    expect(trigger()['aria-disabled']).toBeUndefined();
+    expect(shipping!.connect().trigger.attrs['aria-disabled']).toBe('true');
+
+    // Not with several expanded, nor once collapsible again.
+    group.setProps({
+      ...group.getProps(),
+      allowsMultipleExpanded: true,
+    } as never);
+    group.sync();
+    expect(shipping!.connect().trigger.attrs['aria-disabled']).toBeUndefined();
+    shipping!.actions.collapse();
+    expect(expanded()).toEqual([]);
+  });
+
+  it('expands none by itself with isCollapsible: false', () => {
+    const { items, log, expanded } = faq({ isCollapsible: false });
+    expect(expanded()).toEqual([]);
+    expect(log).toEqual([]);
+    expect(
+      items.map((item) => item.connect().trigger.attrs['aria-disabled']),
+    ).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('lets a disabled group or disclosure win over keeping one expanded', () => {
+    const { group, items } = faq({
+      isCollapsible: false,
+      isDisabled: true,
+      defaultValue: ['returns'],
+    });
+    const trigger = () => items[1]!.connect().trigger.attrs;
+    expect(trigger().disabled).toBe('');
+    expect(trigger()['aria-disabled']).toBeUndefined();
+    expect(trigger()['data-disabled']).toBe('');
+
+    group.setProps({ ...group.getProps(), isDisabled: false } as never);
+    group.sync();
+    expect(trigger().disabled).toBeUndefined();
+    expect(trigger()['aria-disabled']).toBe('true');
+  });
+
   it('shows the panel of an expanded one before it starts: the first render and server HTML', () => {
     // React's and Vue's context link the group after setup, on the first
     // render, before anything starts.

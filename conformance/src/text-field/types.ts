@@ -14,6 +14,10 @@ export interface TextFieldProps {
   labelElementType: string;
   labelledBy: string | undefined;
   describedBy: string | undefined;
+  /** Added on 2026-12-08 (owner, #362): a textarea grows with its text. */
+  shouldAutoResize: boolean;
+  /** Added on 2026-12-08 (owner, #362): the keys that submit a textarea. */
+  submitShortcut: 'enter' | 'mod+enter' | undefined;
 }
 
 export interface TextFieldState {

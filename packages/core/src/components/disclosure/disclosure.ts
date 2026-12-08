@@ -16,6 +16,11 @@
  *
  * A panel that collapses with focus inside gives focus to its trigger, so it
  * isn't lost to the page (spec, Focus).
+ *
+ * A disclosure its group keeps expanded (`isCollapsible: false`, spec,
+ * Keeping one expanded) passes Button a focusable disabled state, so the
+ * trigger is `aria-disabled` and takes no press or hover, while its own
+ * state attributes, `data-disabled` included, stay the disclosure's.
  */
 
 import {
@@ -71,6 +76,11 @@ export const disclosure = defineBehavior({
       props.value() === undefined ? undefined : ctx.owner(disclosureGroup);
     const isDisabled = () =>
       props.isDisabled() || (group()?.state().isDisabled ?? false);
+    /** Whether its group keeps it expanded: its trigger can't collapse it. */
+    const isKept = () => {
+      const value = props.value();
+      return value !== undefined && (group()?.api.isKept(value) ?? false);
+    };
 
     // In a group, the value is the group's. While the group reports a
     // change it made, the bindable reads the state before it, so the
@@ -170,7 +180,9 @@ export const disclosure = defineBehavior({
         // Whatever the trigger is, so Button gives it the right role and
         // keys.
         elementType: partElement(ctx, 'trigger')?.localName ?? 'button',
-        isDisabled: isDisabled(),
+        // Kept expanded: `aria-disabled`, focusable, taking no press.
+        isDisabled: isDisabled() || isKept(),
+        isFocusableWhenDisabled: !isDisabled() && isKept(),
         shouldPreventFocusOnPress: props.shouldPreventFocusOnPress(),
         onPress: (pressEvent: PressEvent) =>
           setExpanded(!isExpanded(), changeOf('trigger', pressEvent)),
@@ -235,6 +247,7 @@ export const disclosure = defineBehavior({
       group,
       isExpanded,
       isDisabled,
+      isKept,
       setExpanded,
       expand: () => setExpanded(true, changeOf('action')),
       collapse: () => setExpanded(false, changeOf('action')),

@@ -96,3 +96,31 @@ it('takes the state of a group further down the page at once', async () => {
   expect(returns.hasAttribute('data-exiting')).toBe(false);
   expect(returns.style.getPropertyValue('--panel-height')).toBe('0px');
 });
+
+it('keeps the expanded one with collapsible="false", and lets it go without', async () => {
+  await import('./disclosure-group');
+  const container = document.createElement('div');
+  container.innerHTML = group(
+    `collapsible="false" default-value='["shipping"]'`,
+    disclosure('shipping') + disclosure('returns'),
+  );
+  document.body.append(container);
+  await frames();
+  const element = container.querySelector('uni-disclosure-group')!;
+  const trigger = container.querySelector<HTMLButtonElement>(
+    'uni-disclosure[value="shipping"] [data-element="Trigger"]',
+  )!;
+  expect(element.isCollapsible).toBe(false);
+  expect(trigger.getAttribute('aria-disabled')).toBe('true');
+  expect(trigger.disabled).toBe(false);
+  trigger.click();
+  await frames();
+  expect(trigger.getAttribute('aria-expanded')).toBe('true');
+
+  element.removeAttribute('collapsible');
+  await frames();
+  expect(trigger.hasAttribute('aria-disabled')).toBe(false);
+  trigger.click();
+  await frames();
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+});

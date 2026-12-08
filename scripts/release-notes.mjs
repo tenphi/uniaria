@@ -7,8 +7,14 @@
  * Each change shows once, under the heaviest bump it made, with the
  * packages it changed: Changesets writes a change into the changelog of
  * every package it bumps. "Updated dependencies" entries are left out,
- * since the packages share one version. The notes end with a link that
- * compares the version with the one before it.
+ * since the packages share one version.
+ *
+ * A version can be versioned and never published (0.18.0 was, #381), so the
+ * notes take every section back to the last version npm has, and the link
+ * that ends them compares the source npm published that version from (its
+ * provenance) with this one: the tag of a version that never shipped
+ * doesn't exist, and older tags went on `main`, not the published commit
+ * (#354).
  *
  * Usage: `node scripts/release-notes.mjs <version>` prints the notes the
  * release workflow posts.
@@ -20,24 +26,32 @@ import { fileURLToPath } from 'node:url';
 const KINDS = ['Major Changes', 'Minor Changes', 'Patch Changes'];
 
 /**
- * The section of one version in a changelog, from its `## <version>`
- * heading to the next, and the version before it.
+ * The sections of a changelog from `version`'s `## <version>` heading down
+ * to the first older version `isPublished` accepts: the versions, newest
+ * first, their lines, and that published version, if any.
  */
-function sectionOf(text, version) {
+function sectionsOf(text, version, isPublished) {
   const lines = text.split('\n');
   const start = lines.findIndex((line) => line.trim() === `## ${version}`);
   if (start === -1) return null;
+  const versions = [version];
   let end = lines.length;
   let previous = null;
   for (let index = start + 1; index < lines.length; index += 1) {
     const heading = /^## (\S+)/.exec(lines[index]);
-    if (heading) {
+    if (!heading) continue;
+    if (isPublished(heading[1])) {
       end = index;
       previous = heading[1];
       break;
     }
+    versions.push(heading[1]);
   }
-  return { lines: lines.slice(start + 1, end), previous };
+  return {
+    lines: lines.slice(start + 1, end).filter((line) => !/^## /.test(line)),
+    versions,
+    previous,
+  };
 }
 
 /**
@@ -75,17 +89,31 @@ function entriesOf(lines) {
 /**
  * The notes for `version` from the packages' changelogs
  * (`[{ name, text }]`), or `null` when none has the version.
+ *
+ * - `isPublished(version)` says whether an older version reached npm; the
+ *   notes also hold the sections of every version after the last one that
+ *   did. Without it, every version did.
+ * - `base` is the ref the link compares from, by default that last
+ *   published version's tag.
  */
-export function releaseNotes(version, changelogs, { repo } = {}) {
+export function releaseNotes(
+  version,
+  changelogs,
+  { repo, isPublished = () => true, base } = {},
+) {
   /** @type {Map<string, { kind: string, text: string, packages: string[] }>} */
   const changes = new Map();
   let previous = null;
+  let skipped = [];
   let hasVersion = false;
   for (const { name, text } of changelogs) {
-    const section = sectionOf(text, version);
+    const section = sectionsOf(text, version, isPublished);
     if (!section) continue;
     hasVersion = true;
     previous ??= section.previous;
+    if (section.versions.length > skipped.length + 1) {
+      skipped = section.versions.slice(1);
+    }
     for (const entry of entriesOf(section.lines)) {
       const body = entry.lines.join('\n');
       const known = changes.get(body);
@@ -101,6 +129,12 @@ export function releaseNotes(version, changelogs, { repo } = {}) {
   }
   if (!hasVersion) return null;
   const blocks = [];
+  if (skipped.length > 0) {
+    const list = skipped.toReversed().join(', ');
+    blocks.push(
+      `_With the changes of ${list}, versioned but never published._`,
+    );
+  }
   for (const kind of KINDS) {
     const ofKind = [...changes.values()].filter(
       (change) => change.kind === kind,
@@ -112,14 +146,99 @@ export function releaseNotes(version, changelogs, { repo } = {}) {
     );
     blocks.push(`## ${kind}\n\n${items.join('\n\n')}`);
   }
-  if (blocks.length === 0)
+  if (changes.size === 0)
     blocks.push('No changes beyond updated dependencies.');
-  if (repo && previous) {
+  const from = base ?? (previous && `v${previous}`);
+  if (repo && from) {
     blocks.push(
-      `**Full changelog**: https://github.com/${repo}/compare/v${previous}...v${version}`,
+      `**Full changelog**: https://github.com/${repo}/compare/${from}...v${version}`,
     );
   }
   return `${blocks.join('\n\n')}\n`;
+}
+
+const REGISTRY = 'https://registry.npmjs.org';
+
+/**
+ * The versions of `name` on npm, or `null` when the registry can't say:
+ * the notes then count every version as published, as before #381.
+ */
+export async function publishedVersions(
+  name,
+  { fetch = globalThis.fetch } = {},
+) {
+  try {
+    const response = await fetch(`${REGISTRY}/${name.replace('/', '%2f')}`, {
+      headers: { accept: 'application/vnd.npm.install-v1+json' },
+    });
+    if (!response.ok) return null;
+    const { versions } = await response.json();
+    return new Set(Object.keys(versions ?? {}));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The commit npm published `name@version` from, read from its provenance,
+ * or `null` without one.
+ */
+export async function publishedSource(
+  name,
+  version,
+  { fetch = globalThis.fetch } = {},
+) {
+  try {
+    const response = await fetch(
+      `${REGISTRY}/-/npm/v1/attestations/${name}@${version}`,
+    );
+    if (!response.ok) return null;
+    const { attestations = [] } = await response.json();
+    for (const { predicateType, bundle } of attestations) {
+      if (!predicateType.startsWith('https://slsa.dev/provenance/')) continue;
+      const payload = bundle?.dsseEnvelope?.payload;
+      if (!payload) continue;
+      const { predicate } = JSON.parse(
+        Buffer.from(payload, 'base64').toString('utf8'),
+      );
+      const commit =
+        predicate?.buildDefinition?.resolvedDependencies?.[0]?.digest
+          ?.gitCommit;
+      if (/^[0-9a-f]{40}$/.test(commit ?? '')) return commit;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The notes the release workflow posts for `version`: the changelogs in
+ * `root`, back to the last version `@uniaria/core` has on npm, compared
+ * from the commit that version was published from, else from its tag.
+ * `@uniaria/core` because every package shares its version and it was
+ * published first.
+ */
+export async function publishedReleaseNotes(
+  version,
+  root,
+  { repo, fetch = globalThis.fetch } = {},
+) {
+  const changelogs = readChangelogs(root);
+  const published = await publishedVersions('@uniaria/core', { fetch });
+  const isPublished = published
+    ? (candidate) => published.has(candidate)
+    : undefined;
+  const notes = releaseNotes(version, changelogs, { repo, isPublished });
+  if (notes === null || !published) return notes;
+  const previous = changelogs
+    .map(({ text }) => sectionsOf(text, version, isPublished)?.previous)
+    .find(Boolean);
+  if (!previous) return notes;
+  const base = await publishedSource('@uniaria/core', previous, { fetch });
+  return base
+    ? releaseNotes(version, changelogs, { repo, isPublished, base })
+    : notes;
 }
 
 /** The changelogs of the packages in `packages/`, by package name. */
@@ -157,7 +276,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.exit(1);
   }
   const root = fileURLToPath(new URL('..', import.meta.url));
-  const notes = releaseNotes(version, readChangelogs(root), {
+  const notes = await publishedReleaseNotes(version, root, {
     repo: process.env.GITHUB_REPOSITORY ?? 'tenphi/uniaria',
   });
   if (notes === null) {

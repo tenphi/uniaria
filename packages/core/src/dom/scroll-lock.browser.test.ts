@@ -327,9 +327,9 @@ describe('lockScroll on iOS', () => {
       const { scroller, far, scrollTo } = render();
       lock()();
       far.focus();
-      // WebKit scrolls a frame later.
-      await frames();
-      expect(scroller.scrollTop).toBeGreaterThan(0);
+      // WebKit scrolls a frame or more later: two frames weren't always
+      // enough on a busy machine, so wait for the browser's own scroll.
+      await vi.waitFor(() => expect(scroller.scrollTop).toBeGreaterThan(0));
       expect(scrollTo).not.toHaveBeenCalled();
     });
   });

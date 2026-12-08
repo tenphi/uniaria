@@ -9,7 +9,9 @@
  * fallback. Touch scenarios need real touch input, which only Chromium
  * takes; elsewhere they are skipped. Nested pressables need a second
  * component and join with the first composite. Phase 3 adds `focusChange`,
- * from the gate 3 API review (@tenphi, 2026-10-16).
+ * from the gate 3 API review (@tenphi, 2026-10-16). `isPending` joined the
+ * public state on 2026-12-08 (owner, #362): the exact public-state scenario
+ * is phase 25, with the pending suite (`./pending.conformance.ts`).
  */
 
 import { defineConformance, h } from '@uniaria/testing';
@@ -21,6 +23,13 @@ import type { ButtonProps, ButtonState, PressEvent } from './types';
 type MountedButton = Mounted<ButtonProps, ButtonState>;
 
 const PRESS_EVENTS = ['pressStart', 'pressEnd', 'press'];
+
+/**
+ * `isPending` in the public state (spec, Pending; owner, 2026-12-08,
+ * #362): the exact public-state scenario lists it, so it waits for the
+ * phase the pending suite runs at (`./pending.conformance.ts`).
+ */
+const PENDING = { phase: 25 } as const;
 
 const STATE_ATTRIBUTES = [
   'data-pressed',
@@ -702,6 +711,7 @@ export const buttonConformance = defineConformance<ButtonProps, ButtonState>(
             isFocused: false,
             isFocusVisible: false,
             isDisabled: false,
+            isPending: false,
           });
           mounted.part().focus();
           expect(mounted.state().isFocused).toBe(true);
@@ -712,6 +722,7 @@ export const buttonConformance = defineConformance<ButtonProps, ButtonState>(
           await mounted.setProps({ isDisabled: true });
           expect(mounted.state().isDisabled).toBe(true);
         },
+        PENDING,
       );
 
       scenario(

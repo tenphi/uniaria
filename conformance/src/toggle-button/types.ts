@@ -16,6 +16,10 @@ export interface ToggleButtonProps {
   shouldPreventFocusOnPress: boolean;
 }
 
-export interface ToggleButtonState extends ButtonState {
+/**
+ * Button's state without `isPending`: a composed button never goes pending
+ * (Button spec, Pending; owner, 2026-12-08, #362).
+ */
+export interface ToggleButtonState extends Omit<ButtonState, 'isPending'> {
   isSelected: boolean;
 }
