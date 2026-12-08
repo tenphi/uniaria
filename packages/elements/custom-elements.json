@@ -6796,6 +6796,122 @@
           "superclass": { "name": "HTMLElement" },
           "attributes": [
             {
+              "name": "has-suggestions",
+              "description": "Sets `hasSuggestions`.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "hasSuggestions"
+            },
+            {
+              "name": "default-open",
+              "description": "The starting `isOpen`, while the `isOpen` property is unset.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "defaultOpen"
+            },
+            {
+              "name": "allows-custom-value",
+              "description": "Sets `allowsCustomValue`.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "allowsCustomValue"
+            },
+            {
+              "name": "popover-trigger",
+              "description": "Sets `popoverTrigger`.",
+              "type": { "text": "string" },
+              "default": "\"input\"",
+              "fieldName": "popoverTrigger"
+            },
+            {
+              "name": "filter",
+              "description": "Sets `filter`.",
+              "type": { "text": "string" },
+              "fieldName": "filter"
+            },
+            {
+              "name": "highlight-first-match",
+              "description": "Sets `shouldHighlightFirstMatch`.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "shouldHighlightFirstMatch"
+            },
+            {
+              "name": "loading",
+              "description": "Sets `isLoading`.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isLoading"
+            },
+            {
+              "name": "loading-delay",
+              "description": "Sets `loadingDelay`.",
+              "type": { "text": "number" },
+              "default": "1000",
+              "fieldName": "loadingDelay"
+            },
+            {
+              "name": "focus-wrap",
+              "description": "Sets `shouldFocusWrap`.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "shouldFocusWrap"
+            },
+            {
+              "name": "position-area",
+              "description": "Sets `positionArea`.",
+              "type": { "text": "string" },
+              "default": "\"block-end span-inline-end\"",
+              "fieldName": "positionArea"
+            },
+            {
+              "name": "position-try-fallbacks",
+              "description": "Sets `positionTryFallbacks`.",
+              "type": { "text": "string" },
+              "default": "\"flip-block, flip-inline\"",
+              "fieldName": "positionTryFallbacks"
+            },
+            {
+              "name": "locale",
+              "description": "Sets `locale`.",
+              "type": { "text": "string" },
+              "fieldName": "locale"
+            },
+            {
+              "name": "button-label",
+              "description": "Sets `buttonLabel`.",
+              "type": { "text": "string" },
+              "default": "\"Show suggestions\"",
+              "fieldName": "buttonLabel"
+            },
+            {
+              "name": "item-size",
+              "description": "Sets `itemSize`.",
+              "type": { "text": "number" },
+              "fieldName": "itemSize"
+            },
+            {
+              "name": "measure-items",
+              "description": "Sets `shouldMeasureItems`.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "shouldMeasureItems"
+            },
+            {
+              "name": "overscan",
+              "description": "Sets `overscan`.",
+              "type": { "text": "number" },
+              "default": "10",
+              "fieldName": "overscan"
+            },
+            {
+              "name": "initial-item-count",
+              "description": "Sets `initialItemCount`.",
+              "type": { "text": "number" },
+              "default": "20",
+              "fieldName": "initialItemCount"
+            },
+            {
               "name": "disabled-keys",
               "description": "Locked values: they stay, read as disabled, and can't be added once removed.",
               "type": { "text": "readonly string[]" },
@@ -6953,6 +7069,200 @@
               "type": { "text": "string" },
               "description": "The text being typed.",
               "default": "\"\""
+            },
+            {
+              "kind": "field",
+              "name": "hasSuggestions",
+              "type": { "text": "boolean" },
+              "description": "The `hasSuggestions` prop.",
+              "default": "false",
+              "attribute": "has-suggestions"
+            },
+            {
+              "kind": "field",
+              "name": "items",
+              "type": { "text": "unknown[]" },
+              "description": "The `items` prop.",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "getKey",
+              "type": { "text": "string" },
+              "description": "The `getKey` prop."
+            },
+            {
+              "kind": "field",
+              "name": "getTextValue",
+              "type": { "text": "string" },
+              "description": "The `getTextValue` prop."
+            },
+            {
+              "kind": "field",
+              "name": "isItemDisabled",
+              "type": { "text": "string" },
+              "description": "The `isItemDisabled` prop."
+            },
+            {
+              "kind": "field",
+              "name": "getChildren",
+              "type": { "text": "string" },
+              "description": "The `getChildren` prop."
+            },
+            {
+              "kind": "field",
+              "name": "isOpen",
+              "type": { "text": "boolean" },
+              "description": "The current `isOpen`. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultOpen",
+              "type": { "text": "boolean" },
+              "description": "The starting `isOpen`, while `isOpen` is unset.",
+              "default": "false",
+              "attribute": "default-open"
+            },
+            {
+              "kind": "field",
+              "name": "allowsCustomValue",
+              "type": { "text": "boolean" },
+              "description": "The `allowsCustomValue` prop.",
+              "default": "false",
+              "attribute": "allows-custom-value"
+            },
+            {
+              "kind": "field",
+              "name": "popoverTrigger",
+              "type": { "text": "string" },
+              "description": "The `popoverTrigger` prop.",
+              "default": "\"input\"",
+              "attribute": "popover-trigger"
+            },
+            {
+              "kind": "field",
+              "name": "filter",
+              "type": { "text": "string" },
+              "description": "The `filter` prop.",
+              "attribute": "filter"
+            },
+            {
+              "kind": "field",
+              "name": "getKeywords",
+              "type": { "text": "string" },
+              "description": "The `getKeywords` prop."
+            },
+            {
+              "kind": "field",
+              "name": "shouldHighlightFirstMatch",
+              "type": { "text": "boolean" },
+              "description": "The `shouldHighlightFirstMatch` prop.",
+              "default": "false",
+              "attribute": "highlight-first-match"
+            },
+            {
+              "kind": "field",
+              "name": "isLoading",
+              "type": { "text": "boolean" },
+              "description": "The `isLoading` prop.",
+              "default": "false",
+              "attribute": "loading"
+            },
+            {
+              "kind": "field",
+              "name": "loadingDelay",
+              "type": { "text": "number" },
+              "description": "The `loadingDelay` prop.",
+              "default": "1000",
+              "attribute": "loading-delay"
+            },
+            {
+              "kind": "field",
+              "name": "shouldFocusWrap",
+              "type": { "text": "boolean" },
+              "description": "The `shouldFocusWrap` prop.",
+              "default": "false",
+              "attribute": "focus-wrap"
+            },
+            {
+              "kind": "field",
+              "name": "positionArea",
+              "type": { "text": "string" },
+              "description": "The `positionArea` prop.",
+              "default": "\"block-end span-inline-end\"",
+              "attribute": "position-area"
+            },
+            {
+              "kind": "field",
+              "name": "positionTryFallbacks",
+              "type": { "text": "string" },
+              "description": "The `positionTryFallbacks` prop.",
+              "default": "\"flip-block, flip-inline\"",
+              "attribute": "position-try-fallbacks"
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": { "text": "string" },
+              "description": "The `locale` prop.",
+              "attribute": "locale"
+            },
+            {
+              "kind": "field",
+              "name": "buttonLabel",
+              "type": { "text": "string" },
+              "description": "The `buttonLabel` prop.",
+              "default": "\"Show suggestions\"",
+              "attribute": "button-label"
+            },
+            {
+              "kind": "field",
+              "name": "optionCountAnnouncement",
+              "type": { "text": "object" },
+              "description": "The `optionCountAnnouncement` prop."
+            },
+            {
+              "kind": "field",
+              "name": "listId",
+              "type": { "text": "string" },
+              "description": "The `listId` prop."
+            },
+            {
+              "kind": "field",
+              "name": "virtualizer",
+              "type": { "text": "string" },
+              "description": "The `virtualizer` prop."
+            },
+            {
+              "kind": "field",
+              "name": "itemSize",
+              "type": { "text": "number" },
+              "description": "The `itemSize` prop.",
+              "attribute": "item-size"
+            },
+            {
+              "kind": "field",
+              "name": "shouldMeasureItems",
+              "type": { "text": "boolean" },
+              "description": "The `shouldMeasureItems` prop.",
+              "default": "false",
+              "attribute": "measure-items"
+            },
+            {
+              "kind": "field",
+              "name": "overscan",
+              "type": { "text": "number" },
+              "description": "The `overscan` prop.",
+              "default": "10",
+              "attribute": "overscan"
+            },
+            {
+              "kind": "field",
+              "name": "initialItemCount",
+              "type": { "text": "number" },
+              "description": "The `initialItemCount` prop.",
+              "default": "20",
+              "attribute": "initial-item-count"
             },
             {
               "kind": "field",
@@ -7189,6 +7499,16 @@
             },
             {
               "kind": "method",
+              "name": "open",
+              "description": "The `open` action, as `instance.actions.open()`."
+            },
+            {
+              "kind": "method",
+              "name": "close",
+              "description": "The `close` action, as `instance.actions.close()`."
+            },
+            {
+              "kind": "method",
               "name": "clear",
               "description": "The `clear` action, as `instance.actions.clear()`."
             }
@@ -7205,6 +7525,11 @@
               "description": "The text changed: typing, pasting, Escape, or an addition taking the text out. `detail` is the new `inputValue`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
+              "name": "openchange",
+              "type": { "text": "CustomEvent<boolean>" },
+              "description": "`detail` is the new `isOpen`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+            },
+            {
               "name": "focuschange",
               "type": { "text": "CustomEvent" },
               "description": "Focus entered or left the field. The input, the tags and their remove buttons count as one."
@@ -7213,6 +7538,11 @@
               "name": "tagschange",
               "type": { "text": "CustomEvent" },
               "description": "A tag came, went or changed its text, its lock or its error. For custom elements, which render their tags from it."
+            },
+            {
+              "name": "renderedkeyschange",
+              "type": { "text": "CustomEvent" },
+              "description": "`renderedKeysChange`, with its details in `detail`."
             }
           ]
         }

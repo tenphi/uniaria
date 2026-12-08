@@ -2664,6 +2664,108 @@
       },
       "attributes": [
         {
+          "name": "has-suggestions",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `hasSuggestions`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "default-open",
+          "description": {
+            "kind": "markdown",
+            "value": "The starting `isOpen`, while the `isOpen` property is unset."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "allows-custom-value",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `allowsCustomValue`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "popover-trigger",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `popoverTrigger`."
+          }
+        },
+        {
+          "name": "filter",
+          "description": { "kind": "markdown", "value": "Sets `filter`." }
+        },
+        {
+          "name": "highlight-first-match",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `shouldHighlightFirstMatch`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "loading",
+          "description": { "kind": "markdown", "value": "Sets `isLoading`." },
+          "valueSet": "v"
+        },
+        {
+          "name": "loading-delay",
+          "description": { "kind": "markdown", "value": "Sets `loadingDelay`." }
+        },
+        {
+          "name": "focus-wrap",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `shouldFocusWrap`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "position-area",
+          "description": { "kind": "markdown", "value": "Sets `positionArea`." }
+        },
+        {
+          "name": "position-try-fallbacks",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `positionTryFallbacks`."
+          }
+        },
+        {
+          "name": "locale",
+          "description": { "kind": "markdown", "value": "Sets `locale`." }
+        },
+        {
+          "name": "button-label",
+          "description": { "kind": "markdown", "value": "Sets `buttonLabel`." }
+        },
+        {
+          "name": "item-size",
+          "description": { "kind": "markdown", "value": "Sets `itemSize`." }
+        },
+        {
+          "name": "measure-items",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `shouldMeasureItems`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "overscan",
+          "description": { "kind": "markdown", "value": "Sets `overscan`." }
+        },
+        {
+          "name": "initial-item-count",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `initialItemCount`."
+          }
+        },
+        {
           "name": "disabled-keys",
           "description": {
             "kind": "markdown",
@@ -3670,14 +3772,14 @@
           "name": "Arrow",
           "description": {
             "kind": "markdown",
-            "value": "- `arrow` of `<uni-popover>`: Optional.\n- `arrow` of `<uni-tooltip>`: Optional.\n- `arrow` of `<uni-select>`: Optional.\n- `arrow` of `<uni-combobox>`: Optional.\n- `arrow` of `<uni-menu>`: Optional, as on Popover."
+            "value": "- `arrow` of `<uni-popover>`: Optional.\n- `arrow` of `<uni-tooltip>`: Optional.\n- `arrow` of `<uni-select>`: Optional.\n- `arrow` of `<uni-combobox>`: Optional.\n- `arrow` of `<uni-menu>`: Optional, as on Popover.\n- `arrow` of `<uni-tag-field>`."
           }
         },
         {
           "name": "Button",
           "description": {
             "kind": "markdown",
-            "value": "- `button` of `<uni-autocomplete>`.\n- `button` of `<uni-combobox>`: Optional."
+            "value": "- `button` of `<uni-autocomplete>`.\n- `button` of `<uni-combobox>`: Optional.\n- `button` of `<uni-tag-field>`."
           }
         },
         {
@@ -3719,7 +3821,7 @@
           "name": "Empty",
           "description": {
             "kind": "markdown",
-            "value": "- `empty` of `<uni-listbox>`: Optional.\n- `empty` of `<uni-select>`: Optional, inside the popover and outside the list: your \"No items\" text, hidden while there are options.\n- `empty` of `<uni-autocomplete>`: Optional.\n- `empty` of `<uni-combobox>`: Optional, inside the popover and outside the list.\n- `empty` of `<uni-menu-list>`: Optional.\n- `empty` of `<uni-menu>`: Optional, as on MenuList.\n- `empty` of `<uni-tag-group>`: Optional.\n- `empty` of `<uni-tree>`: Optional."
+            "value": "- `empty` of `<uni-listbox>`: Optional.\n- `empty` of `<uni-select>`: Optional, inside the popover and outside the list: your \"No items\" text, hidden while there are options.\n- `empty` of `<uni-autocomplete>`: Optional.\n- `empty` of `<uni-combobox>`: Optional, inside the popover and outside the list.\n- `empty` of `<uni-menu-list>`: Optional.\n- `empty` of `<uni-menu>`: Optional, as on MenuList.\n- `empty` of `<uni-tag-group>`: Optional.\n- `empty` of `<uni-tag-field>`.\n- `empty` of `<uni-tree>`: Optional."
           }
         },
         {
@@ -3768,14 +3870,14 @@
           "name": "Group",
           "description": {
             "kind": "markdown",
-            "value": "- `group` of `<uni-listbox>`, an item: give it a `data-key`: One per section.\n- `group` of `<uni-select>`, an item: give it a `data-key`.\n- `group` of `<uni-autocomplete>`, an item: give it a `data-key`.\n- `group` of `<uni-combobox>`, an item: give it a `data-key`.\n- `group` of `<uni-menu-list>`, an item: give it a `data-key`: One per item with children: `role=\"group\"`, named by its label.\n- `group` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list."
+            "value": "- `group` of `<uni-listbox>`, an item: give it a `data-key`: One per section.\n- `group` of `<uni-select>`, an item: give it a `data-key`.\n- `group` of `<uni-autocomplete>`, an item: give it a `data-key`.\n- `group` of `<uni-combobox>`, an item: give it a `data-key`.\n- `group` of `<uni-menu-list>`, an item: give it a `data-key`: One per item with children: `role=\"group\"`, named by its label.\n- `group` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list.\n- `group` of `<uni-tag-field>`, an item: give it a `data-key`."
           }
         },
         {
           "name": "GroupLabel",
           "description": {
             "kind": "markdown",
-            "value": "- `groupLabel` of `<uni-listbox>`, an item: give it a `data-key`: Names the group.\n- `groupLabel` of `<uni-select>`, an item: give it a `data-key`.\n- `groupLabel` of `<uni-autocomplete>`, an item: give it a `data-key`.\n- `groupLabel` of `<uni-combobox>`, an item: give it a `data-key`.\n- `groupLabel` of `<uni-menu-list>`, an item: give it a `data-key`: Names the group, with `role=\"presentation\"`, so a screen reader doesn't read it again as text after the group's name.\n- `groupLabel` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list."
+            "value": "- `groupLabel` of `<uni-listbox>`, an item: give it a `data-key`: Names the group.\n- `groupLabel` of `<uni-select>`, an item: give it a `data-key`.\n- `groupLabel` of `<uni-autocomplete>`, an item: give it a `data-key`.\n- `groupLabel` of `<uni-combobox>`, an item: give it a `data-key`.\n- `groupLabel` of `<uni-menu-list>`, an item: give it a `data-key`: Names the group, with `role=\"presentation\"`, so a screen reader doesn't read it again as text after the group's name.\n- `groupLabel` of `<uni-menu>`, an item: give it a `data-key`: MenuList's item parts, inside the list.\n- `groupLabel` of `<uni-tag-field>`, an item: give it a `data-key`."
           }
         },
         {
@@ -3908,42 +4010,42 @@
           "name": "List",
           "description": {
             "kind": "markdown",
-            "value": "- `list` of `<uni-listbox>`: Holds the options and groups.\n- `list` of `<uni-select>`: Inside the popover.\n- `list` of `<uni-autocomplete>`: Always shown.\n- `list` of `<uni-combobox>`: Inside the popover.\n- `list` of `<uni-tabs>`: Holds the tabs, and nothing else that takes focus.\n- `list` of `<uni-menu>`: MenuList's root: `role=\"menu\"`, named by the trigger.\n- `list` of `<uni-tag-group>`: Holds the tags: `role=\"grid\"`, or `group` while empty."
+            "value": "- `list` of `<uni-listbox>`: Holds the options and groups.\n- `list` of `<uni-select>`: Inside the popover.\n- `list` of `<uni-autocomplete>`: Always shown.\n- `list` of `<uni-combobox>`: Inside the popover.\n- `list` of `<uni-tabs>`: Holds the tabs, and nothing else that takes focus.\n- `list` of `<uni-menu>`: MenuList's root: `role=\"menu\"`, named by the trigger.\n- `list` of `<uni-tag-group>`: Holds the tags: `role=\"grid\"`, or `group` while empty.\n- `list` of `<uni-tag-field>`."
           }
         },
         {
           "name": "Option",
           "description": {
             "kind": "markdown",
-            "value": "- `option` of `<uni-listbox>`, an item: give it a `data-key`: One per item that isn't a section.\n- `option` of `<uni-select>`, an item: give it a `data-key`.\n- `option` of `<uni-autocomplete>`, an item: give it a `data-key`.\n- `option` of `<uni-combobox>`, an item: give it a `data-key`."
+            "value": "- `option` of `<uni-listbox>`, an item: give it a `data-key`: One per item that isn't a section.\n- `option` of `<uni-select>`, an item: give it a `data-key`.\n- `option` of `<uni-autocomplete>`, an item: give it a `data-key`.\n- `option` of `<uni-combobox>`, an item: give it a `data-key`.\n- `option` of `<uni-tag-field>`, an item: give it a `data-key`."
           }
         },
         {
           "name": "OptionDescription",
           "description": {
             "kind": "markdown",
-            "value": "- `optionDescription` of `<uni-listbox>`, an item: give it a `data-key`: Optional.\n- `optionDescription` of `<uni-select>`, an item: give it a `data-key`.\n- `optionDescription` of `<uni-autocomplete>`, an item: give it a `data-key`.\n- `optionDescription` of `<uni-combobox>`, an item: give it a `data-key`."
+            "value": "- `optionDescription` of `<uni-listbox>`, an item: give it a `data-key`: Optional.\n- `optionDescription` of `<uni-select>`, an item: give it a `data-key`.\n- `optionDescription` of `<uni-autocomplete>`, an item: give it a `data-key`.\n- `optionDescription` of `<uni-combobox>`, an item: give it a `data-key`.\n- `optionDescription` of `<uni-tag-field>`, an item: give it a `data-key`."
           }
         },
         {
           "name": "OptionExtras",
           "description": {
             "kind": "markdown",
-            "value": "- `optionExtras` of `<uni-listbox>`, an item: give it a `data-key`: Optional.\n- `optionExtras` of `<uni-select>`, an item: give it a `data-key`.\n- `optionExtras` of `<uni-autocomplete>`, an item: give it a `data-key`.\n- `optionExtras` of `<uni-combobox>`, an item: give it a `data-key`."
+            "value": "- `optionExtras` of `<uni-listbox>`, an item: give it a `data-key`: Optional.\n- `optionExtras` of `<uni-select>`, an item: give it a `data-key`.\n- `optionExtras` of `<uni-autocomplete>`, an item: give it a `data-key`.\n- `optionExtras` of `<uni-combobox>`, an item: give it a `data-key`.\n- `optionExtras` of `<uni-tag-field>`, an item: give it a `data-key`."
           }
         },
         {
           "name": "OptionLabel",
           "description": {
             "kind": "markdown",
-            "value": "- `optionLabel` of `<uni-listbox>`, an item: give it a `data-key`: Optional.\n- `optionLabel` of `<uni-select>`, an item: give it a `data-key`.\n- `optionLabel` of `<uni-autocomplete>`, an item: give it a `data-key`.\n- `optionLabel` of `<uni-combobox>`, an item: give it a `data-key`."
+            "value": "- `optionLabel` of `<uni-listbox>`, an item: give it a `data-key`: Optional.\n- `optionLabel` of `<uni-select>`, an item: give it a `data-key`.\n- `optionLabel` of `<uni-autocomplete>`, an item: give it a `data-key`.\n- `optionLabel` of `<uni-combobox>`, an item: give it a `data-key`.\n- `optionLabel` of `<uni-tag-field>`, an item: give it a `data-key`."
           }
         },
         {
           "name": "OptionText",
           "description": {
             "kind": "markdown",
-            "value": "- `optionText` of `<uni-autocomplete>`, an item: give it a `data-key`.\n- `optionText` of `<uni-combobox>`, an item: give it a `data-key`."
+            "value": "- `optionText` of `<uni-autocomplete>`, an item: give it a `data-key`.\n- `optionText` of `<uni-combobox>`, an item: give it a `data-key`.\n- `optionText` of `<uni-tag-field>`, an item: give it a `data-key`."
           }
         },
         {
@@ -3964,7 +4066,7 @@
           "name": "Popover",
           "description": {
             "kind": "markdown",
-            "value": "- `popover` of `<uni-select>`: Always rendered, after the trigger.\n- `popover` of `<uni-combobox>`: Always rendered, after the input."
+            "value": "- `popover` of `<uni-select>`: Always rendered, after the trigger.\n- `popover` of `<uni-combobox>`: Always rendered, after the input.\n- `popover` of `<uni-tag-field>`."
           }
         },
         {
@@ -3978,7 +4080,7 @@
           "name": "Scroller",
           "description": {
             "kind": "markdown",
-            "value": "- `scroller` of `<uni-listbox>`: Only when virtualized: the box that scrolls, around the list.\n- `scroller` of `<uni-select>`: Only when virtualized: the box that scrolls, around the list.\n- `scroller` of `<uni-autocomplete>`: Only when virtualized: the box that scrolls, around the list.\n- `scroller` of `<uni-combobox>`: Only when virtualized: the box that scrolls, around the list."
+            "value": "- `scroller` of `<uni-listbox>`: Only when virtualized: the box that scrolls, around the list.\n- `scroller` of `<uni-select>`: Only when virtualized: the box that scrolls, around the list.\n- `scroller` of `<uni-autocomplete>`: Only when virtualized: the box that scrolls, around the list.\n- `scroller` of `<uni-combobox>`: Only when virtualized: the box that scrolls, around the list.\n- `scroller` of `<uni-tag-field>`."
           }
         },
         {

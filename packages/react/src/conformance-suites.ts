@@ -60,7 +60,8 @@ const phases = new Map<(typeof suites)[number], number>([
 // release into a submenu (phase 22), Tree (phase 20) with its virtualization
 // (phase 22) and reordering (phase 23), TagGroup (phase 21), CheckboxGroup
 // with its parent checkbox (phase 24), TextField with its catch-up with UI
-// SDK (phase 24) and TagField (phase 26). Pending actions (phase 25, #362)
+// SDK (phase 24) and TagField (phase 26) with its suggestions (phase 34,
+// #362). Pending actions (phase 25, #362)
 // raise Button, MenuList and Menu, Fieldset with a disabled fieldset
 // (phase 27, #362) Field and Fieldset, the other controls in a disabled
 // fieldset (phase 28, #362) Fieldset again, and NumberField's scrub area
@@ -78,7 +79,7 @@ const componentPhases = new Map<string, number>([
   ['tag-group', 21],
   ['checkbox-group', 24],
   ['text-field', 24],
-  ['tag-field', 26],
+  ['tag-field', 34],
   ['number-field', 28],
 ]);
 

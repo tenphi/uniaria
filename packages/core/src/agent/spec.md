@@ -372,34 +372,34 @@ change it sets off, a press's included, reports the source `agent`.
 
 ## Components
 
-| UniAria       | Kind (`component`)         | Snapshot state                                                 | Actions                                                        | Items          |
-| ------------- | -------------------------- | -------------------------------------------------------------- | -------------------------------------------------------------- | -------------- |
-| Button        | `button`                   | —                                                              | `press`                                                        | —              |
-| ToggleButton  | `toggle`                   | `pressed` ← `isSelected`                                       | `setPressed`                                                   | —              |
-| TextField     | `input` or `textarea`      | `value`                                                        | `setValue`, `clear`                                            | —              |
-| NumberField   | `number-input`             | `value`, `min`, `max`                                          | `setValue`, `increment`, `decrement`                           | —              |
-| Checkbox      | `checkbox`                 | `checked` ← `isSelected`                                       | `setChecked`                                                   | —              |
-| Switch        | `switch`                   | `checked` ← `isSelected`                                       | `setChecked`                                                   | —              |
-| CheckboxGroup | `checkbox`                 | `value` (a list)                                               | `setValue`                                                     | its checkboxes |
-| RadioGroup    | `radio`                    | `value`                                                        | `setValue`                                                     | its radios     |
-| Listbox       | `listbox`                  | `value`, `multiple`                                            | `setValue`, `clear`                                            | `items`        |
-| Select        | `select`                   | `open`, `value`                                                | `setOpen`, `setValue`, `clear`                                 | `items`        |
-| Combobox      | `combobox`                 | `open`, `value`, `query` ← `inputValue`                        | `setOpen`, `setValue`, `clear`, `setQuery`                     | `items`        |
-| Autocomplete  | `autocomplete`             | `open`, `value`                                                | `setOpen`, `setValue`, `clear`                                 | `items`        |
-| Dialog        | `dialog` or `alert-dialog` | `open`, `text`, `buttons`                                      | `setOpen`, `press`                                             | —              |
-| Popover       | `popover`                  | `open`, `text`, `buttons`                                      | `setOpen`, `press`                                             | —              |
-| Tooltip       | `tooltip`                  | `open`                                                         | `setOpen`                                                      | —              |
-| Field         | `field`                    | `errors`                                                       | —                                                              | —              |
-| Tabs          | `tabs`                     | `value` ← `selectedKey`                                        | `setValue`                                                     | its tabs       |
-| Slider        | `slider`                   | `value` (a number, or a list with one per thumb), `min`, `max` | `setValue`                                                     | —              |
-| Splitter      | `resizable`                | `layout`, `collapsed` ← `collapsedKeys`                        | `setLayout`, `collapse`, `expand`                              | its panels     |
-| Toolbar       | `toolbar`                  | `buttons`                                                      | `press`                                                        | —              |
-| Disclosure    | `collapsible`              | `open` ← `isExpanded`                                          | `setOpen`                                                      | —              |
-| MenuList      | `menu`                     | `value` while any group is selectable                          | `activate`                                                     | `items`        |
-| Menu          | `menu`                     | `open`, `value` while any is selectable                        | `setOpen`, `activate`                                          | `items`        |
-| Tree          | `tree`                     | `expanded`; `value` or `checked`                               | `setExpanded`, `expand`, `collapse`                            | every row      |
-| TagGroup      | `tag-group`                | `value`, `multiple` while selectable                           | `setValue`, `clear` while selectable; `remove` while removable | `items`        |
-| TagField      | `tag-field`                | `value` (a list), `query` ← `inputValue`                       | `add`, `remove`, `setValue`, `clear`, `setQuery`               | its values     |
+| UniAria       | Kind (`component`)         | Snapshot state                                                    | Actions                                                                      | Items                              |
+| ------------- | -------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------- | ---------------------------------- |
+| Button        | `button`                   | —                                                                 | `press`                                                                      | —                                  |
+| ToggleButton  | `toggle`                   | `pressed` ← `isSelected`                                          | `setPressed`                                                                 | —                                  |
+| TextField     | `input` or `textarea`      | `value`                                                           | `setValue`, `clear`                                                          | —                                  |
+| NumberField   | `number-input`             | `value`, `min`, `max`                                             | `setValue`, `increment`, `decrement`                                         | —                                  |
+| Checkbox      | `checkbox`                 | `checked` ← `isSelected`                                          | `setChecked`                                                                 | —                                  |
+| Switch        | `switch`                   | `checked` ← `isSelected`                                          | `setChecked`                                                                 | —                                  |
+| CheckboxGroup | `checkbox`                 | `value` (a list)                                                  | `setValue`                                                                   | its checkboxes                     |
+| RadioGroup    | `radio`                    | `value`                                                           | `setValue`                                                                   | its radios                         |
+| Listbox       | `listbox`                  | `value`, `multiple`                                               | `setValue`, `clear`                                                          | `items`                            |
+| Select        | `select`                   | `open`, `value`                                                   | `setOpen`, `setValue`, `clear`                                               | `items`                            |
+| Combobox      | `combobox`                 | `open`, `value`, `query` ← `inputValue`                           | `setOpen`, `setValue`, `clear`, `setQuery`                                   | `items`                            |
+| Autocomplete  | `autocomplete`             | `open`, `value`                                                   | `setOpen`, `setValue`, `clear`                                               | `items`                            |
+| Dialog        | `dialog` or `alert-dialog` | `open`, `text`, `buttons`                                         | `setOpen`, `press`                                                           | —                                  |
+| Popover       | `popover`                  | `open`, `text`, `buttons`                                         | `setOpen`, `press`                                                           | —                                  |
+| Tooltip       | `tooltip`                  | `open`                                                            | `setOpen`                                                                    | —                                  |
+| Field         | `field`                    | `errors`                                                          | —                                                                            | —                                  |
+| Tabs          | `tabs`                     | `value` ← `selectedKey`                                           | `setValue`                                                                   | its tabs                           |
+| Slider        | `slider`                   | `value` (a number, or a list with one per thumb), `min`, `max`    | `setValue`                                                                   | —                                  |
+| Splitter      | `resizable`                | `layout`, `collapsed` ← `collapsedKeys`                           | `setLayout`, `collapse`, `expand`                                            | its panels                         |
+| Toolbar       | `toolbar`                  | `buttons`                                                         | `press`                                                                      | —                                  |
+| Disclosure    | `collapsible`              | `open` ← `isExpanded`                                             | `setOpen`                                                                    | —                                  |
+| MenuList      | `menu`                     | `value` while any group is selectable                             | `activate`                                                                   | `items`                            |
+| Menu          | `menu`                     | `open`, `value` while any is selectable                           | `setOpen`, `activate`                                                        | `items`                            |
+| Tree          | `tree`                     | `expanded`; `value` or `checked`                                  | `setExpanded`, `expand`, `collapse`                                          | every row                          |
+| TagGroup      | `tag-group`                | `value`, `multiple` while selectable                              | `setValue`, `clear` while selectable; `remove` while removable               | `items`                            |
+| TagField      | `tag-field`                | `value` (a list), `query` ← `inputValue`; `open` with suggestions | `add`, `remove`, `setValue`, `clear`, `setQuery`; `setOpen` with suggestions | its options, then its other values |
 
 The kinds are UI SDK's names for the same widgets (Resolved questions 1),
 so an agent's step like
