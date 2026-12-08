@@ -2413,7 +2413,8 @@ ArrowDown past the newest brings back what was being typed.
 
 It returns `keydown(event)`, which handles ArrowUp and ArrowDown and
 returns whether it brought back a value, and `reset()`, which starts again
-from the newest value and forgets the edits.
+from the newest value and forgets the edits. Hand `keydown` every key the
+field gets, not only the arrows (below).
 
 - **Where the keys go.** In a text input, both arrows reach the earlier
   values. In a textarea, they move between lines first: a value comes back
@@ -2429,7 +2430,9 @@ from the newest value and forgets the edits.
 - **The caret** goes to the end of the value brought back.
 - **Refusing.** Cancel `change` to refuse a value: the place stays and the
   key is left to the field. A controlled value that arrives on your next
-  render isn't a refusal.
+  render isn't a refusal. If your render keeps the old value instead, the
+  next key the field gets notices it, and the place goes back, so the
+  arrows still find the edits and the draft where they were.
 
 ```ts
 // A message box: ArrowUp brings back what was sent, Enter sends.
