@@ -55,9 +55,10 @@
  * - **Groups.** `group(key)` names the keys that move with an item, like
  *   the selection; they gather into one block where the item is.
  * - **Focus.** A framework that moves a focused element's node to reorder
- *   it drops focus to the body; it goes back after the render, after a key,
- *   a pointer drop or `move()`, to the element in the item that had it (a
- *   handle, a "Move up" button), else to the item (UI SDK's `keepingFocus`).
+ *   it drops focus to the body; after a key, a pointer drop or `move()`,
+ *   `keepFocus` puts it back on the element in the item that had it (a
+ *   handle, a "Move up" button), else on the item (UI SDK's
+ *   `keepingFocus`), also after a later render, until the person acts.
  * - **Items that change** while one moves: a block that moved stays after
  *   the same item, one that hasn't follows the item, and the move ends,
  *   with a pointer drag of it, if the item goes.
@@ -87,6 +88,7 @@ import type { AutoScroll, AutoScrollSettings } from './auto-scroll';
 import { changeOf, requestChange } from './change';
 import { createDrag } from './drag';
 import { isComposing } from './events';
+import { keepFocus } from './keep-focus';
 import { isRtl } from './locale';
 import { isTextEntry } from './shortcuts';
 import type { DomHandlers, DomPartProps, InteractionContext } from './types';
@@ -318,68 +320,25 @@ export function focusIn(item: HTMLElement | null): HTMLElement | null {
     : null;
 }
 
-/** How long after a move focus a later render drops is still put back. */
-const KEEP_FOCUS_MS = 10_000;
-
 /**
  * Puts focus back in `key`'s item when a render that moved its node dropped
- * it to the body: after the flush, and after the framework's render. It
- * goes where it was in the item (`focused`: a handle, a button), on a node
- * the framework moved, or on the item's handle when it made the item anew,
- * else on the item.
- *
- * The consumer may apply a move later, once a server answers, and a keyed
- * diff that moves the focused node then drops focus too (Vue's; React puts
- * it back itself). Firefox and WebKit drop it without a `focusout`, so a
- * mutation observer hears the move: until the person acts again (a pointer
- * pressed, a key), focus goes into another element, or `KEEP_FOCUS_MS`
- * pass, focus a change in the tree dropped is put back as well.
+ * it (`keepFocus`): where it was in the item (`focused`: a handle, a
+ * button), on a node the framework moved, or on the item's handle when it
+ * made the item anew, else on the item.
  */
 export function keepItemFocus(
-  ctx: InteractionContext,
   key: string,
   item: (key: string) => HTMLElement | null,
   handle: (key: string) => HTMLElement | null,
   focused: HTMLElement | null,
 ): void {
   const wasOnHandle = !!focused && !!handle(key)?.contains(focused);
-  const restore = () => {
+  keepFocus(() => {
     const node = item(key);
-    if (!node?.isConnected) return;
-    const doc = node.ownerDocument;
-    const active = doc.activeElement;
-    if (active !== null && active !== doc.body) return;
-    const target =
-      focused?.isConnected && node.contains(focused)
-        ? focused
-        : wasOnHandle
-          ? (handle(key) ?? node)
-          : node;
-    target.focus({ preventScroll: true });
-    node.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-  };
-  ctx.afterFlush(restore);
-  setTimeout(restore);
-
-  const node = item(key);
-  const view = node?.ownerDocument.defaultView;
-  if (!node || !view) return;
-  const observer = new view.MutationObserver(() => restore());
-  observer.observe(node.getRootNode(), { childList: true, subtree: true });
-  const onFocusIn = (event: FocusEvent) => {
-    if (!item(key)?.contains(event.target as Node | null)) stop();
-  };
-  const timer = setTimeout(() => stop(), KEEP_FOCUS_MS);
-  const stop = () => {
-    observer.disconnect();
-    clearTimeout(timer);
-    view.removeEventListener('focusin', onFocusIn, true);
-    view.removeEventListener('pointerdown', stop, true);
-    view.removeEventListener('keydown', stop, true);
-  };
-  view.addEventListener('focusin', onFocusIn, true);
-  view.addEventListener('pointerdown', stop, true);
-  view.addEventListener('keydown', stop, true);
+    if (!node) return null;
+    if (focused?.isConnected && node.contains(focused)) return focused;
+    return wasOnHandle ? (handle(key) ?? node) : node;
+  });
 }
 
 /**
@@ -490,8 +449,8 @@ export function createReorder(
   };
 
   /** Puts focus back where it is in `key`'s item, once a render moved it. */
-  const keepFocus = (key: string, focused = focusIn(element(key))) =>
-    keepItemFocus(ctx, key, element, handleOf, focused);
+  const keepFocusIn = (key: string, focused = focusIn(element(key))) =>
+    keepItemFocus(key, element, handleOf, focused);
 
   /** Ends the draft without a word: a stop, or the item removed. */
   const endDraft = () => {
@@ -541,7 +500,7 @@ export function createReorder(
     say('grab', current, current.order);
     if (!isPointer) {
       watchFocus(key);
-      keepFocus(key);
+      keepFocusIn(key);
     }
     return true;
   };
@@ -553,7 +512,7 @@ export function createReorder(
     if (order === current.order) return;
     draft.set({ ...current, order, hasMoved: true });
     say('move', current, order);
-    if (!current.isPointer) keepFocus(current.key);
+    if (!current.isPointer) keepFocusIn(current.key);
   };
 
   /** Puts the moving items back and says so. */
@@ -562,7 +521,7 @@ export function createReorder(
     if (!current) return;
     endDraft();
     say('cancel', current, options.keys());
-    if (!current.isPointer && shouldRefocus) keepFocus(current.key);
+    if (!current.isPointer && shouldRefocus) keepFocusIn(current.key);
   };
 
   const drop = (event?: Event) => {
@@ -582,7 +541,7 @@ export function createReorder(
     } else {
       say('drop', current, current.order);
     }
-    if (!current.isPointer) keepFocus(current.key);
+    if (!current.isPointer) keepFocusIn(current.key);
   };
 
   /** The place among the other items for a pointer at `x`, `y`. */
@@ -787,7 +746,7 @@ export function createReorder(
       pressed = null;
       if (detail.isCanceled) cancel();
       else drop(detail.event);
-      if (key !== undefined && focused) keepFocus(key, focused);
+      if (key !== undefined && focused) keepFocusIn(key, focused);
     },
   });
 
@@ -833,7 +792,7 @@ export function createReorder(
       return false;
     }
     say('drop', { key, keys: [key] }, next);
-    if (focused) keepFocus(key, focused);
+    if (focused) keepFocusIn(key, focused);
     return true;
   };
 
