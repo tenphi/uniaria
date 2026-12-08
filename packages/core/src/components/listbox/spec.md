@@ -358,7 +358,10 @@ on to the tab stop.
 - **Other buttons.** Middle and right clicks do nothing.
 - **Hover** marks the option with `data-hovered`, from a mouse or pen,
   never touch, never a disabled one. With `shouldFocusOnHover`, hovering also focuses the option
-  while focus isn't visible (React Aria; Select will use it). UI Kit
+  while focus isn't visible (React Aria; Select will use it), once the
+  pointer moves over it: an option that opens or scrolls under a resting
+  pointer is marked hovered but takes no focus, as in MenuList, so Enter
+  never picks an option the user didn't point at (2026-12-08). UI Kit
   documents that as the default but its code leaves it off; UniAria's
   default is off.
 - **Virtual focus** (`shouldUseVirtualFocus`, added with Combobox). DOM
