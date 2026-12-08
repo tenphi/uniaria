@@ -3025,7 +3025,7 @@ setShortcutScope('editor', true);
 | `within`               | An element, or a function that returns one: the shortcut runs only for keys pressed inside it, where focus is.                                       |
 | `isEnabled()`          | Read on every press: the shortcut runs only while it returns `true`.                                                                                 |
 | `allowsInTextField`    | `'modifier'` (default): while the user types in a text field, only keys with Command, Control or Alt run. `true` runs every key there, `false` none. |
-| `allowsRepeat`         | Runs again while the keys are held down. By default once a press.                                                                                    |
+| `allowsRepeat`         | Runs again while the keys are held down. By default once a press, with the repeats' default still prevented.                                         |
 | `event`                | `'keydown'` (default), or `'keyup'` to run when the keys are released.                                                                               |
 | `shouldPreventDefault` | Prevents the key's default, like the browser's Save; `true`.                                                                                         |
 | `description`          | What it does, for a help screen.                                                                                                                     |
@@ -3036,15 +3036,20 @@ setShortcutScope('editor', true);
   second of the last, like `['g', 'i']`. Modifier keys between the steps
   don't count, so `['g', '?']` works with Shift.
 - **Left alone:** keys another listener handled (their default
-  prevented), an input method's keys and keys held down, unless
-  `allowsRepeat`.
+  prevented) and an input method's keys. Focus inside a closed shadow
+  root counts as a text field, since the field in it can't be seen.
+- **Held keys** run a shortcut once a press, unless `allowsRepeat`, but
+  its default stays prevented for every repeat, so holding Command+S
+  doesn't open the browser's Save.
 - **One runs.** When several shortcuts match a press, the one within the
   innermost element runs, then the longest sequence, then the newest. A
   key that starts a sequence still runs a shortcut of its own. Development
   builds warn when the same keys are registered twice in one place.
 - **Layers.** Escape closes an open popover or dialog before it reaches a
   shortcut. A modal dialog pauses every shortcut except those `within` an
-  element inside it, so give a dialog's shortcuts its element.
+  element inside it, so give a dialog's shortcuts its element. A modal
+  dialog in a closed shadow root pauses them when it is a UniAria
+  Dialog, which the page can see.
 - **Release.** With `event: 'keyup'`, the press's default is prevented, and
   the handler runs when the key or one of its modifiers is released, with
   the `keyup` event. macOS sends no `keyup` for a key pressed with Command,

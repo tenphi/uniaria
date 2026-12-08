@@ -109,7 +109,7 @@ describe('registerShortcut', () => {
     expect(log).toEqual([]);
   });
 
-  it('leaves a held key alone unless allowsRepeat', () => {
+  it('runs a held key once unless allowsRepeat', () => {
     const log: string[] = [];
     const byId = render('<button id="page">Page</button>');
     register(log, 'once', 'j');
@@ -117,6 +117,39 @@ describe('registerShortcut', () => {
     press(byId('page'), 'j', { repeat: true });
     press(byId('page'), 'k', { repeat: true });
     expect(log).toEqual(['held keydown']);
+  });
+
+  it('keeps preventing a held key’s repeats, so the browser’s Save stays shut', () => {
+    const log: string[] = [];
+    const byId = render('<button id="page">Page</button>');
+    register(log, 'save', 'ctrl+s');
+    register(log, 'talk', 't', { event: 'keyup' });
+    const held = [
+      press(byId('page'), 's', { ctrlKey: true }),
+      press(byId('page'), 's', { ctrlKey: true, repeat: true }),
+      press(byId('page'), 's', { ctrlKey: true, repeat: true }),
+    ];
+    expect(held.map((event) => event.defaultPrevented)).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect(log).toEqual(['save keydown']);
+    // On release too: every repeat is prevented, and it runs once.
+    const talk = [
+      press(byId('page'), 't'),
+      press(byId('page'), 't', { repeat: true }),
+    ];
+    expect(talk.map((event) => event.defaultPrevented)).toEqual([true, true]);
+    byId('page').dispatchEvent(
+      new KeyboardEvent('keyup', {
+        key: 't',
+        code: 'KeyT',
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    expect(log).toEqual(['save keydown', 'talk keyup']);
   });
 });
 
@@ -141,6 +174,26 @@ describe('registerShortcut in text fields', () => {
     press(byId('field'), 'j');
     press(byId('field'), 'k', { ctrlKey: true });
     expect(log).toEqual(['always keydown']);
+  });
+
+  it('counts focus inside a closed shadow root as typing, since the field can’t be seen', async () => {
+    const log: string[] = [];
+    const byId = render('<div id="plain" tabindex="0"></div>');
+    const host = document.createElement('x-field');
+    const input = document.createElement('input');
+    host.attachShadow({ mode: 'closed' }).append(input);
+    document.body.append(host);
+    register(log, 'next', 'j');
+    register(log, 'search', 'ctrl+k');
+    input.focus();
+    await userEvent.keyboard('j');
+    await userEvent.keyboard('{Control>}k{/Control}');
+    expect(log).toEqual(['search keydown']);
+    expect(input.value).toBe('j');
+    // A focused element that hosts no shadow root isn't typing.
+    byId('plain').focus();
+    await userEvent.keyboard('j');
+    expect(log).toEqual(['search keydown', 'next keydown']);
   });
 });
 
@@ -252,6 +305,29 @@ describe('registerShortcut with layers', () => {
     dialog.close();
     press(byId('page'), 'k', { ctrlKey: true });
     expect(log).toEqual(['dialog keydown', 'page keydown']);
+  });
+
+  it('pauses the page under a modal dialog in a closed shadow root, as a layer', () => {
+    const log: string[] = [];
+    const byId = render('<button id="page">Page</button>');
+    const host = document.createElement('x-dialog');
+    const dialog = document.createElement('dialog');
+    const inside = document.createElement('button');
+    dialog.append(inside);
+    host.attachShadow({ mode: 'closed' }).append(dialog);
+    document.body.append(host);
+    register(log, 'page', 'ctrl+k');
+    const instance = createInstance(dialogLayer, { props: {} });
+    instance.attach('root', dialog);
+    instance.start();
+    cleanups.push(() => instance.stop());
+    dialog.showModal();
+    inside.focus();
+    press(inside, 'k', { ctrlKey: true });
+    expect(log).toEqual([]);
+    dialog.close();
+    press(byId('page'), 'k', { ctrlKey: true });
+    expect(log).toEqual(['page keydown']);
   });
 
   it('lets an open layer take Escape first', () => {

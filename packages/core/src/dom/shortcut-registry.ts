@@ -29,11 +29,16 @@
  *   (`setShortcutScope`). `within` an element, it runs only for keys
  *   pressed inside it, where focus is (react-hotkeys-hook's `ref`).
  *   `isEnabled()` is read on every press. A modal dialog pauses every
- *   shortcut but those within an element inside it (UI SDK).
+ *   shortcut but those within an element inside it (UI SDK), one in a
+ *   closed shadow root too when it is a UniAria layer.
  * - **Left alone:** keys a listener already handled (their default
- *   prevented), an IME's keys, keys held down and repeating unless
- *   `allowsRepeat`, and keys typed in a text field unless they hold
- *   Command, Control or Alt (`allowsInTextField`, UI SDK's default).
+ *   prevented), an IME's keys, and keys typed in a text field unless they
+ *   hold Command, Control or Alt (`allowsInTextField`, UI SDK's default).
+ *   Focus inside a closed shadow root counts as a text field, since the
+ *   field can't be seen.
+ * - **Held keys.** A shortcut runs once a press unless `allowsRepeat`, but
+ *   the repeats' default stays prevented, so holding ⌘S doesn't open the
+ *   browser's Save.
  * - **One runs.** When several match, the one within the innermost element
  *   runs, then the longest sequence, then the newest. Development builds
  *   warn when the same keys are registered twice in one place. Escape goes
@@ -57,7 +62,12 @@ import { isDevelopment, warn } from './dev';
 import { isComposing } from './events';
 import { settleEscape } from './layers';
 import { isApple } from './platform';
-import { ariaKeyshortcuts, formatShortcut, matchesShortcut } from './shortcuts';
+import {
+  ariaKeyshortcuts,
+  formatShortcut,
+  isTextEntry,
+  matchesShortcut,
+} from './shortcuts';
 
 /** Runs when a shortcut's keys are pressed, with the key event. */
 export type ShortcutHandler = (event: KeyboardEvent) => void;
@@ -89,7 +99,10 @@ export interface RegisterShortcutOptions {
    * `false` never.
    */
   readonly allowsInTextField?: boolean | 'modifier';
-  /** It runs again while the keys are held down; by default once a press. */
+  /**
+   * It runs again while the keys are held down; by default once a press,
+   * with the repeats' default still prevented.
+   */
   readonly allowsRepeat?: boolean;
   /** When it runs: on `'keydown'` (the default), or when released. */
   readonly event?: 'keydown' | 'keyup';
@@ -204,18 +217,79 @@ function deepActiveElement(doc: Document): Element | null {
   return active;
 }
 
+/** Elements that may host a shadow root, besides custom elements. */
+const SHADOW_HOSTS = new Set([
+  'article',
+  'aside',
+  'blockquote',
+  'div',
+  'footer',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'header',
+  'main',
+  'nav',
+  'p',
+  'section',
+  'span',
+]);
+
+/**
+ * Whether focus is inside a closed shadow root that `target` hosts, where
+ * the field a key types in can't be seen: outside the root, the key's
+ * target is the host, which holds focus. A custom element counts even
+ * when it can take focus itself, since typing it can't see is worse than a
+ * shortcut that waits for a modifier.
+ */
+function holdsHiddenFocus(target: EventTarget | undefined, doc: Document) {
+  const element = target as Element | undefined;
+  if (typeof element?.localName !== 'string' || element.shadowRoot) {
+    return false;
+  }
+  const isHost =
+    element.localName.includes('-') ||
+    (SHADOW_HOSTS.has(element.localName) && !element.hasAttribute('tabindex'));
+  return isHost && deepActiveElement(doc) === element;
+}
+
 const isModalDialog = (target: EventTarget) =>
   (target as Element).localName === 'dialog' &&
   (target as Element).matches(':modal');
 
+const LAYERS = Symbol.for('@uniaria/layers/v1');
+
+type LayersWindow = Window & {
+  [LAYERS]?: { readonly entries: readonly { readonly element: Element }[] };
+};
+
+/**
+ * The open layers' elements, bottom first, from the window's layer stack
+ * (`dom/layers.ts`), read through its shared key: a modal dialog in a
+ * closed shadow root can't be found in the page.
+ */
+function layerElements(view: Window | null): readonly Element[] {
+  const stack = view ? (view as LayersWindow)[LAYERS] : undefined;
+  return stack?.entries.map((entry) => entry.element) ?? [];
+}
+
 /**
  * The modal dialog open over the page: the one the key was pressed in, else
- * the one focus is in, else the last open one.
+ * the one focus is in, else the top layer's, else the last in the page.
  */
 function openModal(doc: Document, path: readonly EventTarget[] | null) {
   const onPath = path?.find(isModalDialog);
   if (onPath) return onPath as Element;
-  const modals = [...doc.querySelectorAll('dialog')].filter(isModalDialog);
+  const layered = layerElements(doc.defaultView).filter(isModalDialog);
+  const modals = [
+    ...[...doc.querySelectorAll('dialog')].filter(
+      (dialog) => isModalDialog(dialog) && !layered.includes(dialog),
+    ),
+    ...layered,
+  ];
   if (!modals.length) return null;
   const active = deepActiveElement(doc);
   return (
@@ -253,11 +327,29 @@ function placeOf(
   return place;
 }
 
-/** Which step of its sequence a key press is, or `-1`. */
-function stepOf(registry: Registry, entry: Entry, event: KeyboardEvent) {
-  const { allowsRepeat, allowsInTextField = 'modifier' } = entry.options;
+/**
+ * Which step of its sequence a key press is, or `-1`. A held key's repeats
+ * match too, so their default is prevented as the press's was.
+ */
+function stepOf(
+  registry: Registry,
+  entry: Entry,
+  event: KeyboardEvent,
+  isTyping: boolean,
+) {
+  const { allowsInTextField = 'modifier' } = entry.options;
+  // A match has exactly its shortcut's modifiers, so the event's say
+  // whether the shortcut holds Command, Control or Alt.
+  const hasCommandKey = event.metaKey || event.ctrlKey || event.altKey;
+  if (
+    isTyping &&
+    allowsInTextField !== true &&
+    !(allowsInTextField === 'modifier' && hasCommandKey)
+  ) {
+    return -1;
+  }
   const matches = (step: string) =>
-    matchesShortcut(event, step, { allowsRepeat, allowsInTextField });
+    matchesShortcut(event, step, { allowsRepeat: true });
   const progress = registry.progress.get(entry);
   const step =
     progress && event.timeStamp - progress.at <= SEQUENCE_MS
@@ -277,13 +369,14 @@ function onKeyDown(registry: Registry, doc: Document, event: KeyboardEvent) {
     return;
   }
   const path = event.composedPath();
+  const isTyping = isTextEntry(path[0]) || holdsHiddenFocus(path[0], doc);
   let modal: Element | null | undefined;
   let best: { entry: Entry; place: number } | null = null;
   for (const entry of registry.entries) {
     const isSequence = entry.steps.length > 1;
     // Holding a key down neither moves a sequence on nor breaks it.
     if (isSequence && event.repeat) continue;
-    const step = stepOf(registry, entry, event);
+    const step = stepOf(registry, entry, event, isTyping);
     if (step === -1) {
       registry.progress.delete(entry);
       continue;
@@ -314,6 +407,9 @@ function onKeyDown(registry: Registry, doc: Document, event: KeyboardEvent) {
   if (!best) return;
   const { entry } = best;
   if (entry.options.shouldPreventDefault !== false) event.preventDefault();
+  // A held key's repeats stay prevented, so the browser's Save doesn't
+  // open, but run the shortcut again only with allowsRepeat.
+  if (event.repeat && !entry.options.allowsRepeat) return;
   if (entry.options.event === 'keyup') {
     registry.armed = { entry, code: event.code };
     return;
