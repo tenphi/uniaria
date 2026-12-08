@@ -6,9 +6,11 @@
  * remove them as the values change.
  */
 
-import { keyboard, releaseInput } from '@uniaria/testing/browser';
+import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import './form';
+import type { UniFormElement } from './form';
 import './tag-field';
 import type { UniTagFieldElement } from './tag-field';
 import type { TagFieldTag } from '@uniaria/core/tag-field';
@@ -73,6 +75,9 @@ const input = (field: UniTagFieldElement) =>
 
 const row = (field: UniTagFieldElement, key: string) =>
   field.querySelector<HTMLElement>(`[data-element="Tag"][data-key="${key}"]`)!;
+
+const cell = (field: UniTagFieldElement, key: string) =>
+  row(field, key).querySelector<HTMLElement>('[data-element="TagCell"]')!;
 
 const rowKeys = (field: UniTagFieldElement) =>
   [...field.querySelectorAll<HTMLElement>('[data-element="Tag"]')].map(
@@ -164,6 +169,121 @@ function mount(html: string): HTMLElement {
   document.body.append(container);
   return container;
 }
+
+/** A field given `defaultValue`, with or without a root around its parts. */
+function mountWith(defaultValue: readonly string[], root = true) {
+  const field = mount(FIELD([], root)).querySelector('uni-tag-field')!;
+  field.defaultValue = defaultValue;
+  renderTags(field, field.instance.getState().tags);
+  return field;
+}
+
+/** A field in a `<uni-form>` with a button after it, to Tab to. */
+function mountInForm(formAttributes = '') {
+  const container = mount(
+    `<uni-form ${formAttributes}><form data-uni="form" novalidate>
+      ${FIELD([])}
+      <button type="button">After</button>
+    </form></uni-form>`,
+  );
+  const form = container.querySelector<UniFormElement>('uni-form')!;
+  const field = container.querySelector('uni-tag-field')!;
+  form.handleSubmit = async () => undefined;
+  return { form, field };
+}
+
+const focusChanges = (field: UniTagFieldElement) => {
+  const changes: boolean[] = [];
+  field.addEventListener('focuschange', (event) =>
+    changes.push((event as CustomEvent<boolean>).detail),
+  );
+  return changes;
+};
+
+describe('focus leaving', () => {
+  it('adds the text before a form that checks on blur checks the field', async () => {
+    const { field } = mountInForm('validation-trigger="blur"');
+    const seen: unknown[] = [];
+    field.validate = (value) => {
+      seen.push(value);
+      return Array.isArray(value) && value.includes('Bo') ? 'Bo is away' : null;
+    };
+    input(field).focus();
+    await type('Bo');
+    await keyboard.press('Tab');
+    await expect.poll(() => field.value).toEqual(['Bo']);
+    await expect.poll(() => field.instance.getState().isInvalid).toBe(true);
+    expect(seen[0]).toEqual(['Bo']);
+  });
+
+  it('to the window adds nothing while a tag holds focus', async () => {
+    const field = mountWith(['Ana']);
+    const changes = focusChanges(field);
+    await expect.poll(() => row(field, 'Ana').getAttribute('role')).toBe('row');
+    input(field).focus();
+    await type('Bo');
+    await pointer.click(cell(field, 'Ana'));
+    await expect.poll(() => document.activeElement).toBe(row(field, 'Ana'));
+    // The window losing focus: a focusout with nowhere to go, the tag still
+    // the document's focus.
+    row(field, 'Ana').dispatchEvent(
+      new FocusEvent('focusout', { bubbles: true, relatedTarget: null }),
+    );
+    await expect.poll(() => changes).toEqual([true, false]);
+    expect(field.value).toEqual(['Ana']);
+    expect(input(field).value).toBe('Bo');
+  });
+
+  it('to a tag with Tab adds nothing when shouldCommitOnBlur is false', async () => {
+    const field = mountWith(['Ana']);
+    field.shouldCommitOnBlur = false;
+    await expect.poll(() => row(field, 'Ana').getAttribute('role')).toBe('row');
+    input(field).focus();
+    await type('Bo');
+    await keyboard.press('Tab');
+    await expect.poll(() => document.activeElement).toBe(row(field, 'Ana'));
+    expect(field.value).toEqual(['Ana']);
+    expect(input(field).value).toBe('Bo');
+  });
+
+  it('to a tag stays inside the field without a root around the tags', async () => {
+    const field = mountWith(['Ana'], false);
+    const changes = focusChanges(field);
+    await expect.poll(() => row(field, 'Ana').getAttribute('role')).toBe('row');
+    input(field).focus();
+    await type('Bo');
+    await pointer.click(cell(field, 'Ana'));
+    await expect.poll(() => document.activeElement).toBe(row(field, 'Ana'));
+    expect(changes).toEqual([true]);
+    expect(field.value).toEqual(['Ana']);
+    expect(input(field).value).toBe('Bo');
+  });
+});
+
+describe('in a form', () => {
+  it('a refusal stops failing a submit once the field is disabled', async () => {
+    const { form, field } = mountInForm();
+    field.validateTag = (tag) => tag.includes('@') || 'Enter an email';
+    input(field).focus();
+    await type('bo');
+    await keyboard.press('Enter');
+    await expect.poll(() => field.instance.getState().rejection).not.toBe(null);
+    expect((await form.submit()).status).toBe('invalid');
+
+    field.isDisabled = true;
+    expect((await form.submit()).status).toBe('submitted');
+  });
+
+  it('says a required field is empty as a text field does', async () => {
+    const { form, field } = mountInForm();
+    field.isRequired = true;
+    const text = document.createElement('input');
+    text.required = true;
+    const result = await form.submit();
+    expect(result.status).toBe('invalid');
+    expect(result.errors?.recipients).toEqual([text.validationMessage]);
+  });
+});
 
 describe('tags in the markup', () => {
   it('are the default value when none is set', async () => {

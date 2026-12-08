@@ -434,8 +434,12 @@ export const form = defineBehavior({
       return record;
     };
     const ownerOf = (record: FieldRecord) => record.registrations.at(-1);
-    /** Whether a field shows an error of its own (TagField's refusal). */
+    /**
+     * Whether a field shows an error of its own (TagField's refusal), which
+     * counts only while it is checked, as its form's errors do.
+     */
     const hasOwnError = (registration: Registration) => {
+      if (!isCheckable(registration)) return false;
       const own = registration.field.ownError?.();
       return own !== null && own !== undefined;
     };

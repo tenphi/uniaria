@@ -217,18 +217,22 @@ the value changes. A list without tags sets none. A `defaultValue` or
 
 What you type is added:
 
-- **On Enter**: the whole text. Enter never submits a form around the field,
-  even in an empty input, so a half-typed list isn't sent by accident.
+- **On Enter**: every entry in the text, split at the delimiters. Enter
+  never submits a form around the field, even in an empty input, so a
+  half-typed list isn't sent by accident.
 - **On a delimiter**, a comma by default: the text before the caret. The
   delimiter isn't typed, and the text after the caret stays.
 - **From a paste** of several entries, split at the delimiters and at line
   breaks: every entry is added. A paste with no delimiter or line break goes
   into the text as usual, for you to finish.
-- **From text that arrives with a delimiter in it**, from autocorrect, an
-  input method or a drop: every entry before the last delimiter.
+- **From an edit that puts a delimiter in**, from autocorrect, an input
+  method or a drop: every entry before the last delimiter. The rest stays,
+  without its leading space. Other edits add nothing, so you can fix text a
+  refusal left in the input even when it holds a delimiter.
 - **When focus leaves the field**, or Tab moves it from the input to a tag:
-  the whole text. `shouldCommitOnBlur: false` turns this off; a press on a
-  tag always keeps the text.
+  every entry in the text. `shouldCommitOnBlur: false` turns both off. A
+  press on a tag always keeps the text, and so does the window losing
+  focus.
 
 `delimiters` takes single characters: `[',', ';']`, or `[]` for values that
 hold commas, which only Enter and pasted line breaks then separate. Nothing
@@ -260,7 +264,8 @@ duplicate leaves the input, since its tag is already there. The message is
 the field's error while it shows: the input is invalid, and the `error`
 part shows the message in its `errorText` part, ahead of a form's own
 error. It is announced on every attempt. Editing the text, Escape, a later
-entry that goes through and focus leaving an empty input clear it. In a
+entry that goes through, focus leaving an empty input and disabling the
+field or making it read-only clear it. In a
 [Form](./form.mdx), a refusal still showing at submit fails the submit, so
 refused text isn't lost silently.
 
@@ -632,8 +637,9 @@ one. With no values there is none.
   covers the keyboard, and pointers and a screen reader's virtual cursor
   still reach them.
 - **Agents.** The [agent bridge](../guide/agents.md) lists a tag field as
-  `tag-field`, with its values and the typed text. It takes `add`, which runs
-  the checks Enter does, `remove` and `setValue`, which never remove a locked
+  `tag-field`, with its values and the typed text. It takes `add`, which
+  splits its text and runs the checks Enter does, `remove` and `setValue`,
+  which splits its values at the delimiters too and never removes a locked
   value, `clear`, and `setQuery` for the text.
 
 ## Compared with other libraries

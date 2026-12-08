@@ -6,15 +6,22 @@
  * Field's labelling, and TagGroup on the `tagList` part, so the tags are
  * one tab stop that removes its own (Resolved questions 2 and 6).
  *
- * - Adding (Adding tags): Enter, a delimiter typed, text arriving with
- *   delimiters in one `input` event, a paste of several parts, Tab to the
- *   tags and focus leaving, each through the same checks (trim,
- *   `normalizeTag`, locked, duplicate, `maxTags`, `validateTag`). Accepted
- *   values go in one change, reason `commit`, and their text leaves the
- *   input once the change took (`createPendingCommit`).
+ * - Adding (Adding tags): Enter, a delimiter typed, an `input` event that
+ *   inserts a delimiter, a paste of several parts, Tab to the tags and
+ *   focus leaving, each through the same checks (split at the delimiters,
+ *   trim, `normalizeTag`, locked, duplicate, `maxTags`, `validateTag`), so
+ *   no value holds a delimiter. Accepted values go in one change, reason
+ *   `commit`, and their text leaves the input once the change took
+ *   (`createPendingCommit`), in whatever order a controlled value holds
+ *   them.
  * - Refusals (Refusals): the first refused text's message is Field's own
  *   error (`showOwnError()`), ahead of the form's, announced on each
- *   attempt, and it fails a Form's submit.
+ *   attempt, and it fails a Form's submit. Disabling the field or making
+ *   it read-only clears it.
+ * - Focus (Focus): its own focus within counts the input and the tags,
+ *   with or without a root around them. Leaving adds the text before
+ *   Field reports the blur to its form; the window losing focus, which
+ *   leaves focus inside, adds nothing.
  * - Removing (Removing tags): TagGroup's keys and remove part ask, and
  *   TagField takes the keys out of its value; focus falls back to the
  *   input once no enabled tag is left (TagGroup's `getFocusFallback`).
@@ -34,6 +41,7 @@ import {
   announce,
   changeOf,
   createDescription,
+  createFocusWithin,
   createTextDescriptions,
   isComposing,
   isDevelopment,
@@ -44,6 +52,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomHandlers, DomPartProps } from '../../dom';
+import { focusedElementIn } from '../../dom/focusable';
 import { onFormReset } from '../../dom/form-reset';
 import { createPendingCommit } from '../../dom/pending-commit';
 import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
@@ -127,6 +136,16 @@ const references = (...ids: (string | undefined)[]): string | undefined =>
 const isSameKeys = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((key, index) => key === b[index]);
 
+/**
+ * The same values in any order: a controlled consumer may sort what it
+ * gets, and the change still took.
+ */
+const hasSameKeys = (a: readonly string[], b: readonly string[]): boolean => {
+  if (a.length !== b.length) return false;
+  const keys = new Set(a);
+  return b.every((key) => keys.has(key));
+};
+
 const isSameTags = (
   a: readonly TagFieldTag[],
   b: readonly TagFieldTag[],
@@ -142,12 +161,15 @@ const isSameTags = (
     );
   });
 
+const isSeparator = (char: string, delimiters: readonly string[]) =>
+  char === '\n' || char === '\r' || delimiters.includes(char);
+
 /** Text split at every delimiter and line break, the parts in order. */
 function splitParts(text: string, delimiters: readonly string[]): string[] {
   const parts: string[] = [];
   let current = '';
   for (const char of text) {
-    if (char === '\n' || char === '\r' || delimiters.includes(char)) {
+    if (isSeparator(char, delimiters)) {
       parts.push(current);
       current = '';
     } else {
@@ -156,6 +178,29 @@ function splitParts(text: string, delimiters: readonly string[]): string[] {
   }
   parts.push(current);
   return parts;
+}
+
+/** How many delimiters and line breaks `text` holds. */
+const countSeparators = (text: string, delimiters: readonly string[]) =>
+  [...text].filter((char) => isSeparator(char, delimiters)).length;
+
+/**
+ * The text an `input` event put in the input (its `data`, or what was
+ * dropped or pasted), `''` for an edit that inserted nothing (a deletion,
+ * an undo), and `undefined` where the event doesn't say (one a script
+ * made).
+ */
+function insertedBy(inputEvent: Event): string | undefined {
+  const { inputType, data, dataTransfer } = inputEvent as Partial<InputEvent>;
+  if (!inputType) return undefined;
+  if (!inputType.startsWith('insert')) return '';
+  return data ?? dataTransfer?.getData('text/plain') ?? undefined;
+}
+
+/** What the input holds after an attempt, and where its caret goes. */
+interface TextAfter {
+  readonly text: string;
+  readonly caret?: number;
 }
 
 /** A printable character: one code point, not a space (Keyboard, on a tag). */
@@ -373,6 +418,16 @@ export const tagField = defineBehavior({
       return !!wrapper && !!list && wrapper !== list && wrapper.contains(list);
     };
 
+    // Focus within counts the input and the tags as one, whether or not a
+    // root holds them (Focus). Watched before Autocomplete composes Field,
+    // so leaving adds the text before Field reports the blur to its form,
+    // which then checks the value with it.
+    const focusWithin = createFocusWithin(ctx, {
+      part: FOCUS_PARTS,
+      isDisabled,
+    });
+    ctx.watch(focusWithin.isFocusWithin, (isIn) => onFocusChange(isIn));
+
     const search = ctx.use(
       autocomplete,
       () => ({
@@ -393,7 +448,6 @@ export const tagField = defineBehavior({
           valueDescription.id(),
           backspaceHint.id(),
         ),
-        onFocusChange: (isFocusWithin: boolean) => onFocusChange(isFocusWithin),
       }),
       {
         parts: {
@@ -407,7 +461,13 @@ export const tagField = defineBehavior({
     );
     const field = search.api.field.api;
     formed.field = field;
-    field.showOwnError(() => refusal.get());
+    // Only while the field takes input: one disabled or read-only shows
+    // none, and a form doesn't fail on it (Refusals).
+    const shownRefusal = () => (canEdit() ? refusal.get() : null);
+    field.showOwnError(shownRefusal);
+    ctx.watch(canEdit, (isEditable) => {
+      if (!isEditable) refusal.set(null);
+    });
 
     const group = ctx.use(
       tagGroup,
@@ -463,9 +523,10 @@ export const tagField = defineBehavior({
         asKeys = Array.isArray(next) ? (next as readonly string[]) : [];
         return asKeys;
       },
-      kind: 'select',
+      // Its required message is a text field's: the input is what is empty.
+      kind: 'text',
       defaultTrigger: 'change',
-      isFocusWithin: () => search.api.isFocusWithin(),
+      isFocusWithin: focusWithin.isFocusWithin,
       focusTarget: inputElement,
       submitControls: () => {
         const element = hiddenSelect();
@@ -548,7 +609,7 @@ export const tagField = defineBehavior({
     // the value arrives controlled (Adding tags).
     const pending = createPendingCommit(ctx, {
       read: values,
-      isSame: isSameKeys,
+      isSame: hasSameKeys,
     });
     const announcePolitely = (message: string) => {
       const doc = inputElement()?.ownerDocument;
@@ -556,11 +617,17 @@ export const tagField = defineBehavior({
         announce(message, { politeness: 'polite', document: doc });
     };
 
-    /** The checks, in order, for each part (Adding tags, The checks). */
+    /**
+     * The checks, in order, for each part (Adding tags, The checks). Each
+     * text is split at the delimiters first, whatever brought it, so no
+     * value holds one.
+     */
     const check = (
-      parts: readonly string[],
+      texts: readonly string[],
       current: readonly string[] = values(),
     ): Outcome => {
+      const delimiters = props.delimiters();
+      const parts = texts.flatMap((each) => splitParts(each, delimiters));
       const has = new Set(current);
       const locked = lockedKeys();
       const maxTags = props.maxTags();
@@ -612,6 +679,36 @@ export const tagField = defineBehavior({
     };
 
     /**
+     * The refused texts back in the input, then `rest` without its leading
+     * space, the caret `caretInRest` into the rest.
+     */
+    const rejoin = (
+      refused: readonly TagFieldShownRejection[],
+      rest = '',
+      caretInRest = 0,
+    ): TextAfter => {
+      const kept = keptText(refused);
+      const trimmed = rest.trimStart();
+      const [delimiter = ''] = props.delimiters();
+      const separator = kept && trimmed ? `${delimiter} ` : '';
+      const restAt = kept.length + separator.length;
+      const skipped = rest.length - trimmed.length;
+      return {
+        text: kept + separator + trimmed,
+        caret: restAt + Math.max(0, caretInRest - skipped),
+      };
+    };
+
+    /**
+     * Whether an attempt changed nothing: every part refused, none a
+     * duplicate. Its text then stays as it was (Refusals).
+     */
+    const isRefusedWhole = (outcome: Outcome) =>
+      outcome.refused.length > 0 &&
+      outcome.accepted.length === 0 &&
+      outcome.duplicates.length === 0;
+
+    /**
      * Adds what `parts` accept in one change, then puts `textFor()`'s text
      * in the input once it took (`null` leaves the text as it is), and
      * shows the first refusal, else the first duplicate.
@@ -619,16 +716,16 @@ export const tagField = defineBehavior({
     const commit = (
       parts: readonly string[],
       change: ChangeOptions,
-      textFor: (refused: readonly TagFieldShownRejection[]) => string | null,
-      caret?: number,
+      textFor: (outcome: Outcome) => TextAfter | null,
     ): boolean => {
       if (!canEdit()) return false;
       pending.clear();
       const outcome = check(parts);
-      const next = textFor(outcome.refused);
+      const next = textFor(outcome);
       const writeText = () => {
         if (next === null) return;
-        setText(next, change);
+        setText(next.text, change);
+        const { caret } = next;
         if (caret === undefined) return;
         ctx.afterFlush(() => {
           const input = inputElement();
@@ -652,12 +749,15 @@ export const tagField = defineBehavior({
       return isTaken;
     };
 
-    /** Enter, Tab to a tag and focus leaving: the whole text. */
+    /**
+     * Enter, Tab to a tag and focus leaving: the whole text, every part of
+     * it. Refused parts stay; text refused whole stays as typed.
+     */
     const commitText = (change: ChangeOptions): boolean => {
       const typed = inputElement()?.value ?? text();
       if (typed.trim() === '') return false;
-      return commit([typed], change, (refused) =>
-        refused.length > 0 ? null : '',
+      return commit([typed], change, (outcome) =>
+        isRefusedWhole(outcome) ? null : rejoin(outcome.refused),
       );
     };
 
@@ -672,17 +772,15 @@ export const tagField = defineBehavior({
       const before = typed.slice(0, start);
       if (before.trim() === '') return;
       const after = typed.slice(end);
-      commit(
-        [before],
-        change,
-        (refused) => (refused.length > 0 ? null : after),
-        0,
+      commit([before], change, (outcome) =>
+        isRefusedWhole(outcome) ? null : rejoin(outcome.refused, after),
       );
     };
 
     /**
      * Text with a delimiter in one `input` event (autocorrect, an IME
-     * commit, a drop): every part before the last delimiter.
+     * commit, a drop): every part before the last delimiter. The rest
+     * stays, with the caret where it was in it.
      */
     const commitDelimited = (
       input: HTMLInputElement,
@@ -690,15 +788,14 @@ export const tagField = defineBehavior({
     ) => {
       const delimiters = props.delimiters();
       const typed = input.value;
-      if (![...typed].some((char) => delimiters.includes(char))) return false;
       const parts = splitParts(typed, delimiters);
       const rest = parts.pop() ?? '';
-      commit(parts, change, (refused) => {
-        const kept = keptText(refused);
-        const [delimiter] = delimiters;
-        return kept && rest ? `${kept}${delimiter} ${rest}` : kept || rest;
-      });
-      return true;
+      if (parts.length === 0) return;
+      const caret = input.selectionStart ?? typed.length;
+      const restStart = typed.length - rest.length;
+      commit(parts, change, (outcome) =>
+        rejoin(outcome.refused, rest, caret - restStart),
+      );
     };
 
     /** Removes values, as a tag's Delete asks (Removing tags). */
@@ -767,7 +864,7 @@ export const tagField = defineBehavior({
       return isTaken || value.isControlled();
     };
 
-    /** The agent's `add`: the text, through Enter's checks. */
+    /** The agent's `add`: the text, through Enter's checks and split. */
     const addText = (typed: string, change: ChangeOptions) => {
       if (!canEdit()) return false;
       const outcome = check([typed]);
@@ -806,6 +903,7 @@ export const tagField = defineBehavior({
     const onInputFocusOut = (focusEvent: FocusEvent) => {
       const next = focusEvent.relatedTarget as Node | null;
       const list = partElement(ctx, 'tagList');
+      if (!props.shouldCommitOnBlur()) return;
       if (!isTabbing || !next || !list || next === list) return;
       if (!list.contains(next)) return;
       commitText(changeOf('commit', focusEvent, inputElement()));
@@ -883,22 +981,49 @@ export const tagField = defineBehavior({
       }
     };
 
+    // The text before an `input` event, read ahead of Autocomplete's
+    // handler, which takes the new text in.
+    let textBefore = '';
+    const onBeforeInputEvent = () => {
+      textBefore = text();
+    };
+    /**
+     * Whether an edit put a delimiter in the text: what it inserted holds
+     * one, or, where the event doesn't say, the text holds more than before.
+     * Editing text that already holds one (refused parts kept) adds nothing.
+     */
+    const insertsDelimiter = (inputEvent: Event, typed: string) => {
+      const delimiters = props.delimiters();
+      const inserted = insertedBy(inputEvent);
+      return inserted === undefined
+        ? countSeparators(typed, delimiters) >
+            countSeparators(textBefore, delimiters)
+        : countSeparators(inserted, delimiters) > 0;
+    };
+    let compositionTimer: ReturnType<typeof setTimeout> | undefined;
+    ctx.effect(() => () => clearTimeout(compositionTimer));
     // Edited text clears a refusal; text arriving with a delimiter adds
     // the parts before the last one (Adding tags).
     const onInput = (inputEvent: Event) => {
       if ((inputEvent as InputEvent).isComposing) return;
       const input = inputElement();
       if (!input || !canEdit()) return;
-      if (commitDelimited(input, changeOf('commit', inputEvent, input))) {
+      // The composition's own `input`, where it follows its end.
+      clearTimeout(compositionTimer);
+      if (insertsDelimiter(inputEvent, input.value)) {
+        commitDelimited(input, changeOf('commit', inputEvent, input));
         return;
       }
       refusal.set(null);
     };
-    // Some engines send the composition's last `input` before its end.
-    let compositionTimer: ReturnType<typeof setTimeout> | undefined;
-    ctx.effect(() => () => clearTimeout(compositionTimer));
+    // Some engines send the composition's last `input` before its end, as
+    // composing, so its end adds, a task later; others send it after.
     const onCompositionEnd = (compositionEvent: CompositionEvent) => {
       clearTimeout(compositionTimer);
+      const delimiters = props.delimiters();
+      if (countSeparators(compositionEvent.data ?? '', delimiters) === 0) {
+        return;
+      }
       compositionTimer = setTimeout(() =>
         ctx.batch(() => {
           const input = inputElement();
@@ -925,10 +1050,8 @@ export const tagField = defineBehavior({
       const start = input.selectionStart ?? typed.length;
       const end = input.selectionEnd ?? start;
       const whole = typed.slice(0, start) + pasted + typed.slice(end);
-      commit(
-        splitParts(whole, delimiters),
-        changeOf('commit', pasteEvent, input),
-        keptText,
+      commit([whole], changeOf('commit', pasteEvent, input), (outcome) =>
+        rejoin(outcome.refused),
       );
     };
 
@@ -975,19 +1098,23 @@ export const tagField = defineBehavior({
       }
     };
 
+    /**
+     * Whether focus is still inside, on the input or a tag: the window lost
+     * focus, which leaves the focused element where it was.
+     */
+    const holdsFocus = () =>
+      FOCUS_PARTS.some((part) => {
+        const element = partElement(ctx, part);
+        return !!element && element.contains(focusedElementIn(element));
+      });
     // Focus leaving adds the text first, so a form that checks on blur and
     // a button pressed to leave both see it (Focus). The window losing
-    // focus leaves the input focused, and adds nothing.
+    // focus adds nothing.
     const onFocusChange = (isFocusWithin: boolean) => {
-      if (!isFocusWithin) {
-        const input = inputElement();
-        const isWindowBlur =
-          !!input && input.ownerDocument.activeElement === input;
-        if (!isWindowBlur) {
-          if (text().trim() === '') refusal.set(null);
-          else if (props.shouldCommitOnBlur()) {
-            commitText(changeOf('commit', undefined, input));
-          }
+      if (!isFocusWithin && !holdsFocus()) {
+        if (text().trim() === '') refusal.set(null);
+        else if (props.shouldCommitOnBlur()) {
+          commitText(changeOf('commit', undefined, inputElement()));
         }
       }
       ctx.emit('focusChange', isFocusWithin);
@@ -1085,6 +1212,7 @@ export const tagField = defineBehavior({
       isFull,
       rejection: () => refusal.get(),
       errorDescriptionId: (error: string) => errorDescriptions.id(error),
+      focusWithin,
       inputHandlers: {
         keydown: onInputKeyDown,
         input: onInput,
@@ -1092,6 +1220,7 @@ export const tagField = defineBehavior({
         paste: onPaste,
         focusout: onInputFocusOut,
       } satisfies DomHandlers,
+      beforeInputHandlers: { input: onBeforeInputEvent } satisfies DomHandlers,
       tagListHandlers: { mousedown: onTagListMouseDown } satisfies DomHandlers,
       onTagKeyDown,
       /** Clears the text and every value that isn't locked (Actions). */
@@ -1130,8 +1259,8 @@ export const tagField = defineBehavior({
       isRequired: props.isRequired(),
       isInvalid: state.isInvalid,
       isErrorShown: state.isErrorShown,
-      isFocusWithin: state.isFocusWithin,
-      isFocusVisible: state.isFocusVisible,
+      isFocusWithin: api.focusWithin.isFocusWithin(),
+      isFocusVisible: api.focusWithin.isFocusVisible(),
     };
   },
   connect({ props, ids, api }) {
@@ -1147,8 +1276,8 @@ export const tagField = defineBehavior({
       'data-validating': flag(
         api.search.api.field.api.status() === 'validating',
       ),
-      'data-focus-within': flag(state.isFocusWithin),
-      'data-focus-visible': flag(state.isFocusVisible),
+      'data-focus-within': flag(api.focusWithin.isFocusWithin()),
+      'data-focus-visible': flag(api.focusWithin.isFocusVisible()),
       'data-full': flag(api.isFull()),
     };
     const withState = (part: PartProps): DomPartProps => {
@@ -1190,7 +1319,11 @@ export const tagField = defineBehavior({
           required: flag(props.isRequired() && isEmpty),
           ...attrs,
         },
-        on: mergeHandlers(input.on ?? {}, api.inputHandlers),
+        on: mergeHandlers(
+          api.beforeInputHandlers,
+          input.on ?? {},
+          api.inputHandlers,
+        ),
       },
       description: withState(parts.description),
       error: withState(parts.error),
@@ -1268,6 +1401,9 @@ export const tagField = defineBehavior({
     isClosed: false,
   },
 });
+
+/** The parts focus within counts: the input and the tags (Focus). */
+const FOCUS_PARTS = ['root', 'wrapper', 'input', 'tagList'] as const;
 
 /**
  * Hides the `<select>` from sight but not from the browser, as Select's:

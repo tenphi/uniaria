@@ -392,6 +392,8 @@ announced politely, once they took, from `addAnnouncement` ("Added Ana").
 - **It clears** when the text is edited, on Escape, when a later addition
   refuses nothing, and when focus leaves the field with nothing left in
   the input, so a refused duplicate doesn't leave an empty field invalid.
+  It also clears when the field is disabled or made read-only, where the
+  user can't fix it, so it never fails a submit there (review of #402).
 - **At submit** a refusal that still shows fails the form's check, as an
   error does (Open questions 8): the refused text isn't lost silently.
 - **Values already there** that `validateTag` refuses (a controlled value,
