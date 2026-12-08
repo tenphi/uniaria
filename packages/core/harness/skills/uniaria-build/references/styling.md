@@ -75,3 +75,5 @@ const CheckboxRoot = tasty({
 ## Color
 
 Text needs 4.5:1 against what's behind it; control edges, focus rings and state fills 3:1, in every scheme the app has (light, dark, high contrast). A test in jsdom can't see color: check it in a real browser, or with the project's Glaze tools.
+
+To let people pick light or dark, use `createColorScheme` from `@uniaria/core/preferences` (`api/preferences.md`): it remembers the choice, follows the system's while they pick none, and writes the scheme on `<html>` before the first paint. Don't hand-roll it with `localStorage` and `matchMedia`.

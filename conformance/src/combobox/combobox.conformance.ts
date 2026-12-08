@@ -19,7 +19,9 @@
  * the count waiting for the load, phase 12. The popover's
  * `role="presentation"` joined on 2026-12-07 (owner, the Menu spec, Resolved
  * questions 13), phase 13. Its list is non-modal, so a press outside it
- * still acts.
+ * still acts. The fuzzy filter joined on 2026-12-08 (owner, #362): the
+ * open list's matches ranked best first, the keys following the ranking,
+ * and settling on the one option whose letters the text holds, phase 24.
  *
  * Every scenario passes `items`; reading them from markup is the element's
  * own test.
@@ -52,6 +54,8 @@ const FILTER_STATE = { phase: 11 } as const;
 const LOADING = { phase: 12 } as const;
 /** The popover's presentation role (owner, 2026-12-07). */
 const PRESENTATION = { phase: 13 } as const;
+/** The fuzzy filter (owner, 2026-12-08, #362). */
+const FUZZY = { phase: 24 } as const;
 
 /** The named parts every template renders and the state attributes reach. */
 const PARTS = [
@@ -92,6 +96,15 @@ const GROUPED: readonly ComboboxItem[] = [
       { key: 'leek', textValue: 'Leek' },
     ],
   },
+];
+
+/** Commands, for the fuzzy filter: none in score order. */
+const COMMANDS: readonly ComboboxItem[] = [
+  { key: 'reset', textValue: 'Reset' },
+  { key: 'push', textValue: 'Git push' },
+  { key: 'settings', textValue: 'Settings' },
+  { key: 'set', textValue: 'Set' },
+  { key: 'quick-set', textValue: 'Quick set' },
 ];
 
 /** Twenty options, of which four fit the list at once. */
@@ -139,6 +152,11 @@ interface FruitOptions {
   readonly hasRoot?: boolean;
   /** More markup inside the wrapper, before the input: a prefix. */
   readonly inWrapper?: readonly TemplateNode[];
+  /**
+   * Render the shown options from `renderedKeys`, in list order, as a
+   * consumer of the fuzzy filter does, instead of every item. Not grouped.
+   */
+  readonly isRanked?: boolean;
 }
 
 /**
@@ -155,6 +173,7 @@ function fruit({
   inForm = false,
   hasRoot = true,
   inWrapper = [],
+  isRanked = false,
 }: FruitOptions = {}): TemplateNode[] {
   const isGrouped = items.some((item) => item.items);
   const tag = isGrouped ? 'div' : 'li';
@@ -196,7 +215,15 @@ function fruit({
       h(
         isGrouped ? 'div' : 'ul',
         { part: 'list', class: `sc-list ${listClass}`.trim() },
-        ...items.map(render),
+        ...(isRanked
+          ? [
+              rows(({ keys }) =>
+                keys.map((key) =>
+                  render(items.find((each) => each.key === key)!),
+                ),
+              ),
+            ]
+          : items.map(render)),
       ),
       ...(hasEmpty ? [h('p', { part: 'empty' }, 'No fruit')] : []),
     ),
@@ -922,6 +949,59 @@ export const comboboxConformance = defineConformance<
         expect(input(mounted).value).toBe('zz');
       },
       PHASE,
+    );
+  });
+
+  group('fuzzy filtering', () => {
+    scenario(
+      'filter fuzzy opens the list on the matches, best first; the keys follow that order, and choosing one closes it',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: fruit({ items: COMMANDS, isRanked: true }),
+          props: { items: COMMANDS, filter: 'fuzzy' },
+          events: EVENTS,
+        });
+        input(mounted).focus();
+        await typeText(keyboard, 'set');
+        await expect.poll(() => isOpen(mounted)).toBe(true);
+        const ranked = ['set', 'settings', 'quick-set', 'reset'];
+        expect(renderedKeys(mounted)).toEqual(ranked);
+        expect(mounted.state().renderedKeys).toEqual(ranked);
+        await keyboard.press('ArrowDown');
+        expect(highlighted(mounted)).toBe('set');
+        await keyboard.press('ArrowDown');
+        expect(highlighted(mounted)).toBe('settings');
+        await keyboard.press('Enter');
+        await closed(mounted);
+        expect(changes(mounted)).toEqual([['settings']]);
+        expect(input(mounted).value).toBe('Settings');
+        // The text settled, so the list shows every option in the items'
+        // order again.
+        expect(mounted.state().renderedKeys).toEqual(
+          COMMANDS.map((each) => each.key),
+        );
+      },
+      FUZZY,
+    );
+
+    scenario(
+      'with filter fuzzy, the text settles on the one option whose letters it holds',
+      async ({ mount, keyboard }) => {
+        const mounted = await mount({
+          template: fruit({ items: COMMANDS, isRanked: true }),
+          props: { items: COMMANDS, filter: 'fuzzy' },
+          events: EVENTS,
+        });
+        input(mounted).focus();
+        await typeText(keyboard, 'gtp');
+        await expect.poll(() => isOpen(mounted)).toBe(true);
+        expect(renderedKeys(mounted)).toEqual(['push']);
+        await keyboard.press('Enter');
+        await closed(mounted);
+        expect(changes(mounted)).toEqual([['push']]);
+        expect(input(mounted).value).toBe('Git push');
+      },
+      FUZZY,
     );
   });
 

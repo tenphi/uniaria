@@ -12,6 +12,10 @@
  * Phase 15, so every adapter skips these scenarios until the implementation
  * raises the adapters' phase for this suite.
  *
+ * A group that keeps its expanded disclosure (`isCollapsible: false`,
+ * Keeping one expanded and Resolved questions 6, owner, 2026-12-08, #362)
+ * is phase 24.
+ *
  * Only the group's events are recorded: a nested disclosure's own are the
  * Disclosure suite's, so a disclosure's state is read from its trigger.
  */
@@ -31,6 +35,8 @@ import type { DisclosureGroupProps, DisclosureGroupState } from './types';
 type MountedGroup = Mounted<DisclosureGroupProps, DisclosureGroupState>;
 
 const PHASE = { phase: 15 } as const;
+
+const KEEPING = { phase: 24 } as const;
 
 const EVENTS = ['valueChange'];
 
@@ -105,6 +111,13 @@ function expanded(mounted: MountedGroup): string[] {
 function shown(mounted: MountedGroup): string[] {
   return triggers(mounted)
     .filter((trigger) => !byId(mounted, `${trigger.id}-panel`).hidden)
+    .map((trigger) => trigger.id);
+}
+
+/** The ids of the triggers a group keeps expanded: `aria-disabled`. */
+function kept(mounted: MountedGroup): string[] {
+  return triggers(mounted)
+    .filter((trigger) => trigger.getAttribute('aria-disabled') === 'true')
     .map((trigger) => trigger.id);
 }
 
@@ -409,6 +422,219 @@ export const disclosureGroupConformance = defineConformance<
         expect(changes(mounted)).toEqual([['returns']]);
       },
       PHASE,
+    );
+  });
+
+  group('keeping one expanded', () => {
+    scenario(
+      "the kept trigger is aria-disabled and focusable, and the disclosure isn't disabled",
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: faq(),
+          props: { isCollapsible: false, defaultValue: ['returns'] },
+        });
+        expect(expanded(mounted)).toEqual(['returns']);
+        expect(kept(mounted)).toEqual(['returns']);
+        const trigger = byId(mounted, 'returns');
+        expect(trigger.hasAttribute('disabled')).toBe(false);
+        expect(trigger.getAttribute('tabindex')).not.toBe('-1');
+        trigger.focus();
+        expect(activeElement(mounted)).toBe(trigger);
+        expect(trigger.hasAttribute('data-focused')).toBe(true);
+        expect(trigger.hasAttribute('data-disabled')).toBe(false);
+        const panel = byId(mounted, 'returns-panel');
+        expect(panel.hidden).toBe(false);
+        expect(panel.hasAttribute('data-disabled')).toBe(false);
+        expect(mounted.part('root').hasAttribute('data-disabled')).toBe(false);
+        expect(mounted.state().isDisabled).toBe(false);
+        for (const id of ['shipping', 'billing']) {
+          expect(byId(mounted, id).hasAttribute('aria-disabled'), id).toBe(
+            false,
+          );
+        }
+      },
+      KEEPING,
+    );
+
+    scenario(
+      'a press, Enter or Space on the kept trigger does nothing and shows no hover',
+      async ({ mount, pointer, keyboard }) => {
+        const mounted = await mount({
+          template: faq(),
+          props: { isCollapsible: false, defaultValue: ['returns'] },
+          events: EVENTS,
+        });
+        const renders = mounted.renderCount();
+        const trigger = byId(mounted, 'returns');
+        await pointer.moveOutside(mounted.part('root'));
+        await pointer.move(trigger);
+        expect(trigger.hasAttribute('data-hovered')).toBe(false);
+        await pointer.down(trigger);
+        expect(trigger.hasAttribute('data-pressed')).toBe(false);
+        await pointer.up();
+        trigger.focus();
+        await keyboard.press('Enter');
+        await keyboard.press('Space');
+        expect(changes(mounted)).toEqual([]);
+        expect(expanded(mounted)).toEqual(['returns']);
+        expect(shown(mounted)).toEqual(['returns']);
+        expect(kept(mounted)).toEqual(['returns']);
+        expect(mounted.renderCount()).toBe(renders);
+      },
+      KEEPING,
+    );
+
+    scenario(
+      'another disclosure expanding replaces the kept one, which can be pressed again',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: faq(),
+          props: { isCollapsible: false, defaultValue: ['returns'] },
+          events: EVENTS,
+        });
+        await pointer.click(byId(mounted, 'shipping'));
+        expect(changes(mounted)).toEqual([['shipping']]);
+        expect(expanded(mounted)).toEqual(['shipping']);
+        expect(kept(mounted)).toEqual(['shipping']);
+        await settled(mounted);
+
+        await pointer.click(byId(mounted, 'returns'));
+        expect(changes(mounted)).toEqual([['shipping'], ['returns']]);
+        expect(kept(mounted)).toEqual(['returns']);
+      },
+      KEEPING,
+    );
+
+    scenario(
+      'nothing expands one by itself; the first one pressed is kept',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: faq(),
+          props: { isCollapsible: false },
+          events: EVENTS,
+        });
+        expect(expanded(mounted)).toEqual([]);
+        expect(kept(mounted)).toEqual([]);
+        expect(changes(mounted)).toEqual([]);
+
+        await pointer.click(byId(mounted, 'billing'));
+        await pointer.click(byId(mounted, 'billing'));
+        expect(changes(mounted)).toEqual([['billing']]);
+        expect(expanded(mounted)).toEqual(['billing']);
+        expect(kept(mounted)).toEqual(['billing']);
+      },
+      KEEPING,
+    );
+
+    scenario(
+      'with allowsMultipleExpanded it does nothing',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: faq(),
+          props: {
+            isCollapsible: false,
+            allowsMultipleExpanded: true,
+            defaultValue: ['returns'],
+          },
+          events: EVENTS,
+        });
+        expect(kept(mounted)).toEqual([]);
+        await pointer.click(byId(mounted, 'returns'));
+        expect(changes(mounted)).toEqual([[]]);
+        expect(expanded(mounted)).toEqual([]);
+      },
+      KEEPING,
+    );
+
+    scenario(
+      'isCollapsible coming back lets the expanded one collapse',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: faq(),
+          props: { isCollapsible: false, defaultValue: ['returns'] },
+          events: EVENTS,
+        });
+        await mounted.setProps({ isCollapsible: true });
+        expect(kept(mounted)).toEqual([]);
+        await pointer.click(byId(mounted, 'returns'));
+        expect(changes(mounted)).toEqual([[]]);
+        expect(expanded(mounted)).toEqual([]);
+
+        await mounted.setProps({ isCollapsible: false });
+        expect(kept(mounted)).toEqual([]);
+      },
+      KEEPING,
+    );
+
+    scenario(
+      'controlled, the consumer can still empty the value',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: faq(),
+          props: { isCollapsible: false, value: ['returns'] },
+          events: EVENTS,
+        });
+        expect(kept(mounted)).toEqual(['returns']);
+        await mounted.setProps({ value: [] });
+        expect(expanded(mounted)).toEqual([]);
+        expect(kept(mounted)).toEqual([]);
+        await settled(mounted);
+        expect(changes(mounted)).toEqual([]);
+      },
+      KEEPING,
+    );
+
+    scenario(
+      'a match in another panel replaces the kept one',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: linked(),
+          props: { isCollapsible: false, defaultValue: ['shipping'] },
+          events: EVENTS,
+        });
+        if (!canFind()) return;
+        await followLink(mounted, 'return-window', async () => {
+          await expect.poll(() => changes(mounted)).toEqual([['returns']]);
+          expect(expanded(mounted)).toEqual(['returns']);
+          expect(kept(mounted)).toEqual(['returns']);
+          await settled(mounted);
+        });
+      },
+      KEEPING,
+    );
+
+    scenario(
+      "an agent's setOpen(false) on the kept disclosure is refused",
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: faq(),
+          props: { isCollapsible: false, defaultValue: ['returns'] },
+          events: EVENTS,
+        });
+        const result = await createAgent().act({
+          steps: [{ ref: 'Returns', action: 'setOpen', args: [false] }],
+        });
+        expect(result.ok).toBe(false);
+        expect(changes(mounted)).toEqual([]);
+        expect(expanded(mounted)).toEqual(['returns']);
+      },
+      KEEPING,
+    );
+
+    scenario(
+      'reads the kept trigger as disabled and expanded',
+      async ({ mount, spoken }) => {
+        await mount({
+          template: faq(),
+          props: { isCollapsible: false, defaultValue: ['returns'] },
+        });
+        const phrases = await spoken();
+        expect(phrases).toContain(
+          'button, Returns, 1 control, disabled, expanded',
+        );
+        expect(phrases).toContain('button, Shipping, 1 control, not expanded');
+      },
+      KEEPING,
     );
   });
 

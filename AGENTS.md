@@ -252,6 +252,7 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
   Tree spec), TagGroup (owner, 2026-12-07, the TagGroup spec, #318).
   Fields are Field around a control, with a form value: TextField (Field
   and TextInput), NumberField (Field and NumberInput), Select, Combobox,
+  TagField (Autocomplete, Popover and TagGroup; owner, 2026-12-08, #362),
   Slider (Field around its track and
   thumbs; owner, 2026-12-06, #123), and the checkbox, switch and radio
   components. One Field per control: TextInput and NumberInput have no
@@ -259,7 +260,8 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
   renders), Listbox, Autocomplete and TagGroup keep Field's parts as
   optional parts, and a composite maps its control's Field instead of
   adding a second (Select leaves Listbox's out, Autocomplete labels its
-  input and list with its own, Combobox maps Autocomplete's).
+  input and list with its own, Combobox and TagField map Autocomplete's,
+  and TagField leaves TagGroup's out).
 - A definition outside UniAria that composes a control may rely on its
   props and their `on<Event>` callbacks, `state()`, `connect()` and
   `connectItem()` as its spec documents them, `actions`, its part names
@@ -282,8 +284,8 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
 - `actions` lists the members of `api` consumers may call, each run in a
   batch: `instance.actions`, the React and Vue handles' `actions`, and one method per
   action on the custom element (`element.open()`). Only the overlays,
-  Autocomplete, Form, Field, Splitter, Toolbar, Disclosure and Tree have
-  any:
+  Autocomplete, Form, Field, Splitter, Toolbar, Disclosure, Tree and
+  TagField have any:
   `open` and `close` on Dialog, Popover, Tooltip, Select and Combobox
   (owner, 2026-10-19), and on Menu (owner, 2026-12-07, the Menu spec);
   `open`, `close`
@@ -296,7 +298,8 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
   takes the place of the element's own `focus()`, since a host never takes
   focus itself; Disclosure's `expand()` and `collapse()` (owner, 2026-12-07,
   the Disclosure spec); Tree's `expand(key)`, `collapse(key)`,
-  `expandAll()` and `collapseAll()` (owner, 2026-12-07, the Tree spec).
+  `expandAll()` and `collapseAll()` (owner, 2026-12-07, the Tree spec);
+  TagField's `open`, `close` and `clear` (owner, 2026-12-08, #362).
   Dialog also has
   `openForResult()`, which opens it and returns a promise that settles with
   why it closed and its return value, which `close(returnValue)` gives
@@ -647,7 +650,8 @@ nested root apart exactly (`runtime/define.ts`: `partMarker()`):
   Form spec).
   A part can be declared element-owned: the consumer leaves it empty and
   UniAria writes its content, in every adapter. Select's displayed value
-  (its text), its hidden `<select>` (its `<option>`s), Tooltip's `text`
+  (its text), its hidden `<select>` (its `<option>`s; TagField's too,
+  owner, 2026-12-08, #362), Tooltip's `text`
   (the text it shows), Field's `errorText` (the first error a form
   found) and Slider's `output` (the value text) are the five (Select spec,
   Resolved questions 10 and 11; the items spec, Resolved questions 5; the
@@ -813,8 +817,10 @@ steps (a button, context menus, submenus). Tree joined on 2026-12-07
 (owner, the Tree spec), a control and a collection with its element
 `<uni-tree>`, built in the spec's three steps (the tree, virtualization,
 reordering). TagGroup joined on 2026-12-07 (owner, the TagGroup spec,
-#318), a control and a collection, with its element `<uni-tag-group>`; a
-text input that adds tags is a later field, TagField.
+#318), a control and a collection, with its element `<uni-tag-group>`.
+TagField joined on 2026-12-08 (owner, #362), a field with its element
+`<uni-tag-field>`: the text input that adds tags, built in its spec's three
+steps (free-form tags, suggestions, clearing and creating).
 
 Button also covers navigation (link mode with `href`); there is no separate
 Link component. Field plus a text control is `<Name>Field` (TextField,

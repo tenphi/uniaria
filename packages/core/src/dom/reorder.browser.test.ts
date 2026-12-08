@@ -754,6 +754,27 @@ describe('createReorder with the keyboard', () => {
     expect(document.activeElement).toBe(button);
   });
 
+  it('puts focus on the item when the button that moved it turns disabled', async () => {
+    const { instance, items, shown, rerender } = mount();
+    const moveUp = document.createElement('button');
+    moveUp.textContent = 'Move up';
+    items.get('b')!.append(moveUp);
+    moveUp.addEventListener('click', () => {
+      instance.api.move('b', 0);
+      // The owner renders the new order, then disables "Move up" at the top.
+      rerender();
+      queueMicrotask(() => {
+        moveUp.disabled = shown()[0] === 'b';
+      });
+    });
+    moveUp.focus();
+    moveUp.click();
+    await nextTask();
+    expect(shown()).toEqual(['b', 'a', 'c', 'd']);
+    expect(moveUp.disabled).toBe(true);
+    expect(document.activeElement).toBe(items.get('b'));
+  });
+
   it('keeps an item press from pressing on the key that drops', () => {
     const presses: string[] = [];
     const { items } = mount({

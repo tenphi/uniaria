@@ -224,7 +224,7 @@ it('warns once about an unknown filter name and filters with "contains"', async 
   const original = console.warn;
   console.warn = (message: string) => warnings.push(message);
   try {
-    const { input, option } = start(PARTS, { filter: 'fuzzy' });
+    const { input, option } = start(PARTS, { filter: 'endsWith' });
     input.focus();
     await userEvent.keyboard('an');
     expect(option('banana').hidden).toBe(false);
@@ -235,4 +235,88 @@ it('warns once about an unknown filter name and filters with "contains"', async 
   expect(
     warnings.filter((each) => each.includes('unknown filter')),
   ).toHaveLength(1);
+});
+
+const COMMANDS = [
+  { key: 'settings', textValue: 'Settings' },
+  { key: 'push', textValue: 'Git push' },
+  { key: 'set', textValue: 'Set' },
+  { key: 'reset', textValue: 'Reset' },
+];
+
+const COMMAND_PARTS = `
+  <label data-element="Label">Command</label>
+  <input data-element="Input" />
+  <ul data-element="List">
+    ${COMMANDS.map(
+      ({ key, textValue }) =>
+        `<li data-element="Option" data-key="${key}"><span data-element="OptionText" data-key="${key}">${textValue}</span></li>`,
+    ).join('')}
+  </ul>`;
+
+it('filter "fuzzy" keeps the letters in order, ranks the matches and marks the texts that matched', async () => {
+  const { instance, input, option } = start(COMMAND_PARTS, {
+    items: COMMANDS,
+    filter: 'fuzzy',
+  });
+  const text = (key: string) =>
+    option(key).querySelector<HTMLElement>('[data-element="OptionText"]')!;
+  const state = () =>
+    instance.getState() as { renderedKeys: readonly string[] };
+  input.focus();
+  await userEvent.keyboard('gp');
+  expect(option('push').hidden).toBe(false);
+  expect(option('set').hidden).toBe(true);
+  expect(text('push').hasAttribute('data-matched')).toBe(true);
+  await userEvent.clear(input);
+  await userEvent.keyboard('set');
+  expect(state().renderedKeys).toEqual(['set', 'settings', 'reset']);
+  expect(option('push').hidden).toBe(true);
+  // Every option, in the items' order, once the text is gone.
+  await userEvent.clear(input);
+  expect(state().renderedKeys).toEqual(['settings', 'push', 'set', 'reset']);
+});
+
+it('filter "fuzzy" ranks a keyword a little below the same text', async () => {
+  const items = [
+    { key: 'gear', textValue: 'Preferences' },
+    { key: 'setup', textValue: 'Setup' },
+  ];
+  const { instance, input } = start(
+    `<input data-element="Input" /><ul data-element="List"></ul>`,
+    {
+      items,
+      filter: 'fuzzy',
+      getKeywords: (item: { key: string }) =>
+        item.key === 'gear' ? ['Setup'] : [],
+    },
+  );
+  input.focus();
+  await userEvent.keyboard('setup');
+  expect(
+    (instance.getState() as { renderedKeys: readonly string[] }).renderedKeys,
+  ).toEqual(['setup', 'gear']);
+});
+
+it('warns once when the ranked options are rendered out of their order', async () => {
+  const warnings: string[] = [];
+  const original = console.warn;
+  console.warn = (message: string) => warnings.push(message);
+  try {
+    // Rendered from the items, not from renderedKeys.
+    const { input, highlighted } = start(COMMAND_PARTS, {
+      items: COMMANDS,
+      filter: 'fuzzy',
+    });
+    input.focus();
+    await userEvent.keyboard('set');
+    await userEvent.keyboard('{ArrowDown}');
+    expect(highlighted()).toBe('set');
+    await userEvent.keyboard('{ArrowDown}');
+  } finally {
+    console.warn = original;
+  }
+  expect(warnings.filter((each) => each.includes('renderedKeys'))).toHaveLength(
+    1,
+  );
 });

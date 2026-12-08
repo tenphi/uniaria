@@ -195,6 +195,11 @@
       "types": "./dist/gesture/index.d.ts",
       "default": "./dist/gesture/index.js"
     },
+    "./preferences": {
+      "uniaria-source": "./src/preferences/index.ts",
+      "types": "./dist/preferences/index.d.ts",
+      "default": "./dist/preferences/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [

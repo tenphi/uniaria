@@ -178,6 +178,15 @@ two arguments still works. `popoverTrigger` goes on to Autocomplete's
 `popupTrigger`, and its type, `ComboboxPopoverTrigger`, is an alias of
 `AutocompletePopupTrigger`.
 
+`filter` also takes the name of one of Autocomplete's built-in filters,
+which Combobox passes on: `'contains'` (unset means it) and `'startsWith'`
+(2026-12-05, #150), and `'fuzzy'` (owner, 2026-12-08, #362), whose
+`ComboboxFilterMode` is an alias of `AutocompleteFilterMode`. With
+`'fuzzy'`, the open list shows the options that hold the typed letters in
+order, best first, as the composition spec's Fuzzy filtering says: the
+consumer renders them from `renderedKeys`, and settling's rule 2 counts
+these matches.
+
 Added on 2026-12-06 (owner, #126): `isLoading` (attribute `loading`) and
 `loadingDelay` (attribute `loading-delay`, 1000 by default), passed on to
 Autocomplete: the list is `aria-busy` while loading, the named parts carry

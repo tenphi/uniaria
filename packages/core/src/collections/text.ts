@@ -1,3 +1,18 @@
+/*
+ * Portions adapted from UI SDK (packages/core/src/foundation/text/fuzzy.ts
+ * and packages/core/src/foundation/text/match.ts):
+ * Copyright 2026 Vercel, Inc.
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not
+ * use this file except in compliance with the License. You may obtain a copy
+ * of the License at http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ * WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+ * License for the specific language governing permissions and limitations
+ * under the License.
+ */
+
 /**
  * Locale-aware text matching (issue #119): what Autocomplete filters with,
  * public, so a consumer can highlight exactly what the filter kept, or match
@@ -15,6 +30,14 @@
  *   query longer than the text never matches, so `'Straße'` doesn't start
  *   with `'strasse'` either: React Aria compares the whole text then, so
  *   its filter keeps an item `matchRanges()` can't highlight.
+ * - `fuzzyScore()` is Autocomplete's `fuzzy` filter (owner, 2026-12-08,
+ *   #362), after UI SDK's: how well the text matches, from 0 (no match) to
+ *   1 (the same text). It ranks the whole text, a prefix, a word start and
+ *   any other place the query appears, then the query's letters in order,
+ *   so "gp" finds "Git push". It folds each character as the collator
+ *   compares it (case and accents gone at base sensitivity), keeping one
+ *   UTF-16 unit for one, so a match in the folded text is the same range
+ *   in the text.
  * - `matchRanges()` and `matchSegments()` find the same matches, for
  *   highlighting. Both work on the text in Unicode NFC form, which is the
  *   text itself for nearly every string; render `matchSegments()` and the
@@ -132,6 +155,158 @@ export function endsWith(
   return collator.compare(source.slice(-sought.length), sought) === 0;
 }
 
+/** Latin letters a letter NFD can't take apart (`ø`, `ł`) may fold to. */
+const LATIN_LETTERS = 'abcdefghijklmnopqrstuvwxyz';
+const LATIN = /\p{Script=Latin}/u;
+const MARKS = /\p{M}/gu;
+
+/** Each collator's folded characters, decided once. */
+const foldedChars = new WeakMap<Intl.Collator, Map<string, string>>();
+/**
+ * Each collator's folded texts. Bounded, so labels that come and go can't
+ * grow it forever.
+ */
+const foldedTexts = new WeakMap<Intl.Collator, Map<string, string>>();
+const MAX_FOLDED_TEXTS = 10_000;
+
+/**
+ * One character as `collator` compares it, in as many UTF-16 units:
+ * lowercased and stripped of its accents where the collator says they
+ * don't count.
+ */
+function foldChar(
+  char: string,
+  collator: Intl.Collator,
+  locale: string,
+): string {
+  let chars = foldedChars.get(collator);
+  if (!chars) foldedChars.set(collator, (chars = new Map()));
+  let folded = chars.get(char);
+  if (folded !== undefined) return folded;
+  const isSame = (other: string) =>
+    other.length === char.length &&
+    (other === char || collator.compare(char, other) === 0);
+  // The language lowercases: Turkish `I` is `ı`.
+  const lowered = char.toLocaleLowerCase(locale);
+  const stripped = char.normalize('NFD').replace(MARKS, '');
+  const base = stripped.toLocaleLowerCase(locale);
+  if (base !== lowered && isSame(base)) {
+    folded = base;
+  } else if (char >= '\u0080' && LATIN.test(char)) {
+    folded = Array.from(LATIN_LETTERS).find(
+      (letter) => collator.compare(char, letter) === 0,
+    );
+  }
+  folded ??= [lowered, stripped].find(isSame) ?? char;
+  chars.set(char, folded);
+  return folded;
+}
+
+/**
+ * `text`, in NFC, as `collator` compares it, one UTF-16 unit for one, so
+ * an index into it is an index into the text.
+ */
+function fold(text: string, collator: Intl.Collator): string {
+  let texts = foldedTexts.get(collator);
+  if (!texts) foldedTexts.set(collator, (texts = new Map()));
+  let folded = texts.get(text);
+  if (folded !== undefined) return folded;
+  const { locale } = collator.resolvedOptions();
+  folded = '';
+  for (const char of text) folded += foldChar(char, collator, locale);
+  if (texts.size >= MAX_FOLDED_TEXTS) texts.clear();
+  texts.set(text, folded);
+  return folded;
+}
+
+/** A space, a punctuation mark or a symbol: what ends a word. */
+const SEPARATOR = /[\s\p{P}\p{S}]/u;
+const SPACE = /\s/u;
+
+/** Whether a word starts at `index`: the start, or after a separator. */
+const isWordStart = (text: string, index: number) =>
+  index === 0 || SEPARATOR.test(text[index - 1]!);
+
+/**
+ * How much of the text the query covers, as a small bonus that ranks "Set"
+ * above "Settings" for "set".
+ */
+const coverage = (needle: string, haystack: string) =>
+  (0.09 * needle.length) / haystack.length;
+
+/** Whether `needle` starts a word in `haystack`, from `from` on. */
+function hasWordStart(haystack: string, needle: string, from: number) {
+  for (let at = from; at !== -1; at = haystack.indexOf(needle, at + 1)) {
+    if (isWordStart(haystack, at)) return true;
+  }
+  return false;
+}
+
+/**
+ * The query's letters in order in the text, each the first after the one
+ * before, or `null` when one is missing. Spaces in the query only
+ * separate words, so "git ps" finds "git push".
+ */
+function letterPlaces(haystack: string, needle: string): MatchRange[] | null {
+  const places: MatchRange[] = [];
+  let position = 0;
+  for (const char of needle) {
+    if (SPACE.test(char)) continue;
+    const found = haystack.indexOf(char, position);
+    if (found === -1) return null;
+    position = found + char.length;
+    places.push({ start: found, end: position });
+  }
+  return places;
+}
+
+/**
+ * The score of letters in order, 0.1 to 0.5: each letter scores more at
+ * the start of a word, and again right after the one before.
+ */
+function letterScore(haystack: string, needle: string): number {
+  const places = letterPlaces(haystack, needle);
+  if (!places || places.length === 0) return 0;
+  let bonus = 0;
+  let previousEnd = -1;
+  for (const { start, end } of places) {
+    if (isWordStart(haystack, start)) bonus += 1;
+    if (start === previousEnd) bonus += 1;
+    previousEnd = end;
+  }
+  return 0.1 + (0.4 * bonus) / (2 * places.length);
+}
+
+/**
+ * How well `text` matches `query`, as `collator` compares, from 0 (no
+ * match) to 1 (the same text): Autocomplete's `fuzzy` filter, after UI
+ * SDK's. In order: the whole text (1), the query as a prefix (0.9 and
+ * up), at the start of a word (0.75 and up), anywhere else (0.6 and up),
+ * then the query's letters in order (0.1 to 0.5), each scoring more at
+ * the start of a word or right after the one before. A text the query
+ * covers more of scores a little higher, so "Set" ranks above "Settings"
+ * for "set". Spaces in the query only separate words for the letters, so
+ * "git ps" finds "Git push". Both are trimmed; an empty query scores 1, as
+ * `contains()` keeps every text for it.
+ */
+export function fuzzyScore(
+  text: string,
+  query: string,
+  collator: Intl.Collator,
+): number {
+  const needle = fold(query.trim().normalize('NFC'), collator);
+  if (needle === '') return 1;
+  const haystack = fold(text.trim().normalize('NFC'), collator);
+  if (haystack === needle) return 1;
+  const index = haystack.indexOf(needle);
+  if (index === 0) return 0.9 + coverage(needle, haystack);
+  if (index > 0) {
+    const base = hasWordStart(haystack, needle, index) ? 0.75 : 0.6;
+    return base + coverage(needle, haystack);
+  }
+  return letterScore(haystack, needle);
+}
+
 /** Where a match is: `start` included, `end` excluded. */
 export interface MatchRange {
   readonly start: number;
@@ -139,8 +314,12 @@ export interface MatchRange {
 }
 
 export interface MatchOptions {
-  /** `contains` (default) finds every match; `startsWith` only one at the start. */
-  readonly mode?: 'contains' | 'startsWith';
+  /**
+   * `contains` (default) finds every match; `startsWith` only one at the
+   * start. `fuzzy` finds what `contains` does, else the query's letters in
+   * order, as `fuzzyScore()` matches them, with neighbours joined.
+   */
+  readonly mode?: 'contains' | 'startsWith' | 'fuzzy';
   /**
    * Find only the first match, as UI SDK highlights one; every match by
    * default, as Cube UI Kit highlights them.
@@ -167,6 +346,13 @@ export function matchRanges(
   if (length === 0) return [];
   const isMatch = (at: number) =>
     collator.compare(source.slice(at, at + length), sought) === 0;
+  if (options.mode === 'fuzzy') {
+    const whole = matchRanges(source, sought, collator, {
+      ...options,
+      mode: 'contains',
+    });
+    return whole.length > 0 ? whole : letterRanges(source, sought, collator);
+  }
   if (options.mode === 'startsWith') {
     return length <= source.length && isMatch(0)
       ? [{ start: 0, end: afterMarks(source, length) }]
@@ -182,6 +368,28 @@ export function matchRanges(
     } else {
       at++;
     }
+  }
+  return ranges;
+}
+
+/**
+ * The query's letters in order in `source` (NFC), as ranges with
+ * neighbours joined, each taking the marks after it; none when a letter is
+ * missing.
+ */
+function letterRanges(
+  source: string,
+  sought: string,
+  collator: Intl.Collator,
+): readonly MatchRange[] {
+  const places = letterPlaces(fold(source, collator), fold(sought, collator));
+  if (!places) return [];
+  const ranges: { start: number; end: number }[] = [];
+  for (const place of places) {
+    const end = afterMarks(source, place.end);
+    const last = ranges.at(-1);
+    if (last && last.end === place.start) last.end = end;
+    else ranges.push({ start: place.start, end });
   }
   return ranges;
 }

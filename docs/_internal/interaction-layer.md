@@ -47,7 +47,8 @@ the items marked for a real device or screen reader stay open.
 | 20. Mobile viewport    | Built; unverified on a device                         | `dom/viewport.ts`, `dom/input-hints.ts`, their tests                            |
 | 21. Canvas             | Built, with connections; pinch unverified on a device | `dom/canvas.ts`, `dom/connect.ts`, their browser tests                          |
 | 22. Virtualization     | Built; Listbox and Tree run on it                     | `dom/virtualizer.ts`, `dom/virtual.ts`, `virtual/`, their tests                 |
-| 23. Scroll picker      | Built, standalone; not a Listbox option               | `dom/scroll-picker.ts`, its browser tests, `<uni-listbox>`'s in elements        |
+| 23. Pending actions    | Specified (2026-12-08, #362); not built               | `dom/pending.ts`; Button and Menu conformance                                   |
+| 24. Scroll picker      | Built, standalone; not a Listbox option               | `dom/scroll-picker.ts`, its browser tests, `<uni-listbox>`'s in elements        |
 
 Press is complete. Button's touch scenarios use real touch input, which only
 Chromium takes in the harness (DevTools `Input.dispatchTouchEvent`), so
@@ -214,11 +215,19 @@ lost (on the body, or still in the item, read in the item's own tree, since
 in a shadow root the document's `activeElement` is the host; UI SDK reads
 the document's). `createRovingFocus` runs it for
 every composite built on it. Listbox keeps its own code for it, since it
-also moves its virtual focus and pins virtualized rows. Not built: keeping
-focus on an item that renders again as a new element under the same key (UI
-SDK's `keepFocus`); `createReorder` puts focus back on a moved item itself,
-also when the consumer applies the move later and a keyed diff (Vue's)
-drops focus, until the person acts again. Focus on the root of an empty
+also moves its virtual focus and pins virtualized rows. `keepFocus`
+(owner, 2026-12-08, #362; UI SDK's) keeps focus on an element a script
+moves or a framework renders anew under the same key: it puts lost focus
+back a microtask and a task later, and after every later change in the
+element's tree (a mutation observer, since Firefox and WebKit drop focus
+without a `focusout`), until the person acts again, focus goes elsewhere,
+or 10 s pass. Lost means on the body, on a removed, disabled or inert
+element, or on an ancestor (UI SDK's rule); UI SDK tries only once and
+reads the document's `activeElement`. `createReorder`, `createTransfer`,
+`createTreeReorder` and `createSpans` use it for the item they move, also
+when the consumer applies the move later and a keyed diff (Vue's) drops
+focus. React Aria has no such helper: an item of its collections focuses
+itself when it renders as the focused key. Focus on the root of an empty
 composite goes to the first item that arrives. Page Up and Page Down
 come with grids: `gridMove()`'s `pageRows`. A `fallback` that returns
 `undefined` keeps the rule for that item, so a tree sends focus to the
@@ -924,6 +933,43 @@ Not built: Android's `interactive-widget=overlays-content`, where the
 keyboard changes no viewport (React Aria skips it too), and the
 VirtualKeyboard API, which isn't Baseline. Components don't use these
 helpers yet: Dialog and Popover keep their own placement.
+
+Pending actions (#362, decision D1) are UI SDK's `runAction` and
+`announcePending` (`references/ui-sdk/packages/core/src/foundation/kernel/action.ts`)
+as `createPending(ctx, options)` in `dom/pending.ts`, which Button, Menu's
+items, Combobox's create option and Dialog's confirm share. An action event
+(change details spec, Action events) reports what ran, and `ctx.emit()`
+returns its wait: a Promise the callback returned or passed to
+`waitUntil()`. The helper:
+
+- `track(wait, key?)` marks `key` pending, or the whole component without
+  one, until `wait` settles, and returns a Promise of whether it resolved,
+  which never rejects; with no wait it does nothing and returns
+  `undefined`. A rejection ends pending, is handled there, so it never
+  surfaces as an unhandled rejection, and `warn()` reports it in
+  development with the reason. The component keeps no error state; Menu
+  reads the result to stay open.
+- `isPending(key?)` says whether `key`, or the whole component, is pending;
+  `keys()` lists the keys pending now, a new array on each change, so a
+  list can invalidate its items by the difference; `isAnyPending()` covers
+  both. An `isPending` option adds pending the consumer holds (Button's
+  `isPending` prop) to the whole component's.
+- The component refuses what is pending itself: Button passes
+  `isDisabled() || isPending()` to `createPress`, which prevents the click,
+  and MenuList refuses its pending items. Pending sets no attributes:
+  each component writes `aria-disabled="true"`, `aria-busy="true"` and
+  `data-pending` on its part.
+- The announcement: once `isAnyPending()` has held for 1000 ms, the live
+  announcer says the `announcement` option (`'Loading'` when unset;
+  nothing for `''`) politely, in the document of the `part` option's
+  element. Settling first, or the instance stopping, cancels it, and
+  nothing is said on settle, since what the action did speaks for itself.
+  One announcement per stretch of pending, however many keys join it.
+  React Aria announces assertively on start and end while focused, through
+  a progress bar; UI SDK's rule is kept, so quick actions stay silent.
+- A Promise from opening a popup (Dialog's `openForResult()`, marked by the
+  runtime's `popupResult()`) isn't a wait when a callback returns it, so
+  `ctx.emit()` never returns it.
 
 Hide outside (`hideOutside`, `keepVisible`), still to build: shadow DOM
 (§9.20). Containment and the observer stop at shadow boundaries, so a target

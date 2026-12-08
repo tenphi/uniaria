@@ -186,6 +186,12 @@ focus come from TextInput. The consumer labels the input as any other: a
 IME text in Chromium, whose `insertCompositionText` can't be cancelled;
 NumberField undoes such a composition at its end.
 
+Added on 2026-12-08 (owner, #362): the veto can also go in the change
+callback. `onValueChange: (next, details) => { if (!/^[\da-f]*$/i.test(next)) details.cancel(); }`
+puts the text and the caret back after the edit, IME text included at
+`compositionend` (TextInput's Value, Cancelling). `beforeinput` keeps the
+edit from ever showing; `cancel()` sees the whole text after it.
+
 Combining `useBehavior(textInput)` and `useBehavior(listbox)` in a
 component instead doesn't work:
 
@@ -289,31 +295,35 @@ which moves here unchanged.
 
 - `name: 'text-input'`; exported as `textInput` from
   `@uniaria/core/text-input`.
-- **Builds on:** `createHover` and `createFocus` from `dom/`.
+- **Builds on:** `createHover` and `createFocus` from `dom/`, and
+  `createAutoResize` (added on 2026-12-08, owner, #362).
 - **Custom element:** none ([Resolved questions](#resolved-questions) 2). React and
   Vue can still render it with `useBehavior`, since the adapters are
   generic.
 
 ### Anatomy
 
-| Part | Element               | Attributes UniAria owns                                        | Notes                                                                                                                                                                         |
-| ---- | --------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| root | `input` or `textarea` | `disabled`, `readonly`, the `value` property, state attributes | The control itself, as Button's root is the button. A composer maps it to its own part (`{ parts: { root: 'input' } }`). The consumer owns the rest, as in TextField's input. |
+| Part | Element               | Attributes UniAria owns                                                                                                          | Notes                                                                                                                                                                         |
+| ---- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| root | `input` or `textarea` | `disabled`, `readonly`, the `value` property, state attributes; while a `<textarea>` grows, an inline `field-sizing` or `height` | The control itself, as Button's root is the button. A composer maps it to its own part (`{ parts: { root: 'input' } }`). The consumer owns the rest, as in TextField's input. |
 
 ### Props
 
-| Prop       | Type      | Default | Bindable | Change event  | Notes                                                                                                        |
-| ---------- | --------- | ------- | -------- | ------------- | ------------------------------------------------------------------------------------------------------------ |
-| value      | `string`  | `''`    | yes      | `valueChange` | TextField's. It adopts nothing itself: an element adopts into the definition it registers ([Value](#value)). |
-| isDisabled | `boolean` | `false` | no       | —             | The input is natively `disabled`.                                                                            |
-| isReadOnly | `boolean` | `false` | no       | —             | The input is natively `readonly`. Attribute `readonly`.                                                      |
+| Prop             | Type                                  | Default | Bindable | Change event  | Notes                                                                                                        |
+| ---------------- | ------------------------------------- | ------- | -------- | ------------- | ------------------------------------------------------------------------------------------------------------ |
+| value            | `string`                              | `''`    | yes      | `valueChange` | TextField's. It adopts nothing itself: an element adopts into the definition it registers ([Value](#value)). |
+| isDisabled       | `boolean`                             | `false` | no       | —             | The input is natively `disabled`.                                                                            |
+| isReadOnly       | `boolean`                             | `false` | no       | —             | The input is natively `readonly`. Attribute `readonly`.                                                      |
+| shouldAutoResize | `boolean`                             | `false` | no       | —             | Added on 2026-12-08 (owner, #362). A `<textarea>` grows with its text: TextField's Growing a textarea.       |
+| submitShortcut   | `'enter' \| 'mod+enter' \| undefined` | —       | no       | —             | Added on 2026-12-08 (owner, #362). The keys that submit a `<textarea>`: TextField's Submit shortcut.         |
 
 ### Events
 
-| Event         | Detail    | When                            |
-| ------------- | --------- | ------------------------------- |
-| `valueChange` | `string`  | Each edit, as TextField's.      |
-| `focusChange` | `boolean` | The input gained or lost focus. |
+| Event         | Detail    | When                                                                                                                         |
+| ------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `valueChange` | `string`  | Each edit, as TextField's.                                                                                                   |
+| `focusChange` | `boolean` | The input gained or lost focus.                                                                                              |
+| `valueSubmit` | `string`  | Added on 2026-12-08 (owner, #362). The submit shortcut in a `<textarea>` outside a form, with the details (reason `submit`). |
 
 ### Public state
 
@@ -338,6 +348,12 @@ These rules are the TextField spec's, moved:
   is left alone, and any other value is written at once and drops the
   draft. A value the consumer never takes goes back on blur.
 - **IME.** The value is never written mid-composition.
+- **Cancelling.** Added on 2026-12-08 (owner, #362): a typed edit whose
+  change is cancelled (`details.cancel()`, here or by the composer the
+  change was passed on to) goes back at once with its caret, controlled or
+  not; mid-composition, at `compositionend`. An `input` event that leaves
+  the text on screen as it was reports nothing. TextField's Filtering
+  keystrokes has the rules.
 - **Form reset.** See [Who resets a form value](#who-resets-a-form-value).
 - **Before JavaScript.** The text typed before the script loaded is
   adopted by the composer's element, which declares `adopt` on its own
@@ -363,9 +379,11 @@ UniAria's composers also read two things from TextInput's internal `api`:
 
 ### Keyboard, focus and pointer
 
-TextInput handles no keys and moves no focus. Hover counts only over the
-input. A press on the box around it is the composer's to handle, as
-TextField's wrapper does.
+TextInput handles no keys and moves no focus, except the submit shortcut
+in a `<textarea>` (added on 2026-12-08, owner, #362: TextField's Submit
+shortcut). Hover counts only over the input. A press on the box around it
+is the composer's to handle, as TextField's wrapper does, and so is a
+clear button (TextField's `clear` part).
 
 ### ARIA and state attributes per state
 
@@ -629,8 +647,13 @@ filter by name, `'contains'` (unset means it) or `'startsWith'`, and the
 element's `filter` attribute takes the name; an unknown name warns once in
 development and filters as `'contains'`. `getKeywords(item)`, a property,
 gives an option more words both built-in filters match as they match its
-text. UI SDK's `'fuzzy'` isn't one: it ranks the matches, and Autocomplete
-filters in place by hiding options, so ranking needs its own design.
+text.
+
+Added on 2026-12-08 (owner, #362), after UI SDK: a third built-in filter,
+`'fuzzy'`, which keeps the options whose text or keywords hold the typed
+letters in order and ranks them best first
+([Fuzzy filtering](#fuzzy-filtering)). The element's `filter` attribute
+takes the name too, and `getKeywords` works with it as with the others.
 
 Its own:
 
@@ -689,8 +712,8 @@ and `ComboboxPopoverTrigger` an alias of it.
 | isFiltered       | `boolean`           | The filter narrows the options now (owner, 2026-12-06).                                        |
 | query            | `string`            | The trimmed text the filter matches, or `''` while it shows every option (owner, 2026-12-06).  |
 | isVirtualized    | `boolean`           | Listbox's.                                                                                     |
-| renderedKeys     | `readonly string[]` | Listbox's.                                                                                     |
-| renderedSections | `readonly string[]` | Listbox's.                                                                                     |
+| renderedKeys     | `readonly string[]` | Listbox's: the shown options in list order, best first with `filter: 'fuzzy'`.                 |
+| renderedSections | `readonly string[]` | Listbox's: the shown groups in list order, best first with `filter: 'fuzzy'`.                  |
 
 ### Actions
 
@@ -726,6 +749,47 @@ already, as Combobox does today.
 With no matches, popup mode behaves as Combobox's: with an empty part the
 list stays open, and without one it closes. Inline, the list stays shown
 with its empty part.
+
+### Fuzzy filtering
+
+Added on 2026-12-08 (owner, #362), after UI SDK's `"fuzzy"` filter, for
+command lists and other searches where the user types a few letters of a
+longer name. With `filter: 'fuzzy'`:
+
+- **What matches.** An option whose text, or one of its keywords, holds
+  the typed letters in order, with anything between them: "gp" finds "Git
+  push". Spaces in the typed text only separate words, so "git ps" finds
+  it too. Case and accents don't count, by the same collator as the other
+  filters.
+- **The score.** Each match scores from 0 to 1, as `fuzzyScore()` in
+  `@uniaria/core/collections` does: the whole text scores highest, then
+  the typed text as a prefix, then at the start of a word, then anywhere
+  else, and last the letters in order, which score more where they start
+  a word or follow each other. Among texts that contain the typed text,
+  the shorter ranks higher, so "Set" comes before "Settings" for "set". A
+  keyword's score counts a little less than the text's (0.95 of it), so
+  the text wins a tie.
+- **The order.** The matches are shown best first. Equal scores keep the
+  items' order. In a group, its matching options are ranked, and the
+  groups go in the order of their best option. Listbox's list order is
+  this order, so the arrows, PageUp and PageDown, the first match and
+  `shouldHighlightFirstMatch` go best first, and `renderedKeys` and
+  `renderedSections` list the shown options and groups in it. The consumer
+  renders the shown options from them, as for a virtualized list, so the
+  document order is the list order. Options rendered from `items` in their
+  own order are still filtered, but the highlight would move out of
+  document order: development warns once when the options' document order
+  differs from the list order. An element that reads its options from its
+  markup can't reorder them, since it never moves nodes it didn't create:
+  give it `items` and render the rows on `renderedkeyschange`.
+- **While it shows every option** (empty text, `showAll()`, a closed list
+  in popup mode), the order is the items' own.
+- **What it marks.** `data-matched` on an `optionText` whose own text
+  matched, as for the other built-in filters. `matchRanges()` and
+  `matchSegments()` take `mode: 'fuzzy'`: the typed text where the text
+  contains it, as `contains` marks it, else each typed letter, neighbours
+  joined.
+- **A custom filter** still returns a boolean and keeps the items' order.
 
 ### The highlight while typing
 
@@ -1396,6 +1460,10 @@ The unchanged suites are what catch a difference.
   a textbox or searchbox, where UniAria's is a combobox
   ([Resolved questions](#resolved-questions) 3). Its Autocomplete drives any
   collection; UniAria's composes Listbox.
+- **React Aria has no fuzzy filter.** Its `useFilter` has `contains`,
+  `startsWith` and `endsWith`, and its Autocomplete keeps the collection's
+  order. UniAria's `'fuzzy'` follows UI SDK's, which ranks the matches
+  ([Fuzzy filtering](#fuzzy-filtering)).
 - **React Aria highlights the first match by default**
   (`disableAutoFocusFirst`). UniAria's is off by default, as in Combobox,
   and `shouldHighlightFirstMatch` turns it on with React Aria's delay.

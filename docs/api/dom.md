@@ -2458,6 +2458,46 @@ focus restoration, which `isRestoringFocus(element)` reports while `focus()`
 runs. A tooltip doesn't open for focus that an overlay gives back to its
 trigger as it closes.
 
+### keepFocus
+
+```ts
+keepFocus(target: () => HTMLElement | null | undefined): () => void
+```
+
+Keeps focus on an element while the page moves it. When a script moves or
+removes a focused element, focus falls to the page's body, and only React
+puts it back. This happens when an app sorts a list again, when a keyed diff
+moves a row, and when a framework renders an item anew under the same key.
+Call `keepFocus` while focus is on the element, before or after the change.
+
+```ts
+import { keepFocus } from '@uniaria/core/dom';
+
+row.addEventListener('keydown', (event) => {
+  if (!event.altKey || event.key !== 'ArrowUp') return;
+  event.preventDefault();
+  // Read each time: the row may be a new element after the render.
+  keepFocus(() => list.querySelector(`[data-key="${key}"]`));
+  moveUp(key); // Renders the new order, now or once the server answers.
+});
+```
+
+- It puts focus back on the element `target()` returns: a microtask later,
+  a task later, and after every later change in the element's tree. It
+  stops when the person acts again (presses a pointer or a key), when focus
+  goes to another element, or after 10 seconds. The function it returns
+  stops it sooner.
+- It only moves focus that is lost: on the body, on an element that left
+  the page, on a disabled or inert element, or on an element around the
+  target. Focus anywhere else stays where it is. If focus is on neither the
+  element nor lost when you call it, it does nothing.
+- It focuses without scrolling, then scrolls the element into view as little
+  as needed. The focus counts as restored (`isRestoringFocus`), so a tooltip
+  doesn't open for it.
+
+`createReorder`, `createTransfer`, `createTreeReorder` and `createSpans`
+use it for the item they move.
+
 ## Layers and dismissal
 
 ### createLayer

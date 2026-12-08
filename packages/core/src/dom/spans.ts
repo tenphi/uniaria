@@ -42,7 +42,7 @@
  * - **Spans that change** while one is dragged keep it where the drag put
  *   it; if it goes, or would overlap one put there, the drag ends.
  * - **Focus.** A span a key moved to another track keeps focus there, once
- *   the framework rendered it.
+ *   the framework rendered it (`keepFocus`).
  * - **Announcements.** Each change is announced (`spansMessage`, English,
  *   or `message()`), with the span's `label()`.
  *
@@ -70,6 +70,7 @@ import type { AutoScroll, AutoScrollSettings } from './auto-scroll';
 import { changeOf, requestChange } from './change';
 import { createDrag } from './drag';
 import { isComposing } from './events';
+import { keepFocus } from './keep-focus';
 import { isRtl } from './locale';
 import type { ReorderContext } from './reorder';
 import { isTextEntry } from './shortcuts';
@@ -511,20 +512,7 @@ export function createSpans<S extends Span = Span>(
   };
 
   /** Puts focus back on a span a key moved, once it's rendered in its new track. */
-  const keepFocus = (id: string) => {
-    const restore = () => {
-      const node = element(id);
-      if (!node?.isConnected) return;
-      const doc = node.ownerDocument;
-      const active = doc.activeElement;
-      if (active === node) return;
-      if (active !== null && active !== doc.body) return;
-      node.focus({ preventScroll: true });
-      node.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-    };
-    ctx.afterFlush(restore);
-    setTimeout(restore);
-  };
+  const keepFocusOn = (id: string) => keepFocus(() => element(id));
 
   /** The drag's pointer, to place it again as content scrolls. */
   let follow: {
@@ -862,7 +850,7 @@ export function createSpans<S extends Span = Span>(
       commit(spans, changeOf('step', event), { id, action }) &&
       next.track !== span.track
     ) {
-      keepFocus(id);
+      keepFocusOn(id);
     }
   };
 
