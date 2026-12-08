@@ -453,7 +453,7 @@ made from the tag list's id (see [Ids](../guide/accessibility.md#ids)).
 | `disabledKeys`                     | `disabled-keys` (JSON)              | `readonly string[]`                                         | `[]`                                              | Locked values: they stay, read as disabled, and can't be added once removed.                                                                     |
 | `shouldCommitOnBlur`               | `commit-on-blur`                    | `boolean`                                                   | `true`                                            | Focus leaving the field adds the typed text. `commit-on-blur="false"` turns it off.                                                              |
 | `getTagTextValue`                  | — (a property)                      | `(key: string) => string \| undefined`                      | the key                                           | A tag's text, where it isn't the value itself.                                                                                                   |
-| `isDisabled`                       | `disabled`                          | `boolean`                                                   | `false`                                           | Native `disabled` on the input; the tags leave the Tab order.                                                                                    |
+| `isDisabled`                       | `disabled`                          | `boolean`                                                   | `false`                                           | Native `disabled` on the input; the tags leave the Tab order. A disabled fieldset around the field disables it too.                              |
 | `isReadOnly`                       | `readonly`                          | `boolean`                                                   | `false`                                           | Native `readonly` on the input; the tags still take focus, but nothing is added or removed.                                                      |
 | `isRequired`                       | `required`                          | `boolean`                                                   | `false`                                           | At least one value. `aria-required` on the input, and the native `required` while there are no values.                                           |
 | `isInvalid`                        | `invalid`                           | `boolean`                                                   | —                                                 | `aria-invalid` on the input, and shows the `error` part. Unset in a [Form](./form.mdx), the form's errors decide it. A refusal makes it invalid. |
@@ -523,17 +523,17 @@ element it is a method (`document.querySelector('uni-tag-field').clear()`).
 
 ## State
 
-| Field                                                 | Type                        | Meaning                                                                             |
-| ----------------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------- |
-| `value`                                               | `readonly string[]`         | The values.                                                                         |
-| `inputValue`                                          | `string`                    | The text being typed.                                                               |
-| `tags`                                                | `readonly TagFieldTag[]`    | One per value, in order, for rendering the tags.                                    |
-| `rejection`                                           | `TagFieldRejection \| null` | The refusal shown now, with its `message`, or `null`.                               |
-| `isFull`                                              | `boolean`                   | `maxTags` values are there.                                                         |
-| `isDisabled`, `isReadOnly`, `isRequired`, `isInvalid` | `boolean`                   | The props of the same names, or the form's; `isInvalid` also while a refusal shows. |
-| `isErrorShown`                                        | `boolean`                   | The `error` part is shown, a refusal included.                                      |
-| `isFocusWithin`                                       | `boolean`                   | Focus is in the field, as `focusChange` counts it.                                  |
-| `isFocusVisible`                                      | `boolean`                   | That focus came from the keyboard.                                                  |
+| Field                                                 | Type                        | Meaning                                                                                                                      |
+| ----------------------------------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `value`                                               | `readonly string[]`         | The values.                                                                                                                  |
+| `inputValue`                                          | `string`                    | The text being typed.                                                                                                        |
+| `tags`                                                | `readonly TagFieldTag[]`    | One per value, in order, for rendering the tags.                                                                             |
+| `rejection`                                           | `TagFieldRejection \| null` | The refusal shown now, with its `message`, or `null`.                                                                        |
+| `isFull`                                              | `boolean`                   | `maxTags` values are there.                                                                                                  |
+| `isDisabled`, `isReadOnly`, `isRequired`, `isInvalid` | `boolean`                   | The props of the same names, or the form's; disabled in a disabled fieldset too, and `isInvalid` also while a refusal shows. |
+| `isErrorShown`                                        | `boolean`                   | The `error` part is shown, a refusal included.                                                                               |
+| `isFocusWithin`                                       | `boolean`                   | Focus is in the field, as `focusChange` counts it.                                                                           |
+| `isFocusVisible`                                      | `boolean`                   | That focus came from the keyboard.                                                                                           |
 
 Select what you render, and the component renders again only when it
 changes:

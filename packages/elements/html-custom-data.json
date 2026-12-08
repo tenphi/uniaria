@@ -2686,7 +2686,7 @@
           "name": "disabled",
           "description": {
             "kind": "markdown",
-            "value": "Native `disabled` on the input; the tags leave the Tab order."
+            "value": "Native `disabled` on the input; the tags leave the Tab order. A disabled fieldset around the field disables it too."
           },
           "valueSet": "v"
         },

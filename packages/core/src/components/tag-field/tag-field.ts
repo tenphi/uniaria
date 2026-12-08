@@ -1332,8 +1332,9 @@ export const tagField = defineBehavior({
         attrs: {
           'aria-hidden': 'true',
           tabindex: '-1',
-          // `multiple` is set with the options, as Select's.
-          disabled: flag(state.isDisabled),
+          // `multiple` is set with the options, as Select's. A disabled
+          // fieldset disables it itself (Field spec, A disabled fieldset).
+          disabled: flag(api.search.api.field.api.isNativelyDisabled()),
           ...api.search.api.field.api.submitAttrs(),
         },
       },
