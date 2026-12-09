@@ -61,7 +61,7 @@ jobs:
         uses: actions/checkout@v7.0.1
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6.1.0
+        uses: pnpm/action-setup@v6.1.1
 
       # 24, not CI's 22: @guidepup/setup's error handler calls
       # `Error.isError`, which Node 22 lacks, so on 22 a failed setup
