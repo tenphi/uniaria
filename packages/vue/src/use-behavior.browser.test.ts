@@ -1165,6 +1165,39 @@ const rows = defineBehavior({
 
 type RowsHandle = BehaviorHandle<typeof rows>;
 
+/**
+ * Rows that take focus unless disabled, and mark the focused one. They hear
+ * a blur on the element, as `createFocusWithin` does.
+ */
+const focusableRows = defineBehavior({
+  name: 'focusable-rows',
+  parts: ['list'],
+  itemParts: ['row'],
+  props: { isDisabled: prop(false) },
+  setup(ctx) {
+    const focused = ctx.state<string | null>(null);
+    const focus = (key: string | null) => {
+      focused.set(key);
+      ctx.invalidateItems();
+    };
+    ctx.itemEffect('row', (_key, element) => {
+      const row = element as HTMLElement;
+      const onFocusOut = () => ctx.batch(() => focus(null));
+      row.addEventListener('focusout', onFocusOut);
+      return () => row.removeEventListener('focusout', onFocusOut);
+    });
+    return { focused: () => focused.get(), focus };
+  },
+  connect: () => ({ list: { attrs: { role: 'group' } } }),
+  connectItem: ({ props, api }, _part, key) => ({
+    attrs: {
+      tabindex: props.isDisabled() ? undefined : '0',
+      'data-focused': api.focused() === key ? '' : undefined,
+    },
+    on: { focusin: () => api.focus(key) },
+  }),
+});
+
 describe('item parts', () => {
   const keys = ref<readonly string[]>(['a', 'b', 'c']);
   const tone = ref<string | undefined>();
@@ -1278,6 +1311,34 @@ describe('item parts', () => {
     expect(listener).toHaveBeenCalledTimes(1);
     expect(instance.itemElement('row', 'a')).toBeNull();
     expect(instance.itemElement('row', 'e')).not.toBeNull();
+  });
+
+  it('writes an item again when a flush in the middle of a patch changed it', async () => {
+    let focusable: BehaviorHandle<typeof focusableRows> | undefined;
+    const List = defineComponent({
+      props: { isDisabled: { type: Boolean, default: false } },
+      setup(props) {
+        const ui = useBehavior(focusableRows, props);
+        focusable = ui;
+        return () =>
+          h('div', ui.parts.list, [h('div', ui.getItemProps('row', 'a'), 'a')]);
+      },
+    });
+    const isDisabled = ref(false);
+    const element = render(() => h(List, { isDisabled: isDisabled.value }));
+    const item = element.querySelector<HTMLElement>('[data-element="Row"]')!;
+    item.focus();
+    expect(item.hasAttribute('data-focused')).toBe(true);
+    // The render marks the row focused. Vue removes its tabindex before it
+    // sets the new attributes, which blurs it in Chromium; the binder writes
+    // the blur before Vue writes the render's mark. Firefox and WebKit keep
+    // focus on it, so the mark stays right there.
+    isDisabled.value = true;
+    await nextTick();
+    expect(item.hasAttribute('tabindex')).toBe(false);
+    expect(item.hasAttribute('data-focused')).toBe(
+      focusable!.instance.api.focused() === 'a',
+    );
   });
 
   it('detaches an item that unmounts', async () => {

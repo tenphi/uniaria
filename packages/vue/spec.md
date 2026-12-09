@@ -103,7 +103,12 @@ A change goes the way React's does, in two steps:
 1. A pre-flush watcher stores the new props silently (`setProps()`) before
    the component renders, so the render reads them.
 2. `instance.sync()` runs after the patch (post-flush), once every part
-   element is in place, and runs the watchers for what changed.
+   element is in place, and runs the watchers for what changed. Then the
+   binder writes again each item rendered before a flush the patch itself
+   caused: Vue removes an element's old attributes before it sets the new
+   ones, so a focused item that blurs as its `tabindex` goes lets the
+   binder write the blur before Vue sets the render's older props over it,
+   and the binder skips an item whose props it wrote last.
 
 Values pass through as they are: a reactive array stays reactive, and the
 core reads it like any array. The adapter adds no deep reactivity.
