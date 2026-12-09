@@ -22,6 +22,7 @@ export { radioStyles } from './components/radio';
 export { checkboxGroupStyles } from './components/checkbox-group';
 export { radioGroupStyles } from './components/radio-group';
 export { fieldStyles } from './components/field';
+export { fieldsetStyles } from './components/fieldset';
 export { textFieldStyles } from './components/text-field';
 export { numberFieldStyles } from './components/number-field';
 export { listboxStyles } from './components/listbox';

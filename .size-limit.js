@@ -136,7 +136,7 @@ const elements = [
 ];
 
 /** Components `@uniaria/styles` has no file for yet. */
-const UNSTYLED = new Set(['form', 'fieldset']);
+const UNSTYLED = new Set(['form']);
 
 /**
  * The prebuilt CSS as shipped (not minified), brotlied.

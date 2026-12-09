@@ -22,6 +22,7 @@ import {
 import { disclosureStyles } from './disclosure';
 import { disclosureGroupStyles } from './disclosure-group';
 import { fieldStyles } from './field';
+import { fieldsetStyles } from './fieldset';
 import { listboxStyles } from './listbox';
 import {
   menuStyles,
@@ -83,6 +84,7 @@ export const COMPONENTS = {
   'checkbox-group': { styles: checkboxGroupStyles },
   'radio-group': { styles: radioGroupStyles },
   field: { styles: fieldStyles },
+  fieldset: { styles: fieldsetStyles },
   'text-field': { styles: textFieldStyles },
   'number-field': { styles: numberFieldStyles },
   listbox: { styles: listboxStyles },

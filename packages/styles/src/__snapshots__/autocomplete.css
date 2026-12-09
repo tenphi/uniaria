@@ -17,7 +17,7 @@
   [data-uni="autocomplete"] [data-element="Error"]:where(:not([data-uni="autocomplete"] [data-uni]:not([data-uni="autocomplete"]) *)) { color: var(--uni-danger-text-color); --current-color: var(--uni-danger-text-color); }
 }
 
-[data-uni="autocomplete"] [data-element="Input"]:where(:not([data-uni="autocomplete"] [data-uni]:not([data-uni="autocomplete"]) *))::placeholder { color: var(--uni-text-soft-color); --current-color: var(--uni-text-soft-color); }
+[data-uni="autocomplete"]:where(:not([data-disabled]):not(:has([data-element="Input"]:disabled))) [data-element="Input"]:where(:not([data-uni="autocomplete"] [data-uni]:not([data-uni="autocomplete"]) *))::placeholder { color: var(--uni-text-soft-color); --current-color: var(--uni-text-soft-color); }
 
 [data-uni="autocomplete"] [data-element="Input"]:where(:not([data-uni="autocomplete"] [data-uni]:not([data-uni="autocomplete"]) *)) { box-sizing: border-box; block-size: auto; min-block-size: max(24px, var(--uni-control-height)); max-block-size: initial; border-radius: var(--uni-radius); margin: 0px; font-size: var(--uni-font-size); line-height: var(--uni-line-height); font-family: inherit; padding: calc(calc(var(--uni-control-height) - var(--uni-line-height)) / 2 - var(--uni-border-width)) calc(var(--uni-gap) - var(--uni-border-width)); }
 
@@ -128,6 +128,8 @@
 @media (forced-colors: active) {
   [data-uni="autocomplete"] [data-element="Error"]:where(:not([data-uni="autocomplete"] [data-uni]:not([data-uni="autocomplete"]) *)) { color: CanvasText; --current-color: CanvasText; }
 }
+
+[data-uni="autocomplete"]:where(:is(:has([data-element="Input"]:disabled), [data-disabled])) [data-element="Input"]:where(:not([data-uni="autocomplete"] [data-uni]:not([data-uni="autocomplete"]) *))::placeholder { color: var(--uni-disabled-text-color); --current-color: var(--uni-disabled-text-color); }
 
 [data-uni="autocomplete"]:where([data-readonly]:not([data-disabled]):not(:has([data-element="Input"]:disabled))) [data-element="Input"]:where(:not([data-uni="autocomplete"] [data-uni]:not([data-uni="autocomplete"]) *)):where(:not(:disabled, [data-disabled]):not(:is(:placeholder-shown, :has([data-element="Input"]:placeholder-shown)))) { background-color: var(--uni-surface-hover-color); }
 

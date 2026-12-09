@@ -33,7 +33,7 @@
 
 [data-uni="number-field"]:where(:not([data-disabled]):not(:has([data-element="Input"]:disabled))) [data-element="Wrapper"]:where(:not([data-uni="number-field"] [data-uni]:not([data-uni="number-field"]) *)) { cursor: text; }
 
-[data-uni="number-field"] [data-element="Input"]:where(:not([data-uni="number-field"] [data-uni]:not([data-uni="number-field"]) *))::placeholder { color: var(--uni-text-soft-color); --current-color: var(--uni-text-soft-color); }
+[data-uni="number-field"]:where(:not([data-disabled]):not(:has([data-element="Input"]:disabled))) [data-element="Input"]:where(:not([data-uni="number-field"] [data-uni]:not([data-uni="number-field"]) *))::placeholder { color: var(--uni-text-soft-color); --current-color: var(--uni-text-soft-color); }
 
 [data-uni="number-field"] [data-element="Input"]:where(:not([data-uni="number-field"] [data-uni]:not([data-uni="number-field"]) *)) { margin: 0px; font-size: var(--uni-font-size); line-height: var(--uni-line-height); font-family: inherit; flex-grow: 1; inline-size: auto; min-inline-size: 0px; max-inline-size: initial; padding: calc(calc(var(--uni-control-height) - var(--uni-line-height)) / 2 - var(--uni-border-width)) 0; border: 0 solid transparent; border-radius: 0px; background-color: transparent; color: inherit; --current-color: inherit; resize: vertical; text-align: end; font-variant-numeric: tabular-nums; }
 
@@ -106,6 +106,8 @@
 }
 
 [data-uni="number-field"]:where(:is(:has([data-element="Input"]:disabled), [data-disabled])) [data-element="Wrapper"]:where(:not([data-uni="number-field"] [data-uni]:not([data-uni="number-field"]) *)) { cursor: default; }
+
+[data-uni="number-field"]:where(:is(:has([data-element="Input"]:disabled), [data-disabled])) [data-element="Input"]:where(:not([data-uni="number-field"] [data-uni]:not([data-uni="number-field"]) *))::placeholder { color: var(--uni-disabled-text-color); --current-color: var(--uni-disabled-text-color); }
 
 @media (not (forced-colors: active)) {
   [data-uni="number-field"]:where(:not([data-invalid]):not(:has([data-element="Wrapper"]))) [data-element="Input"]:where(:not([data-uni="number-field"] [data-uni]:not([data-uni="number-field"]) *)):where(:is(:focus-within, [data-focused])) { outline: var(--uni-outline-width) solid var(--uni-accent-outline-color); outline-offset: var(--uni-border-width); }

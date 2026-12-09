@@ -52,6 +52,11 @@
       "types": "./dist/field.d.ts",
       "default": "./dist/field.js"
     },
+    "./fieldset": {
+      "uniaria-source": "./src/components/fieldset.ts",
+      "types": "./dist/fieldset.d.ts",
+      "default": "./dist/fieldset.js"
+    },
     "./text-field": {
       "uniaria-source": "./src/components/text-field.ts",
       "types": "./dist/text-field.d.ts",
