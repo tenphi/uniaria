@@ -186,7 +186,7 @@ export const boxButtonStyles = {
   fontFamily: 'inherit',
   // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
   fontSize: '$uni-font-size',
-  lineHeight: 1,
+  lineHeight: '1',
   transition: {
     '': 'fill $uni-transition',
     '@uni-reduced-motion': false,
