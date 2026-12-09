@@ -244,16 +244,22 @@ a comma or a backslash inside a key gets a backslash before it), each
 panel's size in percent. When a panel that went comes back, the panels
 get back the sizes they had with it. The last eight sets saved are kept,
 so a cookie stays small; a storage that refuses a save, such as a cookie
-past the browser's 4 KB, gets it again without the oldest entries. An
-entry that misses a panel, text that isn't JSON and a storage that throws
-read as nothing saved, and a storage that is blocked or full keeps the
-layout for this visit: none of them warns. A layout you control is saved
-too, once you pass it back. Another tab's save isn't followed.
+past the browser's 4 KB, gets it again with fewer entries: first those it
+never took, then the oldest. An entry that misses a panel, text that isn't
+JSON and a storage that throws read as nothing saved, and what a blocked
+or full storage refuses is kept for this visit: none of them warns. A
+layout you control is saved too, once you pass it back. Another tab's save
+isn't followed.
 
 A new `storageKey` or `storage` is read while the layout is still the one
 the splitter started with: nothing has changed it, and you don't control
-it. Once it changed, a new key or storage moves nothing, and the next
-change saves there.
+it. The layout then moves to the entry saved there without a report, as
+starting from a saved entry does. Once it changed, a new key or storage
+moves nothing, and the next change saves there. A storage from
+`@uniaria/core/preferences` is a new one only when its kind changes (a
+cookie for `localStorage`), so one made again on a render isn't read
+again; your own storage is a new one whenever it is another object, so
+keep it the same across renders.
 
 `localStorage` is read once the splitter starts, so a page rendered on the
 server shows the saved layout only after it hydrates. A cookie storage
@@ -264,7 +270,9 @@ renders it from the server: make one per request on the server, from its
 import { createCookieStorage } from '@uniaria/core/preferences';
 
 // On the server, from the request; in the browser, without `cookie`.
-const storage = createCookieStorage({ cookie: request?.headers.get('cookie') });
+const [storage] = useState(() =>
+  createCookieStorage({ cookie: request?.headers.get('cookie') }),
+);
 
 const split = useSplitter({ panels, storageKey: 'editor-layout', storage });
 ```

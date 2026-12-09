@@ -173,6 +173,33 @@ describe('saving the layout', () => {
     instance.sync();
     expect(instance.getState().layout).toBe(layout);
   });
+
+  it('follows no other tab’s save when a storage of the same kind is made on every render', () => {
+    const { log, props } = recorder();
+    // One text, shared as a cookie or localStorage is across tabs.
+    const { texts, storage } = holding({ files: 30, editor: 70 });
+    const make = (): ValueStorage => ({ ...storage, kind: 'cookie' });
+    const render = () => {
+      instance.setProps({
+        panels: TWO,
+        storageKey: 'ide',
+        storage: make(),
+        ...props,
+      } as never);
+      instance.sync();
+    };
+    const instance = install({ storageKey: 'ide', storage: make(), ...props });
+    instance.start();
+    expect(instance.getState().layout).toEqual({ files: 30, editor: 70 });
+    // Another tab saves; a render here passes a storage made again.
+    texts.set(
+      'ide',
+      JSON.stringify({ 'files,editor': { files: 60, editor: 40 } }),
+    );
+    render();
+    expect(instance.getState().layout).toEqual({ files: 30, editor: 70 });
+    expect(log).toEqual([]);
+  });
 });
 
 describe('part props', () => {

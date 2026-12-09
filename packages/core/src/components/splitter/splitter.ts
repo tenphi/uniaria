@@ -46,8 +46,9 @@
  *   every commit (`./saved-layouts.ts`). Until the first change, an
  *   uncontrolled layout follows the entry saved for its panels, read when
  *   the splitter starts, when the panels change and when `storageKey` or
- *   `storage` changes, before `defaultLayout`, so starting from it reports
- *   nothing.
+ *   `storage` changes (one of UniAria's storages by its kind, so one made
+ *   on every render doesn't count), before `defaultLayout`, so starting
+ *   from it reports nothing.
  */
 
 import {
@@ -274,22 +275,25 @@ export const splitter = defineBehavior({
     ctx.effect(() => {
       starts.set(starts.get() + 1);
     });
+    // Which storage it is: one of UniAria's by its kind, so one made on
+    // every render isn't a new storage, which would follow another tab's
+    // save; a storage of the consumer's by its identity.
+    const storageId = () => {
+      const given = props.storage();
+      if (typeof given !== 'object' || given === null) return undefined;
+      return given.kind ?? given;
+    };
     let lastEntry: SplitterLayout | null = null;
     const savedEntry = ctx.memo(
       () =>
-        [
-          panelSet(),
-          props.storageKey(),
-          props.storage(),
-          starts.get(),
-        ] as const,
+        [panelSet(), props.storageKey(), storageId(), starts.get()] as const,
       (_set, key, _storage, started) => {
         const list = keys();
         const entry = isStorageKey(key)
           ? saved.read(key, list, started > 0)
           : null;
-        // The same entry read again (a storage made on every render) keeps
-        // the layout as it is.
+        // The same entry read again (a storage of the consumer's made on
+        // every render) keeps the layout as it is.
         if (
           !entry ||
           !lastEntry ||

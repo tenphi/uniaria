@@ -136,8 +136,82 @@ describe('createSavedLayouts', () => {
     expect(() =>
       saved.save('ide', ['files', 'x'.repeat(300)], [30, 70]),
     ).not.toThrow();
-    expect(writes.mock.calls.length).toBeLessThanOrEqual(MAX_ENTRIES);
+    expect(writes.mock.calls.length).toBeLessThanOrEqual(MAX_ENTRIES + 1);
     expect(texts.get('ide')).toBe(before);
+  });
+
+  it('keeps every set for this visit when the storage refuses every write', () => {
+    // Cookies off, a `secure` cookie over HTTP, a sandboxed frame.
+    const blocked: ValueStorage = {
+      get: () => null,
+      set: () => false,
+      remove: () => false,
+    };
+    const saved = createSavedLayouts(() => blocked);
+    saved.save('ide', KEYS, [30, 70]);
+    saved.save('ide', ['files', 'editor', 'preview'], [20, 50, 30]);
+    expect(saved.read('ide', KEYS, true)).toEqual({ files: 30, editor: 70 });
+    expect(saved.read('ide', ['files', 'editor', 'preview'], true)).toEqual({
+      files: 20,
+      editor: 50,
+      preview: 30,
+    });
+  });
+
+  it('drops first what the storage doesn’t hold, so a set too large on its own pushes no saved set out', () => {
+    const { storage, texts } = memory();
+    const limited: ValueStorage = {
+      ...storage,
+      set: (key, value) => value.length <= 200 && storage.set(key, value),
+    };
+    const saved = createSavedLayouts(() => limited);
+    saved.save('ide', ['files', 'a'], [30, 70]);
+    saved.save('ide', ['files', 'b'], [40, 60]);
+    const large = ['files', 'x'.repeat(300)];
+    saved.save('ide', large, [25, 75]);
+    // Refused: this visit keeps it beside the others.
+    expect(saved.read('ide', ['files', 'b'], true)).toEqual({
+      files: 40,
+      b: 60,
+    });
+    expect(saved.read('ide', large, true)).toEqual({
+      files: 25,
+      [large[1]!]: 75,
+    });
+    // The next save leaves out the set the storage never took, not the
+    // oldest it holds.
+    saved.save('ide', ['files', 'a'], [35, 65]);
+    expect(Object.keys(JSON.parse(texts.get('ide')!))).toEqual([
+      'files,b',
+      'files,a',
+    ]);
+    expect(saved.read('ide', ['files', 'a'], true)).toEqual({
+      files: 35,
+      a: 65,
+    });
+  });
+
+  it('takes a storage’s set() that returns nothing as a write that went through', () => {
+    const texts = new Map<string, string>();
+    // A storage of the consumer's, written without a return value.
+    const quiet = {
+      get: (key: string) => texts.get(key) ?? null,
+      set(key: string, value: string) {
+        texts.set(key, value);
+      },
+      remove(key: string) {
+        texts.delete(key);
+      },
+    } as unknown as ValueStorage;
+    const saved = createSavedLayouts(() => quiet);
+    saved.save('ide', ['files', 'a'], [30, 70]);
+    saved.save('ide', ['files', 'b'], [40, 60]);
+    saved.save('ide', ['files', 'c'], [50, 50]);
+    expect(Object.keys(JSON.parse(texts.get('ide')!))).toEqual([
+      'files,a',
+      'files,b',
+      'files,c',
+    ]);
   });
 
   it('reads nothing from an entry that misses a panel or holds anything but a finite number', () => {

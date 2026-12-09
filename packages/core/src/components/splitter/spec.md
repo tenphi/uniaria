@@ -297,8 +297,12 @@ Added on 2026-12-08 (owner, #362; Resolved questions 5 to 7), as UI SDK's
   beside one that stays, and keeps a cookie small: eight entries of four
   panels keyed by UUIDs take about 3 KB percent-encoded, under the 4 KB
   browsers keep, and ordinary keys under 500 bytes. A write the storage
-  refuses (full, or a cookie past the browser's limit) goes again without
-  the oldest entries, down to the set just saved.
+  refuses (full, or a cookie past the browser's limit) goes again with one
+  entry fewer each time, down to the set just saved: first the entries the
+  storage doesn't hold (a set too large on its own, kept for this visit),
+  so they never push out one it does, then the oldest. When nothing fits,
+  this visit keeps every set. A `set()` refuses by returning `false` or
+  throwing; a storage of the consumer's that returns nothing saved it.
 - **When.** On every `layoutCommit`: a drag ending, a key released, a
   collapse, a double-click, an action. Never during a drag, and never for
   the space changing (`resize`), which commits nothing. A controlled
@@ -328,12 +332,16 @@ Added on 2026-12-08 (owner, #362; Resolved questions 5 to 7), as UI SDK's
   (`createCookieStorage({ cookie })`, Adapter surface).
 - **When it reads.** When it starts, when the set of panels changes, and
   when `storageKey` or `storage` changes, which moves only a layout that
-  still follows its defaults: uncontrolled, and changed by nothing yet. So
+  still follows its defaults: uncontrolled, and changed by nothing yet. It
+  moves without a report, as starting from a saved entry does. So
   `<uni-splitter>` given its `storage` after it connects starts from it
-  (after #420's review, 2026-12-09). Once the layout changed, a new
-  `storageKey` or `storage` moves nothing; the next commit saves there.
-  Another tab's save isn't followed, since a layout that moves under
-  someone working there would surprise them.
+  (after #420's review, 2026-12-09). A storage of
+  `@uniaria/core/preferences` changes when its `kind` does, so one made on
+  every render isn't read again; a storage of the consumer's changes when
+  it is another object. Once the layout changed, a new `storageKey` or
+  `storage` moves nothing; the next commit saves there. Another tab's save
+  isn't followed, since a layout that moves under someone working there
+  would surprise them.
 - **Percent, as the layout.** A panel with `shouldKeepSizeOnResize` gets
   its share back, not its pixels, in a window of another size, as with
   `defaultLayout`.
@@ -522,7 +530,9 @@ browser, where it reads `document.cookie`:
 import { createCookieStorage } from '@uniaria/core/preferences';
 
 // On the server, from the request; in the browser, without `cookie`.
-const storage = createCookieStorage({ cookie: request?.headers.get('cookie') });
+const [storage] = useState(() =>
+  createCookieStorage({ cookie: request?.headers.get('cookie') }),
+);
 
 const split = useSplitter({ panels, storageKey: 'editor-layout', storage });
 ```

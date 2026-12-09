@@ -17,9 +17,13 @@
  * Saving is a convenience, so nothing here throws or warns: text that isn't
  * JSON, an entry that misses a panel or holds anything but a finite number,
  * and a storage of the consumer's that throws all read as nothing saved.
- * A write the storage refuses goes again without the oldest entries, down
- * to the set just saved; one it refuses even then leaves the layout as it
- * is for this visit.
+ * A write the storage refuses (a `set()` that returns `false` or throws)
+ * goes again with one entry fewer each time, down to the set just saved:
+ * first the entries the storage doesn't hold (a set too large on its own,
+ * kept for this visit), so they never push out one it does, then the
+ * oldest. When nothing fits (a blocked storage, a set too large on its
+ * own), this visit keeps every set, as `createPreference` keeps a refused
+ * value for the page.
  */
 
 import { createLocalStorage, createPreference } from '../../preferences';
@@ -56,9 +60,11 @@ export function entryKeyOf(keys: readonly string[]): string {
 
 /**
  * A storage made one that never throws, the consumer's included, and that
- * tells `onWrite` whether each write went through. It has no `subscribe`,
- * since another tab's save isn't followed: a layout that moves under
- * someone working there would surprise them.
+ * tells `onWrite` whether each write went through: anything but `false`
+ * from `set()` or `remove()` did, since a storage of the consumer's may
+ * return nothing. It has no `subscribe`, since another tab's save isn't
+ * followed: a layout that moves under someone working there would surprise
+ * them.
  */
 function guarded(
   storage: ValueStorage,
@@ -67,7 +73,7 @@ function guarded(
   const write = (run: () => unknown): boolean => {
     let isWritten = false;
     try {
-      isWritten = run() === true;
+      isWritten = run() !== false;
     } catch {
       // Blocked, or full.
     }
@@ -117,39 +123,53 @@ export function createSavedLayouts(
     | {
         readonly key: string;
         readonly from: ValueStorage;
+        /** `from`, guarded. */
+        readonly storage: ValueStorage;
         readonly preference: Preference<SavedLayouts>;
       }
     | undefined;
   /** Whether the storage took the last write. */
   let isWritten = true;
-  /** The preference for `key` in the current storage. */
-  const preferenceOf = (key: string): Preference<SavedLayouts> => {
+  /** The preference for `key` in the current storage, and that storage. */
+  const savedIn = (key: string) => {
     const given = storage();
     const from =
       typeof given === 'object' && given !== null
         ? given
         : (fallback ??= createLocalStorage());
     if (last?.key !== key || last.from !== from) {
+      const safe = guarded(from, (isOk) => {
+        isWritten = isOk;
+      });
       last = {
         key,
         from,
+        storage: safe,
         preference: createPreference<SavedLayouts>({
           key,
           defaultValue: NOTHING,
-          storage: guarded(from, (isOk) => {
-            isWritten = isOk;
-          }),
+          storage: safe,
           isValid: isRecord,
         }),
       };
     }
-    return last.preference;
+    return last;
+  };
+  /** The names of the entries `text` holds. */
+  const namesIn = (text: string | null): ReadonlySet<string> => {
+    if (text === null) return new Set();
+    try {
+      const value: unknown = JSON.parse(text);
+      return new Set(isRecord(value) ? Object.keys(value) : []);
+    } catch {
+      return new Set();
+    }
   };
 
   return {
     read(key, keys, isStarted) {
       if (keys.length === 0) return null;
-      const preference = preferenceOf(key);
+      const { preference } = savedIn(key);
       const layouts = isStarted
         ? preference.get()
         : preference.getServerValue();
@@ -166,7 +186,7 @@ export function createSavedLayouts(
     },
     save(key, keys, sizes) {
       if (keys.length === 0) return;
-      const preference = preferenceOf(key);
+      const { preference, storage: held } = savedIn(key);
       const name = entryKeyOf(keys);
       const entry = Object.fromEntries(
         keys.map((panel, index) => [
@@ -174,19 +194,33 @@ export function createSavedLayouts(
           Math.round((sizes[index] ?? 0) * 1000) / 1000,
         ]),
       );
-      // The other sets' entries, oldest first, as many as fit beside it.
-      let others = Object.entries(preference.get()).filter(
+      // The other sets' entries this visit has, oldest first, as many as
+      // the limit leaves beside it.
+      const all = Object.entries(preference.get()).filter(
         ([other, value]) => other !== name && isRecord(value),
       );
-      others = others.slice(Math.max(0, others.length - (MAX_ENTRIES - 1)));
-      for (;;) {
+      const others = all.slice(Math.max(0, all.length - (MAX_ENTRIES - 1)));
+      /** Saves `kept` and this set's entry; returns whether it went through. */
+      const write = (kept: typeof others): boolean => {
         isWritten = true;
-        preference.set(Object.fromEntries([...others, [name, entry]]));
-        if (isWritten || others.length === 0) return;
-        // Refused (full, or a cookie past the browser's limit): again
-        // without the oldest entry.
-        others = others.slice(1);
+        preference.set(Object.fromEntries([...kept, [name, entry]]));
+        return isWritten;
+      };
+      if (write(others)) return;
+      // Refused (full, a cookie past the browser's limit, or blocked): again
+      // with one entry fewer each time, first those the storage doesn't
+      // hold, then the oldest it does.
+      const stored = namesIn(held.get(key));
+      const order = [
+        ...others.filter(([other]) => !stored.has(other)),
+        ...others.filter(([other]) => stored.has(other)),
+      ].map(([other]) => other);
+      for (let count = 1; count <= order.length; count++) {
+        const dropped = new Set(order.slice(0, count));
+        if (write(others.filter(([other]) => !dropped.has(other)))) return;
       }
+      // Nothing fits: this visit keeps every set.
+      write(others);
     },
   };
 }
