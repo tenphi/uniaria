@@ -239,14 +239,27 @@ const split = useSplitter({ panels, storageKey: 'editor-layout' });
 ```
 
 What is saved is a JSON object with an entry for each set of panels the
-splitter has had, under their keys joined with commas (`"files,editor"`),
-each panel's size in percent. When a panel that went comes back, the panels
-get back the sizes they had with it. An entry that misses a panel, text
-that isn't JSON and a storage that throws read as nothing saved, and a
-storage that is blocked or full keeps the layout for this visit: none of
-them warns. A layout you control is saved too, once you pass it back.
-Another tab's save isn't followed, and changing `storageKey` or `storage`
-moves nothing: the next change saves there.
+splitter has had, under their keys joined with commas (`"files,editor"`;
+a comma or a backslash inside a key gets a backslash before it), each
+panel's size in percent. When a panel that went comes back, the panels
+get back the sizes they had with it. The last eight sets saved are kept,
+so a cookie stays small; a storage that refuses a save, such as a cookie
+past the browser's 4 KB, gets it again with fewer entries: first those it
+never took, then the oldest. An entry that misses a panel, text that isn't
+JSON and a storage that throws read as nothing saved, and what a blocked
+or full storage refuses is kept for this visit: none of them warns. A
+layout you control is saved too, once you pass it back. Another tab's save
+isn't followed.
+
+A new `storageKey` or `storage` is read while the layout is still the one
+the splitter started with: nothing has changed it, and you don't control
+it. The layout then moves to the entry saved there without a report, as
+starting from a saved entry does. Once it changed, a new key or storage
+moves nothing, and the next change saves there. A storage from
+`@uniaria/core/preferences` is a new one only when its kind changes (a
+cookie for `localStorage`), so one made again on a render isn't read
+again; your own storage is a new one whenever it is another object, so
+keep it the same across renders.
 
 `localStorage` is read once the splitter starts, so a page rendered on the
 server shows the saved layout only after it hydrates. A cookie storage
@@ -257,14 +270,17 @@ renders it from the server: make one per request on the server, from its
 import { createCookieStorage } from '@uniaria/core/preferences';
 
 // On the server, from the request; in the browser, without `cookie`.
-const storage = createCookieStorage({ cookie: request?.headers.get('cookie') });
+const [storage] = useState(() =>
+  createCookieStorage({ cookie: request?.headers.get('cookie') }),
+);
 
 const split = useSplitter({ panels, storageKey: 'editor-layout', storage });
 ```
 
-On `<uni-splitter>`, `storage` is a property. Set it before the element
-connects, before you add it to the page or import its element: a storage
-set later only takes the next save.
+On `<uni-splitter>`, `storage` is a property. Set after the element
+connects, it is read then, as long as nothing has changed the layout: set
+it before the page paints, and the saved layout shows from the first
+frame.
 
 To save the layout elsewhere (a user setting), leave out `storageKey`,
 save `layoutcommit`'s layout yourself and pass it back as `defaultLayout`.
@@ -570,7 +586,8 @@ React Aria has no splitter.
   APG has no such key.
 - **Saving** to `localStorage`, or to a cookie the server renders from,
   with `storageKey`, as UI SDK's `autoSaveId`. UniAria uses the key as
-  given, and keeps an entry for each set of panels, as UI SDK does.
+  given, and keeps an entry for each set of panels, as UI SDK does, but
+  only for the last eight, and a key with a comma in it gets its own.
 - **Disabling one handle**, as UI SDK's handle `disabled`: moves stop at
   it, and an agent can't move panels across it.
 - **No hit area beyond the handle** and no cursor on the whole page, which

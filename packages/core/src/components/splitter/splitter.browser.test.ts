@@ -174,6 +174,36 @@ describe('splitter keys', () => {
   });
 });
 
+describe('splitter keys and a disabled handle', () => {
+  it.each([
+    ['focused', true],
+    ['not focused', false],
+  ] as const)(
+    'disabling the handle a held key moves, %s, commits what it moved once',
+    async (_focus, isFocused) => {
+      const { handle, key, setProps, log } = start();
+      if (isFocused) handle.focus();
+      key('keydown', 'ArrowRight');
+      key('keydown', 'ArrowRight', true);
+      expect(log).toEqual(['change step 26', 'change step 27']);
+      // Chromium blurs a focused handle as its `tabindex` goes; Firefox and
+      // WebKit don't, so there, as for a handle not focused, only the
+      // disabling commits.
+      setProps({ disabledHandleKeys: ['files'] });
+      await new Promise(requestAnimationFrame);
+      expect(handle.hasAttribute('tabindex')).toBe(false);
+      expect(log).toEqual([
+        'change step 26',
+        'change step 27',
+        'commit step 27',
+      ]);
+      key('keydown', 'ArrowRight', true);
+      key('keyup', 'ArrowRight');
+      expect(log).toHaveLength(3);
+    },
+  );
+});
+
 describe('splitter focus', () => {
   it.each([
     ['the page', false],

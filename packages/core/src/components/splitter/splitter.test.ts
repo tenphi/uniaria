@@ -108,6 +108,100 @@ describe('the layout', () => {
   });
 });
 
+describe('saving the layout', () => {
+  /** A storage in memory holding `layout` as the entry for TWO. */
+  const holding = (layout: SplitterLayout, isServerReadable = false) => {
+    const saved = memory(isServerReadable);
+    saved.texts.set('ide', JSON.stringify({ 'files,editor': layout }));
+    return saved;
+  };
+
+  it('reads again when storage or storageKey changes, until the layout changes', () => {
+    const { log, props } = recorder();
+    const first = holding({ files: 30, editor: 70 });
+    const second = holding({ files: 40, editor: 60 });
+    const other = memory();
+    other.texts.set(
+      'notes',
+      JSON.stringify({ 'files,editor': { files: 20, editor: 80 } }),
+    );
+    const instance = install({
+      panels: COLLAPSIBLE,
+      storageKey: 'ide',
+      ...props,
+    });
+    const render = (more: Record<string, unknown>) => {
+      instance.setProps({ panels: COLLAPSIBLE, ...props, ...more } as never);
+      instance.sync();
+    };
+    instance.start();
+    expect(instance.getState().layout).toEqual({ files: 50, editor: 50 });
+    // A storage given after the start, as an element's property often is.
+    render({ storageKey: 'ide', storage: first.storage });
+    expect(instance.getState().layout).toEqual({ files: 30, editor: 70 });
+    render({ storageKey: 'ide', storage: second.storage });
+    expect(instance.getState().layout).toEqual({ files: 40, editor: 60 });
+    render({ storageKey: 'notes', storage: other.storage });
+    expect(instance.getState().layout).toEqual({ files: 20, editor: 80 });
+    expect(log).toEqual([]);
+
+    // Once a change was made, a new storage moves nothing: the next commit
+    // saves there.
+    instance.actions.collapse('files');
+    expect(log).toEqual(['change action 0/100', 'commit action 0/100']);
+    render({ storageKey: 'ide', storage: first.storage });
+    expect(instance.getState().layout).toEqual({ files: 0, editor: 100 });
+    instance.actions.expand('files');
+    expect(JSON.parse(first.texts.get('ide')!)).toEqual({
+      'files,editor': { files: 20, editor: 80 },
+    });
+  });
+
+  it('keeps the layout as it is when a storage made on every render holds the same entry', () => {
+    const instance = install({
+      storageKey: 'ide',
+      storage: holding({ files: 30, editor: 70 }).storage,
+    });
+    instance.start();
+    const { layout } = instance.getState();
+    expect(layout).toEqual({ files: 30, editor: 70 });
+    instance.setProps({
+      panels: TWO,
+      storageKey: 'ide',
+      storage: holding({ files: 30, editor: 70 }).storage,
+    } as never);
+    instance.sync();
+    expect(instance.getState().layout).toBe(layout);
+  });
+
+  it('follows no other tab’s save when a storage of the same kind is made on every render', () => {
+    const { log, props } = recorder();
+    // One text, shared as a cookie or localStorage is across tabs.
+    const { texts, storage } = holding({ files: 30, editor: 70 });
+    const make = (): ValueStorage => ({ ...storage, kind: 'cookie' });
+    const render = () => {
+      instance.setProps({
+        panels: TWO,
+        storageKey: 'ide',
+        storage: make(),
+        ...props,
+      } as never);
+      instance.sync();
+    };
+    const instance = install({ storageKey: 'ide', storage: make(), ...props });
+    instance.start();
+    expect(instance.getState().layout).toEqual({ files: 30, editor: 70 });
+    // Another tab saves; a render here passes a storage made again.
+    texts.set(
+      'ide',
+      JSON.stringify({ 'files,editor': { files: 60, editor: 40 } }),
+    );
+    render();
+    expect(instance.getState().layout).toEqual({ files: 30, editor: 70 });
+    expect(log).toEqual([]);
+  });
+});
+
 describe('part props', () => {
   it('writes each panel’s share inline, and the handle’s ARIA', () => {
     const instance = install({
@@ -355,6 +449,26 @@ describe('collapse and expand', () => {
     expect(log).toEqual(['change action 0/100']);
   });
 
+  it('a refused change commits nothing when the app makes the same change itself later', () => {
+    const { log, props } = recorder();
+    const render = (layout: SplitterLayout) => {
+      instance.setProps({ panels: COLLAPSIBLE, layout, ...props } as never);
+      instance.sync();
+    };
+    const instance = install({
+      panels: COLLAPSIBLE,
+      layout: { files: 50, editor: 50 },
+      ...props,
+    });
+    instance.start();
+    instance.actions.collapse('files');
+    // Refused: the app renders the layout it has, in a new object.
+    render({ files: 50, editor: 50 });
+    // Later, the app's own "hide files" button.
+    render({ files: 0, editor: 100 });
+    expect(log).toEqual(['change action 0/100']);
+  });
+
   it('a cancelled change commits nothing: an action, a key', () => {
     const log: string[] = [];
     const instance = install({
@@ -476,6 +590,25 @@ describe('the keys', () => {
     expect(JSON.parse(texts.get('ide')!)).toEqual({
       'files,editor': { files: 52, editor: 48 },
     });
+  });
+
+  it('an earlier step passed back again after a held key’s release still waits for the last one', () => {
+    const { log, props } = recorder();
+    const instance = install({ layout: { files: 50, editor: 50 }, ...props });
+    const render = (layout: SplitterLayout) => {
+      instance.setProps({ panels: TWO, layout, ...props } as never);
+      instance.sync();
+    };
+    instance.start();
+    keyOn(instance, 'keydown', 'ArrowRight');
+    render({ files: 51, editor: 49 });
+    keyOn(instance, 'keydown', 'ArrowRight', { repeat: true });
+    keyOn(instance, 'keyup', 'ArrowRight');
+    // A render of its own, with the layout it has, in a new object.
+    render({ files: 51, editor: 49 });
+    expect(log).toEqual(['change step 51/49', 'change step 52/48']);
+    render({ files: 52, editor: 48 });
+    expect(log.slice(2)).toEqual(['commit step 52/48']);
   });
 
   it('disabling the handle a held key moves commits what it moved', () => {
