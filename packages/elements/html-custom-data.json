@@ -1946,6 +1946,22 @@
             "kind": "markdown",
             "value": "Ids of more elements that name the list."
           }
+        },
+        {
+          "name": "findable",
+          "description": {
+            "kind": "markdown",
+            "value": "Hidden panels are `hidden=\"until-found\"` where the browser supports it, so find in page reaches them."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "indicator-follow-hover",
+          "description": {
+            "kind": "markdown",
+            "value": "The indicator's variables measure the tab under a mouse or pen while it is over the list."
+          },
+          "valueSet": "v"
         }
       ],
       "references": [

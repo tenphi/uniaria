@@ -10,6 +10,18 @@
  * WARRANTIES OR REPRESENTATIONS OF ANY KIND, either express or implied. See
  * the License for the specific language governing permissions and limitations
  * under the License.
+ *
+ * Portions adapted from UI SDK (packages/core/src/foundation/platform/button.ts):
+ * Copyright 2026 Vercel, Inc.
+ * Licensed under the Apache License, Version 2.0 (the "License"); you may not
+ * use this file except in compliance with the License. You may obtain a copy
+ * of the License at http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ * WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+ * License for the specific language governing permissions and limitations
+ * under the License.
  */
 
 /**
@@ -21,6 +33,12 @@
  * key's new tab or window, and a listener's `preventDefault()` (a client
  * router) all apply. Enter is left to the browser, which follows the link
  * with the modifiers held.
+ *
+ * `opensElsewhere` (owner, 2026-12-08, #362; the Tabs spec, Links) tells
+ * whether a press on a link leaves the page as it is, as UI SDK's rule of
+ * the same name does: a modifier key (a new tab or window, a download), a
+ * `download` attribute, or a `target` other than `_self`. A link that
+ * selects something (a link tab) selects nothing then.
  */
 
 import { isIOS, isMac } from './platform';
@@ -38,6 +56,27 @@ export function isAnchorLink(element: Element): boolean {
   return (
     (element.localName === 'a' || element.localName === 'area') &&
     element.hasAttribute('href')
+  );
+}
+
+/**
+ * Whether a press on `link` with `modifiers` held opens it elsewhere,
+ * leaving this page as it is: `false` for anything but an `<a href>` or an
+ * `<area href>`.
+ */
+export function opensElsewhere(
+  modifiers: LinkModifiers,
+  link: Element,
+): boolean {
+  if (!isAnchorLink(link)) return false;
+  const target = link.getAttribute('target');
+  return (
+    modifiers.metaKey === true ||
+    modifiers.ctrlKey === true ||
+    modifiers.shiftKey === true ||
+    modifiers.altKey === true ||
+    link.hasAttribute('download') ||
+    (target !== null && target !== '' && target.toLowerCase() !== '_self')
   );
 }
 

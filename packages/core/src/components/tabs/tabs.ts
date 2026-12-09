@@ -25,6 +25,33 @@
  * A disabled `<fieldset>` around it disables it as `isDisabled` does (Field
  * spec, A disabled fieldset; owner, 2026-12-08, #362): every tab, with no
  * tab stop and no presses or keys, while the shown panel stays.
+ *
+ * Added on 2026-12-08 (owner, #362), catching up with UI SDK:
+ *
+ * - **The selection indicator** (Selection indicator): `dom/indicator.ts`
+ *   measures the shown tab, or with `shouldIndicatorFollowHover` the tab
+ *   under a mouse or pen while it is over the list, and the list carries
+ *   the box as `--tabs-indicator-*` with `data-measured`. A change of the
+ *   shown tab writes `data-activation-direction` on the root and the list
+ *   in the same batch as the new box, so CSS that skips transitions while
+ *   it is `none` places the first box without animating it.
+ * - **Find in page** (Find in page): with `isFindable`, hidden panels of
+ *   enabled tabs are `hidden="until-found"` where the browser has it,
+ *   bound per panel element with `createFindable` from `dom/panel.ts`
+ *   while `isFindable` is on; a match selects the tab, reporting
+ *   `browser`.
+ * - **Link tabs** (Links): an item with an `href` (`getHref`; `data-href`
+ *   on the element) gets it on its tab, an `<a>`, unless disabled. A press
+ *   selects and leaves the click to the browser. Enter selects as its key
+ *   goes down and leaves its default to the browser, whose click for it no
+ *   press takes: Chromium and WebKit send a virtual click, which the tab
+ *   marks as the key's (`enterClickKey`), and Firefox one with `detail` 1.
+ *   Space and, in automatic activation, the arrows select and open it
+ *   through its own click (`openLink`), which a press ignores (`detail` 1,
+ *   no pointer press). A link that opens elsewhere (`opensElsewhere`: a
+ *   modifier, `download`, another `target`) is followed but never
+ *   selected, by a press or a key, and an arrow only focuses it; a key
+ *   that stays on the shown tab follows nothing again.
  */
 
 import {
@@ -49,6 +76,14 @@ import {
 } from '../../dom';
 import type { DomPartProps } from '../../dom';
 import { markRecoverable } from '../../dom/focus-recovery';
+import {
+  createIndicator,
+  directionBetween,
+  indicatorStyle,
+} from '../../dom/indicator';
+import type { ActivationDirection } from '../../dom/indicator';
+import { isAnchorLink, openLink, opensElsewhere } from '../../dom/link';
+import { createFindable } from '../../dom/panel';
 import type { AgentItem, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, itemId, prop } from '../../runtime';
 
@@ -68,6 +103,15 @@ const textValueOf = (item: unknown): string =>
     ? defaultAccessors.getTextValue(item)
     : '';
 const noChildren = (): undefined => undefined;
+
+/** A link tab's address: the item's `href` (Links). */
+const defaultGetHref = (item: never): string | undefined => {
+  const href: unknown =
+    typeof item === 'object' && item !== null
+      ? (item as { href?: unknown }).href
+      : undefined;
+  return typeof href === 'string' ? href : undefined;
+};
 
 /** A tab's text, whitespace collapsed, or its `aria-label`. */
 const tabText = (element: HTMLElement | null): string =>
@@ -97,10 +141,16 @@ export const tabs = defineBehavior({
   itemParts: ['tab', 'panel'],
   props: {
     // The element reads them from its tab parts while the consumer sets
-    // none (Resolved questions 5).
+    // none (Resolved questions 5), with a link's `data-href`, since UniAria
+    // writes `href` itself (Links).
     items: prop<readonly unknown[]>([], {
       attribute: false,
-      adopt: { items: { item: 'tab' } },
+      adopt: {
+        items: {
+          item: 'tab',
+          fields: { 'data-href': { field: 'href', type: 'text' } },
+        },
+      },
     }),
     getKey: prop<(item: never) => string>(defaultAccessors.getKey, {
       attribute: false,
@@ -120,6 +170,11 @@ export const tabs = defineBehavior({
       idOf: 'list',
     }),
     labelledBy: prop<string | undefined>(undefined, { type: 'string' }),
+    getHref: prop<(item: never) => string | undefined>(defaultGetHref, {
+      attribute: false,
+    }),
+    isFindable: prop(false),
+    shouldIndicatorFollowHover: prop(false),
   },
   setup(ctx) {
     const { props } = ctx;
@@ -174,6 +229,19 @@ export const tabs = defineBehavior({
     /** The tab with DOM focus. */
     const focusedKey = ctx.state<string | null>(null);
     const hoveredKey = ctx.state<string | null>(null);
+    // The tab a mouse or pen last entered, held while the pointer stays over
+    // the list (Selection indicator).
+    const indicatorHoverKey = ctx.state<string | null>(null);
+
+    /** A link tab's address, or `undefined` (Links). */
+    const hrefOf = (key: string): string | undefined => {
+      const option = collection().get(key);
+      if (!option) return undefined;
+      const href = (props.getHref() as (item: unknown) => string | undefined)(
+        option.item,
+      );
+      return href || undefined;
+    };
 
     // The focused tab while focus is in the list, else the shown tab; none
     // while no tab can take focus (Focus).
@@ -207,12 +275,109 @@ export const tabs = defineBehavior({
       return props.value.set(key, change);
     };
 
+    // The link tab whose Enter is down: the browser's click for the key
+    // follows the link, and the key has selected already (Links).
+    let enterClickKey: string | null = null;
+
     const press = createItemPress(ctx, {
       element: tabElement,
       isDisabled: (key) => !isEnabled(key),
       onPress: (key, pressEvent) => {
+        // Chromium and WebKit send Enter's click as a virtual one: the key
+        // has selected, and a controlled value would be asked again.
+        if (enterClickKey === key && pressEvent.pointerType === 'virtual') {
+          enterClickKey = null;
+          return;
+        }
+        // A link opened elsewhere leaves this page, and the tab, as it is
+        // (Links).
+        const element = tabElement(key);
+        if (element && opensElsewhere(pressEvent, element)) return;
         select(key, changeOf('option', pressEvent));
       },
+    });
+
+    // The indicator measures the shown tab, or the hovered one while it
+    // follows hover (Selection indicator).
+    const indicatedKey = (): string | null => {
+      const hovered = props.shouldIndicatorFollowHover()
+        ? indicatorHoverKey.get()
+        : null;
+      return hovered !== null && isEnabled(hovered) ? hovered : selectedKey();
+    };
+    const indicator = createIndicator(ctx, {
+      part: 'list',
+      itemPart: 'tab',
+      target: () => {
+        const key = indicatedKey();
+        return key === null ? null : tabElement(key);
+      },
+    });
+    const direction = ctx.state<ActivationDirection>('none');
+    const measureAfterFlush = () =>
+      ctx.afterFlush(() => ctx.batch(indicator.measure));
+    // The direction goes with the new box, in one batch (Selection
+    // indicator), once the binder has written the change.
+    ctx.watch(selectedKey, (key, previous) => {
+      ctx.afterFlush(() =>
+        ctx.batch(() => {
+          direction.set(
+            directionBetween(
+              previous === null ? null : tabElement(previous),
+              key === null ? null : tabElement(key),
+              props.orientation(),
+            ),
+          );
+          indicator.measure();
+        }),
+      );
+    });
+    ctx.watch(indicatedKey, measureAfterFlush);
+    ctx.watch(collection, measureAfterFlush);
+    ctx.watch(props.orientation, measureAfterFlush);
+
+    // Find in page (Find in page): each panel bound as it attaches.
+    const findable = createFindable(ctx);
+    const panelHidden = (key: string): string | undefined =>
+      findable.hidden(
+        ctx.itemElement('panel', key) as Element | null,
+        selectedKey() === key,
+        props.isFindable() && isEnabled(key),
+      );
+    // Bound only while `isFindable` is on: a panel otherwise gets no
+    // observer and no `beforematch` listener.
+    const panels = new Map<string, HTMLElement>();
+    const unbinds = new Map<string, () => void>();
+    const bindPanel = (key: string, element: HTMLElement) => {
+      unbinds.get(key)?.();
+      unbinds.set(
+        key,
+        findable.bind(element, {
+          // A panel with no tab is left alone (Panels).
+          hidden: () => (collection().get(key) ? panelHidden(key) : undefined),
+          onReveal: (event) => {
+            select(key, changeOf('browser', event));
+          },
+        }),
+      );
+    };
+    const unbindPanel = (key: string) => {
+      unbinds.get(key)?.();
+      unbinds.delete(key);
+    };
+    ctx.itemEffect('panel', (key, element) => {
+      panels.set(key, element as HTMLElement);
+      if (props.isFindable()) bindPanel(key, element as HTMLElement);
+      return () => {
+        panels.delete(key);
+        unbindPanel(key);
+      };
+    });
+    ctx.watch(props.isFindable, (isOn) => {
+      for (const [key, element] of panels) {
+        if (isOn) bindPanel(key, element);
+        else unbindPanel(key);
+      }
     });
 
     // Each change a tab or panel shows names its keys (see the module notes).
@@ -229,9 +394,16 @@ export const tabs = defineBehavior({
     ctx.watch(focusWithin.isFocusVisible, () => invalidate(focusedKey.get()));
     // Every tab follows it, from a prop or a fieldset.
     ctx.watch(isDisabled, (isOn) => {
-      if (isOn) hoveredKey.set(null);
+      if (isOn) {
+        hoveredKey.set(null);
+        indicatorHoverKey.set(null);
+      }
       ctx.invalidateItems();
     });
+    // Every panel's `hidden` follows them: support, known once a panel
+    // attaches, and the panel the browser is revealing.
+    ctx.watch(findable.canFind, () => ctx.invalidateItems());
+    ctx.watch(findable.revealingPanel, () => ctx.invalidateItems());
 
     /**
      * Moves focus to a tab after a key, and scrolls it into view for a list
@@ -257,6 +429,28 @@ export const tabs = defineBehavior({
       // Alt+ArrowLeft is Back on Windows: modified keys stay the browser's.
       if (keyEvent.altKey || keyEvent.ctrlKey || keyEvent.metaKey) return;
       if (keyEvent.key === 'Enter' || keyEvent.key === ' ') {
+        const element = tabElement(key);
+        if (element && isAnchorLink(element)) {
+          // Enter keeps its default: the browser follows the link with a
+          // click of its own, whose shape differs between engines, so the
+          // key selects rather than the click (Links).
+          // A link opened elsewhere (Shift, `download`, another `target`)
+          // selects nothing, as a click on it doesn't.
+          const isSelecting = !opensElsewhere(keyEvent, element);
+          if (keyEvent.key === 'Enter') {
+            if (keyEvent.repeat) return;
+            enterClickKey = key;
+            if (isSelecting) select(key, changeOf('option', keyEvent));
+            return;
+          }
+          // Browsers follow a link on Enter alone: Space opens it through
+          // its click, which a press ignores.
+          keyEvent.preventDefault();
+          if (keyEvent.repeat) return;
+          if (isSelecting) select(key, changeOf('option', keyEvent));
+          openLink(element, keyEvent);
+          return;
+        }
         // Manual activation selects here; automatic already has. Prevented
         // either way, so a button's own click doesn't press it again.
         keyEvent.preventDefault();
@@ -286,6 +480,18 @@ export const tabs = defineBehavior({
       keyEvent.preventDefault();
       if (target === null || !moveTo(target)) return;
       if (props.keyboardActivation() === 'automatic') {
+        // A key that stays on the tab (Home on the first, an arrow with one
+        // tab enabled) neither selects nor follows its link again; nor does
+        // a link that opens elsewhere, which focus only reaches (Links).
+        const element = tabElement(target);
+        if (target === key) return;
+        if (element && isAnchorLink(element)) {
+          if (opensElsewhere({}, element)) return;
+          select(target, changeOf('navigation', keyEvent));
+          // A link tab follows its link, so a router sees the navigation.
+          openLink(element);
+          return;
+        }
         select(target, changeOf('navigation', keyEvent));
       }
     };
@@ -319,6 +525,11 @@ export const tabs = defineBehavior({
             });
           },
           keydown: (keyEvent) => onTabKeyDown(key, keyEvent),
+          // Enter's click comes before its key goes up, if at all: Firefox's
+          // is no press, and a listener can prevent it.
+          keyup(keyEvent) {
+            if (keyEvent.key === 'Enter') enterClickKey = null;
+          },
           pointerenter(pointerEvent) {
             if (pointerEvent.pointerType === 'touch' || !isEnabled(key)) return;
             const element = tabElement(key);
@@ -330,6 +541,7 @@ export const tabs = defineBehavior({
               return;
             }
             hoveredKey.set(key);
+            indicatorHoverKey.set(key);
           },
           pointerleave() {
             if (hoveredKey.get() === key) hoveredKey.set(null);
@@ -346,6 +558,15 @@ export const tabs = defineBehavior({
       if (focusEvent.target !== partElement(ctx, 'list')) return;
       const key = tabStop();
       if (key !== null) tabElement(key)?.focus({ preventScroll: true });
+    };
+
+    /**
+     * The pointer left the list: the indicator goes back to the shown tab.
+     * Only the list's own leave reaches it (React passes the `pointerout`
+     * its `onPointerLeave` comes from, whose target is the tab left).
+     */
+    const onListPointerLeave = () => {
+      indicatorHoverKey.set(null);
     };
 
     /** Moves focus to the tab now shown, unless focus went elsewhere. */
@@ -380,6 +601,7 @@ export const tabs = defineBehavior({
     // A row that unmounts under a resting pointer gets no pointerleave.
     ctx.itemEffect('tab', (key) => () => {
       if (hoveredKey.get() === key) hoveredKey.set(null);
+      if (indicatorHoverKey.get() === key) indicatorHoverKey.set(null);
     });
 
     if (isDevelopment()) {
@@ -429,7 +651,14 @@ export const tabs = defineBehavior({
       base,
       isRendered,
       tabHandlers,
-      listHandlers: { focusin: onListFocusIn },
+      listHandlers: {
+        focusin: onListFocusIn,
+        pointerleave: onListPointerLeave,
+      },
+      hrefOf,
+      panelHidden,
+      indicatorBox: indicator.box,
+      direction: () => direction.get(),
       /** Selects a tab as a press does: the agent bridge's path. */
       select,
       /**
@@ -475,6 +704,8 @@ export const tabs = defineBehavior({
       'data-focus-within': flag(api.isFocusWithin()),
       'data-focus-visible': flag(api.isFocusVisible()),
     };
+    const box = api.indicatorBox();
+    const activationDirection = api.direction();
     const list: DomPartProps = {
       attrs: {
         id: ids.list,
@@ -488,11 +719,16 @@ export const tabs = defineBehavior({
           props.labelledBy(),
         ),
         ...state,
+        'data-measured': flag(box !== null),
+        'data-activation-direction': activationDirection,
       },
+      style: indicatorStyle('tabs-indicator', box),
       on: api.listHandlers,
     };
     return {
-      root: { attrs: state },
+      root: {
+        attrs: { ...state, 'data-activation-direction': activationDirection },
+      },
       label: { attrs: { id: ids.label, ...state } },
       list,
     };
@@ -516,7 +752,8 @@ export const tabs = defineBehavior({
           // A screen-reader user reaches the start of its content by Tab
           // (Resolved questions 3).
           tabindex: isShown ? '0' : undefined,
-          hidden: flag(!isShown),
+          // `until-found` while findable (Find in page).
+          hidden: api.panelHidden(key),
           'data-selected': flag(isShown),
           'data-disabled': flag(isListDisabled),
           'data-orientation': orientation,
@@ -525,6 +762,7 @@ export const tabs = defineBehavior({
     }
     const isDisabled = isListDisabled || item.isDisabled;
     const isFocused = api.focusedKey() === key;
+    const href = api.hrefOf(key);
     const tab: DomPartProps = {
       attrs: {
         id: itemId(base, 'tab', key),
@@ -537,6 +775,10 @@ export const tabs = defineBehavior({
         tabindex: api.tabStop() === key ? '0' : '-1',
         // Never `disabled`: the tab stays in the tree for browse mode.
         'aria-disabled': isDisabled ? 'true' : undefined,
+        // Only a link tab's: a disabled link has none, so nothing follows
+        // it (Links).
+        ...(href === undefined ? {} : { href: isDisabled ? undefined : href }),
+        'data-link': flag(href !== undefined),
         'data-selected': flag(isShown),
         'data-focused': flag(isFocused),
         'data-focus-visible': flag(isFocused && api.isFocusVisible()),

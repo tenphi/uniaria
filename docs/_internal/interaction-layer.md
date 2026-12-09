@@ -23,35 +23,36 @@ parity with a React Aria button. The screen-reader matrix moved to the last
 gate. What is still unbuilt below waits for the component that needs it, and
 the items marked for a real device or screen reader stay open.
 
-| Area                   | Status                                                | Where                                                                           |
-| ---------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------- |
-| 1. Press               | Built, except as noted                                | `dom/press.ts`, `dom/repeat-press.ts`; Button conformance                       |
-| 2. Hover               | Built                                                 | `dom/hover.ts`, `hover.browser.test.ts`; Button conformance                     |
-| 3. Focus-visible       | Built                                                 | `dom/modality.ts`, `dom/focus.ts`, their tests                                  |
-| 4. Focus-within        | Built                                                 | `dom/focus-within.ts`, its tests                                                |
-| 5. Focus scope         | Built, except as noted                                | `dom/focus-scope.ts`, `dom/focusable.ts`, their tests                           |
-| 6. Interact outside    | Built                                                 | `dom/interact-outside.ts`, layer tests                                          |
-| 7. Dismissable layers  | Built, with blocked presses and persistent layers     | `dom/layers.ts`, `dom/persistent-layer.ts`; Dialog and Popover conformance      |
-| 8. Scroll lock         | Built; iOS unverified on a device                     | `dom/scroll-lock.ts`, its tests                                                 |
-| 9. aria-hidden outside | Built, except shadow DOM                              | `dom/hide-outside.ts`, `hide-outside.browser.test.ts`                           |
-| 10. Live announcer     | Built                                                 | `dom/announcer.ts`, `announcer.browser.test.ts`                                 |
-| 11. Typeahead          | Built, wired by Listbox and Select                    | `collections/typeahead.ts`; Listbox and Select conformance                      |
-| 12. Focus recovery     | Built, wired by roving focus                          | `dom/focus-recovery.ts`; `roving-focus.browser.test.ts`                         |
-| 13. Grid focus         | Built, as `move` for roving focus                     | `collections/grid.ts`, `dom/spatial.ts`; their tests                            |
-| 14. Panels             | Built on presence                                     | `dom/panel.ts`, `panel.browser.test.ts`                                         |
-| 15. Stick to bottom    | Built                                                 | `dom/stick-to-bottom.ts`, its browser tests                                     |
-| 16. Drag               | Built, with move, resize, spans and pointer lock      | `dom/drag.ts`, `dom/reorder.ts`, `dom/move.ts`, `dom/resize.ts`, `dom/spans.ts` |
-| 17. Inline edit        | Built                                                 | `dom/inline-edit.ts`, its browser tests                                         |
-| 18. Lasso              | Built                                                 | `dom/lasso.ts`, `dom/cell-range.ts`, `collections/cell-range.ts`                |
-| 19. Context menu       | Built; iOS unverified on a device                     | `dom/context-menu.ts`, `dom/consumed-click.ts`, their tests                     |
-| 20. Mobile viewport    | Built; unverified on a device                         | `dom/viewport.ts`, `dom/input-hints.ts`, their tests                            |
-| 21. Canvas             | Built, with connections; pinch unverified on a device | `dom/canvas.ts`, `dom/connect.ts`, their browser tests                          |
-| 22. Virtualization     | Built; Listbox and Tree run on it                     | `dom/virtualizer.ts`, `dom/virtual.ts`, `virtual/`, their tests                 |
-| 23. Pending actions    | Built for Button and MenuList (2026-12-08, #362)      | `dom/pending.ts`, its tests; Button, MenuList and Menu conformance              |
-| 24. Input history      | Built                                                 | `dom/input-history.ts`, its tests                                               |
-| 25. Scroll picker      | Built, standalone; not a Listbox option               | `dom/scroll-picker.ts`, its browser tests, `<uni-listbox>`'s in elements        |
-| 26. Preview            | Built, standalone; `createStagedPreview` in history   | `dom/preview.ts`, `history/staged-preview.ts`, their tests                      |
-| 27. Auto-resize        | Built (2026-12-08, #362)                              | `dom/auto-resize.ts`, TextInput's browser tests; TextField conformance          |
+| Area                    | Status                                                | Where                                                                           |
+| ----------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------- |
+| 1. Press                | Built, except as noted                                | `dom/press.ts`, `dom/repeat-press.ts`; Button conformance                       |
+| 2. Hover                | Built                                                 | `dom/hover.ts`, `hover.browser.test.ts`; Button conformance                     |
+| 3. Focus-visible        | Built                                                 | `dom/modality.ts`, `dom/focus.ts`, their tests                                  |
+| 4. Focus-within         | Built                                                 | `dom/focus-within.ts`, its tests                                                |
+| 5. Focus scope          | Built, except as noted                                | `dom/focus-scope.ts`, `dom/focusable.ts`, their tests                           |
+| 6. Interact outside     | Built                                                 | `dom/interact-outside.ts`, layer tests                                          |
+| 7. Dismissable layers   | Built, with blocked presses and persistent layers     | `dom/layers.ts`, `dom/persistent-layer.ts`; Dialog and Popover conformance      |
+| 8. Scroll lock          | Built; iOS unverified on a device                     | `dom/scroll-lock.ts`, its tests                                                 |
+| 9. aria-hidden outside  | Built, except shadow DOM                              | `dom/hide-outside.ts`, `hide-outside.browser.test.ts`                           |
+| 10. Live announcer      | Built                                                 | `dom/announcer.ts`, `announcer.browser.test.ts`                                 |
+| 11. Typeahead           | Built, wired by Listbox and Select                    | `collections/typeahead.ts`; Listbox and Select conformance                      |
+| 12. Focus recovery      | Built, wired by roving focus                          | `dom/focus-recovery.ts`; `roving-focus.browser.test.ts`                         |
+| 13. Grid focus          | Built, as `move` for roving focus                     | `collections/grid.ts`, `dom/spatial.ts`; their tests                            |
+| 14. Panels              | Built on presence; Tabs finds closed panels           | `dom/panel.ts`, `panel.browser.test.ts`; Disclosure and Tabs conformance        |
+| 15. Stick to bottom     | Built                                                 | `dom/stick-to-bottom.ts`, its browser tests                                     |
+| 16. Drag                | Built, with move, resize, spans and pointer lock      | `dom/drag.ts`, `dom/reorder.ts`, `dom/move.ts`, `dom/resize.ts`, `dom/spans.ts` |
+| 17. Inline edit         | Built                                                 | `dom/inline-edit.ts`, its browser tests                                         |
+| 18. Lasso               | Built                                                 | `dom/lasso.ts`, `dom/cell-range.ts`, `collections/cell-range.ts`                |
+| 19. Context menu        | Built; iOS unverified on a device                     | `dom/context-menu.ts`, `dom/consumed-click.ts`, their tests                     |
+| 20. Mobile viewport     | Built; unverified on a device                         | `dom/viewport.ts`, `dom/input-hints.ts`, their tests                            |
+| 21. Canvas              | Built, with connections; pinch unverified on a device | `dom/canvas.ts`, `dom/connect.ts`, their browser tests                          |
+| 22. Virtualization      | Built; Listbox and Tree run on it                     | `dom/virtualizer.ts`, `dom/virtual.ts`, `virtual/`, their tests                 |
+| 23. Pending actions     | Built for Button and MenuList (2026-12-08, #362)      | `dom/pending.ts`, its tests; Button, MenuList and Menu conformance              |
+| 24. Input history       | Built                                                 | `dom/input-history.ts`, its tests                                               |
+| 25. Scroll picker       | Built, standalone; not a Listbox option               | `dom/scroll-picker.ts`, its browser tests, `<uni-listbox>`'s in elements        |
+| 26. Preview             | Built, standalone; `createStagedPreview` in history   | `dom/preview.ts`, `history/staged-preview.ts`, their tests                      |
+| 27. Auto-resize         | Built (2026-12-08, #362)                              | `dom/auto-resize.ts`, TextInput's browser tests; TextField conformance          |
+| 28. Selection indicator | Built for Tabs (2026-12-08, #362)                     | `dom/indicator.ts`, `indicator.browser.test.ts`; Tabs conformance               |
 
 Press is complete. Button's touch scenarios use real touch input, which only
 Chromium takes in the harness (DevTools `Input.dispatchTouchEvent`), so
@@ -76,7 +77,15 @@ that path is untested, since the harness has no macOS WebKit. Not built:
 client-side routing (§1.43), which stays the consumer's, through a click
 listener that prevents the default, and links on non-anchor elements
 (`data-href`, §1.44). Space doesn't scroll the page there, as on a button;
-React Aria leaves Space's default alone on any `<a href>`.
+React Aria leaves Space's default alone on any `<a href>`. `opensElsewhere` (2026-12-08, #362) tells
+whether a link press opens somewhere else (a modifier key, `download`, a
+`target` other than `_self`), so a link tab follows it without selecting,
+as a browser would. A link tab selects on Enter as the key goes down, not
+on the click the browser fires for it: Chromium and WebKit send that click
+as a virtual one (`detail` 0, no pointer type), and Firefox with `detail` 1
+and `mozInputSource` 6 (keyboard), which `isVirtualClick` doesn't count,
+as React Aria's doesn't. The tab marks the key so a press skips the virtual
+one.
 
 Fixed on 2026-12-07 (press review): a click stopped before it reaches the
 part (a child's `stopPropagation`, or an ancestor's before the element
@@ -326,9 +335,34 @@ before an outer closed panel once the inner one lost it during its event
 opening and closing (`interpolate-size` isn't Baseline), caught up on start
 after a change made while stopped, as presence does, and taken at once for
 a change that is the panel's initial state all the same (`shouldSkipEnter`,
-`shouldSkipExit`: a disclosure's group linking after it started). Not adopted by
-Tabs: its panels are `hidden` by its approved spec, so that waits for the
-owner.
+`shouldSkipExit`: a disclosure's group linking after it started). Tabs
+takes the finding part as `createFindable` (2026-12-08, #362), behind its
+`isFindable` prop: one per Tabs, binding each panel while the prop is on (a
+`hidden` observer and a `beforematch` listener per panel, none while it is
+off), so the panel being revealed keeps `until-found` while the browser
+removes it, and only that one. Tabs takes no presence or size variables
+from it, since its panels show at once.
+
+The selection indicator (2026-12-08, #362) is UI SDK's `bindIndicator` as
+`createIndicator`: the selected item's box, measured against the list's
+padding box, written as custom properties on the list, with `start` and
+`end` from the list's right edge in right to left, over its scrolled
+content, and without a scale around it (the rect's size over the list's
+layout size). It measures again on a selection, a resize of the list or an
+item (one `ResizeObserver` per indicator), an item's element detaching (the
+target may go while its item stays), a `dir` change around the list and a
+change in the items, after the store has flushed, so the binder has
+written the change first. `dir` is watched by `watchDirection()` in
+`dom/locale.ts`: one `MutationObserver` per root node (the document, and
+each shadow root the list sits in), shared by every indicator there, as
+`watchLanguage()` shares one for `lang`. A list that isn't rendered
+(`checkVisibility()` false) keeps its last box, so a closed container
+doesn't make the indicator jump from zero; the variables are left out
+until the first measure, with `data-measured` marking when they hold one.
+`directionBetween` compares the centres of the item left and the one
+selected along the orientation, as UI SDK's function of the same name
+does. React Aria has no indicator: its `SelectionIndicator` is a view
+transition in React Aria Components.
 
 Stick to bottom (issue #120) is UI SDK's `createStickToBottom` as an
 interaction on a part: following while at the end, letting go on a wheel,

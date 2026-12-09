@@ -16,8 +16,11 @@ its panel. UniAria moves focus between the tabs with the arrow keys, Home and
 End, and by default selects the tab they reach.
 
 Tabs are a collection: each item has a key, and you render a tab and a panel
-for it, keyed by it. One tab is always shown. A row of links to other pages
-isn't tabs but navigation: links with `aria-current="page"` in a `<nav>`.
+for it, keyed by it. One tab is always shown. UniAria can measure the tab
+shown for an indicator that slides between tabs, let find in page reach the
+hidden panels, and make tabs links to the routes of one view. A row of links
+to the pages of a site isn't tabs but navigation: links with
+`aria-current="page"` in a `<nav>`.
 
 It follows the WAI-ARIA [Tabs pattern](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/).
 
@@ -221,6 +224,97 @@ Rendering a panel's content only while it is shown is yours: select
 `(state) => state.selectedKey === key` in React or Vue, as in the usage
 above.
 
+### Find in page
+
+With `isFindable`, every hidden panel is `hidden="until-found"` in browsers
+that support it (Chromium and Firefox), so the browser's find in page, and a
+link to a fragment inside a panel, reach its text. A match selects its tab,
+reporting the reason `browser`, and focus stays where it was. In other
+browsers, and in server HTML, the panels are plain `hidden`.
+
+```tsx
+const install = useTabs({ items: managers, isFindable: true });
+```
+
+Find in page only reaches what is in the page, so render every panel's
+content, not only the shown one's. A controlled Tabs that keeps its value, or
+a change you cancel, keeps the panel hidden. A disabled tab's panel stays
+plainly hidden, since nothing could select its tab. A findable hidden panel
+is hidden by `content-visibility`, not `display: none`, so it keeps its own
+padding and border on screen: drop them while `[hidden]` if it has any.
+
+### Link tabs
+
+An item with an `href` is a link tab: render its tab as an `<a>`, and UniAria
+writes its `href` along with `role="tab"`. Tabs still work as tabs (roving
+focus, the same keys, the same spoken output), and selecting a tab follows
+its link, so your router, or the browser, sees the navigation.
+
+```tsx
+const routes = [
+  { key: 'profile', href: '/settings/profile' },
+  { key: 'billing', href: '/settings/billing' },
+];
+const settings = useTabs({
+  items: routes,
+  value: currentRoute, // from your router
+  keyboardActivation: 'manual',
+});
+
+<a {...settings.getItemProps('tab', 'profile')}>Profile</a>;
+```
+
+- **A press** selects the tab and the browser follows the link. A press that
+  opens it elsewhere (with Ctrl, ⌘, Shift or Alt held, on a link with
+  `download`, or with a `target` other than `_self`) selects nothing.
+- **Enter** is the browser's: it follows the link and the tab is selected.
+  **Space** follows it too. Like a press, neither selects a link that opens
+  elsewhere.
+- **An arrow, Home or End**, in automatic activation, selects the tab and
+  follows its link; a key that stays on the tab shown follows nothing again,
+  and a link that opens elsewhere only gets focus. With manual activation
+  they only move focus; use it when a link loads a new page, or each arrow
+  would load one.
+- **A disabled link tab** has no `href`, so nothing follows it.
+- **A value you set** shows the tab without following its link.
+
+UniAria never prevents the link's click: a client router's listener does. A
+change you cancel, or a value you keep, keeps the tab shown while the link
+is still followed, so a router that derives `value` from the route stays in
+charge. The element reads a link's address from the tab's `data-href`, since
+it writes `href` itself; `getHref` reads it from other item shapes.
+
+### Syncing with the URL
+
+Tabs leave the URL to you. To keep the tab shown in the URL's hash, read it
+into a controlled `value` and write it from `onValueChange`:
+
+```tsx
+const keys = managers.map((item) => item.key);
+const fromHash = () => {
+  const key = location.hash.slice(1);
+  return keys.includes(key) ? key : 'npm';
+};
+const [manager, setManager] = useState(fromHash);
+useEffect(() => {
+  const onHashChange = () => setManager(fromHash());
+  window.addEventListener('hashchange', onHashChange);
+  return () => window.removeEventListener('hashchange', onHashChange);
+}, []);
+const install = useTabs({
+  items: managers,
+  value: manager,
+  onValueChange: (key) => {
+    history.replaceState(null, '', `#${key}`);
+    setManager(key);
+  },
+});
+```
+
+A query parameter works the same way, through your router's search params.
+For tabs that are routes, use link tabs and take `value` from the route: the
+router changes it when a link tab's navigation lands.
+
 ### Activation
 
 By default the arrow keys, Home and End select the tab they reach
@@ -235,13 +329,72 @@ the list, the tab stop goes back to the tab shown.
 of tabs beside the panels, and writes `aria-orientation="vertical"`. In
 right-to-left text, ArrowLeft and ArrowRight swap in a horizontal list.
 
+### Selection indicator
+
+UniAria measures the tab shown and writes its box on the list as CSS
+variables, so your CSS draws an underline or a pill that slides between the
+tabs. Nothing renders: the list's `::before` or `::after`, or an element of
+your own inside the list, reads them.
+
+```css
+[data-uni='tabs'] [data-element='List'] {
+  position: relative;
+}
+[data-uni='tabs'] [data-element='List']::after {
+  content: '';
+  position: absolute;
+  inset-inline-start: var(--tabs-indicator-start);
+  inset-block-end: 0;
+  inline-size: var(--tabs-indicator-width);
+  block-size: 2px;
+  background: currentColor;
+  transition:
+    inset-inline-start 0.2s,
+    inline-size 0.2s;
+}
+/* Nothing measured yet: on the server, before the script. */
+[data-uni='tabs'] [data-element='List']:not([data-measured])::after {
+  display: none;
+}
+/* No slide into the first place. */
+[data-uni='tabs']
+  [data-element='List'][data-activation-direction='none']::after {
+  transition: none;
+}
+```
+
+The box is the tab's border box against the list's padding box, where an
+absolutely positioned child of the list is placed, in CSS pixels. It is
+measured over the list's scrolled content, so a list that scrolls carries the
+indicator with its tabs, and in layout pixels, so a `transform: scale()`
+around the list doesn't change it. `--tabs-indicator-start` and `-end` are
+inline edges: from the right in right-to-left text, for `inset-inline-start`
+and `inset-inline-end`.
+
+It is measured again when the tab shown changes, when the list or a tab
+changes size (a font that loads, a renamed tab), when `dir` changes, and when
+the items or the orientation change. While the list is hidden (in a closed
+dialog or a collapsed section) the last box stays, so showing it again
+doesn't animate from nothing.
+
+With `shouldIndicatorFollowHover`, the indicator measures the tab under a
+mouse or pen instead, held while the pointer stays over the list, and the tab
+shown again once it leaves: a hover highlight that slides.
+
+`data-activation-direction`, on the root and the list, says which way the tab
+shown moved on screen the last time it changed: `left`, `right`, `up` or
+`down`, and `none` before the first change. It changes in the same frame as
+the variables, so a style that turns transitions off while it is `none`
+places the indicator without animating it the first time. Panels can read it
+for the direction of an entrance animation.
+
 ## Anatomy
 
-| Part    | Element                | Notes                                                                                                                                    |
-| ------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `root`  | any, usually `div`     | Optional wrapper around the label, the list and the panels.                                                                              |
-| `label` | any, usually a heading | Optional. Names the list through `aria-labelledby`. Without it, put an `aria-label` on the list or pass `labelledBy`.                    |
-| `list`  | any, usually `div`     | Holds the tabs, and nothing else that takes focus. Gets `role="tablist"`, `aria-orientation` and `tabindex="-1"`: the tabs are the stop. |
+| Part    | Element                | Notes                                                                                                                                                                       |
+| ------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `root`  | any, usually `div`     | Optional wrapper around the label, the list and the panels.                                                                                                                 |
+| `label` | any, usually a heading | Optional. Names the list through `aria-labelledby`. Without it, put an `aria-label` on the list or pass `labelledBy`.                                                       |
+| `list`  | any, usually `div`     | Holds the tabs, and nothing else that takes focus. Gets `role="tablist"`, `aria-orientation` and `tabindex="-1"`: the tabs are the stop. Carries the indicator's variables. |
 
 A part keeps an `id` you give it, and everything that refers to the part
 follows it; UniAria writes an `id` only on a part that has none (see
@@ -251,10 +404,10 @@ Item parts repeat once per item and are keyed by the item's key: in React and
 Vue you pass it to `getItemProps(part, key)`, on the element each part carries
 it as `data-key`.
 
-| Part    | Element            | Notes                                                                                                                                                                                |
-| ------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `tab`   | `button`, or any   | Inside the list. Named by its text. Gets `role="tab"`, `aria-selected`, `tabindex`, and `aria-controls` while its panel is rendered; `type="button"` on a `<button>` without a type. |
-| `panel` | any, usually `div` | Anywhere in the component, usually after the list. Gets `role="tabpanel"`, `aria-labelledby` while its tab is rendered, and `hidden` while another tab is shown.                     |
+| Part    | Element                              | Notes                                                                                                                                                                                                                          |
+| ------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `tab`   | `button`; `a` for a link tab; or any | Inside the list. Named by its text. Gets `role="tab"`, `aria-selected`, `tabindex`, and `aria-controls` while its panel is rendered; `type="button"` on a `<button>` without a type; `href` on a link tab while it is enabled. |
+| `panel` | any, usually `div`                   | Anywhere in the component, usually after the list. Gets `role="tabpanel"`, `aria-labelledby` while its tab is rendered, and `hidden` while another tab is shown (`hidden="until-found"` with `isFindable`).                    |
 
 You own the content, your classes and other attributes. Tab and panel ids are
 made from the list's id and the key (`<list id>-tab-<key>`,
@@ -262,18 +415,21 @@ made from the list's id and the key (`<list id>-tab-<key>`,
 
 ## Props
 
-| Prop                     | Attribute               | Type                         | Default                    | Description                                                                                                         |
-| ------------------------ | ----------------------- | ---------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `items`                  | — (property, or markup) | `readonly Item[]`            | `[]`                       | The tabs, in order. The element reads them from its markup while the property is unset.                             |
-| `getKey`                 | — (function)            | `(item) => string`           | `item.key`                 | The item's key, unique in the list.                                                                                 |
-| `isItemDisabled`         | — (function)            | `(item) => boolean`          | `item.isDisabled === true` | Disables a tab: it can't be focused or selected, and the keys skip it.                                              |
-| `disabledKeys`           | `disabled-keys` (JSON)  | `readonly string[]`          | `[]`                       | More disabled tabs, by key.                                                                                         |
-| `value` / `defaultValue` | `default-value`         | `string \| null`             | `null`                     | The selected key. Without one that names an enabled tab, the first enabled tab is shown. Reported by `valuechange`. |
-| `keyboardActivation`     | `keyboard-activation`   | `'automatic' \| 'manual'`    | `'automatic'`              | Whether the arrow keys, Home and End select the tab they reach.                                                     |
-| `orientation`            | `orientation`           | `'horizontal' \| 'vertical'` | `'horizontal'`             | Which arrows move.                                                                                                  |
-| `isDisabled`             | `disabled`              | `boolean`                    | `false`                    | Disables every tab: the list has no tab stop and nothing selects. The panel shown stays.                            |
-| `listId`                 | `list-id`               | `string`                     | generated                  | The list's id while it has none of its own. Tab and panel ids are made from it.                                     |
-| `labelledBy`             | `labelled-by`           | `string`                     | —                          | Ids of more elements that name the list.                                                                            |
+| Prop                         | Attribute                | Type                            | Default                    | Description                                                                                                         |
+| ---------------------------- | ------------------------ | ------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `items`                      | — (property, or markup)  | `readonly Item[]`               | `[]`                       | The tabs, in order. The element reads them from its markup while the property is unset.                             |
+| `getKey`                     | — (function)             | `(item) => string`              | `item.key`                 | The item's key, unique in the list.                                                                                 |
+| `isItemDisabled`             | — (function)             | `(item) => boolean`             | `item.isDisabled === true` | Disables a tab: it can't be focused or selected, and the keys skip it.                                              |
+| `disabledKeys`               | `disabled-keys` (JSON)   | `readonly string[]`             | `[]`                       | More disabled tabs, by key.                                                                                         |
+| `value` / `defaultValue`     | `default-value`          | `string \| null`                | `null`                     | The selected key. Without one that names an enabled tab, the first enabled tab is shown. Reported by `valuechange`. |
+| `keyboardActivation`         | `keyboard-activation`    | `'automatic' \| 'manual'`       | `'automatic'`              | Whether the arrow keys, Home and End select the tab they reach.                                                     |
+| `orientation`                | `orientation`            | `'horizontal' \| 'vertical'`    | `'horizontal'`             | Which arrows move.                                                                                                  |
+| `isDisabled`                 | `disabled`               | `boolean`                       | `false`                    | Disables every tab: the list has no tab stop and nothing selects. The panel shown stays.                            |
+| `listId`                     | `list-id`                | `string`                        | generated                  | The list's id while it has none of its own. Tab and panel ids are made from it.                                     |
+| `labelledBy`                 | `labelled-by`            | `string`                        | —                          | Ids of more elements that name the list.                                                                            |
+| `getHref`                    | — (function)             | `(item) => string \| undefined` | `item.href`                | A link tab's address. The element reads it from the tab's `data-href`.                                              |
+| `isFindable`                 | `findable`               | `boolean`                       | `false`                    | Hidden panels are `hidden="until-found"` where the browser supports it, so find in page reaches them.               |
+| `shouldIndicatorFollowHover` | `indicator-follow-hover` | `boolean`                       | `false`                    | The indicator's variables measure the tab under a mouse or pen while it is over the list.                           |
 
 Development builds warn when the list has no name (no `label` part, no
 `labelledBy` and no `aria-label` on the list), when a key appears twice, and
@@ -281,13 +437,13 @@ when a panel's key has no tab.
 
 ## Events
 
-| Event         | Callback prop   | Detail   | When                                                                                                                                                                         |
-| ------------- | --------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `valuechange` | `onValueChange` | `string` | The user selected another tab: a press, or a key (an arrow, Home or End when automatic; Enter or Space when manual). Never for a value you set, and never for the tab shown. |
+| Event         | Callback prop   | Detail   | When                                                                                                                                                                                                                    |
+| ------------- | --------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `valuechange` | `onValueChange` | `string` | The user selected another tab: a press, or a key (an arrow, Home or End when automatic; Enter or Space when manual), or find in page matched text in its panel. Never for a value you set, and never for the tab shown. |
 
 `onValueChange(value, details)` reports the reason `option` (a press, Enter or
-Space), `navigation` (an arrow, Home or End), or `action` when an
-[agent](../guide/agents.md) sets it. See [Why a value
+Space), `navigation` (an arrow, Home or End), `browser` (find in page), or
+`action` when an [agent](../guide/agents.md) sets it. See [Why a value
 changed](../guide/state.md#why-a-value-changed).
 
 The element dispatches `valuechange` on itself, bubbling, with the key in
@@ -340,11 +496,22 @@ On the custom element, read `element.instance.getState()`. See
 | `data-disabled`                                      | tab, every part  | On a tab: the tab is disabled. Everywhere: Tabs is. |
 | `data-orientation`                                   | every part       | `horizontal` or `vertical`. Always present.         |
 | `hidden`                                             | panel            | Another tab is shown.                               |
+| `hidden="until-found"`                               | panel            | Another tab is shown, with `isFindable`.            |
+| `data-link`                                          | tab              | A link tab.                                         |
+| `data-measured`                                      | list             | The indicator's variables hold a box.               |
+| `data-activation-direction`                          | root, list       | `left`, `right`, `up`, `down`, or `none`.           |
+
+| Variable                                            | On   | Value                                                        |
+| --------------------------------------------------- | ---- | ------------------------------------------------------------ |
+| `--tabs-indicator-start`, `--tabs-indicator-end`    | list | The indicated tab's inline edges from the list's, in pixels. |
+| `--tabs-indicator-top`, `--tabs-indicator-bottom`   | list | Its top and bottom edges from the list's.                    |
+| `--tabs-indicator-width`, `--tabs-indicator-height` | list | Its size.                                                    |
 
 "Named parts" are `root`, `label` and `list`. State attributes are present or
-absent, never `"false"`. `aria-selected="true"` works as well. Tabs writes no
-CSS custom properties: a selection indicator that slides between tabs is
-yours to draw.
+absent, never `"false"`. `aria-selected="true"` works as well, and
+`[hidden]` matches a findable panel too. The variables are set only while
+measured: give them a fallback (`var(--tabs-indicator-width, 0)`) or hide the
+indicator without `data-measured`.
 
 ### Default styles
 
@@ -364,15 +531,16 @@ list. Panels get no look of their own.
 Keys act on the focused tab. In a vertical list, ArrowDown and ArrowUp take
 the place of ArrowRight and ArrowLeft.
 
-| Key                             | Behavior                                                                                                               |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Tab                             | Into the list: focuses the tab shown. Out of it: the browser's, which reaches the panel shown next.                    |
-| ArrowRight, ArrowLeft           | Focuses the next or previous enabled tab, wrapping at the ends; in right-to-left text, swapped. Automatic: selects it. |
-| ArrowDown, ArrowUp              | Horizontal: not handled, so the page scrolls. Vertical: as ArrowRight and ArrowLeft.                                   |
-| Home, End                       | Focuses the first or last enabled tab. Automatic: selects it.                                                          |
-| Enter, Space                    | Manual: selects the focused tab. Automatic: nothing new, the tab is shown already.                                     |
-| Alt, Ctrl or Meta with an arrow | Not handled: they stay the browser's (Alt+ArrowLeft is Back on Windows).                                               |
-| Printable characters, Delete    | Not handled: no typeahead, no closing.                                                                                 |
+| Key                             | Behavior                                                                                                                 |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Tab                             | Into the list: focuses the tab shown. Out of it: the browser's, which reaches the panel shown next.                      |
+| ArrowRight, ArrowLeft           | Focuses the next or previous enabled tab, wrapping at the ends; in right-to-left text, swapped. Automatic: selects it.   |
+| ArrowDown, ArrowUp              | Horizontal: not handled, so the page scrolls. Vertical: as ArrowRight and ArrowLeft.                                     |
+| Home, End                       | Focuses the first or last enabled tab. Automatic: selects it.                                                            |
+| Enter, Space                    | Manual: selects the focused tab. Automatic: nothing new, the tab is shown already. On a link tab, also follows the link. |
+| Alt, Ctrl or Meta with an arrow | Not handled: they stay the browser's (Alt+ArrowLeft is Back on Windows).                                                 |
+| Alt, Ctrl or Meta with Enter    | Not handled: on a link tab, the browser opens the link in a new tab or window, and nothing is selected.                  |
+| Printable characters, Delete    | Not handled: no typeahead, no closing.                                                                                   |
 
 After a key, the focused tab scrolls into view in a list that scrolls; after
 a press nothing scrolls.
@@ -398,7 +566,8 @@ a press nothing scrolls.
   size 3", "not selected" on the others, and "disabled" on a disabled tab:
   UniAria writes `aria-selected="false"` on every other tab, as the APG does.
   "1 control" is the tab's panel, while it is rendered. The panel shown reads
-  "tabpanel, npm", then its content.
+  "tabpanel, npm", then its content. A link tab reads the same: it is a tab
+  that happens to follow a link.
 - **Disabled tabs** keep their place in the list with `aria-disabled`, never
   `disabled`, so browse mode still finds them.
 - **Agents.** The [agent bridge](../guide/agents.md#closed-sections-and-tabs)
@@ -422,5 +591,9 @@ a press nothing scrolls.
   React Aria gives it one only while it holds nothing that takes focus.
 - **Vertical lists** ignore ArrowLeft and ArrowRight, as the APG lists only
   ArrowDown and ArrowUp. React Aria moves with them too.
-- **No tab links, closing, reordering or menus on tabs**: links to pages are
-  navigation, and the rest may come later.
+- **Link tabs** follow their link when selected, as in React Aria and Zag;
+  a press that opens the link elsewhere selects nothing.
+- **The selection indicator** is CSS variables on the list, with no element of
+  its own: Zag has an `indicator` part. React Aria has none.
+- **Find in page** is opt-in, as in UI SDK. React Aria has none.
+- **No closing, reordering or menus on tabs**: they may come later.

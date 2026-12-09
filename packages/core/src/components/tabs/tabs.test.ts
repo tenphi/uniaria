@@ -165,3 +165,66 @@ describe('part props', () => {
     expect(instance.getState().focusedKey).toBe(null);
   });
 });
+
+describe('link tabs', () => {
+  const ROUTES = [
+    { key: 'npm', href: '/install/npm' },
+    { key: 'pnpm', href: '/install/pnpm' },
+    { key: 'yarn' },
+  ];
+
+  it('writes an item href on its tab, with data-link and no type', () => {
+    const instance = install({ items: ROUTES });
+    expect(instance.connectItem('tab', 'npm').attrs).toMatchObject({
+      role: 'tab',
+      href: '/install/npm',
+      'data-link': '',
+      type: undefined,
+    });
+    const plain = instance.connectItem('tab', 'yarn').attrs;
+    expect('href' in plain).toBe(false);
+    expect(plain['data-link']).toBeUndefined();
+  });
+
+  it('removes the href of a disabled link tab', () => {
+    const instance = install({ items: ROUTES, disabledKeys: ['pnpm'] });
+    expect(instance.connectItem('tab', 'pnpm').attrs).toMatchObject({
+      href: undefined,
+      'aria-disabled': 'true',
+      'data-link': '',
+    });
+  });
+
+  it('reads the address through getHref', () => {
+    const instance = install({
+      items: [{ key: 'npm', path: '/npm' }],
+      getHref: (item: { path: string }) => item.path,
+    });
+    expect(instance.connectItem('tab', 'npm').attrs.href).toBe('/npm');
+  });
+});
+
+describe('find in page', () => {
+  it('hides panels plainly until a panel tells whether the browser can find', () => {
+    const instance = install({ isFindable: true });
+    expect(instance.connectItem('panel', 'pnpm').attrs.hidden).toBe('');
+    expect(instance.connectItem('panel', 'npm').attrs.hidden).toBeUndefined();
+  });
+});
+
+describe('the selection indicator', () => {
+  it('writes no variables before measuring, and no direction before a change', () => {
+    const { root, list } = install().connect();
+    expect(list.attrs['data-measured']).toBeUndefined();
+    expect(list.attrs['data-activation-direction']).toBe('none');
+    expect(root.attrs['data-activation-direction']).toBe('none');
+    expect(list.style).toEqual({
+      '--tabs-indicator-start': undefined,
+      '--tabs-indicator-end': undefined,
+      '--tabs-indicator-top': undefined,
+      '--tabs-indicator-bottom': undefined,
+      '--tabs-indicator-width': undefined,
+      '--tabs-indicator-height': undefined,
+    });
+  });
+});

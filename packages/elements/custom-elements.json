@@ -4821,6 +4821,20 @@
               "description": "Ids of more elements that name the list.",
               "type": { "text": "string" },
               "fieldName": "labelledBy"
+            },
+            {
+              "name": "findable",
+              "description": "Hidden panels are `hidden=\"until-found\"` where the browser supports it, so find in page reaches them.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isFindable"
+            },
+            {
+              "name": "indicator-follow-hover",
+              "description": "The indicator's variables measure the tab under a mouse or pen while it is over the list.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "shouldIndicatorFollowHover"
             }
           ],
           "members": [
@@ -4905,6 +4919,28 @@
             },
             {
               "kind": "field",
+              "name": "getHref",
+              "type": { "text": "(item) => string | undefined" },
+              "description": "A link tab's address. The element reads it from the tab's `data-href`."
+            },
+            {
+              "kind": "field",
+              "name": "isFindable",
+              "type": { "text": "boolean" },
+              "description": "Hidden panels are `hidden=\"until-found\"` where the browser supports it, so find in page reaches them.",
+              "default": "false",
+              "attribute": "findable"
+            },
+            {
+              "kind": "field",
+              "name": "shouldIndicatorFollowHover",
+              "type": { "text": "boolean" },
+              "description": "The indicator's variables measure the tab under a mouse or pen while it is over the list.",
+              "default": "false",
+              "attribute": "indicator-follow-hover"
+            },
+            {
+              "kind": "field",
               "name": "instance",
               "type": { "text": "Instance" },
               "readonly": true,
@@ -4915,7 +4951,7 @@
             {
               "name": "valuechange",
               "type": { "text": "CustomEvent<string | null>" },
-              "description": "The user selected another tab: a press, or a key (an arrow, Home or End when automatic; Enter or Space when manual). Never for a value you set, and never for the tab shown. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "The user selected another tab: a press, or a key (an arrow, Home or End when automatic; Enter or Space when manual), or find in page matched text in its panel. Never for a value you set, and never for the tab shown. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             }
           ]
         }
