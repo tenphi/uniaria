@@ -423,7 +423,9 @@ export const splitter = defineBehavior({
      * Commits a drag's or a held key's layout once it ends: now, when the
      * last one it asked for took; when a controlled layout hasn't caught up
      * with it yet (it may hold an earlier step), once the consumer passes
-     * it back; else the layout that took, if it moved.
+     * it back, a render of the step it holds waiting on; else the layout
+     * that took, if it moved. A known limit: a layout more than one step
+     * behind drops the commit, since the step between is another layout.
      */
     const commitEnd = (
       start: readonly number[],
@@ -434,7 +436,9 @@ export const splitter = defineBehavior({
       if (isSameLayout(now, last)) {
         if (!isSameLayout(now, start)) commitLayout(change);
       } else if (props.layout.isControlled() && !isSameLayout(last, start)) {
-        pending.after(last, false, true, () => commitLayout(change));
+        pending.after(last, false, true, () => commitLayout(change), {
+          shouldWaitThroughSame: true,
+        });
       } else if (!isSameLayout(now, start)) {
         commitLayout(change);
       }

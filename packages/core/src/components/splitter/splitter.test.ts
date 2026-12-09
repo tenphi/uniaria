@@ -449,6 +449,26 @@ describe('collapse and expand', () => {
     expect(log).toEqual(['change action 0/100']);
   });
 
+  it('a refused change commits nothing when the app makes the same change itself later', () => {
+    const { log, props } = recorder();
+    const render = (layout: SplitterLayout) => {
+      instance.setProps({ panels: COLLAPSIBLE, layout, ...props } as never);
+      instance.sync();
+    };
+    const instance = install({
+      panels: COLLAPSIBLE,
+      layout: { files: 50, editor: 50 },
+      ...props,
+    });
+    instance.start();
+    instance.actions.collapse('files');
+    // Refused: the app renders the layout it has, in a new object.
+    render({ files: 50, editor: 50 });
+    // Later, the app's own "hide files" button.
+    render({ files: 0, editor: 100 });
+    expect(log).toEqual(['change action 0/100']);
+  });
+
   it('a cancelled change commits nothing: an action, a key', () => {
     const log: string[] = [];
     const instance = install({

@@ -471,6 +471,38 @@ describe('a controlled value', () => {
     expect(announced).toEqual(['ana']);
     field.instance.stop();
   });
+
+  it('refused, then given the same tag by the app later, keeps the text and announces nothing', () => {
+    const announced: string[] = [];
+    const { instance, texts } = recorded({
+      hasSuggestions: true,
+      items: [
+        { key: 'ana', textValue: 'Ana' },
+        { key: 'bo', textValue: 'Bo' },
+      ],
+      value: [],
+      defaultInputValue: 'b',
+      addAnnouncement: (labels: readonly string[]) => {
+        announced.push(labels.join());
+        return '';
+      },
+    });
+    const render = (value: readonly string[]) => {
+      instance.setProps({ ...instance.getProps(), value } as never);
+      instance.sync();
+    };
+    instance.start();
+    instance.batch(() =>
+      instance.api.search.api.choose(['bo'], { reason: 'option' }),
+    );
+    // Refused: the consumer renders its own value again, a new array.
+    render([]);
+    // Later, the app adds "bo" from its own controls.
+    render(['bo']);
+    expect(texts).toEqual([]);
+    expect(announced).toEqual([]);
+    instance.stop();
+  });
 });
 
 describe('a refusal', () => {
