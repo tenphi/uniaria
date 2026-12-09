@@ -108,6 +108,11 @@ interface Internal<D extends AnyDefinition> {
   >;
   readonly getItemProps: (part: string, key: string) => VuePartProps;
   /**
+   * Items rendered since the last post-patch sync, by part and key, with
+   * the store's version they rendered at; an item that unmounts leaves.
+   */
+  readonly renderedItems: Map<string, number>;
+  /**
    * Elements Vue set or cleared through a ref since the last flush, per
    * part, or per item part and key. On first mount Vue calls a ref before
    * the element is in the document, so the binder gets them only once the
@@ -221,9 +226,11 @@ function createGetItemProps<D extends AnyDefinition>(
   internal: () => Internal<D>,
 ): (part: string, key: string) => VuePartProps {
   return (part, key) => {
-    const { instance, binder, itemHandlers, items, isServer } = internal();
+    const { instance, binder, itemHandlers, items, renderedItems, isServer } =
+      internal();
     const props = instance.connectItem(part as never, key);
     const id = `${part}\n${key}`;
+    renderedItems.set(id, instance.getSnapshot());
     let item = items.get(id);
     if (!item) {
       const ref = (target: unknown) => {
@@ -237,8 +244,13 @@ function createGetItemProps<D extends AnyDefinition>(
           rendered: entry?.rendered?.props,
         });
         // An item that unmounts takes its cache with it; a remount gets a
-        // new ref.
-        if (!element && entry?.ref === ref) current.items.delete(id);
+        // new ref, and the old one's detach leaves the new one's alone. Its
+        // render record goes too, so rows scrolled through between two
+        // syncs don't pile up.
+        if (!element && entry?.ref === ref) {
+          current.items.delete(id);
+          current.renderedItems.delete(id);
+        }
       };
       item = { ref };
       items.set(id, item);
@@ -267,6 +279,51 @@ function createGetItemProps<D extends AnyDefinition>(
     item.rendered = { props, vue };
     return vue;
   };
+}
+
+const NO_ITEMS: readonly string[] = [];
+
+/**
+ * The items rendered before the store last flushed, which Vue may have
+ * patched with older props than the binder wrote. Vue's patch removes an
+ * element's old attributes before it sets the new ones, so a flush in the
+ * middle of it (a focused item that blurs as Vue removes its `tabindex`,
+ * with the render's props already on the instance) lets the binder write
+ * the newer props first, and Vue then sets the render's over them.
+ */
+function itemsRenderedBeforeFlush(
+  internal: Internal<AnyDefinition>,
+): readonly string[] {
+  const { instance, renderedItems } = internal;
+  if (renderedItems.size === 0) return NO_ITEMS;
+  const version = instance.getSnapshot();
+  const ids: string[] = [];
+  for (const [id, rendered] of renderedItems) {
+    if (rendered !== version) ids.push(id);
+  }
+  renderedItems.clear();
+  return ids;
+}
+
+/**
+ * Has the binder write again each of `ids` whose rendered props are no
+ * longer current, since it skips an item whose props it wrote last.
+ */
+function rewriteStaleItems(
+  internal: Internal<AnyDefinition>,
+  ids: readonly string[],
+): void {
+  const { instance, binder, items } = internal;
+  for (const id of ids) {
+    const rendered = items.get(id)?.rendered;
+    if (!rendered) continue;
+    const at = id.indexOf('\n');
+    const part = id.slice(0, at);
+    const key = id.slice(at + 1);
+    if (instance.connectItem(part as never, key) !== rendered.props) {
+      binder.rewriteItem(part, key);
+    }
+  }
 }
 
 function toVueParts<D extends AnyDefinition>(
@@ -355,6 +412,7 @@ export function useBehavior<D extends AnyDefinition>(
     itemHandlers: new Map(),
     items: new Map(),
     getItemProps: createGetItemProps(() => internal),
+    renderedItems: new Map(),
     attaching: new Map(),
     attached: new Map(),
     flush: () => {
@@ -462,10 +520,15 @@ export function useBehavior<D extends AnyDefinition>(
   };
 
   const sync = () => {
+    // Before this sync flushes the store itself.
+    const flushed = itemsRenderedBeforeFlush(
+      internal as Internal<AnyDefinition>,
+    );
     flushAttaching(internal);
     instance.sync();
     if (isRunning) updateLookup();
     updateKeyLookups();
+    rewriteStaleItems(internal as Internal<AnyDefinition>, flushed);
   };
   watch(
     read,
