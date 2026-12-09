@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import type { ValueStorage } from '../../preferences';
 import type { ChangeDetails } from '../../runtime';
 import { createInstance } from '../../runtime';
 import type { SplitterLayout, SplitterPanel } from './splitter';
@@ -13,6 +14,21 @@ const COLLAPSIBLE: readonly SplitterPanel[] = [
 
 const install = (props: Record<string, unknown> = {}) =>
   createInstance(splitter, { props: { panels: TWO, ...props } as never });
+
+/** A storage in memory, with its texts by key. */
+function memory(isServerReadable = false) {
+  const texts = new Map<string, string>();
+  const storage: ValueStorage = {
+    isServerReadable,
+    get: (key) => texts.get(key) ?? null,
+    set(key, value) {
+      texts.set(key, value);
+      return true;
+    },
+    remove: (key) => texts.delete(key),
+  };
+  return { storage, texts };
+}
 
 /** Records each layout reported and its reason. */
 function recorder() {
@@ -213,6 +229,31 @@ describe('part props', () => {
     });
   });
 
+  it('before it starts, lays out a layout saved where the server reads it rather than pixel default sizes', () => {
+    const { storage, texts } = memory(true);
+    texts.set(
+      'ide',
+      JSON.stringify({ 'files,editor': { files: 60, editor: 40 } }),
+    );
+    const instance = install({
+      panels: [
+        { key: 'files', defaultSize: '240px' },
+        { key: 'editor', defaultSize: '480px' },
+      ],
+      storageKey: 'ide',
+      storage,
+    });
+    expect(instance.connectItem('panel', 'files').style).toMatchObject({
+      'flex-grow': '60',
+      'flex-shrink': '1',
+      'flex-basis': '0px',
+    });
+    expect(instance.connectItem('panel', 'editor').style).toMatchObject({
+      'flex-grow': '40',
+      'flex-basis': '0px',
+    });
+  });
+
   it('a disabled splitter takes its handles out of the tab order', () => {
     const handle = install({ isDisabled: true }).connectItem('handle', 'files');
     expect(handle.attrs.tabindex).toBeUndefined();
@@ -407,6 +448,50 @@ describe('the keys', () => {
     keyOn(instance, 'keyup', 'ArrowRight', { shiftKey: true });
     expect(page.defaultPrevented).toBe(true);
     expect(log).toEqual(['change step 60/40', 'commit step 60/40']);
+  });
+
+  it('a held key released before a controlled layout catches up commits, and saves, the last layout it asked for', () => {
+    const { log, props } = recorder();
+    const { storage, texts } = memory();
+    const given = { storageKey: 'ide', storage, ...props };
+    const instance = install({ layout: { files: 50, editor: 50 }, ...given });
+    const render = (layout: SplitterLayout) => {
+      instance.setProps({ panels: TWO, layout, ...given } as never);
+      instance.sync();
+    };
+    instance.start();
+    keyOn(instance, 'keydown', 'ArrowRight');
+    render({ files: 51, editor: 49 });
+    keyOn(instance, 'keydown', 'ArrowRight', { repeat: true });
+    keyOn(instance, 'keydown', 'ArrowRight', { repeat: true });
+    keyOn(instance, 'keyup', 'ArrowRight');
+    expect(log).toEqual([
+      'change step 51/49',
+      'change step 52/48',
+      'change step 52/48',
+    ]);
+    expect(texts.has('ide')).toBe(false);
+    render({ files: 52, editor: 48 });
+    expect(log.slice(3)).toEqual(['commit step 52/48']);
+    expect(JSON.parse(texts.get('ide')!)).toEqual({
+      'files,editor': { files: 52, editor: 48 },
+    });
+  });
+
+  it('disabling the handle a held key moves commits what it moved', () => {
+    const { log, props } = recorder();
+    const instance = install(props);
+    instance.start();
+    keyOn(instance, 'keydown', 'ArrowRight');
+    instance.setProps({
+      panels: TWO,
+      disabledHandleKeys: ['files'],
+      ...props,
+    } as never);
+    instance.sync();
+    expect(log).toEqual(['change step 51/49', 'commit step 51/49']);
+    keyOn(instance, 'keyup', 'ArrowRight');
+    expect(log).toHaveLength(2);
   });
 });
 

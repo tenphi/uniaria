@@ -303,12 +303,14 @@ function edges(layout: readonly number[]): number[] {
  * `next` with every locked handle where it sits in `current`, the panels
  * between two of them scaled to the room between them, so a layout an
  * agent sets in rounded numbers keeps them exactly. `null` when a locked
- * handle would move more than `tolerance`.
+ * handle would move more than `tolerance`, or a scaled panel would leave
+ * its bounds, which fitting would then take back from a locked handle.
  */
 export function keepLocked(
   current: readonly number[],
   next: readonly number[],
   locked: readonly boolean[],
+  panels: readonly PanelBounds[],
   tolerance: number,
 ): readonly number[] | null {
   if (!locked.some(Boolean)) return next;
@@ -339,7 +341,9 @@ export function keepLocked(
     }
     first = handle + 1;
   }
-  return result;
+  return result.every((size, index) => isAllowed(panels[index]!, size))
+    ? result
+    : null;
 }
 
 /**

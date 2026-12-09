@@ -115,7 +115,7 @@ interface Internal<D extends AnyDefinition> {
   readonly getItemProps: (part: string, key: string) => ReactPartProps;
   /**
    * Items rendered since the owner last committed, by part and key, with
-   * the store's version they rendered at.
+   * the store's version they rendered at; an item that unmounts leaves.
    */
   readonly renderedItems: Map<string, number>;
   /**
@@ -341,8 +341,15 @@ function createGetItemProps<D extends AnyDefinition>(
           current.attaching.set(id, { part, key, element });
         }
         // An item that unmounts takes its cache with it; a remount gets a
-        // new ref.
-        if (!element && entry?.ref === ref) current.items.delete(id);
+        // new ref, and the old one's detach leaves the new one's alone. Its
+        // render record goes too: rows a child component renders commit
+        // without the owner, whose layout effect clears the records, so a
+        // list scrolled through thousands of rows would keep them all. The
+        // rewrite covers the items the owner renders in its own commit.
+        if (!element && entry?.ref === ref) {
+          current.items.delete(id);
+          current.renderedItems.delete(id);
+        }
       };
       item = { ref };
       items.set(id, item);

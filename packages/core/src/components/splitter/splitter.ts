@@ -278,7 +278,7 @@ export const splitter = defineBehavior({
      * Whether the layout still comes from its defaults: uncontrolled and
      * not changed yet, so a saved entry comes before `defaultLayout`.
      */
-    const followsDefault = () =>
+    const isFollowingDefault = () =>
       !props.layout.isControlled() &&
       props.layout.get() === props.layout.getDefault();
 
@@ -289,7 +289,7 @@ export const splitter = defineBehavior({
           props.layout.get(),
           keys(),
           bounds(),
-          followsDefault() ? savedEntry() : null,
+          isFollowingDefault() ? savedEntry() : null,
         ] as const,
       (record, list, panelBounds, entry): readonly number[] => {
         const from = entry ?? record;
@@ -389,18 +389,23 @@ export const splitter = defineBehavior({
     };
 
     /**
-     * Commits a drag's or a held key's layout once it ends: now, when it
-     * took; when a controlled layout hasn't caught up yet, once the
-     * consumer passes back the last one it asked for.
+     * Commits a drag's or a held key's layout once it ends: now, when the
+     * last one it asked for took; when a controlled layout hasn't caught up
+     * with it yet (it may hold an earlier step), once the consumer passes
+     * it back; else the layout that took, if it moved.
      */
     const commitEnd = (
       start: readonly number[],
       last: readonly number[],
       change: ChangeOptions,
     ) => {
-      if (!isSameLayout(sizes(), start)) commitLayout(change);
-      else if (props.layout.isControlled() && !isSameLayout(last, start)) {
+      const now = sizes();
+      if (isSameLayout(now, last)) {
+        if (!isSameLayout(now, start)) commitLayout(change);
+      } else if (props.layout.isControlled() && !isSameLayout(last, start)) {
         pending.after(last, false, true, () => commitLayout(change));
+      } else if (!isSameLayout(now, start)) {
+        commitLayout(change);
       }
     };
 
@@ -885,15 +890,26 @@ export const splitter = defineBehavior({
     );
     ctx.watch(itemState, () => ctx.invalidateItems());
     // Every handle and panel follows it, from a prop or a fieldset.
+    // A disabled handle is neither hovered nor focused: React sends no
+    // `focusout` for the blur its commit causes as it removes `tabindex`.
     ctx.watch(isDisabled, (isOn) => {
-      if (isOn) hoveredKey.set(null);
+      if (isOn) {
+        hoveredKey.set(null);
+        focusedKey.set(null);
+      }
       ctx.invalidateItems();
     });
-    // A handle disabled on its own isn't hovered either.
+    // Nor is a handle disabled on its own.
     ctx.watch(
       () => isHandleLocked(hoveredKey.get()),
       (isLocked) => {
         if (isLocked) hoveredKey.set(null);
+      },
+    );
+    ctx.watch(
+      () => isHandleLocked(focusedKey.get()),
+      (isLocked) => {
+        if (isLocked) focusedKey.set(null);
       },
     );
     // A handle that unmounts under a resting pointer gets no pointerleave,
@@ -972,9 +988,14 @@ export const splitter = defineBehavior({
       return handlers;
     };
 
-    /** Whether the layout given (`layout`, `defaultLayout`) sizes a panel. */
+    /**
+     * Whether the layout given (`layout`, `defaultLayout`, or the one saved
+     * before `defaultLayout`) sizes a panel.
+     */
     const hasGivenSize = (key: string): boolean => {
-      const record = props.layout.get();
+      const record = isFollowingDefault()
+        ? (savedEntry() ?? props.layout.get())
+        : props.layout.get();
       return (
         typeof record === 'object' &&
         record !== null &&
@@ -1126,7 +1147,7 @@ export const splitter = defineBehavior({
               'the layout adds up to 100 and each panel stays within its bounds.',
           );
         }
-        const kept = keepLocked(sizes(), next, lockedHandles(), 0.5);
+        const kept = keepLocked(sizes(), next, lockedHandles(), bounds(), 0.5);
         if (!kept) {
           const disabled = keys().filter((_, index) => lockedHandles()[index]);
           throw new Error(

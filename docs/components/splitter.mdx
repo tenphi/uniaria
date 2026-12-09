@@ -262,6 +262,10 @@ const storage = createCookieStorage({ cookie: request?.headers.get('cookie') });
 const split = useSplitter({ panels, storageKey: 'editor-layout', storage });
 ```
 
+On `<uni-splitter>`, `storage` is a property. Set it before the element
+connects, before you add it to the page or import its element: a storage
+set later only takes the next save.
+
 To save the layout elsewhere (a user setting), leave out `storageKey`,
 save `layoutcommit`'s layout yourself and pass it back as `defaultLayout`.
 

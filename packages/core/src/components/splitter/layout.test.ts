@@ -174,27 +174,50 @@ describe('locked handles', () => {
 });
 
 describe('keepLocked', () => {
+  const three = bounds({}, {}, {});
+
   it('passes a layout through without a locked handle', () => {
     const next = [20, 50, 30];
-    expect(keepLocked([30, 40, 30], next, [false, false], 0.5)).toBe(next);
+    expect(keepLocked([30, 40, 30], next, [false, false], three, 0.5)).toBe(
+      next,
+    );
   });
 
   it('refuses a layout that moves a locked handle', () => {
-    expect(keepLocked([30, 40, 30], [40, 30, 30], [true, false], 0.5)).toBe(
-      null,
-    );
+    expect(
+      keepLocked([30, 40, 30], [40, 30, 30], [true, false], three, 0.5),
+    ).toBe(null);
   });
 
   it('puts a locked handle back where it sits, scaling the panels on each side', () => {
     // The first handle sits at 30.2 in the second layout: within tolerance.
     expectLayout(
-      keepLocked([30, 40, 30], [30.2, 19.8, 50], [true, false], 0.5)!,
+      keepLocked([30, 40, 30], [30.2, 19.8, 50], [true, false], three, 0.5)!,
       [30, (19.8 / 69.8) * 70, (50 / 69.8) * 70],
     );
     expectLayout(
-      keepLocked([25, 25, 25, 25], [25, 10, 40, 25], [true, false, true], 0.5)!,
+      keepLocked(
+        [25, 25, 25, 25],
+        [25, 10, 40, 25],
+        [true, false, true],
+        bounds({}, {}, {}, {}),
+        0.5,
+      )!,
       [25, 10, 40, 25],
     );
+  });
+
+  it('refuses a layout whose scaled panels would leave their bounds', () => {
+    // Editor, at its minimum of 10, would scale to 10 / 70.4 * 70.
+    expect(
+      keepLocked(
+        [30, 40, 30],
+        [29.6, 10, 60.4],
+        [true, false],
+        bounds({}, { minSize: 10 }, {}),
+        0.5,
+      ),
+    ).toBe(null);
   });
 });
 
