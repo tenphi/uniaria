@@ -247,6 +247,32 @@ async function enterPageWithNvda(
   }
 }
 
+/** How many times `startReader` starts the screen reader before it fails. */
+const START_ATTEMPTS = 3;
+
+/**
+ * Starts the screen reader, again after a pause when it fails. Guidepup asks
+ * VoiceOver to start with an `osascript` it gives 5 seconds, and on the
+ * nightly runners that request sometimes times out on both of Guidepup's
+ * own attempts, on a file's start as on the next file's (#258).
+ */
+async function startReader(name: ScreenReaderName, reader: Reader) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await reader.start(name === 'voiceover' ? VOICEOVER_SETTINGS : undefined);
+      return;
+    } catch (error) {
+      if (attempt === START_ATTEMPTS) throw error;
+      // The nightly log is the record of how often it happens.
+      // eslint-disable-next-line no-console
+      console.warn(
+        `[@uniaria/testing] ${name} did not start (attempt ${attempt} of ${START_ATTEMPTS}), trying again in 10 seconds: ${plainError(error).message}`,
+      );
+      await delay(10_000);
+    }
+  }
+}
+
 /**
  * Starts the operating system's screen reader and moves it into the page.
  * Returns which one runs; a second call while it runs returns the same.
@@ -266,7 +292,7 @@ export const uniScreenReaderStart: BrowserCommand<[]> = async (context) => {
   }
   const guidepup = await import('@guidepup/guidepup');
   const reader = name === 'voiceover' ? guidepup.voiceOver : guidepup.nvda;
-  await reader.start(name === 'voiceover' ? VOICEOVER_SETTINGS : undefined);
+  await startReader(name, reader);
   try {
     if (name === 'voiceover') await enterPageWithVoiceOver(guidepup, context);
     else await enterPageWithNvda(guidepup, context);
