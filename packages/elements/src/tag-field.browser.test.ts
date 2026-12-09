@@ -7,7 +7,7 @@
  */
 
 import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import './form';
 import type { UniFormElement } from './form';
@@ -430,5 +430,42 @@ describe('suggestions', () => {
     await expect.poll(() => polite()).toContain('Added Cara');
     await settle();
     expect(polite().at(-1)).toBe('Added Cara');
+  });
+});
+
+describe('development warnings', () => {
+  it('warns once about a list part that arrives without hasSuggestions', async () => {
+    const warnings = vi
+      .spyOn(console, 'warn')
+      .mockImplementation(() => undefined);
+    const count = () =>
+      warnings.mock.calls.filter(([message]) =>
+        String(message).includes('without hasSuggestions'),
+      ).length;
+    /** A popover with a list, appended to the field's root. */
+    const addList = (field: UniTagFieldElement) => {
+      const popover = document.createElement('div');
+      popover.dataset.element = 'Popover';
+      const list = document.createElement('div');
+      list.dataset.element = 'List';
+      popover.append(list);
+      field.querySelector('[data-uni="tag-field"]')!.append(popover);
+      return popover;
+    };
+    const task = () => new Promise((resolve) => setTimeout(resolve));
+    try {
+      const field = render([]);
+      await task();
+      expect(count()).toBe(0);
+      const popover = addList(field);
+      await expect.poll(count).toBe(1);
+      popover.remove();
+      await task();
+      addList(field);
+      await task();
+      expect(count()).toBe(1);
+    } finally {
+      warnings.mockRestore();
+    }
   });
 });
