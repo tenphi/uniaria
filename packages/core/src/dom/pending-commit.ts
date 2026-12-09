@@ -8,14 +8,19 @@
  * Uncontrolled, the value takes inside the request. Controlled, it takes
  * on the consumer's next render, after the request's batch, so the commit
  * waits for it: it reports once the value arrives as asked, and drops when
- * another value arrives or the next change starts. A cancelled or refused
- * change commits nothing, as the controlled-values rule asks: never assume
- * a requested change took effect.
+ * another value arrives or the next change starts. The same value again in
+ * a new reference (a layout or a list the consumer builds on every render,
+ * an earlier step passed back again) isn't another one. A cancelled or
+ * refused change commits nothing, as the controlled-values rule asks: never
+ * assume a requested change took effect.
  */
 
 /** What a pending commit reads and compares. */
 export interface PendingCommitOptions<T> {
-  /** The current value; the same reference while it stays. */
+  /**
+   * The current value. A new reference that `isSame` matches with the one
+   * before is the same value.
+   */
   readonly read: () => T;
   /** Whether two values are the same. */
   readonly isSame: (a: T, b: T) => boolean;
@@ -47,9 +52,9 @@ export function createPendingCommit<T>(
 ): PendingCommit<T> {
   let waiting: { readonly requested: T; readonly report: () => void } | null =
     null;
-  ctx.watch(read, (value) => {
+  ctx.watch(read, (value, previous) => {
     const pending = waiting;
-    if (!pending) return;
+    if (!pending || isSame(value, previous)) return;
     waiting = null;
     // Another value is the consumer's own, or a refusal: not this commit.
     if (isSame(value, pending.requested)) pending.report();

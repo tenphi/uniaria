@@ -545,6 +545,25 @@ describe('the keys', () => {
     });
   });
 
+  it('an earlier step passed back again after a held key’s release still waits for the last one', () => {
+    const { log, props } = recorder();
+    const instance = install({ layout: { files: 50, editor: 50 }, ...props });
+    const render = (layout: SplitterLayout) => {
+      instance.setProps({ panels: TWO, layout, ...props } as never);
+      instance.sync();
+    };
+    instance.start();
+    keyOn(instance, 'keydown', 'ArrowRight');
+    render({ files: 51, editor: 49 });
+    keyOn(instance, 'keydown', 'ArrowRight', { repeat: true });
+    keyOn(instance, 'keyup', 'ArrowRight');
+    // A render of its own, with the layout it has, in a new object.
+    render({ files: 51, editor: 49 });
+    expect(log).toEqual(['change step 51/49', 'change step 52/48']);
+    render({ files: 52, editor: 48 });
+    expect(log.slice(2)).toEqual(['commit step 52/48']);
+  });
+
   it('disabling the handle a held key moves commits what it moved', () => {
     const { log, props } = recorder();
     const instance = install(props);
