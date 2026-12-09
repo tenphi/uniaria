@@ -108,6 +108,73 @@ describe('the layout', () => {
   });
 });
 
+describe('saving the layout', () => {
+  /** A storage in memory holding `layout` as the entry for TWO. */
+  const holding = (layout: SplitterLayout, isServerReadable = false) => {
+    const saved = memory(isServerReadable);
+    saved.texts.set('ide', JSON.stringify({ 'files,editor': layout }));
+    return saved;
+  };
+
+  it('reads again when storage or storageKey changes, until the layout changes', () => {
+    const { log, props } = recorder();
+    const first = holding({ files: 30, editor: 70 });
+    const second = holding({ files: 40, editor: 60 });
+    const other = memory();
+    other.texts.set(
+      'notes',
+      JSON.stringify({ 'files,editor': { files: 20, editor: 80 } }),
+    );
+    const instance = install({
+      panels: COLLAPSIBLE,
+      storageKey: 'ide',
+      ...props,
+    });
+    const render = (more: Record<string, unknown>) => {
+      instance.setProps({ panels: COLLAPSIBLE, ...props, ...more } as never);
+      instance.sync();
+    };
+    instance.start();
+    expect(instance.getState().layout).toEqual({ files: 50, editor: 50 });
+    // A storage given after the start, as an element's property often is.
+    render({ storageKey: 'ide', storage: first.storage });
+    expect(instance.getState().layout).toEqual({ files: 30, editor: 70 });
+    render({ storageKey: 'ide', storage: second.storage });
+    expect(instance.getState().layout).toEqual({ files: 40, editor: 60 });
+    render({ storageKey: 'notes', storage: other.storage });
+    expect(instance.getState().layout).toEqual({ files: 20, editor: 80 });
+    expect(log).toEqual([]);
+
+    // Once a change was made, a new storage moves nothing: the next commit
+    // saves there.
+    instance.actions.collapse('files');
+    expect(log).toEqual(['change action 0/100', 'commit action 0/100']);
+    render({ storageKey: 'ide', storage: first.storage });
+    expect(instance.getState().layout).toEqual({ files: 0, editor: 100 });
+    instance.actions.expand('files');
+    expect(JSON.parse(first.texts.get('ide')!)).toEqual({
+      'files,editor': { files: 20, editor: 80 },
+    });
+  });
+
+  it('keeps the layout as it is when a storage made on every render holds the same entry', () => {
+    const instance = install({
+      storageKey: 'ide',
+      storage: holding({ files: 30, editor: 70 }).storage,
+    });
+    instance.start();
+    const { layout } = instance.getState();
+    expect(layout).toEqual({ files: 30, editor: 70 });
+    instance.setProps({
+      panels: TWO,
+      storageKey: 'ide',
+      storage: holding({ files: 30, editor: 70 }).storage,
+    } as never);
+    instance.sync();
+    expect(instance.getState().layout).toBe(layout);
+  });
+});
+
 describe('part props', () => {
   it('writes each panel’s share inline, and the handle’s ARIA', () => {
     const instance = install({

@@ -45,8 +45,9 @@
  * - **Saving** (`storageKey`; owner, 2026-12-08, #362) writes the layout on
  *   every commit (`./saved-layouts.ts`). Until the first change, an
  *   uncontrolled layout follows the entry saved for its panels, read when
- *   the splitter starts and when the panels change, before
- *   `defaultLayout`, so starting from it reports nothing.
+ *   the splitter starts, when the panels change and when `storageKey` or
+ *   `storage` changes, before `defaultLayout`, so starting from it reports
+ *   nothing.
  */
 
 import {
@@ -88,7 +89,7 @@ import {
   toggleTarget,
 } from './layout';
 import type { PanelBounds, SplitterSize } from './layout';
-import { createSavedLayouts } from './saved-layouts';
+import { createSavedLayouts, entryKeyOf } from './saved-layouts';
 
 export type { SplitterSize } from './layout';
 
@@ -260,19 +261,44 @@ export const splitter = defineBehavior({
       (list, pixels, rem): readonly PanelBounds[] =>
         list.map((panel) => boundsOf(panel, pixels, rem)),
     );
+    /** The set of panels: their keys, as its saved entry is named. */
+    const panelSet = ctx.memo(() => [keys()] as const, entryKeyOf);
     // The layout saved for these panels (Saving the layout): read when the
-    // splitter starts, and when the panels change. Before it starts, only
-    // from a storage the server reads too, so hydration matches.
+    // splitter starts, when the panels change, and when `storageKey` or
+    // `storage` does, so an element given its storage after it connects
+    // starts from it. Only a layout that still follows its defaults shows
+    // it. Before it starts, only from a storage the server reads too, so
+    // hydration matches.
     const saved = createSavedLayouts(props.storage);
     const starts = ctx.state(0);
     ctx.effect(() => {
       starts.set(starts.get() + 1);
     });
+    let lastEntry: SplitterLayout | null = null;
     const savedEntry = ctx.memo(
-      () => [keys().join('\n'), starts.get()] as const,
-      (_list, started) => {
-        const key = props.storageKey();
-        return isStorageKey(key) ? saved.read(key, keys(), started > 0) : null;
+      () =>
+        [
+          panelSet(),
+          props.storageKey(),
+          props.storage(),
+          starts.get(),
+        ] as const,
+      (_set, key, _storage, started) => {
+        const list = keys();
+        const entry = isStorageKey(key)
+          ? saved.read(key, list, started > 0)
+          : null;
+        // The same entry read again (a storage made on every render) keeps
+        // the layout as it is.
+        if (
+          !entry ||
+          !lastEntry ||
+          Object.keys(lastEntry).length !== list.length ||
+          list.some((panel) => entry[panel] !== lastEntry![panel])
+        ) {
+          lastEntry = entry;
+        }
+        return lastEntry;
       },
     );
     /**
@@ -796,8 +822,8 @@ export const splitter = defineBehavior({
     // saved for the new set of panels, which comes first (Saving the
     // layout). A splitter that had no panels starts from it unreported.
     ctx.watch(
-      () => keys().join('\n'),
-      (_list, previous) => {
+      () => panelSet(),
+      (_set, previous) => {
         const entry = savedEntry();
         if (entry && !props.layout.isControlled() && isKnown()) {
           if (previous !== '') {

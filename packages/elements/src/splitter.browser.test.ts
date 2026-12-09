@@ -1,3 +1,7 @@
+import {
+  createCookieStorage,
+  createSessionStorage,
+} from '@uniaria/core/preferences';
 import { keyboard, releaseInput } from '@uniaria/testing/browser';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -222,6 +226,38 @@ describe('<uni-splitter>', () => {
     expect(handle(outer, 'files').getAttribute('aria-orientation')).toBe(
       'vertical',
     );
+  });
+
+  it('starts from a cookie given as its storage after it connects, until the layout changes', async () => {
+    const key = `uniaria-splitter-${Math.random().toString(36).slice(2)}`;
+    const saved = (files: number) =>
+      JSON.stringify({ 'files,editor': { files, editor: 100 - files } });
+    document.cookie = `${key}=${encodeURIComponent(saved(40))}; path=/`;
+    sessionStorage.setItem(key, saved(20));
+    try {
+      const host = render(
+        MARKUP.replace('<uni-splitter>', `<uni-splitter storage-key="${key}">`),
+      );
+      expect(host.layout).toEqual({ files: 25, editor: 75 });
+      host.storage = createCookieStorage();
+      expect(host.layout).toEqual({ files: 40, editor: 60 });
+      expect(panel(host, 'files').getBoundingClientRect().width).toBeCloseTo(
+        160,
+        0,
+      );
+      handle(host, 'files').focus();
+      await keyboard.press('ArrowRight');
+      expect(host.layout).toEqual({ files: 41, editor: 59 });
+      expect(createCookieStorage().get(key)).toBe(saved(41));
+      // Changed, the layout stays: the next commit saves in the new storage.
+      host.storage = createSessionStorage();
+      expect(host.layout).toEqual({ files: 41, editor: 59 });
+      await keyboard.press('ArrowRight');
+      expect(sessionStorage.getItem(key)).toBe(saved(42));
+    } finally {
+      document.cookie = `${key}=; path=/; max-age=0`;
+      sessionStorage.removeItem(key);
+    }
   });
 
   it('seeds the layout from default-layout and calls its actions as methods', () => {

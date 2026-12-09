@@ -9,10 +9,16 @@ import { disclosureGroup } from '@uniaria/core/disclosure-group';
 import { field } from '@uniaria/core/field';
 import { listbox } from '@uniaria/core/listbox';
 import { popover } from '@uniaria/core/popover';
+import {
+  createCookieStorage,
+  createLocalStorage,
+} from '@uniaria/core/preferences';
+import type { ValueStorage } from '@uniaria/core/preferences';
 import { radio } from '@uniaria/core/radio';
 import { radioGroup } from '@uniaria/core/radio-group';
 import { select } from '@uniaria/core/select';
 import { slider } from '@uniaria/core/slider';
+import { splitter } from '@uniaria/core/splitter';
 import { toggleSwitch } from '@uniaria/core/switch';
 import { tabs } from '@uniaria/core/tabs';
 import { textField } from '@uniaria/core/text-field';
@@ -501,6 +507,64 @@ describe('Tabs on the server', () => {
     expect(html).toContain('Run pnpm.');
     expect(html).not.toContain('Run npm.');
     expect(html.match(/<div[^>]*>/g)![1]).toContain('role="tablist"');
+  });
+});
+
+/** A file tree in pixels beside an editor, saved under `editor-layout`. */
+function Editor({ storage }: { readonly storage: ValueStorage }) {
+  const ui = useBehavior(splitter, {
+    panels: [
+      { key: 'files', defaultSize: '240px', minSize: '160px' },
+      { key: 'editor', defaultSize: '480px' },
+    ],
+    storageKey: 'editor-layout',
+    storage,
+  });
+  return (
+    <div {...ui.parts.root}>
+      <nav {...ui.getItemProps('panel', 'files')}>Files</nav>
+      <div {...ui.getItemProps('handle', 'files')} aria-label="Files" />
+      <main {...ui.getItemProps('panel', 'editor')}>Editor</main>
+    </div>
+  );
+}
+
+describe('Splitter on the server', () => {
+  const saved = encodeURIComponent(
+    JSON.stringify({ 'files,editor': { files: 35, editor: 65 } }),
+  );
+  /** The style of each panel in `html`. */
+  const panelStyles = (html: string) =>
+    [...html.matchAll(/<(?:nav|main)[^>]*style="([^"]*)"/g)].map(
+      (match) => match[1],
+    );
+
+  it('renders the layout a cookie holds as shares, over pixel default sizes', () => {
+    const storage = createCookieStorage({
+      cookie: `theme=dark; editor-layout=${saved}`,
+    });
+    const [files, editor] = panelStyles(
+      renderToString(<Editor storage={storage} />),
+    );
+    expect(files).toContain('flex-grow:35');
+    expect(files).toContain('flex-shrink:1');
+    expect(files).toContain('flex-basis:0px');
+    expect(editor).toContain('flex-grow:65');
+    expect(editor).toContain('flex-basis:0px');
+  });
+
+  it('renders the pixel default sizes without a cookie, and from a storage the server can’t read', () => {
+    for (const storage of [
+      createCookieStorage({ cookie: 'theme=dark' }),
+      createLocalStorage(),
+    ]) {
+      const [files, editor] = panelStyles(
+        renderToString(<Editor storage={storage} />),
+      );
+      expect(files).toContain('flex-grow:0');
+      expect(files).toContain('flex-basis:240px');
+      expect(editor).toContain('flex-basis:480px');
+    }
   });
 });
 
