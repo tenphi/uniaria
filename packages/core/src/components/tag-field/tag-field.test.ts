@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MockInstance } from 'vitest';
 
 import type { ChangeDetails } from '../../runtime';
 import { createInstance } from '../../runtime';
@@ -672,5 +673,57 @@ describe('without suggestions', () => {
       instance.api.tagListHandlers.focusin({} as never);
     });
     expect(opened).toEqual([]);
+  });
+});
+
+describe('the warning about items without suggestions', () => {
+  let warnings: MockInstance<typeof console.warn>;
+  beforeEach(() => {
+    warnings = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  });
+  afterEach(() => warnings.mockRestore());
+
+  const options = [{ key: 'ana', textValue: 'Ana' }];
+  /** The warnings about items, after the task its check waits for. */
+  const warned = async () => {
+    await new Promise((resolve) => setTimeout(resolve));
+    return warnings.mock.calls.filter(([message]) =>
+      String(message).includes('without hasSuggestions'),
+    ).length;
+  };
+  const started = () => {
+    const instance = field();
+    instance.start();
+    const setProps = (props: Record<string, unknown>) => {
+      instance.setProps(props as never);
+      instance.sync();
+    };
+    return { instance, setProps };
+  };
+
+  it('comes for items that arrive after start, once', async () => {
+    const { instance, setProps } = started();
+    expect(await warned()).toBe(0);
+    setProps({ items: options });
+    expect(await warned()).toBe(1);
+    setProps({});
+    setProps({ items: [...options, { key: 'bo', textValue: 'Bo' }] });
+    expect(await warned()).toBe(1);
+    instance.stop();
+  });
+
+  it('comes for items given at start', async () => {
+    const instance = field({ items: options });
+    instance.start();
+    expect(await warned()).toBe(1);
+    instance.stop();
+  });
+
+  it('waits a task, so hasSuggestions set just after items counts', async () => {
+    const { instance, setProps } = started();
+    setProps({ items: options });
+    setProps({ items: options, hasSuggestions: true });
+    expect(await warned()).toBe(0);
+    instance.stop();
   });
 });

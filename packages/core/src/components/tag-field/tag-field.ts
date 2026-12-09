@@ -1701,9 +1701,21 @@ export const tagField = defineBehavior({
     );
 
     if (isDevelopment()) {
+      // Once the markup is in, a task later: a custom element's parts and
+      // props arrive after it starts.
+      const checkOnceLoaded = (check: () => void): (() => void) => {
+        const doc = (ctx.env.document ?? globalThis.document) as
+          Document | undefined;
+        if (doc?.readyState === 'loading') {
+          doc.addEventListener('DOMContentLoaded', check, { once: true });
+          return () => doc.removeEventListener('DOMContentLoaded', check);
+        }
+        const timer = setTimeout(check);
+        return () => clearTimeout(timer);
+      };
       // The input needs a name, and a caret the arrows read (Props).
-      ctx.effect(() => {
-        const check = () => {
+      ctx.effect(() =>
+        checkOnceLoaded(() => {
           const input = inputElement();
           if (!input) return;
           if (
@@ -1715,16 +1727,6 @@ export const tagField = defineBehavior({
                 'give it labelledBy or an aria-label.',
             );
           }
-          // A list shows only with suggestions (Props).
-          if (
-            !props.hasSuggestions() &&
-            (props.items().length > 0 || partElement(ctx, 'list'))
-          ) {
-            warn(
-              'tag-field: items and a list part show nothing without ' +
-                'hasSuggestions. Set hasSuggestions to suggest options.',
-            );
-          }
           if (input.type === 'email' || input.type === 'number') {
             warn(
               `tag-field: an input of type "${input.type}" has no caret ` +
@@ -1732,16 +1734,38 @@ export const tagField = defineBehavior({
                 'inputmode instead.',
             );
           }
+        }),
+      );
+      // A list shows only with suggestions (Props): checked on start and
+      // again as items or a list arrive, a task later, so `hasSuggestions`
+      // set just after them counts. Once per instance.
+      const isListShowingNothing = () =>
+        !props.hasSuggestions() &&
+        (props.items().length > 0 || partElement(ctx, 'list') !== null);
+      let hasWarnedList = false;
+      let cancelListCheck: (() => void) | undefined;
+      const checkList = () => {
+        cancelListCheck?.();
+        cancelListCheck = undefined;
+        if (hasWarnedList || !isListShowingNothing()) return;
+        cancelListCheck = checkOnceLoaded(() => {
+          cancelListCheck = undefined;
+          if (hasWarnedList || !isListShowingNothing()) return;
+          hasWarnedList = true;
+          warn(
+            'tag-field: items and a list part show nothing without ' +
+              'hasSuggestions. Set hasSuggestions to suggest options.',
+          );
+        });
+      };
+      ctx.effect(() => {
+        checkList();
+        return () => {
+          cancelListCheck?.();
+          cancelListCheck = undefined;
         };
-        const doc = (ctx.env.document ?? globalThis.document) as
-          Document | undefined;
-        if (doc?.readyState === 'loading') {
-          doc.addEventListener('DOMContentLoaded', check, { once: true });
-          return () => doc.removeEventListener('DOMContentLoaded', check);
-        }
-        const timer = setTimeout(check);
-        return () => clearTimeout(timer);
       });
+      ctx.watch(isListShowingNothing, checkList);
     }
 
     return {

@@ -2973,8 +2973,10 @@ It returns `isShown()`, `isEntering()` and `isExiting()`, as
 
 - **Find in page.** With `isFindable()`, a closed panel is
   `hidden="until-found"`: the browser's find reaches its text, and a match
-  calls `onReveal`. Browsers without it (Safari, for now) get plain
-  `hidden`; `supportsHiddenUntilFound(view)` tells them apart. If the
+  calls `onReveal`. While `isFindable()` is off, the panel listens for no
+  `beforematch`, so nothing calls `onReveal`. Browsers without it (Safari,
+  for now) get plain `hidden`; `supportsHiddenUntilFound(view)` tells them
+  apart. If the
   opening is refused, as a controlled value may, `hidden` goes back. A
   panel that a match opens doesn't animate, since the browser scrolls to
   the match at once. Only a match in the panel itself opens it: one in a

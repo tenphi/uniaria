@@ -69,7 +69,11 @@ export const inputBoxStyles = boxStyles(
  */
 export const controlBoxStyles = boxStyles('(disabled | @own(@uni-disabled))');
 
-/** The text you type: one line of the page's type, a soft placeholder. */
+/**
+ * The text you type: one line of the page's type, a soft placeholder. A
+ * disabled input's placeholder fades with its text, or it would read
+ * darker than the text it stands for.
+ */
 export const inputTextStyles = {
   margin: 0,
   // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets: the type follows the page
@@ -78,7 +82,14 @@ export const inputTextStyles = {
   fontSize: '$uni-font-size',
   lineHeight: '$uni-line-height',
 
-  '&::placeholder': { color: '#uni-text-soft' },
+  // The root's state: a state of the input itself would follow the
+  // pseudo-element in the selector, which no browser matches.
+  '&::placeholder': {
+    color: {
+      '': '#uni-text-soft',
+      '@uni-input-disabled': '#uni-disabled-text',
+    },
+  },
 } satisfies Styles;
 
 /**
@@ -175,7 +186,7 @@ export const boxButtonStyles = {
   fontFamily: 'inherit',
   // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
   fontSize: '$uni-font-size',
-  lineHeight: 1,
+  lineHeight: '1',
   transition: {
     '': 'fill $uni-transition',
     '@uni-reduced-motion': false,

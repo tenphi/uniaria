@@ -17,6 +17,7 @@ import '@uniaria/elements/dialog';
 import '@uniaria/elements/disclosure';
 import '@uniaria/elements/disclosure-group';
 import '@uniaria/elements/field';
+import '@uniaria/elements/fieldset';
 import '@uniaria/elements/listbox';
 import '@uniaria/elements/menu';
 import '@uniaria/elements/menu-list';
@@ -29,6 +30,7 @@ import '@uniaria/elements/slider';
 import '@uniaria/elements/splitter';
 import '@uniaria/elements/switch';
 import '@uniaria/elements/tabs';
+import '@uniaria/elements/tag-field';
 import '@uniaria/elements/tag-group';
 import '@uniaria/elements/text-field';
 import '@uniaria/elements/toggle-button';
@@ -218,6 +220,8 @@ interface FieldProps {
   readonly isDisabled?: boolean;
   readonly isInvalid?: boolean;
   readonly isReadOnly?: boolean;
+  /** A clear button in the box, shown while there is text. */
+  readonly hasClear?: boolean;
 }
 
 const fieldFlags = (props: FieldProps) =>
@@ -247,12 +251,38 @@ const textField = (props: FieldProps = {}) => `
       <label data-element="Label">Username</label>
       <div data-element="Wrapper">
         <span aria-hidden="true">@</span>
-        <input data-element="Input" placeholder="${props.placeholder ?? ''}" />
+        <input data-element="Input" placeholder="${props.placeholder ?? ''}" />${
+          props.hasClear
+            ? '<button data-element="Clear" aria-label="Clear">×</button>'
+            : ''
+        }
       </div>
       <p data-element="Description">Letters, digits and underscores.</p>
       <p data-element="Error">Use only letters, digits and underscores.</p>
     </div>
   </uni-text-field>`;
+
+// A set of two text fields under a legend, with a description.
+const fieldset = (props: { readonly isDisabled?: boolean } = {}) => `
+  <uni-fieldset${flags({ disabled: props.isDisabled })}>
+    <fieldset data-uni="fieldset" style="inline-size: 288px">
+      <legend data-element="Legend">Shipping address</legend>
+      <p data-element="Description">Where we send your order.</p>${[
+        'Street',
+        'City',
+      ]
+        .map(
+          (label) => `
+      <uni-text-field>
+        <div data-uni="text-field">
+          <label data-element="Label">${label}</label>
+          <div data-element="Wrapper"><input data-element="Input" /></div>
+        </div>
+      </uni-text-field>`,
+        )
+        .join('')}
+    </fieldset>
+  </uni-fieldset>`;
 
 const numberField = (props: FieldProps & { minValue?: number } = {}) => `
   <uni-number-field${value(props.value)}${
@@ -361,6 +391,72 @@ const tagGroup = (props: TagGroupProps = {}) => `
       <p data-element="Error">Pick at most two.</p>
     </div>
   </uni-tag-group>`;
+
+interface TagFieldProps {
+  /** The values, as the tags in the markup the element adopts them from. */
+  readonly value?: readonly string[];
+  /** The tag list inside the wrapper, before the input. */
+  readonly isInside?: boolean;
+  /** Values `validateTag` refuses, which takes a function: `data-refused`. */
+  readonly refused?: readonly string[];
+  /** Values the user can't remove (`disabledKeys`). */
+  readonly locked?: readonly string[];
+  readonly isDisabled?: boolean;
+  readonly isInvalid?: boolean;
+  /** Suggestions, open on mount. */
+  readonly isOpen?: boolean;
+}
+
+const json = (name: string, keys?: readonly string[]) =>
+  keys ? ` ${name}='${JSON.stringify(keys)}'` : '';
+
+const tags = (keys: readonly string[]) =>
+  keys
+    .map(
+      (key) => `
+        <div data-element="Tag" data-key="${key}">
+          <div data-element="TagCell" data-key="${key}">
+            <span data-element="TagLabel" data-key="${key}">${key[0]?.toUpperCase()}${key.slice(1)}</span>
+            <button data-element="TagRemove" data-key="${key}">×</button>
+          </div>
+        </div>`,
+    )
+    .join('');
+
+const tagField = (props: TagFieldProps = {}) => {
+  const tagList = `
+      <div data-element="TagList">${tags(props.value ?? [])}
+      </div>`;
+  return `
+  <uni-tag-field${json('disabled-keys', props.locked)}${json(
+    'data-refused',
+    props.refused,
+  )}${flags({
+    'has-suggestions': props.isOpen,
+    'default-open': props.isOpen,
+    disabled: props.isDisabled,
+    invalid: props.isInvalid,
+  })}>
+    <div data-uni="tag-field" style="inline-size: 288px">
+      <label data-element="Label">Fruit</label>
+      <div data-element="Wrapper">${props.isInside ? tagList : ''}
+        <input data-element="Input" placeholder="Add a fruit" />${
+          props.isOpen ? '<button data-element="Button"></button>' : ''
+        }
+      </div>${props.isInside ? '' : tagList}${
+        props.isOpen
+          ? `
+      <div data-element="Popover">
+        <div data-element="List">${OPTIONS}</div>
+        <p data-element="Empty">No fruit matches.</p>
+      </div>`
+          : ''
+      }
+      <p data-element="Description">Press Enter after each fruit.</p>
+      <p data-element="Error">Use fruit names only.</p>
+    </div>
+  </uni-tag-field>`;
+};
 
 // Menu items: an action with its shortcut, one with a description, a
 // link, a separator (the consumer's `<hr>`) and a disabled item.
@@ -914,11 +1010,17 @@ const GALLERIES: readonly Gallery[] = [
     name: 'text-field',
     html: [
       textField({ placeholder: 'your_name' }),
-      textField({ value: 'ana_lee' }),
+      textField({ value: 'ana_lee', hasClear: true }),
       textField({ value: 'ana lee', isInvalid: true }),
       textField({ value: 'ana_lee', isReadOnly: true }),
       textField({ value: 'ana_lee', isDisabled: true }),
     ].join(''),
+    columns: 2,
+    isFocused: true,
+  },
+  {
+    name: 'fieldset',
+    html: [fieldset(), fieldset({ isDisabled: true })].join(''),
     columns: 2,
     isFocused: true,
   },
@@ -982,6 +1084,39 @@ const GALLERIES: readonly Gallery[] = [
     ].join(''),
     columns: 2,
     isFocused: true,
+  },
+  {
+    name: 'tag-field',
+    html: [
+      tagField({ value: ['apple', 'banana'] }),
+      tagField({
+        value: ['apple', 'banana', 'lemon', 'mango'],
+        isInside: true,
+      }),
+      tagField({
+        value: ['apple', 'kale'],
+        refused: ['kale'],
+        isInside: true,
+        isInvalid: true,
+      }),
+      tagField({
+        value: ['apple', 'banana'],
+        locked: ['apple'],
+        isInside: true,
+      }),
+      tagField({
+        value: ['apple', 'banana'],
+        isInside: true,
+        isDisabled: true,
+      }),
+    ].join(''),
+    columns: 2,
+    isFocused: true,
+  },
+  {
+    name: 'tag-field-open',
+    html: tagField({ value: ['apple', 'lemon'], isInside: true, isOpen: true }),
+    layout: 'popup',
   },
   {
     name: 'tree',
@@ -1292,6 +1427,16 @@ describe.skipIf(!isReference)('screenshots', () => {
         HTMLElement & { value: unknown }
       >('[data-value]')) {
         host.value = JSON.parse(host.dataset.value ?? '[]');
+      }
+      // A tag field's `validateTag`, refusing the values listed.
+      for (const host of content.querySelectorAll<
+        HTMLElement & { validateTag: unknown }
+      >('[data-refused]')) {
+        const refused: unknown = JSON.parse(host.dataset.refused ?? '[]');
+        host.validateTag = (tag: string) =>
+          Array.isArray(refused) && refused.includes(tag)
+            ? 'Not a fruit.'
+            : null;
       }
       page.container.replaceChildren(content);
       await settle();

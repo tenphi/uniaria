@@ -15,7 +15,8 @@ const ACTIVE = '@own([aria-selected]) & !@own(disabled) & !readonly';
  * darker pressed while selectable, the accent fill once selected, whatever
  * the hover (UI Kit's light tint would show it mostly by hue, WCAG 1.4.1,
  * as ToggleButton), the disabled theme disabled, with the focus ring
- * around it on `focus-visible`. The remove part is a 24-pixel circle in
+ * around it on `focus-visible`. A description beside the label is small
+ * text in the chip's color. The remove part is a 24-pixel circle in
  * the chip's end cap, concentric with it, tinted with the chip's text
  * color under the pointer, so it reads on the accent fill too (UI Kit
  * fades its mark instead, which falls below 3:1 there).
@@ -103,6 +104,14 @@ export const tagStyles = {
     blockSize: 'min max(24px, 3x)',
   },
 
+  // Small text beside the label, in the chip's color, which keeps its
+  // contrast on every fill, the accent's included.
+  TagDescription: {
+    // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
+    fontSize: '$uni-font-size-small',
+    lineHeight: '$uni-line-height-small',
+  },
+
   TagRemove: {
     // Set only while shown: UniAria hides it with `hidden`.
     display: { '': false, '!@own([hidden])': 'grid' },
@@ -134,7 +143,7 @@ export const tagStyles = {
     fontFamily: 'inherit',
     // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
     fontSize: '$uni-font-size',
-    lineHeight: 1,
+    lineHeight: '1',
     cursor: 'pointer',
     transition: {
       '': 'fill $uni-transition',

@@ -15,6 +15,7 @@ import { dialog } from '@uniaria/core/dialog';
 import { disclosure } from '@uniaria/core/disclosure';
 import { disclosureGroup } from '@uniaria/core/disclosure-group';
 import { field } from '@uniaria/core/field';
+import { fieldset } from '@uniaria/core/fieldset';
 import { listbox } from '@uniaria/core/listbox';
 import { numberField } from '@uniaria/core/number-field';
 import { popover } from '@uniaria/core/popover';
@@ -56,6 +57,7 @@ const DEFINITIONS: Record<
   'checkbox-group': checkboxGroup,
   'radio-group': radioGroup,
   field,
+  fieldset,
   'text-field': textField,
   'number-field': numberField,
   listbox,

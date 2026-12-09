@@ -247,6 +247,32 @@ async function enterPageWithNvda(
   }
 }
 
+/** How many times `startReader` starts the screen reader before it fails. */
+const START_ATTEMPTS = 3;
+
+/**
+ * Starts the screen reader, again after a pause when it fails. Guidepup asks
+ * VoiceOver to start with an `osascript` it gives 5 seconds, and on the
+ * nightly runners that request sometimes times out on both of Guidepup's
+ * own attempts, on a file's start as on the next file's (#258).
+ */
+async function startReader(name: ScreenReaderName, reader: Reader) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await reader.start(name === 'voiceover' ? VOICEOVER_SETTINGS : undefined);
+      return;
+    } catch (error) {
+      if (attempt === START_ATTEMPTS) throw error;
+      // The nightly log is the record of how often it happens.
+      // eslint-disable-next-line no-console
+      console.warn(
+        `[@uniaria/testing] ${name} did not start (attempt ${attempt} of ${START_ATTEMPTS}), trying again in 10 seconds: ${plainError(error).message}`,
+      );
+      await delay(10_000);
+    }
+  }
+}
+
 /**
  * Starts the operating system's screen reader and moves it into the page.
  * Returns which one runs; a second call while it runs returns the same.
@@ -266,7 +292,7 @@ export const uniScreenReaderStart: BrowserCommand<[]> = async (context) => {
   }
   const guidepup = await import('@guidepup/guidepup');
   const reader = name === 'voiceover' ? guidepup.voiceOver : guidepup.nvda;
-  await reader.start(name === 'voiceover' ? VOICEOVER_SETTINGS : undefined);
+  await startReader(name, reader);
   try {
     if (name === 'voiceover') await enterPageWithVoiceOver(guidepup, context);
     else await enterPageWithNvda(guidepup, context);
@@ -381,13 +407,49 @@ export const uniScreenReaderSpoken: BrowserCommand<[]> = async () => {
   return fresh;
 };
 
+/**
+ * A command's failure as Vitest can send it to the page: a plain `Error`
+ * whose message lists the error's causes. Vitest copies each `Error` it
+ * meets into a new object, so it never recognizes one it has met before,
+ * and an error that leads back to itself is copied until Node runs out of
+ * memory. Node's error for a timed-out `execFileSync` holds itself as its
+ * `error`, and Guidepup's "VoiceOver cannot be started" has one as its cause
+ * when VoiceOver's start request times out: the nightly run crashed instead
+ * of reporting it (#258).
+ */
+export function plainError(error: unknown): Error {
+  const messages: string[] = [];
+  const seen = new Set<unknown>();
+  for (
+    let current = error;
+    current !== undefined && !seen.has(current);
+    current = current instanceof Error ? current.cause : undefined
+  ) {
+    seen.add(current);
+    messages.push(current instanceof Error ? current.message : String(current));
+  }
+  return new Error(messages.join('\nCaused by: '));
+}
+
+function withPlainErrors<Payload extends unknown[]>(
+  command: BrowserCommand<Payload>,
+): BrowserCommand<Payload> {
+  return async (context, ...payload) => {
+    try {
+      return await command(context, ...payload);
+    } catch (error) {
+      throw plainError(error);
+    }
+  };
+}
+
 export const screenReaderCommands = {
-  uniScreenReaderStart,
-  uniScreenReaderStop,
-  uniScreenReaderSettle,
-  uniScreenReaderPress,
-  uniScreenReaderType,
-  uniScreenReaderNext,
-  uniScreenReaderReadFocus,
-  uniScreenReaderSpoken,
+  uniScreenReaderStart: withPlainErrors(uniScreenReaderStart),
+  uniScreenReaderStop: withPlainErrors(uniScreenReaderStop),
+  uniScreenReaderSettle: withPlainErrors(uniScreenReaderSettle),
+  uniScreenReaderPress: withPlainErrors(uniScreenReaderPress),
+  uniScreenReaderType: withPlainErrors(uniScreenReaderType),
+  uniScreenReaderNext: withPlainErrors(uniScreenReaderNext),
+  uniScreenReaderReadFocus: withPlainErrors(uniScreenReaderReadFocus),
+  uniScreenReaderSpoken: withPlainErrors(uniScreenReaderSpoken),
 };

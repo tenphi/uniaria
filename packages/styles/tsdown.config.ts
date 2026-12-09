@@ -15,6 +15,7 @@ export default defineConfig({
     'checkbox-group': 'src/components/checkbox-group.ts',
     'radio-group': 'src/components/radio-group.ts',
     field: 'src/components/field.ts',
+    fieldset: 'src/components/fieldset.ts',
     'text-field': 'src/components/text-field.ts',
     'number-field': 'src/components/number-field.ts',
     listbox: 'src/components/listbox.ts',
