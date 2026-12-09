@@ -37,6 +37,8 @@ interface TextFieldProps {
   readonly isReadOnly?: boolean;
   /** Renders no wrapper: the input on its own, under its label. */
   readonly isBare?: boolean;
+  /** Renders a clear button in the box, after the input. */
+  readonly hasClear?: boolean;
 }
 
 interface NumberFieldProps {
@@ -71,6 +73,9 @@ const BARE_TEXT_FIELD = `
     <input data-element="Input" />
   </div>`;
 
+const CLEAR =
+  '<button data-element="Clear" type="button" aria-label="Clear">×</button>';
+
 const NUMBER_FIELD = `
   <div data-uni="number-field">
     <label data-element="Label">Quantity</label>
@@ -94,7 +99,9 @@ const elements: Adapter = {
         readonly: props.isReadOnly,
       })}>${(props.isBare ? BARE_TEXT_FIELD : TEXT_FIELD).replace(
         '<input data-element="Input" />',
-        `<input data-element="Input"${attribute('placeholder', props.placeholder)} />`,
+        `<input data-element="Input"${attribute('placeholder', props.placeholder)} />${
+          props.hasClear ? CLEAR : ''
+        }`,
       )}</uni-text-field>`,
     );
     return rootOf('text-field');
@@ -111,7 +118,12 @@ const elements: Adapter = {
   unmount,
 };
 
-function ReactTextField({ isBare, placeholder, ...props }: TextFieldProps) {
+function ReactTextField({
+  isBare,
+  hasClear,
+  placeholder,
+  ...props
+}: TextFieldProps) {
   const { parts } = useBehavior(textField, props);
   if (isBare) {
     return (
@@ -127,6 +139,11 @@ function ReactTextField({ isBare, placeholder, ...props }: TextFieldProps) {
       <div {...parts.wrapper}>
         <span aria-hidden="true">@</span>
         <input {...parts.input} placeholder={placeholder} />
+        {hasClear ? (
+          <button {...parts.clear} type="button" aria-label="Clear">
+            ×
+          </button>
+        ) : null}
       </div>
       <p {...parts.description}>Letters, digits and underscores.</p>
       <p {...parts.error}>Use only letters, digits and underscores.</p>
@@ -272,6 +289,38 @@ describe.each([
       expect(rgba(style(wrapper()).backgroundColor)).toEqual(
         rgba(token('surface')),
       );
+    });
+
+    test('the clear button sits at the end of the box at 24 by 24 pixels, in its text color, only while it can clear', async () => {
+      let root = await adapter.textField({ hasClear: true });
+      expect(style(part(root, 'Clear')).display).toBe('none');
+      adapter.unmount();
+      root = await adapter.textField({ hasClear: true, defaultValue: 'ana' });
+      const clear = part(root, 'Clear');
+      const wrapper = box(part(root, 'Wrapper'));
+      const button = box(clear);
+      expect([button.width, button.height]).toEqual([24, 24]);
+      expect(button.left).toBeGreaterThan(box(part(root, 'Input')).right - 1);
+      // At the box's edge, as far in as from the top and bottom.
+      const inset = button.top - wrapper.top;
+      expect(wrapper.right - button.right).toBeCloseTo(inset, 1);
+      expect(wrapper.bottom - button.bottom).toBeCloseTo(inset, 1);
+      expect(rgba(style(clear).color)).toEqual(
+        rgba(style(part(root, 'Wrapper')).color),
+      );
+      expect(rgba(style(clear).backgroundColor)[3]).toBe(0);
+      expect(style(clear).cursor).toBe('pointer');
+    });
+
+    test('the clear button hides once it clears', async () => {
+      const root = await adapter.textField({
+        hasClear: true,
+        defaultValue: 'ana',
+      });
+      await pointer.click(part(root, 'Clear'));
+      await settle();
+      expect((part(root, 'Input') as HTMLInputElement).value).toBe('');
+      expect(style(part(root, 'Clear')).display).toBe('none');
     });
 
     test('disabled, the box takes the disabled theme', async () => {
