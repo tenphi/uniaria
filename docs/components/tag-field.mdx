@@ -362,6 +362,8 @@ list filters as you type, opens and closes, and takes the arrow keys, as
   by its key, among all of `items`, filtered out or not. On Enter, a
   delimiter or focus leaving, text that leaves one enabled option in the
   list adds that option: "fea" adds Feature. The value is the option's key.
+  Where options share a text, an enabled one that isn't picked yet comes
+  first.
 - **Typed text means add.** Enter on an option already picked, while text is
   typed, refuses it as already added and takes the text out, instead of
   removing it. A press, or Enter with no text, still removes it.
@@ -372,8 +374,8 @@ list filters as you type, opens and closes, and takes the arrow keys, as
 - **Picked options** are selected, in a list that allows several. A value
   that isn't an option is only a tag.
 - **A tag keeps its option's text** after the option leaves `items`, such
-  as after a search on your server, until the value goes.
-  `getTagTextValue` gives a tag another text.
+  as after a search on your server, until the value goes, and stays locked
+  if the option was disabled. `getTagTextValue` gives a tag another text.
 - **While the field is full**, every option that isn't picked is disabled;
   the picked ones can still be removed. A locked value's option stays
   picked.
@@ -545,12 +547,12 @@ With suggestions, the option parts are Combobox's: `option`, `optionLabel`,
 | `value` / `defaultValue`                                                        | — (properties)                      | `readonly string[]`                                                                                                                                 | `[]`                                              | The values, in the order added. `null` holds none. The element takes an unset `defaultValue` from the tags in its markup.                        |
 | `inputValue` / `defaultInputValue`                                              | — (properties; the input's `value`) | `string`                                                                                                                                            | `''`                                              | The text being typed.                                                                                                                            |
 | `delimiters`                                                                    | `delimiters` (JSON)                 | `readonly string[]`                                                                                                                                 | `[',']`                                           | Single characters that add the text before them and split a paste. `[]` for none.                                                                |
-| `normalizeTag`                                                                  | — (a property)                      | `(text: string) => string`                                                                                                                          | as typed                                          | Rewrites a trimmed entry before the checks. `''` drops it.                                                                                       |
+| `normalizeTag`                                                                  | — (a property)                      | `(text: string) => string`                                                                                                                          | as typed                                          | Rewrites a trimmed entry before the checks. `''` drops it. An entry that names an option isn't rewritten.                                        |
 | `validateTag`                                                                   | — (a property)                      | `(value: string) => boolean \| string \| null \| undefined`                                                                                         | —                                                 | `false` refuses a value, a string refuses it with that message. Also marks values already there that fail.                                       |
 | `maxTags`                                                                       | `max-tags`                          | `number`                                                                                                                                            | `Infinity`                                        | The most values the field holds, locked ones included.                                                                                           |
 | `disabledKeys`                                                                  | `disabled-keys` (JSON)              | `readonly string[]`                                                                                                                                 | `[]`                                              | Locked values: they stay, read as disabled, and can't be added once removed. With suggestions, disabled options too.                             |
 | `shouldCommitOnBlur`                                                            | `commit-on-blur`                    | `boolean`                                                                                                                                           | `true`                                            | Focus leaving the field adds the typed text. `commit-on-blur="false"` turns it off.                                                              |
-| `getTagTextValue`                                                               | — (a property)                      | `(key: string) => string \| undefined`                                                                                                              | the key                                           | A tag's text, where it isn't the value itself.                                                                                                   |
+| `getTagTextValue`                                                               | — (a property)                      | `(key: string) => string \| undefined`                                                                                                              | the option's text, else the key                   | A tag's text, where it isn't its option's text or the value itself. `undefined` falls back to them.                                              |
 | `hasSuggestions`                                                                | `has-suggestions`                   | `boolean`                                                                                                                                           | `false`                                           | The input is a combo box with a list of options (see [Suggestions](#suggestions)).                                                               |
 | `items`, `getKey`, `getTextValue`, `isItemDisabled`, `getChildren`              | — (properties, or markup)           |                                                                                                                                                     |                                                   | With suggestions: Listbox's, every option, unfiltered, and how to read them. `getTextValue` is also what the filter matches and a tag's text.    |
 | `isOpen` / `defaultOpen`                                                        | — / `default-open`                  | `boolean`                                                                                                                                           | `false`                                           | With suggestions, whether the list is open. Without, always `false`.                                                                             |
@@ -796,8 +798,9 @@ one. With no values there is none.
   aren't options, with their tags' texts, so an agent can name a value by
   its label. It takes `add`, which splits its text and runs the checks Enter
   does, so text that names an option adds it, `remove` and `setValue`, which
-  splits its values at the delimiters too and never removes a locked value,
-  `clear`, `setQuery` for the text, and with suggestions `setOpen`.
+  takes an option's key whole, splits other values at the delimiters too
+  and never removes a locked value, `clear`, `setQuery` for the text, and
+  with suggestions `setOpen`.
 
 ## Compared with other libraries
 

@@ -7287,7 +7287,7 @@
               "kind": "field",
               "name": "normalizeTag",
               "type": { "text": "(text: string) => string" },
-              "description": "Rewrites a trimmed entry before the checks. `''` drops it."
+              "description": "Rewrites a trimmed entry before the checks. `''` drops it. An entry that names an option isn't rewritten."
             },
             {
               "kind": "field",
@@ -7317,7 +7317,7 @@
               "kind": "field",
               "name": "getTagTextValue",
               "type": { "text": "(key: string) => string | undefined" },
-              "description": "A tag's text, where it isn't the value itself."
+              "description": "A tag's text, where it isn't its option's text or the value itself. `undefined` falls back to them."
             },
             {
               "kind": "field",
