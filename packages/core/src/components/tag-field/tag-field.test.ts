@@ -495,3 +495,150 @@ describe('a refusal', () => {
     }
   });
 });
+
+describe('suggestions', () => {
+  const people = [
+    { key: 'ana', textValue: 'Ana' },
+    { key: 'bo', textValue: 'Bo' },
+    { key: 'cy', textValue: 'Cy' },
+    { key: 'dee', textValue: 'Dee' },
+  ];
+  const suggesting = (props: Record<string, unknown> = {}) =>
+    recorded({ hasSuggestions: true, items: people, ...props });
+  const pickKeys = (
+    instance: ReturnType<typeof field>,
+    keys: readonly string[],
+  ) =>
+    instance.batch(() =>
+      instance.api.search.api.choose(keys, { reason: 'option' }),
+    );
+
+  it("keep a picked option's lock and text once it leaves items", () => {
+    const { instance } = suggesting({
+      items: [
+        { key: 'ana', textValue: 'Ana', isDisabled: true },
+        { key: 'bo', textValue: 'Bo' },
+      ],
+      defaultValue: ['ana', 'bo'],
+    });
+    expect(instance.getState().tags[0]).toMatchObject({ isDisabled: true });
+    // A server-side search leaves both out.
+    instance.setProps({
+      ...instance.getProps(),
+      items: [{ key: 'cy', textValue: 'Cy' }],
+    } as never);
+    instance.sync();
+    expect(instance.getState().tags).toEqual([
+      { key: 'ana', textValue: 'Ana', isDisabled: true, error: null },
+      { key: 'bo', textValue: 'Bo', isDisabled: false, error: null },
+    ]);
+    expect(instance.api.group.api.canRemove('ana')).toBe(false);
+    instance.batch(() => {
+      instance.api.remove(['ana'], { reason: 'action' });
+      instance.api.clearValues({ reason: 'clear' }, true);
+    });
+    expect(instance.getState().value).toEqual(['ana']);
+  });
+
+  it("the agent's setValue takes an option's key whole, before any text", () => {
+    const { instance } = suggesting({
+      items: [
+        { key: 'ana', textValue: 'Ana Li' },
+        { key: 'ana.li', textValue: 'ana' },
+        { key: 'smith,john', textValue: 'John Smith' },
+      ],
+    });
+    const setValue = (keys: string[]) =>
+      instance.batch(() => instance.api.setValues(keys, { reason: 'action' }));
+    expect(setValue(['ana'])).toBe(true);
+    expect(instance.getState().value).toEqual(['ana']);
+    expect(setValue(['ana', 'smith,john'])).toBe(true);
+    expect(instance.getState().value).toEqual(['ana', 'smith,john']);
+    // Typed text still names an option by its text first.
+    instance.batch(() => instance.api.addText('ana', { reason: 'action' }));
+    expect(instance.getState().value).toEqual(['ana', 'smith,john', 'ana.li']);
+  });
+
+  it('options that share a text: an enabled one not picked yet comes first', () => {
+    const twins = suggesting({
+      items: [
+        { key: 'ana-1', textValue: 'Ana' },
+        { key: 'ana-2', textValue: 'Ana' },
+      ],
+      defaultValue: ['ana-1'],
+    });
+    expect(
+      twins.instance.batch(() =>
+        twins.instance.api.addText('Ana', { reason: 'action' }),
+      ),
+    ).toBe(true);
+    expect(twins.instance.getState().value).toEqual(['ana-1', 'ana-2']);
+
+    const locked = suggesting({
+      items: [
+        { key: 'ana-1', textValue: 'Ana', isDisabled: true },
+        { key: 'ana-2', textValue: 'ana' },
+      ],
+    });
+    locked.instance.batch(() =>
+      locked.instance.api.addText('Ana', { reason: 'action' }),
+    );
+    expect(locked.instance.getState().value).toEqual(['ana-2']);
+  });
+
+  it('a pick past maxTags adds what fits and shows the limit', () => {
+    const { instance, values } = suggesting({
+      defaultValue: ['ana'],
+      maxTags: 2,
+    });
+    // A Shift range offers several at once.
+    pickKeys(instance, ['ana', 'bo', 'cy', 'dee']);
+    expect(instance.getState().value).toEqual(['ana', 'bo']);
+    expect(instance.getState().rejection).toMatchObject({
+      reason: 'limit',
+      text: 'Cy',
+    });
+    expect(values).toEqual([[['ana', 'bo'], 'option']]);
+  });
+
+  it('a controlled pick the consumer refuses keeps the text and says nothing', () => {
+    const announced: string[] = [];
+    const { instance, values, texts } = suggesting({
+      value: [],
+      defaultInputValue: 'b',
+      addAnnouncement: (labels: readonly string[]) => {
+        announced.push(labels.join());
+        return '';
+      },
+    });
+    instance.start();
+    pickKeys(instance, ['bo']);
+    expect(values).toEqual([[['bo'], 'option']]);
+    // The consumer renders its own value again.
+    instance.setProps({ ...instance.getProps(), value: [] } as never);
+    instance.sync();
+    expect(instance.getState().value).toEqual([]);
+    expect(instance.getState().inputValue).toBe('b');
+    expect(texts).toEqual([]);
+    expect(announced).toEqual([]);
+    instance.stop();
+  });
+});
+
+describe('without suggestions', () => {
+  it('nothing opens or closes, whatever isOpen says', () => {
+    const opened: boolean[] = [];
+    const { instance } = recorded({
+      defaultOpen: true,
+      onOpenChange: (next: boolean) => opened.push(next),
+    });
+    expect(instance.getState().isOpen).toBe(false);
+    instance.batch(() => {
+      instance.actions.close();
+      instance.actions.open();
+      instance.api.search.actions.close();
+      instance.api.tagListHandlers.focusin({} as never);
+    });
+    expect(opened).toEqual([]);
+  });
+});

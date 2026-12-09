@@ -6830,8 +6830,126 @@
           "superclass": { "name": "HTMLElement" },
           "attributes": [
             {
+              "name": "has-suggestions",
+              "description": "The input is a combo box with a list of options (see Suggestions).",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "hasSuggestions"
+            },
+            {
+              "name": "default-open",
+              "description": "With suggestions, whether the list is open. Without, always `false`.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "defaultOpen"
+            },
+            {
+              "name": "allows-custom-value",
+              "description": "With suggestions, text that names no option is added as typed.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "allowsCustomValue"
+            },
+            {
+              "name": "popover-trigger",
+              "description": "What opens the list besides the button and the arrows.",
+              "type": { "text": "'input' | 'focus' | 'manual'" },
+              "default": "\"input\"",
+              "fieldName": "popoverTrigger"
+            },
+            {
+              "name": "filter",
+              "description": "Which options match the typed text: a built-in filter by name, or your own. `false` shows every item.",
+              "type": {
+                "text": "'contains' | 'startsWith' | 'fuzzy' | ((textValue: string, inputValue: string, item: Item, context: { collator, locale }) => boolean) | false"
+              },
+              "fieldName": "filter"
+            },
+            {
+              "name": "highlight-first-match",
+              "description": "Typing highlights the first match, so Enter picks it.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "shouldHighlightFirstMatch"
+            },
+            {
+              "name": "loading",
+              "description": "A load runs: the list is `aria-busy` and stays open, and `data-loading` follows after `loadingDelay`.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isLoading"
+            },
+            {
+              "name": "loading-delay",
+              "description": "Milliseconds `isLoading` lasts before `data-loading` appears.",
+              "type": { "text": "number" },
+              "default": "1000",
+              "fieldName": "loadingDelay"
+            },
+            {
+              "name": "focus-wrap",
+              "description": "The arrows wrap from the last option to the first.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "shouldFocusWrap"
+            },
+            {
+              "name": "position-area",
+              "description": "Where the popover goes: below the field, aligned to its start edge. See Popover.",
+              "type": { "text": "PositionArea" },
+              "default": "\"block-end span-inline-end\"",
+              "fieldName": "positionArea"
+            },
+            {
+              "name": "position-try-fallbacks",
+              "description": "Where it goes when that doesn't fit.",
+              "type": { "text": "string" },
+              "default": "\"flip-block, flip-inline\"",
+              "fieldName": "positionTryFallbacks"
+            },
+            {
+              "name": "locale",
+              "description": "The language that typed text is matched with, by the default filter and when it names an option. Without a `lang`, the browser's.",
+              "type": { "text": "string" },
+              "fieldName": "locale"
+            },
+            {
+              "name": "button-label",
+              "description": "The button's own name, read before the label: \"Show suggestions Labels\".",
+              "type": { "text": "string" },
+              "default": "\"Show suggestions\"",
+              "fieldName": "buttonLabel"
+            },
+            {
+              "name": "item-size",
+              "description": "Listbox's virtualization, passed to the list.",
+              "type": { "text": "number" },
+              "fieldName": "itemSize"
+            },
+            {
+              "name": "measure-items",
+              "description": "Listbox's virtualization, passed to the list.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "shouldMeasureItems"
+            },
+            {
+              "name": "overscan",
+              "description": "Listbox's virtualization, passed to the list.",
+              "type": { "text": "number" },
+              "default": "10",
+              "fieldName": "overscan"
+            },
+            {
+              "name": "initial-item-count",
+              "description": "Listbox's virtualization, passed to the list.",
+              "type": { "text": "number" },
+              "default": "20",
+              "fieldName": "initialItemCount"
+            },
+            {
               "name": "disabled-keys",
-              "description": "Locked values: they stay, read as disabled, and can't be added once removed.",
+              "description": "Locked values: they stay, read as disabled, and can't be added once removed. With suggestions, disabled options too.",
               "type": { "text": "readonly string[]" },
               "default": "[]",
               "fieldName": "disabledKeys"
@@ -6990,9 +7108,205 @@
             },
             {
               "kind": "field",
+              "name": "hasSuggestions",
+              "type": { "text": "boolean" },
+              "description": "The input is a combo box with a list of options (see Suggestions).",
+              "default": "false",
+              "attribute": "has-suggestions"
+            },
+            {
+              "kind": "field",
+              "name": "items",
+              "type": { "text": "unknown[]" },
+              "description": "With suggestions: Listbox's, every option, unfiltered, and how to read them. `getTextValue` is also what the filter matches and a tag's text.",
+              "default": "[]"
+            },
+            {
+              "kind": "field",
+              "name": "getKey",
+              "type": { "text": "string" },
+              "description": "With suggestions: Listbox's, every option, unfiltered, and how to read them. `getTextValue` is also what the filter matches and a tag's text."
+            },
+            {
+              "kind": "field",
+              "name": "getTextValue",
+              "type": { "text": "string" },
+              "description": "With suggestions: Listbox's, every option, unfiltered, and how to read them. `getTextValue` is also what the filter matches and a tag's text."
+            },
+            {
+              "kind": "field",
+              "name": "isItemDisabled",
+              "type": { "text": "string" },
+              "description": "With suggestions: Listbox's, every option, unfiltered, and how to read them. `getTextValue` is also what the filter matches and a tag's text."
+            },
+            {
+              "kind": "field",
+              "name": "getChildren",
+              "type": { "text": "string" },
+              "description": "With suggestions: Listbox's, every option, unfiltered, and how to read them. `getTextValue` is also what the filter matches and a tag's text."
+            },
+            {
+              "kind": "field",
+              "name": "isOpen",
+              "type": { "text": "boolean" },
+              "description": "With suggestions, whether the list is open. Without, always `false`. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultOpen",
+              "type": { "text": "boolean" },
+              "description": "With suggestions, whether the list is open. Without, always `false`.",
+              "default": "false",
+              "attribute": "default-open"
+            },
+            {
+              "kind": "field",
+              "name": "allowsCustomValue",
+              "type": { "text": "boolean" },
+              "description": "With suggestions, text that names no option is added as typed.",
+              "default": "false",
+              "attribute": "allows-custom-value"
+            },
+            {
+              "kind": "field",
+              "name": "popoverTrigger",
+              "type": { "text": "'input' | 'focus' | 'manual'" },
+              "description": "What opens the list besides the button and the arrows.",
+              "default": "\"input\"",
+              "attribute": "popover-trigger"
+            },
+            {
+              "kind": "field",
+              "name": "filter",
+              "type": {
+                "text": "'contains' | 'startsWith' | 'fuzzy' | ((textValue: string, inputValue: string, item: Item, context: { collator, locale }) => boolean) | false"
+              },
+              "description": "Which options match the typed text: a built-in filter by name, or your own. `false` shows every item.",
+              "attribute": "filter"
+            },
+            {
+              "kind": "field",
+              "name": "getKeywords",
+              "type": { "text": "(item: Item) => readonly string[]" },
+              "description": "More words the built-in filters match for an option, besides its text."
+            },
+            {
+              "kind": "field",
+              "name": "shouldHighlightFirstMatch",
+              "type": { "text": "boolean" },
+              "description": "Typing highlights the first match, so Enter picks it.",
+              "default": "false",
+              "attribute": "highlight-first-match"
+            },
+            {
+              "kind": "field",
+              "name": "isLoading",
+              "type": { "text": "boolean" },
+              "description": "A load runs: the list is `aria-busy` and stays open, and `data-loading` follows after `loadingDelay`.",
+              "default": "false",
+              "attribute": "loading"
+            },
+            {
+              "kind": "field",
+              "name": "loadingDelay",
+              "type": { "text": "number" },
+              "description": "Milliseconds `isLoading` lasts before `data-loading` appears.",
+              "default": "1000",
+              "attribute": "loading-delay"
+            },
+            {
+              "kind": "field",
+              "name": "shouldFocusWrap",
+              "type": { "text": "boolean" },
+              "description": "The arrows wrap from the last option to the first.",
+              "default": "false",
+              "attribute": "focus-wrap"
+            },
+            {
+              "kind": "field",
+              "name": "positionArea",
+              "type": { "text": "PositionArea" },
+              "description": "Where the popover goes: below the field, aligned to its start edge. See Popover.",
+              "default": "\"block-end span-inline-end\"",
+              "attribute": "position-area"
+            },
+            {
+              "kind": "field",
+              "name": "positionTryFallbacks",
+              "type": { "text": "string" },
+              "description": "Where it goes when that doesn't fit.",
+              "default": "\"flip-block, flip-inline\"",
+              "attribute": "position-try-fallbacks"
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": { "text": "string" },
+              "description": "The language that typed text is matched with, by the default filter and when it names an option. Without a `lang`, the browser's.",
+              "attribute": "locale"
+            },
+            {
+              "kind": "field",
+              "name": "buttonLabel",
+              "type": { "text": "string" },
+              "description": "The button's own name, read before the label: \"Show suggestions Labels\".",
+              "default": "\"Show suggestions\"",
+              "attribute": "button-label"
+            },
+            {
+              "kind": "field",
+              "name": "optionCountAnnouncement",
+              "type": { "text": "(count: number) => string" },
+              "description": "The announcement of the option count; `'1 option available'` for one."
+            },
+            {
+              "kind": "field",
+              "name": "listId",
+              "type": { "text": "string" },
+              "description": "The list's id while it has none of its own. Option ids are made from it."
+            },
+            {
+              "kind": "field",
+              "name": "virtualizer",
+              "type": { "text": "string" },
+              "description": "Listbox's virtualization, passed to the list."
+            },
+            {
+              "kind": "field",
+              "name": "itemSize",
+              "type": { "text": "number" },
+              "description": "Listbox's virtualization, passed to the list.",
+              "attribute": "item-size"
+            },
+            {
+              "kind": "field",
+              "name": "shouldMeasureItems",
+              "type": { "text": "boolean" },
+              "description": "Listbox's virtualization, passed to the list.",
+              "default": "false",
+              "attribute": "measure-items"
+            },
+            {
+              "kind": "field",
+              "name": "overscan",
+              "type": { "text": "number" },
+              "description": "Listbox's virtualization, passed to the list.",
+              "default": "10",
+              "attribute": "overscan"
+            },
+            {
+              "kind": "field",
+              "name": "initialItemCount",
+              "type": { "text": "number" },
+              "description": "Listbox's virtualization, passed to the list.",
+              "default": "20",
+              "attribute": "initial-item-count"
+            },
+            {
+              "kind": "field",
               "name": "disabledKeys",
               "type": { "text": "readonly string[]" },
-              "description": "Locked values: they stay, read as disabled, and can't be added once removed.",
+              "description": "Locked values: they stay, read as disabled, and can't be added once removed. With suggestions, disabled options too.",
               "default": "[]",
               "attribute": "disabled-keys"
             },
@@ -7007,7 +7321,7 @@
               "kind": "field",
               "name": "normalizeTag",
               "type": { "text": "(text: string) => string" },
-              "description": "Rewrites a trimmed entry before the checks. `''` drops it."
+              "description": "Rewrites a trimmed entry before the checks. `''` drops it. An entry that names an option isn't rewritten."
             },
             {
               "kind": "field",
@@ -7037,7 +7351,7 @@
               "kind": "field",
               "name": "getTagTextValue",
               "type": { "text": "(key: string) => string | undefined" },
-              "description": "A tag's text, where it isn't the value itself."
+              "description": "A tag's text, where it isn't its option's text or the value itself. `undefined` falls back to them."
             },
             {
               "kind": "field",
@@ -7223,6 +7537,16 @@
             },
             {
               "kind": "method",
+              "name": "open",
+              "description": "The `open` action, as `instance.actions.open()`."
+            },
+            {
+              "kind": "method",
+              "name": "close",
+              "description": "The `close` action, as `instance.actions.close()`."
+            },
+            {
+              "kind": "method",
               "name": "clear",
               "description": "The `clear` action, as `instance.actions.clear()`."
             }
@@ -7231,7 +7555,7 @@
             {
               "name": "valuechange",
               "type": { "text": "CustomEvent<readonly string[]>" },
-              "description": "Values were added or removed, `clear()` ran, or a form reset asks for the default. Never for a value you set. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "Values were added or removed, an option picked or unpicked, `clear()` ran, or a form reset asks for the default. Never for a value you set. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "inputchange",
@@ -7239,14 +7563,24 @@
               "description": "The text changed: typing, pasting, Escape, or an addition taking the text out. `detail` is the new `inputValue`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
+              "name": "openchange",
+              "type": { "text": "CustomEvent<boolean>" },
+              "description": "With suggestions: the list opened or closed. `detail` is the new `isOpen`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+            },
+            {
               "name": "focuschange",
               "type": { "text": "CustomEvent" },
-              "description": "Focus entered or left the field. The input, the tags and their remove buttons count as one."
+              "description": "Focus entered or left the field. The input, the tags and their remove buttons, the button and the popover count as one."
             },
             {
               "name": "tagschange",
               "type": { "text": "CustomEvent" },
               "description": "A tag came, went or changed its text, its lock or its error. For custom elements, which render their tags from it."
+            },
+            {
+              "name": "renderedkeyschange",
+              "type": { "text": "CustomEvent" },
+              "description": "Listbox's, while the options are virtualized."
             }
           ]
         }

@@ -246,6 +246,22 @@ describe('focus leaving', () => {
     expect(input(field).value).toBe('Bo');
   });
 
+  it('with only a value already there leaves the field empty and valid', async () => {
+    const field = mountWith(['Ana']);
+    const after = document.createElement('button');
+    after.textContent = 'After';
+    document.body.append(after);
+    input(field).focus();
+    await type('Ana');
+    await pointer.click(after);
+    await expect.poll(() => document.activeElement).toBe(after);
+    await expect.poll(() => input(field).value).toBe('');
+    expect(field.value).toEqual(['Ana']);
+    expect(field.instance.getState().rejection).toBe(null);
+    expect(field.instance.getState().isInvalid).toBe(false);
+    expect(input(field).hasAttribute('aria-invalid')).toBe(false);
+  });
+
   it('to a tag stays inside the field without a root around the tags', async () => {
     const field = mountWith(['Ana'], false);
     const changes = focusChanges(field);
@@ -351,5 +367,68 @@ describe('tags in the markup', () => {
     await expect.poll(() => rowKeys(byValue!)).toEqual(['Dee']);
     expect(byDefault!.defaultValue).toEqual(['Cy']);
     expect(byValue!.value).toEqual(['Dee']);
+  });
+});
+
+describe('suggestions', () => {
+  /** A field whose options are in its markup, as its docs page has them. */
+  function mountSuggesting() {
+    const container = mount(`<form><uni-tag-field has-suggestions>
+      <div data-uni="tag-field">
+        <label data-element="Label">Labels</label>
+        <div data-element="Wrapper">
+          <div data-element="TagList"></div>
+          <input data-element="Input" />
+        </div>
+        <div data-element="Popover">
+          <div data-element="List">
+            <div data-element="Option" data-key="ana">Ana</div>
+            <div data-element="Option" data-key="bo">Bo</div>
+            <div data-element="Option" data-key="cara">Cara</div>
+          </div>
+        </div>
+        <select data-element="HiddenSelect" name="recipients"></select>
+      </div>
+    </uni-tag-field></form>`);
+    return container.querySelector('uni-tag-field')!;
+  }
+
+  const option = (field: UniTagFieldElement, key: string) =>
+    field.querySelector<HTMLElement>(
+      `[data-element="Option"][data-key="${key}"]`,
+    )!;
+
+  /** What the polite region holds, a message a node. */
+  const polite = () =>
+    [
+      ...(document.querySelector(
+        '[data-uni-live-announcer] [aria-live="polite"]',
+      )?.children ?? []),
+    ].map((node) => node.textContent);
+
+  /** Long enough for the option count, said a task later, to come in. */
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 300));
+
+  it('says a filtered pick after the option count, which leaves it there', async () => {
+    const field = mountSuggesting();
+    input(field).focus();
+    await type('a');
+    await expect.poll(() => polite()).toEqual(['2 options available']);
+    await pointer.click(option(field, 'ana'));
+    await expect.poll(() => field.value).toEqual(['ana']);
+    await expect.poll(() => polite()).toContain('Added Ana');
+    await settle();
+    expect(polite().at(-1)).toBe('Added Ana');
+  });
+
+  it('says an option Enter adds, after the option count', async () => {
+    const field = mountSuggesting();
+    input(field).focus();
+    await type('ca');
+    await keyboard.press('Enter');
+    await expect.poll(() => field.value).toEqual(['cara']);
+    await expect.poll(() => polite()).toContain('Added Cara');
+    await settle();
+    expect(polite().at(-1)).toBe('Added Cara');
   });
 });

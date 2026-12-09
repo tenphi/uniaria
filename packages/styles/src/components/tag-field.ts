@@ -1,7 +1,10 @@
 import type { Styles } from '@tenphi/tasty';
 
 import { fieldStackStyles } from '../shared/field';
-import { wrappedInputStyles } from '../shared/input';
+import { boxButtonStyles, wrappedInputStyles } from '../shared/input';
+import { chevronStyles } from '../shared/marks';
+import { optionMatchStyles } from '../shared/option';
+import { popupStyles } from '../shared/popup';
 import { tagStyles } from '../shared/tag';
 
 /**
@@ -30,6 +33,11 @@ const INSIDE = ':has(Wrapper TagList)';
  * danger theme's surface, border and text while `validateTag` refuses its
  * value (UI Kit's danger chip), the disabled theme while locked or
  * disabled. The remove part is TagGroup's.
+ *
+ * With suggestions, the button and the popup are Combobox's
+ * (`./combobox.ts`): the quiet button in the box, drawing a chevron, and
+ * the picker's popup, whose picked options take the accent theme and the
+ * check.
  *
  * Typed `Styles`, not inferred: the declarations can't name the spread
  * column's type.
@@ -101,5 +109,31 @@ export const tagFieldStyles: Styles = {
       '(@uni-forced-colors & @own(disabled))': 'GrayText',
     },
     cursor: 'default',
+  },
+
+  Button: {
+    // eslint-disable-next-line tasty/no-style-spread -- the shared button in the box
+    ...boxButtonStyles,
+    // Combobox's: pressed while the list is open.
+    fill: {
+      '': '#clear',
+      '@own(hovered)': '#uni-surface-hover',
+      '@own(hovered) & readonly': '#uni-surface-pressed',
+      '@own(pressed) | open': '#uni-surface-pressed',
+      '@own(disabled)': '#clear',
+      '@uni-forced-colors': 'ButtonFace',
+    },
+
+    '&::before': {
+      // eslint-disable-next-line tasty/no-style-spread -- the shared chevron
+      ...chevronStyles,
+    },
+  },
+
+  // eslint-disable-next-line tasty/no-style-spread -- Combobox's popup
+  ...popupStyles,
+  OptionMatch: {
+    // eslint-disable-next-line tasty/no-style-spread -- the shared marks of a match
+    ...optionMatchStyles,
   },
 };

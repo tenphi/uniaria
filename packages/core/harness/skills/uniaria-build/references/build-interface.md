@@ -20,7 +20,7 @@
 | A button or a context menu with actions       | Menu            | `menu`             | `<uni-menu>`                                 |
 | A menu's list on its own, without a popup     | MenuList        | `menu-list`        | `<uni-menu-list>`                            |
 | Tags or chips to select or remove             | TagGroup        | `tag-group`        | `<uni-tag-group>`                            |
-| Values typed one at a time and shown as tags  | TagField        | `tag-field`        | `<uni-tag-field>`                            |
+| Values typed, or picked from a list, as tags  | TagField        | `tag-field`        | `<uni-tag-field>`                            |
 | A modal window or a confirmation              | Dialog          | `dialog`           | `<uni-dialog>`                               |
 | A panel anchored to a trigger                 | Popover         | `popover`          | `<uni-popover>`                              |
 | A short hint on hover and focus               | Tooltip         | `tooltip`          | `<uni-tooltip>`                              |

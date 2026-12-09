@@ -115,11 +115,12 @@ describe('each surface declares the protocol the spec lists', () => {
     // `value` and `multiple` only while tags are selectable, and each
     // action only while it applies (`isShown`).
     [tagGroup, 'tag-group', [], ['setValue', 'clear', 'remove']],
+    // `open` and `setOpen` with suggestions only.
     [
       tagField,
       'tag-field',
       ['value', 'query'],
-      ['add', 'remove', 'setValue', 'clear', 'setQuery'],
+      ['setOpen', 'add', 'remove', 'setValue', 'clear', 'setQuery'],
     ],
     // `value` and `multiple` while it selects, `checked` while it checks.
     [

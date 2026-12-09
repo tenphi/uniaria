@@ -1,27 +1,39 @@
 /**
- * TagField, from the approved spec (`./spec.md`), step 1: free-form tags. A
- * field whose value is a list of short texts, typed one at a time into a
- * text input and shown as TagGroup's tags. It composes Autocomplete without
- * a list (`hasList: false`), so the input is a plain text field with
- * Field's labelling, and TagGroup on the `tagList` part, so the tags are
- * one tab stop that removes its own (Resolved questions 2 and 6).
+ * TagField, from the approved spec (`./spec.md`), steps 1 and 2: free-form
+ * tags and suggestions. A field whose value is a list of short texts, typed
+ * one at a time into a text input and shown as TagGroup's tags. It composes
+ * Popover and Autocomplete in popup mode, as Combobox does, and TagGroup on
+ * the `tagList` part, so the tags are one tab stop that removes its own
+ * (Resolved questions 2 and 6). Without `hasSuggestions` Autocomplete has no
+ * list (`hasList: false`), so the input is a plain text field with Field's
+ * labelling; with it the input is Combobox's combo box, its list
+ * Autocomplete's multiple mode in a non-modal popover.
  *
  * - Adding (Adding tags): Enter, a delimiter typed, an `input` event that
  *   inserts a delimiter, a paste of several parts, Tab to the tags and
  *   focus leaving, each through the same checks (split at the delimiters,
- *   trim, `normalizeTag`, locked, duplicate, `maxTags`, `validateTag`), so
- *   no value holds a delimiter. Accepted values go in one change, reason
- *   `commit`, and their text leaves the input once the change took
- *   (`createPendingCommit`), in whatever order a controlled value holds
- *   them.
+ *   trim, an option named, `normalizeTag`, locked, duplicate, `maxTags`,
+ *   `validateTag`), so no value holds a delimiter. Accepted values go in
+ *   one change, reason `commit`, and their text leaves the input once the
+ *   change took (`createPendingCommit`), in whatever order a controlled
+ *   value holds them.
+ * - Suggestions (Suggestions): a press or Enter toggles an option through
+ *   the limit, the list staying open and the highlight on it; Enter on a
+ *   picked option with text typed refuses it as a duplicate. Typed text
+ *   names an option by its text, then ignoring case and accents, then its
+ *   key, then as the filter's only enabled match; unlisted text is refused,
+ *   or dropped as focus leaves. While full, the options that aren't values
+ *   are disabled. A value keeps its option's text after the option leaves
+ *   `items`.
  * - Refusals (Refusals): the first refused text's message is Field's own
  *   error (`showOwnError()`), ahead of the form's, announced on each
  *   attempt, and it fails a Form's submit. Disabling the field or making
  *   it read-only clears it.
- * - Focus (Focus): its own focus within counts the input and the tags,
- *   with or without a root around them. Leaving adds the text before
- *   Field reports the blur to its form; the window losing focus, which
- *   leaves focus inside, adds nothing.
+ * - Focus (Focus): its own focus within counts the input, the tags, the
+ *   button and the popup, with or without a root around them. Leaving adds
+ *   the text before Field reports the blur to its form; the window losing
+ *   focus, which leaves focus inside, adds nothing. Focus moving to a tag
+ *   closes the list.
  * - Removing (Removing tags): TagGroup's keys and remove part ask, and
  *   TagField takes the keys out of its value; focus falls back to the
  *   input once no enabled tag is left (TagGroup's `getFocusFallback`).
@@ -33,10 +45,12 @@
  *   (`createDescription`), and a value `validateTag` refuses describes its
  *   tag (`createTextDescriptions`).
  *
- * Its state is the value, the text and the refusal shown: bindables and
- * cells, as Combobox's.
+ * Its state is the value, the text, the open flag and the refusal shown:
+ * bindables and cells, as Combobox's.
  */
 
+import { defaultAccessors } from '../../collections';
+import type { ListCollection, ListOption } from '../../collections';
 import {
   announce,
   changeOf,
@@ -51,20 +65,43 @@ import {
   partElement,
   warn,
 } from '../../dom';
-import type { DomHandlers, DomPartProps } from '../../dom';
+import type { DomHandlers, DomPartProps, PositionArea } from '../../dom';
 import { focusedElementIn } from '../../dom/focusable';
 import { onFormReset } from '../../dom/form-reset';
 import { createPendingCommit } from '../../dom/pending-commit';
 import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
-import { toKeys } from '../agent';
+import { collectionItems, toKeys } from '../agent';
 import { autocomplete } from '../autocomplete/autocomplete';
+import type {
+  AutocompleteFilter,
+  AutocompleteFilterContext,
+  AutocompleteFilterMode,
+  AutocompletePopupTrigger,
+} from '../autocomplete/autocomplete';
 import { formFieldProps, readFormProps } from '../field/binding';
 import { labellingProps, validityProps } from '../field/labelling';
 import { formLink } from '../form/link';
 import type { Name } from '../form/values';
 import { keyList } from '../listbox/keys';
+import { renderedKeysChange, virtualProps } from '../listbox/virtual-list';
+import { popover } from '../popover/popover';
 import { tagGroup } from '../tag-group/tag-group';
+
+/** What opens the list besides the button and the arrows (Props). */
+export type TagFieldPopoverTrigger = AutocompletePopupTrigger;
+
+/**
+ * Whether an option's text matches the typed text, trimmed: Autocomplete's
+ * (composition spec).
+ */
+export type TagFieldFilter = AutocompleteFilter;
+
+/** The collator and language a custom filter matches by (Props). */
+export type TagFieldFilterContext = AutocompleteFilterContext;
+
+/** The built-in filters, `contains`, `startsWith` or `fuzzy` (Props). */
+export type TagFieldFilterMode = AutocompleteFilterMode;
 
 /** Why typed or pasted text wasn't added (Props). */
 export type TagFieldRejectionReason =
@@ -99,6 +136,33 @@ interface Outcome {
   /** Duplicates, which leave the input. */
   readonly duplicates: readonly TagFieldShownRejection[];
 }
+
+/** Where the text an attempt checks comes from (The checks, 2 and 3). */
+interface CheckOptions {
+  /**
+   * Enter, a delimiter typed, Tab to the tags, focus leaving and the
+   * agent's `add`: the only enabled option the filter shows names the text
+   * too.
+   */
+  readonly canMatchFiltered?: boolean;
+  /** Focus leaving the field: unlisted text is dropped, not refused. */
+  readonly isLeaving?: boolean;
+  /**
+   * The agent's `setValue`: a text that is an option's key is that option,
+   * whole, before it is split or read as typed text (Agent bridge).
+   */
+  readonly isKeyFirst?: boolean;
+}
+
+/** A value's option as its tag remembers it (Suggestions). */
+interface PickedOption {
+  readonly textValue: string;
+  /** The consumer disabled it (`disabledKeys`, `isItemDisabled`). */
+  readonly isDisabled: boolean;
+}
+
+const defaultOptionCount = (count: number): string =>
+  count === 1 ? '1 option available' : `${count} options available`;
 
 const defaultValueDescription = (labels: readonly string[]): string =>
   `Selected: ${labels.join(', ')}.`;
@@ -206,6 +270,20 @@ interface TextAfter {
 /** A printable character: one code point, not a space (Keyboard, on a tag). */
 const isPrintable = (key: string) => key !== ' ' && [...key].length === 1;
 
+/** Autocomplete's item parts, which TagField renders with suggestions. */
+const OPTION_PARTS = [
+  'option',
+  'optionLabel',
+  'optionText',
+  'optionDescription',
+  'optionExtras',
+  'group',
+  'groupLabel',
+] as const;
+type OptionPart = (typeof OPTION_PARTS)[number];
+const isOptionPart = (part: string): part is OptionPart =>
+  (OPTION_PARTS as readonly string[]).includes(part);
+
 export const tagField = defineBehavior({
   name: 'tag-field',
   parts: [
@@ -214,13 +292,27 @@ export const tagField = defineBehavior({
     'wrapper',
     'tagList',
     'input',
+    'button',
+    'popover',
+    'arrow',
+    'scroller',
+    'list',
+    'empty',
     'description',
     'error',
     'errorText',
     'hiddenSelect',
   ],
-  // TagGroup's, one set per value.
-  itemParts: ['tag', 'tagCell', 'tagLabel', 'tagDescription', 'tagRemove'],
+  itemParts: [
+    // TagGroup's, one set per value.
+    'tag',
+    'tagCell',
+    'tagLabel',
+    'tagDescription',
+    'tagRemove',
+    // Autocomplete's, with suggestions.
+    ...OPTION_PARTS,
+  ],
   links: [formLink],
   props: {
     // The element adopts an unset `defaultValue` from the `data-key`s of
@@ -236,6 +328,60 @@ export const tagField = defineBehavior({
       event: 'inputChange',
       adopt: { part: 'input', property: 'value' },
     }),
+    // With suggestions (Suggestions): Listbox's. The element reads them
+    // from its option and group parts while the consumer sets none.
+    hasSuggestions: prop(false),
+    items: prop<readonly unknown[]>([], {
+      attribute: false,
+      adopt: { items: { item: 'option', section: 'group' } },
+    }),
+    getKey: prop<((item: never) => string) | undefined>(undefined, {
+      attribute: false,
+    }),
+    getTextValue: prop<((item: never) => string) | undefined>(undefined, {
+      attribute: false,
+    }),
+    isItemDisabled: prop<((item: never) => boolean) | undefined>(undefined, {
+      attribute: false,
+    }),
+    getChildren: prop<
+      ((item: never) => readonly unknown[] | undefined) | undefined
+    >(undefined, { attribute: false }),
+    isOpen: bindable(false),
+    allowsCustomValue: prop(false),
+    popoverTrigger: prop<TagFieldPopoverTrigger>('input'),
+    // Autocomplete's: a built-in filter's name, unset for `contains`, or a
+    // function; `false` filters nothing (a `null` prop reads as unset).
+    filter: prop<TagFieldFilter | TagFieldFilterMode | false | undefined>(
+      undefined,
+      { type: 'string' },
+    ),
+    getKeywords: prop<((item: never) => readonly string[]) | undefined>(
+      undefined,
+      { attribute: false },
+    ),
+    shouldHighlightFirstMatch: prop(false, {
+      attribute: 'highlight-first-match',
+    }),
+    // Autocomplete's loading (#126).
+    isLoading: prop(false),
+    loadingDelay: prop(1000),
+    shouldFocusWrap: prop(false),
+    positionArea: prop<PositionArea>('block-end span-inline-end'),
+    positionTryFallbacks: prop('flip-block, flip-inline'),
+    locale: prop<string | undefined>(undefined, { type: 'string' }),
+    buttonLabel: prop('Show suggestions'),
+    optionCountAnnouncement: prop<(count: number) => string>(
+      defaultOptionCount,
+      { attribute: false },
+    ),
+    // Listbox's: the list's id where it has none of its own.
+    listId: prop<string | undefined>(undefined, {
+      attribute: false,
+      idOf: 'list',
+    }),
+    // Listbox's virtualization, forwarded to the list.
+    ...virtualProps,
     disabledKeys: prop<readonly string[]>([], { type: 'json' }),
     delimiters: prop<readonly string[]>([','], { type: 'json' }),
     normalizeTag: prop<((text: string) => string) | undefined>(undefined, {
@@ -293,10 +439,11 @@ export const tagField = defineBehavior({
     }),
   },
   // The only members of setup()'s result consumers may call (Actions).
-  actions: ['clear'],
+  actions: ['open', 'close', 'clear'],
   events: {
     focusChange: event<boolean>(),
     tagsChange: event<readonly TagFieldTag[]>(),
+    renderedKeysChange,
   },
   setup(ctx) {
     const { props } = ctx;
@@ -340,11 +487,77 @@ export const tagField = defineBehavior({
       () => [props.disabledKeys()] as const,
       (keys) => new Set(keys),
     );
-    /** A tag's text: `getTagTextValue`'s, else the key. */
-    const labelOf = (key: string) => props.getTagTextValue()?.(key) || key;
+    const hasSuggestions = () => props.hasSuggestions();
+    // Every option, matching or not, once Autocomplete is composed below.
+    // What reads it while Autocomplete sets up gets no option.
+    const composed: { options?: () => ListCollection<unknown> } = {};
+    /** Every option, with suggestions. */
+    const options = () => (hasSuggestions() ? composed.options?.() : undefined);
+    const optionOf = (key: string) => options()?.get(key);
+    /**
+     * Whether the consumer disabled an option (`disabledKeys`,
+     * `isItemDisabled`), not the limit (The checks, 4).
+     */
+    const isOptionDisabled = (option: ListOption<unknown>) =>
+      lockedKeys().has(option.key) ||
+      (
+        (props.isItemDisabled() ?? defaultAccessors.isDisabled) as (
+          item: unknown,
+        ) => boolean
+      )(option.item);
+
+    // The options of the values, their texts and whether the consumer
+    // disabled them, kept when an option leaves `items` (a server-side
+    // filter) until its value goes (Suggestions, UI Kit), so its tag keeps
+    // its text and stays locked.
+    let remembered: ReadonlyMap<string, PickedOption> = new Map();
+    const pickedOptions = ctx.memo(
+      () =>
+        [values(), options(), lockedKeys(), props.isItemDisabled()] as const,
+      (
+        keys,
+        all,
+        _locked,
+        _isItemDisabled,
+      ): ReadonlyMap<string, PickedOption> => {
+        const next = new Map<string, PickedOption>();
+        for (const key of keys) {
+          const option = all?.get(key);
+          const picked = option
+            ? {
+                textValue:
+                  option.textValue || remembered.get(key)?.textValue || '',
+                isDisabled: isOptionDisabled(option),
+              }
+            : remembered.get(key);
+          if (picked) next.set(key, picked);
+        }
+        remembered = next;
+        return next;
+      },
+    );
+    /**
+     * A tag's text: `getTagTextValue`'s, else its option's, now or
+     * remembered, else the key.
+     */
+    const labelOf = (key: string) =>
+      props.getTagTextValue()?.(key) ||
+      pickedOptions().get(key)?.textValue ||
+      optionOf(key)?.textValue ||
+      key;
+    /**
+     * A value the user can't remove: in `disabledKeys`, or a picked option
+     * `isItemDisabled` disables, now or as remembered (Props).
+     */
+    const isLocked = (key: string) =>
+      lockedKeys().has(key) || pickedOptions().get(key)?.isDisabled === true;
+    /** An option's key, now or remembered: never marked invalid. */
+    const isOptionKey = (key: string) =>
+      pickedOptions().has(key) || optionOf(key) !== undefined;
 
     /** `validateTag`'s message for a value, or `null` when it passes. */
     const errorOf = (key: string): string | null => {
+      if (isOptionKey(key)) return null;
       const result = props.validateTag()?.(key);
       if (result === false) {
         return props.rejectionMessage()({
@@ -364,16 +577,19 @@ export const tagField = defineBehavior({
         [
           values(),
           lockedKeys(),
+          pickedOptions(),
+          options(),
           props.getTagTextValue(),
           props.validateTag(),
           props.rejectionMessage(),
           props.maxTags(),
         ] as const,
-      (keys, locked, ..._shown): readonly TagFieldTag[] => {
+      // The others are read again inside.
+      (keys, ..._shown): readonly TagFieldTag[] => {
         const next = keys.map((key) => ({
           key,
           textValue: labelOf(key),
-          isDisabled: locked.has(key),
+          isDisabled: isLocked(key),
           error: errorOf(key),
         }));
         if (isSameTags(next, lastTags)) return lastTags;
@@ -383,6 +599,46 @@ export const tagField = defineBehavior({
     );
     const tagOf = (key: string) => tags().find((tag) => tag.key === key);
     const isFull = () => values().length >= props.maxTags();
+
+    // Every option's key, read only while full.
+    const optionKeys = ctx.memo(
+      () => [props.items(), props.getKey(), props.getChildren()] as const,
+      (items, getKey, getChildren): readonly string[] => {
+        const keyOf = (getKey ?? defaultAccessors.getKey) as (
+          item: unknown,
+        ) => string;
+        const childrenOf = (getChildren ?? defaultAccessors.getChildren) as (
+          item: unknown,
+        ) => readonly unknown[] | undefined;
+        const keys: string[] = [];
+        const walk = (list: readonly unknown[]) => {
+          for (const item of list) {
+            const children = childrenOf(item);
+            if (children) walk(children);
+            else keys.push(keyOf(item));
+          }
+        };
+        walk(items);
+        return keys;
+      },
+    );
+    // The list's disabled keys: while full, every option that isn't a value
+    // is disabled too, and the picked ones can still be unpicked
+    // (Suggestions, UI SDK's `maxSelected`). The same list while not full,
+    // so the options aren't built again on every change.
+    const listDisabledKeys = ctx.memo(
+      () =>
+        [
+          props.disabledKeys(),
+          hasSuggestions() && isFull() ? optionKeys() : null,
+          values(),
+        ] as const,
+      (own, all, keys): readonly string[] => {
+        if (all === null) return own;
+        const taken = new Set(keys);
+        return [...own, ...all.filter((key) => !taken.has(key))];
+      },
+    );
 
     // The refusal shown now (Refusals): a new object for each attempt, so
     // Field announces a repeat.
@@ -418,28 +674,103 @@ export const tagField = defineBehavior({
       return !!wrapper && !!list && wrapper !== list && wrapper.contains(list);
     };
 
-    // Focus within counts the input and the tags as one, whether or not a
-    // root holds them (Focus). Watched before Autocomplete composes Field,
-    // so leaving adds the text before Field reports the blur to its form,
-    // which then checks the value with it.
+    // Focus within counts the input, the tags, the button and the popup as
+    // one, whether or not a root holds them (Focus). Watched before
+    // Autocomplete composes Field, so leaving adds the text before Field
+    // reports the blur to its form, which then checks the value with it.
     const focusWithin = createFocusWithin(ctx, {
       part: FOCUS_PARTS,
       isDisabled,
     });
     ctx.watch(focusWithin.isFocusWithin, (isIn) => onFocusChange(isIn));
 
+    // With suggestions, the list in a popover, as Combobox's: before
+    // Autocomplete, so the popover is shown before an option scrolls into
+    // view, since watchers run in the order they're composed.
+    const isOpen = props.isOpen;
+    const layer = ctx.use(
+      popover,
+      () => ({
+        isOpen: hasSuggestions() && isOpen.get(),
+        onOpenChange: (next: boolean, details: ChangeDetails) =>
+          isOpen.set(next, details),
+        isNonModal: true,
+        shouldFocusOnOpen: false,
+        shouldRestoreFocus: false,
+        get isDisabled() {
+          return isDisabled();
+        },
+        // The input is Popover's trigger; a press on the button toggles the
+        // list through the button, and the wrapper around them acts as the
+        // input, as in Combobox (#192).
+        shouldCloseOnInteractOutside: (target: Element) =>
+          !['wrapper', 'button'].some((part) =>
+            partElement(ctx, part)?.contains(target),
+          ),
+        positionArea: props.positionArea(),
+        positionTryFallbacks: props.positionTryFallbacks(),
+      }),
+      {
+        parts: {
+          trigger: 'input',
+          root: 'popover',
+          // The box around the input and the button places the popup.
+          anchor: 'wrapper',
+          title: null,
+          description: null,
+          close: null,
+          triggerLabel: null,
+          triggerDescription: null,
+          triggerFrame: null,
+          triggerExtras: null,
+        },
+      },
+    );
+
+    // Popup mode always: without suggestions there is no list, so nothing
+    // opens (Resolved questions 2).
     const search = ctx.use(
       autocomplete,
       () => ({
-        hasList: false,
+        hasList: hasSuggestions(),
+        hasPopup: true,
+        items: props.items(),
+        getKey: props.getKey(),
+        getTextValue: props.getTextValue(),
+        isItemDisabled: props.isItemDisabled(),
+        getChildren: props.getChildren(),
+        disabledKeys: listDisabledKeys(),
+        // Autocomplete's multiple mode: Listbox asks to toggle an option,
+        // and TagField decides (Suggestions).
+        selectionMode: 'multiple' as const,
+        value: values(),
+        onValueChange: (next: readonly string[], details: ChangeDetails) =>
+          pick(next, details),
         inputValue: props.inputValue.get(),
         onInputChange: (next: string, details: ChangeDetails) =>
           props.inputValue.set(next, details),
+        // Without suggestions the list never opens, so nothing reports
+        // closing it, whatever `isOpen` says (Props).
+        isOpen: hasSuggestions() && isOpen.get(),
+        onOpenChange: (next: boolean, details: ChangeDetails) => {
+          if (hasSuggestions()) isOpen.set(next, details);
+        },
+        popupTrigger: props.popoverTrigger(),
+        filter: props.filter(),
+        getKeywords: props.getKeywords(),
+        shouldHighlightFirstMatch: props.shouldHighlightFirstMatch(),
+        isLoading: props.isLoading(),
+        loadingDelay: props.loadingDelay(),
         isDisabled: props.isDisabled(),
         isReadOnly: props.isReadOnly(),
         isRequired: props.isRequired(),
         isInvalid: props.isInvalid(),
+        shouldFocusWrap: props.shouldFocusWrap(),
+        locale: props.locale(),
+        buttonLabel: props.buttonLabel(),
+        optionCountAnnouncement: props.optionCountAnnouncement(),
         inputId: props.inputId(),
+        listId: props.listId(),
         labelElementType: props.labelElementType(),
         labelledBy: props.labelledBy(),
         // After Field's description and error (ARIA).
@@ -448,17 +779,19 @@ export const tagField = defineBehavior({
           valueDescription.id(),
           backspaceHint.id(),
         ),
+        virtualizer: props.virtualizer(),
+        itemSize: props.itemSize(),
+        shouldMeasureItems: props.shouldMeasureItems(),
+        overscan: props.overscan(),
+        initialItemCount: props.initialItemCount(),
+        onRenderedKeysChange: (detail: {
+          keys: readonly string[];
+          sections: readonly string[];
+        }) => ctx.emit('renderedKeysChange', detail),
       }),
-      {
-        parts: {
-          button: null,
-          popup: null,
-          scroller: null,
-          list: null,
-          empty: null,
-        },
-      },
+      { parts: { popup: 'popover' } },
     );
+    composed.options = search.api.collection;
     const field = search.api.field.api;
     formed.field = field;
     // Only while the field takes input: one disabled or read-only shows
@@ -616,53 +949,155 @@ export const tagField = defineBehavior({
       if (message && doc)
         announce(message, { politeness: 'polite', document: doc });
     };
+    // With suggestions, what a commit or a pick added or removed is said
+    // after the option count that showing every option again announces: a
+    // task after the flush, so after the count, which clears the polite
+    // region a task after the flush's watcher (Descriptions and
+    // announcements). Said first, it would be gone before it was heard.
+    const afterCount = new Set<ReturnType<typeof setTimeout>>();
+    ctx.effect(() => () => {
+      for (const timer of afterCount) clearTimeout(timer);
+      afterCount.clear();
+    });
+    const announceChange = (message: string) => {
+      if (!message) return;
+      if (!hasSuggestions()) return announcePolitely(message);
+      ctx.afterFlush(() => {
+        const timer = setTimeout(() => {
+          afterCount.delete(timer);
+          announcePolitely(message);
+        });
+        afterCount.add(timer);
+      });
+    };
+
+    /** A refusal with its message: `own`, else `rejectionMessage`'s. */
+    const refusalOf = (
+      reason: TagFieldRejectionReason,
+      text: string,
+      own?: string,
+    ): TagFieldShownRejection => {
+      const maxTags = props.maxTags();
+      return {
+        reason,
+        text,
+        maxTags,
+        message: own ?? props.rejectionMessage()({ reason, text, maxTags }),
+      };
+    };
+
+    /**
+     * The option typed text names, with suggestions (The checks, 2): its
+     * exact text, then its text ignoring case and accents, then its key,
+     * all of `items` counting; then, where `canMatchFiltered`, the only
+     * enabled option the filter shows. Where options share the text, an
+     * enabled one that isn't `taken` yet comes first, as in Combobox.
+     */
+    const nameOption = (
+      typed: string,
+      canMatchFiltered: boolean,
+      isTaken: (key: string) => boolean,
+    ): ListOption<unknown> | undefined => {
+      const all = options();
+      if (!all) return undefined;
+      const compare = search.api.collator();
+      const exact = all.options.filter((option) => option.textValue === typed);
+      const loose = all.options.filter(
+        (option) => compare.compare(option.textValue, typed) === 0,
+      );
+      const byKey = all.get(typed);
+      const named = [...exact, ...loose, ...(byKey ? [byKey] : [])];
+      const isFree = (option: ListOption<unknown>) =>
+        !isOptionDisabled(option) && !isTaken(option.key);
+      const found =
+        named.find(isFree) ??
+        named.find((option) => !isOptionDisabled(option)) ??
+        named[0];
+      if (found || !canMatchFiltered) return found;
+      const matches = search.api.matchesFor(typed);
+      if (!matches) return undefined;
+      const shown = all.options.filter(
+        (option) => matches.has(option.key) && !isOptionDisabled(option),
+      );
+      return shown.length === 1 ? shown[0] : undefined;
+    };
 
     /**
      * The checks, in order, for each part (Adding tags, The checks). Each
      * text is split at the delimiters first, whatever brought it, so no
-     * value holds one.
+     * value holds one; with `isKeyFirst`, a text that is an option's key
+     * is that option, whole.
      */
     const check = (
       texts: readonly string[],
       current: readonly string[] = values(),
+      {
+        canMatchFiltered = false,
+        isLeaving = false,
+        isKeyFirst = false,
+      }: CheckOptions = {},
     ): Outcome => {
       const delimiters = props.delimiters();
-      const parts = texts.flatMap((each) => splitParts(each, delimiters));
+      const all = options();
+      const entries = texts.flatMap(
+        (each): { typed: string; option?: ListOption<unknown> }[] => {
+          const option = isKeyFirst ? all?.get(each) : undefined;
+          if (option) return [{ typed: each, option }];
+          return splitParts(each, delimiters).map((part) => ({
+            typed: part.trim(),
+          }));
+        },
+      );
       const has = new Set(current);
       const locked = lockedKeys();
       const maxTags = props.maxTags();
       const normalize = props.normalizeTag();
       const validate = props.validateTag();
-      const message = props.rejectionMessage();
+      const isListed = hasSuggestions() && !props.allowsCustomValue();
       const accepted: string[] = [];
       const refused: TagFieldShownRejection[] = [];
       const duplicates: TagFieldShownRejection[] = [];
-      const refuse = (
-        reason: TagFieldRejectionReason,
-        text: string,
-        own?: string,
-      ): TagFieldShownRejection => ({
-        reason,
-        text,
-        maxTags,
-        message: own ?? message({ reason, text, maxTags }),
-      });
-      for (const part of parts) {
-        const typed = part.trim();
+      const isTaken = (key: string) => has.has(key) || accepted.includes(key);
+      for (const entry of entries) {
+        const { typed } = entry;
         if (typed === '') continue;
-        const tag = normalize ? normalize(typed) : typed;
-        if (tag === '') continue;
-        if (locked.has(tag) && !has.has(tag)) {
-          refused.push(refuse('disabled', typed));
-        } else if (has.has(tag) || accepted.includes(tag)) {
-          duplicates.push(refuse('duplicate', typed));
+        const option =
+          entry.option ??
+          (hasSuggestions()
+            ? nameOption(typed, canMatchFiltered, isTaken)
+            : undefined);
+        let tag: string;
+        if (option) {
+          // Its key is the value, never normalized or validated.
+          tag = option.key;
+          if (isOptionDisabled(option) && !has.has(tag)) {
+            refused.push(refusalOf('disabled', typed));
+            continue;
+          }
+        } else if (isListed) {
+          // Unlisted: refused, or dropped as focus leaves, as Combobox
+          // reverts unlisted text.
+          if (!isLeaving) refused.push(refusalOf('unlisted', typed));
+          continue;
+        } else {
+          tag = normalize ? normalize(typed) : typed;
+          if (tag === '') continue;
+          if (locked.has(tag) && !has.has(tag)) {
+            refused.push(refusalOf('disabled', typed));
+            continue;
+          }
+        }
+        if (isTaken(tag)) {
+          duplicates.push(refusalOf('duplicate', typed));
         } else if (current.length + accepted.length >= maxTags) {
-          refused.push(refuse('limit', typed));
+          refused.push(refusalOf('limit', typed));
+        } else if (option) {
+          accepted.push(tag);
         } else {
           const result = validate?.(tag);
-          if (result === false) refused.push(refuse('invalid', typed));
+          if (result === false) refused.push(refusalOf('invalid', typed));
           else if (typeof result === 'string' && result !== '') {
-            refused.push(refuse('invalid', typed, result));
+            refused.push(refusalOf('invalid', typed, result));
           } else accepted.push(tag);
         }
       }
@@ -717,10 +1152,11 @@ export const tagField = defineBehavior({
       parts: readonly string[],
       change: ChangeOptions,
       textFor: (outcome: Outcome) => TextAfter | null,
+      options?: CheckOptions,
     ): boolean => {
       if (!canEdit()) return false;
       pending.clear();
-      const outcome = check(parts);
+      const outcome = check(parts, values(), options);
       const next = textFor(outcome);
       const writeText = () => {
         if (next === null) return;
@@ -744,20 +1180,26 @@ export const tagField = defineBehavior({
       const isTaken = setValue(requested, change);
       pending.after(requested, isTaken, value.isControlled(), () => {
         writeText();
-        announcePolitely(props.addAnnouncement()(labels));
+        // An open list stays open, showing every option (The checks).
+        search.actions.showAll();
+        announceChange(props.addAnnouncement()(labels));
       });
       return isTaken;
     };
 
     /**
      * Enter, Tab to a tag and focus leaving: the whole text, every part of
-     * it. Refused parts stay; text refused whole stays as typed.
+     * it. Refused parts stay; text refused whole stays as typed. Leaving,
+     * unlisted text goes.
      */
-    const commitText = (change: ChangeOptions): boolean => {
+    const commitText = (change: ChangeOptions, isLeaving = false): boolean => {
       const typed = inputElement()?.value ?? text();
       if (typed.trim() === '') return false;
-      return commit([typed], change, (outcome) =>
-        isRefusedWhole(outcome) ? null : rejoin(outcome.refused),
+      return commit(
+        [typed],
+        change,
+        (outcome) => (isRefusedWhole(outcome) ? null : rejoin(outcome.refused)),
+        { canMatchFiltered: true, isLeaving },
       );
     };
 
@@ -772,8 +1214,12 @@ export const tagField = defineBehavior({
       const before = typed.slice(0, start);
       if (before.trim() === '') return;
       const after = typed.slice(end);
-      commit([before], change, (outcome) =>
-        isRefusedWhole(outcome) ? null : rejoin(outcome.refused, after),
+      commit(
+        [before],
+        change,
+        (outcome) =>
+          isRefusedWhole(outcome) ? null : rejoin(outcome.refused, after),
+        { canMatchFiltered: true },
       );
     };
 
@@ -817,10 +1263,9 @@ export const tagField = defineBehavior({
       if (!canEdit()) return false;
       pending.clear();
       refusal.set(null);
-      const locked = lockedKeys();
       const current = values();
-      const next = current.filter((key) => locked.has(key));
-      const labels = current.filter((key) => !locked.has(key)).map(labelOf);
+      const next = current.filter(isLocked);
+      const labels = current.filter((key) => !isLocked(key)).map(labelOf);
       const hadText = text() !== '';
       if (hadText) setText('', change);
       if (next.length === current.length) return hadText;
@@ -841,12 +1286,13 @@ export const tagField = defineBehavior({
     const setValues = (keys: readonly string[], change: ChangeOptions) => {
       if (!canEdit()) return false;
       const wanted = new Set(keys);
-      const locked = lockedKeys();
       const current = values();
-      const kept = current.filter((key) => wanted.has(key) || locked.has(key));
+      const kept = current.filter((key) => wanted.has(key) || isLocked(key));
+      // Each a key: an option's whole, else text split as typed.
       const outcome = check(
         keys.filter((key) => !current.includes(key)),
         kept,
+        { isKeyFirst: true },
       );
       if (outcome.refused.length > 0) return false;
       const next = [...kept, ...outcome.accepted];
@@ -867,7 +1313,7 @@ export const tagField = defineBehavior({
     /** The agent's `add`: the text, through Enter's checks and split. */
     const addText = (typed: string, change: ChangeOptions) => {
       if (!canEdit()) return false;
-      const outcome = check([typed]);
+      const outcome = check([typed], values(), { canMatchFiltered: true });
       if (outcome.accepted.length === 0) return false;
       pending.clear();
       const requested = [...values(), ...outcome.accepted];
@@ -877,6 +1323,58 @@ export const tagField = defineBehavior({
         announcePolitely(props.addAnnouncement()(labels)),
       );
       return isTaken || value.isControlled();
+    };
+
+    /**
+     * An option toggled by a press or Enter, as Listbox asks (Suggestions):
+     * a picked one is removed unless locked, an unpicked one added within
+     * the limit. Once it took, the text leaves the input and the filter
+     * shows every option; the list stays open, the highlight on it.
+     */
+    const pick = (next: readonly string[], change: ChangeOptions) => {
+      if (!canEdit()) return;
+      const current = values();
+      const removed = current.filter(
+        (key) => !next.includes(key) && !isLocked(key),
+      );
+      const kept = current.filter((key) => !removed.includes(key));
+      const offered = next.filter((key) => !current.includes(key));
+      const added = offered.slice(
+        0,
+        Math.max(0, props.maxTags() - kept.length),
+      );
+      pending.clear();
+      const over = offered[added.length];
+      refusal.set(
+        over === undefined ? null : refusalOf('limit', labelOf(over)),
+      );
+      if (added.length === 0 && removed.length === 0) return;
+      const requested = [...kept, ...added];
+      const addedLabels = added.map(labelOf);
+      const removedLabels = removed.map(labelOf);
+      const isTaken = setValue(requested, change);
+      pending.after(requested, isTaken, value.isControlled(), () => {
+        setText('', change);
+        search.actions.showAll();
+        if (removedLabels.length > 0) {
+          announceChange(props.removeAnnouncement()(removedLabels));
+        }
+        if (addedLabels.length > 0) {
+          announceChange(props.addAnnouncement()(addedLabels));
+        }
+      });
+    };
+
+    /**
+     * Typed text means add (Resolved questions 16): Enter on a picked option
+     * while text is typed refuses it as a duplicate, named by the option,
+     * and takes the text out, rather than unpicking it.
+     */
+    const refuseOption = (key: string, change: ChangeOptions) => {
+      pending.clear();
+      refusal.set(refusalOf('duplicate', labelOf(key)));
+      setText('', change);
+      search.actions.showAll();
     };
 
     const focusTag = (key: string) => {
@@ -907,6 +1405,26 @@ export const tagField = defineBehavior({
       if (!isTabbing || !next || !list || next === list) return;
       if (!list.contains(next)) return;
       commitText(changeOf('commit', focusEvent, inputElement()));
+    };
+
+    // With suggestions, the keys TagField takes ahead of Autocomplete's
+    // (Keyboard): Escape on the open list also clears a refusal, and Enter
+    // on a picked option with text typed refuses it instead of unpicking it.
+    const onInputKeyDownFirst = (keyEvent: KeyboardEvent) => {
+      if (keyEvent.defaultPrevented || isComposing(keyEvent)) return;
+      if (isDisabled() || keyEvent.ctrlKey || keyEvent.metaKey) return;
+      if (keyEvent.altKey || !search.api.isShown()) return;
+      if (keyEvent.key === 'Escape') {
+        if (!keyEvent.shiftKey) refusal.set(null);
+        return;
+      }
+      if (keyEvent.key !== 'Enter' || !canEdit()) return;
+      const key = search.api.list.api.focusedKey();
+      if (key === null || !values().includes(key)) return;
+      if (text().trim() === '') return;
+      keyEvent.preventDefault();
+      if (keyEvent.repeat) return;
+      refuseOption(key, changeOf('commit', keyEvent, inputElement()));
     };
 
     // The input's keys (Keyboard), after Autocomplete's, which handles none
@@ -1066,6 +1584,14 @@ export const tagField = defineBehavior({
       input.focus({ preventScroll: true });
     };
 
+    // Focus moving to a tag closes the list and keeps the text (Suggestions):
+    // the tags aren't Autocomplete's parts, but a root holds both.
+    const onTagListFocusIn = (focusEvent: FocusEvent) => {
+      if (hasSuggestions() && isOpen.get()) {
+        isOpen.set(false, changeOf('blur', focusEvent));
+      }
+    };
+
     // A tag's keys besides TagGroup's (Keyboard, on a tag).
     const onTagKeyDown = (key: string, keyEvent: KeyboardEvent) => {
       if (keyEvent.defaultPrevented || isComposing(keyEvent)) return;
@@ -1112,9 +1638,14 @@ export const tagField = defineBehavior({
     // focus adds nothing.
     const onFocusChange = (isFocusWithin: boolean) => {
       if (!isFocusWithin && !holdsFocus()) {
-        if (text().trim() === '') refusal.set(null);
-        else if (props.shouldCommitOnBlur()) {
-          commitText(changeOf('commit', undefined, inputElement()));
+        if (text().trim() !== '' && props.shouldCommitOnBlur()) {
+          commitText(changeOf('commit', undefined, inputElement()), true);
+        }
+        // Nothing left in the input, once the text was added: a refused
+        // duplicate, which leaves it, doesn't leave an empty field invalid
+        // (Refusals).
+        if (text().trim() === '' || refusal.get()?.reason === 'duplicate') {
+          refusal.set(null);
         }
       }
       ctx.emit('focusChange', isFocusWithin);
@@ -1184,6 +1715,16 @@ export const tagField = defineBehavior({
                 'give it labelledBy or an aria-label.',
             );
           }
+          // A list shows only with suggestions (Props).
+          if (
+            !props.hasSuggestions() &&
+            (props.items().length > 0 || partElement(ctx, 'list'))
+          ) {
+            warn(
+              'tag-field: items and a list part show nothing without ' +
+                'hasSuggestions. Set hasSuggestions to suggest options.',
+            );
+          }
           if (input.type === 'email' || input.type === 'number') {
             warn(
               `tag-field: an input of type "${input.type}" has no caret ` +
@@ -1220,9 +1761,25 @@ export const tagField = defineBehavior({
         paste: onPaste,
         focusout: onInputFocusOut,
       } satisfies DomHandlers,
-      beforeInputHandlers: { input: onBeforeInputEvent } satisfies DomHandlers,
-      tagListHandlers: { mousedown: onTagListMouseDown } satisfies DomHandlers,
+      beforeInputHandlers: {
+        input: onBeforeInputEvent,
+        keydown: onInputKeyDownFirst,
+      } satisfies DomHandlers,
+      tagListHandlers: {
+        mousedown: onTagListMouseDown,
+        focusin: onTagListFocusIn,
+      } satisfies DomHandlers,
       onTagKeyDown,
+      layer,
+      hasSuggestions,
+      // As a press on the button opens it; nothing without suggestions
+      // (Actions).
+      open: () => {
+        if (hasSuggestions()) search.actions.open();
+      },
+      close: () => {
+        if (hasSuggestions()) search.actions.close();
+      },
       /** Clears the text and every value that isn't locked (Actions). */
       clear: () => {
         clearValues(changeOf('action'), false);
@@ -1261,14 +1818,22 @@ export const tagField = defineBehavior({
       isErrorShown: state.isErrorShown,
       isFocusWithin: api.focusWithin.isFocusWithin(),
       isFocusVisible: api.focusWithin.isFocusVisible(),
+      isVirtualized: state.isVirtualized,
+      renderedKeys: state.renderedKeys,
+      renderedSections: state.renderedSections,
     };
   },
   connect({ props, ids, api }) {
     const parts = api.search.connect();
+    const layerParts = api.layer.connect();
     const groupParts = api.group.connect();
     const state = api.search.state();
+    const hasSuggestions = props.hasSuggestions();
     const isEmpty = api.values().length === 0;
     const attrs = {
+      'data-open': flag(state.isOpen),
+      'data-entering': flag(hasSuggestions && api.layer.api.isEntering()),
+      'data-exiting': flag(hasSuggestions && api.layer.api.isExiting()),
       'data-disabled': flag(state.isDisabled),
       'data-readonly': flag(state.isReadOnly),
       'data-required': flag(props.isRequired()),
@@ -1276,9 +1841,12 @@ export const tagField = defineBehavior({
       'data-validating': flag(
         api.search.api.field.api.status() === 'validating',
       ),
+      // No option matches: Combobox's meaning, not "no values" (Anatomy).
+      'data-empty': flag(hasSuggestions && state.isEmpty),
       'data-focus-within': flag(api.focusWithin.isFocusWithin()),
       'data-focus-visible': flag(api.focusWithin.isFocusVisible()),
       'data-full': flag(api.isFull()),
+      'data-loading': flag(hasSuggestions && api.search.api.isLoadingShown()),
     };
     const withState = (part: PartProps): DomPartProps => {
       const own = part as DomPartProps;
@@ -1286,16 +1854,26 @@ export const tagField = defineBehavior({
     };
     const input = parts.input as DomPartProps;
     const list = groupParts.list as DomPartProps;
+    const wrapper = parts.wrapper as DomPartProps;
+    const anchor = layerParts.anchor as DomPartProps;
+    const popoverRoot = layerParts.root as DomPartProps;
+    const popup = parts.popup as DomPartProps;
     return {
       root: withState(parts.root),
       label: withState(parts.label),
-      wrapper: withState(parts.wrapper),
+      // Autocomplete's wrapper, whose press focuses the input, and
+      // Popover's anchor.
+      wrapper: withState({
+        ...anchor,
+        attrs: { ...wrapper.attrs, ...anchor.attrs },
+        on: mergeHandlers(anchor.on ?? {}, wrapper.on ?? {}),
+      }),
       tagList: {
         ...list,
         attrs: {
           ...list.attrs,
-          // TagGroup's own states aren't passed on (Anatomy).
-          'data-empty': undefined,
+          // TagGroup's own states aren't passed on: `data-empty` is
+          // TagField's, below (Anatomy).
           'data-multiple': undefined,
           'aria-label': props.tagListLabel() || undefined,
           // "Selected values Recipients".
@@ -1325,6 +1903,25 @@ export const tagField = defineBehavior({
           api.inputHandlers,
         ),
       },
+      button: withState(parts.button),
+      popover: {
+        ...popoverRoot,
+        attrs: {
+          ...popoverRoot.attrs,
+          // The list inside is the popup; without a role, Chromium makes the
+          // box an unnamed group, as in Combobox.
+          role: 'presentation',
+          tabindex: undefined,
+          'aria-labelledby': undefined,
+          'aria-describedby': undefined,
+          ...attrs,
+        },
+        on: popup.on,
+      },
+      arrow: withState(layerParts.arrow),
+      scroller: parts.scroller,
+      list: withState(parts.list),
+      empty: withState(parts.empty),
       description: withState(parts.description),
       error: withState(parts.error),
       errorText: withState(parts.errorText),
@@ -1341,6 +1938,7 @@ export const tagField = defineBehavior({
     };
   },
   connectItem({ api }, part, key) {
+    if (isOptionPart(part)) return api.search.connectItem(part, key);
     const item = api.group.connectItem(part, key) as DomPartProps;
     if (part !== 'tag') return item as PartProps;
     const error = api.tagOf(key)?.error ?? null;
@@ -1366,15 +1964,22 @@ export const tagField = defineBehavior({
     };
     return result as PartProps;
   },
-  // The agent bridge's tag field (Agent bridge): its values are its items,
-  // with their tags' texts, and the list isn't closed.
+  // The agent bridge's tag field (Agent bridge): its items are the options,
+  // then the values that aren't options, with their tags' texts, and the
+  // list isn't closed.
   agent: {
     kind: 'tag-field',
     state: {
+      open: (state, api) => (api.hasSuggestions() ? state.isOpen : undefined),
       value: (state) => state.value,
       query: (state) => state.inputValue,
     },
     actions: {
+      setOpen: {
+        args: ['boolean'],
+        run: (api, [isOn]) => (isOn ? api.open() : api.close()),
+        isShown: (api) => api.hasSuggestions(),
+      },
       add: {
         args: ['text'],
         run: (api, [typed]) => api.addText(String(typed), changeOf('action')),
@@ -1393,18 +1998,40 @@ export const tagField = defineBehavior({
         run: (api, [typed]) => api.setQuery(String(typed), changeOf('action')),
       },
     },
-    items: (api) =>
-      api.tags().map((tag) => ({
-        value: tag.key,
-        label: tag.textValue,
-        isDisabled: tag.isDisabled,
-      })),
+    items: (api) => {
+      const options = api.hasSuggestions()
+        ? collectionItems(api.search.api.collection())
+        : [];
+      const listed = new Set(options.map((option) => option.value));
+      return [
+        ...options,
+        ...api
+          .tags()
+          .filter((tag) => !listed.has(tag.key))
+          .map((tag) => ({
+            value: tag.key,
+            label: tag.textValue,
+            isDisabled: tag.isDisabled,
+          })),
+      ];
+    },
     isClosed: false,
   },
 });
 
-/** The parts focus within counts: the input and the tags (Focus). */
-const FOCUS_PARTS = ['root', 'wrapper', 'input', 'tagList'] as const;
+/**
+ * The parts focus within counts: the input, the tags, the button and the
+ * popup (Focus).
+ */
+const FOCUS_PARTS = [
+  'root',
+  'wrapper',
+  'input',
+  'tagList',
+  'button',
+  'popover',
+  'list',
+] as const;
 
 /**
  * Hides the `<select>` from sight but not from the browser, as Select's:
