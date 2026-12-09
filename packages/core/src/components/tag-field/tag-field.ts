@@ -147,6 +147,18 @@ interface CheckOptions {
   readonly canMatchFiltered?: boolean;
   /** Focus leaving the field: unlisted text is dropped, not refused. */
   readonly isLeaving?: boolean;
+  /**
+   * The agent's `setValue`: a text that is an option's key is that option,
+   * whole, before it is split or read as typed text (Agent bridge).
+   */
+  readonly isKeyFirst?: boolean;
+}
+
+/** A value's option as its tag remembers it (Suggestions). */
+interface PickedOption {
+  readonly textValue: string;
+  /** The consumer disabled it (`disabledKeys`, `isItemDisabled`). */
+  readonly isDisabled: boolean;
 }
 
 const defaultOptionCount = (count: number): string =>
@@ -494,16 +506,31 @@ export const tagField = defineBehavior({
         ) => boolean
       )(option.item);
 
-    // The option texts of the values, kept when an option leaves `items`
-    // until its value goes (Suggestions, UI Kit).
-    let remembered: ReadonlyMap<string, string> = new Map();
-    const optionTexts = ctx.memo(
-      () => [values(), options()] as const,
-      (keys, all): ReadonlyMap<string, string> => {
-        const next = new Map<string, string>();
+    // The options of the values, their texts and whether the consumer
+    // disabled them, kept when an option leaves `items` (a server-side
+    // filter) until its value goes (Suggestions, UI Kit), so its tag keeps
+    // its text and stays locked.
+    let remembered: ReadonlyMap<string, PickedOption> = new Map();
+    const pickedOptions = ctx.memo(
+      () =>
+        [values(), options(), lockedKeys(), props.isItemDisabled()] as const,
+      (
+        keys,
+        all,
+        _locked,
+        _isItemDisabled,
+      ): ReadonlyMap<string, PickedOption> => {
+        const next = new Map<string, PickedOption>();
         for (const key of keys) {
-          const text = all?.get(key)?.textValue || remembered.get(key);
-          if (text) next.set(key, text);
+          const option = all?.get(key);
+          const picked = option
+            ? {
+                textValue:
+                  option.textValue || remembered.get(key)?.textValue || '',
+                isDisabled: isOptionDisabled(option),
+              }
+            : remembered.get(key);
+          if (picked) next.set(key, picked);
         }
         remembered = next;
         return next;
@@ -515,18 +542,18 @@ export const tagField = defineBehavior({
      */
     const labelOf = (key: string) =>
       props.getTagTextValue()?.(key) ||
-      optionTexts().get(key) ||
+      pickedOptions().get(key)?.textValue ||
       optionOf(key)?.textValue ||
       key;
     /**
      * A value the user can't remove: in `disabledKeys`, or a picked option
-     * `isItemDisabled` disables (Props).
+     * `isItemDisabled` disables, now or as remembered (Props).
      */
     const isLocked = (key: string) =>
-      lockedKeys().has(key) || optionOf(key)?.isDisabled === true;
+      lockedKeys().has(key) || pickedOptions().get(key)?.isDisabled === true;
     /** An option's key, now or remembered: never marked invalid. */
     const isOptionKey = (key: string) =>
-      optionTexts().has(key) || optionOf(key) !== undefined;
+      pickedOptions().has(key) || optionOf(key) !== undefined;
 
     /** `validateTag`'s message for a value, or `null` when it passes. */
     const errorOf = (key: string): string | null => {
@@ -550,7 +577,7 @@ export const tagField = defineBehavior({
         [
           values(),
           lockedKeys(),
-          optionTexts(),
+          pickedOptions(),
           options(),
           props.getTagTextValue(),
           props.validateTag(),
@@ -722,9 +749,12 @@ export const tagField = defineBehavior({
         inputValue: props.inputValue.get(),
         onInputChange: (next: string, details: ChangeDetails) =>
           props.inputValue.set(next, details),
-        isOpen: isOpen.get(),
-        onOpenChange: (next: boolean, details: ChangeDetails) =>
-          isOpen.set(next, details),
+        // Without suggestions the list never opens, so nothing reports
+        // closing it, whatever `isOpen` says (Props).
+        isOpen: hasSuggestions() && isOpen.get(),
+        onOpenChange: (next: boolean, details: ChangeDetails) => {
+          if (hasSuggestions()) isOpen.set(next, details);
+        },
         popupTrigger: props.popoverTrigger(),
         filter: props.filter(),
         getKeywords: props.getKeywords(),
@@ -919,6 +949,27 @@ export const tagField = defineBehavior({
       if (message && doc)
         announce(message, { politeness: 'polite', document: doc });
     };
+    // With suggestions, what a commit or a pick added or removed is said
+    // after the option count that showing every option again announces: a
+    // task after the flush, so after the count, which clears the polite
+    // region a task after the flush's watcher (Descriptions and
+    // announcements). Said first, it would be gone before it was heard.
+    const afterCount = new Set<ReturnType<typeof setTimeout>>();
+    ctx.effect(() => () => {
+      for (const timer of afterCount) clearTimeout(timer);
+      afterCount.clear();
+    });
+    const announceChange = (message: string) => {
+      if (!message) return;
+      if (!hasSuggestions()) return announcePolitely(message);
+      ctx.afterFlush(() => {
+        const timer = setTimeout(() => {
+          afterCount.delete(timer);
+          announcePolitely(message);
+        });
+        afterCount.add(timer);
+      });
+    };
 
     /** A refusal with its message: `own`, else `rejectionMessage`'s. */
     const refusalOf = (
@@ -939,43 +990,64 @@ export const tagField = defineBehavior({
      * The option typed text names, with suggestions (The checks, 2): its
      * exact text, then its text ignoring case and accents, then its key,
      * all of `items` counting; then, where `canMatchFiltered`, the only
-     * enabled option the filter shows.
+     * enabled option the filter shows. Where options share the text, an
+     * enabled one that isn't `taken` yet comes first, as in Combobox.
      */
     const nameOption = (
       typed: string,
       canMatchFiltered: boolean,
+      isTaken: (key: string) => boolean,
     ): ListOption<unknown> | undefined => {
       const all = options();
       if (!all) return undefined;
-      const exact = all.options.find((option) => option.textValue === typed);
-      if (exact) return exact;
       const compare = search.api.collator();
-      const loose = all.options.find(
+      const exact = all.options.filter((option) => option.textValue === typed);
+      const loose = all.options.filter(
         (option) => compare.compare(option.textValue, typed) === 0,
       );
-      if (loose) return loose;
       const byKey = all.get(typed);
-      if (byKey || !canMatchFiltered) return byKey;
+      const named = [...exact, ...loose, ...(byKey ? [byKey] : [])];
+      const isFree = (option: ListOption<unknown>) =>
+        !isOptionDisabled(option) && !isTaken(option.key);
+      const found =
+        named.find(isFree) ??
+        named.find((option) => !isOptionDisabled(option)) ??
+        named[0];
+      if (found || !canMatchFiltered) return found;
       const matches = search.api.matchesFor(typed);
       if (!matches) return undefined;
-      const found = all.options.filter(
+      const shown = all.options.filter(
         (option) => matches.has(option.key) && !isOptionDisabled(option),
       );
-      return found.length === 1 ? found[0] : undefined;
+      return shown.length === 1 ? shown[0] : undefined;
     };
 
     /**
      * The checks, in order, for each part (Adding tags, The checks). Each
      * text is split at the delimiters first, whatever brought it, so no
-     * value holds one.
+     * value holds one; with `isKeyFirst`, a text that is an option's key
+     * is that option, whole.
      */
     const check = (
       texts: readonly string[],
       current: readonly string[] = values(),
-      { canMatchFiltered = false, isLeaving = false }: CheckOptions = {},
+      {
+        canMatchFiltered = false,
+        isLeaving = false,
+        isKeyFirst = false,
+      }: CheckOptions = {},
     ): Outcome => {
       const delimiters = props.delimiters();
-      const parts = texts.flatMap((each) => splitParts(each, delimiters));
+      const all = options();
+      const entries = texts.flatMap(
+        (each): { typed: string; option?: ListOption<unknown> }[] => {
+          const option = isKeyFirst ? all?.get(each) : undefined;
+          if (option) return [{ typed: each, option }];
+          return splitParts(each, delimiters).map((part) => ({
+            typed: part.trim(),
+          }));
+        },
+      );
       const has = new Set(current);
       const locked = lockedKeys();
       const maxTags = props.maxTags();
@@ -985,12 +1057,15 @@ export const tagField = defineBehavior({
       const accepted: string[] = [];
       const refused: TagFieldShownRejection[] = [];
       const duplicates: TagFieldShownRejection[] = [];
-      for (const part of parts) {
-        const typed = part.trim();
+      const isTaken = (key: string) => has.has(key) || accepted.includes(key);
+      for (const entry of entries) {
+        const { typed } = entry;
         if (typed === '') continue;
-        const option = hasSuggestions()
-          ? nameOption(typed, canMatchFiltered)
-          : undefined;
+        const option =
+          entry.option ??
+          (hasSuggestions()
+            ? nameOption(typed, canMatchFiltered, isTaken)
+            : undefined);
         let tag: string;
         if (option) {
           // Its key is the value, never normalized or validated.
@@ -1012,7 +1087,7 @@ export const tagField = defineBehavior({
             continue;
           }
         }
-        if (has.has(tag) || accepted.includes(tag)) {
+        if (isTaken(tag)) {
           duplicates.push(refusalOf('duplicate', typed));
         } else if (current.length + accepted.length >= maxTags) {
           refused.push(refusalOf('limit', typed));
@@ -1107,7 +1182,7 @@ export const tagField = defineBehavior({
         writeText();
         // An open list stays open, showing every option (The checks).
         search.actions.showAll();
-        announcePolitely(props.addAnnouncement()(labels));
+        announceChange(props.addAnnouncement()(labels));
       });
       return isTaken;
     };
@@ -1213,9 +1288,11 @@ export const tagField = defineBehavior({
       const wanted = new Set(keys);
       const current = values();
       const kept = current.filter((key) => wanted.has(key) || isLocked(key));
+      // Each a key: an option's whole, else text split as typed.
       const outcome = check(
         keys.filter((key) => !current.includes(key)),
         kept,
+        { isKeyFirst: true },
       );
       if (outcome.refused.length > 0) return false;
       const next = [...kept, ...outcome.accepted];
@@ -1280,10 +1357,10 @@ export const tagField = defineBehavior({
         setText('', change);
         search.actions.showAll();
         if (removedLabels.length > 0) {
-          announcePolitely(props.removeAnnouncement()(removedLabels));
+          announceChange(props.removeAnnouncement()(removedLabels));
         }
         if (addedLabels.length > 0) {
-          announcePolitely(props.addAnnouncement()(addedLabels));
+          announceChange(props.addAnnouncement()(addedLabels));
         }
       });
     };
@@ -1510,7 +1587,9 @@ export const tagField = defineBehavior({
     // Focus moving to a tag closes the list and keeps the text (Suggestions):
     // the tags aren't Autocomplete's parts, but a root holds both.
     const onTagListFocusIn = (focusEvent: FocusEvent) => {
-      if (isOpen.get()) isOpen.set(false, changeOf('blur', focusEvent));
+      if (hasSuggestions() && isOpen.get()) {
+        isOpen.set(false, changeOf('blur', focusEvent));
+      }
     };
 
     // A tag's keys besides TagGroup's (Keyboard, on a tag).
@@ -1559,9 +1638,14 @@ export const tagField = defineBehavior({
     // focus adds nothing.
     const onFocusChange = (isFocusWithin: boolean) => {
       if (!isFocusWithin && !holdsFocus()) {
-        if (text().trim() === '') refusal.set(null);
-        else if (props.shouldCommitOnBlur()) {
+        if (text().trim() !== '' && props.shouldCommitOnBlur()) {
           commitText(changeOf('commit', undefined, inputElement()), true);
+        }
+        // Nothing left in the input, once the text was added: a refused
+        // duplicate, which leaves it, doesn't leave an empty field invalid
+        // (Refusals).
+        if (text().trim() === '' || refusal.get()?.reason === 'duplicate') {
+          refusal.set(null);
         }
       }
       ctx.emit('focusChange', isFocusWithin);
@@ -1690,8 +1774,12 @@ export const tagField = defineBehavior({
       hasSuggestions,
       // As a press on the button opens it; nothing without suggestions
       // (Actions).
-      open: () => search.actions.open(),
-      close: () => search.actions.close(),
+      open: () => {
+        if (hasSuggestions()) search.actions.open();
+      },
+      close: () => {
+        if (hasSuggestions()) search.actions.close();
+      },
       /** Clears the text and every value that isn't locked (Actions). */
       clear: () => {
         clearValues(changeOf('action'), false);
