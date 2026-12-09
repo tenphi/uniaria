@@ -60,6 +60,17 @@ describe('the prebuilt stylesheets', () => {
     );
   });
 
+  // Tasty reads a number as pixels, so `lineHeight: 1` gives `1px`: a
+  // unitless line height has to be a string.
+  test('no line height is in pixels', () => {
+    const inPixels = COMPONENT_NAMES.flatMap((name) =>
+      [...file(`${name}.css`).matchAll(/line-height: [^;]*\dpx[^;]*/g)].map(
+        ([match]) => `${name}: ${match}`,
+      ),
+    );
+    expect(inPixels).toEqual([]);
+  });
+
   test('a build is deterministic', () => {
     expect(buildCss()).toBe(buildCss());
   });

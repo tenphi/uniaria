@@ -143,7 +143,7 @@ export const tagStyles = {
     fontFamily: 'inherit',
     // eslint-disable-next-line tasty/prefer-shorthand-property -- no presets
     fontSize: '$uni-font-size',
-    lineHeight: 1,
+    lineHeight: '1',
     cursor: 'pointer',
     transition: {
       '': 'fill $uni-transition',
