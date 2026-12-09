@@ -250,10 +250,19 @@ Field gains an `errorText` part (Changes to approved specs).
 | isDisabled         | `boolean`                              | `false`    | no       | —            | Disables every bound field.                                                                                                                                                                            |
 | isReadOnly         | `boolean`                              | `false`    | no       | —            | Makes every bound field read-only.                                                                                                                                                                     |
 
-`handleSubmit` is a function prop, not an event: an event can't be waited
-for, and an event named `submit` would also collide with the native `submit`
-that bubbles through `<uni-form>`. It isn't called `onSubmit`, which
-UniAria keeps for event callbacks.
+`handleSubmit` is a function prop, not an event. Form's own events
+(`submitted`, `submitFailed`, `valuesChange`) are plain events that report
+what happened: nothing waits for them. An action event
+(`event({ isAction: true })`, the change details spec's Action events in
+`../change-details.md`) can be waited for, but it wouldn't do for the
+submit: whether `handleSubmit` is there decides the submit (without it, a
+valid form posts natively), and an element can't tell whether anyone
+listens for an event; it takes the submit's `signal`; and what it throws,
+synchronously too, is the submit's failure (`submitError`), where an
+action event's callback that throws just throws. An event named `submit`
+would also collide with the native `submit` that bubbles through
+`<uni-form>`. It isn't called `onSubmit`, which UniAria keeps for event
+callbacks.
 
 Element attributes: `submit-values`, `validation-trigger`,
 `validation-delay`, `disabled`, `readonly`. `defaultValues`,

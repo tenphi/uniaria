@@ -5,7 +5,9 @@
  *
  * - **Find in page.** With `isFindable()`, a closed panel is
  *   `hidden="until-found"`, so find in page reaches its text and, on a
- *   match, fires `beforematch`: `onReveal(event)` opens it. The feature
+ *   match, fires `beforematch`: `onReveal(event)` opens it. The panel is
+ *   bound (its `beforematch` listener and `hidden` observer) only while
+ *   `isFindable()` is on, as Tabs binds its panels. The feature
  *   isn't Baseline (no Safari), so it is detected; without it the panel is
  *   plain `hidden`. The browser removes `hidden` on a match even when the
  *   opening is refused (a controlled value), so the attribute is put back.
@@ -274,11 +276,18 @@ export function createPanel(
     };
   });
 
-  partEffect(ctx, options.part, (panel) =>
-    findable.bind(panel, {
-      hidden,
-      onReveal: (event) => options.onReveal?.(event),
-    }),
+  // Bound only while findable, as Tabs binds its panels: a panel otherwise
+  // gets no observer and no `beforematch` listener, so a script's event
+  // can't open one that find in page doesn't reach.
+  partEffect(
+    ctx,
+    options.part,
+    (panel) =>
+      findable.bind(panel, {
+        hidden,
+        onReveal: (event) => options.onReveal?.(event),
+      }),
+    () => options.isFindable?.() ?? false,
   );
 
   return {

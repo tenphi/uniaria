@@ -340,7 +340,9 @@ takes the finding part as `createFindable` (2026-12-08, #362), behind its
 `isFindable` prop: one per Tabs, binding each panel while the prop is on (a
 `hidden` observer and a `beforematch` listener per panel, none while it is
 off), so the panel being revealed keeps `until-found` while the browser
-removes it, and only that one. Tabs takes no presence or size variables
+removes it, and only that one. `createPanel` binds its one panel the same
+way, only while `isFindable()` is on, so a disclosure that isn't findable
+(or is disabled) takes no `beforematch`, a script's included. Tabs takes no presence or size variables
 from it, since its panels show at once.
 
 The selection indicator (2026-12-08, #362) is UI SDK's `bindIndicator` as
