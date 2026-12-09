@@ -381,13 +381,49 @@ export const uniScreenReaderSpoken: BrowserCommand<[]> = async () => {
   return fresh;
 };
 
+/**
+ * A command's failure as Vitest can send it to the page: a plain `Error`
+ * whose message lists the error's causes. Vitest copies each `Error` it
+ * meets into a new object, so it never recognizes one it has met before,
+ * and an error that leads back to itself is copied until Node runs out of
+ * memory. Node's error for a timed-out `execFileSync` holds itself as its
+ * `error`, and Guidepup's "VoiceOver cannot be started" has one as its cause
+ * when VoiceOver's start request times out: the nightly run crashed instead
+ * of reporting it (#258).
+ */
+export function plainError(error: unknown): Error {
+  const messages: string[] = [];
+  const seen = new Set<unknown>();
+  for (
+    let current = error;
+    current !== undefined && !seen.has(current);
+    current = current instanceof Error ? current.cause : undefined
+  ) {
+    seen.add(current);
+    messages.push(current instanceof Error ? current.message : String(current));
+  }
+  return new Error(messages.join('\nCaused by: '));
+}
+
+function withPlainErrors<Payload extends unknown[]>(
+  command: BrowserCommand<Payload>,
+): BrowserCommand<Payload> {
+  return async (context, ...payload) => {
+    try {
+      return await command(context, ...payload);
+    } catch (error) {
+      throw plainError(error);
+    }
+  };
+}
+
 export const screenReaderCommands = {
-  uniScreenReaderStart,
-  uniScreenReaderStop,
-  uniScreenReaderSettle,
-  uniScreenReaderPress,
-  uniScreenReaderType,
-  uniScreenReaderNext,
-  uniScreenReaderReadFocus,
-  uniScreenReaderSpoken,
+  uniScreenReaderStart: withPlainErrors(uniScreenReaderStart),
+  uniScreenReaderStop: withPlainErrors(uniScreenReaderStop),
+  uniScreenReaderSettle: withPlainErrors(uniScreenReaderSettle),
+  uniScreenReaderPress: withPlainErrors(uniScreenReaderPress),
+  uniScreenReaderType: withPlainErrors(uniScreenReaderType),
+  uniScreenReaderNext: withPlainErrors(uniScreenReaderNext),
+  uniScreenReaderReadFocus: withPlainErrors(uniScreenReaderReadFocus),
+  uniScreenReaderSpoken: withPlainErrors(uniScreenReaderSpoken),
 };
