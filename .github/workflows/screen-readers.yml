@@ -67,7 +67,7 @@ jobs:
       # `Error.isError`, which Node 22 lacks, so on 22 a failed setup
       # crashes before it logs its cause (#258).
       - name: Setup Node.js
-        uses: actions/setup-node@v7.0.0
+        uses: actions/setup-node@v7.1.0
         with:
           node-version: 24
           cache: pnpm
