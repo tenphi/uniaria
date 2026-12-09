@@ -114,6 +114,11 @@ interface Internal<D extends AnyDefinition> {
   >;
   readonly getItemProps: (part: string, key: string) => ReactPartProps;
   /**
+   * Items rendered since the owner last committed, by part and key, with
+   * the store's version they rendered at; an item that unmounts leaves.
+   */
+  readonly renderedItems: Map<string, number>;
+  /**
    * Item elements React attached or detached since the last flush, per part
    * and key: each row has its own ref, so a commit that swaps a range of
    * rows reaches the binder as one batch, in a microtask.
@@ -294,9 +299,10 @@ function createGetItemProps<D extends AnyDefinition>(
   internal: () => Internal<D>,
 ): (part: string, key: string) => ReactPartProps {
   return (part, key) => {
-    const { instance, binder, itemHandlers, items } = internal();
+    const { instance, binder, itemHandlers, items, renderedItems } = internal();
     const props = instance.connectItem(part as never, key);
     const id = `${part}\n${key}`;
+    renderedItems.set(id, instance.getSnapshot());
     let item = items.get(id);
     if (!item) {
       const ref = (element: Element | null) => {
@@ -335,8 +341,15 @@ function createGetItemProps<D extends AnyDefinition>(
           current.attaching.set(id, { part, key, element });
         }
         // An item that unmounts takes its cache with it; a remount gets a
-        // new ref.
-        if (!element && entry?.ref === ref) current.items.delete(id);
+        // new ref, and the old one's detach leaves the new one's alone. Its
+        // render record goes too: rows a child component renders commit
+        // without the owner, whose layout effect clears the records, so a
+        // list scrolled through thousands of rows would keep them all. The
+        // rewrite covers the items the owner renders in its own commit.
+        if (!element && entry?.ref === ref) {
+          current.items.delete(id);
+          current.renderedItems.delete(id);
+        }
       };
       item = { ref };
       items.set(id, item);
@@ -368,6 +381,51 @@ function createGetItemProps<D extends AnyDefinition>(
     item.rendered = { props, react };
     return react;
   };
+}
+
+const NO_ITEMS: readonly string[] = [];
+
+/**
+ * The items rendered before the store last flushed, which React may have
+ * committed with older props than the binder wrote. A flush in the middle
+ * of React's commit (a focused item that blurs as React removes its
+ * `tabindex`, with the render's props already on the instance) lets the
+ * binder write the newer props first, and React then writes the render's
+ * over them.
+ */
+function itemsRenderedBeforeFlush(
+  internal: Internal<AnyDefinition>,
+): readonly string[] {
+  const { instance, renderedItems } = internal;
+  if (renderedItems.size === 0) return NO_ITEMS;
+  const version = instance.getSnapshot();
+  const ids: string[] = [];
+  for (const [id, rendered] of renderedItems) {
+    if (rendered !== version) ids.push(id);
+  }
+  renderedItems.clear();
+  return ids;
+}
+
+/**
+ * Has the binder write again each of `ids` whose rendered props are no
+ * longer current, since it skips an item whose props it wrote last.
+ */
+function rewriteStaleItems(
+  internal: Internal<AnyDefinition>,
+  ids: readonly string[],
+): void {
+  const { instance, binder, items } = internal;
+  for (const id of ids) {
+    const rendered = items.get(id)?.rendered;
+    if (!rendered) continue;
+    const at = id.indexOf('\n');
+    const part = id.slice(0, at);
+    const key = id.slice(at + 1);
+    if (instance.connectItem(part as never, key) !== rendered.props) {
+      binder.rewriteItem(part, key);
+    }
+  }
 }
 
 function toReactParts<D extends AnyDefinition>(
@@ -463,6 +521,7 @@ export function useBehavior<D extends AnyDefinition>(
       listened: new Map(),
       items: new Map(),
       getItemProps: createGetItemProps(() => ref.current!),
+      renderedItems: new Map(),
       attaching: new Map(),
       defaults: new Map(),
       checked: new WeakSet(),
@@ -587,6 +646,10 @@ export function useBehavior<D extends AnyDefinition>(
     // This render's props, which the end of a task between render and
     // commit gave back (`rendered`).
     internal.committed = props;
+    // Before this effect flushes the store itself.
+    const flushed = itemsRenderedBeforeFlush(
+      internal as Internal<AnyDefinition>,
+    );
     applyProps(internal as Internal<AnyDefinition>, props);
     flushAttaching(internal);
     // A part rendered after mount, or on another element, answers too.
@@ -597,6 +660,7 @@ export function useBehavior<D extends AnyDefinition>(
     } finally {
       syncing.delete(instance);
     }
+    rewriteStaleItems(internal as Internal<AnyDefinition>, flushed);
   });
 
   const connected = instance.connect();

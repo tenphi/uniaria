@@ -5704,6 +5704,19 @@
               "type": { "text": "boolean" },
               "default": "false",
               "fieldName": "isDisabled"
+            },
+            {
+              "name": "disabled-handle-keys",
+              "description": "The handles people can't move, by the key of the panel before each (see Disabled handles).",
+              "type": { "text": "readonly string[]" },
+              "default": "[]",
+              "fieldName": "disabledHandleKeys"
+            },
+            {
+              "name": "storage-key",
+              "description": "Saves the layout under this key and starts from it (see Saving the layout).",
+              "type": { "text": "string" },
+              "fieldName": "storageKey"
             }
           ],
           "members": [
@@ -5758,6 +5771,27 @@
               "description": "No drags and no keys; the handles leave the tab order. Ends a drag, as finished.",
               "default": "false",
               "attribute": "disabled"
+            },
+            {
+              "kind": "field",
+              "name": "disabledHandleKeys",
+              "type": { "text": "readonly string[]" },
+              "description": "The handles people can't move, by the key of the panel before each (see Disabled handles).",
+              "default": "[]",
+              "attribute": "disabled-handle-keys"
+            },
+            {
+              "kind": "field",
+              "name": "storageKey",
+              "type": { "text": "string" },
+              "description": "Saves the layout under this key and starts from it (see Saving the layout).",
+              "attribute": "storage-key"
+            },
+            {
+              "kind": "field",
+              "name": "storage",
+              "type": { "text": "ValueStorage" },
+              "description": "Where `storageKey` saves: a storage from `@uniaria/core/preferences`, or your own."
             },
             {
               "kind": "field",

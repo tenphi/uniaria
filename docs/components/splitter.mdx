@@ -229,19 +229,45 @@ at their sizes. The handles carry no value and take no keys until the first meas
 
 ### Saving the layout
 
-Save `layoutcommit`'s layout where you like (a cookie a server reads, a user
-setting) and pass it back as `defaultLayout`. A cookie lets the server
-render the saved layout:
+With a `storageKey`, the splitter saves its layout under that key each time
+a change is done (on `layoutcommit`) and starts from it on the next visit,
+before `defaultLayout`. It saves to `localStorage` unless you pass another
+`storage` from [`@uniaria/core/preferences`](../api/preferences.md):
 
 ```tsx
-const split = useSplitter({
-  panels,
-  defaultLayout: readLayoutCookie(),
-  onLayoutCommit: (layout) => {
-    document.cookie = `layout=${JSON.stringify(layout)}; path=/`;
-  },
-});
+const split = useSplitter({ panels, storageKey: 'editor-layout' });
 ```
+
+What is saved is a JSON object with an entry for each set of panels the
+splitter has had, under their keys joined with commas (`"files,editor"`),
+each panel's size in percent. When a panel that went comes back, the panels
+get back the sizes they had with it. An entry that misses a panel, text
+that isn't JSON and a storage that throws read as nothing saved, and a
+storage that is blocked or full keeps the layout for this visit: none of
+them warns. A layout you control is saved too, once you pass it back.
+Another tab's save isn't followed, and changing `storageKey` or `storage`
+moves nothing: the next change saves there.
+
+`localStorage` is read once the splitter starts, so a page rendered on the
+server shows the saved layout only after it hydrates. A cookie storage
+renders it from the server: make one per request on the server, from its
+`Cookie` header, and one in the browser:
+
+```tsx
+import { createCookieStorage } from '@uniaria/core/preferences';
+
+// On the server, from the request; in the browser, without `cookie`.
+const storage = createCookieStorage({ cookie: request?.headers.get('cookie') });
+
+const split = useSplitter({ panels, storageKey: 'editor-layout', storage });
+```
+
+On `<uni-splitter>`, `storage` is a property. Set it before the element
+connects, before you add it to the page or import its element: a storage
+set later only takes the next save.
+
+To save the layout elsewhere (a user setting), leave out `storageKey`,
+save `layoutcommit`'s layout yourself and pass it back as `defaultLayout`.
 
 ### Pixel sizes that stay
 
@@ -274,6 +300,26 @@ Expanding puts a panel back at the size it had before it collapsed, or its
 minimum. A panel collapsed to 0 gets `inert`, so its content leaves the tab
 order and the accessibility tree, and keeps its state. Read which panels are
 collapsed from the `collapsedKeys` state.
+
+### Disabled handles
+
+`disabledHandleKeys` lists the handles people can't move, each by the key of
+the panel before it, as its `data-key`: a pinned sidebar beside panels that
+still resize. A disabled handle leaves the tab order and gets
+`aria-disabled="true"` and `data-disabled`, on it alone; it keeps its
+values, so a screen reader still reads its size. It takes no press, drag,
+key, double-click or hover.
+
+The other handles stop at it: a drag, a key, Home, End, Enter or a
+double-click that reaches it stops there, and the panels past it keep their
+sizes. Their `aria-valuemin` and `aria-valuemax` say so. The app still moves
+panels across it: `collapse()`, `expand()`, a `layout` you pass and the space
+changing all do. Disabling the handle being dragged ends the drag, as
+finished, and a held key commits.
+
+```tsx
+const split = useSplitter({ panels, disabledHandleKeys: ['files'] });
+```
 
 ### Panels from markup
 
@@ -322,14 +368,17 @@ Vue, merge your inline styles with the part's
 
 ## Props
 
-| Prop                       | Attribute               | Type                               | Default                | Description                                                                                      |
-| -------------------------- | ----------------------- | ---------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------ |
-| `panels`                   | — (property, or markup) | `readonly Panel[]`                 | `[]`                   | The panels, in order (see Panels and sizes). The element reads them from its markup while unset. |
-| `layout` / `defaultLayout` | `default-layout` (JSON) | `Readonly<Record<string, number>>` | from the panels' sizes | Each panel's size in percent, by key. Reported by `layoutchange`.                                |
-| `orientation`              | `orientation`           | `'horizontal' \| 'vertical'`       | `'horizontal'`         | Side by side, or stacked.                                                                        |
-| `step`                     | `step`                  | `number`                           | `1`                    | An arrow key's move, in percent.                                                                 |
-| `pageStep`                 | `page-step`             | `number`                           | `10`                   | Shift with an arrow, in percent.                                                                 |
-| `isDisabled`               | `disabled`              | `boolean`                          | `false`                | No drags and no keys; the handles leave the tab order. Ends a drag, as finished.                 |
+| Prop                       | Attribute                     | Type                               | Default                | Description                                                                                      |
+| -------------------------- | ----------------------------- | ---------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------ |
+| `panels`                   | — (property, or markup)       | `readonly Panel[]`                 | `[]`                   | The panels, in order (see Panels and sizes). The element reads them from its markup while unset. |
+| `layout` / `defaultLayout` | `default-layout` (JSON)       | `Readonly<Record<string, number>>` | from the panels' sizes | Each panel's size in percent, by key. Reported by `layoutchange`.                                |
+| `orientation`              | `orientation`                 | `'horizontal' \| 'vertical'`       | `'horizontal'`         | Side by side, or stacked.                                                                        |
+| `step`                     | `step`                        | `number`                           | `1`                    | An arrow key's move, in percent.                                                                 |
+| `pageStep`                 | `page-step`                   | `number`                           | `10`                   | Shift with an arrow, in percent.                                                                 |
+| `isDisabled`               | `disabled`                    | `boolean`                          | `false`                | No drags and no keys; the handles leave the tab order. Ends a drag, as finished.                 |
+| `disabledHandleKeys`       | `disabled-handle-keys` (JSON) | `readonly string[]`                | `[]`                   | The handles people can't move, by the key of the panel before each (see Disabled handles).       |
+| `storageKey`               | `storage-key`                 | `string`                           | —                      | Saves the layout under this key and starts from it (see Saving the layout).                      |
+| `storage`                  | — (property)                  | `ValueStorage`                     | `localStorage`         | Where `storageKey` saves: a storage from `@uniaria/core/preferences`, or your own.               |
 
 Development builds warn when a handle has no name, and when a key appears
 twice.
@@ -407,7 +456,7 @@ On the custom element, read `element.layout` or
 | `data-focused`, `data-focus-visible` | handle               | The handle has focus; from the keyboard.                                     |
 | `data-collapsed`                     | panel                | The panel is at its collapsed size.                                          |
 | `data-collapsible`                   | panel                | The panel can collapse.                                                      |
-| `data-disabled`                      | every part           | The splitter is disabled.                                                    |
+| `data-disabled`                      | every part; a handle | The splitter is disabled; on a handle alone, that handle is.                 |
 
 State attributes are present or absent, never `"false"`. The look of a
 handle is yours: its size, line, grip and cursor. A thin handle is easier to
@@ -445,9 +494,11 @@ the border color, the accent's border while the pointer is over it or drags
 it, with the focus ring around it on keyboard focus. Its pointer area is 8
 pixels across, centered on the line, and 24 under a coarse pointer. The
 cursor is the resize one on the handle, and on the whole splitter while a
-drag is on. Disabled, the line takes the disabled border color and the
-handle the default cursor. Panels scroll their content, and ease their size
-when a key or a collapse changes it, never during a drag.
+drag is on. Disabled, the splitter or a handle on its own, the line takes
+the disabled border color, the handle the default cursor and no area
+beyond the line. Panels scroll
+their content, and ease their size when a key or a collapse changes it,
+never during a drag.
 
 ## Keyboard
 
@@ -490,12 +541,16 @@ on to the next panel on that side, so one handle can push several panels.
 - **Spoken output.** A handle labelled "Files", with the panel before at 25%
   and able to go from 10% to 60%, reads "separator, Files, orientated
   vertically, max value 60, min value 10, 1 control, 25". "1 control" is the
-  panel before.
+  panel before. A disabled handle adds "disabled" before its value.
 - **Agents.** The [agent bridge](../guide/agents.md) lists a splitter as
   `resizable`, with its `layout` and its `collapsed` panels as state, and the
   actions `setLayout` (every panel's size by key; the step fails, changing
   nothing, when a panel is missing or the bounds would change the layout),
-  `collapse` and `expand`.
+  `collapse` and `expand`. An agent acts for a person, so it moves panels
+  only across handles a person can drag: `setLayout` fails when a disabled
+  handle would move, and `collapse` and `expand` stop at disabled handles,
+  failing when they can't. A splitter with a `storageKey` saves what an
+  agent changes, as it saves a person's changes.
 
 ## Compared with other libraries
 
@@ -513,8 +568,12 @@ React Aria has no splitter.
   Kit's double-click does. A single click does nothing: UI Kit's collapses.
 - **Shift with an arrow** takes a page step, as UI SDK and UI Kit do; the
   APG has no such key.
-- **No hit area beyond the handle**, no cursor on the whole page and no
-  saving to `localStorage`, which UI SDK has: your CSS sizes the handle and
-  sets the cursor, and you save the layout where you like.
+- **Saving** to `localStorage`, or to a cookie the server renders from,
+  with `storageKey`, as UI SDK's `autoSaveId`. UniAria uses the key as
+  given, and keeps an entry for each set of panels, as UI SDK does.
+- **Disabling one handle**, as UI SDK's handle `disabled`: moves stop at
+  it, and an agent can't move panels across it.
+- **No hit area beyond the handle** and no cursor on the whole page, which
+  UI SDK has: your CSS sizes the handle and sets the cursor.
 - **Server HTML** carries the handles' values when the sizes are in
   percent. UI SDK renders none.

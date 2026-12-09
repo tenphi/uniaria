@@ -2299,6 +2299,20 @@
             "value": "No drags and no keys; the handles leave the tab order. Ends a drag, as finished."
           },
           "valueSet": "v"
+        },
+        {
+          "name": "disabled-handle-keys",
+          "description": {
+            "kind": "markdown",
+            "value": "The handles people can't move, by the key of the panel before each (see Disabled handles)."
+          }
+        },
+        {
+          "name": "storage-key",
+          "description": {
+            "kind": "markdown",
+            "value": "Saves the layout under this key and starts from it (see Saving the layout)."
+          }
         }
       ],
       "references": [

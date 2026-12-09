@@ -16,12 +16,13 @@
 /**
  * The splitter's layout math (spec, `./spec.md`), with no DOM: sizes and
  * their units, the bounds each panel puts on the layout, and how a layout
- * moves when a handle does. UI SDK's `resizable` rules, without its locked
- * handles, plus `keepPixels` for panels that keep their size when the space
- * changes (Resolved questions 2).
+ * moves when a handle does. UI SDK's `resizable` rules, with its locked
+ * handles (`disabledHandleKeys`: a move stops at one, as UI SDK's
+ * `shrinkable` does), plus `keepPixels` for panels that keep their size when
+ * the space changes (Resolved questions 2).
  *
  * A layout here is an array in panel order; the definition keys it. Handle
- * `i` sits between panels `i` and `i + 1`.
+ * `i` sits between panels `i` and `i + 1`; `locked[i]` says it can't move.
  */
 
 /** A size: a number is percent; `px` and `rem` keep their unit. */
@@ -155,16 +156,31 @@ export function settle(
     : panel.min;
 }
 
+/** No handle locked. */
+const UNLOCKED: readonly boolean[] = [];
+
 /**
  * The panels a move shrinks, from the handle outward: the one next to it,
- * then each one past it.
+ * then each one past it, up to a locked handle, since shrinking the panel
+ * past one would move it.
  */
-function shrinkable(count: number, handle: number, isForward: boolean) {
+function shrinkable(
+  count: number,
+  handle: number,
+  isForward: boolean,
+  locked: readonly boolean[],
+) {
   const indices: number[] = [];
   if (isForward) {
-    for (let index = handle + 1; index < count; index++) indices.push(index);
+    for (let index = handle + 1; index < count; index++) {
+      if (index > handle + 1 && locked[index - 1]) break;
+      indices.push(index);
+    }
   } else {
-    for (let index = handle; index >= 0; index--) indices.push(index);
+    for (let index = handle; index >= 0; index--) {
+      if (index < handle && locked[index]) break;
+      indices.push(index);
+    }
   }
   return indices;
 }
@@ -173,8 +189,9 @@ function shrinkable(count: number, handle: number, isForward: boolean) {
  * The layout after moving handle `handle` by `delta` percent; positive
  * moves it toward the end. The panel on the side it moves away from grows;
  * the other side shrinks from the handle outward, so a panel at its
- * minimum passes the rest to the next one (Keyboard). Returns the same
- * array when nothing can move.
+ * minimum passes the rest to the next one (Keyboard), up to a locked
+ * handle. Returns the same array when nothing can move, as for a locked
+ * handle.
  */
 export function resizeAt(
   layout: readonly number[],
@@ -182,13 +199,19 @@ export function resizeAt(
   handle: number,
   delta: number,
   threshold = 0.5,
+  locked: readonly boolean[] = UNLOCKED,
 ): readonly number[] {
-  if (Math.abs(delta) < EPSILON || handle < 0 || handle >= layout.length - 1) {
+  if (
+    Math.abs(delta) < EPSILON ||
+    handle < 0 ||
+    handle >= layout.length - 1 ||
+    locked[handle]
+  ) {
     return layout;
   }
   const isForward = delta > 0;
   const pivot = isForward ? handle : handle + 1;
-  const shrinking = shrinkable(layout.length, handle, isForward);
+  const shrinking = shrinkable(layout.length, handle, isForward, locked);
   const start = layout[pivot]!;
   const room = panels[pivot]!.max - start;
   const capacity = sum(
@@ -245,21 +268,82 @@ export const endDelta = (
 
 /**
  * The range a handle's panel can take from here: its `aria-valuemin` and
- * `aria-valuemax`.
+ * `aria-valuemax`, stopping at the other locked handles. A locked handle
+ * keeps its own range, so a screen reader still reads its size.
  */
 export function handleBounds(
   layout: readonly number[],
   panels: readonly PanelBounds[],
   handle: number,
+  locked: readonly boolean[] = UNLOCKED,
 ): { readonly min: number; readonly max: number } {
+  const others = locked[handle]
+    ? locked.map((isLocked, index) => isLocked && index !== handle)
+    : locked;
+  const reach = (delta: number) =>
+    resizeAt(layout, panels, handle, delta, 1, others)[handle]!;
   return {
-    min: resizeAt(layout, panels, handle, homeDelta(layout, panels, handle), 1)[
-      handle
-    ]!,
-    max: resizeAt(layout, panels, handle, endDelta(layout, panels, handle), 1)[
-      handle
-    ]!,
+    min: reach(homeDelta(layout, panels, handle)),
+    max: reach(endDelta(layout, panels, handle)),
   };
+}
+
+/** Where each handle sits, in percent from the start. */
+function edges(layout: readonly number[]): number[] {
+  const result: number[] = [];
+  let total = 0;
+  for (let index = 0; index < layout.length - 1; index++) {
+    total += layout[index]!;
+    result.push(total);
+  }
+  return result;
+}
+
+/**
+ * `next` with every locked handle where it sits in `current`, the panels
+ * between two of them scaled to the room between them, so a layout an
+ * agent sets in rounded numbers keeps them exactly. `null` when a locked
+ * handle would move more than `tolerance`, or a scaled panel would leave
+ * its bounds, which fitting would then take back from a locked handle.
+ */
+export function keepLocked(
+  current: readonly number[],
+  next: readonly number[],
+  locked: readonly boolean[],
+  panels: readonly PanelBounds[],
+  tolerance: number,
+): readonly number[] | null {
+  if (!locked.some(Boolean)) return next;
+  const was = edges(current);
+  const now = edges(next);
+  if (
+    was.some(
+      (edge, index) =>
+        locked[index] && Math.abs(edge - now[index]!) > tolerance,
+    )
+  ) {
+    return null;
+  }
+  const result = next.slice();
+  let first = 0;
+  for (let handle = 0; handle <= was.length; handle++) {
+    if (handle < was.length && !locked[handle]) continue;
+    // Panels `first` to `handle` sit between two locked handles, or an end.
+    const room = sum(current.slice(first, handle + 1));
+    const given = sum(next.slice(first, handle + 1));
+    for (let index = first; index <= handle; index++) {
+      result[index] =
+        given > EPSILON
+          ? (next[index]! / given) * room
+          : index === handle
+            ? room
+            : 0;
+    }
+    first = handle + 1;
+  }
+  return result.every((size, index) => isAllowed(panels[index]!, size))
+    ? result
+    : null;
 }
 
 /**
@@ -357,7 +441,8 @@ export function carryLayout(
 
 /**
  * The layout with one panel at `target`, through the handle after it, or
- * the one before it when that gets closer, as for the last panel.
+ * the one before it when that gets closer, as for the last panel; a locked
+ * handle moves nothing.
  */
 export function resizePanel(
   layout: readonly number[],
@@ -365,14 +450,17 @@ export function resizePanel(
   index: number,
   target: number,
   threshold = 1,
+  locked: readonly boolean[] = UNLOCKED,
 ): readonly number[] {
   const delta = target - layout[index]!;
   const candidates: (readonly number[])[] = [];
   if (index < layout.length - 1) {
-    candidates.push(resizeAt(layout, panels, index, delta, threshold));
+    candidates.push(resizeAt(layout, panels, index, delta, threshold, locked));
   }
   if (index > 0) {
-    candidates.push(resizeAt(layout, panels, index - 1, -delta, threshold));
+    candidates.push(
+      resizeAt(layout, panels, index - 1, -delta, threshold, locked),
+    );
   }
   let best = layout;
   for (const candidate of candidates) {

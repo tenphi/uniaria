@@ -794,6 +794,40 @@ function Rows({
   );
 }
 
+/**
+ * Rows that take focus unless disabled, and mark the focused one. They hear
+ * a blur on the element, as `createFocusWithin` does: React dispatches none
+ * of its own events during a commit.
+ */
+const focusableRows = defineBehavior({
+  name: 'focusable-rows',
+  parts: ['list'],
+  itemParts: ['row'],
+  props: { isDisabled: prop(false) },
+  setup(ctx) {
+    const focused = ctx.state<string | null>(null);
+    const focus = (key: string | null) => {
+      focused.set(key);
+      ctx.invalidateItems();
+    };
+    ctx.itemEffect('row', (_key, element) => {
+      const row = element as HTMLElement;
+      const onFocusOut = () => ctx.batch(() => focus(null));
+      row.addEventListener('focusout', onFocusOut);
+      return () => row.removeEventListener('focusout', onFocusOut);
+    });
+    return { focused: () => focused.get(), focus };
+  },
+  connect: () => ({ list: { attrs: { role: 'group' } } }),
+  connectItem: ({ props, api }, _part, key) => ({
+    attrs: {
+      tabindex: props.isDisabled() ? undefined : '0',
+      'data-focused': api.focused() === key ? '' : undefined,
+    },
+    on: { focusin: () => api.focus(key) },
+  }),
+});
+
 describe('item parts', () => {
   const row = (element: HTMLElement, key: string) =>
     element.querySelector<HTMLElement>(
@@ -881,6 +915,32 @@ describe('item parts', () => {
     expect(listener).toHaveBeenCalledTimes(1);
     expect(instance.itemElement('row', 'a')).toBeNull();
     expect(instance.itemElement('row', 'e')).not.toBeNull();
+  });
+
+  it('writes an item again when a flush in the middle of a commit changed it', async () => {
+    let handle: BehaviorHandle<typeof focusableRows> | undefined;
+    function List({ isDisabled }: { readonly isDisabled: boolean }) {
+      const ui = useBehavior(focusableRows, { isDisabled });
+      handle = ui;
+      return (
+        <div {...ui.parts.list}>
+          <div {...ui.getItemProps('row', 'a')}>a</div>
+        </div>
+      );
+    }
+    const element = render(<List isDisabled={false} />);
+    const item = element.querySelector<HTMLElement>('[data-element="Row"]')!;
+    item.focus();
+    expect(item.hasAttribute('data-focused')).toBe(true);
+    // The render marks the row focused; removing its tabindex blurs it
+    // during the commit (Chromium), and the binder writes the blur before
+    // React writes the render's mark.
+    rerender(<List isDisabled />);
+    await new Promise(requestAnimationFrame);
+    expect(item.hasAttribute('tabindex')).toBe(false);
+    expect(item.hasAttribute('data-focused')).toBe(
+      handle!.instance.api.focused() === 'a',
+    );
   });
 
   it('detaches an item that unmounts', () => {

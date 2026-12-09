@@ -9,7 +9,7 @@
 
 [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)) { position: relative; z-index: 1; flex-grow: 0; flex-shrink: 0; box-sizing: content-box; align-self: stretch; }
 
-[data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-orientation="vertical"])) { inline-size: 0px; min-inline-size: initial; max-inline-size: initial; --uni-handle-block-inset: 0; }
+[data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-orientation="vertical"])) { inline-size: 0px; min-inline-size: initial; max-inline-size: initial; }
 
 @media (not (forced-colors: active)) {
   [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-disabled]):not([data-dragging]):not([data-hovered]):not([data-orientation="vertical"])) { border-inline-start: var(--uni-border-width) solid var(--uni-border-color); border-inline-end: 0 solid var(--uni-border-color); }
@@ -24,10 +24,12 @@
 }
 
 @media (not (pointer: coarse)) {
-  [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-orientation="vertical"])) { --uni-handle-inline-inset: -4px; }
+  [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-disabled]):not([data-orientation="vertical"])) { --uni-handle-inline-inset: -4px; }
 }
 
-[data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where([data-orientation="vertical"]) { block-size: 0px; min-block-size: initial; max-block-size: initial; --uni-handle-inline-inset: 0; }
+[data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where([data-disabled]), [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-disabled]):not([data-orientation="vertical"])) { --uni-handle-block-inset: 0; }
+
+[data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where([data-orientation="vertical"]) { block-size: 0px; min-block-size: initial; max-block-size: initial; }
 
 @media (not (forced-colors: active)) {
   [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-disabled]):not([data-orientation="vertical"])[data-hovered]), [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-disabled]):not([data-hovered]):not([data-orientation="vertical"])[data-dragging]) { border-inline-start: var(--uni-border-width) solid var(--uni-accent-border-color); border-inline-end: 0 solid var(--uni-accent-border-color); }
@@ -44,11 +46,11 @@
 [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-disabled])[data-orientation="vertical"]) { cursor: row-resize; }
 
 @media (pointer: coarse) {
-  [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-orientation="vertical"])) { --uni-handle-inline-inset: -12px; }
+  [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-disabled]):not([data-orientation="vertical"])) { --uni-handle-inline-inset: -12px; }
 }
 
 @media (not (pointer: coarse)) {
-  [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where([data-orientation="vertical"]) { --uni-handle-block-inset: -4px; }
+  [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-disabled])[data-orientation="vertical"]) { --uni-handle-block-inset: -4px; }
 }
 
 [data-uni="splitter"]:where([data-dragging]:not([data-orientation="vertical"])) { cursor: col-resize; }
@@ -69,8 +71,10 @@
 
 [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where([data-disabled]) { cursor: default; }
 
+[data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where([data-orientation="vertical"]), [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-orientation="vertical"])[data-disabled]) { --uni-handle-inline-inset: 0; }
+
 @media (pointer: coarse) {
-  [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where([data-orientation="vertical"]) { --uni-handle-block-inset: -12px; }
+  [data-uni="splitter"] [data-element="Handle"]:where(:not([data-uni="splitter"] [data-uni]:not([data-uni="splitter"]) *)):where(:not([data-disabled])[data-orientation="vertical"]) { --uni-handle-block-inset: -12px; }
 }
 
 [data-uni="splitter"]:where([data-dragging][data-orientation="vertical"]) { cursor: row-resize; }
