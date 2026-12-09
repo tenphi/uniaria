@@ -73,9 +73,15 @@ it('a pointer resting on an option doesn’t highlight it when the page scrolls'
   // Room to scroll.
   document.body.style.height = '3000px';
   const { input, option, highlighted } = start(PARTS);
+  // Focus first, and let the scroll it causes land (WebKit's lands in the
+  // next rendering update). Vitest's page around the test's frame scrolls a
+  // few pixels, so focus can move the frame under a resting pointer, and
+  // WebKit would then report the pointer somewhere new.
+  input.focus();
+  await new Promise(requestAnimationFrame);
+  await new Promise(requestAnimationFrame);
   // The pointer comes to rest where Date is while every option shows.
   await userEvent.hover(option('date'));
-  input.focus();
   await userEvent.keyboard('ba');
   expect(option('date').hidden).toBe(true);
   await userEvent.keyboard('{ArrowDown}');
