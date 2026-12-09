@@ -451,8 +451,11 @@ export const tooltipConformance = defineConformance<TooltipProps, TooltipState>(
       scenario(
         'the pointer resting on the trigger opens it after its delay, in the top layer above the trigger, and reports it',
         async (context) => {
+          // A long delay, so the move's round trip fits well inside it. The
+          // poll keeps the default poll's 750ms past the delay.
           const mounted = await context.mount({
             template: tip(),
+            props: { delay: LONG_DELAY },
             events: EVENTS,
           });
           const tooltip = root(mounted);
@@ -461,8 +464,12 @@ export const tooltipConformance = defineConformance<TooltipProps, TooltipState>(
           const started = performance.now();
           await context.pointer.move(mounted.part('trigger'));
           expect(isShown(tooltip)).toBe(false);
-          await expect.poll(() => isInTopLayer(tooltip)).toBe(true);
-          expect(performance.now() - started).toBeGreaterThanOrEqual(DELAY);
+          await expect
+            .poll(() => isInTopLayer(tooltip), { timeout: LONG_DELAY + 750 })
+            .toBe(true);
+          expect(performance.now() - started).toBeGreaterThanOrEqual(
+            LONG_DELAY,
+          );
           expect(openChanges(mounted)).toEqual([true]);
           expectState(mounted, 'data-open', true);
           expectState(mounted, 'data-instant', false);
