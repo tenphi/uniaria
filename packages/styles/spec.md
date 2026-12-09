@@ -695,7 +695,10 @@ What the styles cover beyond each component's resting look:
   technology. A consumer who wants one writes it in the markup with
   `aria-hidden="true"`.
 - **Placeholders:** `::placeholder` and Select's `placeholder` value use
-  `#uni-text-soft`, at 4.5:1.
+  `#uni-text-soft`, at 4.5:1. A disabled input's placeholder takes
+  `#uni-disabled-text` with the rest of its box, by the root's state: a
+  state of the input itself would follow `::placeholder` in the selector,
+  which matches nothing.
 - **Autofill:** browsers paint autofilled inputs their own color. A rule of
   its own for `:autofill` keeps the field's colors where it is supported;
   `:autofill` isn't Baseline, and elsewhere the browser's look is the

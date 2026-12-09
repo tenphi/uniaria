@@ -35,7 +35,7 @@
 
 [data-uni="tag-field"]:where(:not([data-disabled]):not(:has([data-element="Input"]:disabled))) [data-element="Wrapper"]:where(:not([data-uni="tag-field"] [data-uni]:not([data-uni="tag-field"]) *)) { cursor: text; }
 
-[data-uni="tag-field"] [data-element="Input"]:where(:not([data-uni="tag-field"] [data-uni]:not([data-uni="tag-field"]) *))::placeholder { color: var(--uni-text-soft-color); --current-color: var(--uni-text-soft-color); }
+[data-uni="tag-field"]:where(:not([data-disabled]):not(:has([data-element="Input"]:disabled))) [data-element="Input"]:where(:not([data-uni="tag-field"] [data-uni]:not([data-uni="tag-field"]) *))::placeholder { color: var(--uni-text-soft-color); --current-color: var(--uni-text-soft-color); }
 
 [data-uni="tag-field"] [data-element="Input"]:where(:not([data-uni="tag-field"] [data-uni]:not([data-uni="tag-field"]) *)) { margin: 0px; font-size: var(--uni-font-size); line-height: var(--uni-line-height); font-family: inherit; flex-grow: 1; inline-size: auto; min-inline-size: 0px; max-inline-size: initial; border: 0 solid transparent; border-radius: 0px; background-color: transparent; color: inherit; --current-color: inherit; resize: vertical; }
 
@@ -220,6 +220,8 @@
 [data-uni="tag-field"]:where(:has([data-element="Wrapper"] [data-element="TagList"])) [data-element="Wrapper"]:where(:not([data-uni="tag-field"] [data-uni]:not([data-uni="tag-field"]) *)) { flex-flow: row wrap; padding: calc(calc(var(--uni-control-height) - calc(4 * var(--uni-border-width)) - max(24px, calc(3 * var(--uni-gap)))) / 2) calc(var(--uni-gap) - var(--uni-border-width)); }
 
 [data-uni="tag-field"]:where(:is(:has([data-element="Input"]:disabled), [data-disabled])) [data-element="Wrapper"]:where(:not([data-uni="tag-field"] [data-uni]:not([data-uni="tag-field"]) *)) { cursor: default; }
+
+[data-uni="tag-field"]:where(:is(:has([data-element="Input"]:disabled), [data-disabled])) [data-element="Input"]:where(:not([data-uni="tag-field"] [data-uni]:not([data-uni="tag-field"]) *))::placeholder { color: var(--uni-disabled-text-color); --current-color: var(--uni-disabled-text-color); }
 
 [data-uni="tag-field"]:where(:has([data-element="Wrapper"] [data-element="TagList"])) [data-element="Input"]:where(:not([data-uni="tag-field"] [data-uni]:not([data-uni="tag-field"]) *)) { padding: calc(calc(max(24px, calc(3 * var(--uni-gap))) + calc(2 * var(--uni-border-width)) - var(--uni-line-height)) / 2) 0; flex-basis: calc(6 * var(--uni-gap)); }
 

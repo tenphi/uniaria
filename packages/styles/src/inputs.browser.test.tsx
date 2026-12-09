@@ -332,6 +332,23 @@ describe.each([
         rgba(token('disabled-text')),
       );
     });
+
+    test('the placeholder is soft text, and fades with the field disabled', async () => {
+      const placeholder = (root: HTMLElement) =>
+        rgba(style(part(root, 'Input'), '::placeholder').color);
+      expect(
+        placeholder(await adapter.textField({ placeholder: 'your_name' })),
+      ).toEqual(rgba(token('text-soft')));
+      adapter.unmount();
+      expect(
+        placeholder(
+          await adapter.textField({
+            placeholder: 'your_name',
+            isDisabled: true,
+          }),
+        ),
+      ).toEqual(rgba(token('disabled-text')));
+    });
   });
 
   describe('NumberField', () => {
