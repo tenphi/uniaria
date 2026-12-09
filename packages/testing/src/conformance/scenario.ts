@@ -31,7 +31,10 @@ export interface PointerInput {
    * down: a negative `deltaY` scrolls up. One call is one `wheel` event.
    */
   wheel(delta: { deltaX?: number; deltaY?: number }): Promise<void>;
-  /** `down` on the target, then `up`. */
+  /**
+   * `down` on the target, then `up` at once, without waiting for the page
+   * in between, so a busy page can't take the click for a hold.
+   */
   click(target: Element, options?: { button?: MouseButton }): Promise<void>;
 }
 
@@ -64,7 +67,7 @@ export interface TouchInput {
   moveOutside(target: Element): Promise<void>;
   /** Lifts the finger wherever it is. */
   up(): Promise<void>;
-  /** `down` on the target, then `up`. */
+  /** `down` on the target, then `up` at once, as `PointerInput.click`. */
   tap(target: Element): Promise<void>;
 }
 

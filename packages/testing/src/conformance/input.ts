@@ -7,7 +7,9 @@
  * lifted finger so the next scenario's mouse isn't taken for the one iOS
  * emulates after a touch.
  * The first key after focus moves to another frame waits until WebKit sends
- * keys there.
+ * keys there. A click and a tap release in the command that presses, so a
+ * loaded runner can't hold them past a delay that turns a press into a
+ * hold.
  */
 
 import { modalityTracker } from '@uniaria/core/dom';
@@ -28,6 +30,7 @@ declare module 'vitest/browser' {
       where: 'center' | 'outside',
     ): Promise<void>;
     uniPointerUp(button: MouseButton): Promise<void>;
+    uniPointerClick(selector: string, button: MouseButton): Promise<void>;
     uniWheel(deltaX: number, deltaY: number): Promise<void>;
     uniKeyDown(key: string): Promise<void>;
     uniKeyUp(key: string): Promise<void>;
@@ -37,6 +40,7 @@ declare module 'vitest/browser' {
       selector?: string,
       where?: 'center' | 'outside',
     ): Promise<void>;
+    uniTouchTap(selector: string): Promise<void>;
   }
 }
 
@@ -162,8 +166,13 @@ export const pointer: PointerInput = {
     await arrival;
   },
   async click(target, options) {
-    await down(target, options);
-    await up(options);
+    const button = options?.button ?? 'left';
+    watchNativeDrags(target.ownerDocument.defaultView ?? window);
+    // Held until the command returns, so a failure in between still
+    // releases it.
+    heldButtons.add(button);
+    await commands.uniPointerClick(selectorFor(target), button);
+    heldButtons.delete(button);
   },
 };
 
@@ -255,8 +264,10 @@ export const touch: TouchInput = {
   moveOutside: (target) =>
     commands.uniTouch('touchMove', selectorFor(target), 'outside'),
   async tap(target) {
-    await touchDown(target);
-    await touchUp();
+    isFingerDown = true;
+    await commands.uniTouchTap(selectorFor(target));
+    isFingerDown = false;
+    hasLiftedFinger = true;
   },
 };
 

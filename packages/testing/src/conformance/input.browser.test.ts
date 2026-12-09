@@ -40,6 +40,59 @@ test('pointer presses an element inside shadow roots, not one like it in the pag
   expect(clicked).toEqual(['Outer', 'Inner']);
 });
 
+/**
+ * Whether a press reached the page's `up` handler before a timer it started
+ * on `down` fired, while the page stayed busy right after the press: a
+ * runner that releases only once the page has heard back from the press
+ * releases after the timer, as a loaded machine's runner does.
+ */
+async function isReleasedBeforeTimer(
+  target: Element,
+  down: string,
+  up: string,
+  press: () => Promise<void>,
+): Promise<boolean> {
+  const order: string[] = [];
+  target.addEventListener(down, () => {
+    order.push('down');
+    setTimeout(() => order.push('timer'), 50);
+    setTimeout(() => {
+      const end = performance.now() + 300;
+      while (performance.now() < end);
+    });
+  });
+  target.addEventListener(up, () => order.push('up'));
+  await press();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(order).toContain('up');
+  return order.indexOf('up') < order.indexOf('timer');
+}
+
+test('pointer.click releases the button without waiting for the page, so a busy page takes it for a click', async () => {
+  // A held stepper repeats 400ms after the press, and a long press fires
+  // after 500ms. The release used to wait for the press's command to
+  // return to the page, so on a loaded runner a NumberField stepper
+  // stepped twice for one click.
+  document.body.innerHTML = '<button type="button">Step</button>';
+  const button = document.querySelector('button')!;
+  expect(
+    await isReleasedBeforeTimer(button, 'pointerdown', 'pointerup', () =>
+      pointer.click(button),
+    ),
+  ).toBe(true);
+});
+
+test('touch.tap lifts the finger without waiting for the page, so a busy page takes it for a tap', async (context) => {
+  if (!(await isTouchSupported())) context.skip('touch is Chromium only');
+  document.body.innerHTML = '<button type="button">Step</button>';
+  const button = document.querySelector('button')!;
+  expect(
+    await isReleasedBeforeTimer(button, 'touchstart', 'touchend', () =>
+      touch.tap(button),
+    ),
+  ).toBe(true);
+});
+
 test('pointer.wheel resolves in a task after its event, once every listener has it', async () => {
   // Firefox's wheel command can return before the event: then resolving in
   // the runner's capture listener let a scenario go on in the microtasks

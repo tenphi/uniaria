@@ -126,15 +126,15 @@ custom elements wrap them in the host.
 
 Each scenario receives:
 
-| Member           | Description                                                                                                                                         |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mount(options)` | Mounts the suite's component through the adapter under test: `template`, `props`, and the `events` to record. Returns a `Mounted`.                  |
-| `pointer`        | Real mouse input at an element's center: `down`, `up`, `move`, `moveOutside` (24 px below), `click`, `wheel`. It can hold a button while moving.    |
-| `keyboard`       | Real keys to the focused element: `down`, `up`, `press`, and `tab({ isBackward })`. Key names follow Playwright: `Enter`, `Space`, `ArrowDown`.     |
-| `touch`          | One finger: `down`, `move`, `moveOutside`, `up`, `tap`. Only in scenarios that declare `needs: ['touch']`.                                          |
-| `spoken()`       | Reads the whole document with the virtual screen reader and returns every phrase, from `document` to `end of document`.                             |
-| `listen()`       | Starts hearing live regions. The function it returns gives what they announced since, each phrase prefixed with its politeness: `assertive: Saved`. |
-| `screenReader`   | A real screen reader. Only in scenarios that declare `needs: ['screenReader']`. See [real screen readers](#real-screen-readers).                    |
+| Member           | Description                                                                                                                                                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mount(options)` | Mounts the suite's component through the adapter under test: `template`, `props`, and the `events` to record. Returns a `Mounted`.                                                                                  |
+| `pointer`        | Real mouse input at an element's center: `down`, `up`, `move`, `moveOutside` (24 px below), `click`, `wheel`. It can hold a button while moving. `click` releases at once, so a busy page can't take it for a hold. |
+| `keyboard`       | Real keys to the focused element: `down`, `up`, `press`, and `tab({ isBackward })`. Key names follow Playwright: `Enter`, `Space`, `ArrowDown`.                                                                     |
+| `touch`          | One finger: `down`, `move`, `moveOutside`, `up`, `tap`, which lifts it at once as `click` does. Only in scenarios that declare `needs: ['touch']`.                                                                  |
+| `spoken()`       | Reads the whole document with the virtual screen reader and returns every phrase, from `document` to `end of document`.                                                                                             |
+| `listen()`       | Starts hearing live regions. The function it returns gives what they announced since, each phrase prefixed with its politeness: `assertive: Saved`.                                                                 |
+| `screenReader`   | A real screen reader. Only in scenarios that declare `needs: ['screenReader']`. See [real screen readers](#real-screen-readers).                                                                                    |
 
 `Mounted` is what a scenario asserts on:
 
