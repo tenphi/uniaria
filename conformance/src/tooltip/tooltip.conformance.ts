@@ -19,7 +19,8 @@
  * scenario depends on the default; one checks the default of 500ms
  * (phase 14). A scenario that pauses while a tooltip waits sets a delay
  * long enough that the pause, and the input's round trip under load, fit
- * well inside it.
+ * well inside it; one that pauses while the page stays warm sets a close
+ * delay long enough for the same.
  *
  * Not here: removing the trigger of an open tooltip (a template can't remove
  * a part), focus coming back with the window, Escape while composing text,
@@ -1105,10 +1106,12 @@ export const tooltipConformance = defineConformance<TooltipProps, TooltipState>(
             props: { closeDelay: 100 },
           });
           // A long delay for the second: warm, it opens at once all the
-          // same, and cold, it is still waiting when checked.
+          // same, and cold, it is still waiting when checked. A long close
+          // delay too, so the pointer comes back past 500ms and well
+          // inside it, even when the input's round trip is slow.
           const next = await context.mount({
             template: second(),
-            props: { closeDelay: 900, delay: LONG_DELAY },
+            props: { closeDelay: 1500, delay: LONG_DELAY },
           });
 
           // Cold: it waits.
@@ -1122,10 +1125,12 @@ export const tooltipConformance = defineConformance<TooltipProps, TooltipState>(
           await expect.poll(() => isInTopLayer(root(next))).toBe(true);
           expectState(next, 'data-instant', true);
 
-          // Warm for 900ms after a close delay of 900.
+          // Warm for 1500ms after a close delay of 1500: still warm 650ms
+          // after it closed, past the 500ms that a shorter close delay
+          // keeps it warm for.
           await rest(context, first);
           await expect
-            .poll(() => next.state().isOpen, { timeout: 2000 })
+            .poll(() => next.state().isOpen, { timeout: 3000 })
             .toBe(false);
           await pause(650);
           await pointer.move(first.part('trigger'));
