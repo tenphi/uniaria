@@ -127,6 +127,48 @@ describe('createPanel find in page', () => {
     expect(render().panel.getAttribute('hidden')).toBe('');
   });
 
+  it('binds the panel only while findable', () => {
+    const listens = vi.spyOn(HTMLElement.prototype, 'addEventListener');
+    const changes: string[] = [];
+    const props = {
+      isFindable: false,
+      onExpandedChange: (_value: boolean, details: { reason: string }) =>
+        changes.push(details.reason),
+    };
+    const { instance, panel, toggle } = render(props);
+    const setFindable = (isFindable: boolean) => {
+      instance.setProps({ ...props, isFindable } as never);
+      instance.sync();
+    };
+    const match = () =>
+      panel.dispatchEvent(new Event('beforematch', { bubbles: true }));
+    const bound = () =>
+      listens.mock.calls.filter(([type]) => type === 'beforematch').length;
+    try {
+      // Not findable: no listener, so a match opens nothing.
+      expect(bound()).toBe(0);
+      match();
+      expect(changes).toEqual([]);
+      expect(panel.getAttribute('hidden')).toBe('');
+      setFindable(true);
+      expect(bound()).toBe(1);
+      expect(panel.getAttribute('hidden')).toBe(
+        supportsHiddenUntilFound(window) ? 'until-found' : '',
+      );
+      match();
+      expect(changes).toEqual(['browser']);
+      toggle();
+      changes.length = 0;
+      setFindable(false);
+      match();
+      expect(changes).toEqual([]);
+      expect(instance.getState().isExpanded).toBe(false);
+      expect(bound()).toBe(1);
+    } finally {
+      listens.mockRestore();
+    }
+  });
+
   it('opens on a match, at once', () => {
     const changes: string[] = [];
     const { instance, panel, height } = render(
