@@ -234,8 +234,16 @@ On the custom element, read `element.instance.getState()`. See
 
 A `<fieldset>` has a border, padding and a legend placed on the border by
 default; reset them in your CSS where your design draws a set differently.
-The optional default styles have no fieldset look: the demo above styles it
-in its CSS tab.
+
+### Default styles
+
+The optional [`@uniaria/styles`](../guide/default-styles.md) package styles
+the set, the legend and the description, as in the demo above, whose CSS tab
+holds only the page's layout. The browser's border, padding and margin go,
+and the fields stack in a column, as far apart as a form spaces them. The
+legend is a small heading above them, with the description between it and
+the fields, in a field's description text. Disabled, the legend and the
+description fade; the fields fade themselves.
 
 ## Accessibility
 

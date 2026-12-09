@@ -1,12 +1,13 @@
 /**
- * ToggleButton, Switch, Radio, the groups and Field with the default
- * styles, mounted through both adapters with the same markup (spec:
+ * ToggleButton, Switch, Radio, the groups, Field and Fieldset with the
+ * default styles, mounted through both adapters with the same markup (spec:
  * Testing → Components).
  */
 
 import '@uniaria/elements/checkbox';
 import '@uniaria/elements/checkbox-group';
 import '@uniaria/elements/field';
+import '@uniaria/elements/fieldset';
 import '@uniaria/elements/radio';
 import '@uniaria/elements/radio-group';
 import '@uniaria/elements/switch';
@@ -15,6 +16,7 @@ import '@uniaria/elements/toggle-button';
 import { checkbox } from '@uniaria/core/checkbox';
 import { checkboxGroup } from '@uniaria/core/checkbox-group';
 import { field } from '@uniaria/core/field';
+import { fieldset } from '@uniaria/core/fieldset';
 import { radio } from '@uniaria/core/radio';
 import { radioGroup } from '@uniaria/core/radio-group';
 import { toggleSwitch } from '@uniaria/core/switch';
@@ -63,6 +65,12 @@ interface FieldProps {
   readonly isInvalid?: boolean;
 }
 
+interface FieldsetProps {
+  readonly isDisabled?: boolean;
+  /** The legend's element: a `<legend>`, which the browser renders on the set's border, or another. */
+  readonly legend?: 'legend' | 'div';
+}
+
 interface Adapter {
   /** Each resolves to the component's root. */
   toggleButton(props?: ToggleButtonProps): Promise<HTMLElement>;
@@ -70,6 +78,7 @@ interface Adapter {
   radioGroup(props?: GroupProps): Promise<HTMLElement>;
   checkboxGroup(props?: GroupProps): Promise<HTMLElement>;
   field(props?: FieldProps): Promise<HTMLElement>;
+  fieldset(props?: FieldsetProps): Promise<HTMLElement>;
   unmount(): void;
 }
 
@@ -122,6 +131,15 @@ const FIELD = `
     <p data-element="Description">We send the receipt here.</p>
     <p data-element="Error">Enter your email.</p>
   </div>`;
+
+/** A set of two fields under a legend, with a description. */
+const FIELDSET = (legend: string) => `
+  <fieldset data-uni="fieldset">
+    <${legend} data-element="Legend">Billing address</${legend}>
+    <p data-element="Description">Where we send the invoice.</p>
+    <uni-field>${FIELD}</uni-field>
+    <uni-field>${FIELD}</uni-field>
+  </fieldset>`;
 
 const elements: Adapter = {
   async toggleButton(props = {}) {
@@ -184,6 +202,14 @@ const elements: Adapter = {
       })}>${FIELD}</uni-field>`,
     );
     return rootOf('field');
+  },
+  async fieldset({ legend = 'legend', ...props } = {}) {
+    await mountHtml(
+      `<uni-fieldset${flags({ disabled: props.isDisabled })}>${FIELDSET(
+        legend,
+      )}</uni-fieldset>`,
+    );
+    return rootOf('fieldset');
   },
   unmount,
 };
@@ -290,6 +316,19 @@ function ReactField(props: FieldProps) {
   );
 }
 
+function ReactFieldset({ legend = 'legend', ...props }: FieldsetProps) {
+  const { parts } = useBehavior(fieldset, props);
+  const Legend = legend;
+  return (
+    <fieldset {...parts.root}>
+      <Legend {...parts.legend}>Billing address</Legend>
+      <p {...parts.description}>Where we send the invoice.</p>
+      <ReactField />
+      <ReactField />
+    </fieldset>
+  );
+}
+
 const react: Adapter = {
   async toggleButton(props = {}) {
     await mountReact(<ReactToggleButton {...props} />);
@@ -310,6 +349,10 @@ const react: Adapter = {
   async field(props = {}) {
     await mountReact(<ReactField {...props} />);
     return rootOf('field');
+  },
+  async fieldset(props = {}) {
+    await mountReact(<ReactFieldset {...props} />);
+    return rootOf('fieldset');
   },
   unmount,
 };
@@ -553,6 +596,59 @@ describe.each([
     });
   });
 
+  describe('Fieldset', () => {
+    test("the browser's fieldset look goes: no border, padding, margin or minimum width", async () => {
+      const set = style(await adapter.fieldset());
+      expect([set.borderTopWidth, set.paddingTop, set.marginTop]).toEqual([
+        '0px',
+        '0px',
+        '0px',
+      ]);
+      expect(set.minInlineSize).toBe('0px');
+    });
+
+    test.each(['legend', 'div'] as const)(
+      'a %s legend is a 16/22 heading 8 pixels above the description, and the fields are 16 pixels apart',
+      async (legend) => {
+        const root = await adapter.fieldset({ legend });
+        const heading = style(part(root, 'Legend'));
+        expect([
+          heading.fontSize,
+          heading.lineHeight,
+          heading.fontWeight,
+        ]).toEqual(['16px', '22px', '600']);
+        expect(rgba(heading.color)).toEqual(rgba(token('text')));
+        const description = box(part(root, 'Description'));
+        expect(description.top - box(part(root, 'Legend')).bottom).toBeCloseTo(
+          8,
+          0,
+        );
+        const [first, second] = items(root, 'field').map(box);
+        expect(first!.top - description.bottom).toBeCloseTo(16, 0);
+        expect(second!.top - first!.bottom).toBeCloseTo(16, 0);
+        expect(first!.width).toBeCloseTo(box(root).width, 0);
+      },
+    );
+
+    test('the description is a field description', async () => {
+      const description = style(part(await adapter.fieldset(), 'Description'));
+      expect([description.fontSize, description.fontWeight]).toEqual([
+        '12px',
+        '500',
+      ]);
+      expect(rgba(description.color)).toEqual(rgba(token('text-soft')));
+    });
+
+    test('disabled, the legend and the description take the disabled text', async () => {
+      const root = await adapter.fieldset({ isDisabled: true });
+      for (const name of ['Legend', 'Description']) {
+        expect(rgba(style(part(root, name)).color), name).toEqual(
+          rgba(token('disabled-text')),
+        );
+      }
+    });
+  });
+
   describe('media', () => {
     afterEach(() => emulateMedia({ forcedColors: null, reducedMotion: null }));
 
@@ -600,6 +696,12 @@ describe.each([
 
         const control = part(await adapter.field(), 'Control');
         expect(style(control).borderTopColor).not.toBe(page);
+
+        const enabled = style(part(await adapter.fieldset(), 'Legend')).color;
+        const disabled = style(
+          part(await adapter.fieldset({ isDisabled: true }), 'Legend'),
+        ).color;
+        expect(disabled).not.toBe(enabled);
       },
     );
   });
@@ -625,5 +727,17 @@ describe('before a custom element upgrades', () => {
     expect(
       style(part(rootOf('radio'), 'Indicator'), '::before').content,
     ).not.toBe('none');
+  });
+
+  test("a fieldset shows the native fieldset's disabled state", async () => {
+    await mountHtml(
+      FIELDSET('legend').replace(
+        '<fieldset data-uni="fieldset">',
+        '<fieldset data-uni="fieldset" disabled>',
+      ),
+    );
+    expect(rgba(style(part(rootOf('fieldset'), 'Legend')).color)).toEqual(
+      rgba(token('disabled-text')),
+    );
   });
 });

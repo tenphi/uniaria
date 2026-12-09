@@ -1,0 +1,42 @@
+/* fieldset */
+[data-uni="fieldset"] [data-element="Legend"]:where(:not([data-uni="fieldset"] [data-uni]:not([data-uni="fieldset"]) *)):where(:not(:is(legend))) { margin-block: 0 calc(calc(-1 * var(--uni-gap))); }
+
+[data-uni="fieldset"] [data-element="Legend"]:where(:not([data-uni="fieldset"] [data-uni]:not([data-uni="fieldset"]) *)) { padding: 0px; font-size: 1rem; line-height: 1.375rem; font-weight: 600; }
+
+@media (not (forced-colors: active)) {
+  [data-uni="fieldset"]:where(:not([data-disabled]):not(:disabled)) [data-element="Legend"]:where(:not([data-uni="fieldset"] [data-uni]:not([data-uni="fieldset"]) *)) { color: var(--uni-text-color); --current-color: var(--uni-text-color); }
+}
+
+[data-uni="fieldset"] [data-element="Description"]:where(:not([data-uni="fieldset"] [data-uni]:not([data-uni="fieldset"]) *)) { margin: 0px; font-size: var(--uni-font-size-small); line-height: var(--uni-line-height-small); font-weight: 500; }
+
+@media (not (forced-colors: active)) {
+  [data-uni="fieldset"]:where(:not([data-disabled]):not(:disabled)) [data-element="Description"]:where(:not([data-uni="fieldset"] [data-uni]:not([data-uni="fieldset"]) *)) { color: var(--uni-text-soft-color); --current-color: var(--uni-text-soft-color); }
+}
+
+[data-uni="fieldset"] { display: grid; gap: calc(2 * var(--uni-gap)); grid-template-columns: minmax(0, 1fr); inline-size: auto; min-inline-size: 0; max-inline-size: initial; margin: 0px; padding: 0px; border: 0 solid transparent; }
+
+[data-uni="fieldset"] [data-element="Legend"]:where(:not([data-uni="fieldset"] [data-uni]:not([data-uni="fieldset"]) *)):where(:is(legend)) { margin-block: 0 var(--uni-gap); }
+
+@media (not (forced-colors: active)) {
+  [data-uni="fieldset"]:where(:is(:disabled, [data-disabled])) [data-element="Legend"]:where(:not([data-uni="fieldset"] [data-uni]:not([data-uni="fieldset"]) *)) { color: var(--uni-disabled-text-color); --current-color: var(--uni-disabled-text-color); }
+}
+
+@media (not (forced-colors: active)) {
+  [data-uni="fieldset"]:where(:is(:disabled, [data-disabled])) [data-element="Description"]:where(:not([data-uni="fieldset"] [data-uni]:not([data-uni="fieldset"]) *)) { color: var(--uni-disabled-text-color); --current-color: var(--uni-disabled-text-color); }
+}
+
+@media (forced-colors: active) {
+  [data-uni="fieldset"]:where(:not([data-disabled]):not(:disabled)) [data-element="Legend"]:where(:not([data-uni="fieldset"] [data-uni]:not([data-uni="fieldset"]) *)) { color: CanvasText; --current-color: CanvasText; }
+}
+
+@media (forced-colors: active) {
+  [data-uni="fieldset"]:where(:not([data-disabled]):not(:disabled)) [data-element="Description"]:where(:not([data-uni="fieldset"] [data-uni]:not([data-uni="fieldset"]) *)) { color: CanvasText; --current-color: CanvasText; }
+}
+
+@media (forced-colors: active) {
+  [data-uni="fieldset"]:where(:is(:disabled, [data-disabled])) [data-element="Legend"]:where(:not([data-uni="fieldset"] [data-uni]:not([data-uni="fieldset"]) *)) { color: GrayText; --current-color: GrayText; }
+}
+
+@media (forced-colors: active) {
+  [data-uni="fieldset"]:where(:is(:disabled, [data-disabled])) [data-element="Description"]:where(:not([data-uni="fieldset"] [data-uni]:not([data-uni="fieldset"]) *)) { color: GrayText; --current-color: GrayText; }
+}
