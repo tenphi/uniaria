@@ -16,9 +16,10 @@ afterEach(() => {
 /**
  * A started 400px splitter of two panels, files at 25 and editor at 75,
  * its parts attached as the custom element does, with each change and
- * commit logged as `change|commit <reason> <files>`.
+ * commit logged as `change|commit <reason> <files>`. `setProps()` adds
+ * props to those it starts with.
  */
-function start() {
+function start({ isInShadowRoot = false } = {}) {
   const host = document.createElement('div');
   host.innerHTML = `
     <div data-uni="splitter" style="display: flex; width: 400px; height: 100px">
@@ -27,19 +28,30 @@ function start() {
         style="flex: none; width: 0"></div>
       <main data-element="Panel" data-key="editor">Editor</main>
     </div>`;
-  document.body.append(host);
+  if (isInShadowRoot) {
+    const outer = document.createElement('div');
+    outer.attachShadow({ mode: 'open' }).append(host);
+    document.body.append(outer);
+  } else {
+    document.body.append(host);
+  }
   const log: string[] = [];
   const entry =
     (name: string) => (layout: SplitterLayout, details: ChangeDetails) =>
       log.push(`${name} ${details.reason} ${Math.round(layout.files!)}`);
+  const props = {
+    panels: [{ key: 'files', defaultSize: 25 }, { key: 'editor' }],
+    onLayoutChange: entry('change'),
+    onLayoutCommit: entry('commit'),
+  };
   const instance = createInstance(splitter, {
-    props: {
-      panels: [{ key: 'files', defaultSize: 25 }, { key: 'editor' }],
-      onLayoutChange: entry('change'),
-      onLayoutCommit: entry('commit'),
-    } as never,
+    props: props as never,
     env: { document },
   });
+  const setProps = (more: Record<string, unknown>) => {
+    instance.setProps({ ...props, ...more } as never);
+    instance.sync();
+  };
   const binder = createBinder(instance, { host });
   binder.attach('root', host.querySelector('[data-uni="splitter"]'));
   for (const element of host.querySelectorAll<HTMLElement>('[data-key]')) {
@@ -93,7 +105,17 @@ function start() {
       }),
     );
   const files = () => Math.round(instance.getState().layout.files!);
-  return { instance, handle, pointer, dragRight, key, files, log, stop };
+  return {
+    instance,
+    handle,
+    pointer,
+    dragRight,
+    key,
+    files,
+    log,
+    stop,
+    setProps,
+  };
 }
 
 describe('splitter drags', () => {
@@ -150,4 +172,30 @@ describe('splitter keys', () => {
     key('keyup', 'ArrowRight');
     expect(log).toHaveLength(3);
   });
+});
+
+describe('splitter focus', () => {
+  it.each([
+    ['the page', false],
+    ['a shadow root', true],
+  ] as const)(
+    'a handle disabled while focused, in %s, shows its focus again once enabled',
+    async (_where, isInShadowRoot) => {
+      const { handle, setProps } = start({ isInShadowRoot });
+      handle.focus();
+      expect(handle.hasAttribute('data-focused')).toBe(true);
+      setProps({ disabledHandleKeys: ['files'] });
+      await new Promise(requestAnimationFrame);
+      expect(handle.hasAttribute('tabindex')).toBe(false);
+      expect(handle.hasAttribute('data-focused')).toBe(false);
+      // Chromium blurs it; Firefox and WebKit keep focus on it.
+      const root = handle.getRootNode() as Document | ShadowRoot;
+      const hasKeptFocus = root.activeElement === handle;
+
+      setProps({});
+      expect(handle.hasAttribute('data-focused')).toBe(hasKeptFocus);
+      handle.focus();
+      expect(handle.hasAttribute('data-focused')).toBe(true);
+    },
+  );
 });

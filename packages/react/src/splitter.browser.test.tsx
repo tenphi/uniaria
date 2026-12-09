@@ -1,8 +1,9 @@
 /**
  * Splitter in React where the conformance suite doesn't look: a focused
  * handle that a render disables. React removes its `tabindex` in the
- * commit, the browser blurs it there, and React sends no `focusout` for
- * that blur.
+ * commit. Chromium blurs it there, and React sends no `focusout` for that
+ * blur; Firefox and WebKit keep focus on it, with no blur at all, so once
+ * it is enabled again, `focus()` on it does nothing.
  */
 
 import type { SplitterPanel } from '@uniaria/core/splitter';
@@ -75,9 +76,13 @@ describe('Splitter in React', () => {
       expect(handle.hasAttribute('tabindex')).toBe(false);
       expect(handle.hasAttribute('data-disabled')).toBe(true);
       expect(handle.hasAttribute('data-focused')).toBe(false);
+      // Chromium blurred it; Firefox and WebKit didn't.
+      const hasKeptFocus = document.activeElement === handle;
 
-      // Enabled again and focused, it shows its focus again.
+      // Enabled again, it shows the focus it kept at once, and focus it
+      // gets again once focused.
       render({});
+      expect(handle.hasAttribute('data-focused')).toBe(hasKeptFocus);
       handle.focus();
       expect(handle.hasAttribute('data-focused')).toBe(true);
     },

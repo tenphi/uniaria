@@ -64,6 +64,7 @@ import {
   warn,
 } from '../../dom';
 import type { DomHandlers, DomPartProps, DragDetail } from '../../dom';
+import { focusedElementIn } from '../../dom/focusable';
 import { createPendingCommit } from '../../dom/pending-commit';
 import type { ValueStorage } from '../../preferences';
 import type { AgentItem, ChangeOptions, PartProps } from '../../runtime';
@@ -889,13 +890,34 @@ export const splitter = defineBehavior({
       (...state) => state,
     );
     ctx.watch(itemState, () => ctx.invalidateItems());
+    /**
+     * A handle enabled again that still holds focus, as Firefox and WebKit
+     * leave one whose `tabindex` goes, is focused once more: it gets no
+     * `focusin`, and `focus()` on it does nothing. Focus is read in the
+     * handle's own tree, so this holds in a shadow root.
+     */
+    const refocus = () => {
+      if (isDisabled() || focusedKey.get() !== null) return;
+      const key = keys().find((handleKey) => {
+        const element = handleElement(handleKey);
+        return (
+          element !== null &&
+          !isHandleLocked(handleKey) &&
+          focusedElementIn(element) === element
+        );
+      });
+      if (key !== undefined) focusedKey.set(key);
+    };
     // Every handle and panel follows it, from a prop or a fieldset.
     // A disabled handle is neither hovered nor focused: React sends no
-    // `focusout` for the blur its commit causes as it removes `tabindex`.
+    // `focusout` for the blur its commit causes as it removes `tabindex`,
+    // and Firefox and WebKit don't blur it at all.
     ctx.watch(isDisabled, (isOn) => {
       if (isOn) {
         hoveredKey.set(null);
         focusedKey.set(null);
+      } else {
+        refocus();
       }
       ctx.invalidateItems();
     });
@@ -912,6 +934,7 @@ export const splitter = defineBehavior({
         if (isLocked) focusedKey.set(null);
       },
     );
+    ctx.watch(lockedHandles, refocus);
     // A handle that unmounts under a resting pointer gets no pointerleave,
     // and one that unmounts with focus no focusout.
     ctx.itemEffect('handle', (key) => () => {
