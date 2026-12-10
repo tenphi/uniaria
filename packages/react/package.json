@@ -219,10 +219,10 @@
   "devDependencies": {
     "@uniaria/conformance": "workspace:*",
     "@uniaria/testing": "workspace:*",
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "react": "^19.3.0",
+    "react": "^19.3.1",
     "react-aria": "^3.53.1",
-    "react-dom": "^19.3.0"
+    "react-dom": "^19.3.1"
   }
 }
