@@ -70,6 +70,27 @@ export const uniPointerUp: BrowserCommand<[button: MouseButton]> = async (
   await context.page.mouse.up({ button });
 };
 
+/**
+ * A click at the target's centre, sent the way Playwright's own
+ * `mouse.click()` sends it: the press and the release go to the browser back
+ * to back, before either is handled. Sent as `uniPointerDown` and then
+ * `uniPointerUp`, the release waited for the press's result to reach the
+ * page and the next command to reach the runner; awaited one after the
+ * other in a command, it still waited for the runner in between. On a
+ * loaded runner either wait could outlast the 400ms a held stepper waits
+ * before it repeats, so one click stepped twice.
+ */
+export const uniPointerClick: BrowserCommand<
+  [selector: string, button: MouseButton]
+> = async (context, selector, button) => {
+  const box = await boxOf(context, selector);
+  await context.page.mouse.click(
+    box.x + box.width / 2,
+    box.y + box.height / 2,
+    { button },
+  );
+};
+
 /** Turns the wheel wherever the pointer is. */
 export const uniWheel: BrowserCommand<
   [deltaX: number, deltaY: number]
@@ -117,14 +138,7 @@ export const uniTouchSupported: BrowserCommand<[]> = (context) =>
 export const uniTouch: BrowserCommand<
   [phase: TouchPhase, selector?: string, where?: 'center' | 'outside']
 > = async (context, phase, selector, where = 'center') => {
-  if (!isChromium(context)) {
-    throw new Error('Conformance input: touch needs Chromium.');
-  }
-  let session = sessions.get(context.page);
-  if (!session) {
-    session = context.context.newCDPSession(context.page);
-    sessions.set(context.page, session);
-  }
+  const session = await touchSession(context);
   const touchPoints = [];
   if (selector !== undefined) {
     const box = await boxOf(context, selector);
@@ -134,13 +148,45 @@ export const uniTouch: BrowserCommand<
         : box.y + box.height + OUTSIDE_OFFSET;
     touchPoints.push({ x: box.x + box.width / 2, y, id: 0 });
   }
-  await (
-    await session
-  ).send('Input.dispatchTouchEvent', {
-    type: phase,
-    touchPoints,
-  });
+  await session.send('Input.dispatchTouchEvent', { type: phase, touchPoints });
 };
+
+/**
+ * A finger down at the target's centre and lifted at once, both sent before
+ * either is handled, as Playwright's own `touchscreen.tap()` sends them, for
+ * the reason `uniPointerClick` gives: a held stepper repeats after 600ms of
+ * touch.
+ */
+export const uniTouchTap: BrowserCommand<[selector: string]> = async (
+  context,
+  selector,
+) => {
+  const session = await touchSession(context);
+  const box = await boxOf(context, selector);
+  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2, id: 0 };
+  await Promise.all([
+    session.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [point],
+    }),
+    session.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    }),
+  ]);
+};
+
+function touchSession(context: BrowserCommandContext): Promise<CDPSession> {
+  if (!isChromium(context)) {
+    throw new Error('Conformance input: touch needs Chromium.');
+  }
+  let session = sessions.get(context.page);
+  if (!session) {
+    session = context.context.newCDPSession(context.page);
+    sessions.set(context.page, session);
+  }
+  return session;
+}
 
 /** Media features Playwright emulates; `null` ends a feature's emulation. */
 export interface MediaFeatures {
@@ -165,9 +211,11 @@ export { screenReaderCommands } from './screen-reader-commands';
 export const uniCommands = {
   uniTouchSupported,
   uniTouch,
+  uniTouchTap,
   uniPointerDown,
   uniPointerMove,
   uniPointerUp,
+  uniPointerClick,
   uniWheel,
   uniKeyDown,
   uniKeyUp,
