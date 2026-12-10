@@ -2,9 +2,9 @@
   "lockfileVersion": 1,
   "packages": {
     "@harnesspm/cli": {
-      "version": "0.19.1",
+      "version": "0.22.1",
       "plugin": "harnesspm",
-      "integrity": "sha512-ttaGt8JFT4eGfsu6uMSw9w7VvGsQQWO1LIuSwCf8wO28oWy0HDcJrqkcHJRod/If8ef0SijtHhObnVZVL1NHww=="
+      "integrity": "sha512-/4SzgpncmQnzIxvTukHMZEdQL3igxR1vp0DVLnzSZAhTJj+O9xRtcnHpYQpj7ilXDFOuwpx3unvw4q1ajfqxXg=="
     },
     "@tenphi/cookbook": {
       "version": "0.34.1",
@@ -66,7 +66,7 @@
     },
     "harnesspm:docs": {
       "kind": "docs",
-      "hash": "b60802a67cde7d99"
+      "hash": "2ecf35b8bf2fbcc7"
     },
     "harnesspm:rules/generated-files": {
       "kind": "rules",
@@ -74,7 +74,7 @@
     },
     "harnesspm:rules/harnesspm-config": {
       "kind": "rules",
-      "hash": "bb47204d20846eed"
+      "hash": "5058c1e2258c9691"
     },
     "harnesspm:skills/harnesspm-export": {
       "kind": "skills",
@@ -82,7 +82,7 @@
     },
     "harnesspm:skills/harnesspm-import": {
       "kind": "skills",
-      "hash": "7c7f2f9573aee9fc"
+      "hash": "b48ac7ea0f4cd678"
     },
     "harnesspm:skills/harnesspm-improve": {
       "kind": "skills",
@@ -131,18 +131,18 @@
   },
   "patches": {
     "glaze:rules/colors": {
-      "node_modules/.pnpm/@tenphi+cookbook@0.34.1_@astrojs+markdown-satteri@0.4.10_@babel+core@7.29.7_@babel+help_54a67f5da44f12f7a1384ad6818e4fac/node_modules/@tenphi/cookbook/harness/dev.harnesspm/patches/glaze-colors.patch.md": {
+      "@tenphi/cookbook/harness/dev.harnesspm/patches/glaze-colors.patch.md": {
         "Checking a theme": "caf25f3b5adae6a8",
         "Where colors come from": "ce40127f100138c6"
       }
     },
     "tasty-lint:rules/usage": {
-      "node_modules/.pnpm/@tenphi+cookbook@0.34.1_@astrojs+markdown-satteri@0.4.10_@babel+core@7.29.7_@babel+help_54a67f5da44f12f7a1384ad6818e4fac/node_modules/@tenphi/cookbook/harness/dev.harnesspm/patches/tasty-lint-usage.patch.md": {
+      "@tenphi/cookbook/harness/dev.harnesspm/patches/tasty-lint-usage.patch.md": {
         "After you change styles": "b5a2a1dc94cb8a0d"
       }
     },
     "tasty:rules/usage": {
-      "node_modules/.pnpm/@tenphi+cookbook@0.34.1_@astrojs+markdown-satteri@0.4.10_@babel+core@7.29.7_@babel+help_54a67f5da44f12f7a1384ad6818e4fac/node_modules/@tenphi/cookbook/harness/dev.harnesspm/patches/tasty-usage.patch.md": {
+      "@tenphi/cookbook/harness/dev.harnesspm/patches/tasty-usage.patch.md": {
         "Checking styles": "6fc039e8c6929820"
       }
     }
