@@ -15,8 +15,8 @@ importers:
         specifier: ^3.0.3
         version: 3.0.3
       '@harnesspm/cli':
-        specifier: ^0.19.1
-        version: 0.19.1
+        specifier: ^0.22.1
+        version: 0.22.1
       '@size-limit/preset-small-lib':
         specifier: ^14.3.0
         version: 14.3.0(size-limit@14.3.0)
@@ -878,8 +878,8 @@ packages:
     resolution: {integrity: sha512-CXMkIx19oFZ7BS7TcvDibXn6A2RsEs8nVX9IijHW7HQ0qTGHgc2WErkaMi12YPQi1Zypxr36NfRYWgBxUNvMtQ==}
     engines: {node: '>=20'}
 
-  '@harnesspm/cli@0.19.1':
-    resolution: {integrity: sha512-ttaGt8JFT4eGfsu6uMSw9w7VvGsQQWO1LIuSwCf8wO28oWy0HDcJrqkcHJRod/If8ef0SijtHhObnVZVL1NHww==}
+  '@harnesspm/cli@0.22.1':
+    resolution: {integrity: sha512-/4SzgpncmQnzIxvTukHMZEdQL3igxR1vp0DVLnzSZAhTJj+O9xRtcnHpYQpj7ilXDFOuwpx3unvw4q1ajfqxXg==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -2721,6 +2721,7 @@ packages:
   glob@13.0.6:
     resolution: {integrity: sha512-Wjlyrolmm8uDpm/ogGyXZXb1Z+Ca2B8NbJwqBVg0axK9GbBeoS7yGV6vjXnYdGm6X53iehEuxxbyiKp8QmN4Vw==}
     engines: {node: 18 || 20 || >=22}
+    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
 
   graceful-fs@4.2.11:
     resolution: {integrity: sha512-RbJ5/jmFcNNCcDV5o9eTnBLJ/HszWV0P73bc+Ff4nS/rJj+YaS6IGyiOL0VoBYX+l1Wrl3k63h/KrH+nhJ0XvQ==}
@@ -4869,7 +4870,7 @@ snapshots:
       dom-accessibility-api: 0.7.1
       html-aria: 0.5.3
 
-  '@harnesspm/cli@0.19.1':
+  '@harnesspm/cli@0.22.1':
     dependencies:
       yaml: 2.9.1
 

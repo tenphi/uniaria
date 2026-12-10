@@ -43,7 +43,7 @@
   "devDependencies": {
     "@changesets/changelog-github": "^1.0.1",
     "@changesets/cli": "^3.0.3",
-    "@harnesspm/cli": "^0.19.1",
+    "@harnesspm/cli": "^0.22.1",
     "@size-limit/preset-small-lib": "^14.3.0",
     "@tenphi/eslint-plugin-tasty": "^1.21.1",
     "@types/node": "^22.20.5",
