@@ -1145,7 +1145,12 @@ These are decided; follow them rather than the catalogue.
   `Symbol.for('@uniaria/modality/v1')`, created on first use and never
   torn down (§3.17 tears down on `beforeunload`). It still wraps
   `HTMLElement.prototype.focus`, as React Aria does (§3.7). The iOS emulated
-  mouse window for hover lives in the same tracker.
+  mouse window for hover lives in the same tracker. Focus the window gets
+  back with no input on the page is restored focus to React Aria (§3.8,
+  §3.11), but a Tab or Shift+Tab inside a frame, or in the browser's own
+  controls, brings it too: the tracker tells it apart
+  (`isFocusFromOutside()`, #439) without changing the modality, and
+  Toolbar takes it for a Tab coming in.
 - **Focus scopes are one part element** (React Aria brackets a fragment with
   sentinel spans), live while `isActive()` holds, because a closed popover
   keeps its instance. A scope's logical parent is the innermost scope around
@@ -1769,6 +1774,7 @@ Notifications:
 - Safari double focus pair on tab return (RSP #7468, `useFocusVisible.test.js:84-112`).
 - The focus listener is on `window (cap)` so it runs before framework handlers (`:213-215`).
 - On page load, modality is `null`, so `isFocusVisible()` returns true. An autofocused element on load will show a ring.
+- A Tab inside an `<iframe>` fires its `keydown` in the frame. Leaving the frame, the page gets a window `focus`, then the element's `focus` and a `focusin` whose `relatedTarget` is `null`, and only then the key's `keyup`; by the window `focus`, `activeElement` is already `body`, not the frame. A click back fires `pointerdown` first. (Probed in Chromium, Firefox and WebKit, #439.)
 
 ### Global singletons
 

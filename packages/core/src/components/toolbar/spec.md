@@ -183,7 +183,12 @@ do, though `horizontal` is the toolbar's default. The root gets no
   pointer, a script or a screen reader's virtual cursor stays where it
   landed (React Aria checks for the keyboard the same way). Shift+Tab into a
   toolbar never visited lands on its first enabled control, as the APG says,
-  where React Aria leaves it on the last.
+  where React Aria leaves it on the last. A Tab inside a frame (an
+  `<iframe>` next to the toolbar) or in the browser's own controls fires its
+  `keydown` where the page never sees it, so focus the window gets back
+  with no input on the page counts as the keyboard's (#439). A screen
+  reader moving out of a frame counts too, since nothing tells the two
+  apart.
 - **Remembering.** The control focused last is the one focus left the
   toolbar from, by any means: a pointer press on a control counts.
 - **Leaving.** Tab and Shift+Tab, as in Keyboard.
