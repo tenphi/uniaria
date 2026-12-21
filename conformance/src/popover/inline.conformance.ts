@@ -10,8 +10,10 @@
  * trigger, opened with `open()` by a toggle of the consumer's: not placed in
  * either positioning mode, Tab wrapping inside, focus back to the toggle, a
  * press on the toggle counting as outside. A press on the dimmed
- * `::backdrop`, which reaches the page below. A popover nested in an inline
- * root. Spoken output. Phase 8: the adapters reach it with the
+ * `::backdrop`, which closes it and, since Popover's Resolved questions 13,
+ * reaches nothing else unless `shouldBlockOutsidePress` is `false` (the
+ * spec's Pointer, changed on 2026-12-21 (owner, #362)). A popover nested in
+ * an inline root. Spoken output. Phase 8: the adapters reach it with the
  * implementation.
  *
  * The positioning mode is UniAria's page-wide setting, as in the Popover
@@ -508,11 +510,36 @@ export const popoverInlineConformance = defineConformance<
 
   group('backdrop', () => {
     scenario(
-      'a press on the dimmed backdrop over a page button closes the popover with reason outside, and the button gets the click',
+      'a press on the dimmed backdrop over a page button closes the popover with reason outside, and the button gets no click',
       async ({ mount, pointer }) => {
         // No trigger, so the drawer stays along the left edge, clear of #below.
         const mounted = await mount({
           template: drawer({ hasTrigger: false }),
+          events: EVENTS,
+        });
+        const popover = root(mounted);
+        const below = byId(mounted, 'below');
+        let clicks = 0;
+        below.addEventListener('click', () => clicks++);
+        await mounted.call('open');
+        await expect.poll(() => isInTopLayer(popover)).toBe(true);
+        mounted.clearEvents();
+
+        await pointer.click(below);
+        expect(reasons(mounted)).toEqual(['outside']);
+        await closed(popover);
+        expect(clicks).toBe(0);
+        expect(activeElement(mounted)).not.toBe(below);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'with shouldBlockOutsidePress false, a press on the backdrop closes the popover and the button gets the click',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: drawer({ hasTrigger: false }),
+          props: { shouldBlockOutsidePress: false },
           events: EVENTS,
         });
         const popover = root(mounted);

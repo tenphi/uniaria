@@ -36,6 +36,7 @@ import { menuListPendingConformance } from './menu-list/pending.conformance';
 import { numberFieldConformance } from './number-field/number-field.conformance';
 import { popoverConformance } from './popover/popover.conformance';
 import { popoverInlineConformance } from './popover/inline.conformance';
+import { popoverNativeConformance } from './popover/native.conformance';
 import { popoverItemsConformance } from './popover/items.conformance';
 import { radioGroupConformance } from './radio-group/radio-group.conformance';
 import { selectConformance } from './select/select.conformance';
@@ -91,6 +92,7 @@ export {
   popoverConformance,
   popoverInlineConformance,
   popoverItemsConformance,
+  popoverNativeConformance,
   radioGroupConformance,
   selectConformance,
   selectItemsConformance,
@@ -311,4 +313,6 @@ export const suites = [
   fieldsetControlsConformance,
   // The TagField spec, step 2: suggestions (phase 34).
   tagFieldSuggestionsConformance,
+  // Native popover markup (phase 35, #448).
+  popoverNativeConformance,
 ];
