@@ -78,12 +78,14 @@ button with a form, which submits instead.
 - **The trigger and the close part** may carry `popovertarget` too, so they
   work before UniAria starts. They already act through Button's press, so
   UniAria only cancels the browser's toggle on them.
-- **The invoker that opened it is its `source`**: `showPopover()` gets it,
-  as the browser's own toggle would, so a non-modal popover follows it in
-  the Tab order, and CSS anchor positioning can use it as the implicit
-  anchor. UniAria places the popover against its anchor part, trigger frame
-  or trigger, not the invoker, and places a popover with none of them
-  nowhere (inline popover spec, A popover with no anchor).
+- **The invoker that opened it stands in for the trigger** while the
+  popover is open. `showPopover()` gets it as `source`, as the browser's
+  own toggle would, so a non-modal popover follows it in the Tab order and
+  CSS anchor positioning can use it as the implicit anchor. Focus moving to
+  it doesn't close a non-modal popover, and focus returns to it on close
+  (Focus). UniAria still places the popover against its anchor part,
+  trigger frame or trigger, not the invoker, and places a popover with none
+  of them nowhere (inline popover spec, A popover with no anchor).
 - **Not an outside press.** A press on an invoker never closes the popover
   as a press outside, and isn't blocked (Popover spec, Resolved questions
   13): a `toggle` invoker closes an open popover once, with reason
@@ -224,6 +226,8 @@ in its own pull request. The scenarios this spec implies:
   pressed again, it closes it once (`dismiss` with `'trigger'`,
   `openChange(false)`) and focus returns to it. Enter and Space do the same.
 - A `show` invoker opens it and does nothing while it is open.
+- Non-modal, opened by an invoker: Shift+Tab from its first element goes to
+  the invoker and leaves it open.
 - A `hide` invoker inside the root closes it with reason `'close'`, and
   focus returns to the invoker that opened it.
 - Controlled, an invoker only reports `openChange(true)`; the root stays
