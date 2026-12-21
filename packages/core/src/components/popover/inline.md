@@ -24,8 +24,9 @@ relies on but its spec doesn't say, and a finding from probing.
    part, the consumer opens it with `open()` and keeps its own toggle's
    ARIA. A trigger linked by id is left for later (Resolved questions 3).
 4. **The backdrop.** A press on a manual popover's `::backdrop` reaches the
-   page below it (probed), so it already counts as outside and acts on what
-   it hit, as every press outside a popover does (Resolved questions 2).
+   page below it (probed), so it already counts as outside: it closes a
+   modal drawer and reaches nothing else, as every press outside a modal
+   popover does (Resolved questions 2).
 
 - **Named consumer:** Cookbook's mobile navigation (`@tenphi/renderer`,
   `#cookbook__sidebar` and its `cookbook-sidebar-pane` element), which does
@@ -117,8 +118,12 @@ The server can't evaluate a media query. The root's server HTML follows
   the root), then set `isInline` from the media query once the element is
   defined; UniAria writes `popover` and `role` when it leaves the inline
   state.
-- **Either way**, hide the root below the breakpoint with CSS while it has
-  no `popover` attribute (before UniAria starts, and until the media query
+- **Or the native form** (the native markup spec, `native.md`): `popover`
+  on the root and a `popovertarget` toggle, which work below the breakpoint
+  before UniAria starts, with the root shown as content above it by the
+  consumer's CSS. UniAria removes `popover` when it makes the root inline.
+- **With the inline form**, either way, hide the root below the breakpoint
+  with CSS while it has no `popover` attribute (before UniAria starts, and until the media query
   is applied), and, for pages that should work without JavaScript, show it
   as content there with `@media (scripting: none)` (Baseline widely
   available since 2026-06).
@@ -142,11 +147,13 @@ no trigger part:
   its toggle from `openChange`. UniAria writes nothing on an element that
   isn't a part.
 - **Pressing it while open.** The toggle is outside the popover, so a press
-  on it closes the popover with reason `'outside'` before the toggle's
-  handler runs. To make it a toggle, return `false` from
-  `shouldCloseOnInteractOutside` for it and call `close()` from its handler
-  when open. A drawer usually covers its toggle while open, so it can skip
-  this.
+  on it closes the popover with reason `'outside'`. Changed on 2026-12-21
+  (owner, #362): a modal popover blocks that press (Popover spec, Resolved
+  questions 13), so the toggle's handler doesn't run, and one press closes
+  it. A non-modal one lets the press through, and the handler would open it
+  again: return `false` from `shouldCloseOnInteractOutside` for the toggle
+  and call `close()` from its handler when open. A drawer usually covers
+  its toggle while open.
 - **Focus** goes back, on close, to the element focused before it opened
   (the Popover spec's order, with no trigger): the toggle.
 - **Its name.** With no trigger to name it, a popover needs a title,
@@ -155,6 +162,10 @@ no trigger part:
 - **The Tab order.** `showPopover()` gets no `source`, so a non-modal
   popover is last in the top layer's order. A drawer is modal, and Tab
   wraps inside it.
+- **Without script.** The toggle can be a native invoker instead, a button
+  whose `popovertarget` names the root: it works before UniAria starts, and
+  through UniAria's state after (the native markup spec, `native.md`). It
+  isn't outside, and the browser gives it `aria-expanded`.
 
 ## Keyboard
 
@@ -184,11 +195,19 @@ A press on the root's `::backdrop` reaches the element below it: a manual
 popover's `::backdrop` computes to `pointer-events: none`, and an author's
 `pointer-events: auto` doesn't change it (probed in Chromium and WebKit;
 Firefox didn't launch on the probing machine). So the press is outside the
-popover, closes it with reason `'outside'`, and acts on what it hit, as
-every press outside a popover does (owner decision, 2026-10-15). An `auto`
-popover behaves the same (probed): it closes on the press, and the element
-below still gets the click. Nothing changes in `dom/`: its backdrop check
-covers modal `<dialog>`s, whose backdrop presses do target the dialog.
+popover and closes it with reason `'outside'`.
+
+Changed on 2026-12-21 (owner, #362): as every press outside a modal popover
+since the Popover spec's Resolved questions 13, it reaches nothing else. The
+element below gets no click, and focus returns to the trigger, else to the
+element focused before it opened (the toggle). `shouldBlockOutsidePress:
+false` lets the press act on what it hit, as it did before. A non-modal
+drawer never blocks. Nothing changes in `dom/`: the layer stack blocks the
+press wherever it lands, and its backdrop check covers modal `<dialog>`s,
+whose backdrop presses do target the dialog.
+
+An `auto` popover, the native form, closes on the press and the element
+below still gets the click (probed).
 
 ## Styling tokens
 
@@ -298,8 +317,9 @@ request. The scenarios this spec implies:
 - A popover with no trigger, opened with `open()`: no positioning styles on
   the root, Tab wraps inside, Escape closes it, focus returns to the element
   focused before it opened.
-- A press on the backdrop over a page button closes the popover and the
-  button gets the click.
+- A press on the backdrop over a page button closes the popover with
+  reason `'outside'`, and the button gets no click (changed on 2026-12-21
+  (owner, #362): Pointer).
 - A nested popover inside an inline root opens and dismisses on its own.
 - Spoken output: the inline root reads as its own role, never `dialog`.
 
@@ -331,6 +351,12 @@ Decided by @tenphi on 2026-10-26, each as recommended.
    scrim; a press on it is inside, so its handler calls `close()`.
    Decided: (a), with (c) documented for those who want a blocking
    scrim.
+   Amended 2026-12-21 (owner, #362): the Popover spec's Resolved questions
+   13 (2026-12-07) found (b) without `stopPropagation` or an underlay: the
+   layer stack stops the press's events at the window. A press on a modal
+   drawer's backdrop now closes it and reaches nothing else, as any press
+   outside a modal popover; `shouldBlockOutsidePress: false` gives (a)
+   back.
 3. **A trigger linked by id.** (a) Not now: `open()` and the consumer's
    `aria-expanded` cover it in a few lines (A toggle that sits apart). (b) A
    `trigger` attribute naming the toggle's id, as `popovertarget` does and
