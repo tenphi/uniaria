@@ -325,7 +325,10 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
 - Interactions (`createPress`, `createFocus`) live in `dom/` and take the
   `setup()` context. Definitions type part props with `DomPartProps` and read
   part elements with `partElement(ctx, part)`. Development warnings go
-  through `warn()` from `dom/`.
+  through `warn()` from `dom/`, and a development check behind
+  `isDevelopmentMode`, never a call to `isDevelopment()`: `#dev` (package.json
+  `imports`) makes it the literal `false` under the `production` condition,
+  so production builds drop the check (#446).
 
 ### Controlled and uncontrolled values
 

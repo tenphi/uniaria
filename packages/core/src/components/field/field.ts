@@ -21,7 +21,7 @@ import {
   announce,
   changeOf,
   createFieldsetDisabled,
-  isDevelopment,
+  isDevelopmentMode,
   partEffect,
   partElement,
   warn,
@@ -143,7 +143,7 @@ function keyFor(name: FormFieldProps['name']): string | undefined {
   try {
     return keyOf(name);
   } catch (error) {
-    if (isDevelopment()) warn(String((error as Error).message ?? error));
+    if (isDevelopmentMode) warn(String((error as Error).message ?? error));
     return undefined;
   }
 }
@@ -575,7 +575,7 @@ export const field = defineBehavior({
       }
     });
 
-    if (isDevelopment()) {
+    if (isDevelopmentMode) {
       // A label or message with no control links to nothing; the likely
       // cause is a field wrapped around a UniAria input, which has its own.
       ctx.effect(() => {

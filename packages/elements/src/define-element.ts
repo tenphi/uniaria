@@ -80,7 +80,7 @@ import type { Binder } from '@uniaria/core/dom';
 import {
   UNI_HOST,
   createBinder,
-  isDevelopment,
+  isDevelopmentMode,
   observeParts,
   provideOwner,
   queryItemParts,
@@ -336,7 +336,7 @@ export function defineElement<D extends AnyDefinition>(
   options: DefineElementOptions = {},
 ): UniElementConstructor<D> | undefined {
   if (typeof customElements === 'undefined') return undefined;
-  if (isDevelopment()) registerMarkers(definition);
+  if (isDevelopmentMode) registerMarkers(definition);
   const name = options.name ?? `${options.prefix ?? 'uni'}-${definition.name}`;
   const existing = customElements.get(name);
   if (existing) return existing as unknown as UniElementConstructor<D>;
@@ -713,7 +713,7 @@ export function defineElement<D extends AnyDefinition>(
         if (definition.itemParts?.length) this.#scanItems();
       });
       if (this.#unprovide) this.#provideOnRoot();
-      if (isDevelopment()) checkMarkers(this, definition);
+      if (isDevelopmentMode) checkMarkers(this, definition);
     }
 
     /** Attaches item parts by key, and reads adopted collections. */
@@ -721,7 +721,7 @@ export function defineElement<D extends AnyDefinition>(
       const found = queryItemParts(
         this,
         definition.itemParts!,
-        isDevelopment()
+        isDevelopmentMode
           ? (element, reason) =>
               warnOnce(
                 `${definition.name}: the ${element.getAttribute('data-element')} part ` +
@@ -770,7 +770,7 @@ export function defineElement<D extends AnyDefinition>(
      * while started, else as the binder starts, once linked.
      */
     #checkOwned(part: string, element: HTMLElement, key?: string): void {
-      if (!isDevelopment() || this.#checked.has(element)) return;
+      if (!isDevelopmentMode || this.#checked.has(element)) return;
       if (!this.instance.isStarted()) {
         this.#unchecked.push({ part, key, element });
         return;

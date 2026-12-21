@@ -44,7 +44,7 @@ export type {
   ItemContextMenuOptions,
 } from './context-menu';
 export { isComposing, navigationIntentOf } from './events';
-export { isDevelopment, warn } from './dev';
+export { isDevelopment, isDevelopmentMode, warn } from '#dev';
 export type { Binder, BinderOptions, ItemTarget } from './binder';
 export { createFocus, createPressFocus } from './focus';
 export type { Focus, FocusOptions } from './focus';

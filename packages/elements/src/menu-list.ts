@@ -11,8 +11,8 @@
  * <uni-menu-list>
  *   <div data-uni="menu-list" aria-label="Actions">
  *     <div data-element="Item" data-key="rename" data-shortcut="F2">
- *       <span data-element="ItemLabel">Rename</span>
- *       <kbd data-element="ItemShortcut">F2</kbd>
+ *       <span data-element="ItemLabel" data-key="rename">Rename</span>
+ *       <kbd data-element="ItemShortcut" data-key="rename">F2</kbd>
  *     </div>
  *     <div data-element="Item" data-key="duplicate">Duplicate</div>
  *     <a data-element="Item" data-key="docs" data-href="/docs">Docs</a>

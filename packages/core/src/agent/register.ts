@@ -11,7 +11,7 @@
  * https://www.apache.org/licenses/LICENSE-2.0
  */
 
-import { isDevelopment, warn } from '../dom/dev';
+import { isDevelopmentMode, warn } from '#dev';
 import { allowing } from './bridge';
 import type { Agent } from './bridge';
 import { messageOf } from './text';
@@ -84,7 +84,7 @@ export function registerTools(
         // before the browser finished, isn't a mistake. A tool name already
         // taken, like from a second call, is.
         if (
-          isDevelopment() &&
+          isDevelopmentMode &&
           error?.name !== 'NotAllowedError' &&
           error?.name !== 'AbortError'
         ) {

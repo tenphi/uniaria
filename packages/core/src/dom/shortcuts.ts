@@ -49,7 +49,7 @@
  *   what the client renders.
  */
 
-import { warn } from './dev';
+import { warn } from '#dev';
 import { isComposing } from './events';
 import { isApple } from './platform';
 

@@ -462,12 +462,12 @@ const tagField = (props: TagFieldProps = {}) => {
 // link, a separator (the consumer's `<hr>`) and a disabled item.
 const MENU_ITEMS = `
   <div data-element="Item" data-key="rename" data-shortcut="F2">
-    <span data-element="ItemLabel">Rename</span>
-    <kbd data-element="ItemShortcut">F2</kbd>
+    <span data-element="ItemLabel" data-key="rename">Rename</span>
+    <kbd data-element="ItemShortcut" data-key="rename">F2</kbd>
   </div>
   <div data-element="Item" data-key="duplicate">
-    <span data-element="ItemLabel">Duplicate</span>
-    <span data-element="ItemDescription">Makes a copy</span>
+    <span data-element="ItemLabel" data-key="duplicate">Duplicate</span>
+    <span data-element="ItemDescription" data-key="duplicate">Makes a copy</span>
   </div>
   <a data-element="Item" data-key="docs" data-href="#docs">Docs</a>
   <hr />

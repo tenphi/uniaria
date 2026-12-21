@@ -79,7 +79,7 @@ import {
   holdsFocusable,
   isApple,
   isComposing,
-  isDevelopment,
+  isDevelopmentMode,
   isRtl,
   mergeHandlers,
   modalityTrackerFor,
@@ -251,7 +251,7 @@ export const tree = defineBehavior({
           },
           disabledKeys,
         );
-        if (isDevelopment()) {
+        if (isDevelopmentMode) {
           if (collection.duplicates.length > 0) {
             warn(
               `tree: keys ${collection.duplicates.map((key) => `"${key}"`).join(', ')} ` +
@@ -900,7 +900,7 @@ export const tree = defineBehavior({
       return () => hasEmpty.set(false);
     });
 
-    if (isDevelopment()) {
+    if (isDevelopmentMode) {
       // Extras act on nothing: a row holds no controls (Not part of Tree).
       // Once per tree.
       let hasWarned = false;

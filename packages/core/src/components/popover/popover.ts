@@ -45,7 +45,7 @@ import {
   createPresence,
   hideOutside,
   isComposing,
-  isDevelopment,
+  isDevelopmentMode,
   isFocusable,
   keepVisible,
   mergeHandlers,
@@ -655,7 +655,7 @@ export const popover = defineBehavior({
           focusInside(root);
         }
         // A custom element may get its title after its root: check later.
-        const checks = isDevelopment()
+        const checks = isDevelopmentMode
           ? setTimeout(() => checkOpen(root))
           : undefined;
 

@@ -10,7 +10,7 @@ import {
   createFocus,
   createHover,
   createPressFocus,
-  isDevelopment,
+  isDevelopmentMode,
   mergeHandlers,
   partEffect,
   partElement,
@@ -86,7 +86,7 @@ export const radio = defineBehavior({
       describedBy: () => [group()?.api.errorId(), tooltip.describedBy()],
     });
 
-    if (isDevelopment()) {
+    if (isDevelopmentMode) {
       ctx.watch(
         () => group()?.instance,
         (owner) => {

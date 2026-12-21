@@ -121,16 +121,16 @@ change to the item elements.
 <uni-menu-list id="edit" disabled-keys='["paste"]'>
   <div data-uni="menu-list" aria-label="Edit">
     <div data-element="Item" data-key="cut" data-shortcut="mod+x">
-      <span data-element="ItemLabel">Cut</span>
-      <kbd data-element="ItemShortcut">Ctrl+X</kbd>
+      <span data-element="ItemLabel" data-key="cut">Cut</span>
+      <kbd data-element="ItemShortcut" data-key="cut">Ctrl+X</kbd>
     </div>
     <div data-element="Item" data-key="copy" data-shortcut="mod+c">
-      <span data-element="ItemLabel">Copy</span>
-      <kbd data-element="ItemShortcut">Ctrl+C</kbd>
+      <span data-element="ItemLabel" data-key="copy">Copy</span>
+      <kbd data-element="ItemShortcut" data-key="copy">Ctrl+C</kbd>
     </div>
     <div data-element="Item" data-key="paste" data-shortcut="mod+v">
-      <span data-element="ItemLabel">Paste</span>
-      <kbd data-element="ItemShortcut">Ctrl+V</kbd>
+      <span data-element="ItemLabel" data-key="paste">Paste</span>
+      <kbd data-element="ItemShortcut" data-key="paste">Ctrl+V</kbd>
     </div>
   </div>
 </uni-menu-list>
@@ -343,13 +343,16 @@ description and the shortcut stay out of its name:
 
 ```html
 <div data-element="Item" data-key="delete" data-text-value="Delete">
-  <span data-element="ItemLabel">Delete</span>
-  <span data-element="ItemDescription">The file is locked</span>
+  <span data-element="ItemLabel" data-key="delete">Delete</span>
+  <span data-element="ItemDescription" data-key="delete"
+    >The file is locked</span
+  >
 </div>
 ```
 
-In markup, give such an item a `data-text-value`, since its own text would
-include the description. An `itemExtras` part holds what sits at its end,
+In markup, each of these parts carries its item's `data-key`, as every
+item part does, and the item takes a `data-text-value`, since its own text
+would include the description. An `itemExtras` part holds what sits at its end,
 badges, counts or icons, and describes it after its description, as an
 option's extras do on [Listbox](./listbox.mdx#extras-in-options). Nothing
 inside an item may take focus or a press of its own.

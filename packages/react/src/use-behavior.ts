@@ -22,7 +22,7 @@ import { createInstance, isOwnerDefinition } from '@uniaria/core';
 import type { Binder, PartProvision } from '@uniaria/core/dom';
 import {
   createBinder,
-  isDevelopment,
+  isDevelopmentMode,
   provideOnParts,
   requestOwner,
   warn,
@@ -308,7 +308,7 @@ function createGetItemProps<D extends AnyDefinition>(
       const ref = (element: Element | null) => {
         const current = internal();
         const entry = current.items.get(id);
-        if (element && isDevelopment() && !current.checked.has(element)) {
+        if (element && isDevelopmentMode && !current.checked.has(element)) {
           current.checked.add(element);
           checkOwnership(current, part, element, entry?.rendered?.props);
         }
@@ -473,7 +473,7 @@ function toReactParts<D extends AnyDefinition>(
       ref = (element: Element | null) => {
         // Once per element: one attached again (StrictMode does) carries
         // what the binder wrote since the render.
-        if (element && isDevelopment() && !internal.checked.has(element)) {
+        if (element && isDevelopmentMode && !internal.checked.has(element)) {
           internal.checked.add(element);
           checkOwnership(internal, part, element);
         }

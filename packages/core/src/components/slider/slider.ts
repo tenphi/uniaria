@@ -48,7 +48,7 @@ import {
   createDrag,
   createFocusWithin,
   elementEffect,
-  isDevelopment,
+  isDevelopmentMode,
   isRtl,
   localeOf,
   mergeHandlers,
@@ -700,7 +700,7 @@ export const slider = defineBehavior({
     // its props, and its input id, twice: render one set or the other.
     let hasWarnedTwice = false;
     const checkTwice = (index: number) => {
-      if (hasWarnedTwice || !isDevelopment()) return;
+      if (hasWarnedTwice || !isDevelopmentMode) return;
       const key = String(index);
       const isTwice = (named: string | undefined, indexed: string) =>
         named !== undefined &&
@@ -1042,7 +1042,7 @@ export const slider = defineBehavior({
 
     // Three thumbs or more without names read alike, as the label alone
     // (Resolved questions 8).
-    if (isDevelopment()) {
+    if (isDevelopmentMode) {
       const isUnnamed = () => {
         const count = values().length;
         if (count < 3) return false;

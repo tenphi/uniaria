@@ -4,6 +4,14 @@
   "description": "Framework-agnostic headless UI behavior: the runtime, interactions, behavior definitions and agent bridge behind the UniAria adapters",
   "type": "module",
   "sideEffects": false,
+  "imports": {
+    "#dev": {
+      "uniaria-source": "./src/dom/dev.ts",
+      "types": "./dist/dom/dev.d.ts",
+      "production": "./dist/dom/dev.production.js",
+      "default": "./dist/dom/dev.js"
+    }
+  },
   "exports": {
     ".": {
       "uniaria-source": "./src/index.ts",

@@ -16,7 +16,7 @@ import type { ListCollection } from '../../collections';
 import {
   changeOf,
   isComposing,
-  isDevelopment,
+  isDevelopmentMode,
   mergeHandlers,
   partEffect,
   partElement,
@@ -518,7 +518,7 @@ export const combobox = defineBehavior({
       };
     });
 
-    if (isDevelopment()) {
+    if (isDevelopmentMode) {
       // A combo box needs a name (Props).
       ctx.effect(() => {
         const check = () => {

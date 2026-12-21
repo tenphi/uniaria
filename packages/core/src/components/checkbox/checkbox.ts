@@ -16,7 +16,7 @@
  * counts the others and lists their inputs in `aria-controls`.
  */
 
-import { changeOf, isDevelopment, partElement, warn } from '../../dom';
+import { changeOf, isDevelopmentMode, partElement, warn } from '../../dom';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import type { ChangeOptions } from '../../runtime';
 import { checkboxGroup } from '../checkbox-group/checkbox-group';
@@ -144,7 +144,7 @@ export const checkbox = defineBehavior({
         ),
     });
 
-    if (isDevelopment()) {
+    if (isDevelopmentMode) {
       ctx.watch(
         () => ctx.owner(checkboxGroup)?.instance,
         (owner) => {

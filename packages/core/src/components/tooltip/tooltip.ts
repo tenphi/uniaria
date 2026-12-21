@@ -27,7 +27,7 @@ import {
   createPresence,
   elementEffect,
   isComposing,
-  isDevelopment,
+  isDevelopmentMode,
   isFocusable,
   isRestoringFocus,
   isTruncated,
@@ -391,7 +391,7 @@ export const tooltip = defineBehavior({
     // are, and the presses and typing that close it.
     const drive: TooltipLinkApi['drive'] = () => {
       if (taken.get() || driven.get()) return null;
-      if (isDevelopment() && props.relation() !== 'none') {
+      if (isDevelopmentMode && props.relation() !== 'none') {
         warn(
           "tooltip: a list's option tooltip describes no option. Give it " +
             'relation: \'none\' (relation="none").',
@@ -537,7 +537,7 @@ export const tooltip = defineBehavior({
         } else {
           root.hidden = false;
         }
-        const checks = isDevelopment()
+        const checks = isDevelopmentMode
           ? setTimeout(() => checkOpen(root))
           : undefined;
         return () => {

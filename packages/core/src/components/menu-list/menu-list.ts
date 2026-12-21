@@ -63,7 +63,7 @@ import {
   createTextDescriptions,
   holdsFocusable,
   isComposing,
-  isDevelopment,
+  isDevelopmentMode,
   mergeHandlers,
   modalityTrackerFor,
   openLink,
@@ -255,7 +255,7 @@ export const menuList = defineBehavior({
           },
           disabledKeys,
         );
-        if (isDevelopment()) {
+        if (isDevelopmentMode) {
           if (list.duplicates.length > 0) {
             warn(
               `menu-list: keys ${list.duplicates.map((key) => `"${key}"`).join(', ')} ` +
@@ -680,7 +680,7 @@ export const menuList = defineBehavior({
       return () => hasEmpty.set(false);
     });
 
-    if (isDevelopment()) {
+    if (isDevelopmentMode) {
       // Extras act on nothing: an item can't hold controls (Not part of
       // Menu). Once per list.
       let hasWarned = false;

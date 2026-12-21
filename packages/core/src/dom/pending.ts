@@ -24,7 +24,7 @@
  */
 
 import { announce } from './announcer';
-import { warn } from './dev';
+import { warn } from '#dev';
 import { partElement } from './types';
 import type { InteractionContext } from './types';
 
