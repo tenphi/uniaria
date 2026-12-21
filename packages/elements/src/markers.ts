@@ -18,7 +18,15 @@
  * Any other `data-element` is taken for the consumer's own sub-element (a
  * Tasty sub-element, an icon) and isn't reported. Markers inside another
  * host, or inside another component's root (a React or Vue component inside
- * an element owner), belong to that component and aren't checked.
+ * an element owner), belong to that component and aren't checked (#440):
+ *
+ * - The root's own `data-element` names it in the component around it (a
+ *   popover's root that is a Tasty sub-element of the consumer's), so it
+ *   isn't one of the host's markers.
+ * - Inside one of the host's parts other than the root (a tab panel, a
+ *   trigger), markers belong to the content it holds: another component's
+ *   part name there is the consumer's own sub-element (a callout's
+ *   `Title`), and only the checks against the host's own names run.
  */
 
 import type { AnyDefinition } from '@uniaria/core';
@@ -128,20 +136,37 @@ export function isHost(element: Element): boolean {
 }
 
 /**
- * True when `element`'s markers are the host's to check: no other host,
- * and no other component's root, between them.
+ * Whose markers `element`'s are: `other` with another host, or another
+ * component's root, between them; `content` inside one of the host's parts
+ * other than the root, whose content they belong to; else `host`.
  */
-function isChecked(element: Element, host: Element, name: string): boolean {
+function scopeOf(
+  element: Element,
+  host: Element,
+  name: string,
+  own: ReadonlyMap<string, string>,
+  outside: readonly string[],
+): 'other' | 'content' | 'host' {
+  let scope: 'content' | 'host' = 'host';
   for (
     let node = element.parentElement;
     node && node !== host;
     node = node.parentElement
   ) {
-    if (node.localName === host.localName || isHost(node)) return false;
+    if (node.localName === host.localName || isHost(node)) return 'other';
     const root = node.getAttribute('data-uni');
-    if (root !== null && root !== name) return false;
+    if (root !== null && root !== name) return 'other';
+    const part = node.getAttribute('data-element');
+    const outsidePart = node.getAttribute('data-uni-part');
+    if (
+      root === null &&
+      ((part !== null && own.has(part)) ||
+        (outsidePart !== null && outside.includes(outsidePart)))
+    ) {
+      scope = 'content';
+    }
   }
-  return true;
+  return scope;
 }
 
 /** Warns, once per page, about the markers in `host` it can't use. */
@@ -151,7 +176,8 @@ export function checkMarkers(host: Element, definition: Markers): void {
   const outside = outsideNames(definition);
   const selector = '[data-uni], [data-uni-part], [data-element]';
   for (const element of host.querySelectorAll(selector)) {
-    if (!isChecked(element, host, name)) continue;
+    const scope = scopeOf(element, host, name, own, outside);
+    if (scope === 'other') continue;
     const root = element.getAttribute('data-uni');
     if (root !== null && root !== name && closest(root, [name])) {
       warnOnce(
@@ -170,16 +196,25 @@ export function checkMarkers(host: Element, definition: Markers): void {
           (meant ? ` Did you mean data-uni-part="${meant}"?` : ''),
       );
     }
+    // The root's own `data-element` names it in the component around it.
+    if (root === name) continue;
     const value = element.getAttribute('data-element');
-    if (value !== null && !own.has(value)) checkElement(value, definition, own);
+    if (value !== null && !own.has(value)) {
+      checkElement(value, definition, own, scope === 'content');
+    }
   }
 }
 
-/** Reports a `data-element` the host has no part for, when it looks wrong. */
+/**
+ * Reports a `data-element` the host has no part for, when it looks wrong.
+ * In a part's content (`isContent`), another component's part name is the
+ * consumer's own sub-element.
+ */
 function checkElement(
   value: string,
   definition: Markers,
   own: Map<string, string>,
+  isContent: boolean,
 ): void {
   const { name } = definition;
   const outsidePart = definition.outsideParts?.find(
@@ -199,6 +234,7 @@ function checkElement(
     );
     return;
   }
+  if (isContent) return;
   const owners = [...defined.values()]
     .filter((each) => each.name !== name && elementNames(each).has(value))
     .map((each) => each.name);

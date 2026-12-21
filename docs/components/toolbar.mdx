@@ -301,8 +301,11 @@ such as a Select's list, and keys while an input method composes text.
   A composite inside, like a RadioGroup, counts once, at its own tab stop,
   and moves between its items with its own arrows.
 - **Focus.** By keyboard, focus coming in returns to the control focused
-  last, if it can still take focus, else the first enabled one. A pointer, a
-  script or a screen reader's cursor leaves it where it lands. When the
+  last, if it can still take focus, else the first enabled one. That holds
+  for Tab and Shift+Tab out of an `<iframe>` next to the toolbar too. A
+  pointer, a script or a screen reader's cursor leaves it where it lands,
+  except a screen reader's coming out of a frame, which the page can't tell
+  from a Tab. When the
   focused control leaves the page or stops taking focus, focus moves to the
   control after it, else the one before.
 - **Scrolling.** A toolbar that scrolls brings the control the keys move to

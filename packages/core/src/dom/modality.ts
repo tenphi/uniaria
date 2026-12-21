@@ -25,7 +25,8 @@
  * when the first interaction asks for it and never stops, so the modality is
  * already known when the next instance mounts. It also marks the pointer
  * moves that didn't move the pointer (`isRestingMove()`), which WebKit sends
- * after a scroll.
+ * after a scroll, and the focus that comes back with the window from outside
+ * the page, as a Tab inside a frame brings it (`isFocusFromOutside()`).
  *
  * Like React Aria, the tracker wraps `HTMLElement.prototype.focus` (once per
  * window, calling the original): a script's `focus()` call is not input, and
@@ -73,6 +74,16 @@ export interface ModalityTracker {
    * and the events it sets off.
    */
   lastKeyTime(): number;
+  /**
+   * Whether `element` took focus as the window got it back, with no input on
+   * the page before it (#439): a Tab or Shift+Tab pressed inside a frame or
+   * in the browser's own controls, whose `keydown` the page never sees, a
+   * screen reader moving out of a frame, or the browser giving focus back to
+   * the element that had it. It answers for the latest focus only. It
+   * changes no modality and notifies nothing, since that focus may not be
+   * the keyboard's.
+   */
+  isFocusFromOutside(element: Element): boolean;
   /**
    * Called on keyboard input, pointer down, focus with no input before it,
    * and `set()`. Pointer moves change the modality without notifying, so a
@@ -158,6 +169,9 @@ function createTracker(view: Window): ModalityTracker {
   let hasInputBeforeFocus = false;
   // The window lost focus; the browser restores focus when it comes back.
   let hasBlurredWindow = false;
+  // The element the latest focus came to from outside the page, held
+  // weakly so no removed element stays referenced.
+  let focusFromOutside: WeakRef<EventTarget> | undefined;
   let lastTouchUp = -Infinity;
   let lastKey = -Infinity;
   // Where the last pointer move put the pointer (numbers only, so no removed
@@ -224,6 +238,14 @@ function createTracker(view: Window): ModalityTracker {
     // Firefox focuses the window and then the document on the first click
     // into an iframe.
     if (target === document || !event.isTrusted) return;
+    // Focus coming back from a frame lands with the window's: a frame's
+    // keys never reach the page, so no input came first. A pointer press
+    // or a script's `focus()` from the frame counts as input.
+    const focused = event.composedPath()[0] ?? target;
+    focusFromOutside =
+      hasBlurredWindow && !hasInputBeforeFocus && focused
+        ? new WeakRef(focused)
+        : undefined;
     if (!hasInputBeforeFocus && !hasBlurredWindow) notify('virtual', event);
     hasInputBeforeFocus = false;
     hasBlurredWindow = false;
@@ -288,6 +310,7 @@ function createTracker(view: Window): ModalityTracker {
       view.performance.now() - lastTouchUp < EMULATED_MOUSE_WINDOW,
     isRestingMove: (event) => restingMoves.has(event),
     lastKeyTime: () => lastKey,
+    isFocusFromOutside: (element) => focusFromOutside?.deref() === element,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

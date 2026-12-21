@@ -35,8 +35,12 @@
  * - Focus a Tab brings in from outside moves to the control focused last,
  *   if it can still take focus, else the first not `aria-disabled`, else
  *   the first. A Tab's focus comes in the task of its `keydown`, which the
- *   modality tracker reports; a pointer's, a script's or a screen reader's
- *   stays where it lands. The control
+ *   modality tracker reports. A Tab inside a frame or in the browser's own
+ *   controls fires its `keydown` where the page never sees it, so focus the
+ *   window gets back with no input on the page counts as a Tab's too
+ *   (`isFocusFromOutside()`, #439), a screen reader's moving out of a frame
+ *   included, since nothing tells the two apart. A pointer's, a script's or
+ *   a screen reader's focus otherwise stays where it lands. The control
  *   focused last is the one focus left the toolbar from, by any means;
  *   focus passing an end on its way out doesn't count.
  * - When the focused control leaves the page or stops taking focus, focus
@@ -429,7 +433,16 @@ export const toolbar = defineBehavior({
       if (!target || target === root || !root.contains(target)) return;
       if (isInOverlay(target, root)) return;
       const from = event.relatedTarget as Node | null;
-      if ((!from || !root.contains(from)) && isTabPending) {
+      // A Tab inside a frame, or in the browser's own controls, fires its
+      // `keydown` where the page never sees it: the focus the window gets
+      // back with it is the Tab's (#439).
+      const focused =
+        (event.composedPath?.()[0] as Element | undefined) ?? target;
+      if (
+        (!from || !root.contains(from)) &&
+        (isTabPending ||
+          modalityTrackerFor(root)?.isFocusFromOutside(focused) === true)
+      ) {
         const entry = entryControl(root);
         // Its own `focusin` remembers it.
         if (entry && entry !== target && focusOn(entry)) return;
