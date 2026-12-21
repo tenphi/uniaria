@@ -10,6 +10,7 @@
  * file passes `screenReader: true` too.
  */
 
+import { clearAnnouncer } from '@uniaria/core/dom';
 import { afterAll, afterEach, beforeAll, describe, it } from 'vitest';
 
 import type {
@@ -124,7 +125,11 @@ export function runConformance(
         }
         // Live regions outside the containers (the announcer's) keep their
         // messages for seconds, and the next scenario's spoken() reads the
-        // whole document.
+        // whole document. The announcer also holds messages sent while its
+        // container settles (100 ms), which would go in during the next
+        // scenario's listen(), so drop those too: each scenario starts as
+        // a new page would.
+        clearAnnouncer(undefined, document);
         for (const region of document.querySelectorAll('[aria-live]')) {
           region.replaceChildren();
         }

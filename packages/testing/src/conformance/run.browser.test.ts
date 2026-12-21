@@ -5,6 +5,7 @@
  * other browser test.
  */
 
+import { announce, destroyAnnouncer } from '@uniaria/core/dom';
 import { expect } from 'vitest';
 
 import type { ConformanceAdapter } from './contract';
@@ -369,6 +370,28 @@ const fixtureSuite = defineConformance<FixtureProps, FixtureState>(
           region?.remove();
         }
       });
+    });
+
+    // A message the announcer still holds while its new container settles
+    // (100 ms) must not land in the next scenario's listen() (#441).
+    group('the announcer between scenarios', () => {
+      scenario('one scenario ends with a message waiting', async () => {
+        // A new container: the message waits for it to settle.
+        destroyAnnouncer(document);
+        announce('Left over', { politeness: 'polite' });
+      });
+
+      scenario(
+        'the next one hears only its own messages',
+        async ({ listen }) => {
+          const heard = await listen();
+          // Longer than the announcer's settle delay.
+          await new Promise((resolve) => setTimeout(resolve, 300));
+          expect(await heard()).toEqual([]);
+          announce('Its own', { politeness: 'polite' });
+          await expect.poll(heard).toEqual(['polite: Its own']);
+        },
+      );
     });
 
     scenario(
