@@ -10,6 +10,7 @@ import {
   comboboxItemsConformance,
   popoverConformance,
   popoverItemsConformance,
+  popoverNativeConformance,
   selectConformance,
   selectItemsConformance,
   sliderConformance,
@@ -30,18 +31,19 @@ import { elementsAdapter } from './conformance-adapter';
 // the popovers' presentation role (phase 13, owner, 2026-12-07), the fuzzy
 // filter in Autocomplete and Combobox (phase 24, owner, 2026-12-08, #362),
 // Slider with any number of thumbs (phase 29, #362), and Splitter's saved
-// layouts and disabled handles (phase 30, #362), run ahead of the inline
-// popover (phase 8), which isn't built yet: the other suites stay at phase 7
-// until it is. A phase per suite lets work on different suites raise its own
-// without the others. One run per suite keeps the roadmap order: a scenario
+// layouts and disabled handles (phase 30, #362), and native popover markup
+// with Popover's whole public state (phase 35, #448) run ahead of the
+// others, which run at phase 8, the inline popover. A phase per suite lets work on different suites raise its
+// own without the others. One run per suite keeps the roadmap order: a scenario
 // can leave the browser in a state the next suite would notice (Firefox's
 // validation bubble after Select's required submit, #189).
 const phases = new Map<(typeof suites)[number], number>([
   [autocompleteConformance, 24],
   [comboboxConformance, 24],
   [comboboxItemsConformance, 11],
-  [popoverConformance, 13],
+  [popoverConformance, 35],
   [popoverItemsConformance, 13],
+  [popoverNativeConformance, 35],
   [selectConformance, 13],
   [selectItemsConformance, 13],
   [splitterConformance, 30],
@@ -102,7 +104,7 @@ export function runConformanceShard(shard: number): void {
     );
     if ((named === -1 ? shards.length : named) + 1 !== shard) continue;
     const phase =
-      phases.get(suite) ?? componentPhases.get(suite.component) ?? 7;
+      phases.get(suite) ?? componentPhases.get(suite.component) ?? 8;
     runConformance(elementsAdapter, [suite], { phase });
   }
 }

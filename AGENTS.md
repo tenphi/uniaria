@@ -597,6 +597,14 @@ nested root apart exactly (`runtime/define.ts`: `partMarker()`):
   trigger closes it without reopening, and `shouldCloseOnInteractOutside`
   keeps it open for chosen targets. A modal `<dialog>` makes the outside
   inert natively, so a press outside a dialog only dismisses it.
+- A popover in the inline state (`isInline`; owner, 2026-10-26, the inline
+  popover spec) is plain content, not an overlay: no `popover`, no layer,
+  nothing opens it. Popover takes over native markup (owner, 2026-12-21,
+  #448, the native markup spec): the root's `popover` is UniAria's while it
+  runs and the markup's again after, a button whose `popovertarget` names
+  the root acts through the state, and a show or hide UniAria didn't make
+  goes through it too. A native overlay open inside the top layer takes
+  Escape (#447).
 - A region bound with `dom/` `bindPersistentLayer` (a toast region; owner,
   2026-12-08, #362) stays live above every layer: a press or focus there
   closes and blocks no layer, `hideOutside` leaves it exposed, and as a

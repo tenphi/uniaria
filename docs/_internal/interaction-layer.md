@@ -1160,6 +1160,10 @@ These are decided; follow them rather than the catalogue.
   the Tab-out redirect needs no `stopPropagation`, and a `MutationObserver`
   notices a removed focused element, which gets no `focusout` in WebKit.
   The fallback for focus lost in a scope ends with the scope element itself.
+  Shift+Tab out of a scope that restores but doesn't contain goes to the
+  element focus came from, when Tab reaches it, not to the tabbable before
+  it (§5.28): the scope sits right after that element, as the Popover API's
+  `source` orders a popover (Popover spec, Keyboard).
 - **Focus-within listens on the part element**, not through part handlers,
   so a component has nothing to merge for it. Several parts can be watched
   as one (Select's trigger and popup), with no element around them.
@@ -1303,8 +1307,12 @@ These are decided; follow them rather than the catalogue.
     `stopPropagation` (§7.1). The stack reads Escape on the window, after
     the bubble phase, so what handles it inside the top layer first (a
     combo box closing its list or putting its text back) prevents it, and
-    the layer stays open. The modal, popover and close-on-scroll
-    compositions (§7.17-24) belong to the Popover component.
+    the layer stays open. A native overlay open inside the top layer that
+    the browser closes on Escape itself (an `auto` or `hint` popover, a
+    modal `<dialog>`) takes it the same way: the stack leaves the Escape
+    unprevented, so the browser closes that one (#447). The modal, popover
+    and close-on-scroll compositions (§7.17-24) belong to the Popover
+    component.
 - **A press closes every layer it is outside of** (Popover spec, Resolved
   questions 9), top down, as the native popover and UI Kit's menus do; React
   Aria closes only the top one (§7.11, 7.13). The stack is one listener set

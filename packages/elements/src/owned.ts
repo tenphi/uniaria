@@ -11,8 +11,9 @@
  *
  * Left out: what the consumer authors (the part markers, `data-key` and
  * `class`), a named part's `id`, which the part keeps (an item part's is
- * made from its key, so it is compared), and attributes the props don't
- * mention.
+ * made from its key, so it is compared), `popover`, whose markup value is
+ * the page's native form that UniAria takes over while it runs (Popover's
+ * native markup spec), and attributes the props don't mention.
  */
 
 import type { PartProps } from '@uniaria/core';
@@ -26,6 +27,8 @@ const AUTHORED = new Set([
   'data-element',
   'data-key',
   'class',
+  // The native form, which works before UniAria starts and after it stops.
+  'popover',
 ]);
 
 export interface OwnedCheck {

@@ -28,6 +28,8 @@ const ATTRIBUTES: Readonly<Record<string, string>> = {
   formnovalidate: 'formNoValidate',
   formtarget: 'formTarget',
   novalidate: 'noValidate',
+  popovertarget: 'popoverTarget',
+  popovertargetaction: 'popoverTargetAction',
 };
 
 /** React props that take a boolean, so `''` must become `true`. */

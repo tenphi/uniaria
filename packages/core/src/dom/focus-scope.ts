@@ -21,8 +21,9 @@
  *   pulled back, and focus lost to the body returns after a frame;
  * - restore focus: when the scope ends with focus inside (or lost), focus
  *   returns to the element that had it when the scope started; Tab out of
- *   a scope that doesn't contain goes to the element after that one, wherever
- *   the scope sits in the DOM;
+ *   a scope that doesn't contain goes on as if the scope sat right after
+ *   that element, wherever it sits in the DOM: Tab to what follows the
+ *   element, Shift+Tab to the element itself (React Aria goes before it);
  * - auto-focus its first tabbable element when it starts.
  *
  * Scopes nest logically, not only in the DOM: a scope that starts inside
@@ -43,6 +44,7 @@ import {
   firstFocusable,
   focusableWalker,
   isFocusable,
+  isTabbable,
   lastFocusable,
 } from './focusable';
 import { modalityTrackerFor } from './modality';
@@ -340,6 +342,13 @@ function activate(element: HTMLElement, options: FocusScopeOptions) {
     let next = step(walker);
     if (next && isInChildScope(registry, next, scope)) return;
     const origin = scope.nodeToRestore;
+    // Shift+Tab goes back to the element itself, as the Popover API's
+    // `source` orders it (Popover spec, Keyboard).
+    if (event.shiftKey && isTabbable(origin)) {
+      event.preventDefault();
+      focus(origin, true);
+      return;
+    }
     walker.currentNode = origin;
     do {
       next = step(walker);

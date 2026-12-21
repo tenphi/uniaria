@@ -454,6 +454,175 @@ popover where your CSS puts it, and development builds warn.
 In both modes the popover closes with reason `'scroll'` once its trigger has
 been scrolled out of view.
 
+### A responsive drawer
+
+A site's navigation is often a sidebar on wide screens and a drawer over the
+page on narrow ones: the same `<nav>` and the same links. `isInline` makes
+the root plain content: no `popover`, `role` or ARIA from UniAria, nothing
+opens it, and every part carries `data-inline`. Set it from a media query,
+and the root is a sidebar on wide screens and a modal popover on narrow
+ones.
+
+- Turning it on while the drawer is open closes it at once: `openChange`
+  reports `false` (no `dismiss`), and focus stays where it is inside.
+- Turning it off with focus inside hides the root and moves focus to the
+  trigger. Without a trigger part, move it to your own toggle.
+- A drawer has no anchor, so UniAria doesn't place it: your CSS does
+  (`inset-inline-start: 0`), and `data-placement` is absent.
+- A press on its `::backdrop` is a press outside: it closes the drawer and
+  reaches nothing else.
+
+A drawer's toggle is usually in the page header, away from the drawer, so no
+element wraps both. Leave the trigger part out and open it with `open()`,
+keeping your toggle's own `aria-expanded`, or give the toggle a
+`popovertarget` (see [Native popover markup](#native-popover-markup)).
+
+<Tabs label="A responsive drawer">
+<Tab label="React">
+
+```tsx
+// `useIsWide` is your media-query hook, true on the server.
+const isWide = useIsWide('(min-width: 50rem)');
+const drawer = usePopover({ isInline: isWide });
+const isOpen = usePopoverState(drawer, (state) => state.isOpen);
+return (
+  <>
+    <button
+      aria-controls={drawer.parts.root.id}
+      aria-expanded={isOpen}
+      onClick={() => drawer.actions.open()}
+    >
+      Menu
+    </button>
+    <nav {...drawer.parts.root} aria-label="Docs">
+      <button {...drawer.parts.close}>Close</button>…
+    </nav>
+  </>
+);
+```
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { usePopover, usePopoverState } from '@uniaria/vue/popover';
+
+// True on the server, then the media query's value.
+const isWide = ref(true);
+let wide: MediaQueryList | undefined;
+const sync = () => (isWide.value = wide!.matches);
+onMounted(() => {
+  wide = matchMedia('(min-width: 50rem)');
+  wide.addEventListener('change', sync);
+  sync();
+});
+onBeforeUnmount(() => wide?.removeEventListener('change', sync));
+const drawer = usePopover(() => ({ isInline: isWide.value }));
+const isOpen = usePopoverState(drawer, (state) => state.isOpen);
+</script>
+
+<template>
+  <button
+    :aria-controls="drawer.parts.root.id"
+    :aria-expanded="isOpen"
+    @click="drawer.actions.open()"
+  >
+    Menu
+  </button>
+  <nav v-bind="drawer.parts.root" aria-label="Docs">
+    <button v-bind="drawer.parts.close">Close</button>…
+  </nav>
+</template>
+```
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<button id="menu" popovertarget="docs">Menu</button>
+…
+<uni-popover id="drawer">
+  <nav data-uni="popover" id="docs" popover aria-label="Docs">
+    <button data-element="Close">Close</button>
+    …
+  </nav>
+</uni-popover>
+
+<script type="module">
+  import '@uniaria/elements/popover';
+
+  const drawer = document.querySelector('#drawer');
+  const wide = matchMedia('(min-width: 50rem)');
+  const sync = () => (drawer.isInline = wide.matches);
+  wide.addEventListener('change', sync);
+  sync();
+</script>
+```
+
+</Tab>
+</Tabs>
+
+The server can't evaluate a media query. In React and Vue, render the form
+you want first, such as `isInline: true` for wide screens, and set the media
+query's value after mount. With the custom element, the markup is the server
+HTML: render the native form, as above, which works on narrow screens before
+UniAria loads, and show the root as content on wide ones with your own CSS
+until UniAria makes it inline. Or render the inline form (the `inline`
+attribute, no `popover`), and hide the root on narrow screens while it has
+no `popover` attribute.
+
+### Native popover markup
+
+A page rendered on the server can ship popovers that work without
+JavaScript, `popover` on the panel and `popovertarget` on the buttons that
+open and close it, and load UniAria later or only where it is needed.
+`<uni-popover>` takes that markup over when it starts:
+
+- **The root's `popover`** is `manual` while UniAria runs, whatever your
+  markup says, and goes back to your value when the element disconnects.
+  It isn't a mistake in your markup, so development builds don't warn.
+- **Buttons whose `popovertarget` names the root** act through the open
+  state. UniAria cancels the browser's toggle and runs the button's
+  `popovertargetaction` itself: `toggle`, the default, opens and closes it
+  (reason `'trigger'`), `show` only opens it and `hide` closes it (reason
+  `'close'`), from the pointer, Enter and Space. While it is controlled
+  they only report `openChange`, and `isDisabled` keeps them from opening
+  it. The button that opened it stands in for the trigger: focus returns to
+  it, and a non-modal popover follows it in the Tab order. A trigger or
+  close part may have `popovertarget` too: the browser toggles nothing
+  behind it.
+- **A root already open** when UniAria starts stays open, reports
+  `openChange(true)`, marks no entering frames and keeps focus where it is.
+- **A script's `showPopover()`** is asked of the open state, and a script's
+  `hidePopover()` closes it with reason `'browser'` and no exit animation.
+  A controlled popover you keep open is shown again.
+- **While inline**, the root has no `popover`, yours included, so nothing
+  opens it.
+
+```html
+<button popovertarget="docs">Menu</button>
+<uni-popover>
+  <nav data-uni="popover" id="docs" popover aria-label="Docs">
+    <button popovertarget="docs" popovertargetaction="hide">Close</button>
+    …
+  </nav>
+</uni-popover>
+```
+
+Before `<uni-popover>` is defined, this is the browser's `auto` popover: the
+Menu button toggles it, and Escape and a press outside close it. Once it is
+defined, it is UniAria's modal popover: Tab wraps inside, the page is hidden
+from assistive technology, a press outside only closes it, and focus returns
+to the Menu button. React and Vue render the root's `popover` themselves; a
+button with `popoverTarget` (React) or `popovertarget` (Vue) naming the
+root's id works there too.
+
+A native popover inside the root, such as a language menu with
+`popover="auto"`, takes Escape while it is open: Escape closes it and leaves
+this popover open, and the next Escape closes this one.
+
 ### Nested popovers
 
 A popover opened from inside another stacks above it:
@@ -528,6 +697,7 @@ own and never takes focus.
 | `positionArea`                 | `position-area`                                   | `PositionArea`                              | `'bottom'`                  | A CSS `position-area` on one side of the anchor. Script mode only.                                                                                                                                                                        |
 | `positionTryFallbacks`         | `position-try-fallbacks`                          | `string`                                    | `'flip-block, flip-inline'` | A CSS `position-try-fallbacks`. Script mode only.                                                                                                                                                                                         |
 | `labelledBy`                   | `labelled-by`                                     | `string`                                    | —                           | More ids for `aria-labelledby`.                                                                                                                                                                                                           |
+| `isInline`                     | `inline`                                          | `boolean`                                   | `false`                     | The root is plain content: not a popover, and nothing opens it (see [A responsive drawer](#a-responsive-drawer)).                                                                                                                         |
 | `describedBy`                  | `described-by`                                    | `string`                                    | —                           | More ids for `aria-describedby`.                                                                                                                                                                                                          |
 | `tooltip`                      | `tooltip` (the `<uni-tooltip>`'s id)              | a tooltip's `instance`                      | —                           | A [Tooltip](./tooltip.mdx) for the trigger. On the element, a `<uni-tooltip>` that `<uni-popover>` sits in directly links too. With `shouldOpenOnlyWhenTruncated`, it measures `triggerLabel` and `triggerDescription`, else the trigger. |
 
@@ -550,7 +720,7 @@ interface PopoverDismissEvent {
     | 'blur' // focus left a non-modal popover
     | 'scroll' // its trigger was scrolled out of view
     | 'parent' // the popover it was opened from closed
-    | 'browser'; // it was removed from the page while open
+    | 'browser'; // removed from the page while open, or a script's hidePopover()
 }
 ```
 
@@ -585,6 +755,7 @@ change to you.
 | `isEntering` | `boolean`                                             | The first frames after opening, for enter transitions.                        |
 | `isExiting`  | `boolean`                                             | Closed, but still shown until its exit animations end.                        |
 | `placement`  | `'top' \| 'bottom' \| 'left' \| 'right' \| undefined` | The side it was placed on, after fallbacks; `undefined` while it isn't shown. |
+| `isInline`   | `boolean`                                             | The root is plain content (`isInline`).                                       |
 
 ```tsx
 const placement = usePopoverState(size, (state) => state.placement);
@@ -605,6 +776,7 @@ On the custom element, read `element.instance.getState()`. See
 | `data-entering`                                                                                         | every part but the anchor and the trigger's label and description | The first frames after opening.                                                                                                                       |
 | `data-exiting`                                                                                          | every part but the anchor and the trigger's label and description | It is closing, until its exit animations end.                                                                                                         |
 | `data-placement`                                                                                        | root, arrow                                                       | While shown: the side it was placed on, `top`, `bottom`, `left` or `right`.                                                                           |
+| `data-inline`                                                                                           | every part                                                        | The root is plain content (`isInline`).                                                                                                               |
 | `data-hovered`, `data-pressed`, `data-focused`, `data-focus-visible`, `data-disabled`                   | trigger, its frame and extras, close                              | As on a [Button](./button.mdx). The frame and the extras carry the trigger's, and `data-hovered` is set while the pointer is anywhere over the frame. |
 
 | CSS variable                              | On   | Value                                                                                                                                            |
@@ -680,13 +852,13 @@ Opening, the popover fades in and grows from 90% from the trigger's side, in
 
 ## Keyboard
 
-| Key            | Behavior                                                                                                                                                                                                           |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Enter, Space   | On the trigger, toggles the popover. On the close part, closes it.                                                                                                                                                 |
-| Escape         | With focus in the open popover or on its trigger, closes the top popover when it is dismissable and keyboard dismissal isn't disabled. A widget inside that handles Escape and prevents its default keeps it open. |
-| Tab, Shift+Tab | In a modal popover, move through its tabbable elements and wrap at both ends.                                                                                                                                      |
-| Tab            | In a non-modal popover, continues as if the popover sat right after its trigger: from its last element, focus goes to what follows the trigger, and the popover closes.                                            |
-| Shift+Tab      | In a non-modal popover, from its first element, focus goes to the element before the trigger, and the popover closes.                                                                                              |
+| Key            | Behavior                                                                                                                                                                                                                                                                     |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Enter, Space   | On the trigger, toggles the popover. On the close part, closes it.                                                                                                                                                                                                           |
+| Escape         | With focus in the open popover or on its trigger, closes the top popover when it is dismissable and keyboard dismissal isn't disabled. A widget inside that handles Escape and prevents its default keeps it open, as a native popover or modal `<dialog>` open inside does. |
+| Tab, Shift+Tab | In a modal popover, move through its tabbable elements and wrap at both ends.                                                                                                                                                                                                |
+| Tab            | In a non-modal popover, continues as if the popover sat right after its trigger: from its last element, focus goes to what follows the trigger, and the popover closes.                                                                                                      |
+| Shift+Tab      | In a non-modal popover, from its first element, focus goes to the trigger, and the popover stays open.                                                                                                                                                                       |
 
 Each of the trigger's extras is a Tab stop of its own after the trigger, in
 DOM order. A modal popover keeps Tab inside it, so the extras are reached once
@@ -719,8 +891,10 @@ first extra, which follows the trigger, and the popover closes.
   trigger, such as a badge, goes in `triggerDescription`.
 - **Trigger ARIA.** `aria-expanded` always and `aria-controls` while open, but
   no `aria-haspopup`: screen readers read most of its values as "menu".
-  UniAria doesn't use `popovertarget`, which would toggle the popover behind
-  the open state.
+  UniAria writes no `popovertarget`, which would toggle the popover behind
+  the open state; one in your markup acts through the open state (see
+  [Native popover markup](#native-popover-markup)), and the browser exposes
+  that button as expanded while the popover is shown.
 - **Touch screen readers** can't press outside a modal popover they're in.
   Render a close part, visually hidden if it shouldn't show.
 - **Tooltips inside.** A [Tooltip](./tooltip.mdx)'s Escape closes the tooltip

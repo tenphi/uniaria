@@ -824,6 +824,14 @@
           }
         },
         {
+          "name": "inline",
+          "description": {
+            "kind": "markdown",
+            "value": "The root is plain content: not a popover, and nothing opens it (see A responsive drawer)."
+          },
+          "valueSet": "v"
+        },
+        {
           "name": "tooltip",
           "description": {
             "kind": "markdown",

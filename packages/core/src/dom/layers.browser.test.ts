@@ -174,6 +174,37 @@ describe('createLayer Escape', () => {
     expect(parent.reasons).toEqual(['escape']);
   });
 
+  it('leaves Escape to a native auto popover open inside (#447)', async () => {
+    render(`<div id="layer"><button id="in">In</button>
+      <div id="native" popover="auto"><button id="english">English</button></div>
+      <div id="manual" popover="manual">Status</div></div>`);
+    const { reasons } = open('layer');
+    byId('manual').showPopover();
+    byId('native').showPopover();
+    byId('english').focus();
+
+    // Not prevented, so the browser closes the native popover.
+    await userEvent.keyboard('{Escape}');
+    expect(byId('native').matches(':popover-open')).toBe(false);
+    expect(reasons).toEqual([]);
+
+    // A manual popover doesn't close on Escape: the layer takes it.
+    byId('in').focus();
+    expect(escape(byId('in')).defaultPrevented).toBe(true);
+    expect(reasons).toEqual(['escape']);
+  });
+
+  it('leaves Escape to a modal dialog open inside', () => {
+    render(
+      `<div id="layer"><dialog id="dialog"><button id="d">D</button></dialog></div>`,
+    );
+    const { reasons } = open('layer');
+    (byId('dialog') as HTMLDialogElement).showModal();
+    expect(escape(byId('d')).defaultPrevented).toBe(false);
+    expect(reasons).toEqual([]);
+    (byId('dialog') as HTMLDialogElement).close();
+  });
+
   it('does nothing below the top, even with focus there', () => {
     render(`<div id="parent"><button id="p">P</button></div>
       <div id="child"><button id="c">C</button></div>`);
