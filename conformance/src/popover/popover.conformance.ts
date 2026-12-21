@@ -19,6 +19,10 @@
  * scenarios from before that need a press outside to act pass
  * `shouldBlockOutsidePress: false`.
  *
+ * Phase 35, from the inline popover spec (approved 2026-10-26), built with
+ * the native markup spec (#448): the two scenarios that check the whole
+ * public state include its `isInline`.
+ *
  * The mode is UniAria's page-wide `positioning` setting, under
  * `Symbol.for('@uniaria/settings/v1')` on `globalThis`. The fallback without
  * the Popover API is forced through UniAria's development switch, a window
@@ -54,6 +58,13 @@ const PHASE = { phase: 4 } as const;
 
 /** Blocked presses outside (Resolved questions 13). */
 const BLOCKING = { phase: 13 } as const;
+
+/**
+ * Scenarios that check the whole public state, which has `isInline` from
+ * the inline popover spec (`inline.md`). It is built with the native markup
+ * spec, so phase 35, which the adapters reach with both.
+ */
+const WHOLE_STATE = { phase: 35 } as const;
 const BLOCKING_TOUCH = { phase: 13, needs: ['touch'] } as const;
 
 const PARTS = ['trigger', 'root', 'arrow', 'title', 'description', 'close'];
@@ -408,9 +419,10 @@ export const popoverConformance = defineConformance<PopoverProps, PopoverState>(
             isEntering: false,
             isExiting: false,
             placement: undefined,
+            isInline: false,
           });
         },
-        PHASE,
+        WHOLE_STATE,
       );
 
       scenario(
@@ -517,9 +529,10 @@ export const popoverConformance = defineConformance<PopoverProps, PopoverState>(
             isEntering: false,
             isExiting: false,
             placement: 'bottom',
+            isInline: false,
           });
         },
-        PHASE,
+        WHOLE_STATE,
       );
 
       scenario(
