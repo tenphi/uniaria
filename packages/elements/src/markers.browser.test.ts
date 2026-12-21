@@ -155,6 +155,54 @@ describe('marker warnings', () => {
     ]);
   });
 
+  it('leaves the root’s own data-element, which names it in the component around it', () => {
+    mount(`
+      <button data-uni-part="popover-trigger">Section</button>
+      <uni-popover>
+        <div data-uni="popover" data-element="Panel" popover="manual">
+          <a href="#">Guide</a>
+        </div>
+      </uni-popover>`);
+    expect(warnings()).toEqual([]);
+  });
+
+  it('leaves another component’s part name in a part’s content to the content', () => {
+    mount(`
+      <uni-popover>
+        <button data-uni-part="popover-trigger">
+          <span data-element="Indicator"></span>
+          Details
+        </button>
+        <div data-uni="popover">Panel</div>
+      </uni-popover>
+      <uni-tabs>
+        <div data-uni="tabs">
+          <div data-element="List" aria-label="Examples">
+            <button data-element="Tab" data-key="a">A</button>
+          </div>
+          <div data-element="Panel" data-key="a">
+            <aside class="callout"><p data-element="Title">Note</p><p>Body</p></aside>
+          </div>
+        </div>
+      </uni-tabs>`);
+    expect(warnings()).toEqual([]);
+  });
+
+  it('still suggests the part a data-element misspells inside a part', () => {
+    mount(`
+      <uni-tabs>
+        <div data-uni="tabs">
+          <div data-element="List" aria-label="Examples">
+            <button data-element="Tab" data-key="a">A</button>
+            <button data-element="tab" data-key="b">B</button>
+          </div>
+        </div>
+      </uni-tabs>`);
+    expect(warnings()).toEqual([
+      'tabs: data-element="tab" isn\'t one of its parts, so it is left alone. Did you mean data-element="Tab"?',
+    ]);
+  });
+
   it('reports each mistake once per page, however often it scans', async () => {
     const markup = `
       <uni-select>

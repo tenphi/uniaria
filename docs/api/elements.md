@@ -287,7 +287,13 @@ inside a nested UniAria element, or inside another component's root
 (`data-uni="checkbox"`, as a React checkbox inside a
 `<uni-checkbox-group>` renders), belong to that component and aren't
 reported against the outer one. "Another component" means one whose
-element is defined on the page. Production builds skip the check.
+element is defined on the page. A root's own `data-element` names it in the
+component around it (`<div data-uni="popover" data-element="Panel">`, a
+popover that is a sub-element of yours), so it isn't checked. Inside a part
+that holds your content, such as a tab panel, another component's part name
+is taken for your own sub-element (a callout's `Title`); a name close to one
+of the element's own parts is still reported there. Production builds skip
+the check.
 
 ### Attribute warnings
 
