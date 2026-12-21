@@ -7,7 +7,10 @@
  * in script mode, the default (`configure` in `@uniaria/core/dom`; in CSS
  * mode the page's CSS places it). `shouldCloseOnInteractOutside` is a
  * property only, and the `shouldBlockOutsidePress` property also takes a
- * function.
+ * function. `inline` makes the root plain content, as a responsive drawer
+ * on wide screens. Native markup works before the element is defined and
+ * through UniAria after: the root's `popover` is `manual` while it runs,
+ * and buttons whose `popovertarget` names the root act through the state.
  *
  * ```html
  * <uni-popover position-area="bottom span-right">

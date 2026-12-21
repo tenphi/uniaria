@@ -18,6 +18,12 @@ phase for exit animations, all reused from Dialog.
 One definition, `popover`, holds the trigger, an optional anchor, the popover,
 an optional arrow, its title and description, and a close button.
 
+Two specs beside this one add to it: the inline popover spec
+(`./inline.md`), an inline state in which the root is plain content (a
+responsive drawer), and the native markup spec (`./native.md`, #448), in
+which Popover takes over `popover` and `popovertarget` markup that already
+works without script. Each change they make here is marked in place.
+
 - **WAI-ARIA pattern:** none. The APG has no popover pattern. The trigger
   follows [Disclosure](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/)
   (`aria-expanded`), the content follows
@@ -52,6 +58,10 @@ Not part of Popover:
   slots are styles a design system picks.
 - **Anchoring to a point** (a context menu at the pointer): Menu's spec.
 - **UI Kit's "a Button pressed inside closes its popover"** (Resolved questions 12).
+- **A trigger linked by id** (changed on 2026-10-26 (owner, `./inline.md`)): a toggle that no
+  element wraps with the root, as a drawer's in a page header, opens it
+  with `open()` and keeps its own ARIA, or is a native invoker
+  (changed on 2026-12-21 (owner, `./native.md`, #448), Opening and closing).
 
 ## Anatomy
 
@@ -112,13 +122,14 @@ part that has none (root AGENTS.md → DOM, lifecycle and SSR).
 | positionTryFallbacks         | `string`                                      | `'flip-block, flip-inline'` | no       | —            | CSS `position-try-fallbacks`. Script mode only (Positioning).                                                                                                 |
 | labelledBy                   | `string \| undefined`                         | —                           | no       | —            | More ids for `aria-labelledby`.                                                                                                                               |
 | describedBy                  | `string \| undefined`                         | —                           | no       | —            | More ids for `aria-describedby`.                                                                                                                              |
+| isInline                     | `boolean`                                     | `false`                     | no       | —            | The root is plain content: not a popover, nothing opens it (changed on 2026-10-26 (owner, `./inline.md`)). Attribute `inline`.                                |
 
 ## Events
 
-| Event        | Detail       | When                                                                                                                                                                                                                                                                                                                                        |
-| ------------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `openChange` | `boolean`    | The trigger, a dismissal or the close part asks to open or close it. Never for a value the consumer sets.                                                                                                                                                                                                                                   |
-| `dismiss`    | `{ reason }` | Before `openChange(false)`, for each close the user asked for. `reason`: `'escape'`, `'outside'`, `'trigger'` (a press on its own trigger), `'close'`, `'blur'` (non-modal), `'scroll'` (Resolved questions 10), `'parent'` (a popover it was opened from closed, Resolved questions 9), or `'browser'` (removed from the page while open). |
+| Event        | Detail       | When                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------ | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `openChange` | `boolean`    | The trigger, a dismissal or the close part asks to open or close it. Never for a value the consumer sets.                                                                                                                                                                                                                                                                                                                                |
+| `dismiss`    | `{ reason }` | Before `openChange(false)`, for each close the user asked for. `reason`: `'escape'`, `'outside'`, `'trigger'` (a press on its own trigger), `'close'`, `'blur'` (non-modal), `'scroll'` (Resolved questions 10), `'parent'` (a popover it was opened from closed, Resolved questions 9), or `'browser'` (removed from the page while open, or hidden by a script's `hidePopover()`: changed on 2026-12-21 (owner, `./native.md`, #448)). |
 
 ## Public state
 
@@ -128,6 +139,7 @@ part that has none (root AGENTS.md → DOM, lifecycle and SSR).
 | isEntering | `boolean`                                             | The first two frames after opening, for enter animations.                     |
 | isExiting  | `boolean`                                             | Closed, but still shown until its exit animations end.                        |
 | placement  | `'top' \| 'bottom' \| 'left' \| 'right' \| undefined` | The side it was placed on, after fallbacks; `undefined` while it isn't shown. |
+| isInline   | `boolean`                                             | The prop's value (changed on 2026-10-26 (owner, `./inline.md`)).              |
 
 ## Actions
 
@@ -172,21 +184,43 @@ and these are the only members of it consumers may call. They are
   returns focus into the popover.
 - **Server rendering.** The server HTML has the root with `popover="manual"`,
   which hides it where the Popover API exists. A `defaultOpen` popover opens
-  after hydration.
+  after hydration. Or, with a custom element, the native form
+  (changed on 2026-12-21 (owner, `./native.md`, #448)): `popover="auto"` and invokers work before
+  UniAria loads, and UniAria takes them over when it does.
 - **Without the Popover API** (Resolved questions 2): the popover opens in place,
   `hidden` while closed, `position: fixed` while open, and the consumer gives
   it a `z-index`.
+- **The inline state** (changed on 2026-10-26 (owner, `./inline.md`)). While `isInline` is true
+  the root is plain content: no `popover`, `role`, `tabindex` or ARIA from
+  UniAria, shown, not on the layer stack, with no focus scope, and the
+  trigger has no `aria-expanded`. Nothing opens it: the trigger, `open()`
+  and native invokers do nothing, and every part carries `data-inline`.
+  Turning it on while open reports `openChange(false)` with no `dismiss`
+  and keeps focus where it is inside; turning it off with focus inside
+  hides the root and moves focus to the trigger.
+- **Native markup** (changed on 2026-12-21 (owner, `./native.md`, #448)). The root's `popover` is
+  UniAria's while it runs (`manual`), whatever the markup says, and goes
+  back to the markup's value when it stops. A button whose `popovertarget`
+  names the root (a native invoker) acts through the state: UniAria cancels
+  the browser's toggle and runs its `popovertargetaction` itself (`toggle`
+  opens or closes with reason `'trigger'`, `show` only opens, `hide` closes
+  with reason `'close'`). A root the browser shows before UniAria starts
+  stays open, reports `openChange(true)`, marks no entering frames and keeps
+  focus inside. A script's `showPopover()` is asked of the state, and a
+  script's `hidePopover()` is followed: `dismiss` with `'browser'` and
+  `openChange(false)`, with no closing phase; a controlled popover the
+  consumer keeps open is shown again.
 
 ## Keyboard
 
-| Key            | Where               | Behavior                                                                                                                                                                                                                                      |
-| -------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Enter, Space   | trigger             | Toggles the popover (Button's press). Closing reports reason `'trigger'`.                                                                                                                                                                     |
-| Escape         | in the open popover | Closes the top popover with reason `'escape'` when it is dismissable and keyboard dismiss isn't disabled. A widget inside that handles Escape prevents it, and the popover leaves it alone.                                                   |
-| Escape         | trigger, while open | The same (non-modal popovers, where focus can return to the trigger while it is open), as APG's disclosure navigation example closes on Escape.                                                                                               |
-| Tab, Shift+Tab | in a modal popover  | Moves through its tabbable elements and wraps at both ends, as UI Kit (Resolved questions 4).                                                                                                                                                 |
-| Tab, Shift+Tab | in a non-modal one  | Continues the page's order as if the popover sat right after the trigger: Shift+Tab from its first element goes to the trigger, Tab from its last goes to what follows the trigger (native with `source`, probed; the focus scope elsewhere). |
-| Enter, Space   | close               | Closes the popover with reason `'close'`.                                                                                                                                                                                                     |
+| Key            | Where               | Behavior                                                                                                                                                                                                                                             |
+| -------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Enter, Space   | trigger             | Toggles the popover (Button's press). Closing reports reason `'trigger'`.                                                                                                                                                                            |
+| Escape         | in the open popover | Closes the top popover with reason `'escape'` when it is dismissable and keyboard dismiss isn't disabled. A widget inside that handles Escape prevents it, and the popover leaves it alone, as it does while a native overlay inside is open (#447). |
+| Escape         | trigger, while open | The same (non-modal popovers, where focus can return to the trigger while it is open), as APG's disclosure navigation example closes on Escape.                                                                                                      |
+| Tab, Shift+Tab | in a modal popover  | Moves through its tabbable elements and wraps at both ends, as UI Kit (Resolved questions 4).                                                                                                                                                        |
+| Tab, Shift+Tab | in a non-modal one  | Continues the page's order as if the popover sat right after the trigger: Shift+Tab from its first element goes to the trigger, Tab from its last goes to what follows the trigger (native with `source`, probed; the focus scope elsewhere).        |
+| Enter, Space   | close               | Closes the popover with reason `'close'`.                                                                                                                                                                                                            |
 
 ## ARIA and state attributes per state
 
@@ -206,6 +240,13 @@ No `aria-haspopup` and no `aria-modal` (Resolved questions 6). Chromium's
 tree shows the popover as a non-modal dialog and gives a `source` no implicit
 `aria-expanded` (probed), so UniAria's own attributes are the only ones.
 
+While inline (changed on 2026-10-26 (owner, `./inline.md`)), the root has
+only its `id` and state attributes, and the trigger no `aria-expanded`.
+UniAria writes nothing on a native invoker that isn't a part (changed on
+2026-12-21 (owner, `./native.md`, #448)): the browser exposes it as
+expanded while the root is `:popover-open`, until the closing phase ends,
+and that wins over an explicit `aria-expanded` (probed in Chromium).
+
 ## Focus
 
 - **On open**, as Dialog: the first element inside marked `autofocus` or
@@ -222,8 +263,13 @@ tree shows the popover as a non-modal dialog and gives a `source` no implicit
   focus moving to something outside the popover and its trigger closes it with
   reason `'blur'`, except when focus goes nowhere (switching tabs) or into a
   layer above (React Aria's rule, already in the layer stack).
+- **Opened by a native invoker** (changed on 2026-12-21 (owner, `./native.md`, #448)), the invoker
+  stands in for the trigger while it is open: Tab order, the blur exception
+  and focus on close. A root the browser showed before UniAria started keeps
+  focus where it was inside.
 - **On close**, after the closing phase, when `shouldRestoreFocus`: Dialog's
-  order (the trigger, else the element focused before it opened), unless focus
+  order (the native invoker that opened it, else the trigger, else the
+  element focused before it opened), unless focus
   has already moved to an element outside the popover and its trigger. So a
   press outside that only closed the popover returns focus to the trigger, as
   Escape does. After a press that went through (non-modal, or let through by
@@ -258,6 +304,13 @@ tree shows the popover as a non-modal dialog and gives a `source` no implicit
   another popover's trigger closes this popover and opens that one. Only the
   primary button closes it then.
 - **Inside.** Presses inside never close it, except on the close part.
+- **Native invokers** (changed on 2026-12-21 (owner, `./native.md`, #448)) act as the trigger does: a
+  press on one is never outside, and its `click` runs its action through
+  the state, so the browser toggles nothing. On the trigger or the close
+  part, `popovertarget` only has its toggle cancelled.
+- **The backdrop** (changed on 2026-10-26 (owner, `./inline.md`)): a press on a manual popover's
+  `::backdrop` reaches the page below it (probed), so it is a press
+  outside, blocked as any other.
 - **Nested popovers** (Resolved questions 9): a press inside a popover that was
   opened from inside another is inside both. A press inside the outer one that
   closes a modal inner one is blocked too, unless the inner one lets it
@@ -267,7 +320,9 @@ tree shows the popover as a non-modal dialog and gives a `source` no implicit
 
 The positioning wrapper in `dom/` (Resolved questions 3) places the root against
 the anchor part, else the `triggerFrame` (changed on 2026-10-22 (owner), the
-items spec), else the trigger, in one of two modes the page picks once,
+items spec), else the trigger. With none of them it places nothing, and the
+consumer's CSS places the root, as a drawer or a sheet
+(changed on 2026-10-26 (owner, `./inline.md`)). Otherwise it places it in one of two modes the page picks once,
 with `configure({ positioning })` from `@uniaria/core/dom` (owner,
 2026-10-16). Both follow CSS Anchor Positioning (owner, 2026-10-16, with the
 Tooltip spec's Resolved questions 1).
@@ -344,11 +399,12 @@ closes. Everything else on the root is the consumer's.
 | `data-uni-part="popover-trigger"`, `data-uni-part="popover-anchor"`                            | trigger, anchor                   | Which part an element is: they sit outside the root.                        |
 | `data-element`                                                                                 | its other parts                   | Which part an element is.                                                   |
 | `data-open`, `data-entering`, `data-exiting`                                                   | every part                        | Open; the first two frames after opening; closing until its animations end. |
+| `data-inline`                                                                                  | every part                        | The inline state (changed on 2026-10-26 (owner, `./inline.md`)).            |
 | `data-placement`                                                                               | root, arrow                       | The side it was placed on, after fallbacks.                                 |
 | Button's `data-pressed`, `data-hovered`, `data-focused`, `data-focus-visible`, `data-disabled` | trigger, close                    | As Button.                                                                  |
 | `--anchor-width`                                                                               | root                              | The anchor's width, in pixels (for `min-width`).                            |
 | `--available-width`, `--available-height`                                                      | root                              | The most room it could take, in pixels, in any of its options.              |
-| `isOpen`, `isEntering`, `isExiting`, `placement`                                               | public state (`useBehaviorState`) | The same, for a framework's own bindings.                                   |
+| `isOpen`, `isEntering`, `isExiting`, `placement`, `isInline`                                   | public state (`useBehaviorState`) | The same, for a framework's own bindings.                                   |
 
 The variables resolve on the root only, so use them there, not on its
 children. Nothing caps the size unless the consumer uses them.
@@ -403,36 +459,48 @@ return (
 </uni-popover>
 ```
 
+```html
+<!-- Native markup (changed on 2026-12-21 (owner, `./native.md`, #448)): it works
+     before the element is defined, and through UniAria after -->
+<button popovertarget="docs">Menu</button>
+<uni-popover>
+  <nav data-uni="popover" id="docs" popover="auto" aria-label="Docs">
+    <button popovertarget="docs" popovertargetaction="hide">Close</button>
+    …
+  </nav>
+</uni-popover>
+```
+
 Element attributes: `default-open`, `non-modal`, `keyboard-dismiss-disabled`,
 `dismissable="false"`, `block-outside-press="false"`, `disabled`,
 `restore-focus="false"`, `position-area`, `position-try-fallbacks`,
-`labelled-by`, `described-by`. Properties: those by prop name, `isOpen`
+`labelled-by`, `described-by`, `inline` (changed on 2026-10-26 (owner, `./inline.md`)). Properties: those by prop name, `isOpen`
 (controlled), `shouldCloseOnInteractOutside`, and `shouldBlockOutsidePress`,
 which also takes a function. Events: `openchange`, `dismiss`. The trigger
 and the root must both be inside `<uni-popover>`.
 
 ## Mapping from Cube UI Kit
 
-| UI Kit                                                                       | UniAria                                                                                                                                            |
-| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DialogTrigger type="popover"` + `Dialog`                                    | One `popover` with a trigger part.                                                                                                                 |
-| `targetRef`                                                                  | The anchor part.                                                                                                                                   |
-| `placement`, `offset`, `crossOffset`, `containerPadding`, `shouldFlip`       | `positionArea`, `positionTryFallbacks` and the root's `margin` (Positioning; UI Kit's offset 8 and padding 12 become the design system's margins). |
-| `shouldUpdatePosition`                                                       | Always.                                                                                                                                            |
-| `isDismissable`, `isKeyboardDismissDisabled`, `shouldCloseOnInteractOutside` | The same. `isDismissable` gates the press outside before it happens, not in `onClose`.                                                             |
-| `data-popover-keep`                                                          | `shouldCloseOnInteractOutside` returning `false`; a design system can check the same attribute.                                                    |
-| `onDismiss(action)`                                                          | `dismiss` with a `reason`.                                                                                                                         |
-| `shouldRestoreFocus`                                                         | The same.                                                                                                                                          |
-| `--overlay-min-width` set from the trigger's width                           | `--anchor-width`, kept current.                                                                                                                    |
-| `maxHeight` written by React Aria                                            | `--available-height`.                                                                                                                              |
-| `data-placement`                                                             | `data-placement` and `placement`.                                                                                                                  |
-| `hideArrow`, `arrowProps` (never rendered)                                   | The arrow part.                                                                                                                                    |
-| the `open`, `enter`, `entered` and `exit` mods; 350 ms exit                  | `data-open`, `data-entering`, `data-exiting`; exit waits for the animations.                                                                       |
-| peers closing each other (`usePopoverSync`)                                  | A press on another trigger is outside, so it closes this one. Opening one by script doesn't.                                                       |
-| a Button pressed inside closes the popover                                   | Resolved questions 12.                                                                                                                             |
-| closing on scroll; `keepOpenOnScroll`                                        | Resolved questions 10.                                                                                                                             |
-| the hidden DismissButton                                                     | A close part, visually hidden if it shouldn't show.                                                                                                |
-| `type`, `mobileType`, `mobileViewport`                                       | Styles; a design system renders a Dialog instead on small screens.                                                                                 |
+| UI Kit                                                                       | UniAria                                                                                                                                                                    |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DialogTrigger type="popover"` + `Dialog`                                    | One `popover` with a trigger part.                                                                                                                                         |
+| `targetRef`                                                                  | The anchor part.                                                                                                                                                           |
+| `placement`, `offset`, `crossOffset`, `containerPadding`, `shouldFlip`       | `positionArea`, `positionTryFallbacks` and the root's `margin` (Positioning; UI Kit's offset 8 and padding 12 become the design system's margins).                         |
+| `shouldUpdatePosition`                                                       | Always.                                                                                                                                                                    |
+| `isDismissable`, `isKeyboardDismissDisabled`, `shouldCloseOnInteractOutside` | The same. `isDismissable` gates the press outside before it happens, not in `onClose`.                                                                                     |
+| `data-popover-keep`                                                          | `shouldCloseOnInteractOutside` returning `false`; a design system can check the same attribute.                                                                            |
+| `onDismiss(action)`                                                          | `dismiss` with a `reason`.                                                                                                                                                 |
+| `shouldRestoreFocus`                                                         | The same.                                                                                                                                                                  |
+| `--overlay-min-width` set from the trigger's width                           | `--anchor-width`, kept current.                                                                                                                                            |
+| `maxHeight` written by React Aria                                            | `--available-height`.                                                                                                                                                      |
+| `data-placement`                                                             | `data-placement` and `placement`.                                                                                                                                          |
+| `hideArrow`, `arrowProps` (never rendered)                                   | The arrow part.                                                                                                                                                            |
+| the `open`, `enter`, `entered` and `exit` mods; 350 ms exit                  | `data-open`, `data-entering`, `data-exiting`; exit waits for the animations.                                                                                               |
+| peers closing each other (`usePopoverSync`)                                  | A press on another trigger is outside, so it closes this one. Opening one by script doesn't.                                                                               |
+| a Button pressed inside closes the popover                                   | Resolved questions 12.                                                                                                                                                     |
+| closing on scroll; `keepOpenOnScroll`                                        | Resolved questions 10.                                                                                                                                                     |
+| the hidden DismissButton                                                     | A close part, visually hidden if it shouldn't show.                                                                                                                        |
+| `type`, `mobileType`, `mobileViewport`                                       | Styles; a design system renders a Dialog instead on small screens. A popover that is content on wide screens is `isInline` (changed on 2026-10-26 (owner, `./inline.md`)). |
 
 ## Differences from React Aria, Zag and native behavior
 
@@ -529,7 +597,10 @@ Decided by @tenphi on 2026-10-16, each as recommended; question 13 on
    while open, no `aria-haspopup` (UI Kit and React Aria: screen readers read
    most `aria-haspopup` values as "menu"). UniAria doesn't use `popovertarget`:
    it would toggle the popover natively behind the state, and its implicit
-   `aria-expanded` overrides an explicit `aria-expanded="false"` (probed). Zag
+   `aria-expanded` overrides an explicit `aria-expanded="false"` (probed).
+   Amended on 2026-12-21 (owner, `./native.md`, #448): UniAria still writes
+   no `popovertarget`, but follows the consumer's: it cancels the browser's
+   toggle and acts through the state (Opening and closing). Zag
    and Spectrum Web Components' newer popover add `aria-haspopup="dialog"`
    and keep `aria-controls` while closed.
 7. **The trigger names the popover when nothing else does** (React Aria's

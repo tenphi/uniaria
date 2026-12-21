@@ -33,6 +33,12 @@ export interface PresenceOptions {
    * tooltip that another one replaces (Tooltip spec, Warm-up).
    */
   shouldSkipExit?(): boolean;
+  /**
+   * Read as it opens: `true` marks no entering frames, for a part that was
+   * already shown, as a popover the browser opened before UniAria started
+   * (Popover's native markup spec).
+   */
+  shouldSkipEnter?(): boolean;
 }
 
 export interface Presence {
@@ -88,14 +94,15 @@ export function createPresence(
 
   const enter = () => {
     generation++;
+    const isEntering = !options.shouldSkipEnter?.();
     ctx.batch(() => {
       exiting.set(false);
-      entering.set(true);
+      entering.set(isEntering);
       shown.set(true);
     });
     // Two frames: the entering styles are computed in the first, so a
     // transition starts from them when they go.
-    afterFrames(2, () => entering.set(false));
+    if (isEntering) afterFrames(2, () => entering.set(false));
   };
 
   const exit = () => {

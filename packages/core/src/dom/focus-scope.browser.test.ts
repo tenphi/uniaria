@@ -297,7 +297,18 @@ describe('createFocusScope restore', () => {
     await userEvent.tab();
     expect(active()).toBe('after');
 
-    // As in React Aria, Shift+Tab goes to the element before the trigger.
+    // As if the scope sat right after the trigger, Shift+Tab goes to the
+    // trigger itself (React Aria goes to the element before it).
+    byId('a').focus();
+    await userEvent.tab({ shift: true });
+    expect(active()).toBe('trigger');
+  });
+
+  it('tabs back to the element before a trigger that Tab skips', async () => {
+    render(`<input id="before" /><input id="trigger" tabindex="-1" />
+      <input id="after" /><div id="scope"><input id="a" /></div>`);
+    byId('trigger').focus();
+    scope('scope', { shouldRestoreFocus: true });
     byId('a').focus();
     await userEvent.tab({ shift: true });
     expect(active()).toBe('before');

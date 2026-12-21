@@ -1828,6 +1828,13 @@
               "fieldName": "describedBy"
             },
             {
+              "name": "inline",
+              "description": "The root is plain content: not a popover, and nothing opens it (see A responsive drawer).",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isInline"
+            },
+            {
               "name": "tooltip",
               "description": "A Tooltip for the trigger. On the element, a `<uni-tooltip>` that `<uni-popover>` sits in directly links too. With `shouldOpenOnlyWhenTruncated`, it measures `triggerLabel` and `triggerDescription`, else the trigger.",
               "type": { "text": "string" }
@@ -1939,6 +1946,14 @@
               "type": { "text": "string" },
               "description": "More ids for `aria-describedby`.",
               "attribute": "described-by"
+            },
+            {
+              "kind": "field",
+              "name": "isInline",
+              "type": { "text": "boolean" },
+              "description": "The root is plain content: not a popover, and nothing opens it (see A responsive drawer).",
+              "default": "false",
+              "attribute": "inline"
             },
             {
               "kind": "field",

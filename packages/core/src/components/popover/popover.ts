@@ -17,6 +17,18 @@
  * its item) places it with `isNested`: non-modal, restoring no focus, and
  * focus going back to that item or a press on it closes nothing.
  *
+ * The inline state (`./inline.md`, `isInline`) makes the root plain
+ * content: none of the overlay's attributes, nothing opening it.
+ *
+ * Native popover markup (`./native.md`): the root's `popover` is UniAria's
+ * while it runs, and the markup's again when it stops. A button whose
+ * `popovertarget` names the root acts through the state: its click's
+ * default is prevented, which cancels the browser's toggle, and its
+ * `popovertargetaction` runs here; it stands in for the trigger while the
+ * popover it opened is open. A show UniAria didn't make (`showPopover()`
+ * from a script, or the browser's, before UniAria started) is asked of the
+ * state, and a hide it didn't make is followed with reason `'browser'`.
+ *
  * The trigger and the close button are Button, composed twice. The trigger
  * takes a tooltip through the popover's `tooltip` link (Tooltip spec,
  * Resolved questions 2), and Button's label, description, frame and extras
@@ -127,6 +139,59 @@ function isEscape(event: KeyboardEvent): boolean {
   );
 }
 
+/** An `<input>` type that is a button, and can invoke a popover. */
+const INPUT_BUTTONS = new Set(['button', 'reset', 'submit', 'image']);
+
+/**
+ * The popover a button invokes: its `popoverTargetElement`, or, without the
+ * Popover API, the element its `popovertarget` names in its own tree.
+ */
+function invokedBy(button: HTMLElement): Element | null {
+  if ('popoverTargetElement' in button) {
+    return (button as HTMLButtonElement).popoverTargetElement;
+  }
+  const id = button.getAttribute('popovertarget');
+  const scope = button.getRootNode() as Document | ShadowRoot;
+  return id && 'getElementById' in scope ? scope.getElementById(id) : null;
+}
+
+/**
+ * Whether `element` is a button that invokes `root` and the browser would
+ * act on (native markup spec, Native invokers): not disabled, and not a
+ * submit button with a form, which submits instead.
+ */
+function isInvokerOf(element: Element, root: HTMLElement): boolean {
+  const { localName } = element;
+  if (localName !== 'button' && localName !== 'input') return false;
+  const button = element as HTMLButtonElement | HTMLInputElement;
+  if (localName === 'input' && !INPUT_BUTTONS.has(button.type)) return false;
+  if (button.disabled) return false;
+  if ((button.type === 'submit' || button.type === 'image') && button.form) {
+    return false;
+  }
+  return invokedBy(button) === root;
+}
+
+/** The invoker of `root` a click activates, if any. */
+function invokerOf(event: Event, root: HTMLElement): HTMLElement | null {
+  for (const node of event.composedPath()) {
+    if ((node as Node).nodeType !== 1) continue;
+    const element = node as HTMLElement;
+    if (element.localName === 'button' || element.localName === 'input') {
+      return isInvokerOf(element, root) ? element : null;
+    }
+  }
+  return null;
+}
+
+type InvokerAction = 'toggle' | 'show' | 'hide';
+
+/** An invoker's `popovertargetaction`, `toggle` unless it is a known one. */
+function actionOf(invoker: HTMLElement): InvokerAction {
+  const action = invoker.getAttribute('popovertargetaction')?.toLowerCase();
+  return action === 'show' || action === 'hide' ? action : 'toggle';
+}
+
 export const popover = defineBehavior({
   name: 'popover',
   parts: [
@@ -176,6 +241,8 @@ export const popover = defineBehavior({
     positionTryFallbacks: prop('flip-block, flip-inline'),
     labelledBy: prop<string | undefined>(undefined, { type: 'string' }),
     describedBy: prop<string | undefined>(undefined, { type: 'string' }),
+    // Plain content, not an overlay (`./inline.md`). Attribute `inline`.
+    isInline: prop(false),
   },
   events: {
     dismiss: event<PopoverDismissEvent>(),
@@ -187,9 +254,19 @@ export const popover = defineBehavior({
     const hasPopoverApi = ctx.state(true);
     // A close for scrolling doesn't restore focus, which would scroll back.
     let isClosedByScroll = false;
+    // The native invoker that opened it, which stands in for the trigger
+    // while it is open (native markup spec, Native invokers).
+    let openedBy: HTMLElement | null = null;
+    // Open as the overlay: open, and not inline (`./inline.md`).
+    const isOpenNow = () => isOpen.get() && !props.isInline();
 
-    const open = (change?: ChangeOptions) => {
+    const open = (
+      change?: ChangeOptions,
+      invoker: HTMLElement | null = null,
+    ) => {
+      if (props.isInline()) return;
       isClosedByScroll = false;
+      openedBy = invoker;
       isOpen.set(true, change);
     };
     /**
@@ -197,7 +274,7 @@ export const popover = defineBehavior({
      * reason (change details spec).
      */
     const requestClose = (reason: PopoverDismissReason, event?: unknown) => {
-      if (!isOpen.get()) return;
+      if (!isOpenNow()) return;
       isClosedByScroll = reason === 'scroll';
       ctx.batch(() => {
         ctx.emit('dismiss', { reason });
@@ -225,7 +302,7 @@ export const popover = defineBehavior({
         elementType: triggerElement()?.localName ?? 'button',
         isDisabled: props.isDisabled(),
         onPress: (pressEvent: PressEvent) =>
-          isOpen.get()
+          isOpenNow()
             ? requestClose('trigger', pressEvent)
             : open(changeOf('trigger', pressEvent)),
       }),
@@ -266,10 +343,98 @@ export const popover = defineBehavior({
       if (view) hasPopoverApi.set(supportsPopover(view));
     });
 
+    // Set while UniAria shows or hides the root itself, so its `beforetoggle`
+    // isn't taken for someone else's.
+    let isTogglingItself = false;
+    const toggleItself = (run: () => void) => {
+      isTogglingItself = true;
+      try {
+        run();
+      } finally {
+        isTogglingItself = false;
+      }
+    };
+    // A show without entering frames (a root the browser already showed),
+    // and a hide without a closing phase (one the browser already made).
+    let isAlreadyShown = false;
+    let isAlreadyHidden = false;
+
+    // The markup's `popover` on each root, read before UniAria writes its
+    // own, and given back when UniAria stops or the element stops being
+    // the root (native markup spec, The root's `popover`).
+    const markup = new WeakMap<HTMLElement, string | null>();
+    const remember = (root: HTMLElement | null) => {
+      if (root && !markup.has(root)) {
+        markup.set(root, root.getAttribute('popover'));
+      }
+    };
+    const giveBack = (root: HTMLElement | null) => {
+      if (!root || !markup.has(root)) return;
+      const value = markup.get(root) ?? null;
+      markup.delete(root);
+      if (root.getAttribute('popover') === value) return;
+      if (value === null) root.removeAttribute('popover');
+      else root.setAttribute('popover', value);
+    };
+    // Shown by the browser when UniAria started on it (an invoker pressed
+    // while UniAria loaded), with the element focused inside it then.
+    let shownAtStart: {
+      readonly root: HTMLElement;
+      readonly focused: HTMLElement | null;
+    } | null = null;
+    // Focus to put back inside a root shown before UniAria started, which
+    // the browser moved out as UniAria made it manual.
+    let focusAtStart: HTMLElement | null = null;
+    // Effects run as UniAria starts, before the binder writes the parts; a
+    // watcher sees a root attached later before the binder does.
+    ctx.effect(() => {
+      const root = partElement(ctx, 'root');
+      remember(root);
+      const view = root?.ownerDocument.defaultView;
+      if (
+        root &&
+        view &&
+        supportsPopover(view) &&
+        !isOpenNow() &&
+        root.matches(':popover-open')
+      ) {
+        const active = root.ownerDocument.activeElement as HTMLElement | null;
+        shownAtStart = {
+          root,
+          focused: active && root.contains(active) ? active : null,
+        };
+      }
+      return () => {
+        shownAtStart = null;
+        giveBack(partElement(ctx, 'root'));
+      };
+    });
+    ctx.watch(
+      () => partElement(ctx, 'root'),
+      (root, previous) => {
+        giveBack(previous);
+        remember(root);
+      },
+    );
+    // Once the binder has made it manual, which hides it, it opens through
+    // the state like any show UniAria didn't make, without entering again.
+    partEffect(ctx, 'root', (root) => {
+      const shown = shownAtStart;
+      if (shown?.root !== root) return;
+      shownAtStart = null;
+      focusAtStart = shown.focused;
+      isAlreadyShown = true;
+      open(changeOf('browser'));
+      isAlreadyShown = false;
+      if (!isOpenNow()) focusAtStart = null;
+    });
+
     // Shown: open, or closed and still exiting.
     const presence = createPresence(ctx, {
       part: 'root',
-      isOpen: () => isOpen.get(),
+      isOpen: isOpenNow,
+      shouldSkipEnter: () => isAlreadyShown,
+      shouldSkipExit: () => isAlreadyHidden || props.isInline(),
     });
     const isShown = presence.isShown;
 
@@ -282,13 +447,13 @@ export const popover = defineBehavior({
     createFocusScope(ctx, {
       part: 'root',
       isActive: isShown,
-      shouldContain: () => isModal() && isOpen.get() && !layer.isClosingPress(),
-      shouldRestoreFocus: () => !isModal() && !isNested() && isOpen.get(),
+      shouldContain: () => isModal() && isOpenNow() && !layer.isClosingPress(),
+      shouldRestoreFocus: () => !isModal() && !isNested() && isOpenNow(),
     });
     // Off the stack while exiting: Escape and presses go to what's below.
     const layer = createLayer(ctx, {
       part: 'root',
-      isOpen: () => isOpen.get(),
+      isOpen: isOpenNow,
       isDismissable: props.isDismissable,
       isKeyboardDismissDisabled: () => !canEscape(),
       // Focus may go back to the trigger of a non-modal popover, or to the
@@ -297,11 +462,13 @@ export const popover = defineBehavior({
         !isModal() &&
         props.isDismissable() &&
         !triggerElement()?.contains(next) &&
+        !openedBy?.contains(next) &&
         !(isNested() && place.get()?.source.contains(next)),
-      // A press on the trigger toggles it through the trigger instead, and
-      // one on a nested popover's item is the composer's.
+      // A press on the trigger, or on a native invoker, toggles it through
+      // them instead, and one on a nested popover's item is the composer's.
       shouldCloseOnInteractOutside: (target) =>
         !triggerElement()?.contains(target) &&
+        !isOnInvoker(target) &&
         !(isNested() && place.get()?.source.contains(target)) &&
         props.shouldCloseOnInteractOutside()?.(target) !== false,
       // A non-modal popover lets the page act (Resolved questions 13).
@@ -319,6 +486,139 @@ export const popover = defineBehavior({
     // Set by the last cleanup on `stop()`, which runs before the others.
     let isStopping = false;
 
+    /** Whether `target` is in a native invoker of the root. */
+    function isOnInvoker(target: Element): boolean {
+      const root = partElement(ctx, 'root');
+      const button = target.closest('button, input');
+      return root !== null && button !== null && isInvokerOf(button, root);
+    }
+
+    /** Focus on open: the marked element, else the root (spec, Focus). */
+    function focusInside(root: HTMLElement): void {
+      const target = initialFocus(root);
+      if (target === root && !root.hasAttribute('tabindex')) {
+        root.tabIndex = -1;
+      }
+      target.focus();
+    }
+
+    /**
+     * Runs a native invoker's action through the state (native markup
+     * spec, Native invokers).
+     */
+    function invoke(invoker: HTMLElement, event: Event): void {
+      const action = actionOf(invoker);
+      if (isOpenNow()) {
+        if (action === 'toggle') requestClose('trigger', event);
+        else if (action === 'hide') requestClose('close', event);
+      } else if (action !== 'hide' && !props.isDisabled()) {
+        open(changeOf('trigger', event), invoker);
+      }
+    }
+
+    // Native invokers act through the state: the browser checks a click's
+    // default before it toggles the popover, so preventing it cancels the
+    // toggle (probed with the pointer, Enter and Space). The trigger and the
+    // close part act through Button's press. Delegated from the root node,
+    // in the bubble phase, so a click the consumer prevented does nothing.
+    partEffect(
+      ctx,
+      'root',
+      (root) => {
+        const node = root.getRootNode();
+        const onClick = (event: Event) => {
+          if (event.defaultPrevented) return;
+          const invoker = invokerOf(event, root);
+          if (!invoker) return;
+          event.preventDefault();
+          if (
+            triggerElement()?.contains(invoker) ||
+            partElement(ctx, 'close')?.contains(invoker)
+          ) {
+            return;
+          }
+          ctx.batch(() => invoke(invoker, event));
+        };
+        node.addEventListener('click', onClick);
+        return () => node.removeEventListener('click', onClick);
+      },
+      () => !props.isInline(),
+    );
+
+    // A show or a hide UniAria didn't make (native markup spec): a show is
+    // cancelled and asked of the state, a hide followed. Both are handled
+    // after the event, since the browser is still toggling the popover.
+    partEffect(ctx, 'root', (root) => {
+      const view = root.ownerDocument.defaultView;
+      if (!view || !supportsPopover(view)) return;
+      let isLive = true;
+      const later = (run: () => void) =>
+        queueMicrotask(() => {
+          if (isLive) ctx.batch(run);
+        });
+      const onBeforeToggle = (event: Event) => {
+        if (isTogglingItself) return;
+        const toggle = event as ToggleEvent & { readonly source?: unknown };
+        if (toggle.newState === 'open') {
+          event.preventDefault();
+          const source =
+            toggle.source instanceof view.HTMLElement ? toggle.source : null;
+          later(() => {
+            if (!isOpenNow()) open(changeOf('browser', event), source);
+          });
+        } else {
+          later(() => followHide(root));
+        }
+      };
+      root.addEventListener('beforetoggle', onBeforeToggle);
+      return () => {
+        isLive = false;
+        root.removeEventListener('beforetoggle', onBeforeToggle);
+      };
+    });
+
+    /**
+     * Follows a hide UniAria didn't make: reported with reason `'browser'`;
+     * a controlled popover the consumer keeps open is shown again.
+     */
+    function followHide(root: HTMLElement): void {
+      if (partElement(ctx, 'root') !== root || !isOpenNow()) return;
+      if (root.matches(':popover-open')) return;
+      isAlreadyHidden = true;
+      try {
+        requestClose('browser');
+      } finally {
+        isAlreadyHidden = false;
+      }
+      if (!isOpenNow() || !root.isConnected) return;
+      toggleItself(() =>
+        root.showPopover({ source: openedBy ?? triggerElement() ?? undefined }),
+      );
+      if (props.shouldFocusOnOpen()) focusInside(root);
+    }
+
+    // Turning the inline state on while open closes it at once and keeps
+    // focus inside, since the root stays; turning it off with focus inside
+    // hides the root, so focus goes to the trigger (`./inline.md`).
+    ctx.watch(props.isInline, (isInline) => {
+      const root = partElement(ctx, 'root');
+      const document = root?.ownerDocument;
+      const active = document?.activeElement as HTMLElement | null | undefined;
+      const focused = root && active && root.contains(active) ? active : null;
+      if (isInline && isOpen.get()) isOpen.set(false);
+      if (!focused) return;
+      ctx.afterFlush(() => {
+        if (isInline) {
+          if (focused.isConnected && document?.activeElement !== focused) {
+            focused.focus({ preventScroll: true });
+          }
+          return;
+        }
+        const trigger = triggerElement();
+        if (trigger && isFocusable(trigger)) restoreFocus(trigger);
+      });
+    });
+
     partEffect(
       ctx,
       'root',
@@ -329,23 +629,30 @@ export const popover = defineBehavior({
         const before = document.activeElement as HTMLElement | null;
         const isNative = supportsPopover(view);
         if (isNative) {
-          if (root.popover !== 'manual') root.popover = 'manual';
-          if (!root.matches(':popover-open')) {
-            // The source puts it right after the trigger in the Tab order.
-            root.showPopover({ source: triggerElement() ?? undefined });
-          }
+          toggleItself(() => {
+            if (root.popover !== 'manual') root.popover = 'manual';
+            if (!root.matches(':popover-open')) {
+              // The source puts it right after the trigger, or the invoker
+              // that opened it, in the Tab order.
+              root.showPopover({
+                source: openedBy ?? triggerElement() ?? undefined,
+              });
+            }
+          });
         } else {
           root.hidden = false;
         }
-        // The element adapter attaches a part before the binder writes its
-        // attributes, and a popover that takes focus itself must be able to
-        // now. One that hands it to a marked element, as Select's, needn't.
-        if (props.shouldFocusOnOpen()) {
-          const target = initialFocus(root);
-          if (target === root && !root.hasAttribute('tabindex')) {
-            root.tabIndex = -1;
-          }
-          target.focus();
+        // Shown before UniAria started: focus goes back where it was
+        // inside. Otherwise the element adapter attaches a part before the
+        // binder writes its attributes, and a popover that takes focus
+        // itself must be able to now. One that hands it to a marked
+        // element, as Select's, needn't.
+        const focused = focusAtStart;
+        focusAtStart = null;
+        if (focused?.isConnected && root.contains(focused)) {
+          focused.focus({ preventScroll: true });
+        } else if (props.shouldFocusOnOpen()) {
+          focusInside(root);
         }
         // A custom element may get its title after its root: check later.
         const checks = isDevelopment()
@@ -358,21 +665,32 @@ export const popover = defineBehavior({
           // Read before hiding, which drops focus inside to the body.
           const active = document.activeElement;
           const trigger = triggerElement();
+          const invoker = openedBy;
+          openedBy = null;
           const isHandedOff =
             active !== null &&
             active !== document.body &&
             !root.contains(active) &&
-            !trigger?.contains(active);
-          if (isNative && root.matches(':popover-open')) root.hidePopover();
-          // The trigger, else where focus was (spec, Focus).
+            !trigger?.contains(active) &&
+            !invoker?.contains(active);
+          if (isNative && root.matches(':popover-open')) {
+            toggleItself(() => root.hidePopover());
+          }
+          // The invoker that opened it, else the trigger, else where focus
+          // was (spec, Focus; native markup spec, Focus).
           const restore = () => {
-            for (const target of [trigger, before]) {
+            for (const target of [invoker, trigger, before]) {
               if (!target?.isConnected || !isFocusable(target)) continue;
               restoreFocus(target);
               if (document.activeElement === target) return;
             }
           };
-          if (props.shouldRestoreFocus() && !isHandedOff && !isClosedByScroll) {
+          if (
+            props.shouldRestoreFocus() &&
+            !props.isInline() &&
+            !isHandedOff &&
+            !isClosedByScroll
+          ) {
             // On stop, once the other cleanups have ended the focus scope,
             // unless it started again meanwhile (React's Strict Mode).
             if (isStopping) {
@@ -403,9 +721,9 @@ export const popover = defineBehavior({
       ctx,
       'root',
       (root) => hideOutside([root]),
-      () => isOpen.get() && isModal(),
+      () => isOpenNow() && isModal(),
     );
-    partEffect(ctx, 'root', keepVisible, () => isOpen.get() && !isModal());
+    partEffect(ctx, 'root', keepVisible, () => isOpenNow() && !isModal());
 
     const position = createPosition(ctx, {
       part: 'root',
@@ -420,14 +738,14 @@ export const popover = defineBehavior({
     // questions 10). The browser keeps it attached while scrolling.
     watchLeavingView(
       ctx,
-      () => (isOpen.get() ? sourceElement() : null),
+      () => (isOpenNow() ? sourceElement() : null),
       () => requestClose('scroll'),
     );
 
     /** Escape on the trigger of an open popover closes it (spec, Keyboard). */
     const onTriggerKeyDown = (keyEvent: KeyboardEvent) => {
       if (!isEscape(keyEvent) || keyEvent.defaultPrevented) return;
-      if (!isOpen.get() || !canEscape()) return;
+      if (!isOpenNow() || !canEscape()) return;
       keyEvent.preventDefault();
       requestClose('escape', keyEvent);
     };
@@ -437,7 +755,7 @@ export const popover = defineBehavior({
      * again first: an agent's press can close it in the same task.
      */
     function checkOpen(root: HTMLElement) {
-      if (!isOpen.get()) return;
+      if (!isOpenNow()) return;
       const hasName =
         partElement(ctx, 'title') !== null ||
         props.labelledBy() !== undefined ||
@@ -475,6 +793,7 @@ export const popover = defineBehavior({
       close: () => {
         isOpen.set(false);
       },
+      isOpenNow,
       /**
        * Places it against an element or a point instead of its anchor part
        * or trigger, until called with `null`. For composers only.
@@ -491,14 +810,18 @@ export const popover = defineBehavior({
       isEntering: api.isEntering(),
       isExiting: api.isExiting(),
       placement: api.placement(),
+      isInline: props.isInline(),
     };
   },
   connect({ props, ids, api }) {
-    const isOpen = props.isOpen.get();
+    // The inline state is plain content: no overlay state (`./inline.md`).
+    const isInline = props.isInline();
+    const isOpen = api.isOpenNow();
     const state = {
       'data-open': flag(isOpen),
       'data-entering': flag(api.isEntering()),
       'data-exiting': flag(api.isExiting()),
+      'data-inline': flag(isInline),
     };
     const withState = (part: PartProps): PartProps => ({
       ...part,
@@ -514,7 +837,7 @@ export const popover = defineBehavior({
       attrs: {
         ...triggerRoot.attrs,
         id: ids.trigger,
-        'aria-expanded': String(isOpen),
+        'aria-expanded': isInline ? undefined : String(isOpen),
         'aria-controls': isOpen ? ids.root : undefined,
         // After Button's label and description.
         ...relationAttributes(api.tooltip, {
@@ -528,31 +851,33 @@ export const popover = defineBehavior({
       }),
     };
     const root: DomPartProps = {
-      attrs: {
-        id: ids.root,
-        popover: hasPopoverApi ? 'manual' : undefined,
-        hidden: flag(!hasPopoverApi && !api.isShown()),
-        role: 'dialog',
-        tabindex: '-1',
-        // The trigger names it when nothing else does (Resolved questions
-        // 7): its label part alone, while rendered.
-        'aria-labelledby':
-          references(
-            has('title') ? ids.title : undefined,
-            props.labelledBy(),
-          ) ??
-          (!has('label') && has('trigger')
-            ? has('triggerLabel')
-              ? ids.triggerLabel
-              : ids.trigger
-            : undefined),
-        'aria-describedby': references(
-          has('description') ? ids.description : undefined,
-          props.describedBy(),
-        ),
-        'data-placement': placement,
-        ...state,
-      },
+      attrs: isInline
+        ? { id: ids.root, ...state }
+        : {
+            id: ids.root,
+            popover: hasPopoverApi ? 'manual' : undefined,
+            hidden: flag(!hasPopoverApi && !api.isShown()),
+            role: 'dialog',
+            tabindex: '-1',
+            // The trigger names it when nothing else does (Resolved questions
+            // 7): its label part alone, while rendered.
+            'aria-labelledby':
+              references(
+                has('title') ? ids.title : undefined,
+                props.labelledBy(),
+              ) ??
+              (!has('label') && has('trigger')
+                ? has('triggerLabel')
+                  ? ids.triggerLabel
+                  : ids.trigger
+                : undefined),
+            'aria-describedby': references(
+              has('description') ? ids.description : undefined,
+              props.describedBy(),
+            ),
+            'data-placement': placement,
+            ...state,
+          },
     };
     return {
       trigger,

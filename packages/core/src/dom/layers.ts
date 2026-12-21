@@ -24,6 +24,10 @@
  *   text back) prevents it first, also when its listener is delegated from
  *   a React root or the document, and an Escape whose default was prevented
  *   closes nothing. That is how nesting works without `stopPropagation`.
+ *   A native overlay open inside the top layer, which the browser closes on
+ *   Escape itself (an `auto` or `hint` popover, a modal `<dialog>`), takes
+ *   it instead: the layer stays open and the browser closes that one
+ *   (#447).
  * - A press outside closes every layer it is outside of, from the top down,
  *   stopping at a layer that holds it (Popover spec, Resolved questions 9).
  *   A modal layer (a modal dialog) closes only when it is on top and shields
@@ -80,6 +84,7 @@ import {
   persistentLayersIn,
 } from './persistent-layer';
 import { restoreFocus } from './restore-focus';
+import { supportsPopover } from './support';
 import type { InteractionContext } from './types';
 import { partEffect } from './types';
 import { isVirtualClick } from './virtual-click';
@@ -175,8 +180,29 @@ function onEscape(stack: Stack, event: KeyboardEvent): void {
   const top = stack.entries[stack.entries.length - 1];
   if (!top || !event.composedPath().includes(top.element)) return;
   if (top.options.isKeyboardDismissDisabled?.()) return;
+  if (hasNativeOverlayIn(stack, top.element)) return;
   event.preventDefault();
   top.dismiss('escape');
+}
+
+/**
+ * Whether a native overlay that closes on Escape itself is open inside
+ * `element`, and isn't a layer: an `auto` or `hint` popover, or a modal
+ * `<dialog>`. The browser closes it on that Escape, unless the Escape is
+ * prevented, so the layer leaves it alone (#447).
+ */
+function hasNativeOverlayIn(stack: Stack, element: HTMLElement): boolean {
+  const view = element.ownerDocument.defaultView;
+  const selector =
+    view && supportsPopover(view)
+      ? ':popover-open, dialog:modal'
+      : 'dialog:modal';
+  for (const open of element.querySelectorAll<HTMLElement>(selector)) {
+    if (stack.entries.some((entry) => entry.element === open)) continue;
+    if (open.localName === 'dialog' && open.matches(':modal')) return true;
+    if (open.popover === 'auto' || open.popover === 'hint') return true;
+  }
+  return false;
 }
 
 /**
