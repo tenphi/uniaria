@@ -22,7 +22,7 @@
 
 import {
   announce,
-  isDevelopment,
+  isDevelopmentMode,
   isFocusable,
   modalityTrackerFor,
   partEffect,
@@ -328,7 +328,7 @@ function appendValue(data: FormData, key: string, value: unknown): void {
     for (const item of value as unknown[]) appendValue(data, key, item);
     return;
   }
-  if (isDevelopment()) {
+  if (isDevelopmentMode) {
     warn(
       `form: the value of "${key}" can't be posted natively, since it is ` +
         'neither a string, a number, a boolean nor a list of them. Render a ' +
@@ -892,7 +892,7 @@ export const form = defineBehavior({
       const options = field.options();
       ctx.batch(() => {
         const { key, path } = record;
-        if (isDevelopment()) {
+        if (isDevelopmentMode) {
           const kinds = record.registrations.map(
             (each) => each.field.options().kind,
           );
@@ -918,7 +918,7 @@ export const form = defineBehavior({
               }
             }
           } else if (
-            isDevelopment() &&
+            isDevelopmentMode &&
             !isEqualFor(record)(fieldDefaults.get(key), options.defaultValue)
           ) {
             warn(
@@ -1187,7 +1187,7 @@ export const form = defineBehavior({
             !element.isConnected ||
             (submitter && !isSubmitterOf(submitter, element))
           ) {
-            if (isDevelopment()) {
+            if (isDevelopmentMode) {
               warn(
                 'form: the form or its submit button left the page before ' +
                   'the native post, so nothing was sent.',
@@ -1203,7 +1203,7 @@ export const form = defineBehavior({
               submitter ?? undefined,
             );
           } catch (error) {
-            if (isDevelopment()) {
+            if (isDevelopmentMode) {
               warn(`form: the native post failed: ${String(error)}`);
             }
           } finally {
@@ -1277,7 +1277,7 @@ export const form = defineBehavior({
           if (signal.aborted) return finish({ status: 'stale' });
           submitError.set(error);
           ctx.emit('submitFailed', { status: 'failed', error });
-          if (isDevelopment() && !partElement(ctx, 'error')) {
+          if (isDevelopmentMode && !partElement(ctx, 'error')) {
             warn(
               'form: handleSubmit failed, but no error part is rendered to ' +
                 'show submitError, so the user is told nothing.',
@@ -1338,7 +1338,7 @@ export const form = defineBehavior({
         return;
       }
       submitEvent.preventDefault();
-      if (isDevelopment()) {
+      if (isDevelopmentMode) {
         if (!root.noValidate) {
           warn(
             'form: the <form> has no novalidate, so the browser blocks a ' +
@@ -1484,7 +1484,7 @@ export const form = defineBehavior({
     // The form stopping lets a running submit go.
     ctx.effect(() => () => cancelSubmit());
 
-    if (isDevelopment()) {
+    if (isDevelopmentMode) {
       ctx.effect(() => {
         const root = rootForm();
         if (root && root.localName !== 'form') {

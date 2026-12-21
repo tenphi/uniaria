@@ -457,7 +457,9 @@ the part, it warns:
 Pass the value as the component's prop instead (`type: 'submit'`), or remove
 it. Some components add warnings of their own, such as Button's when the
 rendered tag doesn't match `elementType`. Warnings are on while
-`process.env.NODE_ENV` isn't `'production'`.
+`process.env.NODE_ENV` isn't `'production'`, and a production build that
+resolves the `production` condition (Vite, webpack) drops them (see
+[Development warnings](./dom.md#development-warnings)).
 
 ## Lifecycle
 

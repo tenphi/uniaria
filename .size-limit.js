@@ -3,8 +3,10 @@
 // `pnpm size`, which builds first). Each JavaScript check bundles and
 // minifies an import the way an app would, with rolldown, which also sets
 // `process.env.NODE_ENV` to production, leaves the framework out, and reports
-// the result brotlied. There are no limits yet: the numbers are tracked, not
-// enforced.
+// the result brotlied. Like Vite and webpack in a production build, it
+// resolves the `production` condition, so `#dev` in `@uniaria/core` is the
+// module without development checks (#446); `SIZE_DEVELOPMENT=1` measures
+// without it. There are no limits yet: the numbers are tracked, not enforced.
 
 /** Each component's `@uniaria/core` subpath and the definition it exports. */
 const COMPONENTS = {
@@ -226,6 +228,24 @@ const preferences = [
   },
 ];
 
+/** The conditions a production build resolves, as Vite's are. */
+const CONDITIONS = process.env.SIZE_DEVELOPMENT
+  ? ['import', 'module', 'browser', 'default']
+  : ['import', 'module', 'browser', 'production', 'default'];
+
+/** @param {Check} check */
+const production = (check) =>
+  check.rolldown === false
+    ? check
+    : {
+        ...check,
+        /** @param {import('rolldown').InputOptions} config */
+        modifyRolldownConfig: (config) => ({
+          ...config,
+          resolve: { ...config.resolve, conditionNames: CONDITIONS },
+        }),
+      };
+
 export default [
   ...adapters,
   ...elements,
@@ -234,4 +254,4 @@ export default [
   ...asyncOptions,
   ...gesture,
   ...preferences,
-];
+].map(production);

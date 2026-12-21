@@ -54,7 +54,7 @@
  * anchor to it.
  */
 
-import { isDevelopment, warn } from './dev';
+import { isDevelopmentMode, warn } from '#dev';
 import { getSettings } from './settings';
 import { isRtl } from './locale';
 import { supportsAnchorPositioning } from './support';
@@ -618,14 +618,14 @@ const reported = new Set<string>();
 
 /** Warns once per message, in development. */
 function warnOnce(message: string): void {
-  if (!isDevelopment() || reported.has(message)) return;
+  if (!isDevelopmentMode || reported.has(message)) return;
   reported.add(message);
   warn(message);
 }
 
 /** Development checks for the options' values. */
 function checkOptions(view: Window, area: string, fallbacks: string): void {
-  if (!isDevelopment()) return;
+  if (!isDevelopmentMode) return;
   const directions = { isPageRtl: false, isSelfRtl: false };
   if (!parseArea(area, directions)) {
     warnOnce(

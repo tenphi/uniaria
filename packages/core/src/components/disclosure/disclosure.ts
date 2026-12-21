@@ -33,7 +33,7 @@ import {
   changeOf,
   createFieldsetDisabled,
   createPanel,
-  isDevelopment,
+  isDevelopmentMode,
   partElement,
   restoreFocus,
   warn,
@@ -168,7 +168,7 @@ export const disclosure = defineBehavior({
       };
     });
 
-    if (isDevelopment()) {
+    if (isDevelopmentMode) {
       // Once per group, whether it is there at start or links later.
       let checked: unknown;
       const check = () => {

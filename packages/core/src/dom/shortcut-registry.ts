@@ -58,7 +58,7 @@
  * `Symbol.for('@uniaria/shortcuts/v1')`, so copies of UniAria share it.
  */
 
-import { isDevelopment, warn } from './dev';
+import { isDevelopmentMode, warn } from '#dev';
 import { isComposing } from './events';
 import { settleEscape } from './layers';
 import { isApple } from './platform';
@@ -493,7 +493,7 @@ export function registerShortcut(
     options,
   };
   if (
-    isDevelopment() &&
+    isDevelopmentMode &&
     registry.entries.some((each) => isSamePlace(each, entry))
   ) {
     warn(

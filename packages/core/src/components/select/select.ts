@@ -27,7 +27,7 @@ import {
   firstFocusable,
   focusableWalker,
   isComposing,
-  isDevelopment,
+  isDevelopmentMode,
   lastFocusable,
   localeOf,
   mergeHandlers,
@@ -808,7 +808,7 @@ export const select = defineBehavior({
       };
     });
 
-    if (isDevelopment()) {
+    if (isDevelopmentMode) {
       // A select needs a name (Props).
       ctx.effect(() => {
         const check = () => {

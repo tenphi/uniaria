@@ -18,7 +18,7 @@
  * Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
  */
 
-import { warn } from '../dom/dev';
+import { warn } from '#dev';
 import { createPreference } from './preference';
 import type { ValueStorage } from './storage';
 

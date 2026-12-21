@@ -66,7 +66,7 @@ import {
   createFocusWithin,
   createItemPress,
   isComposing,
-  isDevelopment,
+  isDevelopmentMode,
   isRtl,
   mergeHandlers,
   modalityTrackerFor,
@@ -204,7 +204,7 @@ export const tabs = defineBehavior({
           },
           disabledKeys,
         );
-        if (isDevelopment() && list.duplicates.length > 0) {
+        if (isDevelopmentMode && list.duplicates.length > 0) {
           warn(
             `tabs: keys ${list.duplicates.map((key) => `"${key}"`).join(', ')} ` +
               'appear more than once; only the first of each is a tab.',
@@ -604,7 +604,7 @@ export const tabs = defineBehavior({
       if (indicatorHoverKey.get() === key) indicatorHoverKey.set(null);
     });
 
-    if (isDevelopment()) {
+    if (isDevelopmentMode) {
       // The list needs a name (Anatomy).
       ctx.effect(() =>
         checkOnceLoaded(ctx, () => {

@@ -1,13 +1,22 @@
 import { defineConfig } from 'tsdown';
 
 // Every entry here needs a matching `exports` entry in package.json and a line
-// in src/ssr-safety.test.ts.
+// in src/ssr-safety.test.ts, except `dom/dev` and `dom/dev.production`, which
+// package.json `imports` maps `#dev` to.
 export default defineConfig({
   // `virtual/index` bundles `@tanstack/virtual-core` (a pinned dev
   // dependency) with its development checks compiled out: its dist reads
   // `process.env.NODE_ENV`, which throws on a page with no bundler. Only its
   // files: UniAria's own warnings keep reading the consumer's NODE_ENV.
-  deps: { alwaysBundle: ['@tanstack/virtual-core'] },
+  //
+  // `#dev` stays an import (package.json `imports`; #446), so the consumer's
+  // bundler picks `dom/dev` or, with the `production` condition,
+  // `dom/dev.production`, whose literal `false` drops every development
+  // branch and warning.
+  deps: {
+    alwaysBundle: ['@tanstack/virtual-core'],
+    neverBundle: ['#dev'],
+  },
   plugins: [
     {
       name: 'virtual-core-production',
@@ -27,6 +36,8 @@ export default defineConfig({
   entry: {
     index: 'src/index.ts',
     'dom/index': 'src/dom/index.ts',
+    'dom/dev': 'src/dom/dev.ts',
+    'dom/dev.production': 'src/dom/dev.production.ts',
     'collections/index': 'src/collections/index.ts',
     'button/index': 'src/components/button/index.ts',
     'toggle-button/index': 'src/components/toggle-button/index.ts',

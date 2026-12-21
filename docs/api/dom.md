@@ -189,9 +189,28 @@ handle the reset with `onFormReset` instead.
 ### Development warnings
 
 `warn(message)` logs `[uniaria] message` with `console.warn` in development
-only. `isDevelopment()` reads `process.env.NODE_ENV`, which bundlers replace;
-on a page with no bundler and no `process`, it is `false` and warnings stay
-off.
+only. `isDevelopmentMode` says whether development checks run: it reads
+`process.env.NODE_ENV` once, which bundlers replace, and on a page with no
+bundler and no `process` it is `false`, so warnings stay off.
+`isDevelopment()` returns the same value.
+
+Put a check that costs code behind the constant, not the function, so a
+production build can drop it:
+
+```ts
+import { isDevelopmentMode, warn } from '@uniaria/core/dom';
+
+if (isDevelopmentMode && !label) warn('rating: give it a label.');
+```
+
+A bundler that resolves the `production` condition, as Vite and webpack do
+in a production build, gets a version of this module whose
+`isDevelopmentMode` is the literal `false`: it removes every branch behind
+it, UniAria's own checks and their messages included, and every `warn()`
+call. Other bundlers keep the checks and skip them at run time, as before.
+The module is `#dev` in `@uniaria/core`'s package.json `imports`; a page
+that loads UniAria's files through an import map, with no bundler, maps
+`#dev` too, to `dist/dom/dev.production.js` or `dist/dom/dev.js`.
 
 ## Interactions
 

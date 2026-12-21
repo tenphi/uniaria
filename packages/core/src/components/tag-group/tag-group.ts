@@ -42,7 +42,7 @@ import {
   createRovingFocus,
   holdsFocusable,
   isComposing,
-  isDevelopment,
+  isDevelopmentMode,
   mergeHandlers,
   modalityTrackerFor,
   partEffect,
@@ -200,7 +200,7 @@ export const tagGroup = defineBehavior({
           },
           disabledKeys,
         );
-        if (isDevelopment()) {
+        if (isDevelopmentMode) {
           if (list.duplicates.length > 0) {
             warn(
               `tag-group: keys ${list.duplicates.map((key) => `"${key}"`).join(', ')} ` +
@@ -489,7 +489,7 @@ export const tagGroup = defineBehavior({
       return () => hasEmpty.set(false);
     });
 
-    if (isDevelopment()) {
+    if (isDevelopmentMode) {
       let hasWarnedCell = false;
       let hasWarnedRemove = false;
       // A row holds cells (Resolved questions 2). The cell may attach after

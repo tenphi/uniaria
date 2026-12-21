@@ -15,7 +15,7 @@
  * Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
  */
 
-import { isDevelopment, warn } from '../dom/dev';
+import { isDevelopmentMode, warn } from '#dev';
 import { pageInstances } from '../dom/registry';
 import type {
   AgentItem,
@@ -226,7 +226,7 @@ const checked = new WeakSet<Surface>();
  */
 function surfaceOf(definition: AnyDefinition): Surface | undefined {
   const surface = (definition as { agent?: Surface }).agent;
-  if (surface && isDevelopment() && !checked.has(surface)) {
+  if (surface && isDevelopmentMode && !checked.has(surface)) {
     checked.add(surface);
     for (const [action, spec] of Object.entries(surface.actions ?? {})) {
       if (typeof spec.run !== 'function') {

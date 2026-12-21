@@ -67,7 +67,7 @@
  */
 
 import type { AnyDefinition, Instance, PartProps } from '../runtime';
-import { isDevelopment, warn } from './dev';
+import { isDevelopmentMode, warn } from '#dev';
 import { pageInstances } from './registry';
 
 export interface BinderOptions {
@@ -331,7 +331,7 @@ export function createBinder<D extends AnyDefinition>(
   const { host } = options;
   // The registry holds instances of any definition.
   const onPage = instance as unknown as Instance;
-  if (isDevelopment()) warnLeftOut(instance.leftOutParts);
+  if (isDevelopmentMode) warnLeftOut(instance.leftOutParts);
   const bound = new Map<string, Bound>();
   const items = new Map<string, BoundItem>();
   const itemsByKey = new Map<string, Set<BoundItem>>();

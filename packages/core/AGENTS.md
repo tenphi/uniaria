@@ -16,6 +16,8 @@ Read the root [AGENTS.md](../../AGENTS.md) first. Local rules:
   themselves. It also holds the interactions definitions build on
   (`createPress`, `createFocus` with focus-visible, `createHover`), the
   shared input-modality tracker, and `warn()` for development warnings.
+  Code here imports `warn` and `isDevelopmentMode` from `#dev`, never
+  `./dev`, so a production build gets `dev.production.ts`.
 - Before building or changing an interaction, read its section of
   `docs/_internal/interaction-layer.md` (behaviours, browser bugs, where
   UniAria differs) and update the status there.

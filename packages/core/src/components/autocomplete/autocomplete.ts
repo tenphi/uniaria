@@ -31,7 +31,7 @@ import {
   clearAnnouncer,
   createFocusWithin,
   isComposing,
-  isDevelopment,
+  isDevelopmentMode,
   localeOf,
   watchLanguage,
   mergeHandlers,
@@ -336,7 +336,7 @@ export const autocomplete = defineBehavior({
       if (filter === undefined || filter === 'contains') return 'contains';
       if (filter === 'startsWith') return 'startsWith';
       if (filter === 'fuzzy') return 'fuzzy';
-      if (isDevelopment() && !warnedFilters.has(String(filter))) {
+      if (isDevelopmentMode && !warnedFilters.has(String(filter))) {
         warnedFilters.add(String(filter));
         warn(
           `autocomplete: unknown filter "${String(filter)}". Use ` +
@@ -564,7 +564,7 @@ export const autocomplete = defineBehavior({
     // document order (Fuzzy filtering). Checked as the keys move it, long
     // after the consumer rendered the rows.
     const checkRankedOrder = () => {
-      if (!isDevelopment() || hasWarnedOrder || !isRanked()) return;
+      if (!isDevelopmentMode || hasWarnedOrder || !isRanked()) return;
       let previous: Element | null = null;
       for (const key of list.api.collection().keys) {
         const element = ctx.itemElement('option', key) as Element | null;
@@ -1083,7 +1083,7 @@ export const autocomplete = defineBehavior({
       return onFormReset(form, onReset);
     });
 
-    if (isDevelopment()) {
+    if (isDevelopmentMode) {
       // Inline, the input and the list need a name (Live announcements); a
       // composer of popup mode names its own, and needs a popup part.
       ctx.effect(() => {

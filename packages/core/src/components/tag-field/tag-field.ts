@@ -58,7 +58,7 @@ import {
   createFocusWithin,
   createTextDescriptions,
   isComposing,
-  isDevelopment,
+  isDevelopmentMode,
   isRtl,
   mergeHandlers,
   partEffect,
@@ -469,7 +469,7 @@ export const tagField = defineBehavior({
       (keys): readonly string[] => {
         const unique = [...new Set(keys)];
         if (unique.length === keys.length) return keys;
-        if (isDevelopment()) {
+        if (isDevelopmentMode) {
           const twice = keys.filter((key, index) => keys.indexOf(key) < index);
           const message = twice.map((key) => `"${key}"`).join(', ');
           if (message !== warnedTwice) {
@@ -1700,7 +1700,7 @@ export const tagField = defineBehavior({
       () => ctx.invalidateItems(),
     );
 
-    if (isDevelopment()) {
+    if (isDevelopmentMode) {
       // Once the markup is in, a task later: a custom element's parts and
       // props arrive after it starts.
       const checkOnceLoaded = (check: () => void): (() => void) => {

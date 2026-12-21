@@ -22,7 +22,7 @@ import { createInstance, isOwnerDefinition } from '@uniaria/core';
 import type { Binder, PartProvision } from '@uniaria/core/dom';
 import {
   createBinder,
-  isDevelopment,
+  isDevelopmentMode,
   provideOnParts,
   requestOwner,
   warn,
@@ -183,7 +183,7 @@ function flushAttaching<D extends AnyDefinition>(internal: Internal<D>): void {
   internal.attaching.clear();
   internal.instance.batch(() => {
     for (const [id, { part, key, element, rendered }] of list) {
-      if (element && isDevelopment() && !internal.checked.has(element)) {
+      if (element && isDevelopmentMode && !internal.checked.has(element)) {
         internal.checked.add(element);
         checkOwnership(internal, part, element, rendered);
       }

@@ -23,7 +23,7 @@
 
 import {
   createFieldsetDisabled,
-  isDevelopment,
+  isDevelopmentMode,
   partElement,
   warn,
 } from '../../dom';
@@ -130,7 +130,7 @@ export const disclosureGroup = defineBehavior({
       });
     };
 
-    if (isDevelopment()) {
+    if (isDevelopmentMode) {
       // Once each time it starts holding several, from start on.
       const isMany = () =>
         !props.allowsMultipleExpanded() &&

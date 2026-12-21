@@ -910,4 +910,6 @@ The rest comes from the same building blocks:
   input calls. See [Your own components](./agents.md#your-own-components)
   and [Agent surface](../api/core.md#agent-surface).
 - **Development warnings.** Report misuse with `warn()` from
-  `@uniaria/core/dom`, which logs only in development.
+  `@uniaria/core/dom`, which logs only in development, behind
+  `if (isDevelopmentMode)` when the check costs code, so production builds
+  drop it ([Development warnings](../api/dom.md#development-warnings)).

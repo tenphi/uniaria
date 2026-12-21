@@ -27,7 +27,7 @@
  * - Find in page for rows that aren't rendered isn't built.
  */
 
-import { isDevelopment, warn } from './dev';
+import { isDevelopmentMode, warn } from '#dev';
 import { isRtl } from './locale';
 import type { ReorderContext } from './reorder';
 import { partEffect, partElement } from './types';
@@ -531,7 +531,7 @@ export function createVirtualizer(
   // render, a row whose size isn't `itemSize`.
   let hasWarnedSize = false;
   const checkSize = (key: string, element: HTMLElement) => {
-    if (!isOn() || hasWarnedSize || !isDevelopment()) return;
+    if (!isOn() || hasWarnedSize || !isDevelopmentMode) return;
     const rect = element.getBoundingClientRect();
     const size = Math.round(isVertical() ? rect.height : rect.width);
     if (size === 0 || size === sizeOf(key)) return;
@@ -541,7 +541,7 @@ export function createVirtualizer(
         'so rows overlap or leave gaps. Fix its size, or set shouldMeasureItems.',
     );
   };
-  if (isDevelopment()) {
+  if (isDevelopmentMode) {
     ctx.effect(() => {
       if (!isOn()) return;
       const timer = setTimeout(() => {

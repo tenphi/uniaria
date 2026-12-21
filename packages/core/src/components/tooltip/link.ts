@@ -16,7 +16,7 @@
  * anchor and text elements, and the presses and typing that close it.
  */
 
-import { isDevelopment, partEffect, partElement, warn } from '../../dom';
+import { isDevelopmentMode, partEffect, partElement, warn } from '../../dom';
 import type { InteractionContext } from '../../dom';
 import type { LinkKey, Linked } from '../../runtime';
 
@@ -163,7 +163,7 @@ export function linkTooltip(ctx: LinkContext, parts: TooltipParts) {
     release = null;
     if (!current) return;
     release = current.tooltip.api.take(current.elements);
-    if (!release && isDevelopment()) {
+    if (!release && isDevelopmentMode) {
       warn(
         'tooltip: it already describes another component; a tooltip ' +
           'describes one. Give each component its own tooltip.',
@@ -272,7 +272,7 @@ export function linkOptionTooltip(
   const drive = (tooltip: ReturnType<typeof linked>) => {
     driver?.release();
     driver = tooltip?.api.drive() ?? null;
-    if (tooltip && !driver && isDevelopment()) {
+    if (tooltip && !driver && isDevelopmentMode) {
       warn(
         'tooltip: it already describes another component; a tooltip ' +
           'describes one. Give each list its own option tooltip.',

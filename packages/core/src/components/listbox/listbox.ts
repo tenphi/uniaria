@@ -48,7 +48,7 @@ import {
   createItemPress,
   holdsFocusable,
   isComposing,
-  isDevelopment,
+  isDevelopmentMode,
   isMac,
   isRtl,
   localeOf,
@@ -262,7 +262,7 @@ export const listbox = defineBehavior({
           },
           disabledKeys,
         );
-        if (isDevelopment()) {
+        if (isDevelopmentMode) {
           if (list.duplicates.length > 0) {
             warn(
               `listbox: keys ${list.duplicates.map((key) => `"${key}"`).join(', ')} ` +
@@ -440,7 +440,7 @@ export const listbox = defineBehavior({
       };
     });
 
-    if (isDevelopment()) {
+    if (isDevelopmentMode) {
       // Extras act on nothing: an option can't hold controls (items spec,
       // Option extras). Once per list, for a list of a thousand rows.
       let hasWarned = false;
@@ -785,7 +785,7 @@ export const listbox = defineBehavior({
       return () => hasEmpty.set(false);
     });
 
-    if (isDevelopment()) {
+    if (isDevelopmentMode) {
       // A listbox needs a name (Props).
       ctx.effect(() => {
         const check = () => {

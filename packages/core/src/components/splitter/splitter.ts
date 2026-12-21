@@ -57,7 +57,7 @@ import {
   createFieldsetDisabled,
   createFocusWithin,
   isComposing,
-  isDevelopment,
+  isDevelopmentMode,
   isRtl,
   mergeHandlers,
   modalityTrackerFor,
@@ -225,7 +225,7 @@ export const splitter = defineBehavior({
           if (!isPanel(panel)) continue;
           const key = String(panel.key);
           if (seen.has(key)) {
-            if (isDevelopment()) {
+            if (isDevelopmentMode) {
               warn(
                 `splitter: the key "${key}" appears more than once; only ` +
                   'the first panel with it is laid out.',
@@ -976,7 +976,7 @@ export const splitter = defineBehavior({
       if (focusedKey.get() === key) focusedKey.set(null);
     });
 
-    if (isDevelopment()) {
+    if (isDevelopmentMode) {
       // A separator without a name reads as "separator, 25" (Anatomy).
       let hasWarned = false;
       ctx.itemEffect('handle', (key, element) => {

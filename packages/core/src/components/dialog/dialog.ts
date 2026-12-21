@@ -18,7 +18,7 @@ import {
   createPresence,
   createScrollLock,
   hostAnnouncer,
-  isDevelopment,
+  isDevelopmentMode,
   isFocusable,
   isTopLayer,
   partEffect,
@@ -331,7 +331,7 @@ export const dialog = defineBehavior({
         };
         show();
         // A custom element may get its title after its root: check later.
-        const nameCheck = isDevelopment()
+        const nameCheck = isDevelopmentMode
           ? setTimeout(() => checkNames(element))
           : undefined;
         const release = hostAnnouncer(element);
@@ -438,7 +438,7 @@ export const dialog = defineBehavior({
       };
     });
 
-    if (isDevelopment()) {
+    if (isDevelopmentMode) {
       partEffect(ctx, 'root', (root) => {
         if (root.localName !== 'dialog') {
           warn(
