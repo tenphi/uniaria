@@ -23,6 +23,7 @@ import type {
 declare module 'vitest/browser' {
   interface BrowserCommands {
     uniPointerDown(selector: string, button: MouseButton): Promise<void>;
+    uniPointerClick(selector: string, button: MouseButton): Promise<void>;
     uniPointerMove(
       selector: string,
       where: 'center' | 'outside',
@@ -161,9 +162,15 @@ export const pointer: PointerInput = {
     await commands.uniWheel(deltaX, deltaY);
     await arrival;
   },
+  // One command, so no round trip through this page sits between the press
+  // and the release: on a loaded runner one can last long enough to count as
+  // a hold (#443). A scenario that means to hold uses `down` and `up`.
   async click(target, options) {
-    await down(target, options);
-    await up(options);
+    watchNativeDrags(target.ownerDocument.defaultView ?? window);
+    await commands.uniPointerClick(
+      selectorFor(target),
+      options?.button ?? 'left',
+    );
   },
 };
 
