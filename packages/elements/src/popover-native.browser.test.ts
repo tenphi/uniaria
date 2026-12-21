@@ -108,11 +108,10 @@ describe('a root the browser opened before the element was defined', () => {
     expect(entering).not.toContain(true);
     expect(document.activeElement).toBe(byId('intro'));
 
-    // It is UniAria's now: Escape closes it, and focus goes to the
-    // element focused before it opened.
+    // It is UniAria's now: Escape closes it, and it hides after the frame
+    // its exit phase reads animations in (a timeout can come first).
     await userEvent.keyboard('{Escape}');
-    await tick();
-    expect(root.matches(':popover-open')).toBe(false);
     expect(changes).toEqual([true, false]);
+    await expect.poll(() => root.matches(':popover-open')).toBe(false);
   });
 });
