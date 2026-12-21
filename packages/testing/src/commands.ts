@@ -52,6 +52,23 @@ export const uniPointerDown: BrowserCommand<
   await context.page.mouse.down({ button });
 };
 
+/**
+ * Moves to the target's centre, presses a button and releases it, all in one
+ * command. Two commands, `uniPointerDown` then `uniPointerUp`, put a round
+ * trip through the test page between the press and the release, and on a
+ * loaded runner that gap can last long enough to count as a hold, so a
+ * stepper repeats (#443).
+ */
+export const uniPointerClick: BrowserCommand<
+  [selector: string, button: MouseButton]
+> = async (context, selector, button) => {
+  const box = await boxOf(context, selector);
+  const { mouse } = context.page;
+  await mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await mouse.down({ button });
+  await mouse.up({ button });
+};
+
 export const uniPointerMove: BrowserCommand<
   [selector: string, where: 'center' | 'outside']
 > = async (context, selector, where) => {
@@ -166,6 +183,7 @@ export const uniCommands = {
   uniTouchSupported,
   uniTouch,
   uniPointerDown,
+  uniPointerClick,
   uniPointerMove,
   uniPointerUp,
   uniWheel,

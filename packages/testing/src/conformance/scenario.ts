@@ -31,7 +31,10 @@ export interface PointerInput {
    * down: a negative `deltaY` scrolls up. One call is one `wheel` event.
    */
   wheel(delta: { deltaX?: number; deltaY?: number }): Promise<void>;
-  /** `down` on the target, then `up`. */
+  /**
+   * `down` on the target, then `up`, sent together: the button is never
+   * held for longer than the browser takes to handle the press.
+   */
   click(target: Element, options?: { button?: MouseButton }): Promise<void>;
 }
 
