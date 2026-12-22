@@ -38,6 +38,7 @@ declare module 'vitest/browser' {
       selector?: string,
       where?: 'center' | 'outside',
     ): Promise<void>;
+    uniTouchTap(selector: string): Promise<void>;
   }
 }
 
@@ -261,9 +262,12 @@ export const touch: TouchInput = {
   move: (target) => commands.uniTouch('touchMove', selectorFor(target)),
   moveOutside: (target) =>
     commands.uniTouch('touchMove', selectorFor(target), 'outside'),
+  // One command, as `pointer.click`.
   async tap(target) {
-    await touchDown(target);
-    await touchUp();
+    isFingerDown = true;
+    await commands.uniTouchTap(selectorFor(target));
+    isFingerDown = false;
+    hasLiftedFinger = true;
   },
 };
 

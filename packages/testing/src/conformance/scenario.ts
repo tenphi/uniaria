@@ -67,7 +67,7 @@ export interface TouchInput {
   moveOutside(target: Element): Promise<void>;
   /** Lifts the finger wherever it is. */
   up(): Promise<void>;
-  /** `down` on the target, then `up`. */
+  /** `down` on the target, then `up`, sent together as a click's are. */
   tap(target: Element): Promise<void>;
 }
 

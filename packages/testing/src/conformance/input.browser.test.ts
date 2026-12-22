@@ -103,31 +103,39 @@ test('after a touch, releaseInput waits until the page takes the mouse for a mou
   expect(tracker.isEmulatingMouse()).toBe(false);
 });
 
-test('pointer.click releases the button without waiting for the page, however busy it is', async () => {
-  // A click was a press command, then a release command sent from this page
-  // once the press returned. On a loaded runner the round trip between them
-  // lasted long enough to count as a hold, and a stepper repeated (#443).
-  // Here a task the press queues keeps the page busy, as a loaded runner
-  // does: a release sent from the page waits for it, one sent with the
-  // press doesn't. The events' `timeStamp` is when the browser took the
-  // input, not when the page got around to it.
-  const BUSY = 600;
-  document.body.innerHTML = '<button type="button">Step</button>';
-  const button = document.querySelector('button')!;
-  const stamps: Record<string, number> = {};
-  button.addEventListener('pointerdown', (event) => {
-    stamps.down = event.timeStamp;
-    setTimeout(() => {
-      const end = performance.now() + BUSY;
-      while (performance.now() < end) {
-        // Keep the main thread busy.
-      }
+// A click was a press command, then a release command sent from this page
+// once the press returned. On a loaded runner the round trip between them
+// lasted long enough to count as a hold, and a stepper repeated (#443). Here
+// a task the press queues keeps the page busy, as a loaded runner does: a
+// release sent from the page waits for it, one sent with the press doesn't.
+// The events' `timeStamp` is when the browser took the input, not when the
+// page got around to it.
+test.each([
+  ['pointer.click', 'pointerdown', 'pointerup', pointer.click],
+  ['touch.tap', 'touchstart', 'touchend', touch.tap],
+] as const)(
+  '%s releases without waiting for the page, however busy it is',
+  async (name, down, up, press) => {
+    if (name === 'touch.tap' && !(await isTouchSupported())) return;
+    const BUSY = 600;
+    document.body.innerHTML = '<button type="button">Step</button>';
+    const button = document.querySelector('button')!;
+    const stamps: Record<string, number> = {};
+    button.addEventListener(down, (event) => {
+      stamps.down = event.timeStamp;
+      setTimeout(() => {
+        const end = performance.now() + BUSY;
+        while (performance.now() < end) {
+          // Keep the main thread busy.
+        }
+      });
     });
-  });
-  button.addEventListener('pointerup', (event) => {
-    stamps.up = event.timeStamp;
-  });
+    button.addEventListener(up, (event) => {
+      stamps.up = event.timeStamp;
+    });
 
-  await pointer.click(button);
-  expect(stamps.up! - stamps.down!).toBeLessThan(BUSY / 2);
-});
+    await press(button);
+    await expect.poll(() => stamps.up).toBeDefined();
+    expect(stamps.up! - stamps.down!).toBeLessThan(BUSY / 2);
+  },
+);
