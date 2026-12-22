@@ -422,6 +422,15 @@ export const popover = defineBehavior({
       const shown = shownAtStart;
       if (shown?.root !== root) return;
       shownAtStart = null;
+      if (props.isInline()) {
+        // Nothing opens it: the binder removed its `popover`, which hid it
+        // and moved focus out, and it shows again as content.
+        const { focused } = shown;
+        if (focused?.isConnected && root.contains(focused)) {
+          focused.focus({ preventScroll: true });
+        }
+        return;
+      }
       focusAtStart = shown.focused;
       isAlreadyShown = true;
       open(changeOf('browser'));
@@ -852,7 +861,9 @@ export const popover = defineBehavior({
     };
     const root: DomPartProps = {
       attrs: isInline
-        ? { id: ids.root, ...state }
+        ? // Named, so the binder removes the markup's too (native markup
+          // spec, The inline state).
+          { id: ids.root, popover: undefined, ...state }
         : {
             id: ids.root,
             popover: hasPopoverApi ? 'manual' : undefined,
