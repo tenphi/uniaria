@@ -1669,7 +1669,8 @@ export const toastRegionConformance = defineConformance<
           .poll(async () => (spoken += await screenReader.spoken()), {
             timeout: 10_000,
           })
-          .toMatch(/Message deleted\. Undo available, press F8/);
+          // NVDA reports the key as "F 8" (owner, 2026-12-22).
+          .toMatch(/Message deleted\. Undo available, press F ?8/);
         expect(document.activeElement).toBe(field);
 
         await screenReader.press('Tab');
