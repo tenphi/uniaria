@@ -221,7 +221,7 @@ tag's state attributes.
   keys. The consumer takes the items out of `items`; on elements, a `remove`
   listener removes the tags' elements, and the element reads its items from
   the markup again. Without a listener nothing is removed. The element never
-  removes the consumer's nodes itself (root AGENTS.md → Custom elements).
+  removes the consumer's nodes itself (root AGENTS.md → Custom elements (light DOM)).
 - **Focus** moves only once the item has left `items`, and only when focus
   was on that tag or inside it: to the next tag in the old order, else the
   previous one, enabled ones first, else the list itself (Focus).

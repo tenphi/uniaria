@@ -29,6 +29,10 @@
     "@uniaria/core": {
       "plugin": "uniaria",
       "project": true
+    },
+    "uniaria-monorepo": {
+      "plugin": "uniaria-dev",
+      "project": true
     }
   },
   "units": {
@@ -119,6 +123,50 @@
     "tasty:scripts/styles": {
       "kind": "scripts",
       "hash": "81cc5cdaf184d3e4"
+    },
+    "uniaria-dev:rules/components": {
+      "kind": "rules",
+      "hash": "c5d3066502519185"
+    },
+    "uniaria-dev:rules/conformance": {
+      "kind": "rules",
+      "hash": "24fc1bbddf09e3db"
+    },
+    "uniaria-dev:rules/custom-elements": {
+      "kind": "rules",
+      "hash": "410509ca1f2563d7"
+    },
+    "uniaria-dev:rules/definitions": {
+      "kind": "rules",
+      "hash": "8c0970171feddc5f"
+    },
+    "uniaria-dev:rules/dependencies": {
+      "kind": "rules",
+      "hash": "ef9cd494f4a4bd3b"
+    },
+    "uniaria-dev:rules/documentation": {
+      "kind": "rules",
+      "hash": "dcdaed490aeaf6f5"
+    },
+    "uniaria-dev:rules/dom-and-overlays": {
+      "kind": "rules",
+      "hash": "2f60d419a1baee2f"
+    },
+    "uniaria-dev:rules/owners-and-links": {
+      "kind": "rules",
+      "hash": "86899cf89d55db97"
+    },
+    "uniaria-dev:rules/references": {
+      "kind": "rules",
+      "hash": "1fe269f2b9336e62"
+    },
+    "uniaria-dev:rules/state-and-parts": {
+      "kind": "rules",
+      "hash": "73c9af41812cab6a"
+    },
+    "uniaria-dev:rules/testing": {
+      "kind": "rules",
+      "hash": "4485e083312da0c0"
     },
     "uniaria:rules/usage": {
       "kind": "rules",

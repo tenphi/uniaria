@@ -173,7 +173,7 @@ included, carries `data-element` with the part's name capitalized
 (`TagList`, `Clear`, `Tag`, `TagRemove`, `Option`), as composed
 definitions' parts take the outer definition's markers. TagGroup's label,
 description, error and empty parts are left out (`null`): TagField labels
-its tags with Autocomplete's Field (root AGENTS.md → One Field per
+its tags with Autocomplete's Field (root AGENTS.md → Behavior lives in definitions: one Field per
 control). Autocomplete's `popup` part is the `popover`, as in Combobox.
 
 A part keeps an `id` the consumer gives its element, and every reference

@@ -209,7 +209,7 @@ the anchor part, else the frame, else the trigger. So a popup sized from
   nothing stops propagation.
 - **Overlays.** A press on an extra is outside the trigger: an open popover
   closes and the extra acts, in one press, as for any control outside it
-  (root AGENTS.md → Overlays; Resolved questions 4). Focus stays on the extra,
+  (root AGENTS.md → Overlays and positioning; Resolved questions 4). Focus stays on the extra,
   since the popover hands focus off instead of restoring it. A modal popover
   keeps Tab inside it, so the extras are reached once it closes. A non-modal
   one closes when focus moves to an extra, as when focus moves anywhere else.
@@ -337,7 +337,7 @@ Workday's `OverflowTooltip` and MUI X's recipe measure the same way.
 
 Listbox, Select, Autocomplete and Combobox take a second tooltip link,
 `optionTooltip`: one tooltip for all their options. Options get no link of
-their own (root AGENTS.md → Composition: collections stay data).
+their own (root AGENTS.md → Composition between instances: collections stay data).
 
 - **The list drives it.** Hover over an option, as Listbox counts hover (mouse
   and pen, not the mouse events iOS emulates after a tap), is hover over a
