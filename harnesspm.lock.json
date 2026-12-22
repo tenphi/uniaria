@@ -126,11 +126,11 @@
     },
     "uniaria-dev:rules/components": {
       "kind": "rules",
-      "hash": "c5d3066502519185"
+      "hash": "17e001f0048ba6ee"
     },
     "uniaria-dev:rules/conformance": {
       "kind": "rules",
-      "hash": "24fc1bbddf09e3db"
+      "hash": "23270fae7e1742a2"
     },
     "uniaria-dev:rules/custom-elements": {
       "kind": "rules",

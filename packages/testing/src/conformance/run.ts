@@ -56,7 +56,17 @@ export interface RunOptions {
    * Needs `screenReaderCommands` from `@uniaria/testing/commands`.
    */
   readonly screenReader?: boolean;
+  /**
+   * What UniAria exports beside the component, by name, for the scenarios'
+   * `create()`: `{ createToastQueue }`.
+   */
+  readonly exports?: RunExports;
 }
+
+/** Functions scenarios call through `create()`, by the name of their export. */
+export type RunExports = Readonly<
+  Record<string, (...args: never[]) => unknown>
+>;
 
 type Child = Scenario<unknown, unknown> | ScenarioGroup<unknown, unknown>;
 
@@ -153,6 +163,15 @@ export function runConformance(
         keyboard,
         touch,
         screenReader: isScreenReaderRun ? screenReader : noScreenReader,
+        create<Result>(name: string, ...args: readonly unknown[]) {
+          const make = options.exports?.[name];
+          if (!make) {
+            throw new Error(
+              `"${name}" is not handed to the scenarios: pass it in the run's exports.`,
+            );
+          }
+          return make(...(args as never[])) as Result;
+        },
         spoken: () => spokenPhrases(),
         async listen() {
           await settleAnnouncer();

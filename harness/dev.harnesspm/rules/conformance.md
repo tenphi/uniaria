@@ -52,6 +52,12 @@ group }) => …)` in `conformance/src/<name>/`. They name the component by
   resolves.
 - **Events** are camelCase in scenarios (`pressStart`); the DOM event is
   lowercase (`pressstart`) and the React and Vue prop is `onPressStart`.
+- **Rows.** `rows(({ keys, sections, toasts }) => …)` renders from the
+  component's state, as a virtualized list's or a toast region's consumer
+  does.
+- **`create(name, …args)`** calls a function that ships beside a component
+  (`createToastQueue`). The adapter's test file hands it over:
+  `runComponent(toastRegion, [], { createToastQueue })`.
 - **Scenarios** get `mount`, real `pointer` and `keyboard` input through
   Playwright (they can hold a button or key), `spoken()` for the virtual
   screen reader, `listen()` to hear what live regions announce, and

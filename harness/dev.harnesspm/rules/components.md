@@ -93,7 +93,10 @@ steps (free-form tags, suggestions, clearing and creating). Fieldset joined
 on 2026-12-08 (owner, #362, the Field spec), with its element
 `<uni-fieldset>`: fields grouped under a legend in a `<fieldset>` that
 disables them together, and every field, then every control, following a
-disabled `<fieldset>` around it, built in two steps.
+disabled `<fieldset>` around it, built in two steps. ToastRegion joined on
+2026-12-22 (owner, the ToastRegion spec), a control with its element
+`<uni-toast-region>`, showing the toasts of a queue (`createToastQueue`),
+built in the spec's three steps (toasts, swiping, stacks).
 
 Button also covers navigation (link mode with `href`); there is no separate
 Link component. Field plus a text control is `<Name>Field` (TextField,

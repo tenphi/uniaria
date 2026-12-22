@@ -33,21 +33,36 @@ export interface TemplateComponent {
   readonly children: readonly TemplateNode[];
 }
 
-/** What a `rows()` node renders from (Listbox virtualization spec). */
+/** A toast as a region's `toasts` state holds it (ToastRegion spec). */
+export interface RenderedToast {
+  readonly id: string;
+  readonly type?: string;
+  readonly title?: unknown;
+  readonly description?: unknown;
+  readonly action?: { readonly label: unknown };
+}
+
+/**
+ * What a `rows()` node renders from (Listbox virtualization spec,
+ * ToastRegion spec). What the component's state doesn't have is empty.
+ */
 export interface RenderedRows {
   /** The component's `renderedKeys`: the options to render, in list order. */
   readonly keys: readonly string[];
   /** Its `renderedSections`: the groups to render, in list order. */
   readonly sections: readonly string[];
+  /** Its `toasts`: a toast region's toasts to render, newest first. */
+  readonly toasts: readonly RenderedToast[];
 }
 
 /**
  * Rows the consumer renders from the component's public state rather than
- * from every item, as a virtualized list's consumer does. React renders
- * them in a child component that selects `renderedKeys` and
- * `renderedSections`, so the owner never renders again for them; custom
- * elements render them again on `renderedkeyschange`, synchronously,
- * keeping each element whose part and `data-key` stay.
+ * from every item, as a virtualized list's or a toast region's consumer
+ * does. React renders them in a child component that selects `renderedKeys`,
+ * `renderedSections` and `toasts`, so the owner never renders again for
+ * them; custom elements render them again on `renderedkeyschange` and
+ * `toastschange`, synchronously, keeping each element whose part and
+ * `data-key` stay.
  */
 export interface TemplateRows {
   readonly rows: (rendered: RenderedRows) => readonly TemplateNode[];
@@ -90,8 +105,8 @@ export function nested(
 }
 
 /**
- * Rows rendered from the component's `renderedKeys` and `renderedSections`:
- * `rows(({ keys }) => keys.map((key) => h('li', { part: 'option', 'data-key': key }, key)))`.
+ * Rows rendered from the component's `renderedKeys`, `renderedSections` or
+ * `toasts`: `rows(({ keys }) => keys.map((key) => h('li', { part: 'option', 'data-key': key }, key)))`.
  * Each row's top element carries `data-key`, as a consumer's keyed list does.
  */
 export function rows(

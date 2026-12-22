@@ -11,6 +11,7 @@ import { virtualizer } from '@uniaria/core/virtual';
 import type {
   ConformanceAdapter,
   RenderedRows,
+  RenderedToast,
   TemplateComponent,
   TemplateRows,
 } from '@uniaria/testing';
@@ -44,6 +45,7 @@ function wrap(parts: readonly Element[], host: HTMLElement): void {
 interface RenderedRowsState {
   readonly renderedKeys: readonly string[];
   readonly renderedSections: readonly string[];
+  readonly toasts: readonly RenderedToast[];
 }
 
 /** A keyed row's identity: its part and `data-key`. */
@@ -54,8 +56,9 @@ function rowId(node: Node): string | null {
 
 /**
  * Makes `parent`'s children the `next` nodes, keeping each element whose
- * part and `data-key` stay (and patching its keyed children, a group's), as
- * a keyed renderer such as lit-html's `repeat` does. Kept rows are never
+ * part and `data-key` stay (and patching its keyed children, a group's, or
+ * else its text, a toast's title), as a keyed renderer such as lit-html's
+ * `repeat` does. Kept rows are never
  * moved, so a focused option keeps focus.
  */
 function patch(parent: ParentNode, next: readonly Node[]): void {
@@ -71,6 +74,8 @@ function patch(parent: ParentNode, next: readonly Node[]): void {
     current.delete(id!);
     if (Array.from(node.childNodes).some((child) => rowId(child) !== null)) {
       patch(kept, Array.from(node.childNodes));
+    } else if (kept.textContent !== node.textContent) {
+      kept.replaceChildren(...node.childNodes);
     }
     return kept;
   });
@@ -100,7 +105,6 @@ function outsideParts(component: string): readonly string[] {
   return definition.outsideParts ?? [];
 }
 
-/** Props with `VIRTUALIZER` replaced by the virtualizer it stands for. */
 /**
  * The details a React or Vue callback gets, from the event an element
  * dispatched: a change's `reason`, `source` and `event`, `cancel()` as the
@@ -127,6 +131,7 @@ function callbackDetails(domEvent: Event) {
   };
 }
 
+/** Props with `VIRTUALIZER` replaced by the virtualizer it stands for. */
 function resolveProps(
   props: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> {
@@ -156,22 +161,51 @@ export const elementsAdapter: ConformanceAdapter = {
       nestedHosts.set(element, node.props);
       return element;
     };
-    // Rows render once the host has its props, and again on each
-    // renderedkeyschange.
     const rowSites: { node: TemplateRows; parent: ParentNode }[] = [];
-    const renderRows = (rendered: RenderedRows) => {
-      for (const { node, parent } of rowSites) {
-        const fragment = renderTemplate(
-          node.rows(rendered),
-          document,
-          component,
-          {
-            host: nestedHost,
-            outsideParts,
-          },
-        );
-        patch(parent, Array.from(fragment.childNodes));
-      }
+    /** The nested host around an element, if any. */
+    const nestedHostOf = (element: ParentNode): Element | undefined => {
+      let node: ParentNode | null = element;
+      while (node && !nestedHosts.has(node as Element)) node = node.parentNode;
+      return (node as Element | null) ?? undefined;
+    };
+    /**
+     * Renders `sites`, the rows of the component `owner` hosts, once it has
+     * its props, and again on each renderedkeyschange or toastschange.
+     */
+    const renderRowsOf = (
+      owner: UniElement<AnyDefinition>,
+      sites: readonly { node: TemplateRows; parent: ParentNode }[],
+    ) => {
+      if (sites.length === 0) return;
+      const state = owner.instance.getState() as Partial<RenderedRowsState>;
+      let rendered: RenderedRows = {
+        keys: state.renderedKeys ?? [],
+        sections: state.renderedSections ?? [],
+        toasts: state.toasts ?? [],
+      };
+      const render = (changes: Partial<RenderedRows>) => {
+        rendered = { ...rendered, ...changes };
+        for (const { node, parent } of sites) {
+          const fragment = renderTemplate(
+            node.rows(rendered),
+            document,
+            owner.instance.definition.name,
+            { host: nestedHost, outsideParts },
+          );
+          patch(parent, Array.from(fragment.childNodes));
+        }
+      };
+      render({});
+      // Synchronously, as the virtualization spec asks of consumers.
+      owner.addEventListener('renderedkeyschange', (domEvent) => {
+        if (domEvent.target !== owner) return;
+        render((domEvent as CustomEvent<Partial<RenderedRows>>).detail);
+      });
+      owner.addEventListener('toastschange', (domEvent) => {
+        if (domEvent.target !== owner) return;
+        const { detail } = domEvent as CustomEvent<readonly RenderedToast[]>;
+        render({ toasts: detail });
+      });
     };
     container.appendChild(
       renderTemplate(template, document, component, {
@@ -230,17 +264,15 @@ export const elementsAdapter: ConformanceAdapter = {
       }
     };
     apply(props);
-    if (rowSites.length > 0) {
-      const state = host.instance.getState() as Partial<RenderedRowsState>;
-      renderRows({
-        keys: state.renderedKeys ?? [],
-        sections: state.renderedSections ?? [],
-      });
-      // Synchronously, as the virtualization spec asks of consumers.
-      host.addEventListener('renderedkeyschange', (domEvent) => {
-        if (domEvent.target !== host) return;
-        renderRows((domEvent as CustomEvent<RenderedRows>).detail);
-      });
+    renderRowsOf(
+      host as UniElement<AnyDefinition>,
+      rowSites.filter(({ parent }) => !nestedHostOf(parent)),
+    );
+    for (const nestedElement of nestedHosts.keys()) {
+      renderRowsOf(
+        nestedElement as UniElement<AnyDefinition>,
+        rowSites.filter(({ parent }) => nestedHostOf(parent) === nestedElement),
+      );
     }
     // Events bubble: a nested component's own events aren't this one's.
     for (const event of events) {

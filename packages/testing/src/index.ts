@@ -48,6 +48,7 @@ export {
 export type {
   RenderTemplateOptions,
   RenderedRows,
+  RenderedToast,
   TemplateAttrs,
   TemplateComponent,
   TemplateElement,

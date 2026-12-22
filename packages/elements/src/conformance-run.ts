@@ -8,6 +8,7 @@
  */
 
 import { suites } from '@uniaria/conformance';
+import type { RunExports } from '@uniaria/testing/browser';
 import { runConformance } from '@uniaria/testing/browser';
 
 import { elementsAdapter } from './conformance-adapter';
@@ -26,11 +27,19 @@ export const REACHED = 35;
  */
 const AHEAD: ReadonlyMap<string, number> = new Map();
 
-/** Runs every suite of a component, by its name, in roadmap order. */
-export function runComponent(component: string): void {
+/**
+ * Runs every suite of a component, by its name, in roadmap order. `exports`
+ * holds what its scenarios create beside it.
+ */
+export function runComponent(
+  component: string,
+  exports: RunExports = {},
+): void {
   const phase = AHEAD.get(component) ?? REACHED;
   const own = suites.filter((suite) => suite.component === component);
   if (own.length === 0) throw new Error(`No suite names "${component}".`);
   // A run per suite, so each registers its scenarios on its own.
-  for (const suite of own) runConformance(elementsAdapter, [suite], { phase });
+  for (const suite of own) {
+    runConformance(elementsAdapter, [suite], { phase, exports });
+  }
 }

@@ -1,6 +1,6 @@
 # ToastRegion spec
 
-Status: draft. Moves to `toast-region/spec.md` when the work starts.
+Status: approved by @tenphi on 2026-12-22
 
 ## Summary
 
@@ -81,7 +81,7 @@ A toast:
 | `title`         | `Content`                 | —                                            | The message. `Content` is `string` by default; `createToastQueue<ReactNode>()` takes what the consumer renders.                                     |
 | `description`   | `Content`                 | —                                            | More detail.                                                                                                                                        |
 | `type`          | `string`                  | —                                            | What it is about: `'success'`, `'error'`, or a name of the design system's. Written as `data-type`. Only `'error'` changes behavior (`politeness`). |
-| `duration`      | `number \| null`          | 5000; `null` with an `action`                | How long it shows, in ms. `null` keeps it until it is dismissed (Open questions 2).                                                                 |
+| `duration`      | `number \| null`          | 5000; `null` with an `action`                | How long it shows, in ms. `null` keeps it until it is dismissed (Resolved questions 2).                                                             |
 | `politeness`    | `'polite' \| 'assertive'` | `'assertive'` for `'error'`, else `'polite'` | How it is announced: `announce()`'s option.                                                                                                         |
 | `action`        | `{ label, onAction }`     | —                                            | One button that does something, such as Undo (Buttons).                                                                                             |
 | `isDismissable` | `boolean`                 | `true`                                       | Escape and a swipe close it. Dialog's name. With `false`, the `toastClose` part, time and `close()` still do.                                       |
@@ -147,7 +147,7 @@ replaced whole by a translation, as TagGroup's.
 | `toastsChange` | `readonly Toast[]` | The toasts to render changed. For custom elements and plain scripts, which render from it. |
 | `dismiss`      | `{ id, reason }`   | A toast closed. A commit event: it can't be cancelled.                                     |
 
-`dismiss` reasons, all from the shared vocabulary (`./change-details.md`)
+`dismiss` reasons, all from the shared vocabulary (`../change-details.md`)
 but one:
 
 | Reason    | What closed it                                                          |
@@ -179,7 +179,7 @@ then: hover, pause, focus, swipe and exit write to the DOM.
   turn the stack around (`flex-direction: column-reverse`).
 - **More than `maxVisible`.** The newest show; the older ones wait, with
   their time stopped, and come back when there is room. Nothing is lost
-  unseen (Open questions 4).
+  unseen (Resolved questions 4).
 - **Time.** Each toast counts down only while it is shown and nothing pauses
   it. A pause keeps the time left; it never starts over. An update starts it
   again.
@@ -211,7 +211,7 @@ a manual popover:
 Inside the dialog it still sits against the viewport, even when the dialog
 has a `transform` or clips its content.
 
-So **a page has more than one region for the same queue** (Open questions 1):
+So **a page has more than one region for the same queue** (Resolved questions 1):
 one in the page, and one inside each modal dialog, which a design system
 renders once, in its Dialog component. Only one of them shows the toasts:
 
@@ -402,7 +402,7 @@ toasts.add({
 
 `render` is the consumer's: it adds an element per new toast
 (`data-element="Toast"`, `data-key`) and removes those that left. The element
-creates no nodes (Open questions 6).
+creates no nodes (Resolved questions 6).
 
 Attributes: `max-visible`, `shortcut` (`none` for `null`), `stacked`, `pause-on-hover`,
 `pause-on-window-blur`, `swipe-directions`, `region-label`, `close-label`,
@@ -411,25 +411,25 @@ Attributes: `max-visible`, `shortcut` (`none` for `null`), `stacked`, `pause-on-
 
 ## Differences from Cube UI Kit, React Aria and UI SDK
 
-| #   | Topic                    | Cube UI Kit                                         | React Aria                                              | UI SDK                                              | UniAria                                        |
-| --- | ------------------------ | --------------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------- | ---------------------------------------------- |
-| 1   | Adding a toast           | Hooks (`useToast`), under a provider                | A `ToastQueue` the app creates                          | A shared `toast()`, or `createToaster()`            | A queue the app creates (Open questions 5)     |
-| 2   | Role of a toast          | A focusable item with a live role                   | `alertdialog` holding an `alert`                        | None; named by its title                            | `group`, named by its title (Open questions 3) |
-| 3   | Announced through        | The item: `status` or `alert`, hidden for one frame | `alert`, hidden for one render for NVDA                 | Its announcer                                       | `announce()`                                   |
-| 4   | Interrupts               | Errors and warnings                                 | Everything                                              | Errors                                              | Errors; `politeness` per toast                 |
-| 5   | Says there is an action  | Reads the button's text with the toast              | No                                                      | No                                                  | "Undo available, press F8"                     |
-| 6   | Time                     | 5 s; 3 s for a notification                         | None by default; Spectrum at least 5 s                  | 5 s                                                 | 5 s                                            |
-| 7   | Time with an action      | As any other                                        | Spectrum never closes it (WCAG 2.2.1)                   | 5 s                                                 | Stays until dismissed (Open questions 2)       |
-| 8   | Timers pause on          | Hover, focus                                        | Hover, focus                                            | Hover, keyboard focus, window, page, swipe, pending | UI SDK's                                       |
-| 9   | Too many                 | 3 toasts, 5 notifications; the oldest is removed    | The app's limit; older ones wait                        | 3; older ones wait                                  | 3; older ones wait (Open questions 4)          |
-| 10  | Shortcut                 | None                                                | F6, through the landmarks                               | F6                                                  | F8                                             |
-| 11  | Escape                   | Closes the focused one                              | Nothing                                                 | Closes the focused one                              | Closes the focused one                         |
-| 12  | Focus after closing      | The page                                            | Next or previous toast; back where it was after a mouse | Next, previous, back where it was                   | React Aria's                                   |
-| 13  | Over a modal dialog      | Works: its dialogs don't make the page inert        | Works: exempt from its own hiding                       | Works: its dialogs aren't native modals             | A region inside the dialog (Open questions 1)  |
-| 14  | Same toast again         | Replaced when its content is equal                  | A second one                                            | Updated by `id`                                     | Updated by `id`                                |
-| 15  | The pointer over a stack | Collapses toasts, to show the page under them       | Nothing                                                 | Expands the stack                                   | A token, `data-expanded`; the CSS decides      |
-| 16  | Swipe                    | None                                                | None                                                    | Yes, toward its edge                                | Yes, `swipeDirections`                         |
-| 17  | A pending action         | Waits for the Promise; `false` keeps the toast      | —                                                       | Waits; a rejection keeps the toast                  | Both                                           |
+| #   | Topic                    | Cube UI Kit                                         | React Aria                                              | UI SDK                                              | UniAria                                            |
+| --- | ------------------------ | --------------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------- | -------------------------------------------------- |
+| 1   | Adding a toast           | Hooks (`useToast`), under a provider                | A `ToastQueue` the app creates                          | A shared `toast()`, or `createToaster()`            | A queue the app creates (Resolved questions 5)     |
+| 2   | Role of a toast          | A focusable item with a live role                   | `alertdialog` holding an `alert`                        | None; named by its title                            | `group`, named by its title (Resolved questions 3) |
+| 3   | Announced through        | The item: `status` or `alert`, hidden for one frame | `alert`, hidden for one render for NVDA                 | Its announcer                                       | `announce()`                                       |
+| 4   | Interrupts               | Errors and warnings                                 | Everything                                              | Errors                                              | Errors; `politeness` per toast                     |
+| 5   | Says there is an action  | Reads the button's text with the toast              | No                                                      | No                                                  | "Undo available, press F8"                         |
+| 6   | Time                     | 5 s; 3 s for a notification                         | None by default; Spectrum at least 5 s                  | 5 s                                                 | 5 s                                                |
+| 7   | Time with an action      | As any other                                        | Spectrum never closes it (WCAG 2.2.1)                   | 5 s                                                 | Stays until dismissed (Resolved questions 2)       |
+| 8   | Timers pause on          | Hover, focus                                        | Hover, focus                                            | Hover, keyboard focus, window, page, swipe, pending | UI SDK's                                           |
+| 9   | Too many                 | 3 toasts, 5 notifications; the oldest is removed    | The app's limit; older ones wait                        | 3; older ones wait                                  | 3; older ones wait (Resolved questions 4)          |
+| 10  | Shortcut                 | None                                                | F6, through the landmarks                               | F6                                                  | F8                                                 |
+| 11  | Escape                   | Closes the focused one                              | Nothing                                                 | Closes the focused one                              | Closes the focused one                             |
+| 12  | Focus after closing      | The page                                            | Next or previous toast; back where it was after a mouse | Next, previous, back where it was                   | React Aria's                                       |
+| 13  | Over a modal dialog      | Works: its dialogs don't make the page inert        | Works: exempt from its own hiding                       | Works: its dialogs aren't native modals             | A region inside the dialog (Resolved questions 1)  |
+| 14  | Same toast again         | Replaced when its content is equal                  | A second one                                            | Updated by `id`                                     | Updated by `id`                                    |
+| 15  | The pointer over a stack | Collapses toasts, to show the page under them       | Nothing                                                 | Expands the stack                                   | A token, `data-expanded`; the CSS decides          |
+| 16  | Swipe                    | None                                                | None                                                    | Yes, toward its edge                                | Yes, `swipeDirections`                             |
+| 17  | A pending action         | Waits for the Promise; `false` keeps the toast      | —                                                       | Waits; a rejection keeps the toast                  | Both                                               |
 
 UI Kit's `theme` is `type` here, and its `danger` is `error`.
 
@@ -458,9 +458,9 @@ UI Kit's `theme` is `type` here, and its `danger` is `error`.
   is named, and every close part is named.
 - **Components rule, roadmap and comparison:** ToastRegion joins.
 
-## Open questions
+## Resolved questions
 
-Each with what I recommend (✅).
+Decided by @tenphi on 2026-12-22, each as recommended: the one marked ✅.
 
 1. **Toasts over a modal dialog.**
    - ✅ (a) A region inside each modal dialog, on the same queue. The native

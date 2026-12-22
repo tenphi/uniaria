@@ -10,6 +10,7 @@ import { answers, callbackName } from '@uniaria/core';
 import { virtualizer } from '@uniaria/core/virtual';
 import type {
   ConformanceAdapter,
+  RenderedToast,
   TemplateComponent,
   TemplateElement,
   TemplateNode,
@@ -134,10 +135,11 @@ function renderNodes(
 }
 
 const NONE: readonly string[] = [];
+const NO_TOASTS: readonly RenderedToast[] = [];
 
 /**
- * Rows from the component's `renderedKeys` and `renderedSections`, in a
- * component of their own, as the virtualization spec's consumer writes
+ * Rows from the component's `renderedKeys`, `renderedSections` and `toasts`,
+ * in a component of their own, as the virtualization spec's consumer writes
  * them: a change of the rendered set renders this, never the owner.
  */
 function Rows({
@@ -156,7 +158,11 @@ function Rows({
     (state: { renderedSections?: readonly string[] }) =>
       state.renderedSections ?? NONE,
   );
-  return renderNodes(node.rows({ keys, sections }), ui, true);
+  const toasts = useBehaviorState(
+    ui,
+    (state: { toasts?: readonly RenderedToast[] }) => state.toasts ?? NO_TOASTS,
+  );
+  return renderNodes(node.rows({ keys, sections, toasts }), ui, true);
 }
 
 function definitionOf(component: string): AnyDefinition {
