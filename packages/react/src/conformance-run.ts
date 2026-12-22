@@ -13,8 +13,11 @@ import { runConformance } from '@uniaria/testing/browser';
 
 import { reactAdapter, registerDefinitions } from './conformance-adapter';
 
-/** The roadmap phase every component has reached. */
-const REACHED = 35;
+/**
+ * The roadmap phase every component has reached. The nightly run with real
+ * screen readers goes up to it too (`conformance.screen-reader.test.ts`).
+ */
+export const REACHED = 35;
 
 /**
  * Components ahead of `REACHED`, by name, while others are behind: new
