@@ -18,15 +18,12 @@ const MISSING: readonly string[] = [
   'field',
   'fieldset',
   'form',
-  'menu',
   'menu-list',
-  'slider',
   'splitter',
   'tabs',
   'tag-field',
   'tag-group',
   'toolbar',
-  'tree',
 ];
 
 type Child = Scenario<never, never> | ScenarioGroup<never, never>;
