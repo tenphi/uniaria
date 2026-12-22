@@ -77,6 +77,7 @@ export default defineConfig({
     'history/index': 'src/history/index.ts',
     'async-options/index': 'src/async-options/index.ts',
     'gesture/index': 'src/gesture/index.ts',
+    'motion/index': 'src/motion/index.ts',
     'preferences/index': 'src/preferences/index.ts',
   },
   format: 'esm',

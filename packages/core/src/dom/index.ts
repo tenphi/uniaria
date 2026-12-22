@@ -267,6 +267,7 @@ export type {
   SwipeDraft,
   SwipeOpen,
   SwipeSide,
+  SwipeSpring,
 } from './swipe-actions';
 export { createInlineEdit } from './inline-edit';
 export type {

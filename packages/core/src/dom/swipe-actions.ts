@@ -27,6 +27,11 @@
  *   its actions, a row resists (`rubberBand`), or with `onFullSwipe` moves
  *   on toward `fullSwipe()` of its width, where a release runs the action.
  *   Escape, or a cancelled pointer, puts the row back as it was.
+ * - **In a spring,** when the consumer passes one (`spring`, motion spec):
+ *   a row goes on at the speed it was let go with, and can be caught again
+ *   on its way. The spring plays `translate` over the consumer's CSS, which
+ *   `--swipe-x` has at the end already, and leaves it once it is there.
+ *   Without one, a CSS transition settles the row, from standstill.
  * - **One row at a time.** Opening a row closes the one before; a press
  *   outside the open row, or a tap on its content, closes it.
  * - **Keyboard.** Left and Right open the actions on the side the row
@@ -88,6 +93,21 @@ export interface SwipeDraft {
   readonly isFull: boolean;
 }
 
+/**
+ * What settles a row: `createSpring()` of `@uniaria/core/motion` returns
+ * one. Passed in, so a page without springs doesn't load them.
+ */
+export interface SwipeSpring {
+  set(values: { readonly x: number }): void;
+  to(
+    values: { readonly x: number },
+    options?: { readonly velocity?: { readonly x?: number } },
+  ): void;
+  value(name: 'x'): number;
+  readonly settled: Promise<void>;
+  cancel(): void;
+}
+
 /** What swipe actions need of `setup()`'s context. */
 export interface SwipeActionsContext extends InteractionContext {
   itemElement(part: string, key: string): unknown;
@@ -117,6 +137,13 @@ export interface SwipeActionsOptions {
   onFullSwipe?(key: string, side: SwipeSide, event: Event): boolean | void;
   /** How far across the row a full swipe goes, as a share of its width; 0.6. */
   fullSwipe?(): number;
+  /**
+   * Makes the spring that settles a row's content, as
+   * `(content) => createSpring(content, { response: 0.35, dampingRatio: 0.85 })`.
+   * Then place the content with `translate: var(--swipe-x)`, and without a
+   * CSS transition on it.
+   */
+  spring?(content: HTMLElement): SwipeSpring;
   /** Hears the open row change, with why: `drag`, `navigation`, `escape`, `outside`, `press` or `action`. */
   onOpenChange?(open: SwipeOpen | null, change: ChangeOptions): void;
 }
@@ -226,6 +253,45 @@ export function createSwipeActions(
     return list;
   };
 
+  const offset = (key: string) => {
+    const current = draft.get();
+    if (current?.key === key) return current.x;
+    const open = shown.get();
+    return open?.key === key ? open.x : 0;
+  };
+
+  /** The springs of the rows on their way. */
+  const springs = new Map<string, SwipeSpring>();
+
+  /** Where a row shows now, which a spring may still be moving. */
+  const showing = (key: string) => springs.get(key)?.value('x') ?? offset(key);
+
+  /** Settles a row that showed at `from` where it is now, if a spring does. */
+  const settle = (key: string, from: number, speed?: number) => {
+    const content = ctx.itemElement(options.content, key) as HTMLElement | null;
+    const to = offset(key);
+    let spring = springs.get(key);
+    if (!options.spring || !content || (from === to && !spring)) return;
+    if (!spring) {
+      springs.set(key, (spring = options.spring(content)));
+      spring.set({ x: from });
+    }
+    spring.to({ x: to }, speed === undefined ? {} : { velocity: { x: speed } });
+    const { settled } = spring;
+    void settled.then(() => {
+      // Sent elsewhere meanwhile, or caught: not this one's to end.
+      if (springs.get(key) === spring && spring.settled === settled) {
+        release(key);
+      }
+    });
+  };
+
+  /** Hands a row back to `--swipe-x`. */
+  const release = (key: string) => {
+    springs.get(key)?.cancel();
+    springs.delete(key);
+  };
+
   const invalidate = (...keys: (string | undefined)[]) =>
     ctx.invalidateItems(keys.filter((key) => key !== undefined));
 
@@ -252,10 +318,23 @@ export function createSwipeActions(
       doc.removeEventListener('pointerdown', onPointerDown, true);
   };
 
-  const setShown = (next: Shown | null, change: ChangeOptions) => {
+  const setShown = (
+    next: Shown | null,
+    change: ChangeOptions,
+    speed?: number,
+  ) => {
     const previous = shown.get();
+    const swiped = draft.get()?.key;
+    const moved = new Map(
+      [swiped, previous?.key, next?.key]
+        .filter((key) => key !== undefined)
+        .map((key) => [key, showing(key)]),
+    );
     shown.set(next);
     if (draft.get()) setDraft(null);
+    for (const [key, from] of moved) {
+      settle(key, from, key === swiped ? speed : undefined);
+    }
     invalidate(next?.key, previous?.key);
     listenOutside(next);
     const isSame = previous?.key === next?.key && previous?.side === next?.side;
@@ -336,6 +415,9 @@ export function createSwipeActions(
         return false;
       }
       tapped = null;
+      // Caught on its way, a row follows from where it shows.
+      pressed = { ...pressed, from: showing(pressed.key) };
+      release(pressed.key);
       // A press on the row ends without pressing, as when the browser's
       // own drag takes over.
       innerHandlers
@@ -362,20 +444,21 @@ export function createSwipeActions(
       if (detail.isCanceled) {
         // Escape, or the browser took the pointer: back as it was.
         setDraft(null);
+        settle(press.key, current.x);
         return;
       }
-      if (isDisabled(press.key)) return setShown(null, change);
+      const speed = tracker.velocity(detail.event.timeStamp);
+      if (isDisabled(press.key)) return setShown(null, change, speed);
       const { x, side, isFull } = current;
       if (
         isFull &&
         options.onFullSwipe?.(press.key, side, detail.event as Event) !== false
       ) {
-        return setShown(null, change);
+        return setShown(null, change, speed);
       }
       const room = width(press.key, side);
       // A flick decides whichever way it went; otherwise past half the
       // actions stays open.
-      const speed = tracker.velocity(detail.event.timeStamp);
       const isOpening =
         Math.abs(speed) >= FLICK
           ? Math.sign(speed) === Math.sign(x)
@@ -384,9 +467,10 @@ export function createSwipeActions(
         setShown(
           { key: press.key, side, x: sign(press.key, side) * room },
           change,
+          speed,
         );
       } else {
-        setShown(null, change);
+        setShown(null, change, speed);
       }
     },
   });
@@ -398,10 +482,15 @@ export function createSwipeActions(
       drag.cancel();
       pressed = null;
       if (draft.get()) setDraft(null);
+      for (const key of [...springs.keys()]) release(key);
       offOutside?.();
       offOutside = null;
     };
   });
+
+  if (options.spring) {
+    ctx.itemEffect(options.content, (key) => () => release(key));
+  }
 
   // A finger swipes a row across while the list still scrolls.
   ctx.itemEffect(options.row, (_key, node) => {
@@ -414,13 +503,6 @@ export function createSwipeActions(
       }
     };
   });
-
-  const offset = (key: string) => {
-    const current = draft.get();
-    if (current?.key === key) return current.x;
-    const open = shown.get();
-    return open?.key === key ? open.x : 0;
-  };
 
   const show: SwipeActions['show'] = (
     key,

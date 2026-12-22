@@ -31,6 +31,7 @@ const entries = {
   '@uniaria/vue/disclosure': () => import('./disclosure'),
   '@uniaria/vue/disclosure-group': () => import('./disclosure-group'),
   '@uniaria/vue/async-options': () => import('./async-options'),
+  '@uniaria/vue/motion': () => import('./motion'),
   '@uniaria/vue/slider': () => import('./slider'),
   '@uniaria/vue/splitter': () => import('./splitter'),
   '@uniaria/vue/toolbar': () => import('./toolbar'),

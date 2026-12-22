@@ -135,6 +135,11 @@
       "types": "./dist/async-options.d.ts",
       "default": "./dist/async-options.js"
     },
+    "./motion": {
+      "uniaria-source": "./src/motion.ts",
+      "types": "./dist/motion.d.ts",
+      "default": "./dist/motion.js"
+    },
     "./slider": {
       "uniaria-source": "./src/slider.ts",
       "types": "./dist/slider.d.ts",
