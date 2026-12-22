@@ -54,12 +54,15 @@ export interface ToastQueue {
   subscribe(listener: () => void): () => void;
 }
 
+export type ToastSwipeDirection = 'start' | 'end' | 'up' | 'down';
+
 export interface ToastRegionProps {
   queue: ToastQueue;
   maxVisible: number;
   shortcut: string | null;
   shouldPauseOnHover: boolean;
   shouldPauseOnWindowBlur: boolean;
+  swipeDirections: readonly ToastSwipeDirection[];
   regionLabel: string;
   closeLabel: string;
   actionAnnouncement: (label: string, shortcut: string | null) => string;
