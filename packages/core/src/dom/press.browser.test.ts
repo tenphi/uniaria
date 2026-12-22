@@ -975,7 +975,11 @@ describe('createPress long press events', () => {
       { longPressPointerTypes: keys.pointerTypes },
       '<div tabindex="0">Hold <span tabindex="0">here</span></div>',
     );
-    element.querySelector('span')!.focus();
+    // By Tab, as a keyboard user gets there: after a mouse press, Firefox
+    // shows focus a script moves only once a key has moved focus.
+    await userEvent.tab();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(element.querySelector('span'));
     await input.uniKeyDown('Enter');
     await expect.poll(() => log).toContain('longpress');
     await input.uniKeyUp('Enter');
