@@ -1,5 +1,13 @@
 # @uniaria/core
 
+## 0.20.1
+
+### Patch Changes
+
+- [#469](https://github.com/tenphi/uniaria/pull/469) [`fd9da54`](https://github.com/tenphi/uniaria/commit/fd9da549ba7d8924d9a19457ebbab19b95ede4e4) Thanks [@tenphi](https://github.com/tenphi)! - A mouse press or a tap that loads UniAria no longer leaves `data-focus-visible` on the button it pressed. UniAria had seen no input yet, so it took that focus for the keyboard's. Now, until it sees any input, it asks the browser whether focus is visible.
+
+- [#469](https://github.com/tenphi/uniaria/pull/469) [`fd9da54`](https://github.com/tenphi/uniaria/commit/fd9da549ba7d8924d9a19457ebbab19b95ede4e4) Thanks [@tenphi](https://github.com/tenphi)! - A press that is still held when UniAria starts now works. The button had not seen it begin, so it ignored the click, and a popover's or a menu's trigger with `popovertarget` did nothing on the first tap.
+
 ## 0.20.0
 
 ### Patch Changes
