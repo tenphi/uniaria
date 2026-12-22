@@ -6,7 +6,7 @@
 [data-uni="toast-region"]:where(:not([data-stacked])) [data-element="Toast"]:where(:not([data-uni="toast-region"] [data-uni]:not([data-uni="toast-region"]) *)):where(:not([data-exiting][data-swipe]):not([data-entering]):not([data-swipe], [data-swiping])) { translate: none; }
 
 @media (not (prefers-reduced-motion: reduce)) {
-  [data-uni="toast-region"] [data-element="Toast"]:where(:not([data-uni="toast-region"] [data-uni]:not([data-uni="toast-region"]) *)):where(:not([data-swiping])) { transition: opacity var(--uni-dialog-transition) linear, transform var(--uni-dialog-transition) ease-out, translate var(--uni-dialog-transition) ease-out, scale var(--uni-dialog-transition) ease-out; }
+  [data-uni="toast-region"] [data-element="Toast"]:where(:not([data-uni="toast-region"] [data-uni]:not([data-uni="toast-region"]) *)):where(:not([data-swiping])) { transition: opacity var(--uni-dialog-transition) linear, transform var(--uni-dialog-transition) var(--uni-dialog-easing), translate var(--uni-dialog-transition) var(--uni-dialog-easing), scale var(--uni-dialog-transition) var(--uni-dialog-easing); }
 }
 
 @media (pointer: coarse) {

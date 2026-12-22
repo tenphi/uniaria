@@ -470,6 +470,7 @@ can only be the default theme's.
 | `$uni-transition`                                | Hover and press, and the popups of Select, Combobox and Tooltip, as UI Kit's `$transition`: 80ms.                                                                                                          |
 | `$uni-overlay-transition`                        | Popover opening and closing, as UI Kit's `$disclosure-transition`: 120ms.                                                                                                                                  |
 | `$uni-dialog-transition`                         | Dialog and its backdrop opening and closing, as UI Kit's modal, and a toast entering and leaving: 250ms.                                                                                                   |
+| `$uni-overlay-easing`, `$uni-dialog-easing`      | How a popover, and a dialog or a toast, move in that time: `ease-out`. A theme can put a spring there, from `springEasing()` (motion spec, Step 1).                                                        |
 | `$uni-z-overlay`                                 | Popovers without the Popover API (Browser support guide).                                                                                                                                                  |
 | `$uni-quiet-hover`, `$uni-quiet-pressed`         | How much of its text color a quiet button mixes into its fill: .04 and .06 in light schemes, .031 and .046 in dark ones (UI Kit's `current` theme), in each scheme's block. Changed on 2026-10-22 (owner). |
 
@@ -663,7 +664,8 @@ hides it; the styles key the hidden look on `entering | exiting`
   faded as it leaves, in `$uni-dialog-transition`. A stack opens and closes
   with it too.
 
-Opacity transitions linearly, movement and scale ease. Under reduced
+Opacity transitions linearly, movement and scale ease: a popover, a dialog
+and a toast with `$uni-overlay-easing` and `$uni-dialog-easing`. Under reduced
 motion no transition runs, so overlays appear and disappear at once.
 
 An overlay carries `data-entering` from its first style: UniAria shows it

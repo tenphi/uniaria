@@ -10,7 +10,9 @@
   --uni-line-height-small: 1.125rem;
   --uni-transition: 80ms;
   --uni-overlay-transition: 120ms;
+  --uni-overlay-easing: ease-out;
   --uni-dialog-transition: 250ms;
+  --uni-dialog-easing: ease-out;
   --uni-z-overlay: 1000;
 }
 
