@@ -18,7 +18,8 @@
  *   dialog makes the region inert, or the toast's own action is pending.
  * - **Announcements** go through `announce()` a task after the toast
  *   rendered, so the text read is the text shown. The live regions are made
- *   as the region connects, or screen readers can miss a page's first toast.
+ *   as the region connects, or screen readers can miss a toast that comes
+ *   just after the page opened.
  * - **Focus** never moves to a new toast. When the focused one goes, it
  *   moves to the next, else the one before, else back to where it was, and
  *   straight back after a pointer.
@@ -610,7 +611,7 @@ export const toastRegion = defineBehavior({
     };
     ctx.watch(reach, followReach);
     ctx.effect(() => {
-      // The live regions are there before the first toast, or it isn't read.
+      // Live regions as new as the first toast can lose it.
       prepareAnnouncer(root()?.ownerDocument);
       followReach();
       return () => {

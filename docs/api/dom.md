@@ -3400,10 +3400,11 @@ The container is one visually hidden element per document, prepended to
 an assertive and a polite `role="log"` region, which stay between messages so
 screen readers keep tracking them. Repeating a message announces it again.
 Messages sent within 100 ms of the container's insertion wait and go in
-together, in order, because Safari ignores a region that new. A screen reader
-can still miss a page's very first message, sent with the container that new.
-Call `prepareAnnouncer()` once your component is on the page and it is ready
-in time: [ToastRegion](../components/toast-region.mdx) does.
+together, in order, because Safari ignores a region that new. On a page that
+has just opened, a screen reader can still miss a message sent with a container
+that new. When your component may announce something that early, call
+`prepareAnnouncer()` as it connects, as
+[ToastRegion](../components/toast-region.mdx) does.
 
 ## Keyboard shortcuts
 
