@@ -63,6 +63,7 @@ export interface ToastRegionProps {
   shouldPauseOnHover: boolean;
   shouldPauseOnWindowBlur: boolean;
   swipeDirections: readonly ToastSwipeDirection[];
+  isStacked: boolean;
   regionLabel: string;
   closeLabel: string;
   actionAnnouncement: (label: string, shortcut: string | null) => string;
