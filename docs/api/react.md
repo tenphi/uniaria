@@ -84,6 +84,7 @@ const fruit = useSelect({
 | `@uniaria/react/dialog`         | `useDialog`, `useDialogState`               | `dialog`        |
 | `@uniaria/react/popover`        | `usePopover`, `usePopoverState`             | `popover`       |
 | `@uniaria/react/tooltip`        | `useTooltip`, `useTooltipState`             | `tooltip`       |
+| `@uniaria/react/toast-region`   | `useToastRegion`, `useToastRegionState`     | `toastRegion`   |
 | `@uniaria/react/listbox`        | `useListbox`, `useListboxState`             | `listbox`       |
 | `@uniaria/react/select`         | `useSelect`, `useSelectState`               | `select`        |
 | `@uniaria/react/autocomplete`   | `useAutocomplete`, `useAutocompleteState`   | `autocomplete`  |

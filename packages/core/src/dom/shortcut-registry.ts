@@ -61,6 +61,7 @@
 import { isDevelopmentMode, warn } from '#dev';
 import { isComposing } from './events';
 import { settleEscape } from './layers';
+import { deepActiveElement, topModalDialog } from './modal-dialogs';
 import { isApple } from './platform';
 import {
   ariaKeyshortcuts,
@@ -208,15 +209,6 @@ const withinOf = (entry: Entry) => {
   return (typeof within === 'function' ? within() : within) ?? null;
 };
 
-/** The element focus is on, inside shadow roots too. */
-function deepActiveElement(doc: Document): Element | null {
-  let active = doc.activeElement;
-  while (active?.shadowRoot?.activeElement) {
-    active = active.shadowRoot.activeElement;
-  }
-  return active;
-}
-
 /** Elements that may host a shadow root, besides custom elements. */
 const SHADOW_HOSTS = new Set([
   'article',
@@ -254,48 +246,6 @@ function holdsHiddenFocus(target: EventTarget | undefined, doc: Document) {
     element.localName.includes('-') ||
     (SHADOW_HOSTS.has(element.localName) && !element.hasAttribute('tabindex'));
   return isHost && deepActiveElement(doc) === element;
-}
-
-const isModalDialog = (target: EventTarget) =>
-  (target as Element).localName === 'dialog' &&
-  (target as Element).matches(':modal');
-
-const LAYERS = Symbol.for('@uniaria/layers/v1');
-
-type LayersWindow = Window & {
-  [LAYERS]?: { readonly entries: readonly { readonly element: Element }[] };
-};
-
-/**
- * The open layers' elements, bottom first, from the window's layer stack
- * (`dom/layers.ts`), read through its shared key: a modal dialog in a
- * closed shadow root can't be found in the page.
- */
-function layerElements(view: Window | null): readonly Element[] {
-  const stack = view ? (view as LayersWindow)[LAYERS] : undefined;
-  return stack?.entries.map((entry) => entry.element) ?? [];
-}
-
-/**
- * The modal dialog open over the page: the one the key was pressed in, else
- * the one focus is in, else the top layer's, else the last in the page.
- */
-function openModal(doc: Document, path: readonly EventTarget[] | null) {
-  const onPath = path?.find(isModalDialog);
-  if (onPath) return onPath as Element;
-  const layered = layerElements(doc.defaultView).filter(isModalDialog);
-  const modals = [
-    ...[...doc.querySelectorAll('dialog')].filter(
-      (dialog) => isModalDialog(dialog) && !layered.includes(dialog),
-    ),
-    ...layered,
-  ];
-  if (!modals.length) return null;
-  const active = deepActiveElement(doc);
-  return (
-    modals.find((modal) => active && modal.contains(active)) ??
-    modals[modals.length - 1]!
-  );
 }
 
 /**
@@ -382,7 +332,7 @@ function onKeyDown(registry: Registry, doc: Document, event: KeyboardEvent) {
       continue;
     }
     // Read only once some keys match, so typing that matches nothing is cheap.
-    if (modal === undefined) modal = openModal(doc, path);
+    if (modal === undefined) modal = topModalDialog(doc, path);
     const place = placeOf(registry, entry, path, modal);
     if (place === null) {
       registry.progress.delete(entry);
@@ -527,7 +477,7 @@ export function listShortcuts(
     options.document ?? (typeof document === 'undefined' ? null : document);
   const view = doc?.defaultView;
   if (!registry || !doc || !view) return [];
-  const modal = openModal(doc, null);
+  const modal = topModalDialog(doc);
   const platform = { isApple: options.isApple ?? isApple(view) };
   return registry.entries.map((entry) => ({
     keys: entry.keys,

@@ -1129,6 +1129,20 @@ export function createAgent(options: AgentOptions = {}): Agent {
   };
 
   /**
+   * Whether a press names items of a component that has a `press` of its
+   * own, such as a toast by its title. Any other text is a button's.
+   */
+  const pressesItems = (entry: Entry, args: readonly unknown[]): boolean => {
+    if (!entry.surface?.actions?.press) return false;
+    const items = itemsOf(live(), entry);
+    const named = Array.isArray(args[0]) ? args[0] : args.slice(0, 1);
+    return (
+      named.length > 0 &&
+      named.every((value) => itemNamed(entry, items, value) !== undefined)
+    );
+  };
+
+  /**
    * A step's arguments, checked against the kinds the action declares and
    * converted: a number from text, an item's key from its label, a list
    * from one item where the component holds a list.
@@ -1373,7 +1387,7 @@ export function createAgent(options: AgentOptions = {}): Agent {
     let run: () => unknown;
     let keys: string[] = [];
     let goal: { key: string; value: unknown } | undefined;
-    if (action === 'press') {
+    if (action === 'press' && !pressesItems(entry, args)) {
       if (!actions.includes('press')) {
         throw new Error(`${entry.kind} ${entry.ref} has nothing to press now.`);
       }

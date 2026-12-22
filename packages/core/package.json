@@ -163,6 +163,11 @@
       "types": "./dist/tag-group/index.d.ts",
       "default": "./dist/tag-group/index.js"
     },
+    "./toast-region": {
+      "uniaria-source": "./src/components/toast-region/index.ts",
+      "types": "./dist/toast-region/index.d.ts",
+      "default": "./dist/toast-region/index.js"
+    },
     "./tag-field": {
       "uniaria-source": "./src/components/tag-field/index.ts",
       "types": "./dist/tag-field/index.d.ts",

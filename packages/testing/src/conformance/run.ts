@@ -12,6 +12,7 @@
 
 import { announce, clearAnnouncer } from '@uniaria/core/dom';
 import { afterAll, afterEach, beforeAll, describe, it } from 'vitest';
+import { commands } from 'vitest/browser';
 
 import type {
   AdapterMount,
@@ -120,6 +121,10 @@ export function runConformance(
     // Starting takes seconds, and the screen reader is one per machine.
     beforeAll(startScreenReader);
     afterAll(stopScreenReader);
+  } else {
+    // An earlier file on the same page leaves its pointer behind, and a
+    // toast that opens under it stays open.
+    beforeAll(() => commands.uniPointerReset());
   }
 
   for (const suite of suites) {

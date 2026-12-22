@@ -5,6 +5,7 @@
  */
 
 import { suites } from '@uniaria/conformance';
+import { createToastQueue } from '@uniaria/core/toast-region';
 import { runConformance } from '@uniaria/testing/browser';
 
 import './autocomplete';
@@ -21,9 +22,14 @@ import './radio-group';
 import './select';
 import './switch';
 import './text-field';
+import './toast-region';
 import './toggle-button';
 import './tooltip';
 import { elementsAdapter } from './conformance-adapter';
 import { REACHED } from './conformance-run';
 
-runConformance(elementsAdapter, suites, { phase: REACHED, screenReader: true });
+runConformance(elementsAdapter, suites, {
+  phase: REACHED,
+  screenReader: true,
+  exports: { createToastQueue },
+});

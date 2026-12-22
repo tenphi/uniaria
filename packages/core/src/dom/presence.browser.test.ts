@@ -249,6 +249,24 @@ describe('createPresence exiting', () => {
     });
   });
 
+  it("does not wait for a pseudo-element's animation already running", async () => {
+    // A toast's progress bar, drawn with `::after`.
+    render(
+      `<div id="root"></div>`,
+      `@keyframes grow { to { width: 100px } }
+       #root::after {
+         content: ''; display: block; width: 0; height: 2px;
+         animation: grow 3s linear forwards;
+       }`,
+    );
+    const { set, state } = mount('root', true);
+    await rendered();
+    set(false);
+    await vi.waitFor(() => expect(state().isShown).toBe(false), {
+      timeout: 300,
+    });
+  });
+
   it('waits for its own animation running at the close', async () => {
     render(
       `<div id="root"></div>`,

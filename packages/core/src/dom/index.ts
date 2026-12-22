@@ -27,6 +27,7 @@ export {
   clearAnnouncer,
   destroyAnnouncer,
   hostAnnouncer,
+  prepareAnnouncer,
 } from './announcer';
 export type {
   AnnounceOptions,

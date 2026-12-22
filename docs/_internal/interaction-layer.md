@@ -1182,7 +1182,10 @@ These are decided; follow them rather than the catalogue.
   §3.11), but a Tab or Shift+Tab inside a frame, or in the browser's own
   controls, brings it too: the tracker tells it apart
   (`isFocusFromOutside()`, #439) without changing the modality, and
-  Toolbar takes it for a Tab coming in.
+  Toolbar takes it for a Tab coming in. `isWindowBlurred()` says the window
+  lost focus and hasn't got it back, from its own events: ToastRegion stops
+  its timers then. `document.hasFocus()` would also be false in a frame
+  nobody has clicked yet, where toasts would never go.
 - **Focus scopes are one part element** (React Aria brackets a fragment with
   sentinel spans), live while `isActive()` holds, because a closed popover
   keeps its instance. A scope's logical parent is the innermost scope around
@@ -1216,6 +1219,7 @@ These are decided; follow them rather than the catalogue.
 - **Live announcer** (§10). Plain functions: `announce(message, options)`
   with `politeness`, `timeout` and `document` options,
   `clearAnnouncer(politeness?, document?)` and `destroyAnnouncer(document?)`.
+  `prepareAnnouncer(document?)` makes the regions ahead of the first message.
   One container per document (React Aria has one for the global document),
   stored on its window under `Symbol.for('@uniaria/announcer/v1')` and
   marked `data-uni-live-announcer`. Messages sent during the 100 ms Safari
@@ -1276,6 +1280,20 @@ These are decided; follow them rather than the catalogue.
     So `bindPersistentLayer` can't replace `hostAnnouncer`: the live
     announcer still has to move into an open modal dialog to be heard (see
     Open questions).
+- **Modal dialogs** (`dom/modal-dialogs.ts`, ToastRegion spec, Over a modal
+  dialog; internal).
+  - `topModalDialog(doc, path?)` is the topmost open modal `<dialog>`, a
+    foreign one included. The browser tells no order, but focus can only be in
+    the topmost: so it is the dialog a key was pressed in (`path`), else the
+    one focus is in, else the topmost layer UniAria opened, else the last one
+    in the document. Shortcuts pause under it, and a toast region shows its
+    toasts inside it.
+  - `watchModalDialogs(elements, listener)` says when one may have opened or
+    closed: a mutation observer on the `open` attribute, and on removals only
+    while a modal dialog is open. ToastRegion watches only while its queue has
+    toasts, so an empty region costs nothing.
+  - Not seen: a dialog in a shadow root that is neither UniAria's nor around
+    one of the `elements`, until focus is in it.
 - **Presence** (`dom/presence.ts`, Dialog spec, Resolved questions 5).
   `createPresence(ctx, { part, isOpen })` reports `isShown`, `isEntering` and
   `isExiting`. Opening shows at once and is entering for two frames, so a
@@ -1289,7 +1307,11 @@ These are decided; follow them rather than the catalogue.
   starts, it follows `isOpen()` rather than the state it set up with, so an
   owner React's or Vue's context links after setup (a grouped disclosure)
   renders it open on the first render and the server; panels' size
-  variables do the same.
+  variables do the same. What the part played before the exit counts only on
+  the part itself and its `::backdrop` (`exitAnimations()`), since an exit
+  that reverses an entering animation keeps its object: another
+  pseudo-element's, such as a toast's progress bar, would hold it open.
+  ToastRegion plays each toast's exit with the same function.
 - **Restored focus is marked** (`dom/restore-focus.ts`, Tooltip spec, Resolved
   questions 8). An overlay that returns focus as it closes calls
   `restoreFocus(element)`, which holds the element under
@@ -1503,12 +1525,11 @@ options)` places a floating part against an anchor while active and
 
 ## Open questions for the owner
 
-- **Toasts under a modal dialog.** A region outside an open modal
-  `<dialog>` is inert, persistent layer or not, so toasts there can't be
-  pressed, focused or heard while it is open. Toast will need a choice:
-  host the region inside the open dialog, as `hostAnnouncer` does, or build
-  Dialog on a manual popover with `inert` on the page, as UI SDK does, which
-  gives up the native modal's own focus trap and inertness.
+None now. **Toasts under a modal dialog** was answered on 2026-12-22 (owner,
+ToastRegion spec, Resolved questions 1): a region outside an open modal
+`<dialog>` is inert, persistent layer or not, so each modal dialog holds a
+region of its own on the same queue, and the toasts move to it (Modal
+dialogs, above).
 
 ## Catalogue conventions
 

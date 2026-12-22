@@ -998,6 +998,27 @@ describe('broken widgets fail with every problem in one error', () => {
     expect(message).toContain('- div[role=listbox]: has 2 tab stops');
   });
 
+  it('a toast region with no name, and a toast and buttons with none', async () => {
+    const root = render(`
+      <div role="region">
+        <div role="group" tabindex="0">Saved <button></button></div>
+        <div role="group" aria-label="Deleted"><button>Undo</button></div>
+      </div>`);
+    const message = await problemsOf(root, 'toast-region');
+    expect(message).toContain(
+      'checkPattern found 4 problems with the toast-region pattern:',
+    );
+    expect(message).toContain('- div[role=region]: has no accessible name');
+    expect(message).toContain('- div[role=group]');
+    expect(message).toContain('- button: has no accessible name');
+  });
+
+  it('a toast region that is empty', async () => {
+    expect(await problemsOf(render('<div></div>'), 'toast-region')).toContain(
+      'Show a toast before you check it',
+    );
+  });
+
   it('a pattern it does not support says which it does', async () => {
     await expect(
       // @ts-expect-error A grid isn't a pattern it checks, which its type says

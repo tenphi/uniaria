@@ -57,6 +57,7 @@ import {
   toggleButtonFrameStyles,
   toggleButtonStyles,
 } from './toggle-button';
+import { toastRegionStyles } from './toast-region';
 import { toolbarStyles } from './toolbar';
 import { treeStyles } from './tree';
 import { tooltipStyles } from './tooltip';
@@ -132,6 +133,7 @@ export const COMPONENTS = {
   'tag-group': { styles: tagGroupStyles },
   'tag-field': { styles: tagFieldStyles },
   tree: { styles: treeStyles },
+  'toast-region': { styles: toastRegionStyles },
 } as const satisfies Record<string, ComponentStyles>;
 
 export type ComponentName = keyof typeof COMPONENTS;

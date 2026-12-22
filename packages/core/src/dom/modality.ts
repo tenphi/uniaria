@@ -25,7 +25,7 @@
  * when the first interaction asks for it and never stops, so the modality is
  * already known when the next instance mounts. It also marks the pointer
  * moves that didn't move the pointer (`isRestingMove()`), which WebKit sends
- * after a scroll, and the focus that comes back with the window from outside
+ * after a scroll and which change no modality, and the focus that comes back with the window from outside
  * the page, as a Tab inside a frame brings it (`isFocusFromOutside()`).
  *
  * It can start after the input that matters, as when a press loads UniAria
@@ -93,6 +93,14 @@ export interface ModalityTracker {
    * the keyboard's.
    */
   isFocusFromOutside(element: Element): boolean;
+  /**
+   * Whether the window lost focus and hasn't got it back, to another window
+   * or to a frame in the page. Known from its `blur` and `focus` events, so
+   * a window that never had focus isn't blurred: `document.hasFocus()` would
+   * say so of a page in a frame nobody clicked. Missing on a tracker an
+   * older copy of UniAria made.
+   */
+  isWindowBlurred?(): boolean;
   /**
    * Called on keyboard input, pointer down, focus with no input before it,
    * and `set()`. Pointer moves change the modality without notifying, so a
@@ -178,6 +186,7 @@ function createTracker(view: Window): ModalityTracker {
   let hasInputBeforeFocus = false;
   // The window lost focus; the browser restores focus when it comes back.
   let hasBlurredWindow = false;
+  let isWindowBlurred = false;
   // The element the latest focus came to from outside the page, held
   // weakly so no removed element stays referenced.
   let focusFromOutside: WeakRef<EventTarget> | undefined;
@@ -222,7 +231,11 @@ function createTracker(view: Window): ModalityTracker {
     if (event.type === 'pointermove') {
       const { pointerId, clientX, clientY, screenX, screenY } = event;
       const move = `${pointerId} ${clientX} ${clientY} ${screenX} ${screenY}`;
-      if (move === lastMove) restingMoves.add(event);
+      // No hand moved it, so the last input is still the last one.
+      if (move === lastMove) {
+        restingMoves.add(event);
+        return;
+      }
       lastMove = move;
     }
     if (event.type === 'pointerdown') {
@@ -244,6 +257,7 @@ function createTracker(view: Window): ModalityTracker {
     // Coming back to the window: the browser restores focus itself. Safari
     // fires the window and element focus pair twice, so re-arm every time.
     if (target === view) {
+      isWindowBlurred = false;
       hasBlurredWindow = true;
       return;
     }
@@ -269,6 +283,7 @@ function createTracker(view: Window): ModalityTracker {
 
   // Tabbing out of the window fires no focus event to reset the flags.
   const onWindowBlur = () => {
+    isWindowBlurred = true;
     hasInputBeforeFocus = false;
     hasBlurredWindow = true;
   };
@@ -327,6 +342,7 @@ function createTracker(view: Window): ModalityTracker {
     isRestingMove: (event) => restingMoves.has(event),
     lastKeyTime: () => lastKey,
     isFocusFromOutside: (element) => focusFromOutside?.deref() === element,
+    isWindowBlurred: () => isWindowBlurred,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

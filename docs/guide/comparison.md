@@ -119,8 +119,8 @@ against its WAI-ARIA pattern, is adapted from UI SDK's (see
 ## When to pick something else
 
 - **You need a component UniAria doesn't have yet**, such as a table, a
-  calendar or date picker, toasts, a file input or a color picker. React Aria
-  has the widest set.
+  calendar or date picker, a file input or a color picker. React Aria has the
+  widest set.
 - **You want ready-made components** with an API of their own rather than
   props on your markup: Radix, Base UI, Headless UI or Ark UI.
 - **You want Solid or Svelte bindings.** UniAria's custom elements work

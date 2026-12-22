@@ -170,15 +170,6 @@ interface Internal<D extends AnyDefinition> {
 export type BehaviorProps<D extends AnyDefinition> = PropsOf<D, Event>;
 
 /**
- * Instances whose new props `useBehavior` is syncing after a commit. React's
- * `useSyncExternalStore` records the snapshot it rendered only in a passive
- * effect, so a notification from this layout-effect sync is compared with the
- * previous snapshot, and a component whose render already showed the new
- * props would render again with the same value.
- */
-const syncing = new WeakSet<object>();
-
-/**
  * Instances a render gave props in this task (#255). React may never commit a
  * render: a transition it throws away, interrupts or keeps suspended, one an
  * urgent update supersedes, a sibling that suspends. So the render's props
@@ -682,12 +673,7 @@ export function useBehavior<D extends AnyDefinition>(
     flushAttaching(internal);
     // A part rendered after mount, or on another element, answers too.
     internal.provision?.update();
-    syncing.add(instance);
-    try {
-      instance.sync();
-    } finally {
-      syncing.delete(instance);
-    }
+    instance.sync();
     rewriteStaleItems(internal as Internal<AnyDefinition>, flushed);
   });
 
@@ -753,20 +739,16 @@ export function useBehaviorState<D extends AnyDefinition, T>(
   // every layout effect, so they are current when `useBehavior` syncs.
   const committed = useRef<{ value: T; getSnapshot: () => T } | null>(null);
 
-  // Skips the notification from the prop sync after a commit when this hook
-  // already rendered the value it would bring (see `syncing`). A change the
-  // sync itself makes, such as hover ending on disable, still re-renders.
+  // Skips a notification that brings the value this hook already committed.
+  // React compares it with the snapshot it recorded, which it does only in a
+  // passive effect: until then, a notification (the prop sync after a commit,
+  // an item's element that just mounted) would render the component again
+  // with the same value.
   const subscribe = useCallback(
     (onChange: () => void) =>
       instance.subscribe(() => {
         const last = committed.current;
-        if (
-          syncing.has(instance) &&
-          last &&
-          Object.is(last.value, last.getSnapshot())
-        ) {
-          return;
-        }
+        if (last && Object.is(last.value, last.getSnapshot())) return;
         onChange();
       }),
     [instance],

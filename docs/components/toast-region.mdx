@@ -1,0 +1,589 @@
+---
+title: ToastRegion
+description: Short messages about what just happened, read to screen reader users and gone on their own, from a queue any code can add to.
+---
+
+import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
+
+import css from './demos/toast-region.css?raw';
+import html from './demos/toast-region.html?raw';
+import javascript from './demos/toast-region.js?raw';
+
+A toast is a short message about something that just happened: "Saved",
+"Message deleted, Undo", "Upload failed". It appears without taking focus, is
+read once to screen reader users, and goes away on its own or when the user
+dismisses it.
+
+Two things make it up:
+
+- **A toast queue**, from `createToastQueue()`: a list any code can add a toast
+  to, also outside a component.
+- **A toast region**: the component that shows the queue's toasts. It decides
+  what is on screen and for how long, reads each toast out, and gives the
+  keyboard a way in and out.
+
+You render the toasts, from the region's `toasts`, and you place them.
+UniAria shows the region in the browser's top layer, so it needs no portal
+and no `z-index`. The WAI-ARIA Authoring Practices have no toast pattern: this
+one builds on its [alert](https://www.w3.org/WAI/ARIA/apg/patterns/alert/) and
+[landmark region](https://www.w3.org/WAI/ARIA/apg/practices/landmark-regions/)
+guidance.
+
+<Preview
+  title="Toasts"
+  height="26rem"
+  scripts={['/demo/toast-region.js']}
+  html={html}
+  css={css}
+  javascript={javascript}
+/>
+
+Use a toast only for what the user can miss: it may go before they see it. An
+error they must act on belongs next to what failed, or in a
+[Dialog](./dialog.mdx).
+
+## Usage
+
+Create one queue for your app, and render one region for it, once, near the
+root of the page. Render the region always, also while it is empty.
+
+<Tabs label="Usage">
+<Tab label="React">
+
+```tsx
+import { createToastQueue } from '@uniaria/core/toast-region';
+import {
+  useToastRegion,
+  useToastRegionState,
+} from '@uniaria/react/toast-region';
+
+export const toasts = createToastQueue();
+
+export function Toasts() {
+  const region = useToastRegion({ queue: toasts });
+  const shown = useToastRegionState(region, (state) => state.toasts);
+  return (
+    <div {...region.parts.root}>
+      {shown.map((toast) => (
+        <div key={toast.id} {...region.getItemProps('toast', toast.id)}>
+          <strong {...region.getItemProps('toastTitle', toast.id)}>
+            {toast.title}
+          </strong>
+          {toast.description && (
+            <span {...region.getItemProps('toastDescription', toast.id)}>
+              {toast.description}
+            </span>
+          )}
+          {toast.action && (
+            <button {...region.getItemProps('toastAction', toast.id)}>
+              {toast.action.label}
+            </button>
+          )}
+          <button {...region.getItemProps('toastClose', toast.id)}>×</button>
+        </div>
+      ))}
+    </div>
+  );
+}
+```
+
+Only `Toasts` renders, and only when the list changes: hovering, pausing,
+focusing and closing write to the DOM. To put elements in a toast, create the
+queue with `createToastQueue<ReactNode>()`.
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+import { useToastRegion, useToastRegionState } from '@uniaria/vue/toast-region';
+
+import { toasts } from './toasts'; // createToastQueue()
+
+const region = useToastRegion({ queue: toasts });
+const shown = useToastRegionState(region, (state) => state.toasts);
+</script>
+
+<template>
+  <div v-bind="region.parts.root">
+    <div
+      v-for="toast in shown"
+      :key="toast.id"
+      v-bind="region.getItemProps('toast', toast.id)"
+    >
+      <strong v-bind="region.getItemProps('toastTitle', toast.id)">
+        {{ toast.title }}
+      </strong>
+      <span
+        v-if="toast.description"
+        v-bind="region.getItemProps('toastDescription', toast.id)"
+      >
+        {{ toast.description }}
+      </span>
+      <button
+        v-if="toast.action"
+        v-bind="region.getItemProps('toastAction', toast.id)"
+      >
+        {{ toast.action.label }}
+      </button>
+      <button v-bind="region.getItemProps('toastClose', toast.id)">×</button>
+    </div>
+  </div>
+</template>
+```
+
+Only this component renders, and only when the list changes: hovering,
+pausing, focusing and closing write to the DOM.
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-toast-region id="region">
+  <div data-uni="toast-region"></div>
+</uni-toast-region>
+
+<template id="toast">
+  <div data-element="Toast">
+    <strong data-element="ToastTitle"></strong>
+    <button data-element="ToastClose">×</button>
+  </div>
+</template>
+
+<script type="module">
+  import '@uniaria/elements/toast-region';
+
+  import { toasts } from './toasts.js'; // createToastQueue()
+
+  const region = document.querySelector('#region');
+  const root = region.firstElementChild;
+  const template = document.querySelector('#toast');
+
+  function create(id) {
+    const element = template.content.firstElementChild.cloneNode(true);
+    for (const part of [element, ...element.children]) part.dataset.key = id;
+    return element;
+  }
+
+  region.addEventListener('toastschange', (event) => {
+    const shown = event.detail;
+    for (const element of [...root.children]) {
+      if (!shown.some((toast) => toast.id === element.dataset.key)) {
+        element.remove();
+      }
+    }
+    shown.forEach((toast, index) => {
+      const element =
+        [...root.children].find((each) => each.dataset.key === toast.id) ??
+        create(toast.id);
+      element.firstElementChild.textContent = toast.title;
+      if (root.children[index] !== element) {
+        root.insertBefore(element, root.children[index]);
+      }
+    });
+  });
+
+  region.queue = toasts;
+</script>
+```
+
+The element creates no nodes: you draw the toasts of each `toastschange`
+event, with the toast's id as `data-key` on each part. Keep the element of a
+toast that stays, as here, so it keeps its focus. Set `queue` after you
+listen. The demo above draws descriptions and actions too: see its JavaScript
+tab.
+
+</Tab>
+</Tabs>
+
+Then add a toast from anywhere:
+
+```ts
+toasts.add({ title: 'Saved', type: 'success' });
+
+toasts.add({
+  title: 'Message deleted',
+  action: { label: 'Undo', onAction: () => restore(message) },
+});
+```
+
+### The queue
+
+| Member                | What it does                                                                                                                                                                      |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `add(toast)`          | Adds a toast and returns its id. With the `id` of a toast still in the queue, updates that one instead.                                                                           |
+| `update(id, changes)` | Changes a toast, starts its time again, and reads it again if its title, description or type changed. Returns `false` when the toast is gone, so a late result adds nothing back. |
+| `close(id)`           | Closes one toast.                                                                                                                                                                 |
+| `closeAll()`          | Closes every toast.                                                                                                                                                               |
+| `toasts()`            | The toasts in the queue, newest first, those waiting for room included. The same array until something changes.                                                                   |
+| `subscribe(listener)` | Runs `listener` after each change. Returns a function that stops it.                                                                                                              |
+
+A toast is an object with these fields, all optional:
+
+| Field           | Type                           | Default                                      | Meaning                                                                                                                                                   |
+| --------------- | ------------------------------ | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`            | `string`                       | generated                                    | Unique in its queue.                                                                                                                                      |
+| `title`         | `Content`                      | —                                            | The message. `Content` is `string`, or what you pass to `createToastQueue<Content>()`.                                                                    |
+| `description`   | `Content`                      | —                                            | More detail.                                                                                                                                              |
+| `type`          | `string`                       | —                                            | What it is about: `'success'`, `'error'`, or a name of your design system's. Written as `data-type`. Only `'error'` changes behavior: it is read at once. |
+| `duration`      | `number \| null`               | `5000`; `null` with an `action`              | How long it shows, in milliseconds. `null` keeps it until it is dismissed.                                                                                |
+| `politeness`    | `'polite' \| 'assertive'`      | `'assertive'` for `'error'`, else `'polite'` | How it is read: `'assertive'` interrupts what the screen reader says.                                                                                     |
+| `action`        | `{ label, onAction(details) }` | —                                            | One button that does something, such as Undo.                                                                                                             |
+| `isDismissable` | `boolean`                      | `true`                                       | Escape closes it. With `false`, its close button, its time and `close()` still do.                                                                        |
+| `onDismiss`     | `(details) => void`            | —                                            | Runs when it closes, with the reason (see [Events](#events)).                                                                                             |
+| `data`          | `unknown`                      | —                                            | Anything else you render, such as an avatar.                                                                                                              |
+
+The queue holds data and starts no timer, so you can create it in a module,
+also on the server. A region renders no toast on the server.
+
+### Actions
+
+`onAction` runs when the toast's action is pressed, and then the toast closes:
+
+- **Return `false`** to keep it open.
+- **Return a Promise** to keep it open while the action runs. The button is
+  pending meanwhile (`aria-disabled`, `aria-busy`, `data-pending`), and the
+  toast's time stands still. It closes when the Promise settles, unless that
+  rejects or resolves with `false`.
+
+A toast with an action stays until it is dismissed, since a button that
+vanishes while someone reaches for it is of no use
+([WCAG 2.2.1](https://www.w3.org/WAI/WCAG22/Understanding/timing-adjustable.html)).
+Set a `duration` if the same action is also elsewhere on the page.
+
+For more buttons, render your own and call `toasts.close(id)`.
+
+### Following a Promise
+
+Add a toast that stays, and update it with the result:
+
+```ts
+async function upload(file: File) {
+  const id = toasts.add({
+    title: `Uploading ${file.name}…`,
+    duration: null,
+  });
+  try {
+    await send(file);
+    toasts.update(id, {
+      title: `${file.name} is uploaded`,
+      type: 'success',
+      duration: 5000,
+    });
+  } catch {
+    // Added again if the user dismissed the first one.
+    toasts.add({
+      id,
+      title: `Could not upload ${file.name}`,
+      type: 'error',
+      duration: 10_000,
+    });
+  }
+}
+```
+
+`update()` leaves a dismissed toast gone. `add()` with the same `id` updates it,
+or shows it again.
+
+### How many, and for how long
+
+- **`maxVisible` toasts show at once**, the newest. Older ones wait with their
+  time stopped, and come back when there is room, so nothing is lost unseen.
+- **A toast's time stops** while the pointer (not touch) is over the region,
+  while keyboard focus is in it, while another window is in front, while the
+  page is hidden, and while the toast's action is pending. It goes on where it
+  stopped.
+- **The newest toast is first** in the DOM, so Tab reaches it first.
+  `flex-direction: column-reverse` puts it at the bottom.
+
+### In a modal dialog
+
+A modal `<dialog>` makes everything outside it inert, a toast included: it
+couldn't be pressed or focused. So render a region inside each modal dialog
+too, on the same queue. A design system does it once, in its Dialog component:
+
+<Tabs label="In a modal dialog">
+<Tab label="React">
+
+```tsx
+import { useDialog } from '@uniaria/react/dialog';
+
+export function AppDialog({ children, ...props }: AppDialogProps) {
+  const dialog = useDialog(props);
+  return (
+    <dialog {...dialog.parts.root}>
+      {children}
+      <Toasts />
+    </dialog>
+  );
+}
+```
+
+`Toasts` is the component above.
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<template>
+  <dialog v-bind="dialog.parts.root">
+    <slot />
+    <Toasts />
+  </dialog>
+</template>
+```
+
+`Toasts` is the component above.
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<dialog data-uni="dialog">
+  …
+  <uni-toast-region>
+    <div data-uni="toast-region"></div>
+  </uni-toast-region>
+</dialog>
+```
+
+Give each region the same `queue`, and the same `toastschange` listener.
+
+</Tab>
+</Tabs>
+
+Only one region shows the toasts: the one in the topmost open modal dialog,
+else the one outside every dialog. When a dialog opens or closes, the toasts
+move between them. Their time goes on, they aren't read again, and they play no
+enter animation. Place both regions with `position: fixed`, and the toasts stay
+where they were.
+
+Without a region in the dialog, a toast is still read, but it waits below the
+dialog with its time stopped. Development builds warn about it.
+
+## Anatomy
+
+| Part               | Element            | Notes                                                                                                                                                       |
+| ------------------ | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `root`             | any; usually `div` | Required, and always rendered. A manual popover, shown in the top layer while it has toasts. It is a `region` landmark named `regionLabel` then, else none. |
+| `toast`            | any; usually `div` | One per toast. `role="group"`, named by its title and described by its description, with `tabindex="0"`.                                                    |
+| `toastTitle`       | any                | The message. It names the toast.                                                                                                                            |
+| `toastDescription` | any                | Optional. More detail.                                                                                                                                      |
+| `toastAction`      | `button` or `a`    | Optional. Runs the toast's `action`.                                                                                                                        |
+| `toastClose`       | `button`           | Optional, and recommended: on touch it is the only way to dismiss a toast. Named `closeLabel` and the toast's title: "Dismiss Saved".                       |
+
+Every part but the root is an item part, one per toast:
+`getItemProps(part, toast.id)` in React and Vue, `data-element` with the
+toast's id as `data-key` in custom elements.
+
+Development builds warn when the region has no queue, when a toast has no
+title part, when two regions outside dialogs show one queue (the last one
+mounted shows it), and when a toast waits below a modal dialog.
+
+## Props
+
+| Prop                      | Attribute              | Type                                                  | Default                      | Description                                                                                                                                  |
+| ------------------------- | ---------------------- | ----------------------------------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `queue`                   | — (property)           | `ToastQueue`                                          | —                            | Required. The queue it shows.                                                                                                                |
+| `maxVisible`              | `max-visible`          | `number`                                              | `3`                          | How many toasts show at once. Older ones wait.                                                                                               |
+| `shortcut`                | `shortcut`             | `string \| null`                                      | `'F8'`                       | Moves focus to the newest toast, and back. A [shortcut](../api/dom.md#keyboard-shortcuts), or `null` (`shortcut="none"`) for none.           |
+| `shouldPauseOnHover`      | `pause-on-hover`       | `boolean`                                             | `true`                       | The pointer over the region stops the time. Keyboard focus always does.                                                                      |
+| `shouldPauseOnWindowBlur` | `pause-on-window-blur` | `boolean`                                             | `true`                       | Another window or app in front stops the time. A hidden page always does.                                                                    |
+| `regionLabel`             | `region-label`         | `string`                                              | `'Notifications'`            | The region's name.                                                                                                                           |
+| `closeLabel`              | `close-label`          | `string`                                              | `'Dismiss'`                  | The close button's own name, read with the toast's title.                                                                                    |
+| `actionAnnouncement`      | — (property)           | `(label: string, shortcut: string \| null) => string` | `'Undo available, press F8'` | Read after a toast that has an action, since a screen reader user can't see the button. `shortcut` is ready to read. `''` says nothing more. |
+| `pendingAnnouncement`     | `pending-announcement` | `string`                                              | `'Loading'`                  | Read once an action has been pending for a second.                                                                                           |
+
+The texts are English. Pass your own, translated, for another language.
+
+F8 is the default because browsers use F6 to move between the page and their
+own toolbar. While the region is empty, the shortcut does nothing and the key
+is free for the page.
+
+## Events
+
+| Event          | Callback prop    | Detail             | When                                                                                                 |
+| -------------- | ---------------- | ------------------ | ---------------------------------------------------------------------------------------------------- |
+| `toastschange` | `onToastsChange` | `readonly Toast[]` | The toasts to render changed. In React and Vue, read the `toasts` state instead.                     |
+| `dismiss`      | `onDismiss`      | `{ id, reason }`   | A toast closed. The callback also gets the change's details, and the DOM event carries its `reason`. |
+
+| Reason    | The toast closed because of                  |
+| --------- | -------------------------------------------- |
+| `timeout` | Its time ran out.                            |
+| `close`   | A press on its close button.                 |
+| `press`   | A press on its action.                       |
+| `escape`  | Escape, with focus in it.                    |
+| `action`  | Your code: `toasts.close()` or `closeAll()`. |
+
+A toast's own `onDismiss(details)` gets the same reason. See
+[Why a value changed](../guide/state.md#why-a-value-changed).
+
+## State
+
+| Field        | Type               | Meaning                                                                                 |
+| ------------ | ------------------ | --------------------------------------------------------------------------------------- |
+| `toasts`     | `readonly Toast[]` | The toasts to render, newest first, including those still playing their exit animation. |
+| `isEmpty`    | `boolean`          | No toast to render.                                                                     |
+| `isPaused`   | `boolean`          | The toasts' time stands still.                                                          |
+| `isExpanded` | `boolean`          | The pointer or keyboard focus is in the region.                                         |
+
+On the custom element, read `element.instance.getState()`. See
+[State](../guide/state.md).
+
+## Styling
+
+| Attribute                            | On                                 | When                                                              |
+| ------------------------------------ | ---------------------------------- | ----------------------------------------------------------------- |
+| `data-uni="toast-region"`            | root                               | Always.                                                           |
+| `data-empty`                         | root                               | It has no toasts.                                                 |
+| `data-expanded`                      | root, toast                        | The pointer or keyboard focus is in the region.                   |
+| `data-paused`                        | root, toast                        | Its time stands still. Not on a toast that stays until dismissed. |
+| `data-type`                          | toast and its parts                | The toast's `type`.                                               |
+| `data-front`                         | toast                              | The newest one.                                                   |
+| `data-entering`                      | toast                              | The first two frames.                                             |
+| `data-exiting`                       | toast                              | It is closing, until its exit animations end.                     |
+| `data-focused`, `data-focus-visible` | toast, `toastAction`, `toastClose` | It has focus; from the keyboard.                                  |
+| `data-hovered`, `data-pressed`       | `toastAction`, `toastClose`        | As on a [Button](./button.mdx).                                   |
+| `data-pending`                       | `toastAction`                      | Its action is running.                                            |
+
+| CSS variable       | On    | Value                                                          |
+| ------------------ | ----- | -------------------------------------------------------------- |
+| `--toast-duration` | toast | How long the toast shows, such as `5000ms`. Unset without one. |
+
+Place the region with `position: fixed`. It is a popover, so the browser gives
+it a border, padding and a centering margin: reset them. Set `display` only
+while it isn't empty, or an empty region would show too:
+
+```css
+[data-uni='toast-region'] {
+  position: fixed;
+  inset: auto 1rem 1rem auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: visible;
+}
+[data-uni='toast-region']:not([data-empty]) {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.5rem;
+}
+```
+
+Style the hidden look on `[data-entering]` and `[data-exiting]`, as for
+[overlays](../guide/styling.md#animating-overlays). A closing toast is `inert`
+and leaves `toasts` once its transitions and animations have ended:
+
+```css
+[data-uni='toast-region'] [data-element='Toast'] {
+  transition:
+    opacity 200ms,
+    translate 200ms;
+}
+[data-uni='toast-region'] [data-element='Toast'][data-entering] {
+  opacity: 0;
+  translate: 0 1rem;
+}
+[data-uni='toast-region'] [data-element='Toast'][data-exiting] {
+  opacity: 0;
+}
+```
+
+`--toast-duration` and `data-paused` draw the time left as a bar:
+
+```css
+[data-uni='toast-region'] [data-element='Toast'] {
+  position: relative;
+}
+[data-uni='toast-region'] [data-element='Toast']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  block-size: 2px;
+  background: currentcolor;
+  transform-origin: left;
+  animation: time-left var(--toast-duration, 0s) linear forwards;
+}
+[data-uni='toast-region'] [data-element='Toast'][data-paused]::after {
+  animation-play-state: paused;
+}
+@keyframes time-left {
+  to {
+    transform: scaleX(0);
+  }
+}
+```
+
+In a browser without the Popover API the region stays in the page, where your
+CSS puts it, so give it a `z-index` too
+([Browser support](../guide/browser-support.md)).
+
+### Default styles
+
+The optional [`@uniaria/styles`](../guide/default-styles.md) package styles
+every part, as in the demo above, whose CSS tab holds only the page's layout.
+The toasts are surface panels, 360 pixels wide or as wide as a narrow screen
+allows, in a column at the bottom end of the screen, the newest at the bottom.
+The action looks like [Button](./button.mdx#default-styles), `data-variant`
+included, and the close button is a quiet square.
+
+`type` picks a [color theme](../guide/theming.mdx#themes-and-roles):
+`success`, `error`, `warning` and `note` have one, and every other type is
+neutral until you give it your own. For another corner, override `inset`:
+
+```css
+[data-uni='toast-region'] {
+  inset: 1rem auto auto 1rem;
+  flex-direction: column;
+}
+```
+
+A toast fades in as it rises 16 pixels into place, and fades out, in 250
+milliseconds. Under reduced motion it shows and hides at once.
+
+## Keyboard
+
+| Key            | Where            | Behavior                                                                                                                    |
+| -------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| F8             | anywhere         | Focuses the newest toast. In the region, goes back to where focus was. It works in text fields too, since it types nothing. |
+| Tab, Shift+Tab | a toast          | The browser's order: a toast, its buttons, the next toast. Leaving either end after F8 goes back to where focus was.        |
+| Escape         | a toast          | Closes it if it is dismissable. The dialog or popover below stays open.                                                     |
+| Enter, Space   | a toast's button | Presses it.                                                                                                                 |
+
+## Accessibility
+
+- **A new toast never takes focus.** It is read once, through UniAria's own
+  live region: its title, its description and, with an action, how to reach
+  it: "Message deleted. Undo available, press F8". An update that changes the
+  text is read again. An `error` interrupts what is being read; the others
+  wait for a pause.
+- **When the focused toast closes**, focus goes to the next toast, else the one
+  before, else back to where it was before it came into the region. After a
+  mouse press it goes straight back, so the toasts don't stay paused.
+- **A popover stays open** while the user presses or focuses a toast, and the
+  region is shown again above a popover that opens later.
+- **Spoken output.** The region reads "region, Notifications", a toast "group,
+  Saved", its close button "button, Dismiss Saved".
+- **Time.** A toast that goes on its own can be missed
+  ([WCAG 2.2.3](https://www.w3.org/WAI/WCAG22/Understanding/no-timing.html)).
+  Pausing helps; for a message that matters, pass `duration: null`.
+
+## Compared with other libraries
+
+- **React Aria's toast queue** is the model for the queue and the names. There
+  a toast is an `alertdialog` with an `alert` inside, and no toast goes on its
+  own by default. Here it is a `group`, read through UniAria's own live region,
+  which also works while a modal dialog is open, and it goes after 5 seconds.
+  F8 reaches the region here, F6 there, which Chrome and Firefox use
+  themselves.
+- **React Aria and Cube UI Kit** show one region above their dialogs, which
+  aren't native modals. A native `<dialog>` makes the page inert, so here each
+  modal dialog holds a region of its own.
+- **Cube UI Kit** closes the oldest toast when there are too many, and replaces
+  a toast with equal text. Here older ones wait, and `id` updates a toast on
+  purpose.
+- **Sonner** exports one `toast()` for the page. Here the app creates its
+  queue, so two design systems on a page don't mix their toasts;
+  `toast.promise()` is a few lines ([Following a
+  Promise](#following-a-promise)).

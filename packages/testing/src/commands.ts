@@ -87,6 +87,15 @@ export const uniPointerUp: BrowserCommand<[button: MouseButton]> = async (
   await context.page.mouse.up({ button });
 };
 
+/**
+ * Moves the pointer to the page's corner, where nothing rests. The page
+ * keeps it where the test file before left it, and what opens there counts
+ * as hovered.
+ */
+export const uniPointerReset: BrowserCommand<[]> = async (context) => {
+  await context.page.mouse.move(0, 0);
+};
+
 /** Turns the wheel wherever the pointer is. */
 export const uniWheel: BrowserCommand<
   [deltaX: number, deltaY: number]
@@ -213,6 +222,7 @@ export const uniCommands = {
   uniPointerClick,
   uniPointerMove,
   uniPointerUp,
+  uniPointerReset,
   uniWheel,
   uniKeyDown,
   uniKeyUp,

@@ -405,6 +405,7 @@ It checks, in order:
 | `toolbar`               | A name; one tab stop, or Tab leaving from either end; arrows along its orientation, Home and End; separators across it.                                                                                                                                                    |
 | `tag-group`             | A named grid of tags (the grid pattern, as TagGroup's): every row named and holding a gridcell, every button in it named; one tab stop; every arrow, Home and End move.                                                                                                    |
 | `tag-field`             | A named input and a named grid of tags, hidden while empty: every tag named and holding a gridcell, every button in it named; one tab stop; Backspace in the empty input focuses the last tag that can be removed, without removing it. Check its arrows with `tag-group`. |
+| `toast-region`          | A named region with toasts, each a named `group` (or `alertdialog`) that takes focus, and every button in them named. Show a toast before you check it. The APG has no toast pattern.                                                                                      |
 | `tree`                  | Branches with `aria-expanded`; Up, Down, Home and End; Right and Left expand, enter, leave and collapse a branch; typeahead.                                                                                                                                               |
 | `dialog`, `alertdialog` | An open, named dialog with focus inside; Tab and Shift+Tab wrap inside a modal one; Escape closes it and gives focus back. An alert dialog has `aria-describedby`.                                                                                                         |
 | `disclosure`            | Buttons with `aria-expanded`, which Enter and Space toggle.                                                                                                                                                                                                                |
@@ -555,6 +556,18 @@ locally.
 read after the key's own speech included. VoiceOver runs with its hints
 ("Speak instructions for using the item") off, so what it says is the page,
 not how to use VoiceOver.
+
+From `startFrom` until the first key, it also holds what the page has read
+out on its own, such as a toast. Nothing waits for that speech, so poll:
+
+```ts
+let spoken = '';
+await expect
+  .poll(async () => (spoken += await screenReader.spoken()), {
+    timeout: 10_000,
+  })
+  .toMatch(/Message deleted/);
+```
 
 The screen readers word things differently (`check box` in NVDA, `checkbox` in
 VoiceOver), so match what you need to hear, not whole phrases:

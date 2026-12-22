@@ -55,7 +55,7 @@ export interface BuildCssOptions extends ComponentsCssOptions {
   readonly tokens?: TokenValues;
   /** The components to style. Default: all; `[]` writes the tokens only. */
   readonly components?: readonly ComponentName[];
-  /** The status themes no component uses to keep. Default: both. */
+  /** The status themes to keep, for toasts of those types. Default: all. */
   readonly extraThemes?: readonly ExtraTheme[];
   /** The schemes besides light. Default: dark and high contrast. */
   readonly schemes?: SchemeOptions;

@@ -11,6 +11,7 @@ export const THEMES = [
   'default',
   'accent',
   'danger',
+  'success',
   'warning',
   'note',
   'disabled',
@@ -56,7 +57,8 @@ export interface ThemeSeed {
 
 /**
  * Conventional hues: a blue accent, red danger, amber warning and cyan
- * note (owner, 2026-10-19). Saturations are Cube UI Kit's, the palette's
+ * note (owner, 2026-10-19), and a green success (owner, 2026-12-22).
+ * Saturations are Cube UI Kit's, the palette's
  * reference: full for the colored themes, and a neutral whose surface
  * carries 12 of it, its text 20.
  */
@@ -64,6 +66,7 @@ export const SEEDS: Readonly<Record<Theme, ThemeSeed>> = {
   default: { hue: 262, saturation: 20 },
   accent: { hue: 262, saturation: 100 },
   danger: { hue: 25, saturation: 100 },
+  success: { hue: 150, saturation: 100 },
   warning: { hue: 75, saturation: 100 },
   note: { hue: 200, saturation: 100 },
   disabled: { hue: 262, saturation: 20 },
@@ -154,6 +157,7 @@ export const THEME_COLORS: Readonly<Record<Theme, ColorMap>> = {
   default: {},
   accent: COLORED,
   danger: COLORED,
+  success: COLORED,
   warning: COLORED,
   note: COLORED,
   // UI Kit's disabled surface and fill, light and flat. WCAG exempts

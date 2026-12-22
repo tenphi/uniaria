@@ -323,7 +323,10 @@ failure. Then:
 `press [text]` clicks the button with that text inside the component, or
 its own trigger, with `element.click()`. UniAria's press already takes that
 as a virtual click (`dom/press.ts`, `isVirtualClick`), the one a screen
-reader sends. `expect` checks and changes nothing.
+reader sends. A component may have a `press` of its own that takes items: a
+toast region's runs a toast's action, named by the toast's title, since two
+toasts can both have an "Undo" (ToastRegion spec, Agent bridge). `expect`
+checks and changes nothing.
 
 Lists need no trick UniAria lacks: its collections are data and its
 overlays stay mounted, so a closed Select lists its items from `items`
@@ -400,6 +403,7 @@ change it sets off, a press's included, reports the source `agent`.
 | Tree          | `tree`                     | `expanded`; `value` or `checked`                                  | `setExpanded`, `expand`, `collapse`                                          | every row                          |
 | TagGroup      | `tag-group`                | `value`, `multiple` while selectable                              | `setValue`, `clear` while selectable; `remove` while removable               | `items`                            |
 | TagField      | `tag-field`                | `value` (a list), `query` ← `inputValue`; `open` with suggestions | `add`, `remove`, `setValue`, `clear`, `setQuery`; `setOpen` with suggestions | its options, then its other values |
+| ToastRegion   | `toast-region`             | —                                                                 | `close` for dismissable toasts; `press` for a toast's action                 | its toasts                         |
 
 The kinds are UI SDK's names for the same widgets (Resolved questions 1),
 so an agent's step like

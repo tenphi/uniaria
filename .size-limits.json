@@ -36,5 +36,6 @@
   "@uniaria/react/tag-field": 61.5,
   "@uniaria/react/tree": 37,
   "@uniaria/react/text-input": 16.5,
-  "@uniaria/react/number-input": 31.5
+  "@uniaria/react/number-input": 31.5,
+  "@uniaria/react/toast-region": 26.5
 }

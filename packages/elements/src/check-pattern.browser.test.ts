@@ -4,6 +4,7 @@
  * shows.
  */
 
+import { createToastQueue } from '@uniaria/core/toast-region';
 import { checkPattern, releaseInput } from '@uniaria/testing/browser';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -20,6 +21,7 @@ import './switch';
 import './tabs';
 import './tag-field';
 import './tag-group';
+import './toast-region';
 import './toggle-button';
 import './toolbar';
 
@@ -223,6 +225,25 @@ describe('checkPattern on UniAria elements', () => {
       </uni-tag-field>`);
     await settle();
     await checkPattern(root, 'tag-field');
+  });
+
+  it('toast region', async () => {
+    const root = render(`
+      <uni-toast-region><div data-uni="toast-region"></div></uni-toast-region>`);
+    const queue = createToastQueue();
+    const id = queue.add({
+      title: 'Message deleted',
+      action: { label: 'Undo' },
+    });
+    root.querySelector('[data-uni]')!.innerHTML = `
+      <div data-element="Toast" data-key="${id}">
+        <strong data-element="ToastTitle" data-key="${id}">Message deleted</strong>
+        <button data-element="ToastAction" data-key="${id}">Undo</button>
+        <button data-element="ToastClose" data-key="${id}">×</button>
+      </div>`;
+    root.querySelector('uni-toast-region')!.queue = queue;
+    await settle();
+    await checkPattern(root, 'toast-region');
   });
 
   it('radio group', async () => {

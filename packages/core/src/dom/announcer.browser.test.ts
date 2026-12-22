@@ -7,6 +7,7 @@ import {
   clearAnnouncer,
   destroyAnnouncer,
   hostAnnouncer,
+  prepareAnnouncer,
 } from './announcer';
 
 /**
@@ -150,6 +151,33 @@ describe('announce', () => {
     expect(node.textContent).toBe('');
     vi.advanceTimersByTime(7000);
     expect(log('polite')!.children).toHaveLength(0);
+  });
+});
+
+describe('prepareAnnouncer', () => {
+  it('makes the regions ahead, so a later message goes in at once', () => {
+    prepareAnnouncer();
+    expect(messages('assertive')).toEqual([]);
+    expect(messages('polite')).toEqual([]);
+    vi.advanceTimersByTime(100);
+    announce('Saved');
+    expect(messages('assertive')).toEqual(['Saved']);
+  });
+
+  it('leaves the regions and the messages in them alone', () => {
+    announce('Saved');
+    vi.advanceTimersByTime(100);
+    const node = container();
+    prepareAnnouncer();
+    expect(container()).toBe(node);
+    expect(messages('assertive')).toEqual(['Saved']);
+  });
+
+  it('makes them again once something else removed them', () => {
+    prepareAnnouncer();
+    container()!.remove();
+    prepareAnnouncer();
+    expect(container()).not.toBeNull();
   });
 });
 

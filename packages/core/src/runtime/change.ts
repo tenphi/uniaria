@@ -36,6 +36,7 @@ export type ChangeReason =
   | 'collapse'
   | 'resize'
   | 'submit'
+  | 'timeout'
   | 'action';
 
 /** Who asked for a change. */

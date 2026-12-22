@@ -33,11 +33,14 @@ import '@uniaria/elements/tabs';
 import '@uniaria/elements/tag-field';
 import '@uniaria/elements/tag-group';
 import '@uniaria/elements/text-field';
+import '@uniaria/elements/toast-region';
 import '@uniaria/elements/toggle-button';
 import '@uniaria/elements/toolbar';
 import '@uniaria/elements/tooltip';
 import '@uniaria/elements/tree';
 
+import { createToastQueue } from '@uniaria/core/toast-region';
+import type { Toast, ToastOptions } from '@uniaria/core/toast-region';
 import { emulateMedia, pointer } from '@uniaria/testing/browser';
 import type { MediaFeatures } from '@uniaria/testing/browser';
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
@@ -75,6 +78,8 @@ interface Gallery {
    * opens from its menu once that one shows.
    */
   readonly opens?: string;
+  /** The toasts a region in the page shows, the newest last. */
+  readonly toasts?: readonly ToastOptions[];
   /**
    * The page's direction, which the logical sides an overlay opens on
    * follow (an `inline-end` submenu), as the top layer's do in CSS.
@@ -1225,6 +1230,30 @@ const GALLERIES: readonly Gallery[] = [
     layout: 'centered',
   },
   {
+    name: 'toast-region',
+    html: `
+      <uni-toast-region max-visible="5">
+        <div data-uni="toast-region"></div>
+      </uni-toast-region>`,
+    layout: 'page',
+    toasts: [
+      { title: 'Saved', type: 'success' },
+      { title: 'Storage is almost full', type: 'warning' },
+      {
+        title: 'A new version is out',
+        description: 'Reload the page to get it.',
+        type: 'note',
+      },
+      {
+        title: 'Upload failed',
+        description: 'The file is larger than 10 MB.',
+        type: 'error',
+      },
+      { title: 'Message deleted', action: { label: 'Undo' } },
+    ],
+    isFocused: true,
+  },
+  {
     name: 'slider',
     html: [
       slider('Volume', { value: '40' }),
@@ -1336,6 +1365,40 @@ const GALLERIES: readonly Gallery[] = [
   },
 ];
 
+/** Shows toasts in the page's region, drawn as its consumer draws them. */
+function showToasts(options: readonly ToastOptions[]): void {
+  const region = document.querySelector<HTMLElement & { queue: unknown }>(
+    'uni-toast-region',
+  );
+  if (!region) throw new Error('No toast region in the gallery');
+  const part = (tag: string, name: string, toast: Toast, content = '') =>
+    `<${tag} data-element="${name}" data-key="${toast.id}">${content}</${tag}>`;
+  region.addEventListener('toastschange', (event) => {
+    region.firstElementChild!.innerHTML = (event as CustomEvent<Toast[]>).detail
+      .map((toast) =>
+        part(
+          'div',
+          'Toast',
+          toast,
+          [
+            part('span', 'ToastTitle', toast, toast.title),
+            toast.description
+              ? part('span', 'ToastDescription', toast, toast.description)
+              : '',
+            toast.action
+              ? part('button', 'ToastAction', toast, toast.action.label)
+              : '',
+            part('button', 'ToastClose', toast, '×'),
+          ].join(''),
+        ),
+      )
+      .join('');
+  });
+  const queue = createToastQueue();
+  for (const toast of options) queue.add({ ...toast, duration: null });
+  region.queue = queue;
+}
+
 /**
  * Pixelmatch's default threshold, .1, passes a dark surface ten tones
  * lighter as the same color; .02 fails it, and still passes the level or
@@ -1439,6 +1502,7 @@ describe.skipIf(!isReference)('screenshots', () => {
             : null;
       }
       page.container.replaceChildren(content);
+      if (gallery.toasts) showToasts(gallery.toasts);
       await settle();
       if (gallery.opens) {
         const overlay = document.getElementById(gallery.opens) as

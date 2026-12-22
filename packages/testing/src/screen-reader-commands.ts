@@ -14,6 +14,7 @@
  */
 
 import { execFile } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { promisify } from 'node:util';
 
 import type * as GuidepupModule from '@guidepup/guidepup';
@@ -21,6 +22,12 @@ import type {} from '@vitest/browser-playwright';
 import type { BrowserCommand, BrowserCommandContext } from 'vitest/node';
 
 import type { ScreenReaderName } from './conformance/scenario';
+import {
+  hearNvda,
+  listenToNvda,
+  listenToVoiceOver,
+} from './screen-reader-listening';
+import type { Listening, SpeakingClient } from './screen-reader-listening';
 
 type Guidepup = typeof GuidepupModule;
 type Reader = Guidepup['voiceOver'] | Guidepup['nvda'];
@@ -31,11 +38,47 @@ interface Running {
   readonly guidepup: Guidepup;
   /** How much of the spoken phrase log `spoken` has returned. */
   read: number;
-  /** Log entries `spoken` leaves out: focus reports while discovering. */
+  /**
+   * Log entries `spoken` leaves out: focus reports while discovering, and
+   * what listening heard, which it returns itself.
+   */
   readonly hidden: Set<number>;
+  /** Hearing what it says on its own, until the next key. */
+  listening?: Listening | undefined;
+  /** What it heard, until `spoken` returns it. */
+  heard: string[];
+  /** When NVDA last reported the focus. */
+  reportedAt: number;
 }
 
 let running: Running | undefined;
+
+/** Everything NVDA has said since it was first started. */
+let nvdaPhrases: string[] | undefined;
+
+/**
+ * Hooks into the NVDA client Guidepup keeps to itself. The package has no
+ * `exports`, so its files can be reached; `^0.40.0` keeps to one minor.
+ */
+function phrasesOfNvda(): string[] {
+  if (nvdaPhrases) return nvdaPhrases;
+  const { NVDAClient } = createRequire(import.meta.url)(
+    '@guidepup/guidepup/lib/windows/NVDA/NVDAClient.js',
+  ) as { NVDAClient: { prototype: SpeakingClient } };
+  const phrases: string[] = [];
+  hearNvda(NVDAClient.prototype, (phrase) => {
+    phrases.push(phrase);
+    if (!isDiscovering()) return;
+    // eslint-disable-next-line no-console
+    console.log(
+      `[nvda] ${new Date().toISOString()} says ${JSON.stringify(phrase)}`,
+    );
+  });
+  return (nvdaPhrases = phrases);
+}
+
+/** Logs more, for writing a new scenario. */
+const isDiscovering = () => process.env.UNIARIA_SCREEN_READERS === 'discover';
 
 /**
  * VoiceOver without its hints ("Speak instructions for using the item"),
@@ -292,6 +335,7 @@ export const uniScreenReaderStart: BrowserCommand<[]> = async (context) => {
   }
   const guidepup = await import('@guidepup/guidepup');
   const reader = name === 'voiceover' ? guidepup.voiceOver : guidepup.nvda;
+  if (name === 'nvda') phrasesOfNvda();
   await startReader(name, reader);
   try {
     if (name === 'voiceover') await enterPageWithVoiceOver(guidepup, context);
@@ -301,9 +345,44 @@ export const uniScreenReaderStart: BrowserCommand<[]> = async (context) => {
     await reader.stop().catch(() => undefined);
     throw error;
   }
-  running = { name, reader, guidepup, read: 0, hidden: new Set() };
+  running = {
+    name,
+    reader,
+    guidepup,
+    read: 0,
+    hidden: new Set(),
+    heard: [],
+    reportedAt: -Infinity,
+  };
   return name;
 };
+
+/** Listens from now on, `last` being what the screen reader just said. */
+function listen(current: Running, last: string): Listening {
+  return current.name === 'nvda'
+    ? listenToNvda(phrasesOfNvda())
+    : listenToVoiceOver(current.reader, last);
+}
+
+/** Keeps what listening heard for `spoken`, which returns it. */
+async function hear(current: Running): Promise<void> {
+  const { listening, reader, heard, hidden } = current;
+  if (!listening) return;
+  const from = (await reader.spokenPhraseLog()).length;
+  heard.push(...(await listening.heard()));
+  // Asking VoiceOver puts its answer in the log as well.
+  const { length } = await reader.spokenPhraseLog();
+  for (let index = from; index < length; index++) hidden.add(index);
+}
+
+/**
+ * Stops listening, before a key: what it sets off is in the log. NVDA has
+ * said the rest by itself; VoiceOver isn't asked, since that takes a while.
+ */
+async function stopListening(current: Running): Promise<void> {
+  if (current.name === 'nvda') await hear(current);
+  current.listening = undefined;
+}
 
 /** Stops the screen reader, if one runs. */
 export const uniScreenReaderStop: BrowserCommand<[]> = async () => {
@@ -315,16 +394,24 @@ export const uniScreenReaderStop: BrowserCommand<[]> = async () => {
 /**
  * Records what the screen reader is saying now, then forgets everything it
  * has said: the next key's phrases are its own. Shift is the key it presses,
- * which neither screen reader speaks.
+ * which neither screen reader speaks. From here until the next key it
+ * listens, for what the page has read out with no key at all.
  */
 export const uniScreenReaderSettle: BrowserCommand<[]> = async () => {
   const current = active();
+  current.listening = undefined;
   await delay(500);
   await current.reader.press('Shift');
+  const last = (await current.reader.spokenPhraseLog()).at(-1) ?? '';
   await current.reader.clearSpokenPhraseLog();
   current.read = 0;
   current.hidden.clear();
+  current.heard = [];
+  current.listening = listen(current, last);
 };
+
+/** NVDA spells the focus out when asked twice within half a second. */
+const REPORT_INTERVAL = 700;
 
 /**
  * What the screen reader holds for the element with keyboard focus: NVDA
@@ -334,9 +421,14 @@ export const uniScreenReaderSettle: BrowserCommand<[]> = async () => {
  */
 async function readFocus(current: Running): Promise<string> {
   const { guidepup } = current;
+  await stopListening(current);
   if (current.name === 'voiceover') return guidepup.voiceOver.itemText();
+  await delay(
+    Math.max(0, current.reportedAt + REPORT_INTERVAL - performance.now()),
+  );
   const from = (await current.reader.spokenPhraseLog()).length;
   await guidepup.nvda.perform(guidepup.NVDAKeyCodeCommands.reportCurrentFocus);
+  current.reportedAt = performance.now();
   const log = await current.reader.spokenPhraseLog();
   for (let index = from; index < log.length; index++) current.hidden.add(index);
   return log.slice(from).join(' / ');
@@ -348,7 +440,7 @@ async function readFocus(current: Running): Promise<string> {
  * from one it didn't announce.
  */
 async function reportFocus(current: Running, after: string): Promise<void> {
-  if (process.env.UNIARIA_SCREEN_READERS !== 'discover') return;
+  if (!isDiscovering()) return;
   // eslint-disable-next-line no-console
   console.log(
     `[${current.name}] focus after ${after}: ${JSON.stringify(await readFocus(current))}`,
@@ -370,6 +462,7 @@ export const uniScreenReaderPress: BrowserCommand<[key: string]> = async (
   key,
 ) => {
   const current = active();
+  await stopListening(current);
   await current.reader.press(key, UNTIL_SILENT);
   await reportFocus(current, key);
 };
@@ -383,6 +476,7 @@ export const uniScreenReaderType: BrowserCommand<[text: string]> = async (
   text,
 ) => {
   const current = active();
+  await stopListening(current);
   await current.reader.type(text, UNTIL_SILENT);
   await reportFocus(current, JSON.stringify(text));
 };
@@ -393,18 +487,24 @@ export const uniScreenReaderReadFocus: BrowserCommand<[]> = () =>
 
 /** Moves the screen reader's cursor to the next item. */
 export const uniScreenReaderNext: BrowserCommand<[]> = async () => {
-  await active().reader.next();
+  const current = active();
+  await stopListening(current);
+  await current.reader.next();
 };
 
-/** The phrases spoken since the last call, in order. */
+/**
+ * The phrases spoken since the last call, in order. With no key pressed
+ * since `uniScreenReaderSettle`, it goes on listening for more.
+ */
 export const uniScreenReaderSpoken: BrowserCommand<[]> = async () => {
   const current = active();
+  await hear(current);
   const log = await current.reader.spokenPhraseLog();
   const fresh = log
     .slice(current.read)
     .filter((_, index) => !current.hidden.has(current.read + index));
   current.read = log.length;
-  return fresh;
+  return [...current.heard.splice(0), ...fresh];
 };
 
 /**

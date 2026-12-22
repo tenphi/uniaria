@@ -12,6 +12,7 @@ import { combobox } from '@uniaria/core/combobox';
 import { disclosure } from '@uniaria/core/disclosure';
 import { select } from '@uniaria/core/select';
 import { textField } from '@uniaria/core/text-field';
+import { createToastQueue, toastRegion } from '@uniaria/core/toast-region';
 import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { App, VNodeChild } from 'vue';
@@ -33,7 +34,7 @@ type Item = (part: string, key: string) => Record<string, unknown>;
 
 interface Case {
   readonly definition: AnyDefinition;
-  readonly props?: object;
+  readonly props?: object | ((index: number) => object);
   readonly render: (parts: Parts, item: Item) => VNodeChild;
   /** Each step, and the renders of the instance it acts on. */
   readonly steps: readonly (readonly [
@@ -58,6 +59,13 @@ const press = (key: string) => () => keyboard.press(key);
  * a script, so both changes land in one render).
  */
 const showFocus = press('F2');
+
+/**
+ * A toast region shows its queue's toasts, so each instance has a queue of
+ * its own. The markup is there from the start: only the counts matter.
+ */
+const toastQueues = Array.from({ length: COUNT }, () => createToastQueue());
+const toastQueue = toastQueues[COUNT / 2]!;
 
 const CASES: Record<string, Case> = {
   button: {
@@ -127,6 +135,37 @@ const CASES: Record<string, Case> = {
       ['collapse', press('Enter'), 2],
     ],
   },
+  'toast-region': {
+    definition: toastRegion,
+    props: (index) => ({ queue: toastQueues[index] }),
+    render: (parts, item) =>
+      h('div', parts.root, [
+        h('div', item('toast', 'saved'), [
+          h('span', item('toastTitle', 'saved'), 'Saved'),
+          h('button', item('toastClose', 'saved'), '×'),
+        ]),
+      ]),
+    steps: [
+      [
+        'a toast',
+        async () => {
+          toastQueue.add({ id: 'saved', title: 'Saved', duration: null });
+        },
+        1,
+      ],
+      ['hover', (root) => pointer.move(root.querySelector('span')!), 1],
+      [
+        'close it',
+        async (root) => {
+          await click('button')(root);
+          // The pointer counts again two frames after the toast has gone.
+          await settle();
+          await settle();
+        },
+        1,
+      ],
+    ],
+  },
 };
 
 const apps: App[] = [];
@@ -165,7 +204,7 @@ function mountPage({ definition, props, render }: Case, isReading: boolean) {
     props: { index: { type: Number, required: true }, version: Number },
     setup(own) {
       const handle = useBehavior(definition, {
-        ...props,
+        ...(typeof props === 'function' ? props(own.index) : props),
       }) as BehaviorHandle<AnyDefinition>;
       const state = isReading
         ? useBehaviorState(handle, (current) => current)

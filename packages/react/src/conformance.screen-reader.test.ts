@@ -19,6 +19,7 @@ import { radioGroup } from '@uniaria/core/radio-group';
 import { select } from '@uniaria/core/select';
 import { toggleSwitch } from '@uniaria/core/switch';
 import { textField } from '@uniaria/core/text-field';
+import { createToastQueue, toastRegion } from '@uniaria/core/toast-region';
 import { toggleButton } from '@uniaria/core/toggle-button';
 import { tooltip } from '@uniaria/core/tooltip';
 import { runConformance } from '@uniaria/testing/browser';
@@ -41,7 +42,12 @@ registerDefinitions([
   select,
   toggleSwitch,
   textField,
+  toastRegion,
   toggleButton,
   tooltip,
 ]);
-runConformance(reactAdapter, suites, { phase: REACHED, screenReader: true });
+runConformance(reactAdapter, suites, {
+  phase: REACHED,
+  screenReader: true,
+  exports: { createToastQueue },
+});

@@ -193,7 +193,9 @@ then: hover, pause, focus, swipe and exit write to the DOM.
 - **Without the Popover API** the region isn't in the top layer: it stays
   where the consumer's CSS puts it (`position: fixed`).
 - **An empty region costs nothing:** no listener, timer or measuring, and the
-  shortcut is free for the page.
+  shortcut is free for the page. It only creates the page's live regions as it
+  connects: on a page that had just opened, VoiceOver and NVDA missed a toast
+  when the regions were made with it.
 - **Layers.** The region is a persistent layer: a press or focus in it closes
   no popover, and it is shown again above a popover that opens.
 
@@ -316,7 +318,7 @@ runs.
 | `data-type`                              | toast, every part | The toast's `type`.                                                                |
 | `data-front`                             | toast             | The newest one shown.                                                              |
 | `data-entering`, `data-exiting`          | toast             | The first two frames; closing.                                                     |
-| `data-focused`, `data-focus-visible`     | toast             | Has focus; from the keyboard.                                                      |
+| `data-focused`, `data-focus-visible`     | toast, buttons    | Has focus; from the keyboard.                                                      |
 | `--toast-duration`                       | toast             | How long it shows, for a CSS progress bar with `data-paused`. Not set without one. |
 | `data-swiping`, `data-swipe`             | toast (step 2)    | A pointer moves it; the direction it left in, for the exit animation.              |
 | `--swipe-x`, `--swipe-y`                 | toast (step 2)    | How far it was moved.                                                              |
@@ -388,7 +390,9 @@ toasts.add({
 
 ```html
 <!-- Custom elements -->
-<uni-toast-region id="region"></uni-toast-region>
+<uni-toast-region id="region">
+  <div data-uni="toast-region"></div>
+</uni-toast-region>
 <script type="module">
   import { createToastQueue } from '@uniaria/core/toast-region';
   import '@uniaria/elements/toast-region';
@@ -400,7 +404,7 @@ toasts.add({
 </script>
 ```
 
-`render` is the consumer's: it adds an element per new toast
+`render` is the consumer's: in the root, it adds an element per new toast
 (`data-element="Toast"`, `data-key`) and removes those that left. The element
 creates no nodes (Resolved questions 6).
 

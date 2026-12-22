@@ -1,0 +1,39 @@
+<div class="actions" id="page">
+  <uni-button data-toast="saved">
+    <button data-uni="button">Save</button>
+  </uni-button>
+  <uni-button data-toast="deleted">
+    <button data-uni="button">Delete message</button>
+  </uni-button>
+  <uni-button data-toast="upload">
+    <button data-uni="button">Upload a file</button>
+  </uni-button>
+  <uni-dialog>
+    <button data-uni-part="dialog-trigger">Open a dialog…</button>
+    <dialog data-uni="dialog">
+      <h2 data-element="Title">Toasts work here too</h2>
+      <p data-element="Description">
+        The dialog has a region of its own, on the same queue.
+      </p>
+      <div class="actions">
+        <uni-button data-toast="saved">
+          <button data-uni="button">Save</button>
+        </uni-button>
+        <button data-element="Close">Close</button>
+      </div>
+      <uni-toast-region><div data-uni="toast-region"></div></uni-toast-region>
+    </dialog>
+  </uni-dialog>
+</div>
+<output id="log">Press F8 to reach the newest toast.</output>
+
+<uni-toast-region><div data-uni="toast-region"></div></uni-toast-region>
+
+<template id="toast">
+  <div data-element="Toast">
+    <strong data-element="ToastTitle"></strong>
+    <span data-element="ToastDescription"></span>
+    <button data-element="ToastAction"></button>
+    <button data-element="ToastClose">×</button>
+  </div>
+</template>

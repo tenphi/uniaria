@@ -34,6 +34,7 @@ const entries = {
   '@uniaria/elements/toolbar': () => import('./toolbar'),
   '@uniaria/elements/menu-list': () => import('./menu-list'),
   '@uniaria/elements/tag-group': () => import('./tag-group'),
+  '@uniaria/elements/toast-region': () => import('./toast-region'),
   '@uniaria/elements/tag-field': () => import('./tag-field'),
   '@uniaria/elements/menu': () => import('./menu'),
   '@uniaria/elements/tree': () => import('./tree'),

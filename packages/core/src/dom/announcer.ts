@@ -22,9 +22,13 @@
  * - One visually hidden container per document, prepended to `<body>` on the
  *   first message, holding an assertive and a polite `role="log"` region.
  *   Screen readers only track live regions that exist before their content
- *   changes, so the regions stay between messages. The container sits outside
- *   every consumer tree, and `data-uni-live-announcer` keeps it exposed
- *   while a modal hides the rest of the page.
+ *   changes, so the regions stay between messages. On a page that had just
+ *   opened, VoiceOver and NVDA missed a message sent with new regions, and
+ *   read it once the regions were made ahead (`prepareAnnouncer`), as a toast
+ *   region does; later on the page they read one sent with new regions too
+ *   (real screen readers, 2026-12-22). The container sits outside every
+ *   consumer tree, and `data-uni-live-announcer` keeps it exposed while a
+ *   modal hides the rest of the page.
  * - Each message is a new node, so repeating a message announces it again.
  *   It is removed after its timeout. Empty messages are dropped: they would
  *   announce nothing.
@@ -129,18 +133,21 @@ export function announce(
 ): void {
   const text =
     typeof message === 'string' ? message : message['aria-labelledby'];
-  const view = windowOf(options.document);
-  if (text === '' || !view?.document.body) return;
-  let announcer = view[KEY];
-  if (!announcer?.isAttached()) {
-    announcer?.destroy();
-    announcer = view[KEY] = createAnnouncer(view);
-  }
-  announcer.announce(
+  if (text === '') return;
+  announcerOf(options.document)?.announce(
     message,
     options.politeness ?? 'assertive',
     options.timeout ?? DEFAULT_TIMEOUT,
   );
+}
+
+/**
+ * Creates the live regions now, for a message that comes later: on a page
+ * that has just opened, screen readers can miss one sent with regions as new
+ * as itself. Does nothing when they are there, or on the server.
+ */
+export function prepareAnnouncer(document?: Document): void {
+  announcerOf(document);
 }
 
 /**
@@ -189,6 +196,18 @@ export function hostAnnouncer(element: Element): () => void {
 function windowOf(document: Document | undefined): AnnouncerWindow | null {
   const target = document ?? globalThis.document;
   return target?.defaultView ?? null;
+}
+
+/** The document's announcer, made when it has none in the page. */
+function announcerOf(document: Document | undefined): Announcer | undefined {
+  const view: AnnouncerWindow | null = windowOf(document);
+  if (!view?.document.body) return undefined;
+  let announcer = view[KEY];
+  if (!announcer?.isAttached()) {
+    announcer?.destroy();
+    announcer = view[KEY] = createAnnouncer(view);
+  }
+  return announcer;
 }
 
 function createAnnouncer(view: Window): Announcer {

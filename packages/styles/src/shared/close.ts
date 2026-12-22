@@ -32,13 +32,18 @@ function asOwnPart(styles: Styles): Styles {
 }
 
 /**
- * An overlay's close part, Dialog's and Popover's: a Button, which UniAria
- * writes Button's state attributes on, so it takes Button's look from its
- * own state, `data-variant` included (`../components/button.ts`). At the
- * end of the overlay's column.
+ * A part that is a button, which UniAria writes Button's state attributes
+ * on: Button's look from its own state, `data-variant` included
+ * (`../components/button.ts`). A toast's action.
+ */
+export const partButtonStyles: Styles = asOwnPart(buttonLookStyles);
+
+/**
+ * An overlay's close part, Dialog's and Popover's: a Button at the end of
+ * the overlay's column.
  */
 export const closeStyles: Styles = {
   // eslint-disable-next-line tasty/no-style-spread -- Button's look, on the part's own state
-  ...asOwnPart(buttonLookStyles),
+  ...partButtonStyles,
   alignSelf: 'end',
 };

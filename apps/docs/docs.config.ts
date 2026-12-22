@@ -96,6 +96,7 @@ export default defineDocsConfig({
               '/components/dialog',
               '/components/popover',
               '/components/tooltip',
+              '/components/toast-region',
             ],
           },
           {

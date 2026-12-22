@@ -42,11 +42,12 @@ import {
   tree,
 } from './pattern-lists';
 import { alertdialog, combobox, dialog, menu } from './pattern-popups';
+import { toastRegion } from './pattern-toasts';
 
 /**
  * A WAI-ARIA Authoring Practices pattern, by its APG name, or `tag-group`,
- * the grid pattern as a tag group's rows of tags, or `tag-field`, a text
- * input that adds tags to one.
+ * the grid pattern as a tag group's rows of tags, `tag-field`, a text input
+ * that adds tags to one, or `toast-region`, which the APG has no pattern for.
  */
 export type Pattern =
   | 'listbox'
@@ -65,7 +66,8 @@ export type Pattern =
   | 'combobox'
   | 'slider'
   | 'switch'
-  | 'checkbox';
+  | 'checkbox'
+  | 'toast-region';
 
 const CHECKS: Readonly<
   Record<Pattern, (context: PatternContext) => Promise<void>>
@@ -87,6 +89,7 @@ const CHECKS: Readonly<
   slider,
   switch: switchPattern,
   checkbox,
+  'toast-region': toastRegion,
 };
 
 /**
@@ -95,7 +98,7 @@ const CHECKS: Readonly<
  * resolves when there are none. `root` is the widget's element or one
  * around it, in the page or inside a shadow root, where focus and ids are
  * read in its tree; a popup's trigger finds a popup rendered elsewhere.
- * Open a menu or a dialog before checking it.
+ * Open a menu or a dialog, and show a toast, before checking it.
  *
  * It checks roles, required states, names and id references, one tab stop
  * per composite, then presses the pattern's keys with real input from the

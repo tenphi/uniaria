@@ -2679,6 +2679,69 @@
       ]
     },
     {
+      "name": "uni-toast-region",
+      "description": {
+        "kind": "markdown",
+        "value": "Short messages about what just happened, read to screen reader users and gone on their own, from a queue any code can add to."
+      },
+      "attributes": [
+        {
+          "name": "max-visible",
+          "description": {
+            "kind": "markdown",
+            "value": "How many toasts show at once. Older ones wait."
+          }
+        },
+        {
+          "name": "shortcut",
+          "description": {
+            "kind": "markdown",
+            "value": "Moves focus to the newest toast, and back. A shortcut, or `null` (`shortcut=\"none\"`) for none."
+          }
+        },
+        {
+          "name": "pause-on-hover",
+          "description": {
+            "kind": "markdown",
+            "value": "The pointer over the region stops the time. Keyboard focus always does."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "pause-on-window-blur",
+          "description": {
+            "kind": "markdown",
+            "value": "Another window or app in front stops the time. A hidden page always does."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "region-label",
+          "description": { "kind": "markdown", "value": "The region's name." }
+        },
+        {
+          "name": "close-label",
+          "description": {
+            "kind": "markdown",
+            "value": "The close button's own name, read with the toast's title."
+          }
+        },
+        {
+          "name": "pending-announcement",
+          "description": {
+            "kind": "markdown",
+            "value": "Read once an action has been pending for a second."
+          }
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/toast-region/"
+        }
+      ]
+    },
+    {
       "name": "uni-tag-field",
       "description": {
         "kind": "markdown",
@@ -3592,6 +3655,13 @@
           }
         },
         {
+          "name": "toast-region",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-toast-region>`: Required, and always rendered."
+          }
+        },
+        {
           "name": "toggle-button",
           "description": {
             "kind": "markdown",
@@ -4216,6 +4286,41 @@
           "description": {
             "kind": "markdown",
             "value": "- `title` of `<uni-dialog>`: Names the dialog through `aria-labelledby`.\n- `title` of `<uni-popover>`: Optional."
+          }
+        },
+        {
+          "name": "Toast",
+          "description": {
+            "kind": "markdown",
+            "value": "- `toast` of `<uni-toast-region>`, an item: give it a `data-key`: One per toast."
+          }
+        },
+        {
+          "name": "ToastAction",
+          "description": {
+            "kind": "markdown",
+            "value": "- `toastAction` of `<uni-toast-region>`, an item: give it a `data-key`: Optional."
+          }
+        },
+        {
+          "name": "ToastClose",
+          "description": {
+            "kind": "markdown",
+            "value": "- `toastClose` of `<uni-toast-region>`, an item: give it a `data-key`: Optional, and recommended: on touch it is the only way to dismiss a toast."
+          }
+        },
+        {
+          "name": "ToastDescription",
+          "description": {
+            "kind": "markdown",
+            "value": "- `toastDescription` of `<uni-toast-region>`, an item: give it a `data-key`: Optional."
+          }
+        },
+        {
+          "name": "ToastTitle",
+          "description": {
+            "kind": "markdown",
+            "value": "- `toastTitle` of `<uni-toast-region>`, an item: give it a `data-key`: The message."
           }
         },
         {

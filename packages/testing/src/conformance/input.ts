@@ -29,6 +29,7 @@ declare module 'vitest/browser' {
       where: 'center' | 'outside',
     ): Promise<void>;
     uniPointerUp(button: MouseButton): Promise<void>;
+    uniPointerReset(): Promise<void>;
     uniWheel(deltaX: number, deltaY: number): Promise<void>;
     uniKeyDown(key: string): Promise<void>;
     uniKeyUp(key: string): Promise<void>;
@@ -85,6 +86,10 @@ export function isTouchSupported(): Promise<boolean> {
  * A selector that finds exactly this element, without touching the DOM.
  * Playwright's CSS goes into open shadow roots, where a child of the root
  * follows its host, so an element in one is found from the document too.
+ *
+ * Among `<body>`'s children it counts from the last: a page's first
+ * announcement puts the announcer's live region before them, which may
+ * happen between this and the command that looks for the element.
  */
 export function selectorFor(element: Element): string {
   const steps: string[] = [];
@@ -95,7 +100,11 @@ export function selectorFor(element: Element): string {
       (node.parentNode instanceof ShadowRoot ? node.parentNode : null);
     if (!parent) break;
     const index = Array.prototype.indexOf.call(parent.children, node);
-    steps.unshift(`${node.localName}:nth-child(${index + 1})`);
+    steps.unshift(
+      parent === node.ownerDocument.body
+        ? `${node.localName}:nth-last-child(${parent.children.length - index})`
+        : `${node.localName}:nth-child(${index + 1})`,
+    );
     node = parent instanceof ShadowRoot ? parent.host : parent;
   }
   return [node.localName, ...steps].join(' > ');

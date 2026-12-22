@@ -1,0 +1,79 @@
+/**
+ * Hearing what a real screen reader says on its own, with no key pressed: a
+ * toast read while the user is elsewhere. Guidepup records speech only while
+ * one of its commands runs, so without this the log stays empty.
+ *
+ * - **NVDA** sends every phrase to Guidepup's client, which emits it whether
+ *   it records or not: `hearNvda()` hooks into that. Keeping a recording
+ *   open instead loses speech, since opening one presses Control, which
+ *   stops what NVDA is saying, and takes over a second each time.
+ * - **VoiceOver** only gives its last phrase, whenever asked. It is asked
+ *   when a scenario wants to hear it, and may give what it said before.
+ */
+
+/** What this needs of Guidepup's VoiceOver. */
+export interface CapturingReader {
+  capture(
+    action: () => unknown,
+    options: { readonly capture: true },
+  ): Promise<{ readonly spokenPhrase: string }>;
+}
+
+/** Guidepup's NVDA client, a Node event emitter. */
+export interface SpeakingClient {
+  emit(type: string | symbol, ...details: unknown[]): boolean;
+}
+
+export interface Listening {
+  /** What was said since it started, or since the last call. */
+  heard(): Promise<readonly string[]>;
+}
+
+/**
+ * Runs `onPhrase` with each phrase NVDA says, for every client made from
+ * `prototype` (Guidepup's own `NVDAClient`, which it keeps private).
+ */
+export function hearNvda(
+  prototype: SpeakingClient,
+  onPhrase: (phrase: string) => void,
+): void {
+  const { emit } = prototype;
+  prototype.emit = function (type, ...details) {
+    const [phrase] = details;
+    // NVDA also sends pauses and changes of voice, with no text in them.
+    if (type === 'speak' && typeof phrase === 'string' && phrase.trim()) {
+      onPhrase(phrase);
+    }
+    return emit.call(this, type, ...details);
+  };
+}
+
+/** The phrases `hearNvda()` adds to `phrases`, from now on. */
+export function listenToNvda(phrases: readonly string[]): Listening {
+  let from = phrases.length;
+  return {
+    heard() {
+      const heard = phrases.slice(from);
+      from = phrases.length;
+      return Promise.resolve(heard);
+    },
+  };
+}
+
+/** Asks VoiceOver for its last phrase; `last` is the one it said before. */
+export function listenToVoiceOver(
+  reader: CapturingReader,
+  last: string,
+): Listening {
+  let before = last;
+  return {
+    async heard() {
+      const { spokenPhrase } = await reader.capture(() => undefined, {
+        capture: true,
+      });
+      if (spokenPhrase === '' || before.endsWith(spokenPhrase)) return [];
+      before = spokenPhrase;
+      return [spokenPhrase];
+    },
+  };
+}

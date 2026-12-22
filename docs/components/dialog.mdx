@@ -790,6 +790,10 @@ it closes.
 - **Overlays inside.** A [Popover](./popover.mdx) or [Tooltip](./tooltip.mdx)
   used in a dialog must be inside the `<dialog>` element, or the dialog makes
   it inert. Development builds warn when one opens outside.
+- **Toasts.** A [ToastRegion](./toast-region.mdx#in-a-modal-dialog) outside
+  the dialog is inert too, so its toasts could be read but not pressed. Render
+  a second region with the same queue inside the `<dialog>`, once, in your
+  design system's Dialog component.
 - **A name** is required: a title part, `labelledBy`, or an `aria-label` on
   the `<dialog>`.
 

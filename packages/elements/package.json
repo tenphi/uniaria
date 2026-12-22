@@ -60,6 +60,8 @@
     "./dist/menu.js",
     "./src/tag-group.ts",
     "./dist/tag-group.js",
+    "./src/toast-region.ts",
+    "./dist/toast-region.js",
     "./src/tag-field.ts",
     "./dist/tag-field.js",
     "./src/tree.ts",
@@ -195,6 +197,11 @@
       "uniaria-source": "./src/tag-group.ts",
       "types": "./dist/tag-group.d.ts",
       "default": "./dist/tag-group.js"
+    },
+    "./toast-region": {
+      "uniaria-source": "./src/toast-region.ts",
+      "types": "./dist/toast-region.d.ts",
+      "default": "./dist/toast-region.js"
     },
     "./tag-field": {
       "uniaria-source": "./src/tag-field.ts",

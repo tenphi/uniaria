@@ -197,6 +197,40 @@ describe('modalityTracker', () => {
     ).toBe(false);
   });
 
+  it('stays on the keyboard when a scroll sends the resting pointer a move', () => {
+    const tracker = modalityTracker(window);
+    const move = (y: number) =>
+      document.body.dispatchEvent(
+        new PointerEvent('pointermove', {
+          bubbles: true,
+          pointerId: 1,
+          clientX: 31,
+          clientY: y,
+        }),
+      );
+    move(47);
+    expect(tracker.get()).toBe('pointer');
+    // PageDown scrolls the page, and WebKit then tells the pointer it moved.
+    document.body.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true }),
+    );
+    move(47);
+    expect(tracker.get()).toBe('keyboard');
+    expect(tracker.isFocusVisible()).toBe(true);
+    move(48);
+    expect(tracker.get()).toBe('pointer');
+  });
+
+  it('knows the window lost focus only once it did', () => {
+    const tracker = modalityTracker(window);
+    window.dispatchEvent(new FocusEvent('focus'));
+    expect(tracker.isWindowBlurred!()).toBe(false);
+    window.dispatchEvent(new FocusEvent('blur'));
+    expect(tracker.isWindowBlurred!()).toBe(true);
+    window.dispatchEvent(new FocusEvent('focus'));
+    expect(tracker.isWindowBlurred!()).toBe(false);
+  });
+
   it('notifies with no event when set explicitly', () => {
     const tracker = modalityTracker(window);
     const listener = vi.fn();
