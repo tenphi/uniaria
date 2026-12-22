@@ -10,6 +10,7 @@
 import type { DomPartProps } from '../../dom';
 import type { Composed, PartProps, SetupContext } from '../../runtime';
 import { prop } from '../../runtime';
+import { passProps } from '../pass-props';
 import { field } from './field';
 
 /**
@@ -88,21 +89,34 @@ export function labelControl<Part extends string>(
   const { props } = ctx;
   const labelling = ctx.use(
     field,
-    () => ({
-      isInvalid: (options.isInvalid ?? props.isInvalid)?.(),
-      isRequired: (options.isRequired ?? props.isRequired)?.(),
-      isDisabled: (options.isDisabled ?? props.isDisabled)?.(),
-      isReadOnly: (options.isReadOnly ?? props.isReadOnly)?.(),
-      controlId: options.controlId?.(),
-      labelElementType: props.labelElementType(),
-      labelledBy: references([
-        props.labelledBy(),
-        ...(options.labelledBy?.() ?? []),
-      ]),
-      describedBy: references([
-        props.describedBy(),
-        ...(options.describedBy?.() ?? []),
-      ]),
+    passProps(props, ['labelElementType'], {
+      get isInvalid() {
+        return (options.isInvalid ?? props.isInvalid)?.();
+      },
+      get isRequired() {
+        return (options.isRequired ?? props.isRequired)?.();
+      },
+      get isDisabled() {
+        return (options.isDisabled ?? props.isDisabled)?.();
+      },
+      get isReadOnly() {
+        return (options.isReadOnly ?? props.isReadOnly)?.();
+      },
+      get controlId() {
+        return options.controlId?.();
+      },
+      get labelledBy() {
+        return references([
+          props.labelledBy(),
+          ...(options.labelledBy?.() ?? []),
+        ]);
+      },
+      get describedBy() {
+        return references([
+          props.describedBy(),
+          ...(options.describedBy?.() ?? []),
+        ]);
+      },
     }),
     { parts: { control: options.control, ...options.parts } },
   );

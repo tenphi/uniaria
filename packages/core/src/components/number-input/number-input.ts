@@ -68,6 +68,7 @@ import { onFormReset } from '../../dom/form-reset';
 import type { ChangeOptions } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { NO_ITEM_PARTS, button } from '../button/button';
+import { passProps } from '../pass-props';
 import { textInput } from '../text-input/text-input';
 import { addDecimal, clamp, roundToStepPrecision, snapToStep } from './number';
 
@@ -559,8 +560,10 @@ export const numberInput = defineBehavior({
     // back at once.
     const editing = ctx.use(
       textInput,
-      () => ({
-        value: text(),
+      passProps(props, [], {
+        get value() {
+          return text();
+        },
         onValueChange: (value: string) => {
           if (isPartial(value)) type(value);
           else editing.api.revert();

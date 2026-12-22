@@ -56,6 +56,7 @@ import type { Name } from '../form/values';
 import { keyList, keysOf } from '../listbox/keys';
 import { listbox, optionTooltipSource } from '../listbox/listbox';
 import { renderedKeysChange, virtualProps } from '../listbox/virtual-list';
+import { passProps } from '../pass-props';
 import { popover } from '../popover/popover';
 import {
   linkOptionTooltip,
@@ -200,8 +201,7 @@ export const select = defineBehavior({
       controlId: props.triggerId,
     });
     // The field's own, or its form's. The controls below take them as
-    // getters: a composed definition runs its props on every prop read, and
-    // these read Field's.
+    // getters, since these read Field's.
     const isDisabled = labelling.api.isDisabled;
     const isReadOnly = labelling.api.isReadOnly;
 
@@ -209,42 +209,49 @@ export const select = defineBehavior({
     // has none of its own, and isn't required or invalid itself.
     const list = ctx.use(
       listbox,
-      () => ({
-        items: props.items(),
-        getKey: props.getKey(),
-        getTextValue: props.getTextValue(),
-        isItemDisabled: props.isItemDisabled(),
-        getChildren: props.getChildren(),
-        disabledKeys: props.disabledKeys(),
-        value: value.get(),
-        onValueChange: (next: readonly string[], details: ChangeDetails) =>
-          setValue(next, details),
-        selectionMode: props.selectionMode(),
-        get isDisabled() {
-          return isDisabled();
+      passProps(
+        props,
+        [
+          'items',
+          'getKey',
+          'getTextValue',
+          'isItemDisabled',
+          'getChildren',
+          'disabledKeys',
+          'selectionMode',
+          'shouldFocusWrap',
+          'listId',
+          'virtualizer',
+          'itemSize',
+          'shouldMeasureItems',
+          'overscan',
+          'initialItemCount',
+        ],
+        {
+          get value() {
+            return value.get();
+          },
+          onValueChange: (next: readonly string[], details: ChangeDetails) =>
+            setValue(next, details),
+          get isDisabled() {
+            return isDisabled();
+          },
+          get isReadOnly() {
+            return isReadOnly();
+          },
+          shouldFocusOnHover: true,
+          onRenderedKeysChange: (detail: {
+            keys: readonly string[];
+            sections: readonly string[];
+          }) => ctx.emit('renderedKeysChange', detail),
+          // Choosing an option closes the list in single mode (Selection).
+          onAction: () => {
+            if (!isMultiple()) {
+              close(changeOf('option', undefined, partElement(ctx, 'list')));
+            }
+          },
         },
-        get isReadOnly() {
-          return isReadOnly();
-        },
-        shouldFocusWrap: props.shouldFocusWrap(),
-        shouldFocusOnHover: true,
-        listId: props.listId(),
-        virtualizer: props.virtualizer(),
-        itemSize: props.itemSize(),
-        shouldMeasureItems: props.shouldMeasureItems(),
-        overscan: props.overscan(),
-        initialItemCount: props.initialItemCount(),
-        onRenderedKeysChange: (detail: {
-          keys: readonly string[];
-          sections: readonly string[];
-        }) => ctx.emit('renderedKeysChange', detail),
-        // Choosing an option closes the list in single mode (Selection).
-        onAction: () => {
-          if (!isMultiple()) {
-            close(changeOf('option', undefined, partElement(ctx, 'list')));
-          }
-        },
-      }),
+      ),
       { parts: { root: null, label: null, description: null, error: null } },
     );
     const collection = () => list.api.collection();
@@ -303,19 +310,22 @@ export const select = defineBehavior({
 
     const layer = ctx.use(
       popover,
-      () => ({
-        isOpen: isOpen.get(),
-        onOpenChange: (next: boolean, details: ChangeDetails) => {
-          closeReason = next ? null : details.reason;
-          return isOpen.set(next, details);
+      passProps(
+        props,
+        ['positionArea', 'positionTryFallbacks', 'shouldBlockOutsidePress'],
+        {
+          get isOpen() {
+            return isOpen.get();
+          },
+          onOpenChange: (next: boolean, details: ChangeDetails) => {
+            closeReason = next ? null : details.reason;
+            return isOpen.set(next, details);
+          },
+          get isDisabled() {
+            return isDisabled();
+          },
         },
-        get isDisabled() {
-          return isDisabled();
-        },
-        positionArea: props.positionArea(),
-        positionTryFallbacks: props.positionTryFallbacks(),
-        shouldBlockOutsidePress: props.shouldBlockOutsidePress(),
-      }),
+      ),
       {
         parts: {
           root: 'popover',

@@ -40,6 +40,7 @@ import type {
 } from '../autocomplete/autocomplete';
 import { keyList, keysOf } from '../listbox/keys';
 import { renderedKeysChange, virtualProps } from '../listbox/virtual-list';
+import { passProps } from '../pass-props';
 import { popover } from '../popover/popover';
 import { optionTooltipLink } from '../tooltip/link';
 
@@ -184,8 +185,6 @@ export const combobox = defineBehavior({
     const value = keyList(props.value);
     const isOpen = props.isOpen;
     // The field's own, or its form's, once Autocomplete is composed below.
-    // Popover takes it as a getter: a composed definition runs its props on
-    // every prop read, and these read Field's.
     const formed: {
       field?: { isDisabled(): boolean; isReadOnly(): boolean };
     } = {};
@@ -198,8 +197,10 @@ export const combobox = defineBehavior({
     // into view: watchers run in the order they're composed.
     const layer = ctx.use(
       popover,
-      () => ({
-        isOpen: isOpen.get(),
+      passProps(props, ['positionArea', 'positionTryFallbacks'], {
+        get isOpen() {
+          return isOpen.get();
+        },
         onOpenChange: (next: boolean, details: ChangeDetails) =>
           isOpen.set(next, details),
         isNonModal: true,
@@ -215,8 +216,6 @@ export const combobox = defineBehavior({
           !['wrapper', 'button'].some((part) =>
             partElement(ctx, part)?.contains(target),
           ),
-        positionArea: props.positionArea(),
-        positionTryFallbacks: props.positionTryFallbacks(),
       }),
       {
         parts: {
@@ -263,57 +262,69 @@ export const combobox = defineBehavior({
 
     const search = ctx.use(
       autocomplete,
-      () => ({
-        items: props.items(),
-        getKey: props.getKey(),
-        getTextValue: props.getTextValue(),
-        isItemDisabled: props.isItemDisabled(),
-        getChildren: props.getChildren(),
-        disabledKeys: props.disabledKeys(),
-        value: value.get(),
-        onValueChange: (next: readonly string[], details: ChangeDetails) =>
-          setValue(next, details),
-        // A getter: the value's text reads Autocomplete's options, and they
-        // read these props.
-        get inputValue() {
-          return committedText();
+      passProps(
+        props,
+        [
+          'items',
+          'getKey',
+          'getTextValue',
+          'isItemDisabled',
+          'getChildren',
+          'disabledKeys',
+          'filter',
+          'getKeywords',
+          'isLoading',
+          'loadingDelay',
+          'isDisabled',
+          'isReadOnly',
+          'isRequired',
+          'isInvalid',
+          'shouldFocusWrap',
+          'locale',
+          'buttonLabel',
+          'optionCountAnnouncement',
+          'inputId',
+          'listId',
+          'labelElementType',
+          'labelledBy',
+          'describedBy',
+          'virtualizer',
+          'itemSize',
+          'shouldMeasureItems',
+          'overscan',
+          'initialItemCount',
+        ],
+        {
+          get value() {
+            return value.get();
+          },
+          onValueChange: (next: readonly string[], details: ChangeDetails) =>
+            setValue(next, details),
+          // A getter: the value's text reads Autocomplete's options, and they
+          // read these props.
+          get inputValue() {
+            return committedText();
+          },
+          onInputChange: (next: string, details: ChangeDetails) =>
+            props.inputValue.set(next, details),
+          hasPopup: true,
+          get isOpen() {
+            return isOpen.get();
+          },
+          onOpenChange: (next: boolean, details: ChangeDetails) =>
+            isOpen.set(next, details),
+          get popupTrigger() {
+            return props.popoverTrigger();
+          },
+          onRenderedKeysChange: (detail: {
+            keys: readonly string[];
+            sections: readonly string[];
+          }) => ctx.emit('renderedKeysChange', detail),
+          onAction: (key: string) => onChosen(key),
+          onFocusChange: (isFocusWithin: boolean) =>
+            onFocusChange(isFocusWithin),
         },
-        onInputChange: (next: string, details: ChangeDetails) =>
-          props.inputValue.set(next, details),
-        hasPopup: true,
-        isOpen: isOpen.get(),
-        onOpenChange: (next: boolean, details: ChangeDetails) =>
-          isOpen.set(next, details),
-        popupTrigger: props.popoverTrigger(),
-        filter: props.filter(),
-        getKeywords: props.getKeywords(),
-        isLoading: props.isLoading(),
-        loadingDelay: props.loadingDelay(),
-        isDisabled: props.isDisabled(),
-        isReadOnly: props.isReadOnly(),
-        isRequired: props.isRequired(),
-        isInvalid: props.isInvalid(),
-        shouldFocusWrap: props.shouldFocusWrap(),
-        locale: props.locale(),
-        buttonLabel: props.buttonLabel(),
-        optionCountAnnouncement: props.optionCountAnnouncement(),
-        inputId: props.inputId(),
-        listId: props.listId(),
-        labelElementType: props.labelElementType(),
-        labelledBy: props.labelledBy(),
-        describedBy: props.describedBy(),
-        virtualizer: props.virtualizer(),
-        itemSize: props.itemSize(),
-        shouldMeasureItems: props.shouldMeasureItems(),
-        overscan: props.overscan(),
-        initialItemCount: props.initialItemCount(),
-        onRenderedKeysChange: (detail: {
-          keys: readonly string[];
-          sections: readonly string[];
-        }) => ctx.emit('renderedKeysChange', detail),
-        onAction: (key: string) => onChosen(key),
-        onFocusChange: (isFocusWithin: boolean) => onFocusChange(isFocusWithin),
-      }),
+      ),
       { parts: { popup: 'popover' }, links: [optionTooltipLink] },
     );
     composed.options = search.api.collection;

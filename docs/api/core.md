@@ -423,7 +423,12 @@ connect: ({ props, api }) => {
 ```
 
 - `props` is a function, read on every access. Pass this component's props
-  and callbacks through it to receive the composed one's events.
+  and callbacks through it to receive the composed one's events. It runs
+  again for every prop the composed definition reads, so when it computes
+  values, return one object with getters made once
+  (`get value() { return props.value.get(); }`): only the prop that is read
+  is then computed. In a composition of several levels, building the whole
+  object each time multiplies at every level.
 - The composed definition renders on this component's parts of the same
   name. `options.parts` maps them instead: `{ parts: { root: 'trigger' } }`.
   `null` leaves a part out; it still gets an id, and the composed definition

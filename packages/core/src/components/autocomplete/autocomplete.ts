@@ -55,6 +55,7 @@ import {
 import { keyList, keysOf } from '../listbox/keys';
 import { listbox, optionTooltipSource } from '../listbox/listbox';
 import { renderedKeysChange, virtualProps } from '../listbox/virtual-list';
+import { passProps } from '../pass-props';
 import { textInput } from '../text-input/text-input';
 import { linkOptionTooltip, optionTooltipLink } from '../tooltip/link';
 
@@ -276,8 +277,7 @@ export const autocomplete = defineBehavior({
       controlId: props.inputId,
     });
     // Its own, or the form's of the field that binds it (Combobox). The
-    // controls below take them as getters: a composed definition runs its
-    // props on every prop read, and these read Field's.
+    // controls below take them as getters, since these read Field's.
     const isDisabled = labelling.api.isDisabled;
     const isReadOnly = labelling.api.isReadOnly;
 
@@ -415,8 +415,10 @@ export const autocomplete = defineBehavior({
     // value; what typing does besides is `onInput` below.
     const editing = ctx.use(
       textInput,
-      () => ({
-        value: inputValue.get(),
+      passProps(props, [], {
+        get value() {
+          return inputValue.get();
+        },
         onValueChange: (typed: string, details: ChangeDetails) =>
           inputValue.set(typed, details),
         get isDisabled() {
@@ -523,39 +525,50 @@ export const autocomplete = defineBehavior({
 
     const list = ctx.use(
       listbox,
-      () => ({
-        items: shownItems(),
-        getKey: props.getKey(),
-        getTextValue: props.getTextValue(),
-        isItemDisabled: props.isItemDisabled(),
-        getChildren: shownChildren,
-        disabledKeys: props.disabledKeys(),
-        value: value.get(),
-        onValueChange: (next: readonly string[], details: ChangeDetails) =>
-          value.set(next, details),
-        selectionMode: props.selectionMode(),
-        get isDisabled() {
-          return isDisabled();
+      passProps(
+        props,
+        [
+          'getKey',
+          'getTextValue',
+          'isItemDisabled',
+          'disabledKeys',
+          'selectionMode',
+          'shouldFocusWrap',
+          'listId',
+          'virtualizer',
+          'itemSize',
+          'shouldMeasureItems',
+          'overscan',
+          'initialItemCount',
+        ],
+        {
+          get items() {
+            return shownItems();
+          },
+          getChildren: shownChildren,
+          get value() {
+            return value.get();
+          },
+          onValueChange: (next: readonly string[], details: ChangeDetails) =>
+            value.set(next, details),
+          get isDisabled() {
+            return isDisabled();
+          },
+          get isReadOnly() {
+            return isReadOnly();
+          },
+          // Inline, hover highlights on the pointer's moves instead (below).
+          get shouldFocusOnHover() {
+            return isPopup();
+          },
+          shouldUseVirtualFocus: true,
+          onRenderedKeysChange: (detail: {
+            keys: readonly string[];
+            sections: readonly string[];
+          }) => ctx.emit('renderedKeysChange', detail),
+          onAction: (key: string) => ctx.emit('action', key),
         },
-        get isReadOnly() {
-          return isReadOnly();
-        },
-        shouldFocusWrap: props.shouldFocusWrap(),
-        // Inline, hover highlights on the pointer's moves instead (below).
-        shouldFocusOnHover: isPopup(),
-        shouldUseVirtualFocus: true,
-        listId: props.listId(),
-        virtualizer: props.virtualizer(),
-        itemSize: props.itemSize(),
-        shouldMeasureItems: props.shouldMeasureItems(),
-        overscan: props.overscan(),
-        initialItemCount: props.initialItemCount(),
-        onRenderedKeysChange: (detail: {
-          keys: readonly string[];
-          sections: readonly string[];
-        }) => ctx.emit('renderedKeysChange', detail),
-        onAction: (key: string) => ctx.emit('action', key),
-      }),
+      ),
       // Autocomplete's Field labels the input and the list.
       { parts: { root: null, label: null, description: null, error: null } },
     );
