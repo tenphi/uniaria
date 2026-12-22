@@ -2,10 +2,12 @@
 
 import { combobox } from '@uniaria/core/combobox';
 
+import { itemSupport } from './items';
 import type { NamedCollectionHook, NamedStateHook } from './named-hooks';
 import { namedHook } from './named-hooks';
-import type { BehaviorHandle } from './use-behavior';
-import { useBehaviorState } from './use-behavior';
+import { ownerSupport } from './owners';
+import type { BehaviorHandle } from './use-instance';
+import { useBehaviorState } from './use-instance';
 
 /** What `useCombobox` returns. */
 export type ComboboxHandle = BehaviorHandle<typeof combobox>;
@@ -14,6 +16,7 @@ export type ComboboxHandle = BehaviorHandle<typeof combobox>;
 export const useCombobox: NamedCollectionHook<typeof combobox> = namedHook(
   'Combobox',
   combobox,
+  { items: itemSupport, owners: ownerSupport },
 ) as NamedCollectionHook<typeof combobox>;
 
 /** `useBehaviorState` for Combobox: one value of its state. */

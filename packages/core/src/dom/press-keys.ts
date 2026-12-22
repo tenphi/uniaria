@@ -22,11 +22,11 @@ import { isAnchorLink, openLink } from './link';
 import { isMac } from './platform';
 import { isInside, isOwnEvent } from './press-engine';
 import type { PressEngine } from './press-engine';
-import type { DomItemHandlers } from './types';
+import type { DomSharedHandlers } from './types';
 import { isVirtualClick } from './virtual-click';
 
 export interface PressKeys {
-  readonly handlers: Pick<DomItemHandlers, 'keydown' | 'keyup'>;
+  readonly handlers: Pick<DomSharedHandlers, 'keydown' | 'keyup'>;
   /**
    * The click is a nested control's own, or the one a key press that just
    * ran causes: neither presses.
@@ -217,7 +217,7 @@ export function createPressKeys(engine: PressEngine): PressKeys {
       return true;
     },
     handlers: {
-      keydown(event, key) {
+      keydown(event, key = '') {
         const target = element(key);
         if (!target || !isOwnEvent(event, target)) return;
         // A link, checkbox or field inside the part takes its own keys.
@@ -256,7 +256,7 @@ export function createPressKeys(engine: PressEngine): PressKeys {
         );
         engine.listen(target.ownerDocument, 'keyup', onKeyUp, true);
       },
-      keyup(event, key) {
+      keyup(event, key = '') {
         const target = element(key);
         if (!target || !isDisabled(key) || !isOwnEvent(event, target)) return;
         if (isNestedControl(originOf(event), target)) return;

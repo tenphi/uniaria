@@ -35,6 +35,7 @@ export type {
   Politeness,
 } from './announcer';
 export { createBinder } from './binder';
+export { createHostBinder } from './host-binder';
 export { isConsumedClick } from './consumed-click';
 export { createContextMenu, createItemContextMenu } from './context-menu';
 export type {
@@ -46,7 +47,7 @@ export type {
 } from './context-menu';
 export { isComposing, navigationIntentOf } from './events';
 export { isDevelopment, isDevelopmentMode, warn } from '#dev';
-export type { Binder, BinderOptions, ItemTarget } from './binder';
+export type { Binder, ItemTarget } from './binder';
 export { createFocus, createPressFocus } from './focus';
 export type { Focus, FocusOptions } from './focus';
 export { createFocusScope } from './focus-scope';

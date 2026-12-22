@@ -4,8 +4,8 @@ import { fieldset } from '@uniaria/core/fieldset';
 
 import type { NamedHook, NamedStateHook } from './named-hooks';
 import { namedHook } from './named-hooks';
-import type { BehaviorHandle } from './use-behavior';
-import { useBehaviorState } from './use-behavior';
+import type { BehaviorHandle } from './use-instance';
+import { useBehaviorState } from './use-instance';
 
 /** What `useFieldset` returns. */
 export type FieldsetHandle = BehaviorHandle<typeof fieldset>;

@@ -53,6 +53,12 @@ rules, types narrowed to the component. `props` may be left out. Each entry
 imports only its own definition, so an app bundles only the components it
 uses.
 
+A hook also leaves out what its component doesn't use: `useButton` has no
+code for items or owners, so it is smaller than `useBehavior(button)`. If
+a component you define yourself names one of UniAria's as its `owner`, use
+`useBehavior` for that owner; development warns when a hook leaves out what
+its component needs.
+
 The hooks of the collection components (`useListbox`, `useSelect`,
 `useCombobox`, `useAutocomplete`, `useTabs`) take the item's type from
 `items`, so

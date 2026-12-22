@@ -2,9 +2,11 @@
 
 import { tagField } from '@uniaria/core/tag-field';
 
+import { itemSupport } from './items';
 import type { NamedCollectionHook, NamedStateHook } from './named-hooks';
 import { namedHook } from './named-hooks';
-import type { BehaviorHandle } from './use-behavior';
+import { ownerSupport } from './owners';
+import type { BehaviorHandle } from './use-instance';
 import { useBehaviorState } from './use-behavior-state';
 
 /** What `useTagField` returns. */
@@ -19,6 +21,7 @@ export type TagFieldHandle = BehaviorHandle<typeof tagField>;
 export const useTagField: NamedCollectionHook<typeof tagField> = namedHook(
   'TagField',
   tagField,
+  { items: itemSupport, owners: ownerSupport },
 ) as NamedCollectionHook<typeof tagField>;
 
 /** `useBehaviorState` for TagField: one value of its state, as a ref. */

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { Span } from '../collections';
 import { createInstance, defineBehavior } from '../runtime';
 import type { ChangeOptions } from '../runtime';
-import { createBinder } from './binder';
+import { createHostBinder } from './host-binder';
 import { createSpans } from './spans';
 import type {
   SpanChange,
@@ -114,7 +114,7 @@ function mount({
   host.append(root);
   document.body.append(host);
   const instance = createInstance(calendar, { props: {} });
-  const binder = createBinder(instance, { host });
+  const binder = createHostBinder(instance, host);
   binder.attach('root', root);
   for (const [name, track] of trackElements) {
     binder.attachItem('track', name, track);

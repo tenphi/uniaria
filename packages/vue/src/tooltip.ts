@@ -4,7 +4,8 @@ import { tooltip } from '@uniaria/core/tooltip';
 
 import type { NamedHook, NamedStateHook } from './named-hooks';
 import { namedHook } from './named-hooks';
-import type { BehaviorHandle } from './use-behavior';
+import { ownerSupport } from './owners';
+import type { BehaviorHandle } from './use-instance';
 import { useBehaviorState } from './use-behavior-state';
 
 /** What `useTooltip` returns. */
@@ -14,6 +15,7 @@ export type TooltipHandle = BehaviorHandle<typeof tooltip>;
 export const useTooltip: NamedHook<typeof tooltip> = namedHook(
   'Tooltip',
   tooltip,
+  { owners: ownerSupport },
 );
 
 /** `useBehaviorState` for Tooltip: one value of its state, as a ref. */

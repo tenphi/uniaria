@@ -2,10 +2,11 @@
 
 import { tabs } from '@uniaria/core/tabs';
 
+import { itemSupport } from './items';
 import type { NamedCollectionHook, NamedStateHook } from './named-hooks';
 import { namedHook } from './named-hooks';
-import type { BehaviorHandle } from './use-behavior';
-import { useBehaviorState } from './use-behavior';
+import type { BehaviorHandle } from './use-instance';
+import { useBehaviorState } from './use-instance';
 
 /** What `useTabs` returns. */
 export type TabsHandle = BehaviorHandle<typeof tabs>;
@@ -14,6 +15,7 @@ export type TabsHandle = BehaviorHandle<typeof tabs>;
 export const useTabs: NamedCollectionHook<typeof tabs> = namedHook(
   'Tabs',
   tabs,
+  { items: itemSupport },
 ) as NamedCollectionHook<typeof tabs>;
 
 /** `useBehaviorState` for Tabs: one value of its state. */

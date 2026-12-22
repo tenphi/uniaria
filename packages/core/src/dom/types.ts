@@ -23,6 +23,14 @@ export type DomItemHandlers = {
   ) => void;
 };
 
+/** Handlers that serve a part, which has no key, and an item part alike. */
+export type DomSharedHandlers = {
+  readonly [K in keyof HTMLElementEventMap]?: (
+    event: HTMLElementEventMap[K],
+    key?: string,
+  ) => void;
+};
+
 export interface DomPartProps {
   readonly attrs: Readonly<Record<string, string | undefined>>;
   readonly on?: DomHandlers;

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createInstance, defineBehavior, itemId, prop } from '../runtime';
 import { createBinder } from './binder';
+import { createHostBinder } from './host-binder';
 
 const toy = defineBehavior({
   name: 'toy',
@@ -247,7 +248,7 @@ describe('createBinder', () => {
   it('dispatches to both elements after two parts swap them', () => {
     const { host, root, item } = setup();
     const instance = createInstance(toy);
-    const binder = createBinder(instance, { host });
+    const binder = createHostBinder(instance, host);
     binder.attach('root', root);
     binder.attach('item', item);
     binder.start();
@@ -286,7 +287,7 @@ describe('createBinder', () => {
       )!;
       const panel = host.querySelector<HTMLElement>('[data-element="Panel"]')!;
       const instance = createInstance(disclosure, { id: 'd', props });
-      const binder = createBinder(instance, { host });
+      const binder = createHostBinder(instance, host);
       binder.attach('trigger', trigger);
       binder.attach('panel', panel);
       instance.start();
@@ -421,7 +422,7 @@ describe('createBinder', () => {
       const { host } = setup(html);
       const [first, second] = host.querySelectorAll<HTMLElement>('button');
       const instance = createInstance(panel, { id: 'p' });
-      const binder = createBinder(instance, { host });
+      const binder = createHostBinder(instance, host);
       binder.attach('trigger', first!);
       instance.start();
       binder.start();
@@ -503,7 +504,7 @@ describe('createBinder', () => {
     it('delegates bubbling events from descendants of a part', () => {
       const { host, root } = setup();
       const instance = createInstance(toy);
-      const binder = createBinder(instance, { host });
+      const binder = createHostBinder(instance, host);
       binder.attach('root', root);
       binder.start();
 
@@ -514,7 +515,7 @@ describe('createBinder', () => {
     it('delegates events that do not bubble only from the part itself', () => {
       const { host, root } = setup();
       const instance = createInstance(toy);
-      const binder = createBinder(instance, { host });
+      const binder = createHostBinder(instance, host);
       binder.attach('root', root);
       binder.start();
 
@@ -549,7 +550,7 @@ describe('createBinder', () => {
       const { root, item, host } = setup(
         '<div data-uni="nested"><p data-element="Item"><span>Go</span></p></div>',
       );
-      const binder = createBinder(createInstance(nested), { host });
+      const binder = createHostBinder(createInstance(nested), host);
       binder.attach('root', root);
       binder.attach('item', item);
       binder.start();
@@ -565,7 +566,7 @@ describe('createBinder', () => {
     it('removes its listeners on stop', () => {
       const { host, root } = setup();
       const instance = createInstance(toy);
-      const binder = createBinder(instance, { host });
+      const binder = createHostBinder(instance, host);
       binder.attach('root', root);
       binder.start();
       binder.stop();
@@ -602,7 +603,7 @@ describe('createBinder', () => {
       const onRoot = vi.spyOn(root, 'addEventListener');
       const onDocument = vi.spyOn(document, 'addEventListener');
       const { definition } = heard(['uni-a', 'uni-b']);
-      const binder = createBinder(createInstance(definition), { host });
+      const binder = createHostBinder(createInstance(definition), host);
       binder.attach('root', root);
       binder.start();
 
@@ -631,12 +632,13 @@ describe('createBinder', () => {
       const removed = vi.spyOn(document, 'removeEventListener');
       const firstHeard = heard(['uni-c']);
       const secondHeard = heard(['uni-c']);
-      const firstBinder = createBinder(createInstance(firstHeard.definition), {
-        host: first.host,
-      });
-      const secondBinder = createBinder(
+      const firstBinder = createHostBinder(
+        createInstance(firstHeard.definition),
+        first.host,
+      );
+      const secondBinder = createHostBinder(
         createInstance(secondHeard.definition),
-        { host: second.host },
+        second.host,
       );
       firstBinder.attach('root', first.root);
       secondBinder.attach('root', second.root);
@@ -695,9 +697,10 @@ describe('createBinder', () => {
         part: HTMLElement,
         stops = false,
       ) => {
-        const binder = createBinder(createInstance(logging(name, stops)), {
+        const binder = createHostBinder(
+          createInstance(logging(name, stops)),
           host,
-        });
+        );
         binder.attach('root', part);
         binder.start();
         return binder;
@@ -720,7 +723,7 @@ describe('createBinder', () => {
     it('runs after the listeners on the path, which can prevent an event first', () => {
       const { host, root } = setup();
       const instance = createInstance(toy);
-      const binder = createBinder(instance, { host });
+      const binder = createHostBinder(instance, host);
       binder.attach('root', root);
       binder.start();
       const order: string[] = [];
@@ -766,7 +769,7 @@ describe('createBinder', () => {
       const { host, root } = setup('<input data-element="Input" />');
       const input = root as HTMLInputElement;
       const instance = createInstance(field);
-      const binder = createBinder(instance, { host });
+      const binder = createHostBinder(instance, host);
       binder.attach('input', input);
       instance.start();
       binder.start();
@@ -819,7 +822,7 @@ describe('createBinder', () => {
       const root = host.querySelector<HTMLElement>('[data-uni="toy"]')!;
       const onShadow = vi.spyOn(shadow, 'addEventListener');
       const instance = createInstance(toy);
-      const binder = createBinder(instance, { host });
+      const binder = createHostBinder(instance, host);
       binder.attach('root', root);
       binder.start();
 
@@ -887,7 +890,7 @@ describe('createBinder with item parts', () => {
   it('writes every item part when it starts, and only invalidated keys after', async () => {
     const { host, row } = setupRows();
     const instance = createInstance(rows);
-    const binder = createBinder(instance, { host });
+    const binder = createHostBinder(instance, host);
     for (const key of ['a', 'b', 'c']) binder.attachItem('row', key, row(key));
     row('c').removeAttribute('data-element');
 
@@ -915,7 +918,7 @@ describe('createBinder with item parts', () => {
     const label = document.createElement('span');
     row('a').append(label);
     const instance = createInstance(rows);
-    const binder = createBinder(instance, { host });
+    const binder = createHostBinder(instance, host);
     binder.attachItem('row', 'a', row('a'));
     instance.start();
     binder.start();
@@ -933,7 +936,7 @@ describe('createBinder with item parts', () => {
   it('removes what it wrote from an item element it lets go', () => {
     const { host, row } = setupRows(['a', 'b']);
     const instance = createInstance(rows);
-    const binder = createBinder(instance, { host });
+    const binder = createHostBinder(instance, host);
     binder.attachItem('row', 'a', row('a'));
     instance.start();
     binder.start();
@@ -957,7 +960,7 @@ describe('createBinder with item parts', () => {
     const first = row('a');
     const second = row('b');
     const instance = createInstance(rows);
-    const binder = createBinder(instance, { host });
+    const binder = createHostBinder(instance, host);
     binder.attachItem('row', 'a', first);
     binder.attachItem('row', 'b', second);
     binder.start();
@@ -980,7 +983,7 @@ describe('createBinder with item parts', () => {
   it('stops writing and dispatching to a detached item', () => {
     const { host, row } = setupRows(['a', 'b']);
     const instance = createInstance(rows);
-    const binder = createBinder(instance, { host });
+    const binder = createHostBinder(instance, host);
     binder.attachItem('row', 'a', row('a'));
     binder.attachItem('row', 'b', row('b'));
     binder.start();

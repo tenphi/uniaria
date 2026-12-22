@@ -214,6 +214,8 @@ async function bundleSize(implementation: Implementation): Promise<Size> {
       },
       rolldownOptions: {
         external: (id) => /^react(-dom)?($|\/)/.test(id),
+        // Vite leaves the whitespace in a library's ES build.
+        output: { minify: true },
       },
     },
   });

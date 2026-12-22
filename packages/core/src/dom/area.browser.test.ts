@@ -4,7 +4,7 @@ import { bindable, createInstance, defineBehavior, prop } from '../runtime';
 import type { ChangeOptions } from '../runtime';
 import { createArea } from './area';
 import type { Area, AreaOptions, AreaValue } from './area';
-import { createBinder } from './binder';
+import { createHostBinder } from './host-binder';
 
 const stops: (() => void)[] = [];
 afterEach(() => {
@@ -96,7 +96,7 @@ function mount({
   const instance = createInstance(definition, {
     props: controlled ? { value, onValueChange } : {},
   });
-  const binder = createBinder(instance, { host });
+  const binder = createHostBinder(instance, host);
   binder.attach('root', root);
   binder.attach('thumb', thumb);
   binder.attach('xInput', xInput);

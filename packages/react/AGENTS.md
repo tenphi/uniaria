@@ -14,6 +14,11 @@ for internal state". Local rules:
   state hook is `useBehaviorState` itself, typed for the component, so an
   entry costs a few dozen bytes. JSDoc is stripped from the emitted
   JavaScript and kept in the declarations.
+- Code only some definitions need is a half of its own, `src/items.ts` (item
+  parts) or `src/owners.ts` (owners, inherited links), which `useInstance()`
+  takes. `useBehavior` passes both; a named hook passes those its definition
+  needs, so Button bundles neither (#457). `src/named-hooks.test.ts` fails for
+  a hook that leaves out one it needs.
 - `mergeProps(...props)` combines part props with the consumer's: handlers
   run from the last props to the first and stop at a prevented default,
   refs combine through a cache per pair (a new ref each render would detach

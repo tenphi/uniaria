@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createBinder } from '../../dom';
+import { createHostBinder } from '../../dom';
 import type { ChangeDetails } from '../../runtime';
 import { createInstance } from '../../runtime';
 import type { SplitterLayout } from './splitter';
@@ -52,7 +52,7 @@ function start({ isInShadowRoot = false } = {}) {
     instance.setProps({ ...props, ...more } as never);
     instance.sync();
   };
-  const binder = createBinder(instance, { host });
+  const binder = createHostBinder(instance, host);
   binder.attach('root', host.querySelector('[data-uni="splitter"]'));
   for (const element of host.querySelectorAll<HTMLElement>('[data-key]')) {
     const part = element.dataset.element!.toLowerCase();

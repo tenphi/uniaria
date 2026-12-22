@@ -3,7 +3,7 @@ import { userEvent } from 'vitest/browser';
 
 import { bindable, createInstance, defineBehavior, prop } from '../runtime';
 import type { ChangeDetails } from '../runtime';
-import { createBinder } from './binder';
+import { createHostBinder } from './host-binder';
 import { changeOf } from './change';
 import { createInputHistory } from './input-history';
 import type { DomPartProps } from './types';
@@ -84,7 +84,7 @@ function mount(
       ? { history, value: '', onValueChange }
       : { history, onValueChange },
   });
-  const binder = createBinder(instance, { host });
+  const binder = createHostBinder(instance, host);
   binder.attach('input', field);
   instance.start();
   binder.start();

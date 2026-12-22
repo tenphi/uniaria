@@ -15,18 +15,18 @@ floor.
 
 |                                     | Plain button | React Aria | UniAria | UniAria, state read |
 | ----------------------------------- | -----------: | ---------: | ------: | ------------------: |
-| Mount 1000 (ms, in page)            |         14.4 |       70.5 |    92.3 |               105.4 |
-| Mount 1000 (ms, main thread)        |         30.2 |       89.6 |   110.3 |               127.0 |
-| JS heap after mount (MB)            |          0.7 |       10.2 |    13.9 |                14.7 |
-| Hover 200 buttons (ms, main thread) |        467.4 |      941.1 |   812.1 |               935.9 |
-| Hover 200 buttons (ms, script)      |         28.7 |      156.5 |    55.8 |               145.0 |
-| Click 100 buttons (ms, main thread) |        101.6 |      337.5 |   201.3 |               334.5 |
-| Click 100 buttons (ms, script)      |         15.2 |      159.8 |    56.7 |               138.6 |
-| Tab 200 times (ms, main thread)     |        102.9 |      386.9 |   179.9 |               320.2 |
-| Tab 200 times (ms, script)          |          8.0 |      155.1 |    33.7 |               114.8 |
-| Disable all 1000 (ms, in page)      |          6.9 |       51.2 |    37.7 |                38.9 |
-| Enable all 1000 (ms, in page)       |          3.6 |       45.2 |    31.0 |                36.9 |
-| Unmount 1000 (ms, in page)          |          3.9 |        9.1 |    17.8 |                18.5 |
+| Mount 1000 (ms, in page)            |         20.1 |       75.5 |    79.2 |                90.1 |
+| Mount 1000 (ms, main thread)        |         37.4 |       93.0 |    98.4 |               109.1 |
+| JS heap after mount (MB)            |          0.7 |       10.2 |     9.5 |                10.4 |
+| Hover 200 buttons (ms, main thread) |        618.8 |     1166.1 |  1051.7 |              1172.7 |
+| Hover 200 buttons (ms, script)      |         32.7 |      185.5 |    76.4 |               164.2 |
+| Click 100 buttons (ms, main thread) |        123.0 |      459.7 |   240.0 |               376.4 |
+| Click 100 buttons (ms, script)      |         16.8 |      195.5 |    62.1 |               146.3 |
+| Tab 200 times (ms, main thread)     |        154.3 |      533.5 |   290.9 |               446.5 |
+| Tab 200 times (ms, script)          |         11.0 |      176.4 |    45.5 |               121.6 |
+| Disable all 1000 (ms, in page)      |          7.6 |       54.5 |    38.9 |                35.8 |
+| Enable all 1000 (ms, in page)       |          4.7 |       57.3 |    33.1 |                36.8 |
+| Unmount 1000 (ms, in page)          |          4.2 |       10.4 |    16.2 |                19.0 |
 
 ## Renders
 
@@ -43,6 +43,6 @@ Each button alone, React excluded.
 
 |               | Plain button | React Aria | UniAria | UniAria, state read |
 | ------------- | -----------: | ---------: | ------: | ------------------: |
-| Minified (kB) |          0.5 |       42.7 |    71.2 |                71.9 |
-| gzip (kB)     |          0.3 |       11.7 |    22.0 |                22.3 |
-| brotli (kB)   |          0.3 |       10.5 |    19.6 |                19.9 |
+| Minified (kB) |          0.4 |       29.8 |    48.2 |                48.7 |
+| gzip (kB)     |          0.3 |       10.2 |    17.7 |                17.9 |
+| brotli (kB)   |          0.2 |        9.2 |    16.1 |                16.3 |

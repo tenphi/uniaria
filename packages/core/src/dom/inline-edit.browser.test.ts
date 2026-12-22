@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
 import { createInstance, defineBehavior, prop } from '../runtime';
-import { createBinder } from './binder';
+import { createHostBinder } from './host-binder';
 import { createInlineEdit } from './inline-edit';
 import type { InlineEditDetails, InlineEditOptions } from './inline-edit';
 
@@ -64,7 +64,7 @@ function mount(options: Options = {}, { isTextarea = false } = {}) {
   host.append(row);
   document.body.append(host, other);
   const instance = createInstance(title, { props: {} });
-  const binder = createBinder(instance, { host });
+  const binder = createHostBinder(instance, host);
   binder.attach('display', display);
   instance.start();
   binder.start();

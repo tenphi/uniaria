@@ -3,10 +3,11 @@
  * 2026-10-15). Each has the same features: press, hover, a focus ring and the
  * state data attributes. Test and benchmark support; not exported.
  *
- * - `UniButton`: UniAria as designed. The component reads no interaction state,
+ * - `UniButton`: UniAria as designed, through its own hook, as the docs show.
+ *   The component reads no interaction state,
  *   so it renders once and the binder writes state attributes to the element.
  * - `UniSharedButton`: the component reads all of Button's public state with
- *   `useBehaviorState`, as a design system that renders from state would,
+ *   `useButtonState`, as a design system that renders from state would,
  *   so it re-renders on every change, as React Aria does.
  * - `AriaButton`: React Aria's hooks (`useButton`, `useHover`, `useFocusRing`)
  *   writing the same data attributes from React state, the way React Aria
@@ -16,12 +17,16 @@
  * Every component counts its renders in `renders`.
  */
 
-import { button } from '@uniaria/core/button';
 import type { ReactNode } from 'react';
 import { useRef } from 'react';
-import { mergeProps, useButton, useFocusRing, useHover } from 'react-aria';
+import {
+  mergeProps,
+  useButton as useAriaButton,
+  useFocusRing,
+  useHover,
+} from 'react-aria';
 
-import { useBehavior, useBehaviorState } from '../use-behavior';
+import { useButton, useButtonState } from '../button';
 
 export interface ButtonRenderState {
   readonly isPressed: boolean;
@@ -55,7 +60,7 @@ export function UniButton({
   isDisabled = false,
 }: CompareButtonProps) {
   renders.count++;
-  const ui = useBehavior(button, { onPress, isDisabled });
+  const ui = useButton({ onPress, isDisabled });
   // A render prop sees the state of this render only: nothing re-renders it.
   return (
     <button {...ui.parts.root}>
@@ -70,8 +75,8 @@ export function UniSharedButton({
   isDisabled = false,
 }: CompareButtonProps) {
   renders.count++;
-  const ui = useBehavior(button, { onPress, isDisabled });
-  const state = useBehaviorState(ui, (current) => current);
+  const ui = useButton({ onPress, isDisabled });
+  const state = useButtonState(ui, (current) => current);
   return <button {...ui.parts.root}>{content(children, state)}</button>;
 }
 
@@ -82,7 +87,10 @@ export function AriaButton({
 }: CompareButtonProps) {
   renders.count++;
   const ref = useRef<HTMLButtonElement>(null);
-  const { buttonProps, isPressed } = useButton({ onPress, isDisabled }, ref);
+  const { buttonProps, isPressed } = useAriaButton(
+    { onPress, isDisabled },
+    ref,
+  );
   const { hoverProps, isHovered } = useHover({ isDisabled });
   const { focusProps, isFocused, isFocusVisible } = useFocusRing();
   const state = { isPressed, isHovered, isFocused, isFocusVisible, isDisabled };

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { changeOf, createBinder } from '../../dom';
+import { changeOf, createHostBinder } from '../../dom';
 import { createInstance } from '../../runtime';
 import type { ChangeDetails } from '../../runtime';
 import { textInput } from './text-input';
@@ -33,7 +33,7 @@ function start(props: Record<string, unknown> = {}) {
     props: props as never,
     env: { document },
   });
-  const binder = createBinder(instance, { host: form });
+  const binder = createHostBinder(instance, form);
   binder.attach('root', input);
   instance.start();
   binder.start();
@@ -180,7 +180,7 @@ function startTextarea(props: Record<string, unknown> = {}, style = '') {
     props: props as never,
     env: { document },
   });
-  const binder = createBinder(instance, { host: document.body });
+  const binder = createHostBinder(instance, document.body);
   binder.attach('root', textarea);
   instance.start();
   binder.start();
@@ -626,7 +626,7 @@ describe('in a disabled fieldset', () => {
       props: props as never,
       env: { document },
     });
-    const binder = createBinder(instance, { host: set });
+    const binder = createHostBinder(instance, set);
     binder.attach('root', input);
     instance.start();
     binder.start();
@@ -677,7 +677,7 @@ describe('in a disabled fieldset', () => {
       } as never,
       env: { document },
     });
-    const binder = createBinder(instance, { host: set });
+    const binder = createHostBinder(instance, set);
     binder.attach('root', textarea);
     instance.start();
     binder.start();

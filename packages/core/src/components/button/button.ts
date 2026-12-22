@@ -26,25 +26,33 @@
  *
  * A definition that composes Button can give it a long press (Menu's
  * trigger in long press mode, Menu spec, Pointer and touch): `addLongPress()`
- * on its internal `api.press`, with a description of its own, which the root
- * names (`api.describeLongPress()`). Button's own props have none, so it
- * doesn't bundle one (#457).
+ * on its internal `api.press()`, with a description of its own, which the
+ * root names (`api.describeLongPress()`). Button's own props have none, so
+ * it doesn't bundle one (#457).
+ *
+ * Until the first event reaches it, a button is only its attributes and what
+ * must be there by then: the pressable root, the input tracker and the
+ * fieldset around it. Press, hover and focus are made with that event
+ * (`dom/lazy.ts`, #457).
  */
 
 import {
   changeOf,
-  createFieldsetDisabled,
   createFocus,
   createHover,
   createPending,
   isDevelopmentMode,
   mergeHandlers,
   partEffect,
-  partElement,
   warn,
 } from '../../dom';
 import type { DomPartProps, PressEvent } from '../../dom';
+import { followFieldsets } from '../../dom/fieldset';
+import { focusedElementIn } from '../../dom/focusable';
+import { lazy, lazyHandlers } from '../../dom/lazy';
+import { modalityTrackerFor } from '../../dom/modality';
 import { createPlainPress } from '../../dom/press';
+import { preparePressable } from '../../dom/press-engine';
 import { defineBehavior, event, prop } from '../../runtime';
 import { linkTooltip, relationAttributes, tooltipLink } from '../tooltip/link';
 
@@ -76,7 +84,20 @@ export const TRIGGER_PARTS = {
 
 /** The parts referenced or hovered only while rendered. */
 const OPTIONAL_PARTS = ['label', 'description', 'frame'] as const;
-type OptionalPart = (typeof OPTIONAL_PARTS)[number];
+
+const rootHandlers = lazyHandlers([
+  'pointerdown',
+  'mousedown',
+  'pointerenter',
+  'pointerleave',
+  'dragstart',
+  'click',
+  'keydown',
+  'keyup',
+  'focusin',
+  'focusout',
+]);
+const frameHandlers = lazyHandlers(['pointerenter', 'pointerleave']);
 
 function role(isLink: boolean, isNative: boolean, isDisabled: boolean) {
   // An `a` without `href` has no role, so a disabled link needs one.
@@ -117,23 +138,19 @@ export const button = defineBehavior({
     focusChange: event<boolean>(),
   },
   setup(ctx) {
-    // Only parts with an element are referenced or hovered, as Field's.
-    // React attaches elements before `start()`, so the effect reads them
-    // then; the watch follows parts added or removed later.
-    const present = () =>
-      OPTIONAL_PARTS.filter((part) => ctx.element(part) !== null).join(' ');
-    const rendered = ctx.state('');
-    ctx.effect(() => rendered.set(present()));
-    ctx.watch(present, (value) => rendered.set(value));
-    const isRendered = (part: OptionalPart) =>
-      rendered.get().split(' ').includes(part);
+    // Only parts with an element are referenced or hovered, as Field's. A
+    // part added or removed later is a change by itself; React attaches the
+    // first ones before `start()`, which is none, so the start makes one.
+    const isRendered = (part: (typeof OPTIONAL_PARTS)[number]) =>
+      ctx.element(part) !== null;
+    const hasParts = ctx.state(false);
+    ctx.effect(() => hasParts.set(OPTIONAL_PARTS.some(isRendered)));
 
     // Its own `isDisabled`, or a disabled fieldset around it (Field spec, A
     // disabled fieldset).
-    const isInDisabledFieldset = createFieldsetDisabled(ctx, () =>
-      partElement(ctx, 'root'),
-    );
-    const isDisabled = () => ctx.props.isDisabled() || isInDisabledFieldset();
+    const isInDisabledFieldset = ctx.state(false);
+    const isDisabled = () =>
+      ctx.props.isDisabled() || isInDisabledFieldset.get();
 
     const pending = createPending(ctx, {
       part: 'root',
@@ -141,30 +158,62 @@ export const button = defineBehavior({
       announcement: ctx.props.pendingAnnouncement,
     });
 
-    let longPressDescriptionId: (() => string | undefined) | undefined;
-    const press = createPlainPress(ctx, {
-      part: 'root',
-      // Pending refuses presses as disabled does, and prevents the click
-      // that would submit a form or follow a link again (Pending).
-      isDisabled: () => isDisabled() || pending.isPending(),
-      shouldPreventFocusOnPress: ctx.props.shouldPreventFocusOnPress,
-      onPressStart: (detail) => ctx.emit('pressStart', detail),
-      onPressEnd: (detail) => ctx.emit('pressEnd', detail),
-      onPress: (detail) =>
-        void pending.track(
-          ctx.emit('press', detail, changeOf('press', detail)),
+    const interactions = lazy(() => {
+      const press = createPlainPress(ctx, {
+        part: 'root',
+        // Pending refuses presses as disabled does, and prevents the click
+        // that would submit a form or follow a link again (Pending).
+        isDisabled: () => isDisabled() || pending.isPending(),
+        shouldPreventFocusOnPress: ctx.props.shouldPreventFocusOnPress,
+        onPressStart: (detail) => ctx.emit('pressStart', detail),
+        onPressEnd: (detail) => ctx.emit('pressEnd', detail),
+        onPress: (detail) =>
+          void pending.track(
+            ctx.emit('press', detail, changeOf('press', detail)),
+          ),
+      });
+      // Over the frame while one is rendered: the button, an extra or a gap
+      // between them.
+      const hover = createHover(ctx, {
+        part: () => (isRendered('frame') ? 'frame' : 'root'),
+        isDisabled,
+      });
+      const focus = createFocus(ctx, 'root');
+      ctx.watch(focus.isFocused, (isFocused) => {
+        ctx.emit('focusChange', isFocused);
+      });
+      return {
+        press,
+        hover,
+        focus,
+        handlers: mergeHandlers(
+          press.handlers,
+          hover.handlersFor('root'),
+          focus.handlers,
         ),
+        frameHandlers: hover.handlersFor('frame'),
+      };
     });
-    // Over the frame while one is rendered: the button, an extra or a gap
-    // between them.
-    const hover = createHover(ctx, {
-      part: () => (isRendered('frame') ? 'frame' : 'root'),
-      isDisabled,
+
+    partEffect(ctx, 'root', (root) => {
+      // Started early, so it has seen the input that comes before the first
+      // focus or hover.
+      modalityTrackerFor(root);
+      const release = preparePressable(root);
+      const update = (value: boolean) =>
+        ctx.batch(() => isInDisabledFieldset.set(value));
+      const stop = followFieldsets(root, update);
+      // Focused before it was a button: autofocus, or the press that loaded
+      // UniAria.
+      if (focusedElementIn(root) === root) interactions.get();
+      return () => {
+        release();
+        stop?.();
+        update(false);
+      };
     });
-    const focus = createFocus(ctx, 'root');
-    ctx.watch(focus.isFocused, (isFocused) => {
-      ctx.emit('focusChange', isFocused);
-    });
+
+    let longPressDescriptionId: (() => string | undefined) | undefined;
     // Hover over the root alone, so an extra's own tooltip doesn't open
     // this one as well.
     const tooltip = linkTooltip(ctx, {
@@ -189,19 +238,16 @@ export const button = defineBehavior({
       tooltip,
       isRendered,
       isDisabled,
-      isPressed: press.isPressed,
-      isHovered: hover.isHovered,
-      isFocused: focus.isFocused,
-      isFocusVisible: focus.isFocusVisible,
-      isPending: () => pending.isPending(),
-      handlers: mergeHandlers(
-        press.handlers,
-        hover.handlersFor('root'),
-        focus.handlers,
-      ),
-      frameHandlers: hover.handlersFor('frame'),
+      isPressed: () => interactions.made()?.press.isPressed() ?? false,
+      isHovered: () => interactions.made()?.hover.isHovered() ?? false,
+      isFocused: () => interactions.made()?.focus.isFocused() ?? false,
+      isFocusVisible: () =>
+        interactions.made()?.focus.isFocusVisible() ?? false,
+      isPending: pending.isPending,
+      handlers: rootHandlers(ctx, () => interactions.get().handlers),
+      frameHandlers: frameHandlers(ctx, () => interactions.get().frameHandlers),
       // For a composing definition only: see the module notes.
-      press: press.engine,
+      press: () => interactions.get().press.engine,
       longPressDescriptionId: () => longPressDescriptionId?.(),
       /**
        * The id of the hidden description that tells how to long press, or

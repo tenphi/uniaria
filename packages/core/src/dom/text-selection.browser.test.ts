@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createInstance, defineBehavior, prop } from '../runtime';
-import { createBinder } from './binder';
+import { createHostBinder } from './host-binder';
 import { createPress } from './press';
 import { disableTextSelection, restoreTextSelection } from './text-selection';
 
@@ -23,7 +23,7 @@ function mount(style?: string) {
   const root = host.querySelector<HTMLElement>('[data-uni="pressable"]')!;
   if (style !== undefined) root.setAttribute('style', style);
   const instance = createInstance(pressable);
-  const binder = createBinder(instance, { host });
+  const binder = createHostBinder(instance, host);
   binder.attach('root', root);
   instance.start();
   binder.start();

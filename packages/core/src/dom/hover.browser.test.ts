@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
 import { createInstance, defineBehavior, prop } from '../runtime';
-import { createBinder } from './binder';
+import { createHostBinder } from './host-binder';
 import { createHover, createItemHover } from './hover';
 import { createItemPress } from './press';
 import { mergePartProps } from './types';
@@ -32,7 +32,7 @@ function mount(props: { isDisabled?: boolean } = {}) {
   const root = host.querySelector<HTMLElement>('[data-uni="hoverable"]')!;
   const outside = host.querySelector<HTMLElement>('#outside')!;
   const instance = createInstance(hoverable, { props });
-  const binder = createBinder(instance, { host });
+  const binder = createHostBinder(instance, host);
   binder.attach('root', root);
   instance.start();
   binder.start();
@@ -160,7 +160,7 @@ function mountItems() {
     .join('');
   document.body.append(host);
   const instance = createInstance(hoverableItems);
-  const binder = createBinder(instance, { host });
+  const binder = createHostBinder(instance, host);
   const item = (key: string) =>
     host.querySelector<HTMLElement>(`[data-key="${key}"]`)!;
   for (const key of 'abc') binder.attachItem('item', key, item(key));

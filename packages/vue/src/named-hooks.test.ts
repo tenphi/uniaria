@@ -1,4 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { defineBehavior } from '@uniaria/core';
+import { select } from '@uniaria/core/select';
+import { describe, expect, it, vi } from 'vitest';
+import { createSSRApp, defineComponent } from 'vue';
+import { renderToString } from 'vue/server-renderer';
+
+import { namedHook } from './named-hooks';
 
 /** Each component's entry has a hook and a state hook named after it. */
 const ENTRIES = {
@@ -40,6 +46,19 @@ const ENTRIES = {
 const pascal = (subpath: string) =>
   subpath.replace(/(?:^|-)(\w)/g, (_, letter: string) => letter.toUpperCase());
 
+/** What rendering a component that calls `useIt` warns about. */
+async function warningsOf(useIt: () => unknown): Promise<string> {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  const It = defineComponent(() => {
+    useIt();
+    return () => null;
+  });
+  await renderToString(createSSRApp(It));
+  const warnings = warn.mock.calls.join('\n');
+  warn.mockRestore();
+  return warnings;
+}
+
 describe('named hooks', () => {
   it.each(Object.entries(ENTRIES))(
     '%s has use<Name> and use<Name>State',
@@ -55,4 +74,40 @@ describe('named hooks', () => {
       );
     },
   );
+
+  it.each(Object.entries(ENTRIES))(
+    '%s has the halves of the adapter it needs',
+    async (subpath, load) => {
+      const entry = (await load()) as unknown as Record<string, () => unknown>;
+      expect(await warningsOf(entry[`use${pascal(subpath)}`]!)).not.toContain(
+        'leaves out',
+      );
+    },
+  );
+
+  it('warns about a half it leaves out', async () => {
+    expect(await warningsOf(namedHook('Select', select))).toContain(
+      'select: its composable leaves out',
+    );
+    // A component another one names as its owner answers for it in the DOM.
+    const board = defineBehavior({
+      name: 'board',
+      parts: ['root'],
+      props: {},
+      setup: () => ({}),
+      connect: () => ({ root: { attrs: {} } }),
+    });
+    expect(await warningsOf(namedHook('Board', board))).toBe('');
+    defineBehavior({
+      name: 'badge',
+      parts: ['root'],
+      props: {},
+      owner: { definition: board, attribute: 'board' },
+      setup: () => ({}),
+      connect: () => ({ root: { attrs: {} } }),
+    });
+    expect(await warningsOf(namedHook('Board', board))).toContain(
+      'board: its composable leaves out',
+    );
+  });
 });

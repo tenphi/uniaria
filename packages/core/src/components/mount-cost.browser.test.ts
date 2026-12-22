@@ -20,15 +20,15 @@ import { definitions } from './definitions.fixture';
 
 /** Maps, sets and observers each instance makes, for what pages have many of. */
 const LIMITS: Readonly<Record<string, number>> = {
-  button: 4,
-  checkbox: 5,
-  disclosure: 5,
-  field: 4,
-  radio: 5,
-  switch: 5,
-  'text-field': 6,
-  'toggle-button': 5,
-  tooltip: 4,
+  button: 3,
+  checkbox: 4,
+  disclosure: 4,
+  field: 3,
+  radio: 4,
+  switch: 4,
+  'text-field': 5,
+  'toggle-button': 4,
+  tooltip: 3,
 };
 
 const COUNTED = [

@@ -2,9 +2,11 @@
 
 import { select } from '@uniaria/core/select';
 
+import { itemSupport } from './items';
 import type { NamedCollectionHook, NamedStateHook } from './named-hooks';
 import { namedHook } from './named-hooks';
-import type { BehaviorHandle } from './use-behavior';
+import { ownerSupport } from './owners';
+import type { BehaviorHandle } from './use-instance';
 import { useBehaviorState } from './use-behavior-state';
 
 /** What `useSelect` returns. */
@@ -14,6 +16,7 @@ export type SelectHandle = BehaviorHandle<typeof select>;
 export const useSelect: NamedCollectionHook<typeof select> = namedHook(
   'Select',
   select,
+  { items: itemSupport, owners: ownerSupport },
 ) as NamedCollectionHook<typeof select>;
 
 /** `useBehaviorState` for Select: one value of its state, as a ref. */

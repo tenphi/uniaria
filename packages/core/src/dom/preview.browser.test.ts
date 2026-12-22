@@ -4,7 +4,7 @@ import { commands } from 'vitest/browser';
 import { createInstance, defineBehavior } from '../runtime';
 import type { ChangeDetails } from '../runtime';
 import { destroyAnnouncer } from './announcer';
-import { createBinder } from './binder';
+import { createHostBinder } from './host-binder';
 import { changeOf } from './change';
 import { isConsumedClick } from './consumed-click';
 import { createPreview } from './preview';
@@ -158,7 +158,7 @@ function mount({
   host.append(root);
   document.body.append(host, outside);
   const instance = createInstance(fonts, { props: {} });
-  const binder = createBinder(instance, { host });
+  const binder = createHostBinder(instance, host);
   binder.attach('root', root);
   for (const [key, element] of elements) {
     binder.attachItem('option', key, element);

@@ -4,7 +4,8 @@ import { disclosure } from '@uniaria/core/disclosure';
 
 import type { NamedHook, NamedStateHook } from './named-hooks';
 import { namedHook } from './named-hooks';
-import type { BehaviorHandle } from './use-behavior';
+import { ownerSupport } from './owners';
+import type { BehaviorHandle } from './use-instance';
 import { useBehaviorState } from './use-behavior-state';
 
 /** What `useDisclosure` returns. */
@@ -14,6 +15,7 @@ export type DisclosureHandle = BehaviorHandle<typeof disclosure>;
 export const useDisclosure: NamedHook<typeof disclosure> = namedHook(
   'Disclosure',
   disclosure,
+  { owners: ownerSupport },
 );
 
 /** `useBehaviorState` for Disclosure: one value of its state, as a ref. */

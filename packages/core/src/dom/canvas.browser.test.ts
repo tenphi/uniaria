@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { bindable, createInstance, defineBehavior } from '../runtime';
 import type { ChangeOptions } from '../runtime';
-import { createBinder } from './binder';
+import { createHostBinder } from './host-binder';
 import { createViewport } from './canvas';
 import type { CanvasView, Viewport, ViewportOptions } from './canvas';
 import { modalityTrackerFor } from './modality';
@@ -88,7 +88,7 @@ function mount({ view, options = {}, surfaceStyle = '' }: MountOptions = {}) {
   host.append(surface);
   document.body.append(host);
   const instance = createInstance(definition, { props: {} });
-  const binder = createBinder(instance, { host });
+  const binder = createHostBinder(instance, host);
   binder.attach('root', surface);
   binder.attach('world', world);
   instance.start();

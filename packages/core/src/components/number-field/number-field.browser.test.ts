@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from 'vitest';
 
-import { createBinder, destroyAnnouncer } from '../../dom';
+import { createBinder, createHostBinder, destroyAnnouncer } from '../../dom';
 import { createInstance } from '../../runtime';
 import { numberField } from './number-field';
 
@@ -308,7 +308,7 @@ function scrubbing(
   const fieldset = document.createElement('fieldset');
   if (isInFieldset) fieldset.append(host);
   document.body.append(isInFieldset ? fieldset : host);
-  const binder = createBinder(instance, { host });
+  const binder = createHostBinder(instance, host);
   binder.attach('scrubArea', area);
   binder.attach('input', input);
   binder.attach('scrubCursor', cursor);

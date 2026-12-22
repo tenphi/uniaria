@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
-import { createBinder } from '../../dom';
+import { createHostBinder } from '../../dom';
 import { createInstance } from '../../runtime';
 import type { ChangeDetails, Instance } from '../../runtime';
 import { button } from '../button/button';
@@ -33,7 +33,7 @@ function mount(props: Record<string, unknown> = {}) {
   const instance: Instance<typeof dialog> = createInstance(dialog, {
     props: props as never,
   });
-  const binder = createBinder(instance, { host });
+  const binder = createHostBinder(instance, host);
   binder.attach('trigger', element('trigger'));
   binder.attach('root', element('dialog'));
   binder.attach('title', element('title'));
@@ -182,7 +182,7 @@ describe('Dialog openForResult() and close(returnValue)', () => {
         onPress: () => (result = instance.actions.openForResult()),
       },
     });
-    const binder = createBinder(opening, { host });
+    const binder = createHostBinder(opening, host);
     binder.attach('root', opener);
     opening.start();
     binder.start();
@@ -263,7 +263,7 @@ describe('Dialog inside another', () => {
     const instance: Instance<typeof dialog> = createInstance(dialog, {
       props: props as never,
     });
-    const binder = createBinder(instance, { host });
+    const binder = createHostBinder(instance, host);
     for (const [part, element] of Object.entries(parts)) {
       binder.attach(part as never, element);
     }

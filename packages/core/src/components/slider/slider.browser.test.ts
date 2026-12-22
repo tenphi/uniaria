@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
-import { createBinder } from '../../dom';
+import { createHostBinder } from '../../dom';
 import { createInstance } from '../../runtime';
 import { slider } from './slider';
 
@@ -61,7 +61,7 @@ function start(
     props: props as never,
     env: { document },
   });
-  const binder = createBinder(instance, { host });
+  const binder = createHostBinder(instance, host);
   /** Attaches the parts in `container`, as the element finds them. */
   const attachIn = (container: Element) => {
     for (const element of container.querySelectorAll<HTMLElement>(

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createInstance, defineBehavior, prop } from '../runtime';
-import { createBinder } from './binder';
+import { createHostBinder } from './host-binder';
 import {
   createIndicator,
   directionBetween,
@@ -186,7 +186,7 @@ function bound(parent: ParentNode = document.body) {
   const { box, container, tab } = list();
   if (parent !== document.body) parent.append(box);
   const instance = createInstance(strip, { props: { target: 'b' } });
-  const binder = createBinder(instance, { host: box });
+  const binder = createHostBinder(instance, box);
   binder.attach('list', container);
   for (const name of ['a', 'b', 'c']) binder.attachItem('tab', name, tab(name));
   instance.start();

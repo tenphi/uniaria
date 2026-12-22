@@ -2,9 +2,10 @@
 
 import { tree } from '@uniaria/core/tree';
 
+import { itemSupport } from './items';
 import type { NamedCollectionHook, NamedStateHook } from './named-hooks';
 import { namedHook } from './named-hooks';
-import type { BehaviorHandle } from './use-behavior';
+import type { BehaviorHandle } from './use-instance';
 import { useBehaviorState } from './use-behavior-state';
 
 /** What `useTree` returns. */
@@ -17,6 +18,7 @@ export type TreeHandle = BehaviorHandle<typeof tree>;
 export const useTree: NamedCollectionHook<typeof tree> = namedHook(
   'Tree',
   tree,
+  { items: itemSupport },
 ) as NamedCollectionHook<typeof tree>;
 
 /** `useBehaviorState` for Tree: one value of its state, as a ref. */

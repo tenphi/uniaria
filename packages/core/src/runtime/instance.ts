@@ -38,7 +38,7 @@ import type { ChangeOptions } from './change';
 import { createChangeDetails } from './change';
 import type { ObservedChange } from './observe';
 import { reportChange } from './observe';
-import { recordOf, sharedRecordOf } from './record';
+import { isBatched, recordOf, sharedRecordOf, viewOf } from './record';
 import type { BindableSpec, EventsSchema, PropsSchema } from './schema';
 import { callbackName, stateName } from './schema';
 import { createStore } from './store';
@@ -225,8 +225,10 @@ interface Facts {
   readonly markers: ReadonlyMap<string, readonly [string, string]>;
   /** The links it may read, never changed. */
   readonly links: ReadonlySet<LinkKey>;
-  /** A record with a value per part. */
+  /** A record with a value per part, for a consumer. */
   readonly partRecord: ReturnType<typeof recordOf>;
+  /** The same, only read by name. */
+  readonly partView: ReturnType<typeof viewOf>;
 }
 
 const factsOf = new WeakMap<AnyDefinition, Facts>();
@@ -253,6 +255,7 @@ function facts(definition: AnyDefinition): Facts {
       markers,
       links: new Set(definition.links),
       partRecord: recordOf(definition.parts),
+      partView: viewOf(definition.parts),
     };
     factsOf.set(definition, result);
   }
@@ -396,6 +399,7 @@ export function createInstance<D extends AnyDefinition>(
     markers,
     links,
     partRecord: ownRecord,
+    partView: ownView,
   } = facts(definition);
   /** The id a part has without the consumer's. */
   const ownId = (part: string) =>
@@ -936,6 +940,7 @@ export function createInstance<D extends AnyDefinition>(
     on: NonNullable<ItemPartProps['on']>,
     key = '',
   ): NonNullable<PartProps['on']> => {
+    if (key === '' && isBatched(on)) return on as NonNullable<PartProps['on']>;
     const made: Record<string, PartHandler> = {};
     return sharedRecordOf(Object.keys(on).filter((type) => on[type]))(
       (type) =>
@@ -1117,7 +1122,7 @@ export function createInstance<D extends AnyDefinition>(
       const raw = definition.connect(view) as Record<string, ItemPartProps>;
       // Only the parts someone reads: the ones rendered.
       const read: Record<string, PartProps> = {};
-      const parts = ownRecord(
+      const parts = ownView(
         (part) =>
           (read[part] ??= finished(
             part,

@@ -335,7 +335,7 @@ which gives each handler its real event type, and read part elements with
 
 ## The DOM binder
 
-`createBinder(instance, { host? })` in `packages/core/src/dom/binder.ts` is
+`createBinder(instance)` in `packages/core/src/dom/binder.ts` is
 shared by every adapter. An adapter renders each part once and hands the
 binder its element: React and Vue through the part's `ref`, an element
 through part discovery. From then on the binder subscribes to the store, runs
@@ -386,7 +386,8 @@ framework render happens. This is the reason UniAria exists.
 
 ### React
 
-`useBehavior(definition, props)` in `packages/react/src/use-behavior.ts`:
+`useBehavior(definition, props)`, whose work is in
+`packages/react/src/use-instance.ts`:
 
 1. Creates the instance on the first render, with an id from `useId()`. Later
    renders call `setProps()`, silently. React may never commit a render (a
@@ -428,7 +429,14 @@ entry of its own, `@uniaria/react/<name>`, with two named hooks.
 `namedHook()` in `src/named-hooks.ts` and named for React DevTools;
 `use<Name>State` is `useBehaviorState` itself, typed for the component. An
 entry is two typed constants, so it costs a few dozen bytes on top of its
-definition. The collection components' hooks take the item's type from
+definition.
+
+Two halves of the adapter are only for some definitions: item parts
+(`src/items.ts`), and owners with inherited links (`src/owners.ts`).
+`useBehavior` has both, since it takes any definition. A named hook gets only
+those its definition needs, as `namedHook()`'s last argument, which leaves
+about 3 kB out of Button (#457). Development warns when a hook leaves out
+one its definition needs, and `src/named-hooks.test.ts` checks them all. The collection components' hooks take the item's type from
 `items`, so their accessors (`getKey`, `getTextValue`) know it.
 
 `mergeProps(...props)` combines part props with the consumer's own:
@@ -439,8 +447,8 @@ replaces nothing.
 
 ### Vue
 
-`useBehavior(definition, props)` in `packages/vue/src/use-behavior.ts`,
-called in `setup()`:
+`useBehavior(definition, props)`, called in `setup()`, whose work is in
+`packages/vue/src/use-instance.ts`:
 
 1. Creates the instance in setup, with an id from Vue's `useId()`. Props come
    as a getter, a ref, a reactive object or a plain object; a pre-flush
@@ -468,7 +476,8 @@ notification changes the value a render last read, so a prop change renders
 once. Owners go through `provide()`: every `useBehavior` provides its
 instance, and finds its owner by `inject()` during setup. Each component
 has named composables in `@uniaria/vue/<name>` (`useButton`,
-`useButtonState`), built as React's are.
+`useButtonState`), built as React's are, with only the halves of the adapter
+its definition needs.
 
 ### Custom elements
 
@@ -808,7 +817,8 @@ any framework around it see plain DOM.
   element connects before the parser adds its children, so parts often
   arrive after `start()`: anything that needs a part element goes through
   `partEffect()`.
-- **Listeners are delegated from the root.** The binder adds each part's
+- **Listeners are delegated from the root.** The elements' binder
+  (`createHostBinder()` in `dom/host-binder.ts`) adds each part's
   listeners on the host's root node, the document or a shadow root, as React
   delegates from its root container. Events that bubble are handled in the
   bubble phase, so the consumer's listeners on the path run first and can

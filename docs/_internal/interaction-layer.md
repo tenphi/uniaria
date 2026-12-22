@@ -114,6 +114,16 @@ window's pressables after a pointer last went down (`isEarlierPress` in
 `createItemPress` does the same. Checked with a
 mouse in every browser, and with touch in Chromium alone; iOS needs a device.
 
+Since 2026-12-22 (#457), Button makes press, hover and focus with the first
+event that reaches it (`lazyHandlers` in `dom/lazy.ts`): a page has far more
+buttons than anyone presses. Two things can't wait, so Button does them as its
+root attaches: `preparePressable()`, which records that the part was there
+before the pointer went down (`isEarlierPress` above), and the input tracker,
+which must see the input that comes before the first focus. A root that has
+focus by then gets its interactions at once. `createPress` still does its own
+`preparePressable()`; `createPlainPress`, which a lazy definition uses, leaves
+it to the definition.
+
 Decided on 2026-12-07: a native control nested in a pressable part (a link,
 a button, any `<input>`, a `<select>`, a `<textarea>`, a `<summary>`,
 editable content) keeps its own Enter and Space. When the key's target
