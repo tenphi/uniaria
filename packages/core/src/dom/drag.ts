@@ -73,7 +73,7 @@
  */
 
 import { isComposing } from './events';
-import { isFocusable } from './focusable';
+import { focusFromPress, isFocusable } from './focusable';
 import type { PointerType } from './press';
 import { supportsPointerLock } from './support';
 import { disableTextSelection, restoreTextSelection } from './text-selection';
@@ -423,7 +423,7 @@ export function createDrag(
       element.ownerDocument.activeElement !== element &&
       isFocusable(element)
     ) {
-      element.focus({ preventScroll: true });
+      focusFromPress(element);
     }
     const doc = element.ownerDocument;
     const threshold = options.threshold ?? 0;

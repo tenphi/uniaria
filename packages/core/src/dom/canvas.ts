@@ -56,7 +56,7 @@ import { announce } from './announcer';
 import { requestChange } from './change';
 import { preventNextClick } from './drag';
 import { isComposing } from './events';
-import { isFocusable } from './focusable';
+import { focusFromPress, isFocusable } from './focusable';
 import { modalityTrackerFor } from './modality';
 import { isTextEntry } from './shortcuts';
 import type { DomHandlers, DomPartProps, InteractionContext } from './types';
@@ -561,7 +561,7 @@ export function createViewport(
     // A press on the background focuses the surface, as a click would; a
     // pan from an item, with the middle button or Space, leaves focus be.
     if (node.ownerDocument.activeElement !== node && isFocusable(node)) {
-      node.focus({ preventScroll: true });
+      focusFromPress(node);
     }
     startPan(event, node);
   };

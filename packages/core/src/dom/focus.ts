@@ -10,7 +10,7 @@
  * pressable.
  */
 
-import { focusedElementIn } from './focusable';
+import { focusedElementIn, focusFromPress } from './focusable';
 import { isFocusVisibleKey, modalityTrackerFor } from './modality';
 import type { DomHandlers, InteractionContext } from './types';
 import { partEffect, partElement } from './types';
@@ -162,7 +162,7 @@ export function createPressFocus(
       if (!control || !activates(target, control)) return;
       if (isPrevented && target === control) return;
       if (control.ownerDocument.activeElement === control) return;
-      control.focus({ preventScroll: true });
+      focusFromPress(control);
     };
     listen('pointerup', (upEvent) => {
       if (upEvent.pointerId !== press?.pointerId) return;

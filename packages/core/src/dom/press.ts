@@ -86,7 +86,7 @@
 
 import { isConsumedClick } from './consumed-click';
 import { createDescription } from './description';
-import { isFocusable } from './focusable';
+import { focusFromPress, isFocusable } from './focusable';
 import { isAnchorLink, openLink } from './link';
 import { isMac } from './platform';
 import { disableTextSelection, restoreTextSelection } from './text-selection';
@@ -451,9 +451,7 @@ export function createPlainPress(
   /** Focuses the part as a pointer press does, unless it leaves focus be. */
   const focusOnPress = (target: HTMLElement) => {
     if (options.shouldPreventFocusOnPress?.()) return;
-    if (target.ownerDocument.activeElement !== target) {
-      target.focus({ preventScroll: true });
-    }
+    if (target.ownerDocument.activeElement !== target) focusFromPress(target);
   };
 
   const leaveToControl = (control: EventTarget, key: string, doc: Document) => {
@@ -567,7 +565,9 @@ export function createPlainPress(
     // Aria, even when a press leaves focus alone: a touch focuses only on
     // release.
     if (target.ownerDocument.activeElement !== target && isFocusable(target)) {
-      target.focus({ preventScroll: true });
+      if (current.pointerType === 'keyboard') {
+        target.focus({ preventScroll: true });
+      } else focusFromPress(target);
     }
     isPressed.set(false);
     isHeld.set(true);
@@ -1066,9 +1066,7 @@ export function createItemPress(
   /** Focuses an item as a pointer press does, unless focus is to stay. */
   const focusItem = (target: HTMLElement) => {
     if (options.shouldPreventFocusOnPress?.()) return;
-    if (target.ownerDocument.activeElement !== target) {
-      target.focus({ preventScroll: true });
-    }
+    if (target.ownerDocument.activeElement !== target) focusFromPress(target);
   };
 
   const listen = <K extends keyof DocumentEventMap>(

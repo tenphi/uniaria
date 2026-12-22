@@ -222,6 +222,7 @@ describe('createPressFocus', () => {
     await pointer.down(label);
     await pointer.up();
     expect(document.activeElement).toBe(box);
+    expect(box.matches(':focus-visible')).toBe(false);
     expect(box.checked).toBe(true);
 
     await pointer.down(away);

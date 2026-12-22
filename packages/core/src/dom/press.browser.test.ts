@@ -770,6 +770,84 @@ describe('createPress on macOS', () => {
   });
 });
 
+describe('createPress and :focus-visible', () => {
+  function render() {
+    const host = root();
+    host.innerHTML = `
+      <div id="before" tabindex="0">Before</div>
+      <div id="part" role="button" tabindex="0">Go</div>`;
+    const before = host.querySelector<HTMLElement>('#before')!;
+    const part = host.querySelector<HTMLElement>('#part')!;
+    // Nothing has focus, as on a page just opened: browsers show the focus
+    // a script moves then.
+    expect(document.activeElement).toBe(document.body);
+    return { before, part, ...mountLogging(part) };
+  }
+
+  it('leaves it off when a mouse press focuses the part', async () => {
+    const { part, log } = render();
+    await pointer.down(part);
+    expect(document.activeElement).toBe(part);
+    expect(part.matches(':focus-visible')).toBe(false);
+    await pointer.up();
+    await expect.poll(() => log).toContain('press mouse');
+    expect(part.matches(':focus-visible')).toBe(false);
+  });
+
+  it('leaves it off when a touch focuses the part', async () => {
+    if (!(await input.uniTouchSupported())) return;
+    const { part, log } = render();
+    await input.uniTouch('touchStart', '#part', 'center');
+    await input.uniTouch('touchEnd');
+    expect(document.activeElement).toBe(part);
+    expect(part.matches(':focus-visible')).toBe(false);
+    await expect.poll(() => log).toContain('press touch');
+  });
+
+  it('leaves it off when focus comes from an element that shows it', async () => {
+    const { before, part } = render();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(before);
+    expect(before.matches(':focus-visible')).toBe(true);
+    await pointer.click(part);
+    expect(document.activeElement).toBe(part);
+    expect(part.matches(':focus-visible')).toBe(false);
+  });
+
+  it('leaves it to the browser when focus comes from an element that does not', async () => {
+    const { before, part } = render();
+    await pointer.click(before);
+    expect(document.activeElement).toBe(before);
+    const focus = vi.spyOn(part, 'focus');
+    await pointer.click(part);
+    expect(document.activeElement).toBe(part);
+    expect(part.matches(':focus-visible')).toBe(false);
+    // Turned off by hand, Chromium would keep it off for the keys after.
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+  });
+
+  it('leaves it off when focus comes from a shadow root that shows it', async () => {
+    const { before, part } = render();
+    before.removeAttribute('tabindex');
+    before.attachShadow({ mode: 'open' }).innerHTML =
+      '<div tabindex="0">Inside</div>';
+    await userEvent.tab();
+    expect(before.shadowRoot!.activeElement).not.toBeNull();
+    await pointer.click(part);
+    expect(document.activeElement).toBe(part);
+    expect(part.matches(':focus-visible')).toBe(false);
+  });
+
+  it('keeps it for focus from the keyboard, after a press too', async () => {
+    const { part } = render();
+    await pointer.click(part);
+    await userEvent.tab({ shift: true });
+    await userEvent.tab();
+    expect(document.activeElement).toBe(part);
+    expect(part.matches(':focus-visible')).toBe(true);
+  });
+});
+
 describe('createPress long press events', () => {
   const DELAY = 300;
 
@@ -870,6 +948,7 @@ describe('createPress long press events', () => {
     expect(document.activeElement).not.toBe(element);
     await expect.poll(() => log).toContain('longpress');
     expect(document.activeElement).toBe(element);
+    expect(element.matches(':focus-visible')).toBe(false);
     await pointer.up();
   });
 
@@ -889,6 +968,23 @@ describe('createPress long press events', () => {
       'end',
       'longpress',
     ]);
+  });
+
+  it('takes focus from a part inside with :focus-visible for a held key', async () => {
+    const { element, log } = mount(
+      { longPressPointerTypes: keys.pointerTypes },
+      '<div tabindex="0">Hold <span tabindex="0">here</span></div>',
+    );
+    // By Tab, as a keyboard user gets there: after a mouse press, Firefox
+    // shows focus a script moves only once a key has moved focus.
+    await userEvent.tab();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(element.querySelector('span'));
+    await input.uniKeyDown('Enter');
+    await expect.poll(() => log).toContain('longpress');
+    await input.uniKeyUp('Enter');
+    expect(document.activeElement).toBe(element);
+    expect(element.matches(':focus-visible')).toBe(true);
   });
 
   it("swallows the held key's repeats and keyup, then presses again", async () => {
@@ -1281,6 +1377,7 @@ describe('createItemPress', () => {
     await pointer.down(item('b'));
     expect(item('b').hasAttribute('data-pressed')).toBe(true);
     expect(document.activeElement).toBe(item('b'));
+    expect(item('b').matches(':focus-visible')).toBe(false);
     await pointer.up();
     await vi.waitFor(() =>
       expect(instance.api.log).toEqual([

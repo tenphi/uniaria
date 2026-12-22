@@ -148,6 +148,23 @@ focus. A touch whose `pointerdown` is prevented sends no mouse events and
 focuses at `pointerup`; another press gives the wait up. Checked in
 Chromium alone (`focus.browser.test.ts`); iOS needs a device.
 
+Focus a pointer press moves doesn't match the browser's `:focus-visible`,
+as focus the browser moves for a press itself doesn't. A script's `focus()`
+does when nothing had focus before or what had it matched, so the first
+press on a page showed a ring in CSS bound to `:focus-visible`, though
+`data-focus-visible` was off (found on a Cookbook site). `focusFromPress`
+(`dom/focusable.ts`) passes `focusVisible: false` in those cases, and every
+press that focuses goes through it: press, item press and long press, press
+focus, drag, area, canvas, preview, Slider's thumbs and NumberInput's
+steppers. The option is newly Baseline (Chrome 145, Firefox 104, Safari
+18.4); an older browser ignores it. A press that focuses a text field
+leaves it out, since browsers always show focus there, and so does a key
+held for a long press. Known limit: after `focusVisible: false`, Chromium
+doesn't match `:focus-visible` for a key pressed while focus stays, as it
+does after a native click (probed in Chromium 159), and `focus()` on the
+focused element doesn't change it. So Escape on a popover opened by the
+first press returns to a trigger without it; `data-focus-visible` is on.
+
 Long press and repeat press (issue #116) are built on press. `createPress`
 takes `onLongPress` and `longPressDelay` (500 ms), after React Aria's
 `useLongPress`: a mouse, pen or touch press held over the part ends without
