@@ -106,6 +106,7 @@ const UNIARIA_STATES = new Set([
   'exiting',
   'swiping',
   'swipe',
+  'stacked',
   'placement',
   'orientation',
   'placeholder',
@@ -114,8 +115,9 @@ const UNIARIA_STATES = new Set([
   'instant',
   'dragging',
   'expanded',
-  // A toast's kind (ToastRegion spec).
+  // A toast's kind, and the newest one (ToastRegion spec).
   'type',
+  'front',
   // A tree's rows (Tree spec).
   'branch',
   'checkable',
@@ -353,6 +355,11 @@ describe('the built CSS', () => {
       // How far a toast is swiped, which UniAria writes (ToastRegion spec).
       '--swipe-x',
       '--swipe-y',
+      // A toast's place in a stack, which UniAria measures (as above).
+      '--toast-index',
+      '--toast-offset',
+      '--toast-height',
+      '--toast-front-height',
       // A tree row's level, which UniAria writes (Tree spec).
       '--tree-level',
     ]);

@@ -1,10 +1,32 @@
 /* toast-region */
+[data-uni="toast-region"] [data-element="Toast"]:where(:not([data-uni="toast-region"] [data-uni]:not([data-uni="toast-region"]) *))::before { content: var(--stack-bridge); position: absolute; inset: auto 0 100% 0; block-size: var(--uni-gap); min-block-size: initial; max-block-size: initial; }
+
 [data-uni="toast-region"] [data-element="Toast"]:where(:not([data-uni="toast-region"] [data-uni]:not([data-uni="toast-region"]) *)):where(:not([data-entering], [data-exiting])) { opacity: 1; }
 
-[data-uni="toast-region"] [data-element="Toast"]:where(:not([data-uni="toast-region"] [data-uni]:not([data-uni="toast-region"]) *)):where(:not([data-exiting][data-swipe]):not([data-entering])) { translate: var(--swipe-x, 0px) var(--swipe-y, 0px); }
+[data-uni="toast-region"] [data-element="Toast"]:where(:not([data-uni="toast-region"] [data-uni]:not([data-uni="toast-region"]) *)):where(:not([data-exiting][data-swipe]):not([data-entering])) { translate: var(--swipe-x, 0px) calc(var(--swipe-y, 0px) + var(--stack-y)); }
 
 @media (not (prefers-reduced-motion: reduce)) {
-  [data-uni="toast-region"] [data-element="Toast"]:where(:not([data-uni="toast-region"] [data-uni]:not([data-uni="toast-region"]) *)):where(:not([data-swiping])) { transition: opacity var(--uni-dialog-transition) linear, transform var(--uni-dialog-transition) ease-out, translate var(--uni-dialog-transition) ease-out; }
+  [data-uni="toast-region"] [data-element="Toast"]:where(:not([data-uni="toast-region"] [data-uni]:not([data-uni="toast-region"]) *)):where(:not([data-swiping])) { transition: opacity var(--uni-dialog-transition) linear, transform var(--uni-dialog-transition) ease-out, translate var(--uni-dialog-transition) ease-out, scale var(--uni-dialog-transition) ease-out; }
+}
+
+@media (pointer: coarse) {
+  [data-uni="toast-region"] [data-element="Toast"]:where(:not([data-uni="toast-region"] [data-uni]:not([data-uni="toast-region"]) *)) { --stack-y: 0px; scale: 1; position: relative; inset: auto; z-index: auto; clip-path: none; --stack-bridge: none; }
+}
+
+@media (not (pointer: coarse)) {
+  [data-uni="toast-region"]:where(:not([data-stacked])) [data-element="Toast"]:where(:not([data-uni="toast-region"] [data-uni]:not([data-uni="toast-region"]) *)) { --stack-y: 0px; position: relative; inset: auto; z-index: auto; }
+}
+
+@media (not (pointer: coarse)) {
+  [data-uni="toast-region"]:where(:is(:not([data-stacked]), [data-expanded][data-stacked])) [data-element="Toast"]:where(:not([data-uni="toast-region"] [data-uni]:not([data-uni="toast-region"]) *)) { scale: 1; }
+}
+
+@media (not (pointer: coarse)) {
+  [data-uni="toast-region"]:where(:is(:not([data-stacked]), [data-expanded][data-stacked])) [data-element="Toast"]:where(:not([data-uni="toast-region"] [data-uni]:not([data-uni="toast-region"]) *)), [data-uni="toast-region"]:where([data-stacked]:not([data-expanded])) [data-element="Toast"]:where(:not([data-uni="toast-region"] [data-uni]:not([data-uni="toast-region"]) *)):where(:is([data-exiting], [data-front])) { clip-path: none; }
+}
+
+@media (not (pointer: coarse)) {
+  [data-uni="toast-region"]:where(:is(:not([data-expanded]), [data-expanded]:not([data-stacked]))) [data-element="Toast"]:where(:not([data-uni="toast-region"] [data-uni]:not([data-uni="toast-region"]) *)) { --stack-bridge: none; }
 }
 
 [data-uni="toast-region"] [data-element="Toast"]:where(:not([data-uni="toast-region"] [data-uni]:not([data-uni="toast-region"]) *)) { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-rows: 1fr auto; align-items: center; box-sizing: border-box; padding: var(--uni-gap) var(--uni-gap) var(--uni-gap) calc(1.5 * var(--uni-gap)); border-radius: calc(var(--uni-radius) + calc(0.5 * var(--uni-gap))); box-shadow:  0 calc(0.5 * var(--uni-gap)) calc(2 * var(--uni-gap)) var(--uni-shadow-color); overflow-wrap: anywhere; }
@@ -57,12 +79,40 @@
 
 [data-uni="toast-region"] { position: fixed; inset-block: auto calc(2 * var(--uni-gap)); inset-inline: auto calc(2 * var(--uni-gap)); box-sizing: border-box; inline-size: min(22.5rem, calc(100dvw - calc(4 * var(--uni-gap)))); min-inline-size: min(22.5rem, calc(100dvw - calc(4 * var(--uni-gap)))); max-inline-size: min(22.5rem, calc(100dvw - calc(4 * var(--uni-gap)))); margin: 0px; padding: 0px; border: 0 solid transparent; background-color: transparent; color: var(--uni-text-color); --current-color: var(--uni-text-color); font-size: var(--uni-font-size); line-height: var(--uni-line-height); z-index: var(--uni-z-overlay); }
 
+@media (pointer: coarse) {
+  [data-uni="toast-region"] { block-size: auto; min-block-size: initial; max-block-size: initial; }
+}
+
+@media (not (pointer: coarse)) {
+  [data-uni="toast-region"]:where(:not([data-stacked])) { block-size: auto; min-block-size: initial; max-block-size: initial; }
+}
+
 [data-uni="toast-region"] [data-element="Toast"]:where(:not([data-uni="toast-region"] [data-uni]:not([data-uni="toast-region"]) *)):where(:is([data-entering], [data-exiting])) { opacity: 0; }
 
-[data-uni="toast-region"] [data-element="Toast"]:where(:not([data-uni="toast-region"] [data-uni]:not([data-uni="toast-region"]) *)):where(:not([data-exiting][data-swipe])[data-entering]) { translate: 0 calc(2 * var(--uni-gap)); }
+[data-uni="toast-region"] [data-element="Toast"]:where(:not([data-uni="toast-region"] [data-uni]:not([data-uni="toast-region"]) *)):where(:not([data-exiting][data-swipe])[data-entering]) { translate: 0 calc(var(--stack-y) + calc(2 * var(--uni-gap))); }
 
 @media (not (prefers-reduced-motion: reduce)) {
   [data-uni="toast-region"] [data-element="Toast"]:where(:not([data-uni="toast-region"] [data-uni]:not([data-uni="toast-region"]) *)):where([data-swiping]) { transition: opacity var(--uni-dialog-transition) linear; }
+}
+
+@media (not (pointer: coarse)) {
+  [data-uni="toast-region"]:where([data-expanded][data-stacked]) [data-element="Toast"]:where(:not([data-uni="toast-region"] [data-uni]:not([data-uni="toast-region"]) *)) { --stack-y: calc(0px - var(--toast-offset, 0px) - var(--toast-index, 0) * var(--uni-gap)); --stack-bridge: ""; }
+}
+
+@media (not (pointer: coarse)) {
+  [data-uni="toast-region"]:where([data-stacked]:not([data-expanded])) [data-element="Toast"]:where(:not([data-uni="toast-region"] [data-uni]:not([data-uni="toast-region"]) *)) { scale: calc(1 - var(--toast-index, 0) * .05) 1; --stack-y: calc(var(--toast-height, 0px) - var(--toast-front-height, 0px) - var(--toast-index, 0) * var(--uni-gap)); }
+}
+
+@media (not (pointer: coarse)) {
+  [data-uni="toast-region"]:where([data-stacked]) [data-element="Toast"]:where(:not([data-uni="toast-region"] [data-uni]:not([data-uni="toast-region"]) *)) { position: absolute; inset: auto 0 0 0; }
+}
+
+@media (not (pointer: coarse)) {
+  [data-uni="toast-region"]:where([data-stacked]) [data-element="Toast"]:where(:not([data-uni="toast-region"] [data-uni]:not([data-uni="toast-region"]) *)):where(:not([data-exiting])) { z-index: calc(0 - var(--toast-index, 0)); }
+}
+
+@media (not (pointer: coarse)) {
+  [data-uni="toast-region"]:where([data-stacked]:not([data-expanded])) [data-element="Toast"]:where(:not([data-uni="toast-region"] [data-uni]:not([data-uni="toast-region"]) *)):where(:not([data-exiting], [data-front])) { clip-path: inset(calc(-4 * var(--uni-gap)) calc(-4 * var(--uni-gap)) max(0px, calc(var(--toast-height, 0px) - var(--toast-front-height, 0px))) calc(-4 * var(--uni-gap))); }
 }
 
 [data-uni="toast-region"] [data-element="Toast"]:where(:not([data-uni="toast-region"] [data-uni]:not([data-uni="toast-region"]) *)):where([data-type="error"]) { border: var(--uni-border-width) solid var(--uni-danger-border-color, var(--uni-border-color)); background-color: var(--uni-danger-surface-color, var(--uni-surface-color)); color: var(--uni-danger-text-color, var(--uni-text-color)); --current-color: var(--uni-danger-text-color, var(--uni-text-color)); }
@@ -99,7 +149,15 @@
 
 [data-uni="toast-region"]:where([data-empty]) { overflow: visible; }
 
-[data-uni="toast-region"] [data-element="Toast"]:where(:not([data-uni="toast-region"] [data-uni]:not([data-uni="toast-region"]) *)):where([data-exiting][data-swipe]) { translate: calc(var(--swipe-x) * 2) calc(var(--swipe-y) * 2); }
+@media (not (pointer: coarse)) {
+  [data-uni="toast-region"]:where([data-stacked]) { block-size: 0px; min-block-size: initial; max-block-size: initial; }
+}
+
+[data-uni="toast-region"] [data-element="Toast"]:where(:not([data-uni="toast-region"] [data-uni]:not([data-uni="toast-region"]) *)):where([data-exiting][data-swipe]) { translate: calc(var(--swipe-x) * 2) calc(var(--swipe-y) * 2 + var(--stack-y)); }
+
+@media (not (pointer: coarse)) {
+  [data-uni="toast-region"]:where([data-stacked]) [data-element="Toast"]:where(:not([data-uni="toast-region"] [data-uni]:not([data-uni="toast-region"]) *)):where([data-exiting]) { z-index: 1; }
+}
 
 [data-uni="toast-region"] [data-element="Toast"]:where(:not([data-uni="toast-region"] [data-uni]:not([data-uni="toast-region"]) *)):where([data-type="success"]) { border: var(--uni-border-width) solid var(--uni-success-border-color, var(--uni-border-color)); background-color: var(--uni-success-surface-color, var(--uni-surface-color)); color: var(--uni-success-text-color, var(--uni-text-color)); --current-color: var(--uni-success-text-color, var(--uni-text-color)); }
 

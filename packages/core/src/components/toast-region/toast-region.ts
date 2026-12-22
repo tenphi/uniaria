@@ -980,6 +980,7 @@ export const toastRegion = defineBehavior({
         'data-empty': flag(isEmpty),
         'data-expanded': flag(api.isExpanded()),
         'data-paused': flag(api.isPaused()),
+        'data-stacked': flag(props.isStacked()),
       },
       style: {
         '--toast-front-height': size && `${size.front}px`,

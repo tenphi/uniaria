@@ -34,6 +34,14 @@ export default {
     // How far a toast is swiped, which UniAria writes on it.
     '$swipe-x',
     '$swipe-y',
+    // Its place in a stack, which UniAria measures and writes.
+    '$toast-index',
+    '$toast-offset',
+    '$toast-height',
+    '$toast-front-height',
+    '$stack-height',
+    // Where the default look puts it, set by the toast's own styles.
+    '$stack-y',
   ],
   units: Object.keys(UNITS),
   states: Object.keys(STATES),

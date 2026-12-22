@@ -15,6 +15,13 @@ const TYPES = {
   note: 'note',
 } as const;
 
+/**
+ * A stack (`isStacked`), where a pointer can hover over it to open it; on a
+ * touch screen the toasts stay a column.
+ */
+const STACK = 'stacked & !@uni-coarse-pointer';
+const PILE = `${STACK} & !expanded`;
+
 /** A role's color in a toast: neutral, or its type's (`TYPES`). */
 function typed(role: 'surface' | 'border' | 'text', prefix = '') {
   const neutral = `#uni-${role}`;
@@ -40,6 +47,13 @@ function typed(role: 'surface' | 'border' | 'text', prefix = '') {
  * (`TYPES`); any other type is the consumer's, and looks neutral. It rises
  * into place as it fades in, and fades out (`../shared/motion.ts`).
  *
+ * A stack piles its toasts up behind the newest, each a little narrower,
+ * with 8 pixels of it showing above the one in front. The pointer over it,
+ * or keyboard focus in it, spreads it out into the column. Its toasts share
+ * one spot, the region's bottom edge, and move from there by the variables
+ * UniAria measures, so opening the pile lays nothing out again. It is for a
+ * region at the bottom of the screen.
+ *
  * Typed `Styles`, not inferred: the buttons' styles are built, and the
  * declarations can't name their type.
  */
@@ -54,6 +68,7 @@ export const toastRegionStyles: Styles = {
   inlineInset: 'auto 2x',
   boxSizing: 'border-box',
   inlineSize: 'fixed min(22.5rem, (100dvw - 4x))',
+  blockSize: { '': 'auto', [STACK]: 0 },
   margin: 0,
   padding: 0,
   border: '0 #clear',
@@ -70,6 +85,37 @@ export const toastRegionStyles: Styles = {
   Toast: {
     // eslint-disable-next-line tasty/no-style-spread -- the shared toast motion
     ...toastMotionStyles,
+    // How far its place in the stack is from the bottom edge: spread out,
+    // past the toasts in front; in the pile, with 1x of its top showing.
+    '$stack-y': {
+      '': '0px',
+      [STACK]: '(0px - ($toast-offset, 0px) - ($toast-index, 0) * 1x)',
+      [PILE]:
+        '(($toast-height, 0px) - ($toast-front-height, 0px) - ($toast-index, 0) * 1x)',
+    },
+    scale: { '': 1, [PILE]: '(1 - ($toast-index, 0) * .05) 1' },
+    position: { '': 'relative', [STACK]: 'absolute' },
+    inset: { '': 'auto', [STACK]: 'auto 0 0' },
+    zIndex: {
+      '': 'auto',
+      [STACK]: '(0 - ($toast-index, 0))',
+      [`${STACK} & @own(exiting)`]: 1,
+    },
+    // What is taller than the front toast doesn't show below it.
+    clipPath: {
+      '': 'none',
+      [`${PILE} & !@own(front | exiting)`]:
+        'inset(-4x -4x max(0px, (($toast-height, 0px) - ($toast-front-height, 0px))) -4x)',
+    },
+    // The gap above it counts as the toast, so the pointer can cross it on
+    // the way up an open stack.
+    '$stack-bridge': { '': 'none', [`${STACK} & expanded`]: '""' },
+    '&::before': {
+      content: '$stack-bridge',
+      position: 'absolute',
+      inset: 'auto 0 100%',
+      blockSize: '1x',
+    },
     display: 'grid',
     gridColumns: 'minmax(0, 1fr) auto auto',
     // The title's row takes what the buttons need beyond the text, so a

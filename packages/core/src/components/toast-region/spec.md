@@ -322,6 +322,7 @@ runs.
 | `--toast-duration`                       | toast             | How long it shows, for a CSS progress bar with `data-paused`. Not set without one. |
 | `data-swiping`, `data-swipe`             | toast (step 2)    | A pointer moves it; the direction it left in, for the exit animation.              |
 | `--swipe-x`, `--swipe-y`                 | toast (step 2)    | How far it was moved.                                                              |
+| `data-stacked`                           | root (step 3)     | `isStacked` is on.                                                                 |
 | `--toast-index`                          | toast (step 3)    | Its place, 0 for the newest.                                                       |
 | `--toast-offset`, `--toast-height`       | toast (step 3)    | The height of the toasts in front of it; its own height.                           |
 | `--toast-front-height`, `--stack-height` | root (step 3)     | The newest toast's height; all of them together.                                   |
