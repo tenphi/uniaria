@@ -77,7 +77,8 @@ button with a form, which submits instead.
 
 - **The trigger and the close part** may carry `popovertarget` too, so they
   work before UniAria starts. They already act through Button's press, so
-  UniAria only cancels the browser's toggle on them.
+  UniAria only cancels the browser's toggle on them. A press UniAria starts
+  during still acts, on its click.
 - **The invoker that opened it stands in for the trigger** while the
   popover is open. `showPopover()` gets it as `source`, as the browser's
   own toggle would, so a non-modal popover follows it in the Tab order and

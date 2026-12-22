@@ -209,6 +209,63 @@ describe('modalityTracker', () => {
   });
 });
 
+// As when a press loads UniAria. A new frame's window has no tracker yet.
+describe('modalityTracker started after the input', () => {
+  function frame() {
+    const { contentWindow: view } = append('iframe');
+    const document = view!.document;
+    const button = document.createElement('button');
+    const other = document.createElement('button');
+    document.body.append(button, other);
+    return { view: view!, document, button, other };
+  }
+
+  it('takes from the browser whether focus is visible, until any input', () => {
+    const { view, document, button, other } = frame();
+    button.focus({ focusVisible: false });
+    const tracker = modalityTracker(view);
+    expect(tracker.get()).toBeNull();
+    expect(tracker.isFocusVisible()).toBe(false);
+
+    other.focus({ focusVisible: true });
+    expect(tracker.get()).toBeNull();
+    expect(tracker.isFocusVisible()).toBe(true);
+
+    button.focus({ focusVisible: false });
+    button.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    expect(document.activeElement).toBe(button);
+    expect(tracker.isFocusVisible()).toBe(true);
+  });
+
+  it('reads the focus inside a shadow root', () => {
+    const { view, document } = frame();
+    const host = document.body.appendChild(document.createElement('div'));
+    const inner = document.createElement('button');
+    host.attachShadow({ mode: 'open' }).append(inner);
+    inner.focus({ focusVisible: true });
+    expect(modalityTracker(view).isFocusVisible()).toBe(true);
+    inner.blur();
+    inner.focus({ focusVisible: false });
+    expect(modalityTracker(view).isFocusVisible()).toBe(false);
+  });
+
+  it('takes the focus a touch moves as it ends for the pointer’s', () => {
+    const { view, button, other } = frame();
+    // Calls the browser's own once the tracker has wrapped it.
+    const { focus } = button;
+    button.focus();
+    const tracker = modalityTracker(view);
+    other.dispatchEvent(
+      new PointerEvent('pointerup', { pointerType: 'touch', bubbles: true }),
+    );
+    focus.call(other);
+    expect(tracker.get()).toBe('pointer');
+    expect(tracker.isFocusVisible()).toBe(false);
+  });
+});
+
 describe('isFocusVisibleKey', () => {
   const keydown = (target: Element, name: string) => {
     const event = new KeyboardEvent('keydown', { key: name, bubbles: true });

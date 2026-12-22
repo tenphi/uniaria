@@ -77,6 +77,19 @@ export function isFocusable(element: Element): boolean {
 }
 
 /**
+ * Whether the browser shows focus: what has it matches `:focus-visible`, or
+ * nothing has it, when focus a script moves would match.
+ */
+export function isFocusShown(doc: Document): boolean {
+  let active = doc.activeElement;
+  // The document's is the host of a shadow root that holds the focus.
+  while (active?.shadowRoot?.activeElement) {
+    active = active.shadowRoot.activeElement;
+  }
+  return !active || active === doc.body || active.matches(':focus-visible');
+}
+
+/**
  * Focuses `element` for a pointer press, as the browser's own press focus
  * would: without `:focus-visible`. A script's `focus()` turns it on when
  * nothing had focus before, as on the first press on a page, or when what
@@ -87,17 +100,9 @@ export function isFocusable(element: Element): boolean {
  * browser ignores it, and the press still focuses.
  */
 export function focusFromPress(element: HTMLElement): void {
-  const { activeElement, body } = element.ownerDocument;
-  let active = activeElement;
-  // The document's is the host of a shadow root that holds the focus.
-  while (active?.shadowRoot?.activeElement) {
-    active = active.shadowRoot.activeElement;
-  }
-  const wouldShow =
-    !active || active === body || active.matches(':focus-visible');
   element.focus({
     preventScroll: true,
-    ...(wouldShow && { focusVisible: false }),
+    ...(isFocusShown(element.ownerDocument) && { focusVisible: false }),
   });
 }
 
