@@ -1,5 +1,11 @@
 # @uniaria/core
 
+## 0.19.1
+
+### Patch Changes
+
+- [#456](https://github.com/tenphi/uniaria/pull/456) [`150f3ac`](https://github.com/tenphi/uniaria/commit/150f3acfede7faf157dd82c78f6cb79a93abe32d) Thanks [@tenphi](https://github.com/tenphi)! - A popover that is inline from the start no longer keeps the `popover` attribute its markup had, so the browser shows the root as plain content instead of hiding it. The markup's value still comes back when UniAria stops. A root the browser had already opened keeps focus inside when it becomes inline this way.
+
 ## 0.19.0
 
 ### Minor Changes
