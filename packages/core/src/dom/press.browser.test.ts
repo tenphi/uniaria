@@ -592,6 +592,138 @@ describe('createPress and a click that never reaches the part', () => {
   });
 });
 
+// As when a press loads UniAria, which starts before the release.
+describe('createPress that starts during a press', () => {
+  function render() {
+    const host = root();
+    host.innerHTML = `
+      <button id="late" type="button">Go</button>
+      <a id="late-link" href="#nowhere" role="button">Read</a>
+      <div id="late-card" role="button" tabindex="0">
+        <button id="late-inner" type="button">Inner</button>
+      </div>`;
+    const element = (id: string) => host.querySelector<HTMLElement>(`#${id}`)!;
+    return { part: element('late'), element };
+  }
+
+  /** Long enough for a click the release causes to arrive. */
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 150));
+
+  afterEach(() => {
+    history.replaceState(null, '', location.pathname + location.search);
+  });
+
+  it('presses once on the release of a mouse, focusing the part, and as usual after', async () => {
+    const { part } = render();
+    await pointer.down(part);
+    const { log, instance } = mountLogging(part);
+    await pointer.up();
+    await expect.poll(() => log).toEqual(['start mouse', 'end', 'press mouse']);
+    await settle();
+    expect(log).toHaveLength(3);
+    expect(document.activeElement).toBe(part);
+    expect(instance.api.isPressed()).toBe(false);
+
+    log.length = 0;
+    await pointer.click(part);
+    await settle();
+    expect(log).toEqual(['start mouse', 'end', 'press mouse']);
+  });
+
+  it('presses once on the release of a touch', async () => {
+    if (!(await input.uniTouchSupported())) return;
+    const { part } = render();
+    await input.uniTouch('touchStart', '#late', 'center');
+    const { log } = mountLogging(part);
+    await input.uniTouch('touchEnd');
+    await expect.poll(() => log).toEqual(['start touch', 'end', 'press touch']);
+    await settle();
+    expect(log).toHaveLength(3);
+    expect(document.activeElement).toBe(part);
+  });
+
+  it('presses once from the release of Space', async () => {
+    const { part } = render();
+    part.focus();
+    await input.uniKeyDown('Space');
+    const { log } = mountLogging(part);
+    await input.uniKeyUp('Space');
+    await expect
+      .poll(() => log.filter((x) => x.startsWith('press')))
+      .toHaveLength(1);
+  });
+
+  it('does not press for a release elsewhere, or a click a script makes up', async () => {
+    const { part, element } = render();
+    await pointer.down(part);
+    const { log } = mountLogging(part);
+    await pointer.move(element('late-link'));
+    await pointer.up();
+    part.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    await settle();
+    expect(log).toEqual([]);
+  });
+
+  // Firefox gives the click Enter causes a `detail` of 1, as a pointer's.
+  it('takes no key’s click for a pointer’s', async () => {
+    const { element } = render();
+    const link = mountLogging(element('late-link'));
+    element('late-link').focus();
+    await userEvent.keyboard('{Enter}');
+    await settle();
+    expect(link.log).toEqual(['start keyboard', 'end', 'press keyboard']);
+
+    const card = mountLogging(element('late-card'));
+    element('late-inner').focus();
+    await userEvent.keyboard('{Enter}');
+    await settle();
+    expect(card.log).toEqual([]);
+  });
+
+  it('presses an item too', async () => {
+    const host = root();
+    host.innerHTML =
+      '<div id="late-row"><span id="late-label">Row</span></div>';
+    const element = (id: string) => host.querySelector<HTMLElement>(`#${id}`)!;
+    const mount = () => {
+      const instance = createInstance(nestedItems);
+      const binder = createBinder(instance, { host });
+      binder.attachItem('row', 'a', element('late-row'));
+      instance.start();
+      binder.start();
+      return instance.api.log;
+    };
+    await pointer.down(element('late-label'));
+    const log = mount();
+    await pointer.up();
+    await expect
+      .poll(() => log)
+      .toEqual(['start row a mouse', 'press row a mouse']);
+    expect(document.activeElement).toBe(element('late-row'));
+  });
+
+  it('presses no item for Enter on a link inside it', async () => {
+    const host = root();
+    host.innerHTML =
+      '<div id="late-row"><a id="late-action" href="#nowhere">Open</a></div>';
+    const instance = createInstance(nestedItems);
+    const binder = createBinder(instance, { host });
+    binder.attachItem(
+      'row',
+      'a',
+      host.querySelector<HTMLElement>('#late-row')!,
+    );
+    instance.start();
+    binder.start();
+    // A click a key makes is a screen reader's to an item in Chromium and
+    // WebKit; Firefox's says it is a key's.
+    host.querySelector<HTMLElement>('#late-action')!.focus();
+    await userEvent.keyboard('{Enter}');
+    await settle();
+    expect(instance.api.log).not.toContain('press row a mouse');
+  });
+});
+
 describe('createPress on a part its own press disables', () => {
   /** Disabled by its press, as a Button whose press goes pending is. */
   const selfDisabling = defineBehavior({

@@ -34,6 +34,10 @@
  * root as its host's, so the event's composed path says whether it was on
  * the part.
  *
+ * A press can start before the part is one, as when it loads UniAria: its
+ * `pointerdown` went unseen, so its click does the whole press
+ * (`isEarlierPress`).
+ *
  * Nested pressables: only the innermost one handles a press. UniAria can't stop
  * propagation, and both adapters hand an event to every part on its path
  * (React's listeners on each element, the element adapter's delegation from
@@ -233,6 +237,8 @@ const LONG_PRESS_LINGER = 100;
  */
 const LONG_PRESS_TOLERANCE = 10;
 const LONG_PRESS_POINTERS = ['mouse', 'pen', 'touch'] as const;
+/** Firefox's `mozInputSource` for an event a key caused. */
+const MOZ_SOURCE_KEYBOARD = 6;
 
 const PRESSABLES = Symbol.for('@uniaria/pressables/v1');
 
@@ -241,6 +247,47 @@ type PressableWindow = Window & { [PRESSABLES]?: WeakSet<Element> };
 /** Every pressable element in a window, shared by copies of UniAria. */
 function pressablesFor(view: Window): WeakSet<Element> {
   return ((view as PressableWindow)[PRESSABLES] ??= new WeakSet());
+}
+
+/** Per window, the pressables that joined since a pointer last went down. */
+const newcomers = new WeakMap<Window, WeakSet<Element>>();
+
+/** Joins the window's pressables, until the returned function is called. */
+function joinPressables(target: Element): (() => void) | undefined {
+  const view = target.ownerDocument.defaultView;
+  if (!view) return;
+  if (!newcomers.has(view)) {
+    const clear = () => newcomers.set(view, new WeakSet());
+    clear();
+    // Stays for the window's life, as the modality tracker's listeners do.
+    view.addEventListener('pointerdown', clear, true);
+  }
+  const pressables = pressablesFor(view);
+  pressables.add(target);
+  newcomers.get(view)!.add(target);
+  return () => pressables.delete(target);
+}
+
+/**
+ * The click ends a pointer press that began before `target` was a
+ * pressable. A click a script makes up proves no press, and Firefox gives
+ * the one Enter causes on a link a pointer's `detail`.
+ */
+function isEarlierPress(event: MouseEvent, target: Element): boolean {
+  const view = target.ownerDocument.defaultView;
+  const { mozInputSource } = event as MouseEvent & { mozInputSource?: number };
+  return (
+    event.isTrusted &&
+    !isVirtualClick(event) &&
+    mozInputSource !== MOZ_SOURCE_KEYBOARD &&
+    view !== null &&
+    newcomers.get(view)?.has(target) === true
+  );
+}
+
+/** The pointer behind a click; Safari's older clicks don't say. */
+function pointerTypeOf(event: MouseEvent): PointerType {
+  return ((event as PointerEvent).pointerType || 'mouse') as PointerType;
 }
 
 /**
@@ -791,9 +838,7 @@ export function createPlainPress(
   // no double-tap zoom delay, and a scroll cancels the press. An inline
   // value the consumer set wins.
   partEffect(ctx, options.part, (target) => {
-    const view = target.ownerDocument.defaultView;
-    const pressables = view ? pressablesFor(view) : null;
-    pressables?.add(target);
+    const leavePressables = joinPressables(target);
     const hasOwnTouchAction = target.style.touchAction !== '';
     if (!hasOwnTouchAction) target.style.touchAction = TOUCH_ACTION;
     // With a long press, iOS shows no callout (a link's preview) instead,
@@ -803,7 +848,7 @@ export function createPlainPress(
       target.style.getPropertyValue(TOUCH_CALLOUT) === '';
     if (hasCallout) target.style.setProperty(TOUCH_CALLOUT, 'none');
     return () => {
-      pressables?.delete(target);
+      leavePressables?.();
       if (!hasOwnTouchAction && target.style.touchAction === TOUCH_ACTION) {
         target.style.removeProperty('touch-action');
       }
@@ -965,6 +1010,10 @@ export function createPlainPress(
       }
       if (isVirtualClick(event)) {
         begin('virtual', event);
+        finish(true, event);
+      } else if (isEarlierPress(event, target)) {
+        focusOnPress(target);
+        begin(pointerTypeOf(event), event);
         finish(true, event);
       }
     },
@@ -1183,13 +1232,9 @@ export function createItemPress(
   });
   // Joins the nested pressables, as `createPress` registers its part.
   if (options.part) {
-    ctx.itemEffect(options.part, (_key, element) => {
-      const target = element as HTMLElement;
-      const view = target.ownerDocument.defaultView;
-      const pressables = view ? pressablesFor(view) : null;
-      pressables?.add(target);
-      return () => pressables?.delete(target);
-    });
+    ctx.itemEffect(options.part, (_key, element) =>
+      joinPressables(element as Element),
+    );
   }
 
   return {
@@ -1273,6 +1318,10 @@ export function createItemPress(
         }
         if (isVirtualClick(event)) {
           begin(key, target, 'virtual', event);
+          finish(true, event);
+        } else if (isEarlierPress(event, target)) {
+          focusItem(target);
+          begin(key, target, pointerTypeOf(event), event);
           finish(true, event);
         }
       },

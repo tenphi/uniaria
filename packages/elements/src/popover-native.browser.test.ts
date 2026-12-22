@@ -5,7 +5,7 @@
  * the element was defined.
  */
 import { popover } from '@uniaria/core/popover';
-import { releaseInput } from '@uniaria/testing/browser';
+import { pointer, releaseInput } from '@uniaria/testing/browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MockInstance } from 'vitest';
 import { userEvent } from 'vitest/browser';
@@ -135,6 +135,30 @@ describe('a root the browser opened before the element was defined', () => {
     await userEvent.keyboard('{Escape}');
     expect(changes).toEqual([true, false]);
     await expect.poll(() => root.matches(':popover-open')).toBe(false);
+  });
+
+  // The browser opens it on the click, which UniAria is there to take.
+  it('opens once, with no ring, when defined while its trigger is pressed', async () => {
+    document.body.innerHTML = `
+      <held-popover>
+        <button data-uni-part="popover-trigger" id="menu" popovertarget="docs">Menu</button>
+        <div data-uni="popover" id="docs" popover="auto" aria-label="Docs">Docs</div>
+      </held-popover>`;
+    const changes: unknown[] = [];
+    document
+      .querySelector('held-popover')!
+      .addEventListener('openchange', (event) =>
+        changes.push((event as CustomEvent).detail),
+      );
+    await pointer.down(byId('menu'));
+    defineElement(popover, { prefix: 'held' });
+    await frames(2);
+    await pointer.up();
+    await expect.poll(() => changes).toEqual([true]);
+    await frames(3);
+    expect(changes).toEqual([true]);
+    expect(byId('docs').matches(':popover-open')).toBe(true);
+    expect(byId('menu').hasAttribute('data-focus-visible')).toBe(false);
   });
 
   it('becomes plain content when inline, and keeps focus inside', async () => {

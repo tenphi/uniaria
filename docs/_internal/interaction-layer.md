@@ -104,6 +104,16 @@ field in a shadow root, since the document sees all of them as the host.
 A pressable in a closed shadow root still can't tell a release on it from
 one elsewhere in that root.
 
+Fixed on 2026-12-22: a press can start before UniAria does, as on a
+Cookbook site, where the press loads it. The part never saw the
+`pointerdown`, so it ignored the click, while Popover had already cancelled
+the browser's own toggle: the first tap on a menu button did nothing. The
+click now does the whole press, focus included, when its part joined the
+window's pressables after a pointer last went down (`isEarlierPress` in
+`dom/press.ts`). Only the browser's own click counts, and none a key makes.
+`createItemPress` does the same for an item part it is given. Checked with a
+mouse in every browser, and with touch in Chromium alone; iOS needs a device.
+
 Decided on 2026-12-07: a native control nested in a pressable part (a link,
 a button, any `<input>`, a `<select>`, a `<textarea>`, a `<summary>`,
 editable content) keeps its own Enter and Space. When the key's target
