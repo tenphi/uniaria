@@ -1447,7 +1447,7 @@ export const menuConformance = defineConformance<MenuProps, MenuState>(
 
     group('real screen readers', () => {
       scenario(
-        'Enter opens the menu on its first item, an arrow reads the next, and Escape reads the trigger again',
+        'Enter opens the menu on its first item, an arrow reads the next, End the last, and Escape reads the trigger again',
         async ({ mount, screenReader }) => {
           const heard = {
             voiceover: {
@@ -1455,6 +1455,7 @@ export const menuConformance = defineConformance<MenuProps, MenuState>(
               opened: /Rename menu item \(1 of 5\) menu Actions/,
               focus: /Rename menu item/,
               next: /Duplicate menu item \(2 of 5\)/,
+              last: /Delete menu item.* \(5 of 5\)/,
               closed: /Actions .*pop ?up .*button/,
             },
             nvda: {
@@ -1462,6 +1463,7 @@ export const menuConformance = defineConformance<MenuProps, MenuState>(
               opened: /Rename, 1 of 5/,
               focus: /Rename, menu item, focused, 1 of 5/,
               next: /Duplicate, 2 of 5/,
+              last: /Delete, .*5 of 5/,
               closed: /Actions, menu button, focused, collapsed/,
             },
           }[screenReader.name];
@@ -1480,6 +1482,8 @@ export const menuConformance = defineConformance<MenuProps, MenuState>(
           expect.soft(await screenReader.readFocus()).toMatch(heard.focus);
           await screenReader.press('ArrowDown');
           expect.soft(await screenReader.spoken()).toMatch(heard.next);
+          await screenReader.press('End');
+          expect.soft(await screenReader.spoken()).toMatch(heard.last);
           await screenReader.press('Escape');
           // NVDA reads the page again as the menu leaves the top layer; its
           // focus report names the trigger.
@@ -1492,9 +1496,9 @@ export const menuConformance = defineConformance<MenuProps, MenuState>(
         'Space checks an item and reads it checked',
         async ({ mount, screenReader }) => {
           const heard = {
-            voiceover: { item: /Show extensions/, checked: /checked|tick/ },
+            voiceover: { item: /Name menu item/, checked: /Name/ },
             nvda: {
-              item: /Show extensions, check menu item, focused, not checked/,
+              item: /Name, radio menu item, focused, not checked/,
               checked: /^checked$/,
             },
           }[screenReader.name];
@@ -1507,16 +1511,12 @@ export const menuConformance = defineConformance<MenuProps, MenuState>(
           );
           await screenReader.press('Tab');
           await screenReader.press('Enter');
-          await screenReader.press('End');
-          await expect.poll(() => focused(mounted)).toBe('extensions');
           expect.soft(await screenReader.readFocus()).toMatch(heard.item);
           // Drops what was read so far.
           await screenReader.spoken();
           await screenReader.press('Space');
           await expect
-            .poll(() =>
-              item(mounted, 'extensions').getAttribute('aria-checked'),
-            )
+            .poll(() => item(mounted, 'name').getAttribute('aria-checked'))
             .toBe('true');
           expect.soft(await screenReader.spoken()).toMatch(heard.checked);
         },

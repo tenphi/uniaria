@@ -2324,7 +2324,11 @@ export const splitterConformance = defineConformance<
       async ({ mount, screenReader }) => {
         const heard = {
           voiceover: { handle: /vertical splitter Files/, moved: /26%/ },
-          nvda: { handle: /Files, separator, 25/, moved: /26/ },
+          // The value comes first in browse mode.
+          nvda: {
+            handle: /Files, separator, 25|25, Files, separator/,
+            moved: /26/,
+          },
         }[screenReader.name];
         const mounted = await mount({
           template: splitter({ isBetween: true }),
@@ -2338,8 +2342,19 @@ export const splitterConformance = defineConformance<
         );
         await screenReader.press('Tab');
         expect.soft(await screenReader.spoken()).toMatch(heard.handle);
+        // In browse mode NVDA keeps the arrows for itself on a separator, until
+        // NVDA+Space turns focus mode on (#480).
+        const switchMode = async () => {
+          if (screenReader.name === 'nvda') {
+            await screenReader.press('Insert+Space');
+            await screenReader.spoken();
+          }
+        };
+        await switchMode();
         await screenReader.press('ArrowRight');
         expect.soft(await screenReader.spoken()).toMatch(heard.moved);
+        // Back, or NVDA stays in focus mode for the scenarios after this one.
+        await switchMode();
       },
       { ...PHASE, needs: ['screenReader'] },
     );
