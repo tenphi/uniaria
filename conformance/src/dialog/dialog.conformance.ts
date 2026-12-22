@@ -30,6 +30,8 @@ const EVENTS = ['openChange', 'dismiss'];
 
 /** An exit animation long enough to see the closing phase. */
 const EXIT = 400;
+/** One no scenario outwaits: it ends the animation itself (`endExit()`). */
+const HELD_EXIT = 60_000;
 
 interface ConfirmOptions {
   readonly hasTrigger?: boolean;
@@ -87,14 +89,21 @@ const FORM: TemplateElement = h(
   h('button', { id: 'delete', value: 'delete' }, 'Delete'),
 );
 
-/** A stylesheet that animates `selector` while the dialog exits. */
-function exitAnimation(selector: string): TemplateElement {
+/** A stylesheet that animates `selector` for `duration` as the dialog exits. */
+function exitAnimation(selector: string, duration = EXIT): TemplateElement {
   return h(
     'style',
     null,
     `@keyframes uni-conformance-fade { to { opacity: 0 } }
-     ${selector} { animation: uni-conformance-fade ${EXIT}ms linear forwards }`,
+     ${selector} { animation: uni-conformance-fade ${duration}ms linear forwards }`,
   );
+}
+
+/** Ends the exit animations of the dialog and its backdrop. */
+function endExit(dialog: HTMLDialogElement): void {
+  const animations = dialog.getAnimations({ subtree: true });
+  expect(animations.length).toBeGreaterThan(0);
+  for (const animation of animations) animation.finish();
 }
 
 function byId(mounted: MountedDialog, id: string): HTMLElement {
@@ -803,9 +812,11 @@ export const dialogConformance = defineConformance<DialogProps, DialogState>(
       scenario(
         'stays modal and exiting until its exit animation ends, then restores focus',
         async ({ mount, pointer, keyboard }) => {
+          // Real input takes as long as the machine needs, so the exit
+          // lasts until the scenario ends it (#462).
           const mounted = await mount({
             template: confirm({
-              head: [exitAnimation('dialog[data-exiting]')],
+              head: [exitAnimation('dialog[data-exiting]', HELD_EXIT)],
             }),
             events: EVENTS,
           });
@@ -829,7 +840,9 @@ export const dialogConformance = defineConformance<DialogProps, DialogState>(
           await keyboard.press('Escape');
           await pointer.click(byId(mounted, 'page'));
           expect(mounted.eventNames()).toEqual(['dismiss', 'openChange']);
+          expect(isModal(dialog)).toBe(true);
 
+          endExit(dialog);
           await closed(dialog);
           expectOnEveryPart(mounted, 'data-exiting', false);
           expect(mounted.state().isExiting).toBe(false);
@@ -844,7 +857,9 @@ export const dialogConformance = defineConformance<DialogProps, DialogState>(
         async ({ mount, pointer, keyboard }) => {
           const mounted = await mount({
             template: confirm({
-              head: [exitAnimation('dialog[data-exiting]::backdrop')],
+              head: [
+                exitAnimation('dialog[data-exiting]::backdrop', HELD_EXIT),
+              ],
             }),
           });
           const dialog = root(mounted);
@@ -852,6 +867,7 @@ export const dialogConformance = defineConformance<DialogProps, DialogState>(
           await keyboard.press('Escape');
           await pause(EXIT / 4);
           expect(isModal(dialog)).toBe(true);
+          endExit(dialog);
           await closed(dialog);
         },
         PHASE,
