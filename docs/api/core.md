@@ -69,23 +69,23 @@ export const disclosure = defineBehavior({
 
 ### Config
 
-| Field          | Type                                | Description                                                                                                                                                                                                                                   |
-| -------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`         | `string`                            | Required. Kebab case (`checkbox-group`). The root part gets `data-uni="<name>"`, and each of `outsideParts` `data-uni-part="<name>-<part>"`; the custom element is named after it (`<uni-checkbox-group>`).                                   |
-| `parts`        | `readonly string[]`                 | Required. The named parts, in camelCase. `connect()` returns props for each one; the consumer renders the ones it needs. Each part but `root` and `outsideParts` gets its name capitalized as `data-element` (`hiddenInput` → `HiddenInput`). |
-| `outsideParts` | `readonly string[]`                 | Parts rendered outside the root, as an overlay's trigger and anchor are: each is marked `data-uni-part="<name>-<part>"` (`popover-trigger`), so styles reach it without the root.                                                             |
-| `props`        | `Record<string, prop \| bindable>`  | Required. The [props schema](#props-schema): the one source for React props, element attributes and properties.                                                                                                                               |
-| `events`       | `Record<string, event>`             | What the component reports, by camelCase name. See [`event`](#event).                                                                                                                                                                         |
-| `setup`        | `(ctx) => Api`                      | Required. Runs once per instance with the [setup context](#setup-context). Returns the definition's internal API: the functions and readers its `expose()` and `connect()` use.                                                               |
-| `expose`       | `(view) => State`                   | The public state: what selectors and `getState()` read. Leave it out when there is none. See [expose and connect](#expose-and-connect).                                                                                                       |
-| `connect`      | `(view) => Record<Part, PartProps>` | Required. [Part props](#part-props) for every part, from current state.                                                                                                                                                                       |
-| `actions`      | `readonly string[]`                 | Members of `setup()`'s result that consumers may call, such as an overlay's `open` and `close`. See [actions](#actions).                                                                                                                      |
-| `itemParts`    | `readonly string[]`                 | Parts repeated once per item of a collection, keyed by the item's key (a Listbox's `option`). Needs `connectItem`. See [item parts](#item-parts).                                                                                             |
-| `connectItem`  | `(view, part, key) => PartProps`    | Part props for one item part of one item.                                                                                                                                                                                                     |
-| `owner`        | `{ definition, attribute }`         | The component this one works inside, such as a checkbox's group. See [owners and links](#owners-and-links).                                                                                                                                   |
-| `links`        | `readonly LinkKey[]`                | Links this component takes, each through a prop named after the key, such as `tooltip`.                                                                                                                                                       |
-| `provides`     | `readonly LinkKey[]`                | Links this component answers, such as Tooltip's `tooltipLink`.                                                                                                                                                                                |
-| `agent`        | `AgentSurface<State, Api>`          | What the [agent bridge](../guide/agents.md) lists and runs. Write it after `connect()`. See [agent surface](#agent-surface).                                                                                                                  |
+| Field          | Type                                 | Description                                                                                                                                                                                                                                   |
+| -------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`         | `string`                             | Required. Kebab case (`checkbox-group`). The root part gets `data-uni="<name>"`, and each of `outsideParts` `data-uni-part="<name>-<part>"`; the custom element is named after it (`<uni-checkbox-group>`).                                   |
+| `parts`        | `readonly string[]`                  | Required. The named parts, in camelCase. `connect()` returns props for each one; the consumer renders the ones it needs. Each part but `root` and `outsideParts` gets its name capitalized as `data-element` (`hiddenInput` → `HiddenInput`). |
+| `outsideParts` | `readonly string[]`                  | Parts rendered outside the root, as an overlay's trigger and anchor are: each is marked `data-uni-part="<name>-<part>"` (`popover-trigger`), so styles reach it without the root.                                                             |
+| `props`        | `Record<string, prop \| bindable>`   | Required. The [props schema](#props-schema): the one source for React props, element attributes and properties.                                                                                                                               |
+| `events`       | `Record<string, event>`              | What the component reports, by camelCase name. See [`event`](#event).                                                                                                                                                                         |
+| `setup`        | `(ctx) => Api`                       | Required. Runs once per instance with the [setup context](#setup-context). Returns the definition's internal API: the functions and readers its `expose()` and `connect()` use.                                                               |
+| `expose`       | `(view) => State`                    | The public state: what selectors and `getState()` read. Leave it out when there is none. See [expose and connect](#expose-and-connect).                                                                                                       |
+| `connect`      | `(view) => Record<Part, PartProps>`  | Required. [Part props](#part-props) for every part, from current state.                                                                                                                                                                       |
+| `actions`      | `readonly string[]`                  | Members of `setup()`'s result that consumers may call, such as an overlay's `open` and `close`. See [actions](#actions).                                                                                                                      |
+| `itemParts`    | `readonly string[]`                  | Parts repeated once per item of a collection, keyed by the item's key (a Listbox's `option`). Needs `connectItem`. See [item parts](#item-parts).                                                                                             |
+| `connectItem`  | `(view, part, key) => ItemPartProps` | Part props for one item part of one item. Its handlers get the item's key.                                                                                                                                                                    |
+| `owner`        | `{ definition, attribute }`          | The component this one works inside, such as a checkbox's group. See [owners and links](#owners-and-links).                                                                                                                                   |
+| `links`        | `readonly LinkKey[]`                 | Links this component takes, each through a prop named after the key, such as `tooltip`.                                                                                                                                                       |
+| `provides`     | `readonly LinkKey[]`                 | Links this component answers, such as Tooltip's `tooltipLink`.                                                                                                                                                                                |
+| `agent`        | `AgentSurface<State, Api>`           | What the [agent bridge](../guide/agents.md) lists and runs. Write it after `connect()`. See [agent surface](#agent-surface).                                                                                                                  |
 
 `defineBehavior` throws when:
 
@@ -578,6 +578,24 @@ instance caches each result until:
 - `ctx.invalidateItems()` names the key, or names none;
 - props change, which invalidates every item;
 - an element of one of the key's item parts attaches or detaches.
+
+Its handlers get the item's key as their second argument, so one set, made
+once in `setup()`, serves every item:
+
+```ts
+setup(ctx) {
+  const on = {
+    click: (event: MouseEvent, key: string) => ctx.emit('pick', key),
+  };
+  return { on };
+},
+connectItem: ({ api }) => ({ attrs: {}, on: api.on }),
+```
+
+Part props may name another `key` for their handlers (`KeyedPartProps`), as
+an interaction's `itemProps(key)` does, and then work on a part of
+`connect()` too. [Items](./dom.md#items) shows press, hover and arrow keys for
+items, and when to take a component per item instead.
 
 After a flush, only the invalidated items are written again, so moving the
 highlight in a long list rewrites two rows. Item ids come from

@@ -64,8 +64,8 @@ export {
 export type { FocusableOptions } from './focusable';
 export { hideOutside, keepVisible } from './hide-outside';
 export type { HideOutsideOptions } from './hide-outside';
-export { createHover } from './hover';
-export type { Hover, HoverOptions } from './hover';
+export { createHover, createItemHover } from './hover';
+export type { Hover, HoverOptions, ItemHover, ItemHoverOptions } from './hover';
 export {
   isFocusVisibleKey,
   modalityTracker,
@@ -315,8 +315,10 @@ export type {
 } from './scroll-picker';
 export type { ScrollLockOptions } from './scroll-lock';
 export type {
+  ItemLongPressOptions,
   ItemPress,
   ItemPressOptions,
+  LongPressOptions,
   PointerType,
   Press,
   PressEvent,
@@ -341,6 +343,7 @@ export type {
 } from './input-hints';
 export {
   elementEffect,
+  followItems,
   mergeHandlers,
   mergePartProps,
   partEffect,
@@ -348,6 +351,9 @@ export {
 } from './types';
 export type {
   DomHandlers,
+  DomItemHandlers,
+  DomItemPartProps,
+  DomKeyedPartProps,
   DomPartProps,
   InteractionContext,
   ItemInteractionContext,

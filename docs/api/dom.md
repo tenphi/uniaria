@@ -164,11 +164,13 @@ connect: ({ api }) => ({
 | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `DomPartProps`                             | [Part props](./core.md#part-props) with DOM-typed handlers: `on.keydown` receives a `KeyboardEvent`. Assignable to the runtime's `PartProps`.                                                                                                                                                                                                                                                                                                                          |
 | `DomHandlers`                              | Handlers by DOM event name, each typed with its event.                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `DomItemPartProps`, `DomItemHandlers`      | The same for an [item part](#items): each handler gets the item's key as its second argument. `DomKeyedPartProps` also names its item, as an interaction's `itemProps(key)` does.                                                                                                                                                                                                                                                                                      |
 | `partElement(ctx, part)`                   | The element rendered for a part, as an `HTMLElement`, or `null`.                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `partEffect(ctx, part, effect, isActive?)` | Runs `effect(element)` while the instance is started, the part has an element and `isActive()` holds, and again (after the previous cleanup) whenever the element changes. Use it for anything that needs a part's element. It runs once the store has flushed (`ctx.afterFlush`), after the binder has written the change.                                                                                                                                            |
 | `elementEffect(ctx, read, effect)`         | The same for any element `read()` returns, such as another component's part.                                                                                                                                                                                                                                                                                                                                                                                           |
 | `mergeHandlers(...maps)`                   | Combines handler maps: for each event, every handler runs, in argument order.                                                                                                                                                                                                                                                                                                                                                                                          |
 | `mergePartProps(...parts)`                 | Combines part props for one part: `attrs`, `style` and `properties` as spreading them in argument order would, later values winning, and `on` through `mergeHandlers`, so every handler runs, in argument order. Unlike React's `mergeProps`, it merges part props, not React props, and runs handlers first to last. Any argument may leave out `attrs`.                                                                                                              |
+| `followItems(ctx, read)`                   | Writes an item again whenever `read()` starts or stops returning its key, or a list of keys with it. See [Items](#items).                                                                                                                                                                                                                                                                                                                                              |
 | `onFormReset(target, handler, options?)`   | Calls `handler(event)` for each form `reset` heard on `target` that no listener cancels, once the event has been through every listener: as it reaches the end of its path, before the browser resets the form's controls, or in the next task when a listener stopped it on the way. `target` is the form, or a node above it with `capture: true`; `accepts(event)` picks the resets to handle as they're heard. Returns the cleanup: return it from a `partEffect`. |
 | `InteractionContext`                       | The part of the setup context interactions use: `state`, `effect`, `watch`, `element`, `batch`, `afterFlush`.                                                                                                                                                                                                                                                                                                                                                          |
 
@@ -185,6 +187,80 @@ listener cancels it, and one may do so anywhere on the event's path: on the
 form, on an ancestor, or at a framework's root, where React hears `onReset`.
 A listener on the form that reads `defaultPrevented` runs before those, so
 handle the reset with `onFormReset` instead.
+
+### Items
+
+A list, a grid or a row of chips is **one** component, and its rows are its
+[item parts](./core.md#item-parts): one instance does the work of all of
+them. Interactions for items are made once in `setup()`, whatever the number
+of items, and say which item by its key:
+
+| One part            | Every item                                    | Says                                        |
+| ------------------- | --------------------------------------------- | ------------------------------------------- |
+| `createPress`       | [`createItemPress`](#createitempress)         | `pressedKey()`, `holdingKey()`, `heldKey()` |
+| `createHover`       | [`createItemHover`](#createitemhover)         | `hoveredKey()`                              |
+| `createContextMenu` | [`createItemContextMenu`](#createcontextmenu) | The key, in its callback                    |
+| `createFocus`       | [`createRovingFocus`](#createrovingfocus)     | `focusedKey()`, `tabStop()`                 |
+
+A grid of color tokens to copy, with arrow keys, press, long press, hover and
+a "Copied" message:
+
+```ts
+import {
+  createItemHover,
+  createItemPress,
+  createRovingFocus,
+  followItems,
+  mergePartProps,
+} from '@uniaria/core/dom';
+
+itemParts: ['token'],
+setup(ctx) {
+  const roving = createRovingFocus(ctx, { part: 'token', items: ctx.props.tokens });
+  const press = createItemPress(ctx, {
+    part: 'token',
+    onPress: (key) => copy(key),
+    onLongPress: (key) => copyValue(key),
+  });
+  const hover = createItemHover(ctx, { part: 'token', presses: [press] });
+
+  // State of your own, by key.
+  const copied = ctx.state<string | null>(null);
+  followItems(ctx, copied.get);
+
+  return { roving, press, hover, copied: copied.get };
+},
+connectItem: ({ api }, _part, key) =>
+  mergePartProps(
+    api.roving.itemProps(key),
+    api.press.itemProps(key),
+    api.hover.itemProps(key),
+    { attrs: { 'data-copied': api.copied() === key ? '' : undefined } },
+  ),
+```
+
+- **`itemProps(key)`** gives an item's handlers and state attributes. The
+  interaction writes an item again by itself when its state changes: moving
+  hover rewrites two items, not the list.
+- **`followItems(ctx, read)`** does the same for state of your own. `read()`
+  returns a key, `null` or a list of keys. Without it, call
+  `ctx.invalidateItems(keys)`.
+- **Order.** Handlers run in the order you merge them, and a press leaves
+  alone a key that one before it prevented. Put roving focus first, so a
+  Space typed into its typeahead doesn't press.
+- **Handlers of your own** get the key as their second argument:
+  `keydown: (event, key) => …`. Make them once in `setup()` and return the
+  same ones for every item. A closure made in `connectItem()` works too, but
+  is made again each time the item is written.
+- **On a part without a key.** `itemProps(key)` names its item, so it also
+  works on the root of a component that is an item of its
+  [owner](./core.md#owners-and-links).
+
+**Items, or a component for each?** Take items by default. They cost far
+less: a grid of 48 tokens takes over a third less script to start, and 40%
+less memory, than one component per token. Take a component per item, with an
+owner, only when consumers place each one in the markup themselves and give
+it props of its own, as with Radio.
 
 ### Development warnings
 
@@ -364,15 +440,38 @@ more options'` puts that text in a hidden element (see
 `key` for keyboard presses, and `x` and `y` relative to the part (its
 center when there are no coordinates).
 
-`createItemPress(ctx, options)` is the same for the items of a collection:
-one press at a time across all items, keyed by the item's key. Its options
-take `element(key)` and `isDisabled(key)`, its callbacks receive the key
-first, and it returns `{ pressedKey(), activeKey(), handlers(key) }`:
-`pressedKey()` is the item pressed while the pointer is over it, and
-`activeKey()` the item the press started on, the pointer over it or not, so
-a menu can keep hover off its other items while it lasts. It has no
-keyboard press: a collection handles its own keys. The pressed item
-becoming disabled cancels its press.
+### createItemPress
+
+```ts
+createItemPress(ctx, options: ItemPressOptions & ItemLongPressOptions): ItemPress
+```
+
+`createPress` for the [items](#items) of a collection: Space and Enter, long
+press and all, one press at a time across them.
+
+| Option                                                 | Description                                                                             |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| `part`                                                 | The item part pressed.                                                                  |
+| `element?(key)`                                        | An item's element, when it isn't `part`'s.                                              |
+| `isDisabled?(key)`                                     | Whether an item is disabled. One that becomes disabled while pressed cancels its press. |
+| `shouldPreventFocusOnPress?()`                         | As `createPress`'s.                                                                     |
+| `onPress?(key, event)`, `onPressStart?`, `onPressEnd?` | As `createPress`'s, with the item's key first.                                          |
+| `onLongPress?(key, event)`, `onLongPressStart?`, …     | The same for a long press, with `longPressDelay` and `longPressPointerTypes`.           |
+
+| Returned         | Description                                                                                                                                              |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pressedKey()`   | The item pressed while the pointer is over it, or `null`.                                                                                                |
+| `holdingKey()`   | The item waiting for its long press, or `null`.                                                                                                          |
+| `heldKey()`      | The item a long press fired on, until its release, or `null`.                                                                                            |
+| `activeKey()`    | The item the press started on while it lasts, the pointer over it or not. Not state: read it in a handler, as a menu does to keep hover off other items. |
+| `itemProps(key)` | The item's handlers, and `data-pressed`, `data-holding` and `data-held` while they apply.                                                                |
+| `handlers`       | The handlers alone, the same for every item.                                                                                                             |
+
+- **Keys another handler took.** A `keydown` already prevented doesn't press.
+- **Controls inside an item**, such as a row's button, keep their own keys
+  and clicks. An item inside another item presses only itself.
+- **The description** of a long press is one for all items:
+  [`createDescription`](#createdescription).
 
 ### openLink
 
@@ -518,9 +617,11 @@ handlers (`mergeHandlers(menu.handlers, press.handlers)`).
 - **Nesting.** A `contextmenu` a nested element already prevented is left to
   it, so the innermost menu opens.
 
-`createItemContextMenu(ctx, options)` is the same for the items of a
-collection: its options take `element(key)` and `isDisabled?(key)`, its
-callback gets the key first, and it returns `{ handlers(key) }`.
+`createItemContextMenu(ctx, options)` is the same for the [items](#items) of
+a collection: `part` is their item part, `element?(key)` finds an item's
+element when it isn't that part's, `isDisabled?(key)` and
+`onContextMenu(key, event)` get the key first, and it returns
+`{ handlers }`, the same for every item.
 
 Keyboard users without a Menu key need another way to the same actions, such
 as a button that opens the menu.
@@ -2070,6 +2171,27 @@ becomes disabled or the instance stops, and when the pointer is over
 something outside the part without a `pointerleave` first (a part removed or
 shrunk under it).
 
+### createItemHover
+
+```ts
+createItemHover(ctx, options: ItemHoverOptions): ItemHover
+```
+
+`createHover` for the [items](#items) of a collection, one item at a time.
+
+| Option             | Description                                                                                                                 |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `part`             | The item part hovered.                                                                                                      |
+| `element?(key)`    | An item's element, when it isn't `part`'s.                                                                                  |
+| `isDisabled?(key)` | Whether an item takes no hover. One that becomes disabled loses it.                                                         |
+| `presses?`         | Presses that keep hover off the other items while they last, such as `[press]`: a pointer held on one item hovers no other. |
+
+It returns `hoveredKey()`, `itemProps(key)` (the handlers and
+`data-hovered`) and `handlers`. `canHover(key, event)` says whether a pointer
+event may hover an item, and `setHovered(key)` hovers one, or none with
+`null`, for a list with rules of its own, such as a menu's
+[safe area](#createsafearea).
+
 ### createSafeArea
 
 ```ts
@@ -2393,7 +2515,7 @@ meanwhile, such as into a dialog the removal opened, stays there.
 
 It returns `heldKey()`, the item that has focus, and `itemProps(key)`: the
 `focusin` and `focusout` handlers that track it. Merge them into each item's
-part props with `mergeHandlers()`.
+part props with `mergePartProps()`.
 
 ### createInlineEdit
 

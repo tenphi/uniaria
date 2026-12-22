@@ -79,10 +79,12 @@ import type {
   AnchorPoint,
   ContextMenuEvent,
   DomHandlers,
+  DomItemPartProps,
   DomPartProps,
   PositionArea,
   PressEvent,
 } from '../../dom';
+import { addLongPress } from '../../dom/press';
 import { containingScopeOf } from '../../dom/focus-scope';
 import { pinToPoint } from '../../dom/position';
 import type {
@@ -90,6 +92,7 @@ import type {
   ChangeDetails,
   ChangeOptions,
   ChangeReason,
+  ItemPartProps,
   PartProps,
 } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
@@ -789,13 +792,15 @@ export const menu = defineBehavior({
           : undefined,
       isHiddenFromKeyboard: () => true,
     });
-    trigger.api.setLongPress({
-      isEnabled: isLongPress,
-      onLongPress: (pressEvent) => {
-        focusTrigger();
-        open('first', changeOf('trigger', pressEvent));
+    trigger.api.describeLongPress(longPressDescription.id);
+    const onLongPress = (pressEvent: PressEvent) => {
+      focusTrigger();
+      open('first', changeOf('trigger', pressEvent));
+    };
+    addLongPress(trigger.api.press, {
+      get onLongPress() {
+        return isLongPress() ? onLongPress : undefined;
       },
-      descriptionId: longPressDescription.id,
     });
 
     // A consumer's own `aria-haspopup` on the trigger stays (Anatomy,
@@ -1341,8 +1346,8 @@ export const menu = defineBehavior({
     };
   },
   connectItem({ api }, part, key) {
-    const item = api.list.connectItem(part, key) as DomPartProps;
-    if (part !== 'item') return item as PartProps;
+    const item = api.list.connectItem(part, key) as DomItemPartProps;
+    if (part !== 'item') return item as ItemPartProps;
     const on = mergeHandlers(
       // Before MenuList's, which would take the keys.
       { keydown: (keyEvent) => api.onItemSubmenuKey(key, keyEvent) },
@@ -1356,7 +1361,7 @@ export const menu = defineBehavior({
         pointerleave: (pointerEvent) => api.onItemPointer(key, pointerEvent),
       },
     );
-    if (!api.submenuOf(key)) return { ...item, on } as PartProps;
+    if (!api.submenuOf(key)) return { ...item, on } as ItemPartProps;
     // An item that opens a submenu (ARIA): a plain menuitem, which says so
     // unless disabled, and leaves the Tab order while it is open. It is
     // named by its text value too: the open submenu sits inside it, so
@@ -1364,7 +1369,7 @@ export const menu = defineBehavior({
     // take from the item's content while following `aria-labelledby`.
     const isEnabled = api.isSubmenuEnabled(key);
     const isOpen = api.openSubmenuKey() === key;
-    const result: DomPartProps = {
+    const result: DomItemPartProps = {
       ...item,
       attrs: {
         ...item.attrs,
@@ -1382,7 +1387,7 @@ export const menu = defineBehavior({
       },
       on,
     };
-    return result as PartProps;
+    return result as ItemPartProps;
   },
   // The agent bridge's menu (Agent bridge): its items from its data, its
   // value only while an item can be checked, and `activate` without opening

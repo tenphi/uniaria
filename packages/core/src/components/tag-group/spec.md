@@ -39,7 +39,7 @@ and the choice in [Resolved questions](#resolved-questions).
   `span`), as Listbox; `createRovingFocus` (axis `both`, `isWrapping`,
   `isFocusableWhenDisabled`, `allowsTypeahead`, `initialKey`, and its focus
   recovery, `createFocusRecovery`); `createSelection` and
-  `createListCollection` from `collections/`; `createItemPress`,
+  `createListCollection` from `collections/`; `createPlainItemPress`,
   `createFocusWithin`, the modality tracker, `createDescription`,
   `announce`, `matchesShortcut` and `changeOf` from `dom/`; item parts
   (Listbox spec, Item parts).
@@ -332,7 +332,7 @@ a script, goes on to the tab stop.
 ## Pointer and touch
 
 - **Selecting on release.** A press selects when it ends on the tag it
-  started on (`createItemPress`), for mouse, pen, touch and a screen
+  started on (`createPlainItemPress`), for mouse, pen, touch and a screen
   reader's virtual click alike, as Listbox's. A touch that scrolls selects
   nothing. Then `action`.
 - **Removing on release.** A press on `tagRemove` asks to remove its tag
@@ -557,7 +557,7 @@ on a combobox's input, is TagField's.
 - **Agent bridge spec:** a `tag-group` row in the Components table.
 - **Change details spec:** the `clear` reason also covers Delete or
   Backspace on a tag and a press on its remove part.
-- **Nested item presses** (`dom/press.ts`): `createItemPress` registers its
+- **Nested item presses** (`dom/press.ts`): `createPlainItemPress` registers its
   item elements as pressables, as `createPress` does for named parts, so a
   press on `tagRemove` isn't also a press on its tag. Menu's inline actions
   will need it too.

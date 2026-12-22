@@ -37,10 +37,20 @@ import {
   restoreFocus,
   warn,
 } from '../../dom';
-import type { DomHandlers, DomPartProps, PositionArea } from '../../dom';
+import type {
+  DomHandlers,
+  DomItemPartProps,
+  DomPartProps,
+  PositionArea,
+} from '../../dom';
 import { onFormReset } from '../../dom/form-reset';
 import { containingScopeOf } from '../../dom/focus-scope';
-import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
+import type {
+  ChangeDetails,
+  ChangeOptions,
+  ItemPartProps,
+  PartProps,
+} from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
 import { NO_ITEM_PARTS, button } from '../button/button';
 import { collectionItems, listValue, toKeys } from '../agent';
@@ -1029,16 +1039,16 @@ export const select = defineBehavior({
     };
   },
   connectItem({ api }, part, key) {
-    const item = api.list.connectItem(part, key) as DomPartProps;
-    if (part !== 'option') return item as PartProps;
-    const result: DomPartProps = {
+    const item = api.list.connectItem(part, key) as DomItemPartProps;
+    if (part !== 'option') return item as ItemPartProps;
+    const result: DomItemPartProps = {
       ...item,
       on: mergeHandlers(item.on ?? {}, {
         pointerup: (pointerEvent) =>
           api.onOptionPointerUp(key, pointerEvent as PointerEvent),
       }),
     };
-    return result as PartProps;
+    return result as ItemPartProps;
   },
   // The agent bridge's select (agent bridge spec, Components): its value
   // is set without opening it, since its options are data.

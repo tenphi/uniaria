@@ -89,7 +89,12 @@ import {
 } from './reorder';
 import type { ReorderContext } from './reorder';
 import { isTextEntry } from './shortcuts';
-import type { DomHandlers, DomPartProps } from './types';
+import type {
+  DomHandlers,
+  DomItemHandlers,
+  DomKeyedPartProps,
+  DomPartProps,
+} from './types';
 import { mergeHandlers } from './types';
 
 /** What a tree reorder needs of `setup()`'s context: a reorder's. */
@@ -196,7 +201,7 @@ export interface TreeReorder {
    * arrow under a pointer drag, doesn't reach them, and a drag ends their
    * press without pressing.
    */
-  itemProps(key: string, handlers?: DomHandlers): DomPartProps;
+  itemProps(key: string, handlers?: DomItemHandlers): DomKeyedPartProps;
   /** A handle's `pointerdown`. */
   handleProps(key: string): DomPartProps;
   /** Picks an item up, as Enter does; returns whether it did. */
@@ -715,7 +720,9 @@ export function createTreeReorder(
       const key = pressed;
       const node = key === null ? null : element(key);
       if (key === null || !node || !grab(key, true)) return false;
-      innerHandlers.get(key)?.dragstart?.(detail.event as unknown as DragEvent);
+      innerHandlers
+        .get(key)
+        ?.dragstart?.(detail.event as unknown as DragEvent, key);
       const settings = options.autoScroll;
       const from = {
         x: detail.x - detail.offsetX,
@@ -900,7 +907,7 @@ export function createTreeReorder(
   };
 
   /** Each row's other handlers, for the `dragstart` that ends a press. */
-  const innerHandlers = new Map<string, DomHandlers>();
+  const innerHandlers = new Map<string, DomItemHandlers>();
   const handleHandlers = new Map<string, DomHandlers>();
 
   return {
@@ -916,6 +923,7 @@ export function createTreeReorder(
       const isMoving = current?.keys.includes(key) ?? false;
       const { keydown, ...rest } = handlers;
       return {
+        key,
         attrs: {
           'data-moving': isMoving ? '' : undefined,
           'data-dragging': isMoving && current?.isPointer ? '' : undefined,
@@ -931,7 +939,7 @@ export function createTreeReorder(
             const wasPrevented = event.defaultPrevented;
             onKeyDown(key, event);
             if (event.defaultPrevented && !wasPrevented) return;
-            keydown?.(event);
+            keydown?.(event, key);
           },
         },
       };

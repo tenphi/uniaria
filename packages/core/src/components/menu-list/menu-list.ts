@@ -9,7 +9,7 @@
  *   wrapping with `shouldFocusWrap`, typeahead and the page keys. Disabled
  *   items take focus too, so their name and description are read
  *   (Resolved questions 4). Keys with Ctrl, Alt or ⌘ are left to the page.
- * - An item runs on Enter, Space or a press (`createItemPress`), and a
+ * - An item runs on Enter, Space or a press (`createPlainItemPress`), and a
  *   disabled one does nothing. A checkable item changes `value` first,
  *   `action` comes next, and the composing menu hears of every run last,
  *   to close by its rules once the action's wait resolves (Pending
@@ -57,24 +57,30 @@ import {
   changeOf,
   createFieldsetDisabled,
   createFocusWithin,
-  createItemPress,
+  createItemHover,
   createPending,
   createRovingFocus,
   createTextDescriptions,
+  followItems,
   holdsFocusable,
   isComposing,
   isDevelopmentMode,
   mergeHandlers,
-  modalityTrackerFor,
   openLink,
   partEffect,
   partElement,
   shortcutLabel,
   warn,
 } from '../../dom';
-import type { DomHandlers, DomPartProps, PressEvent } from '../../dom';
+import type {
+  DomItemHandlers,
+  DomItemPartProps,
+  DomPartProps,
+  PressEvent,
+} from '../../dom';
 import { isAnchorLink } from '../../dom/link';
-import type { PartProps } from '../../runtime';
+import { createPlainItemPress } from '../../dom/press';
+import type { ItemPartProps, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
 import { collectionItems, toKeys } from '../agent';
 import { keysOf } from '../listbox/keys';
@@ -148,19 +154,6 @@ const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 /** Ids joined for an `aria-*` reference; `undefined` when there are none. */
 const references = (...ids: (string | undefined)[]): string | undefined =>
   ids.filter(Boolean).join(' ') || undefined;
-
-/** Keys present in one list and not the other. */
-function difference(
-  a: readonly string[],
-  b: readonly string[],
-): readonly string[] {
-  const inA = new Set(a);
-  const inB = new Set(b);
-  return [
-    ...a.filter((key) => !inB.has(key)),
-    ...b.filter((key) => !inA.has(key)),
-  ];
-}
 
 /** What each item is, read once per collection and mode. */
 interface ItemKinds {
@@ -404,8 +397,6 @@ export const menuList = defineBehavior({
       },
     });
 
-    const hoveredKey = ctx.state<string | null>(null);
-
     /** Listeners Menu adds, to close after an item runs. */
     const runListeners: ((run: MenuRun) => void)[] = [];
     /** What Menu sets for its submenus (Submenus). */
@@ -505,10 +496,19 @@ export const menuList = defineBehavior({
       run(key, isEnter ? 'enter' : 'space', keyEvent);
     };
 
-    const press = createItemPress(ctx, {
-      element: itemElement,
+    const press = createPlainItemPress(ctx, {
+      part: 'item',
       isDisabled: (key) => !canRun(key),
       onPress: (key, pressEvent: PressEvent) => run(key, 'press', pressEvent),
+    });
+
+    // A press that started on another item holds the pointer until it ends
+    // (a press from the trigger is no item's, so press, drag and release
+    // still marks what it crosses).
+    const hover = createItemHover(ctx, {
+      part: 'item',
+      isDisabled: (key) => !isEnabled(key),
+      presses: [press],
     });
 
     /**
@@ -520,24 +520,12 @@ export const menuList = defineBehavior({
       pointerEvent: PointerEvent,
       shouldFocus: boolean,
     ) => {
-      if (pointerEvent.pointerType === 'touch') return;
       const element = itemElement(key);
-      if (!element || !isEnabled(key)) return;
-      // A press that started on another item holds the pointer until it
-      // ends: what it crosses takes no hover (a press from the trigger is
-      // no item's, so press, drag and release still does).
-      const pressing = press.activeKey();
-      if (pressing !== null && pressing !== key) return;
-      if (
-        pointerEvent.pointerType === 'mouse' &&
-        modalityTrackerFor(element)?.isEmulatingMouse()
-      ) {
-        return;
-      }
+      if (!element || !hover.canHover(key, pointerEvent)) return;
       const replay = () =>
         ctx.batch(() => onHover(key, pointerEvent, shouldFocus));
       if (hoverGuard?.(key, pointerEvent, replay)) return;
-      hoveredKey.set(key);
+      hover.setHovered(key);
       hoverListener?.(key, pointerEvent, shouldFocus);
       if (
         shouldFocus &&
@@ -566,57 +554,45 @@ export const menuList = defineBehavior({
       return false;
     };
 
-    /** The item's press, but the click Enter causes on a link runs it. */
-    const pressHandlers = (key: string): DomHandlers => {
-      const handlers = press.handlers(key);
-      return {
-        ...handlers,
-        click(clickEvent) {
-          if (!onLinkClick(key, clickEvent)) handlers.click?.(clickEvent);
+    const handlers = mergeHandlers(
+      // Before the roving focus, which would take Space for typeahead.
+      { keydown: (keyEvent, key) => onItemKeyDown(key, keyEvent) },
+      roving.handlers,
+      {
+        ...press.handlers,
+        // The click Enter causes on a link runs the item.
+        click(clickEvent, key) {
+          if (!onLinkClick(key, clickEvent)) {
+            press.handlers.click!(clickEvent, key);
+          }
         },
-      };
-    };
+      },
+      {
+        pointerenter: (pointerEvent, key) => onHover(key, pointerEvent, false),
+        // Focus follows a pointer that moves, never one resting where a
+        // list appears: the browser marks what lands under it too.
+        pointermove: (pointerEvent, key) => onHover(key, pointerEvent, true),
+        pointerleave: hover.handlers.pointerleave,
+      },
+    );
+    // A submenu's events bubble through the item it sits in. Entering and
+    // leaving are the item's own: React backs them with `pointerover` and
+    // `pointerout`, whose targets are other elements.
+    const itemHandlers: DomItemHandlers = Object.fromEntries(
+      Object.entries(handlers).map(([type, handler]) => [
+        type,
+        type === 'pointerenter' || type === 'pointerleave'
+          ? handler
+          : (domEvent: Event, key: string) => {
+              if (!isFromNested(key, domEvent)) {
+                (handler as (event: Event, key: string) => void)(domEvent, key);
+              }
+            },
+      ]),
+    );
 
-    const itemHandlers = (key: string): DomHandlers => {
-      const handlers = mergeHandlers(
-        // Before the roving focus, which would take Space for typeahead.
-        { keydown: (keyEvent) => onItemKeyDown(key, keyEvent) },
-        roving.itemProps(key).on ?? {},
-        pressHandlers(key),
-        {
-          pointerenter: (pointerEvent) => onHover(key, pointerEvent, false),
-          // Focus follows a pointer that moves, never one resting where a
-          // list appears: the browser marks what lands under it too.
-          pointermove: (pointerEvent) => onHover(key, pointerEvent, true),
-          pointerleave() {
-            if (hoveredKey.get() === key) hoveredKey.set(null);
-          },
-        },
-      ) as Record<string, (domEvent: Event) => void>;
-      // A submenu's events bubble through the item it sits in. Entering
-      // and leaving are the item's own: React backs them with `pointerover`
-      // and `pointerout`, whose targets are other elements.
-      const own: Record<string, (domEvent: Event) => void> = {};
-      for (const [type, handler] of Object.entries(handlers)) {
-        own[type] =
-          type === 'pointerenter' || type === 'pointerleave'
-            ? handler
-            : (domEvent) => {
-                if (!isFromNested(key, domEvent)) handler(domEvent);
-              };
-      }
-      return own as DomHandlers;
-    };
-
-    ctx.itemEffect('item', (key) => () => {
-      // A row that unmounts under a resting pointer gets no pointerleave.
-      if (hoveredKey.get() === key) hoveredKey.set(null);
-    });
     // Every item follows it, from a prop or a fieldset.
-    ctx.watch(isDisabled, (isOn) => {
-      if (isOn) hoveredKey.set(null);
-      ctx.invalidateItems();
-    });
+    ctx.watch(isDisabled, () => ctx.invalidateItems());
 
     // The shortcuts' spoken labels, one hidden description each (Resolved
     // questions 11).
@@ -648,23 +624,12 @@ export const menuList = defineBehavior({
     });
 
     // Each change an item shows names its keys (see the module notes).
-    const invalidate = (...keys: (string | null)[]) => {
-      ctx.invalidateItems(keys.filter((key): key is string => key !== null));
-    };
-    const follow = (read: () => string | null) =>
-      ctx.watch(read, (key, previous) => invalidate(key, previous));
-    follow(roving.focusedKey);
-    follow(hoveredKey.get);
-    follow(press.pressedKey);
-    ctx.watch(focusWithin.isFocusVisible, () =>
-      invalidate(roving.focusedKey()),
-    );
-    ctx.watch(value, (next, previous) => {
-      ctx.invalidateItems(difference(next, previous));
+    ctx.watch(focusWithin.isFocusVisible, () => {
+      const key = roving.focusedKey();
+      if (key !== null) ctx.invalidateItems([key]);
     });
-    ctx.watch(pending.keys, (next, previous) => {
-      ctx.invalidateItems(difference(next, previous));
-    });
+    followItems(ctx, value);
+    followItems(ctx, pending.keys);
     ctx.watch(
       () =>
         [...spokenShortcuts().values()]
@@ -736,7 +701,7 @@ export const menuList = defineBehavior({
       /** The pending items, in the order they ran. */
       pendingKeys: pending.keys,
       roving,
-      hoveredKey: () => hoveredKey.get(),
+      hoveredKey: hover.hoveredKey,
       pressedKey: press.pressedKey,
       isFocusWithin: focusWithin.isFocusWithin,
       isFocusVisible: focusWithin.isFocusVisible,
@@ -892,7 +857,7 @@ export const menuList = defineBehavior({
     const isFocused = api.roving.focusedKey() === key;
     const shortcut = api.shortcutOf(key);
     const href = api.hrefOf(key);
-    const result: DomPartProps = {
+    const result: DomItemPartProps = {
       attrs: {
         role:
           kind === 'checkbox'
@@ -932,9 +897,9 @@ export const menuList = defineBehavior({
         ...common,
         'data-disabled': flag(isDisabled),
       },
-      on: api.itemHandlers(key),
+      on: api.itemHandlers,
     };
-    return result as PartProps;
+    return result as ItemPartProps;
   },
   // The agent bridge's menu (Agent bridge): its items from its data, its
   // value only while an item can be checked.

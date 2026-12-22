@@ -17,8 +17,8 @@
  *   consumer takes the item out of `items`. Once it has, TagGroup announces
  *   the removal politely; the request is forgotten at that change either
  *   way, so a refusal says nothing (Removal, Resolved questions 6).
- * - A press on `tagRemove` doesn't press its tag (`createItemPress`'s
- *   `part`, nested presses) and leaves focus where it is.
+ * - A press on `tagRemove` doesn't press its tag (nested
+ *   presses) and leaves focus where it is.
  * - A removable tag is described by `removeDescription` only while the
  *   last input was a keyboard, or a screen reader without touch
  *   (`createDescription`'s `isKeyboardOnly`).
@@ -38,19 +38,20 @@ import {
   changeOf,
   createDescription,
   createFocusWithin,
-  createItemPress,
+  createItemHover,
   createRovingFocus,
+  followItems,
   holdsFocusable,
   isComposing,
   isDevelopmentMode,
   mergeHandlers,
-  modalityTrackerFor,
   partEffect,
   partElement,
   warn,
 } from '../../dom';
-import type { DomHandlers, DomPartProps, PressEvent } from '../../dom';
-import type { ChangeOptions, PartProps } from '../../runtime';
+import type { DomItemPartProps, DomPartProps, PressEvent } from '../../dom';
+import { createPlainItemPress } from '../../dom/press';
+import type { ChangeOptions, ItemPartProps, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
 import { collectionItems, listValue, toKeys } from '../agent';
 import { labelControl, labellingProps } from '../field/labelling';
@@ -79,19 +80,6 @@ const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 /** Ids joined for an `aria-*` reference; `undefined` when there are none. */
 const references = (...ids: (string | undefined)[]): string | undefined =>
   ids.filter(Boolean).join(' ') || undefined;
-
-/** Keys present in one list and not the other. */
-function difference(
-  a: readonly string[],
-  b: readonly string[],
-): readonly string[] {
-  const inA = new Set(a);
-  const inB = new Set(b);
-  return [
-    ...a.filter((key) => !inB.has(key)),
-    ...b.filter((key) => !inA.has(key)),
-  ];
-}
 
 /** Whether a key event carries Ctrl, Alt or Meta. */
 const hasCommandKey = (keyEvent: KeyboardEvent) =>
@@ -370,18 +358,16 @@ export const tagGroup = defineBehavior({
       }
     };
 
-    const press = createItemPress(ctx, {
+    const press = createPlainItemPress(ctx, {
       part: 'tag',
-      element: tagElement,
       isDisabled: (key) => !isEnabled(key),
       onPress: (key, pressEvent: PressEvent) =>
         activate(key, changeOf('option', pressEvent, tagElement(key))),
     });
     const removeElement = (key: string) =>
       ctx.itemElement('tagRemove', key) as HTMLElement | null;
-    const removePress = createItemPress(ctx, {
+    const removePress = createPlainItemPress(ctx, {
       part: 'tagRemove',
-      element: removeElement,
       isDisabled: (key) => !canRemove(key),
       // Focus stays where it was: on a tag, or outside, such as in a
       // TagField's input (Focus).
@@ -390,70 +376,33 @@ export const tagGroup = defineBehavior({
         requestRemove([key], changeOf('clear', pressEvent, removeElement(key))),
     });
 
-    // Hover: a mouse or pen, never touch, never a disabled tag.
-    const hoveredKey = ctx.state<string | null>(null);
-    const hoveredRemove = ctx.state<string | null>(null);
-    const isHovering = (pointerEvent: PointerEvent, element: Element | null) =>
-      element !== null &&
-      pointerEvent.pointerType !== 'touch' &&
-      !(
-        pointerEvent.pointerType === 'mouse' &&
-        modalityTrackerFor(element)?.isEmulatingMouse()
-      );
-    const onTagHover = (key: string, pointerEvent: PointerEvent) => {
-      if (!isEnabled(key) || !isHovering(pointerEvent, tagElement(key))) {
-        return;
-      }
-      // A press that started on another tag holds the pointer until it
-      // ends: what it crosses takes no hover.
-      const pressing = press.activeKey() ?? removePress.activeKey();
-      if (pressing !== null && pressing !== key) return;
-      hoveredKey.set(key);
-    };
-    const onRemoveHover = (key: string, pointerEvent: PointerEvent) => {
-      if (!canRemove(key) || !isHovering(pointerEvent, removeElement(key))) {
-        return;
-      }
-      const pressing = press.activeKey() ?? removePress.activeKey();
-      if (pressing !== null && pressing !== key) return;
-      hoveredRemove.set(key);
-    };
-    ctx.itemEffect('tag', (key) => () => {
-      // A tag that unmounts under a resting pointer gets no pointerleave.
-      if (hoveredKey.get() === key) hoveredKey.set(null);
+    // A press that started on another tag holds the pointer until it ends:
+    // what it crosses takes no hover.
+    const presses = [press, removePress];
+    const hover = createItemHover(ctx, {
+      part: 'tag',
+      isDisabled: (key) => !isEnabled(key),
+      presses,
     });
-    ctx.itemEffect('tagRemove', (key) => () => {
-      if (hoveredRemove.get() === key) hoveredRemove.set(null);
+    const removeHover = createItemHover(ctx, {
+      part: 'tagRemove',
+      isDisabled: (key) => !canRemove(key),
+      presses,
     });
     // Every tag follows it, from a prop or a fieldset.
-    ctx.watch(isDisabled, (isOn) => {
-      if (isOn) {
-        hoveredKey.set(null);
-        hoveredRemove.set(null);
-      }
-      ctx.invalidateItems();
-    });
+    ctx.watch(isDisabled, () => ctx.invalidateItems());
 
-    const tagHandlers = (key: string): DomHandlers =>
-      mergeHandlers(
-        // Before the roving focus, which would take Space for typeahead.
-        { keydown: (keyEvent) => onTagKeyDown(key, keyEvent) },
-        roving.itemProps(key).on ?? {},
-        press.handlers(key),
-        {
-          pointerenter: (pointerEvent) => onTagHover(key, pointerEvent),
-          pointerleave() {
-            if (hoveredKey.get() === key) hoveredKey.set(null);
-          },
-        },
-      );
-    const removeHandlers = (key: string): DomHandlers =>
-      mergeHandlers(removePress.handlers(key), {
-        pointerenter: (pointerEvent) => onRemoveHover(key, pointerEvent),
-        pointerleave() {
-          if (hoveredRemove.get() === key) hoveredRemove.set(null);
-        },
-      });
+    const tagHandlers = mergeHandlers(
+      // Before the roving focus, which would take Space for typeahead.
+      { keydown: (keyEvent, key) => onTagKeyDown(key, keyEvent) },
+      roving.handlers,
+      press.handlers,
+      hover.handlers,
+    );
+    const removeHandlers = mergeHandlers(
+      removePress.handlers,
+      removeHover.handlers,
+    );
 
     // "Press Delete to remove tag.", one hidden element per root, named
     // only after a keyboard or by a screen reader without touch (Removal).
@@ -464,22 +413,11 @@ export const tagGroup = defineBehavior({
     });
 
     // Each change a tag shows names its keys (see the module notes).
-    const invalidate = (...keys: (string | null)[]) => {
-      ctx.invalidateItems(keys.filter((key): key is string => key !== null));
-    };
-    const follow = (read: () => string | null) =>
-      ctx.watch(read, (key, previous) => invalidate(key, previous));
-    follow(roving.focusedKey);
-    follow(hoveredKey.get);
-    follow(hoveredRemove.get);
-    follow(press.pressedKey);
-    follow(removePress.pressedKey);
-    ctx.watch(focusWithin.isFocusVisible, () =>
-      invalidate(roving.focusedKey()),
-    );
-    ctx.watch(value, (next, previous) => {
-      ctx.invalidateItems(difference(next, previous));
+    ctx.watch(focusWithin.isFocusVisible, () => {
+      const key = roving.focusedKey();
+      if (key !== null) ctx.invalidateItems([key]);
     });
+    followItems(ctx, value);
     ctx.watch(hint.id, () => ctx.invalidateItems());
 
     // The empty part describes the list while it is empty, once rendered.
@@ -558,8 +496,8 @@ export const tagGroup = defineBehavior({
       allowsRemoving: props.allowsRemoving,
       allowsEmptySelection: props.allowsEmptySelection,
       hintId: hint.id,
-      hoveredKey: () => hoveredKey.get(),
-      hoveredRemove: () => hoveredRemove.get(),
+      hoveredKey: hover.hoveredKey,
+      hoveredRemove: removeHover.hoveredKey,
       pressedKey: press.pressedKey,
       pressedRemove: removePress.pressedKey,
       isFocusWithin: focusWithin.isFocusWithin,
@@ -684,7 +622,7 @@ export const tagGroup = defineBehavior({
       case 'tagRemove': {
         const id = itemId(base, 'tagRemove', key);
         const isButton = api.isButton(key);
-        const removeProps: DomPartProps = {
+        const removeProps: DomItemPartProps = {
           attrs: {
             type: isButton ? 'button' : undefined,
             role: isButton ? undefined : 'button',
@@ -701,9 +639,9 @@ export const tagGroup = defineBehavior({
             'data-pressed': flag(api.pressedRemove() === key),
             ...common,
           },
-          on: api.removeHandlers(key),
+          on: api.removeHandlers,
         };
-        return removeProps as PartProps;
+        return removeProps as ItemPartProps;
       }
     }
     const option = api.collection().get(key);
@@ -712,7 +650,7 @@ export const tagGroup = defineBehavior({
     const isSelected = isSelectable && api.selected().has(key);
     const isRemovable = api.canRemove(key);
     const isFocused = api.roving.focusedKey() === key;
-    const tagProps: DomPartProps = {
+    const tagProps: DomItemPartProps = {
       attrs: {
         role: 'row',
         id: itemId(base, 'tag', key),
@@ -741,9 +679,9 @@ export const tagGroup = defineBehavior({
         ...common,
         'data-disabled': flag(isDisabled && option !== undefined),
       },
-      on: api.tagHandlers(key),
+      on: api.tagHandlers,
     };
-    return tagProps as PartProps;
+    return tagProps as ItemPartProps;
   },
   // The agent bridge's tag group (agent bridge spec, Components; Resolved
   // questions 13): its tags are its items, from its data; its value only

@@ -106,8 +106,7 @@ function mount({
       });
       const press = hasPress
         ? createItemPress(ctx, {
-            element: (each) => ctx.itemElement('box', each) as HTMLElement,
-            isDisabled: () => false,
+            part: 'box',
             onPress: (each) => presses.push(each),
           })
         : null;
@@ -140,7 +139,7 @@ function mount({
       if (part === 'box') {
         return api.resize.itemProps(
           key,
-          mergeHandlers(api.press?.handlers(key) ?? {}, handlers?.(key) ?? {}),
+          mergeHandlers(api.press?.handlers ?? {}, handlers?.(key) ?? {}),
         );
       }
       const [box, handle] = handleOf.get(key)!;

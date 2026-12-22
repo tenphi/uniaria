@@ -77,7 +77,12 @@ import {
 } from './reorder';
 import type { ReorderContext } from './reorder';
 import { isTextEntry } from './shortcuts';
-import type { DomHandlers, DomPartProps } from './types';
+import type {
+  DomHandlers,
+  DomItemHandlers,
+  DomKeyedPartProps,
+  DomPartProps,
+} from './types';
 import { mergeHandlers } from './types';
 
 /** What a transfer needs of `setup()`'s context. */
@@ -193,7 +198,7 @@ export interface Transfer {
    * item's other handlers (its press, its roving focus) as `handlers`, and
    * use what this returns in their place, as with `createReorder`.
    */
-  itemProps(key: string, handlers?: DomHandlers): DomPartProps;
+  itemProps(key: string, handlers?: DomItemHandlers): DomKeyedPartProps;
   /** A handle's `pointerdown`. */
   handleProps(key: string): DomPartProps;
   /** A list's `data-drop-target`, while the picked-up item is in it. */
@@ -626,7 +631,7 @@ export function createTransfer(
   };
 
   /** Each item's other handlers, for the `dragstart` that ends a press. */
-  const innerHandlers = new Map<string, DomHandlers>();
+  const innerHandlers = new Map<string, DomItemHandlers>();
   const handleHandlers = new Map<string, DomHandlers>();
 
   const drag = createDrag(ctx, {
@@ -659,7 +664,9 @@ export function createTransfer(
       if (key === null || !node || !grab(key, true)) return false;
       // A press on the item ends without pressing, as when the browser's
       // own drag takes over.
-      innerHandlers.get(key)?.dragstart?.(detail.event as unknown as DragEvent);
+      innerHandlers
+        .get(key)
+        ?.dragstart?.(detail.event as unknown as DragEvent, key);
       const preview = bindDragPreview(node, {
         x: detail.x - detail.offsetX,
         y: detail.y - detail.offsetY,
@@ -868,6 +875,7 @@ export function createTransfer(
       const isMoving = current?.keys.includes(key) ?? false;
       const { keydown, ...rest } = handlers;
       return {
+        key,
         attrs: {
           'data-moving': isMoving ? '' : undefined,
           'data-dragging': isMoving && current?.isPointer ? '' : undefined,
@@ -883,7 +891,7 @@ export function createTransfer(
             const wasPrevented = event.defaultPrevented;
             onKeyDown(key, event);
             if (event.defaultPrevented && !wasPrevented) return;
-            keydown?.(event);
+            keydown?.(event, key);
           },
         },
       };

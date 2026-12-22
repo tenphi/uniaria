@@ -11,7 +11,7 @@
  * focus leaves. The arrows of the orientation, Home and End move focus,
  * wrapping and skipping disabled tabs, and in automatic activation select
  * the tab they reach; Enter and Space select the focused tab. A press
- * selects on release over the tab it started on (`createItemPress`). This
+ * selects on release over the tab it started on (`createPlainItemPress`). This
  * is its own roving focus, not `createRovingFocus`, whose tab stop stays on
  * the item focused last; the list itself takes `tabindex="-1"`, as Listbox's
  * does, or Firefox makes a list that scrolls a tab stop of its own.
@@ -64,17 +64,17 @@ import {
   changeOf,
   createFieldsetDisabled,
   createFocusWithin,
-  createItemPress,
+  createItemHover,
   isComposing,
   isDevelopmentMode,
+  followItems,
   isRtl,
   mergeHandlers,
-  modalityTrackerFor,
   partEffect,
   partElement,
   warn,
 } from '../../dom';
-import type { DomPartProps } from '../../dom';
+import type { DomItemPartProps, DomPartProps } from '../../dom';
 import { markRecoverable } from '../../dom/focus-recovery';
 import {
   createIndicator,
@@ -84,7 +84,8 @@ import {
 import type { ActivationDirection } from '../../dom/indicator';
 import { isAnchorLink, openLink, opensElsewhere } from '../../dom/link';
 import { createFindable } from '../../dom/panel';
-import type { AgentItem, ChangeOptions, PartProps } from '../../runtime';
+import { createPlainItemPress } from '../../dom/press';
+import type { AgentItem, ChangeOptions, ItemPartProps } from '../../runtime';
 import { bindable, defineBehavior, itemId, prop } from '../../runtime';
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
@@ -228,7 +229,6 @@ export const tabs = defineBehavior({
 
     /** The tab with DOM focus. */
     const focusedKey = ctx.state<string | null>(null);
-    const hoveredKey = ctx.state<string | null>(null);
     // The tab a mouse or pen last entered, held while the pointer stays over
     // the list (Selection indicator).
     const indicatorHoverKey = ctx.state<string | null>(null);
@@ -279,8 +279,8 @@ export const tabs = defineBehavior({
     // follows the link, and the key has selected already (Links).
     let enterClickKey: string | null = null;
 
-    const press = createItemPress(ctx, {
-      element: tabElement,
+    const press = createPlainItemPress(ctx, {
+      part: 'tab',
       isDisabled: (key) => !isEnabled(key),
       onPress: (key, pressEvent) => {
         // Chromium and WebKit send Enter's click as a virtual one: the key
@@ -381,23 +381,16 @@ export const tabs = defineBehavior({
     });
 
     // Each change a tab or panel shows names its keys (see the module notes).
-    const invalidate = (...keys: (string | null)[]) => {
-      ctx.invalidateItems(keys.filter((key): key is string => key !== null));
-    };
-    const follow = (read: () => string | null) =>
-      ctx.watch(read, (key, previous) => invalidate(key, previous));
-    follow(selectedKey);
-    follow(tabStop);
-    follow(focusedKey.get);
-    follow(hoveredKey.get);
-    follow(press.pressedKey);
-    ctx.watch(focusWithin.isFocusVisible, () => invalidate(focusedKey.get()));
+    followItems(ctx, selectedKey);
+    followItems(ctx, tabStop);
+    followItems(ctx, focusedKey.get);
+    ctx.watch(focusWithin.isFocusVisible, () => {
+      const key = focusedKey.get();
+      if (key !== null) ctx.invalidateItems([key]);
+    });
     // Every tab follows it, from a prop or a fieldset.
     ctx.watch(isDisabled, (isOn) => {
-      if (isOn) {
-        hoveredKey.set(null);
-        indicatorHoverKey.set(null);
-      }
+      if (isOn) indicatorHoverKey.set(null);
       ctx.invalidateItems();
     });
     // Every panel's `hidden` follows them: support, known once a panel
@@ -496,59 +489,51 @@ export const tabs = defineBehavior({
       }
     };
 
-    const tabHandlers = (key: string) =>
-      mergeHandlers(
-        {
-          mousedown(mouseEvent) {
-            // A disabled tab keeps focus where it was rather than dropping
-            // it to the body.
-            if (!isEnabled(key)) mouseEvent.preventDefault();
-          },
-          focusin(focusEvent) {
-            const element = tabElement(key);
-            if (!element || focusEvent.target !== element) return;
-            focusedKey.set(key);
-            // Focus moves to the tab now shown once it leaves (Focus).
-            markRecoverable(element);
-          },
-          focusout(focusEvent) {
-            const element = tabElement(key);
-            if (focusEvent.target !== element) return;
-            if (focusedKey.get() === key) focusedKey.set(null);
-            // Chromium reports a focused tab's removal as focus leaving for
-            // nowhere while the tab is still connected, so the watchers
-            // below find no focused tab: once the removal is done, focus
-            // moves to the tab now shown (Focus).
-            if (focusEvent.relatedTarget !== null || !element) return;
-            element.ownerDocument.defaultView?.setTimeout(() => {
-              if (!element.isConnected) ctx.afterFlush(() => focusShown(null));
-            });
-          },
-          keydown: (keyEvent) => onTabKeyDown(key, keyEvent),
-          // Enter's click comes before its key goes up, if at all: Firefox's
-          // is no press, and a listener can prevent it.
-          keyup(keyEvent) {
-            if (keyEvent.key === 'Enter') enterClickKey = null;
-          },
-          pointerenter(pointerEvent) {
-            if (pointerEvent.pointerType === 'touch' || !isEnabled(key)) return;
-            const element = tabElement(key);
-            if (
-              pointerEvent.pointerType === 'mouse' &&
-              element &&
-              modalityTrackerFor(element)?.isEmulatingMouse()
-            ) {
-              return;
-            }
-            hoveredKey.set(key);
-            indicatorHoverKey.set(key);
-          },
-          pointerleave() {
-            if (hoveredKey.get() === key) hoveredKey.set(null);
-          },
+    const hover = createItemHover(ctx, {
+      part: 'tab',
+      isDisabled: (key) => !isEnabled(key),
+    });
+
+    const tabHandlers = mergeHandlers(
+      {
+        mousedown(mouseEvent, key) {
+          // A disabled tab keeps focus where it was rather than dropping
+          // it to the body.
+          if (!isEnabled(key)) mouseEvent.preventDefault();
         },
-        press.handlers(key),
-      );
+        focusin(focusEvent, key) {
+          const element = tabElement(key);
+          if (!element || focusEvent.target !== element) return;
+          focusedKey.set(key);
+          // Focus moves to the tab now shown once it leaves (Focus).
+          markRecoverable(element);
+        },
+        focusout(focusEvent, key) {
+          const element = tabElement(key);
+          if (focusEvent.target !== element) return;
+          if (focusedKey.get() === key) focusedKey.set(null);
+          // Chromium reports a focused tab's removal as focus leaving for
+          // nowhere while the tab is still connected, so the watchers
+          // below find no focused tab: once the removal is done, focus
+          // moves to the tab now shown (Focus).
+          if (focusEvent.relatedTarget !== null || !element) return;
+          element.ownerDocument.defaultView?.setTimeout(() => {
+            if (!element.isConnected) ctx.afterFlush(() => focusShown(null));
+          });
+        },
+        keydown: (keyEvent, key) => onTabKeyDown(key, keyEvent),
+        // Enter's click comes before its key goes up, if at all: Firefox's
+        // is no press, and a listener can prevent it.
+        keyup(keyEvent) {
+          if (keyEvent.key === 'Enter') enterClickKey = null;
+        },
+        pointerenter(pointerEvent, key) {
+          if (hover.canHover(key, pointerEvent)) indicatorHoverKey.set(key);
+        },
+      },
+      hover.handlers,
+      press.handlers,
+    );
 
     /**
      * Focus on the list itself, from a click beside the tabs or a script,
@@ -600,7 +585,6 @@ export const tabs = defineBehavior({
     });
     // A row that unmounts under a resting pointer gets no pointerleave.
     ctx.itemEffect('tab', (key) => () => {
-      if (hoveredKey.get() === key) hoveredKey.set(null);
       if (indicatorHoverKey.get() === key) indicatorHoverKey.set(null);
     });
 
@@ -642,7 +626,7 @@ export const tabs = defineBehavior({
       selectedKey,
       tabStop,
       focusedKey: () => focusedKey.get(),
-      hoveredKey: () => hoveredKey.get(),
+      hoveredKey: hover.hoveredKey,
       pressedKey: press.pressedKey,
       isFocusWithin: focusWithin.isFocusWithin,
       isFocusVisible: () =>
@@ -763,7 +747,7 @@ export const tabs = defineBehavior({
     const isDisabled = isListDisabled || item.isDisabled;
     const isFocused = api.focusedKey() === key;
     const href = api.hrefOf(key);
-    const tab: DomPartProps = {
+    const tab: DomItemPartProps = {
       attrs: {
         id: itemId(base, 'tab', key),
         role: 'tab',
@@ -787,9 +771,9 @@ export const tabs = defineBehavior({
         'data-disabled': flag(isDisabled),
         'data-orientation': orientation,
       },
-      on: api.tabHandlers(key),
+      on: api.tabHandlers,
     };
-    return tab as PartProps;
+    return tab as ItemPartProps;
   },
   // The agent bridge's tabs (agent bridge spec, Components): a closed list
   // of its tabs that hides what the others hold, so a step may choose one

@@ -34,7 +34,7 @@ Added on 2026-12-08 (owner, #362), catching up with UI SDK:
   (`references/aria-practices/content/patterns/tabs/`, the automatic and
   manual activation examples).
 - **Builds on:** item parts in the runtime and `collections/list` for the
-  next and previous enabled key (both Listbox's); `createItemPress`, hover,
+  next and previous enabled key (both Listbox's); `createPlainItemPress`, hover,
   focus-visible and focus-within from `dom/`. No new runtime or
   custom-element contract. Since 2026-12-08 (owner, #362) also: the find in
   page binding of `dom/panel.ts` (`createPanel`'s, shared with an item
@@ -314,7 +314,7 @@ Roving tabindex, as Listbox: DOM focus moves to the tab, never
 ## Pointer and touch
 
 - **Selecting on release.** A press selects when it ends on the tab it
-  started on (`createItemPress` from `dom/`), for mouse, pen, touch and a
+  started on (`createPlainItemPress` from `dom/`), for mouse, pen, touch and a
   screen reader's virtual click alike, as a button and the APG's examples do
   (on `click`). A touch that scrolls the list selects nothing. React Aria, and
   UI Kit through it, select a mouse press on `mousedown`.

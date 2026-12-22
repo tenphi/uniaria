@@ -24,7 +24,7 @@ as with every collection. UniAria creates no toast markup.
   and [landmark regions](https://www.w3.org/WAI/ARIA/apg/practices/landmark-regions/)
   for the region. The APG has no toast pattern.
 - **Builds on:** `bindPersistentLayer`, `announce`, `createPresence`,
-  `createItemPress`, `createHover`, `createFocusWithin`, `createPending`,
+  `createPlainItemPress`, `createHover`, `createFocusWithin`, `createPending`,
   `createDrag` with the gesture math (`@uniaria/core/gesture`),
   `registerShortcut` and the modality tracker from `dom/`; item parts
   (Listbox spec, Item parts).

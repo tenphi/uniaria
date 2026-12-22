@@ -208,8 +208,13 @@ paths:
 - Item parts repeat per item: a definition's `itemParts` get their props from
   `connectItem(part, key)`, computed lazily per rendered item (React and Vue
   `getItemProps(part, key)`), never for every row at once. After a flush only
-  the keys the definition invalidates are rewritten. Custom elements find
-  them by `data-element` and the consumer's `data-key`.
+  the keys the definition invalidates are rewritten: `followItems()` in
+  `dom/` does it for state that is a key. Custom elements find them by
+  `data-element` and the consumer's `data-key`.
+- An item's handlers get its key as their second argument (#472). Make one
+  set in `setup()` for every item (`createItemPress`, `createItemHover`,
+  `createRovingFocus`), never a closure per key in `connectItem()`: the
+  instance keeps the handlers it wrapped while the set stays the same.
 - Virtualization is opt-in through the `virtualizer` prop (Listbox
   virtualization spec): `@uniaria/core/virtual` wraps `@tanstack/virtual-core`
   behind the `Virtualizer` interface in `dom/virtual.ts`, so only lists that

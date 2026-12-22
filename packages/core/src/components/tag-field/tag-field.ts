@@ -65,11 +65,21 @@ import {
   partElement,
   warn,
 } from '../../dom';
-import type { DomHandlers, DomPartProps, PositionArea } from '../../dom';
+import type {
+  DomHandlers,
+  DomItemPartProps,
+  DomPartProps,
+  PositionArea,
+} from '../../dom';
 import { focusedElementIn } from '../../dom/focusable';
 import { onFormReset } from '../../dom/form-reset';
 import { createPendingCommit } from '../../dom/pending-commit';
-import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
+import type {
+  ChangeDetails,
+  ChangeOptions,
+  ItemPartProps,
+  PartProps,
+} from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
 import { collectionItems, toKeys } from '../agent';
 import { autocomplete } from '../autocomplete/autocomplete';
@@ -1988,11 +1998,11 @@ export const tagField = defineBehavior({
   },
   connectItem({ api }, part, key) {
     if (isOptionPart(part)) return api.search.connectItem(part, key);
-    const item = api.group.connectItem(part, key) as DomPartProps;
-    if (part !== 'tag') return item as PartProps;
+    const item = api.group.connectItem(part, key) as DomItemPartProps;
+    if (part !== 'tag') return item as ItemPartProps;
     const error = api.tagOf(key)?.error ?? null;
     const base = api.group.api.base();
-    const result: DomPartProps = {
+    const result: DomItemPartProps = {
       ...item,
       attrs: {
         ...item.attrs,
@@ -2011,7 +2021,7 @@ export const tagField = defineBehavior({
         item.on ?? {},
       ),
     };
-    return result as PartProps;
+    return result as ItemPartProps;
   },
   // The agent bridge's tag field (Agent bridge): its items are the options,
   // then the values that aren't options, with their tags' texts, and the

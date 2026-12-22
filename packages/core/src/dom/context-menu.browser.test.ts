@@ -46,7 +46,7 @@ const rows = defineBehavior({
   events: { contextMenu: event<{ key: string; event: ContextMenuEvent }>() },
   setup(ctx) {
     return createItemContextMenu(ctx, {
-      element: (key) => ctx.itemElement('row', key) as HTMLElement | null,
+      part: 'row',
       isDisabled: (key) => key === 'locked',
       onContextMenu: (key, detail) =>
         ctx.emit('contextMenu', { key, event: detail }),
@@ -54,7 +54,7 @@ const rows = defineBehavior({
   },
   expose: () => ({}),
   connect: () => ({ root: { attrs: {} } }),
-  connectItem: ({ api }, _part, key) => ({ attrs: {}, on: api.handlers(key) }),
+  connectItem: ({ api }) => ({ attrs: {}, on: api.handlers }),
 });
 
 const stops: (() => void)[] = [];

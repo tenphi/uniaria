@@ -71,7 +71,12 @@ import { createDrag } from './drag';
 import { isComposing } from './events';
 import type { MoveContext, SnapGuide } from './move';
 import { isTextEntry } from './shortcuts';
-import type { DomHandlers, DomPartProps } from './types';
+import type {
+  DomHandlers,
+  DomItemHandlers,
+  DomKeyedPartProps,
+  DomPartProps,
+} from './types';
 import { mergeHandlers } from './types';
 
 /** What a resize needs of `setup()`'s context: the same as a move's. */
@@ -226,7 +231,7 @@ export interface Resize {
    * and its handlers. Pass the box's other handlers in: a drag ends their
    * press with their `dragstart`.
    */
-  itemProps(key: string, handlers?: DomHandlers): DomPartProps;
+  itemProps(key: string, handlers?: DomItemHandlers): DomKeyedPartProps;
   /**
    * A handle's props: `data-handle`, `data-dragging` while it drags, and
    * for an edge or a corner the slider's role and values.
@@ -452,7 +457,7 @@ export function createResize(
   /** The last press the drag took, so `draw()` leaves it as it bubbles on. */
   let taken: Event | null = null;
   /** Each box's other handlers, for the `dragstart` that ends a press. */
-  const boxHandlers = new Map<string, DomHandlers>();
+  const boxHandlers = new Map<string, DomItemHandlers>();
 
   const element = (key: string) =>
     (ctx.itemElement(options.item, key) as HTMLElement | null) ?? null;
@@ -659,7 +664,9 @@ export function createResize(
       // A press on the box, or on a handle inside it, ends without
       // pressing, as when the browser's own drag takes over.
       if (!at) {
-        boxHandlers.get(key)?.dragstart?.(detail.event as unknown as DragEvent);
+        boxHandlers
+          .get(key)
+          ?.dragstart?.(detail.event as unknown as DragEvent, key);
       }
       setDraft({ key, handle, box: from });
       const settings = options.autoScroll;
@@ -915,6 +922,7 @@ export function createResize(
       const box = shown(key);
       const { keydown, ...rest } = handlers;
       return {
+        key,
         attrs: {
           'data-dragging': current?.key === key ? current.handle : undefined,
         },
@@ -938,7 +946,7 @@ export function createResize(
             const wasPrevented = event.defaultPrevented;
             onBoxKeyDown(key, event);
             if (event.defaultPrevented && !wasPrevented) return;
-            keydown?.(event);
+            keydown?.(event, key);
           },
         },
       };
