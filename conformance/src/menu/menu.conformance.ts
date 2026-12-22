@@ -1455,7 +1455,7 @@ export const menuConformance = defineConformance<MenuProps, MenuState>(
               opened: /Rename menu item \(1 of 5\) menu Actions/,
               focus: /Rename menu item/,
               next: /Duplicate menu item \(2 of 5\)/,
-              last: /Delete menu item.* \(5 of 5\)/,
+              last: /Delete dimmed menu item \(5 of 5\)/,
               closed: /Actions .*pop ?up .*button/,
             },
             nvda: {
@@ -1463,7 +1463,7 @@ export const menuConformance = defineConformance<MenuProps, MenuState>(
               opened: /Rename, 1 of 5/,
               focus: /Rename, menu item, focused, 1 of 5/,
               next: /Duplicate, 2 of 5/,
-              last: /Delete, .*5 of 5/,
+              last: /Delete, unavailable, 5 of 5/,
               closed: /Actions, menu button, focused, collapsed/,
             },
           }[screenReader.name];
@@ -1496,6 +1496,7 @@ export const menuConformance = defineConformance<MenuProps, MenuState>(
         'Space checks an item and reads it checked',
         async ({ mount, screenReader }) => {
           const heard = {
+            // VoiceOver doesn't say that it is checked (#482).
             voiceover: { item: /Date menu item/, checked: /Date menu item/ },
             nvda: {
               item: /Date, .*not checked/,
