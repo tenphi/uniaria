@@ -394,6 +394,17 @@ const fixtureSuite = defineConformance<FixtureProps, FixtureState>(
       );
     });
 
+    // Alone in a page, a scenario is the first to use its announcer.
+    scenario(
+      'listen() hears a message at once from an announcer the page never used',
+      async ({ listen }) => {
+        destroyAnnouncer(document);
+        const heard = await listen();
+        announce('Saved');
+        expect(await heard()).toEqual(['assertive: Saved']);
+      },
+    );
+
     scenario(
       'skips scenarios from a later phase',
       async () => {

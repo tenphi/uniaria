@@ -6,7 +6,8 @@
  */
 
 import { modalityTracker } from '@uniaria/core/dom';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
+import { commands } from 'vitest/browser';
 
 import {
   isTouchSupported,
@@ -139,3 +140,34 @@ test.each([
     expect(stamps.up! - stamps.down!).toBeLessThan(BUSY / 2);
   },
 );
+
+test('pointer.down resolves once the page has the press, however late the command answers', async () => {
+  // A stepper held for 250 ms had repeated, which takes 400: the command's
+  // answer had taken the rest, on a runner serving eight WebKit pages.
+  const LATE = 600;
+  document.body.innerHTML = '<button type="button">Step</button>';
+  const button = document.querySelector('button')!;
+  const heard: string[] = [];
+  let pressedAt = 0;
+  for (const type of ['pointerdown', 'mousedown', 'focus']) {
+    button.addEventListener(type, () => heard.push(type));
+  }
+  button.addEventListener('pointerdown', () => {
+    pressedAt = performance.now();
+  });
+  const press = commands.uniPointerDown;
+  const late = vi
+    .spyOn(commands, 'uniPointerDown')
+    .mockImplementation(async (...args) => {
+      await press(...args);
+      await new Promise((resolve) => setTimeout(resolve, LATE));
+    });
+  try {
+    await pointer.down(button);
+    expect(performance.now() - pressedAt).toBeLessThan(LATE / 2);
+    // Every listener has it, and what the press does by default is done.
+    expect(heard.slice(0, 2)).toEqual(['pointerdown', 'mousedown']);
+  } finally {
+    late.mockRestore();
+  }
+});

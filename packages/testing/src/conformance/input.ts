@@ -101,10 +101,43 @@ export function selectorFor(element: Element): string {
   return [node.localName, ...steps].join(' > ');
 }
 
+/**
+ * Resolves in a task after the page's next `pointerdown`, once every
+ * listener has it, and `stop` ends the wait.
+ */
+function pressArrival(view: Window) {
+  let stop = () => undefined as void;
+  const arrival = new Promise<void>((resolve) => {
+    const arrive = () => {
+      stop();
+      setTimeout(resolve);
+    };
+    stop = () => view.removeEventListener('pointerdown', arrive, true);
+    view.addEventListener('pointerdown', arrive, true);
+  });
+  return { arrival, stop };
+}
+
+/**
+ * Resolves as soon as the page has the press, without waiting for the
+ * command to return: a scenario that times a hold counts from here, and Node,
+ * which serves every page of the run, can take over 150 ms to answer. The
+ * command's answer still counts where the page hears no press: another
+ * button is held already, or a layer stops the event at the window. Only the
+ * left button is held on purpose, and the right one's menu may come after
+ * its press.
+ */
 const down: PointerInput['down'] = async (target, options) => {
   const button = options?.button ?? 'left';
-  watchNativeDrags(target.ownerDocument.defaultView ?? window);
-  await commands.uniPointerDown(selectorFor(target), button);
+  const view = target.ownerDocument.defaultView ?? window;
+  watchNativeDrags(view);
+  const { arrival, stop } = pressArrival(view);
+  const command = commands.uniPointerDown(selectorFor(target), button);
+  try {
+    await (button === 'left' ? Promise.race([command, arrival]) : command);
+  } finally {
+    stop();
+  }
   heldButtons.add(button);
 };
 
