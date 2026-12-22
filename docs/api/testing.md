@@ -557,6 +557,18 @@ read after the key's own speech included. VoiceOver runs with its hints
 ("Speak instructions for using the item") off, so what it says is the page,
 not how to use VoiceOver.
 
+From `startFrom` until the first key, it also holds what the page has read
+out on its own, such as a toast. Nothing waits for that speech, so poll:
+
+```ts
+let spoken = '';
+await expect
+  .poll(async () => (spoken += await screenReader.spoken()), {
+    timeout: 10_000,
+  })
+  .toMatch(/Message deleted/);
+```
+
 The screen readers word things differently (`check box` in NVDA, `checkbox` in
 VoiceOver), so match what you need to hear, not whole phrases:
 

@@ -21,6 +21,8 @@ import type {} from '@vitest/browser-playwright';
 import type { BrowserCommand, BrowserCommandContext } from 'vitest/node';
 
 import type { ScreenReaderName } from './conformance/scenario';
+import { listen } from './screen-reader-listening';
+import type { Listening } from './screen-reader-listening';
 
 type Guidepup = typeof GuidepupModule;
 type Reader = Guidepup['voiceOver'] | Guidepup['nvda'];
@@ -31,8 +33,17 @@ interface Running {
   readonly guidepup: Guidepup;
   /** How much of the spoken phrase log `spoken` has returned. */
   read: number;
-  /** Log entries `spoken` leaves out: focus reports while discovering. */
+  /**
+   * Log entries `spoken` leaves out: focus reports while discovering, and
+   * what listening heard when it was nothing new.
+   */
   readonly hidden: Set<number>;
+  /** Hearing what it says on its own, until the next key. */
+  listening?: Listening | undefined;
+  /** The last phrase before the log was cleared. */
+  cleared: string;
+  /** When NVDA last reported the focus. */
+  reportedAt: number;
 }
 
 let running: Running | undefined;
@@ -301,30 +312,69 @@ export const uniScreenReaderStart: BrowserCommand<[]> = async (context) => {
     await reader.stop().catch(() => undefined);
     throw error;
   }
-  running = { name, reader, guidepup, read: 0, hidden: new Set() };
+  running = {
+    name,
+    reader,
+    guidepup,
+    read: 0,
+    hidden: new Set(),
+    cleared: '',
+    reportedAt: -Infinity,
+  };
   return name;
 };
+
+/**
+ * Stops listening, before anything else is asked of the screen reader: it
+ * does one thing at a time. With `shouldHear`, what it said goes in its log,
+ * marked as hidden when it is nothing, or VoiceOver's last phrase again.
+ */
+async function stopListening(
+  current: Running,
+  options?: { readonly shouldHear: boolean },
+): Promise<void> {
+  const { listening } = current;
+  current.listening = undefined;
+  const heard = await listening?.stop(options);
+  if (heard === undefined || heard === null) return;
+  const log = await current.reader.spokenPhraseLog();
+  const before = log.at(-2) ?? current.cleared;
+  if (
+    heard === '' ||
+    (current.name === 'voiceover' && before.endsWith(heard))
+  ) {
+    current.hidden.add(log.length - 1);
+  }
+}
 
 /** Stops the screen reader, if one runs. */
 export const uniScreenReaderStop: BrowserCommand<[]> = async () => {
   const current = running;
   running = undefined;
+  if (current) await stopListening(current).catch(() => undefined);
   await current?.reader.stop().catch(() => undefined);
 };
 
 /**
  * Records what the screen reader is saying now, then forgets everything it
  * has said: the next key's phrases are its own. Shift is the key it presses,
- * which neither screen reader speaks.
+ * which neither screen reader speaks. From here until the next key it
+ * listens, for what the page has read out with no key at all.
  */
 export const uniScreenReaderSettle: BrowserCommand<[]> = async () => {
   const current = active();
+  await stopListening(current);
   await delay(500);
   await current.reader.press('Shift');
+  current.cleared = (await current.reader.spokenPhraseLog()).at(-1) ?? '';
   await current.reader.clearSpokenPhraseLog();
   current.read = 0;
   current.hidden.clear();
+  current.listening = await listen(current.name, current.reader);
 };
+
+/** NVDA spells the focus out when asked twice within half a second. */
+const REPORT_INTERVAL = 700;
 
 /**
  * What the screen reader holds for the element with keyboard focus: NVDA
@@ -334,9 +384,14 @@ export const uniScreenReaderSettle: BrowserCommand<[]> = async () => {
  */
 async function readFocus(current: Running): Promise<string> {
   const { guidepup } = current;
+  await stopListening(current);
   if (current.name === 'voiceover') return guidepup.voiceOver.itemText();
+  await delay(
+    Math.max(0, current.reportedAt + REPORT_INTERVAL - performance.now()),
+  );
   const from = (await current.reader.spokenPhraseLog()).length;
   await guidepup.nvda.perform(guidepup.NVDAKeyCodeCommands.reportCurrentFocus);
+  current.reportedAt = performance.now();
   const log = await current.reader.spokenPhraseLog();
   for (let index = from; index < log.length; index++) current.hidden.add(index);
   return log.slice(from).join(' / ');
@@ -370,6 +425,7 @@ export const uniScreenReaderPress: BrowserCommand<[key: string]> = async (
   key,
 ) => {
   const current = active();
+  await stopListening(current);
   await current.reader.press(key, UNTIL_SILENT);
   await reportFocus(current, key);
 };
@@ -383,6 +439,7 @@ export const uniScreenReaderType: BrowserCommand<[text: string]> = async (
   text,
 ) => {
   const current = active();
+  await stopListening(current);
   await current.reader.type(text, UNTIL_SILENT);
   await reportFocus(current, JSON.stringify(text));
 };
@@ -393,17 +450,27 @@ export const uniScreenReaderReadFocus: BrowserCommand<[]> = () =>
 
 /** Moves the screen reader's cursor to the next item. */
 export const uniScreenReaderNext: BrowserCommand<[]> = async () => {
-  await active().reader.next();
+  const current = active();
+  await stopListening(current);
+  await current.reader.next();
 };
 
-/** The phrases spoken since the last call, in order. */
+/**
+ * The phrases spoken since the last call, in order. With no key pressed
+ * since `uniScreenReaderSettle`, it goes on listening for more.
+ */
 export const uniScreenReaderSpoken: BrowserCommand<[]> = async () => {
   const current = active();
+  const wasListening = current.listening !== undefined;
+  await stopListening(current, { shouldHear: true });
   const log = await current.reader.spokenPhraseLog();
   const fresh = log
     .slice(current.read)
     .filter((_, index) => !current.hidden.has(current.read + index));
   current.read = log.length;
+  if (wasListening) {
+    current.listening = await listen(current.name, current.reader);
+  }
   return fresh;
 };
 

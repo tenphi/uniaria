@@ -6,7 +6,8 @@
  */
 
 import { announce, destroyAnnouncer } from '@uniaria/core/dom';
-import { expect } from 'vitest';
+import { beforeAll, expect } from 'vitest';
+import { commands } from 'vitest/browser';
 
 import type { ConformanceAdapter } from './contract';
 import { runConformance } from './run';
@@ -69,9 +70,37 @@ function track(element: Element, types: string[]) {
   return log;
 }
 
+const SPOT =
+  'position: fixed; left: 200px; top: 200px; width: 9px; height: 9px';
+
+// The pointer as an earlier test file leaves it.
+beforeAll(async () => {
+  const spot = document.createElement('div');
+  spot.id = 'spot';
+  spot.style.cssText = SPOT;
+  document.body.append(spot);
+  await commands.uniPointerMove('#spot', 'center');
+  spot.remove();
+});
+
 const fixtureSuite = defineConformance<FixtureProps, FixtureState>(
   'fixture',
   ({ scenario, group }) => {
+    scenario(
+      'starts with the pointer away from where an earlier file left it',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: h('button', { part: 'root', style: SPOT }, 'Save'),
+        });
+        const root = mounted.part();
+        const log = track(root, ['pointerenter']);
+        // A browser tells what opens under a resting pointer a little later.
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        expect(root.matches(':hover')).toBe(false);
+        expect(log).toEqual([]);
+      },
+    );
+
     scenario(
       'finds the root by data-uni, outside parts by data-uni-part, and other parts by data-element',
       async ({ mount }) => {

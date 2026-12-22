@@ -29,6 +29,7 @@ declare module 'vitest/browser' {
       where: 'center' | 'outside',
     ): Promise<void>;
     uniPointerUp(button: MouseButton): Promise<void>;
+    uniPointerReset(): Promise<void>;
     uniWheel(deltaX: number, deltaY: number): Promise<void>;
     uniKeyDown(key: string): Promise<void>;
     uniKeyUp(key: string): Promise<void>;
