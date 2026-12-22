@@ -33,10 +33,10 @@ const frames = (count: number) =>
     step(count);
   });
 
-const DRAWER = (tag: string, open = '') => `
+const DRAWER = (tag: string, attributes = 'non-modal') => `
   <button id="menu" popovertarget="docs">Menu</button>
-  <${tag} non-modal>
-    <nav data-uni="popover" id="docs" popover="auto" aria-label="Docs"${open}>
+  <${tag} ${attributes}>
+    <nav data-uni="popover" id="docs" popover="auto" aria-label="Docs">
       <button id="intro">Intro</button>
     </nav>
   </${tag}>
@@ -78,6 +78,28 @@ describe('the root’s markup popover', () => {
     host.remove();
     expect(root.getAttribute('popover')).toBe('auto');
   });
+
+  it('is removed when inline from the start, and comes back (#455)', async () => {
+    document.body.innerHTML = DRAWER('uni-popover', 'inline');
+    const host = document.querySelector('uni-popover')!;
+    const root = byId('docs');
+    await tick();
+    expect(root.hasAttribute('popover')).toBe(false);
+    expect(root.checkVisibility()).toBe(true);
+    expect(spy).not.toHaveBeenCalled();
+
+    host.isInline = false;
+    await tick();
+    expect(root.getAttribute('popover')).toBe('manual');
+    expect(root.checkVisibility()).toBe(false);
+
+    host.isInline = true;
+    await tick();
+    expect(root.hasAttribute('popover')).toBe(false);
+
+    host.remove();
+    expect(root.getAttribute('popover')).toBe('auto');
+  });
 });
 
 describe('a root the browser opened before the element was defined', () => {
@@ -113,5 +135,27 @@ describe('a root the browser opened before the element was defined', () => {
     await userEvent.keyboard('{Escape}');
     expect(changes).toEqual([true, false]);
     await expect.poll(() => root.matches(':popover-open')).toBe(false);
+  });
+
+  it('becomes plain content when inline, and keeps focus inside', async () => {
+    document.body.innerHTML = DRAWER('late-inline-popover', 'inline');
+    const root = byId('docs');
+    byId('menu').focus();
+    root.showPopover();
+    byId('intro').focus();
+    const changes: unknown[] = [];
+    document
+      .querySelector('late-inline-popover')!
+      .addEventListener('openchange', (event) =>
+        changes.push((event as CustomEvent).detail),
+      );
+
+    defineElement(popover, { prefix: 'late-inline' });
+    await frames(3);
+
+    expect(root.hasAttribute('popover')).toBe(false);
+    expect(root.checkVisibility()).toBe(true);
+    expect(document.activeElement).toBe(byId('intro'));
+    expect(changes).toEqual([]);
   });
 });
