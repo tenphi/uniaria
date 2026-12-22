@@ -7,36 +7,6 @@
 
 import type { AnyDefinition, Instance } from '@uniaria/core';
 import { answers, callbackName } from '@uniaria/core';
-import { button } from '@uniaria/core/button';
-import { checkbox } from '@uniaria/core/checkbox';
-import { checkboxGroup } from '@uniaria/core/checkbox-group';
-import { autocomplete } from '@uniaria/core/autocomplete';
-import { combobox } from '@uniaria/core/combobox';
-import { form } from '@uniaria/core/form';
-import { dialog } from '@uniaria/core/dialog';
-import { field } from '@uniaria/core/field';
-import { fieldset } from '@uniaria/core/fieldset';
-import { listbox } from '@uniaria/core/listbox';
-import { menu } from '@uniaria/core/menu';
-import { menuList } from '@uniaria/core/menu-list';
-import { numberField } from '@uniaria/core/number-field';
-import { popover } from '@uniaria/core/popover';
-import { radio } from '@uniaria/core/radio';
-import { radioGroup } from '@uniaria/core/radio-group';
-import { select } from '@uniaria/core/select';
-import { slider } from '@uniaria/core/slider';
-import { tagField } from '@uniaria/core/tag-field';
-import { tagGroup } from '@uniaria/core/tag-group';
-import { toggleSwitch } from '@uniaria/core/switch';
-import { splitter } from '@uniaria/core/splitter';
-import { tabs } from '@uniaria/core/tabs';
-import { disclosure } from '@uniaria/core/disclosure';
-import { disclosureGroup } from '@uniaria/core/disclosure-group';
-import { textField } from '@uniaria/core/text-field';
-import { toggleButton } from '@uniaria/core/toggle-button';
-import { toolbar } from '@uniaria/core/toolbar';
-import { tooltip } from '@uniaria/core/tooltip';
-import { tree } from '@uniaria/core/tree';
 import { virtualizer } from '@uniaria/core/virtual';
 import type {
   ConformanceAdapter,
@@ -61,39 +31,13 @@ import type { BehaviorHandle } from './use-behavior';
 import { useBehavior } from './use-behavior';
 import { useBehaviorState } from './use-behavior-state';
 
-/** Definitions by component name, as conformance suites name them. */
-const definitions: Readonly<Record<string, AnyDefinition>> = {
-  button,
-  'toggle-button': toggleButton,
-  field,
-  fieldset,
-  'text-field': textField,
-  checkbox,
-  'checkbox-group': checkboxGroup,
-  switch: toggleSwitch,
-  radio,
-  'radio-group': radioGroup,
-  dialog,
-  popover,
-  tooltip,
-  'number-field': numberField,
-  listbox,
-  select,
-  autocomplete,
-  combobox,
-  form,
-  tabs,
-  disclosure,
-  'disclosure-group': disclosureGroup,
-  slider,
-  splitter,
-  toolbar,
-  'menu-list': menuList,
-  menu,
-  'tag-group': tagGroup,
-  'tag-field': tagField,
-  tree,
-};
+/** The registered definitions by component name, as suites name them. */
+const definitions = new Map<string, AnyDefinition>();
+
+/** Makes definitions known to the templates of the running test file. */
+export function registerDefinitions(list: readonly AnyDefinition[]): void {
+  for (const definition of list) definitions.set(definition.name, definition);
+}
 
 /** Form values a consumer writes as starting values in a Vue template. */
 const UNCONTROLLED: Readonly<Record<string, string>> = {
@@ -203,9 +147,11 @@ const Rows = defineComponent({
 });
 
 function definitionOf(component: string): AnyDefinition {
-  const definition = definitions[component];
+  const definition = definitions.get(component);
   if (!definition) {
-    throw new Error(`No definition registered for "${component}".`);
+    throw new Error(
+      `No definition registered for "${component}": pass it to runComponent().`,
+    );
   }
   return definition;
 }

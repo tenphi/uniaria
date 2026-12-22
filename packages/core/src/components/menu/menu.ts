@@ -97,6 +97,7 @@ import { TRIGGER_PARTS, button } from '../button/button';
 import { keyList, keysOf } from '../listbox/keys';
 import { menuList } from '../menu-list/menu-list';
 import type { MenuRun, MenuSelectionMode } from '../menu-list/menu-list';
+import { passProps } from '../pass-props';
 import { popover } from '../popover/popover';
 import type { PopoverDismissEvent } from '../popover/popover';
 import { menuLink } from './link';
@@ -306,31 +307,43 @@ export const menu = defineBehavior({
     // The list, named by the trigger (ARIA), or a submenu's item.
     const list = ctx.use(
       menuList,
-      () => ({
-        items: props.items(),
-        getKey: props.getKey(),
-        getTextValue: props.getTextValue(),
-        isItemDisabled: props.isItemDisabled(),
-        getChildren: props.getChildren(),
-        getHref: props.getHref(),
-        getShortcut: props.getShortcut(),
-        getSelectionMode: props.getSelectionMode(),
-        disabledKeys: props.disabledKeys(),
-        selectionMode: props.selectionMode(),
-        value: value.get(),
-        onValueChange: (next: readonly string[], details: ChangeDetails) =>
-          value.set(next, details),
-        shouldFocusWrap: props.shouldFocusWrap(),
-        isDisabled: isDisabled(),
-        labelledBy:
-          props.labelledBy() ??
-          (ctx.element('trigger') ? ctx.ids.trigger : submenuLabel()),
-        pendingAnnouncement: props.pendingAnnouncement(),
-        // Menu's action is MenuList's: what it waits for keeps the item
-        // pending (Pending actions).
-        onAction: (key: string, details: ActionDetails) =>
-          ctx.emit('action', key, details),
-      }),
+      passProps(
+        props,
+        [
+          'items',
+          'getKey',
+          'getTextValue',
+          'isItemDisabled',
+          'getChildren',
+          'getHref',
+          'getShortcut',
+          'getSelectionMode',
+          'disabledKeys',
+          'selectionMode',
+          'shouldFocusWrap',
+          'pendingAnnouncement',
+        ],
+        {
+          get value() {
+            return value.get();
+          },
+          onValueChange: (next: readonly string[], details: ChangeDetails) =>
+            value.set(next, details),
+          get isDisabled() {
+            return isDisabled();
+          },
+          get labelledBy() {
+            return (
+              props.labelledBy() ??
+              (ctx.element('trigger') ? ctx.ids.trigger : submenuLabel())
+            );
+          },
+          // Menu's action is MenuList's: what it waits for keeps the item
+          // pending (Pending actions).
+          onAction: (key: string, details: ActionDetails) =>
+            ctx.emit('action', key, details),
+        },
+      ),
       { parts: { root: 'list' } },
     );
     const collection = () => list.api.collection();
@@ -567,35 +580,55 @@ export const menu = defineBehavior({
 
     const layer = ctx.use(
       popover,
-      () => ({
-        // The list names what the popup holds; the popup itself is a box
-        // with no name (connect() drops it), so Popover doesn't warn that a
-        // context menu, which has no trigger, has none.
-        labelledBy: ctx.ids.list,
-        isOpen: isOpen.get(),
-        onOpenChange: (next: boolean, details: ChangeDetails) => {
-          closeReason = next ? null : details.reason;
-          return isOpen.set(next, details);
+      passProps(
+        props,
+        [
+          'isDisabled',
+          'isDismissable',
+          'isKeyboardDismissDisabled',
+          'shouldCloseOnInteractOutside',
+          'shouldBlockOutsidePress',
+        ],
+        {
+          // The list names what the popup holds; the popup itself is a box
+          // with no name (connect() drops it), so Popover doesn't warn that a
+          // context menu, which has no trigger, has none.
+          get labelledBy() {
+            return ctx.ids.list;
+          },
+          get isOpen() {
+            return isOpen.get();
+          },
+          onOpenChange: (next: boolean, details: ChangeDetails) => {
+            closeReason = next ? null : details.reason;
+            return isOpen.set(next, details);
+          },
+          onDismiss: (detail: PopoverDismissEvent) =>
+            ctx.emit('dismiss', detail),
+          // Menu restores focus itself, a task later (Focus).
+          shouldRestoreFocus: false,
+          get shouldFocusOnOpen() {
+            return shouldFocusOnOpen;
+          },
+          // Below the trigger, or beside a submenu's item (Positioning).
+          get positionArea() {
+            return (
+              props.positionArea() ??
+              (submenuAt()
+                ? 'inline-end span-block-end'
+                : 'block-end span-inline-end')
+            );
+          },
+          get positionTryFallbacks() {
+            return (
+              props.positionTryFallbacks() ??
+              (submenuAt()
+                ? 'flip-inline, flip-block'
+                : 'flip-block, flip-inline')
+            );
+          },
         },
-        onDismiss: (detail: PopoverDismissEvent) => ctx.emit('dismiss', detail),
-        isDisabled: props.isDisabled(),
-        isDismissable: props.isDismissable(),
-        isKeyboardDismissDisabled: props.isKeyboardDismissDisabled(),
-        shouldCloseOnInteractOutside: props.shouldCloseOnInteractOutside(),
-        shouldBlockOutsidePress: props.shouldBlockOutsidePress(),
-        // Menu restores focus itself, a task later (Focus).
-        shouldRestoreFocus: false,
-        shouldFocusOnOpen,
-        // Below the trigger, or beside a submenu's item (Positioning).
-        positionArea:
-          props.positionArea() ??
-          (submenuAt()
-            ? 'inline-end span-block-end'
-            : 'block-end span-inline-end'),
-        positionTryFallbacks:
-          props.positionTryFallbacks() ??
-          (submenuAt() ? 'flip-inline, flip-block' : 'flip-block, flip-inline'),
-      }),
+      ),
       {
         parts: {
           triggerLabel: null,

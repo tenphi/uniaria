@@ -58,6 +58,12 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # Limits stand 15% above the size when set, so few changes meet one
+      # (scripts/size-limits.mjs). Docs can't change a bundle.
+      - name: Bundle sizes
+        if: needs.changes.outputs.browser == 'true'
+        run: pnpm size:check
+
       - name: Agent harness
         run: pnpm check:harness && pnpm exec harnesspm sync --check
 
@@ -76,6 +82,8 @@ jobs:
   #   reads those files. The docs job still checks the site.
   # - `playwright`: the Playwright the repository installs, whose Docker
   #   image the browser jobs run in.
+  # - `matrix`: the browser jobs, as many as the tests need, planned from how
+  #   long each file took in the last run (`scripts/test-shards.mjs`).
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -83,6 +91,7 @@ jobs:
       tested: ${{ steps.tested.outputs.tested }}
       browser: ${{ steps.check.outputs.browser }}
       playwright: ${{ steps.playwright.outputs.version }}
+      matrix: ${{ steps.plan.outputs.matrix }}
 
     steps:
       - name: Checkout
@@ -162,17 +171,35 @@ jobs:
           test -n "$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-  # The `browser` Vitest project. Chromium and WebKit run in a job each,
-  # with several files per core side by side (`per-core`): browser tests
-  # mostly wait for timers, transitions and frames rather than compute, so
-  # the runner's four cores keep eight pages going, where
-  # Vitest's default is a core each but one. Each adapter's conformance
-  # suites are four files (`conformance-<n>.browser.test.ts`) for this,
-  # since a file is what Vitest runs in parallel. Firefox runs its files
-  # one at a time (vitest.config.ts), so its adapters' conformance files
-  # run in a job per adapter and its other files in one more. Files are
-  # picked by name rather than with `--shard`, which assigns them by path
-  # hash.
+      # The newest times a run of this repository's own branches recorded.
+      # Without any (the first run, or after 90 days without one), the plan
+      # guesses, and the run records them for the next.
+      - name: Plan the browser jobs
+        id: plan
+        if: steps.tested.outputs.tested != 'true' && steps.check.outputs.browser == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=test-times&per_page=50" \
+            --jq '[.artifacts[] | select(.expired | not) | select(.workflow_run.head_repository_id == .workflow_run.repository_id)][0].workflow_run.id // empty' || true)
+          if [ -n "$run" ]; then
+            gh run download "$run" -R "$GITHUB_REPOSITORY" -n test-times -D times || true
+          fi
+          node scripts/test-shards.mjs plan times/test-times.json
+
+      - name: Upload the plan
+        if: steps.plan.outputs.matrix != ''
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: shard-plan
+          path: shard-plan.json
+          overwrite: true
+          retention-days: 7
+
+  # The `browser` Vitest project, in the jobs the `changes` job planned. How
+  # many jobs a browser gets, and which files each runs, follow from how long
+  # the files take, so nothing here changes as components are added. The
+  # `shards` job below fails when the split stops working.
   browser:
     needs: changes
     if: needs.changes.outputs.tested != 'true' && needs.changes.outputs.browser == 'true'
@@ -191,31 +218,8 @@ jobs:
 
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          # Two per core: at three, timers drift enough to fail scenarios
-          # that wait out a delay or an animation (WebKit's submenu and
-          # dialog exits, Chromium's tooltip warm-up).
-          - id: chromium
-            browser: chromium
-            per-core: 2
-          - id: webkit
-            browser: webkit
-            per-core: 2
-          - id: firefox-elements
-            browser: firefox
-            files: packages/elements/src/conformance-
-          - id: firefox-react
-            browser: firefox
-            files: packages/react/src/conformance-
-          - id: firefox-vue
-            browser: firefox
-            files: packages/vue/src/conformance-
-          # Excludes the three adapters' files by name, so a new adapter's
-          # conformance files run here rather than nowhere.
-          - id: firefox-rest
-            browser: firefox
-            files: --exclude 'packages/{elements,react,vue}/src/conformance-*.browser.test.ts'
+      # The fallback only names the job a run without browser tests skips.
+      matrix: ${{ fromJSON(needs.changes.outputs.matrix || '{"include":[{"id":"none"}]}') }}
 
     steps:
       - name: Checkout
@@ -233,16 +237,32 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Download the plan
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: shard-plan
+
       - name: Test
         env:
           BROWSER: ${{ matrix.browser }}
-          PER_CORE: ${{ matrix.per-core }}
+          SHARD: ${{ matrix.shard }}
+          WORKERS: ${{ matrix.workers }}
+          TEST_SHARD_PLAN: shard-plan.json
+          TEST_TIMES: times-${{ matrix.id }}.json
         run: |
-          workers=
-          if [ -n "$PER_CORE" ]; then
-            workers="--maxWorkers=$(( $(nproc) * PER_CORE ))"
-          fi
-          pnpm vitest run --project "browser ($BROWSER)" $workers ${{ matrix.files }}
+          pnpm vitest run --project "browser ($BROWSER)" --shard "$SHARD" \
+            ${WORKERS:+--maxWorkers="$WORKERS"} \
+            --reporter=default --reporter=./scripts/test-times-reporter.mjs
+
+      - name: Upload the times
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: times-${{ matrix.id }}
+          path: times-${{ matrix.id }}.json
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 7
 
       # A screenshot that no longer matches its reference leaves the actual
       # and diff images in Vitest's attachments (packages/styles/spec.md →
@@ -255,6 +275,47 @@ jobs:
           path: .vitest/attachments
           if-no-files-found: ignore
           retention-days: 7
+
+  # The gate on the split: fails when a test file ran in no job, when one file
+  # is too long for any split, or when the tests need more jobs than the cap
+  # (`review()` in scripts/test-shards.mjs). Records the times the next run
+  # plans with.
+  shards:
+    needs: [changes, browser]
+    if: ${{ !cancelled() && needs.changes.outputs.matrix != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Download the plan
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: shard-plan
+
+      - name: Download the times
+        uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: times-*
+          path: reports
+          merge-multiple: true
+
+      - name: Check the split
+        run: node scripts/test-shards.mjs check shard-plan.json reports
+
+      # From failed runs too, since a failed test doesn't make the other
+      # files' times wrong, but only when every file has one.
+      - name: Upload the times
+        if: ${{ needs.browser.result == 'success' || needs.browser.result == 'failure' }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: test-times
+          path: test-times.json
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 90
 
   # The documentation site (apps/docs): type check, Cookbook's content and
   # link checks, the production build with its demo bundles, and the built

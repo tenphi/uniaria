@@ -102,12 +102,12 @@ attributes and properties, and the events. The adapters derive every name from i
 events would produce the same React prop, and when item parts come without
 `connectItem()`.
 
-Only the overlays, Autocomplete, Form and Field have `actions`: `open` and
-`close` on Dialog, Popover, Tooltip, Select and Combobox, and Dialog's
-`openForResult`, whose promise settles when it closes; `open`, `close`
-and `showAll` on Autocomplete; Form's `submit`, `reset`, `validate`,
-`setValue` and the rest; and Field's `setValue` for a custom control. An
-action is public API.
+Few components have `actions`, and each spec's Actions section documents
+them: `open` and `close` on the overlays (Dialog, Popover, Tooltip, Select,
+Combobox, Menu, TagField), and Dialog's `openForResult`, whose promise
+settles when it closes; `expand` and `collapse` on Tree, Splitter and
+Disclosure; Form's `submit`, `reset`, `validate`, `setValue` and the rest.
+An action is public API.
 
 The `agent` field comes after `connect()`: TypeScript types its callbacks
 from what `setup()` and `expose()` return only once it has read them. Every
@@ -516,7 +516,12 @@ current instance. The composed definition:
   elements;
 - reads its props from the `props` function on every access, so the
   composing definition passes its own props and callbacks through, and
-  receives the composed one's events through those callbacks;
+  receives the composed one's events through those callbacks. UniAria's own
+  compositions pass them with `passProps()` (`components/pass-props.ts`), one
+  object of getters, so reading one prop computes only that prop. Building
+  the object on every read multiplied with each level: one Combobox read its
+  props 448,000 times for a `connect()`. `pass-props.test.ts` limits the
+  reads of every component;
 - renders on the composing component's parts of the same name, or as
   `options.parts` maps them (`null` leaves a part out). A part with neither
   is left out too, and the binder warns about it once per page in

@@ -110,12 +110,13 @@ decision it implements.
   `packages/core/tsdown.config.ts`, an `exports` entry in
   `packages/core/package.json` with the `uniaria-source` condition first,
   and a line in `packages/core/src/ssr-safety.test.ts`.
-- **Make it known to every conformance run:** add the definition to the
-  `definitions` maps in `packages/react/src/conformance-adapter.tsx` and
-  `packages/vue/src/conformance-adapter.ts`, and import its element entry in
-  `packages/elements/src/conformance-adapter.ts`.
-  Each adapter's `conformance-suites.ts` runs suites up to the roadmap
-  phase it declares; raise it as the roadmap advances.
+- **Run its conformance in every adapter:** add
+  `src/conformance/<name>.browser.test.ts` to `packages/react`,
+  `packages/vue` and `packages/elements`, naming the component and the ones
+  its scenarios nest, and add the component to `AHEAD` in each adapter's
+  `conformance-run.ts` with its scenarios' phase. CI finds the files and
+  gives them a job (see
+  [How CI splits the browser tests](./testing.md#how-ci-splits-the-browser-tests)).
 
 ## 4. Adapters and docs
 
@@ -135,7 +136,8 @@ decision it implements.
   its package's `tsdown.config.ts`, `package.json` `exports`,
   `src/ssr-safety.test.ts` and `src/named-hooks.test.ts`, and add the
   component to the root `.size-limit.js` (`COMPONENTS`, or `DEFINITIONS`
-  for one without an element). The entries only name the generic hooks:
+  for one without an element), then run `pnpm build && pnpm size:limits` to
+  give it a size limit. The entries only name the generic hooks:
   `@uniaria/react` and `@uniaria/vue` still hold no component-specific
   behavior.
 - **Docs.** A page in `docs/components/<name>.mdx` with a live demo, listed
@@ -193,7 +195,7 @@ Before any of these, stop and ask the owner in the conversation:
   `types/host.d.ts`, `pnpm-workspace.yaml`, or anything in `scripts/` or
   `.github/`.
 - Deviating from the WAI-ARIA Authoring Practices pattern for a component.
-- Anything that contradicts `AGENTS.md`.
+- Anything that contradicts `AGENTS.md` or the rules it points to.
 
 ## Dependencies
 

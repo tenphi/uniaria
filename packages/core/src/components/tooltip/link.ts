@@ -248,7 +248,7 @@ function isTyping(event: KeyboardEvent): boolean {
  * For a list that declares `links: [optionTooltipLink]`: drives the linked
  * tooltip from hover, visible focus or the highlight, presses and typing
  * while started. Options get no link of their own (root AGENTS.md →
- * Composition: collections stay data).
+ * Composition between instances: collections stay data).
  */
 export function linkOptionTooltip(
   ctx: LinkContext,

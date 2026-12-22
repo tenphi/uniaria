@@ -6,7 +6,28 @@
 // the result brotlied. Like Vite and webpack in a production build, it
 // resolves the `production` condition, so `#dev` in `@uniaria/core` is the
 // module without development checks (#446); `SIZE_DEVELOPMENT=1` measures
-// without it. There are no limits yet: the numbers are tracked, not enforced.
+// without it.
+//
+// CI checks the entries that have a limit (`pnpm size:check`, on a build):
+// `.size-limits.json` holds them, and `scripts/size-limits.mjs` says how far
+// above the size each is set. React's entries stand for each component, since
+// Vue and the elements run the same definitions.
+
+import { readFileSync } from 'node:fs';
+
+/**
+ * The limit of each entry that has its own, in kB.
+ * @type {Record<string, number>}
+ */
+const LIMITS = JSON.parse(
+  readFileSync(new URL('.size-limits.json', import.meta.url), 'utf8'),
+);
+
+/**
+ * An entry that imports every component grows with each one added, so its
+ * limit does too: this many kB for each. Adding a component raises nothing.
+ */
+const PER_COMPONENT = { react: 4, vue: 4, elements: 4.2, styles: 0.9 };
 
 /** Each component's `@uniaria/core` subpath and the definition it exports. */
 const COMPONENTS = {
@@ -69,6 +90,9 @@ const hook = (subpath) =>
 
 /** @typedef {import('size-limit').Check} Check */
 
+/** @param {number} size */
+const kB = (size) => `${Number(size.toFixed(1))} kB`;
+
 /** @type {Check[]} */
 const adapters = Object.entries(ADAPTERS).flatMap(([name, { ignore }]) => {
   const adapter = `packages/${name}/dist/index.js`;
@@ -101,6 +125,10 @@ const adapters = Object.entries(ADAPTERS).flatMap(([name, { ignore }]) => {
       ]),
     ),
     ignore,
+    limit: kB(
+      PER_COMPONENT[/** @type {'react' | 'vue'} */ (name)] *
+        Object.keys(DEFINITIONS).length,
+    ),
   });
   return checks;
 });
@@ -134,6 +162,7 @@ const elements = [
         `{ ${elementClass(subpath)} }`,
       ]),
     ),
+    limit: kB(PER_COMPONENT.elements * Object.keys(COMPONENTS).length),
   },
 ];
 
@@ -151,6 +180,9 @@ const styles = [
   name: `@uniaria/styles/css/${file}.css`,
   path: `packages/styles/dist/css/${file}.css`,
   rolldown: false,
+  ...(file === 'index' && {
+    limit: kB(PER_COMPONENT.styles * Object.keys(COMPONENTS).length),
+  }),
 }));
 
 /**
@@ -246,7 +278,18 @@ const production = (check) =>
         }),
       };
 
-export default [
+/** @param {Check} check */
+const limited = (check) =>
+  LIMITS[check.name] === undefined
+    ? check
+    : { ...check, limit: kB(LIMITS[check.name]) };
+
+/** Every definition's React entry: the ones that need a limit of their own. */
+export const LIMITED = Object.keys(DEFINITIONS).map(
+  (subpath) => `@uniaria/react/${subpath}`,
+);
+
+const checks = [
   ...adapters,
   ...elements,
   ...styles,
@@ -254,4 +297,10 @@ export default [
   ...asyncOptions,
   ...gesture,
   ...preferences,
-].map(production);
+]
+  .map(limited)
+  .map(production);
+
+export default process.env.SIZE_LIMITED
+  ? checks.filter((check) => check.limit !== undefined)
+  : checks;

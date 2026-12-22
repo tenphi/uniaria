@@ -134,14 +134,7 @@ export const uniTouchSupported: BrowserCommand<[]> = (context) =>
 export const uniTouch: BrowserCommand<
   [phase: TouchPhase, selector?: string, where?: 'center' | 'outside']
 > = async (context, phase, selector, where = 'center') => {
-  if (!isChromium(context)) {
-    throw new Error('Conformance input: touch needs Chromium.');
-  }
-  let session = sessions.get(context.page);
-  if (!session) {
-    session = context.context.newCDPSession(context.page);
-    sessions.set(context.page, session);
-  }
+  const session = await touchSession(context);
   const touchPoints = [];
   if (selector !== undefined) {
     const box = await boxOf(context, selector);
@@ -151,13 +144,46 @@ export const uniTouch: BrowserCommand<
         : box.y + box.height + OUTSIDE_OFFSET;
     touchPoints.push({ x: box.x + box.width / 2, y, id: 0 });
   }
-  await (
-    await session
-  ).send('Input.dispatchTouchEvent', {
-    type: phase,
-    touchPoints,
-  });
+  await session.send('Input.dispatchTouchEvent', { type: phase, touchPoints });
 };
+
+/**
+ * A finger down at the target's centre and lifted at once, in one command
+ * for the reason `uniPointerClick` gives: a touch held for 500 ms is a long
+ * press, and a stepper held for 600 ms repeats. Both go to the browser
+ * before either is handled, as Playwright's own `touchscreen.tap()` sends
+ * them.
+ */
+export const uniTouchTap: BrowserCommand<[selector: string]> = async (
+  context,
+  selector,
+) => {
+  const session = await touchSession(context);
+  const box = await boxOf(context, selector);
+  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2, id: 0 };
+  await Promise.all([
+    session.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [point],
+    }),
+    session.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    }),
+  ]);
+};
+
+function touchSession(context: BrowserCommandContext): Promise<CDPSession> {
+  if (!isChromium(context)) {
+    throw new Error('Conformance input: touch needs Chromium.');
+  }
+  let session = sessions.get(context.page);
+  if (!session) {
+    session = context.context.newCDPSession(context.page);
+    sessions.set(context.page, session);
+  }
+  return session;
+}
 
 /** Media features Playwright emulates; `null` ends a feature's emulation. */
 export interface MediaFeatures {
@@ -182,6 +208,7 @@ export { screenReaderCommands } from './screen-reader-commands';
 export const uniCommands = {
   uniTouchSupported,
   uniTouch,
+  uniTouchTap,
   uniPointerDown,
   uniPointerClick,
   uniPointerMove,

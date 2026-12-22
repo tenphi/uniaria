@@ -55,8 +55,9 @@ so nothing is moved into a portal.
 [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/patterns/)
 pattern, and React Aria is the reference for browser and screen-reader edge
 cases. Conformance scenarios drive real mouse, touch and keyboard input in
-Chromium, Firefox and WebKit, check what a screen reader would say, and run
-nightly against VoiceOver and NVDA. See [Accessibility](./accessibility.md).
+Chromium, Firefox and WebKit and check what a screen reader would say, and
+the form controls, overlays and lists have scenarios that run nightly against
+VoiceOver and NVDA. See [Accessibility](./accessibility.md).
 
 **Small and dependency-light.** Small utilities are written in-house. The only
 runtime dependencies are `@internationalized/number` for NumberField's and
@@ -86,7 +87,7 @@ Base UI and Zag.js, and when one of them fits better, see
 
 ## Components
 
-UniAria covers Button (with link mode), ToggleButton, Form, Field,
+UniAria covers Button (with link mode), ToggleButton, Form, Field, Fieldset,
 TextField (inputs and text areas), NumberField, Checkbox, CheckboxGroup,
 Switch, RadioGroup, Slider, Splitter, Toolbar, Disclosure, DisclosureGroup,
 Dialog, Popover, Tooltip, Listbox, Autocomplete, Select, Combobox, Menu (with

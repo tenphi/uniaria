@@ -6,7 +6,8 @@
  */
 
 import { modalityTracker } from '@uniaria/core/dom';
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
+import { commands } from 'vitest/browser';
 
 import {
   isTouchSupported,
@@ -103,31 +104,70 @@ test('after a touch, releaseInput waits until the page takes the mouse for a mou
   expect(tracker.isEmulatingMouse()).toBe(false);
 });
 
-test('pointer.click releases the button without waiting for the page, however busy it is', async () => {
-  // A click was a press command, then a release command sent from this page
-  // once the press returned. On a loaded runner the round trip between them
-  // lasted long enough to count as a hold, and a stepper repeated (#443).
-  // Here a task the press queues keeps the page busy, as a loaded runner
-  // does: a release sent from the page waits for it, one sent with the
-  // press doesn't. The events' `timeStamp` is when the browser took the
-  // input, not when the page got around to it.
-  const BUSY = 600;
+// A click was a press command, then a release command sent from this page
+// once the press returned. On a loaded runner the round trip between them
+// lasted long enough to count as a hold, and a stepper repeated (#443). Here
+// a task the press queues keeps the page busy, as a loaded runner does: a
+// release sent from the page waits for it, one sent with the press doesn't.
+// The events' `timeStamp` is when the browser took the input, not when the
+// page got around to it.
+test.each([
+  ['pointer.click', 'pointerdown', 'pointerup', pointer.click],
+  ['touch.tap', 'touchstart', 'touchend', touch.tap],
+] as const)(
+  '%s releases without waiting for the page, however busy it is',
+  async (name, down, up, press) => {
+    if (name === 'touch.tap' && !(await isTouchSupported())) return;
+    const BUSY = 600;
+    document.body.innerHTML = '<button type="button">Step</button>';
+    const button = document.querySelector('button')!;
+    const stamps: Record<string, number> = {};
+    button.addEventListener(down, (event) => {
+      stamps.down = event.timeStamp;
+      setTimeout(() => {
+        const end = performance.now() + BUSY;
+        while (performance.now() < end) {
+          // Keep the main thread busy.
+        }
+      });
+    });
+    button.addEventListener(up, (event) => {
+      stamps.up = event.timeStamp;
+    });
+
+    await press(button);
+    await expect.poll(() => stamps.up).toBeDefined();
+    expect(stamps.up! - stamps.down!).toBeLessThan(BUSY / 2);
+  },
+);
+
+test('pointer.down resolves once the page has the press, however late the command answers', async () => {
+  // A stepper held for 250 ms had repeated, which takes 400: the command's
+  // answer had taken the rest, on a runner serving eight WebKit pages.
+  const LATE = 600;
   document.body.innerHTML = '<button type="button">Step</button>';
   const button = document.querySelector('button')!;
-  const stamps: Record<string, number> = {};
-  button.addEventListener('pointerdown', (event) => {
-    stamps.down = event.timeStamp;
-    setTimeout(() => {
-      const end = performance.now() + BUSY;
-      while (performance.now() < end) {
-        // Keep the main thread busy.
-      }
+  const heard: string[] = [];
+  let pressedAt = 0;
+  for (const type of ['pointerdown', 'mousedown', 'focus']) {
+    button.addEventListener(type, () => heard.push(type));
+  }
+  button.addEventListener('pointerdown', () => {
+    pressedAt = performance.now();
+  });
+  const press = commands.uniPointerDown;
+  const late = vi
+    .spyOn(commands, 'uniPointerDown')
+    .mockImplementation(async (...args) => {
+      await press(...args);
+      await new Promise((resolve) => setTimeout(resolve, LATE));
     });
-  });
-  button.addEventListener('pointerup', (event) => {
-    stamps.up = event.timeStamp;
-  });
-
-  await pointer.click(button);
-  expect(stamps.up! - stamps.down!).toBeLessThan(BUSY / 2);
+  try {
+    await pointer.down(button);
+    expect(performance.now() - pressedAt).toBeLessThan(LATE / 2);
+    // Every listener has it, and what the press does by default is done.
+    expect(heard.slice(0, 2)).toEqual(['pointerdown', 'mousedown']);
+  } finally {
+    late.mockRestore();
+  }
 });

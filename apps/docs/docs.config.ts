@@ -149,6 +149,7 @@ export default defineDocsConfig({
         link: '/contributing',
         items: [
           '/contributing',
+          '/contributing/roadmap',
           '/contributing/architecture',
           '/contributing/component-workflow',
           '/contributing/testing',

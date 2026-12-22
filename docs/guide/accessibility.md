@@ -78,6 +78,11 @@ NumberField's. The same scenarios run:
 | VoiceOver and NVDA    | Every night | VoiceOver on macOS and NVDA on Windows, with Chromium, driven through [Guidepup](https://www.guidepup.dev), for scenarios whose speech only a real reader shows. |
 | Render counts         | Every push  | In React and Vue, hovering, pressing, focusing, highlighting and opening an overlay render the owning component zero times.                                      |
 
+VoiceOver and NVDA read the form controls, Button, ToggleButton, Dialog,
+Popover, Tooltip, Listbox, Select, Autocomplete and Combobox so far. Menu,
+Tree, Tabs, Slider, Splitter, Toolbar, Disclosure, TagGroup and TagField are
+checked with the virtual screen reader only.
+
 Manual testing with screen readers, on mobile screen readers in particular,
 hasn't been done yet.
 

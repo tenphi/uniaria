@@ -5,8 +5,42 @@
  */
 
 import { suites } from '@uniaria/conformance';
+import { autocomplete } from '@uniaria/core/autocomplete';
+import { button } from '@uniaria/core/button';
+import { checkbox } from '@uniaria/core/checkbox';
+import { checkboxGroup } from '@uniaria/core/checkbox-group';
+import { combobox } from '@uniaria/core/combobox';
+import { dialog } from '@uniaria/core/dialog';
+import { listbox } from '@uniaria/core/listbox';
+import { numberField } from '@uniaria/core/number-field';
+import { popover } from '@uniaria/core/popover';
+import { radio } from '@uniaria/core/radio';
+import { radioGroup } from '@uniaria/core/radio-group';
+import { select } from '@uniaria/core/select';
+import { toggleSwitch } from '@uniaria/core/switch';
+import { textField } from '@uniaria/core/text-field';
+import { toggleButton } from '@uniaria/core/toggle-button';
+import { tooltip } from '@uniaria/core/tooltip';
 import { runConformance } from '@uniaria/testing/browser';
 
-import { reactAdapter } from './conformance-adapter';
+import { reactAdapter, registerDefinitions } from './conformance-adapter';
 
+registerDefinitions([
+  autocomplete,
+  button,
+  checkbox,
+  checkboxGroup,
+  combobox,
+  dialog,
+  listbox,
+  numberField,
+  popover,
+  radio,
+  radioGroup,
+  select,
+  toggleSwitch,
+  textField,
+  toggleButton,
+  tooltip,
+]);
 runConformance(reactAdapter, suites, { phase: 7, screenReader: true });

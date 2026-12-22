@@ -165,7 +165,10 @@ export function createDescription(
       });
       return tracker.subscribe((next) => ctx.batch(() => modality.set(next)));
     },
-    () => isHiddenFromKeyboard() || isKeyboardOnly(),
+    // Only with a text: the tracker tells every subscriber about each key
+    // press, so following it with nothing to show would make a key press
+    // cost more with every button on the page.
+    () => !!options.text() && (isHiddenFromKeyboard() || isKeyboardOnly()),
   );
 
   const isShown = () => {

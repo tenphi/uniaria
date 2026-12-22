@@ -63,10 +63,10 @@ for internal state". Local rules:
 - Tests: render counts (zero for internal interactions), StrictMode (double
   mount), SSR + hydration.
 - `src/conformance-adapter.tsx` implements the mount contract (inside
-  StrictMode) and `src/conformance-suites.ts` runs every suite, in the four
-  files `src/conformance-<n>.browser.test.ts`. Raise its `phase` as the
-  roadmap advances, and register each new definition in
-  the adapter's `definitions` map.
+  StrictMode). `src/conformance/<component>.browser.test.ts` runs one
+  component's suites through `src/conformance-run.ts` and imports only the
+  definitions its scenarios render; a new component needs its file, and its
+  phase in `AHEAD` there.
 - `react` stays a peer dependency (`^18 || ^19`).
 - `src/compare/` holds the comparison with React Aria: Button without
   shared state, Button reading all its state, a button from React Aria's

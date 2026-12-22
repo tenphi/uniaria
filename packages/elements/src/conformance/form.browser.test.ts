@@ -1,0 +1,16 @@
+/** Form's conformance suites against the custom-elements adapter. */
+
+import '../checkbox';
+import '../checkbox-group';
+import '../field';
+import '../form';
+import '../number-field';
+import '../radio';
+import '../radio-group';
+import '../select';
+import '../switch';
+import '../tag-field';
+import '../text-field';
+import { runComponent } from '../conformance-run';
+
+runComponent('form');

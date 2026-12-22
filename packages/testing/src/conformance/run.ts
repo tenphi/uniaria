@@ -10,7 +10,7 @@
  * file passes `screenReader: true` too.
  */
 
-import { clearAnnouncer } from '@uniaria/core/dom';
+import { announce, clearAnnouncer } from '@uniaria/core/dom';
 import { afterAll, afterEach, beforeAll, describe, it } from 'vitest';
 
 import type {
@@ -77,6 +77,19 @@ function partsOf(container: HTMLElement, component: string, name: string) {
   );
 }
 
+/**
+ * Waits until the page's announcer reads a message at once. A new one holds
+ * its messages for 100 ms, so without this the first scenario of a page to
+ * hear one would depend on what ran before it.
+ */
+async function settleAnnouncer(): Promise<void> {
+  announce('Ready', { politeness: 'polite' });
+  const isRead = () =>
+    document.querySelector('[data-uni-live-announcer]')?.textContent !== '';
+  while (!isRead()) await new Promise((resolve) => setTimeout(resolve, 10));
+  clearAnnouncer(undefined, document);
+}
+
 function toNodes(
   template: TemplateNode | readonly TemplateNode[],
 ): readonly TemplateNode[] {
@@ -141,7 +154,10 @@ export function runConformance(
         touch,
         screenReader: isScreenReaderRun ? screenReader : noScreenReader,
         spoken: () => spokenPhrases(),
-        listen: () => listenLive(),
+        async listen() {
+          await settleAnnouncer();
+          return listenLive();
+        },
         async mount(mountOptions: MountOptions<unknown>) {
           const container = document.createElement('div');
           document.body.appendChild(container);

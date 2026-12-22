@@ -411,8 +411,8 @@ listeners merged, `v-for` with item parts.
   component with its own `useBehavior()`, `rows()` a child component that
   reads `renderedKeys` and `renderedSections`. Props live in a shallow ref:
   `setProps()` replaces it and awaits `nextTick()`, which covers the
-  post-flush `sync()`. `src/conformance-suites.ts` runs every suite at
-  phase 4.
+  post-flush `sync()`. `src/conformance/` runs each component's suites from
+  a file of its own.
 - **`useBehavior`.** First paint; part markers beside the consumer's
   `class`; handler identity; attributes the binder wrote surviving a
   re-render; latest callbacks without a render; actions; zero renders for

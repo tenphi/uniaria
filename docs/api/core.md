@@ -423,7 +423,12 @@ connect: ({ props, api }) => {
 ```
 
 - `props` is a function, read on every access. Pass this component's props
-  and callbacks through it to receive the composed one's events.
+  and callbacks through it to receive the composed one's events. It runs
+  again for every prop the composed definition reads, so when it computes
+  values, return one object with getters made once
+  (`get value() { return props.value.get(); }`): only the prop that is read
+  is then computed. In a composition of several levels, building the whole
+  object each time multiplies at every level.
 - The composed definition renders on this component's parts of the same
   name. `options.parts` maps them instead: `{ parts: { root: 'trigger' } }`.
   `null` leaves a part out; it still gets an id, and the composed definition
@@ -693,7 +698,7 @@ adapters drive one per rendered component, and tests use it directly.
 | `definition`, `id`, `ids`                                  | The definition, the id base and the id of each part now.                                                                                                                                                |
 | `actions`                                                  | The definition's public [actions](#actions), each run in a batch.                                                                                                                                       |
 | `api`                                                      | Internal: what `setup()` returned, for adapters, composing definitions and owned components. Consumers call `actions` instead.                                                                          |
-| `getState()`                                               | What `expose()` returns, cached until state or props change.                                                                                                                                            |
+| `getState()`                                               | What `expose()` returns, the same object until a value in it changes.                                                                                                                                   |
 | `connect()`                                                | Part props for every part, with the part markers, every handler batched; cached until state or props change.                                                                                            |
 | `getProps()`                                               | The current props.                                                                                                                                                                                      |
 | `getValue(key)`                                            | A bindable's current value: the consumer's while controlled, else the instance's own. A custom element's property reads it.                                                                             |

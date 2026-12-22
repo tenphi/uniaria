@@ -34,6 +34,7 @@ import {
 } from '../field/labelling';
 import { formLink } from '../form/link';
 import type { Name } from '../form/values';
+import { passProps } from '../pass-props';
 import { textInput } from '../text-input/text-input';
 import type { SubmitShortcut } from '../text-input/text-input';
 import { linkTooltip, tooltipLink } from '../tooltip/link';
@@ -108,17 +109,21 @@ export const textField = defineBehavior({
     // The value, typing, IME, hover and focus on the input.
     const text = ctx.use(
       textInput,
-      () => ({
-        value: props.value.get(),
+      passProps(props, ['shouldAutoResize', 'submitShortcut'], {
+        get value() {
+          return props.value.get();
+        },
         onValueChange: (value: string, details: ChangeDetails) =>
           props.value.set(value, details),
         // The field's own, or its form's.
-        isDisabled: labelling.api.isDisabled(),
-        isReadOnly: labelling.api.isReadOnly(),
+        get isDisabled() {
+          return labelling.api.isDisabled();
+        },
+        get isReadOnly() {
+          return labelling.api.isReadOnly();
+        },
         onFocusChange: (isFocused: boolean) =>
           ctx.emit('focusChange', isFocused),
-        shouldAutoResize: props.shouldAutoResize(),
-        submitShortcut: props.submitShortcut(),
         onValueSubmit: (value: string, details: ChangeDetails) =>
           ctx.emit('valueSubmit', value, details),
       }),

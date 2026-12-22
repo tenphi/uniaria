@@ -1,0 +1,33 @@
+/**
+ * Runs one component's conformance suites against the custom-elements adapter, up to
+ * the roadmap phase it has reached. Each
+ * `conformance/<component>.browser.test.ts` calls it for its component and
+ * registers only the elements its scenarios render, so a change to one
+ * component reaches its files alone (`vitest --changed`), and a file per
+ * component is what CI's shards balance (`scripts/test-shards.mjs`).
+ */
+
+import { suites } from '@uniaria/conformance';
+import { runConformance } from '@uniaria/testing/browser';
+
+import { elementsAdapter } from './conformance-adapter';
+
+/** The roadmap phase every component has reached. */
+const REACHED = 35;
+
+/**
+ * Components ahead of `REACHED`, by name, while others are behind: new
+ * scenarios take the next free phase, and the change that implements them
+ * adds its component here. Raise `REACHED` and drop the entries once no
+ * scenario below them is waiting.
+ */
+const AHEAD: ReadonlyMap<string, number> = new Map();
+
+/** Runs every suite of a component, by its name, in roadmap order. */
+export function runComponent(component: string): void {
+  const phase = AHEAD.get(component) ?? REACHED;
+  const own = suites.filter((suite) => suite.component === component);
+  if (own.length === 0) throw new Error(`No suite names "${component}".`);
+  // A run per suite, so each registers its scenarios on its own.
+  for (const suite of own) runConformance(elementsAdapter, [suite], { phase });
+}

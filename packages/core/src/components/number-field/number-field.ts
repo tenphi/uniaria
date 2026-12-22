@@ -43,6 +43,7 @@ import { checkNumber } from '../form/constraints';
 import { formLink } from '../form/link';
 import type { Name } from '../form/values';
 import { numberInput } from '../number-input/number-input';
+import { passProps } from '../pass-props';
 import { linkTooltip, tooltipLink } from '../tooltip/link';
 
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
@@ -120,8 +121,7 @@ export const numberField = defineBehavior({
   setup(ctx) {
     const { props } = ctx;
     // The field's own, or its form's, once Field is composed below. The
-    // input takes them as getters: a composed definition runs its props on
-    // every prop read, and these read Field's.
+    // input takes them as getters, since these read Field's.
     const formed: {
       field?: {
         isDisabled(): boolean;
@@ -146,40 +146,47 @@ export const numberField = defineBehavior({
     // buttons' default names end with the label, as the input's does.
     const input = ctx.use(
       numberInput,
-      () => ({
-        // Adopted markup text arrives as a string, which NumberInput parses.
-        value: props.value.get(),
-        onValueChange: (value: number | null, details: ChangeDetails) => {
-          writeHidden(value);
-          return props.value.set(value, details);
+      passProps(
+        props,
+        [
+          'minValue',
+          'maxValue',
+          'step',
+          'pageStep',
+          'formatOptions',
+          'locale',
+          'isWheelDisabled',
+          'incrementLabel',
+          'decrementLabel',
+          'roleDescription',
+          'scrubOrientation',
+          'pixelsPerStep',
+        ],
+        {
+          // Adopted markup text arrives as a string, which NumberInput parses.
+          get value() {
+            return props.value.get();
+          },
+          onValueChange: (value: number | null, details: ChangeDetails) => {
+            writeHidden(value);
+            return props.value.set(value, details);
+          },
+          get isDisabled() {
+            return isDisabled();
+          },
+          get isReadOnly() {
+            return isReadOnly();
+          },
+          get labelledBy() {
+            return references(
+              formed.field?.isRendered('label') ? ctx.ids.label : undefined,
+              props.labelledBy(),
+            );
+          },
+          onFocusChange: (isFocused: boolean) =>
+            ctx.emit('focusChange', isFocused),
         },
-        minValue: props.minValue(),
-        maxValue: props.maxValue(),
-        step: props.step(),
-        pageStep: props.pageStep(),
-        formatOptions: props.formatOptions(),
-        locale: props.locale(),
-        isWheelDisabled: props.isWheelDisabled(),
-        get isDisabled() {
-          return isDisabled();
-        },
-        get isReadOnly() {
-          return isReadOnly();
-        },
-        incrementLabel: props.incrementLabel(),
-        decrementLabel: props.decrementLabel(),
-        roleDescription: props.roleDescription(),
-        scrubOrientation: props.scrubOrientation(),
-        pixelsPerStep: props.pixelsPerStep(),
-        get labelledBy() {
-          return references(
-            formed.field?.isRendered('label') ? ctx.ids.label : undefined,
-            props.labelledBy(),
-          );
-        },
-        onFocusChange: (isFocused: boolean) =>
-          ctx.emit('focusChange', isFocused),
-      }),
+      ),
       { parts: { root: 'wrapper' } },
     );
 

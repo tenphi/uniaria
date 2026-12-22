@@ -85,6 +85,7 @@ import { formLink } from '../form/link';
 import type { Name } from '../form/values';
 import { keyList } from '../listbox/keys';
 import { renderedKeysChange, virtualProps } from '../listbox/virtual-list';
+import { passProps } from '../pass-props';
 import { popover } from '../popover/popover';
 import { tagGroup } from '../tag-group/tag-group';
 
@@ -690,8 +691,10 @@ export const tagField = defineBehavior({
     const isOpen = props.isOpen;
     const layer = ctx.use(
       popover,
-      () => ({
-        isOpen: hasSuggestions() && isOpen.get(),
+      passProps(props, ['positionArea', 'positionTryFallbacks'], {
+        get isOpen() {
+          return hasSuggestions() && isOpen.get();
+        },
         onOpenChange: (next: boolean, details: ChangeDetails) =>
           isOpen.set(next, details),
         isNonModal: true,
@@ -707,8 +710,6 @@ export const tagField = defineBehavior({
           !['wrapper', 'button'].some((part) =>
             partElement(ctx, part)?.contains(target),
           ),
-        positionArea: props.positionArea(),
-        positionTryFallbacks: props.positionTryFallbacks(),
       }),
       {
         parts: {
@@ -731,64 +732,83 @@ export const tagField = defineBehavior({
     // opens (Resolved questions 2).
     const search = ctx.use(
       autocomplete,
-      () => ({
-        hasList: hasSuggestions(),
-        hasPopup: true,
-        items: props.items(),
-        getKey: props.getKey(),
-        getTextValue: props.getTextValue(),
-        isItemDisabled: props.isItemDisabled(),
-        getChildren: props.getChildren(),
-        disabledKeys: listDisabledKeys(),
-        // Autocomplete's multiple mode: Listbox asks to toggle an option,
-        // and TagField decides (Suggestions).
-        selectionMode: 'multiple' as const,
-        value: values(),
-        onValueChange: (next: readonly string[], details: ChangeDetails) =>
-          pick(next, details),
-        inputValue: props.inputValue.get(),
-        onInputChange: (next: string, details: ChangeDetails) =>
-          props.inputValue.set(next, details),
-        // Without suggestions the list never opens, so nothing reports
-        // closing it, whatever `isOpen` says (Props).
-        isOpen: hasSuggestions() && isOpen.get(),
-        onOpenChange: (next: boolean, details: ChangeDetails) => {
-          if (hasSuggestions()) isOpen.set(next, details);
+      passProps(
+        props,
+        [
+          'items',
+          'getKey',
+          'getTextValue',
+          'isItemDisabled',
+          'getChildren',
+          'filter',
+          'getKeywords',
+          'shouldHighlightFirstMatch',
+          'isLoading',
+          'loadingDelay',
+          'isDisabled',
+          'isReadOnly',
+          'isRequired',
+          'isInvalid',
+          'shouldFocusWrap',
+          'locale',
+          'buttonLabel',
+          'optionCountAnnouncement',
+          'inputId',
+          'listId',
+          'labelElementType',
+          'labelledBy',
+          'virtualizer',
+          'itemSize',
+          'shouldMeasureItems',
+          'overscan',
+          'initialItemCount',
+        ],
+        {
+          get hasList() {
+            return hasSuggestions();
+          },
+          hasPopup: true,
+          get disabledKeys() {
+            return listDisabledKeys();
+          },
+          // Autocomplete's multiple mode: Listbox asks to toggle an option,
+          // and TagField decides (Suggestions).
+          selectionMode: 'multiple' as const,
+          get value() {
+            return values();
+          },
+          onValueChange: (next: readonly string[], details: ChangeDetails) =>
+            pick(next, details),
+          get inputValue() {
+            return props.inputValue.get();
+          },
+          onInputChange: (next: string, details: ChangeDetails) =>
+            props.inputValue.set(next, details),
+          // Without suggestions the list never opens, so nothing reports
+          // closing it, whatever `isOpen` says (Props).
+          get isOpen() {
+            return hasSuggestions() && isOpen.get();
+          },
+          onOpenChange: (next: boolean, details: ChangeDetails) => {
+            if (hasSuggestions()) isOpen.set(next, details);
+          },
+          get popupTrigger() {
+            return props.popoverTrigger();
+          },
+          // After Field's description and error (ARIA).
+          get describedBy() {
+            return references(
+              props.describedBy(),
+              valueDescription.id(),
+              backspaceHint.id(),
+            );
+          },
+          onRenderedKeysChange: (detail: {
+            keys: readonly string[];
+            sections: readonly string[];
+          }) => ctx.emit('renderedKeysChange', detail),
         },
-        popupTrigger: props.popoverTrigger(),
-        filter: props.filter(),
-        getKeywords: props.getKeywords(),
-        shouldHighlightFirstMatch: props.shouldHighlightFirstMatch(),
-        isLoading: props.isLoading(),
-        loadingDelay: props.loadingDelay(),
-        isDisabled: props.isDisabled(),
-        isReadOnly: props.isReadOnly(),
-        isRequired: props.isRequired(),
-        isInvalid: props.isInvalid(),
-        shouldFocusWrap: props.shouldFocusWrap(),
-        locale: props.locale(),
-        buttonLabel: props.buttonLabel(),
-        optionCountAnnouncement: props.optionCountAnnouncement(),
-        inputId: props.inputId(),
-        listId: props.listId(),
-        labelElementType: props.labelElementType(),
-        labelledBy: props.labelledBy(),
-        // After Field's description and error (ARIA).
-        describedBy: references(
-          props.describedBy(),
-          valueDescription.id(),
-          backspaceHint.id(),
-        ),
-        virtualizer: props.virtualizer(),
-        itemSize: props.itemSize(),
-        shouldMeasureItems: props.shouldMeasureItems(),
-        overscan: props.overscan(),
-        initialItemCount: props.initialItemCount(),
-        onRenderedKeysChange: (detail: {
-          keys: readonly string[];
-          sections: readonly string[];
-        }) => ctx.emit('renderedKeysChange', detail),
-      }),
+      ),
       { parts: { popup: 'popover' } },
     );
     composed.options = search.api.collection;
@@ -804,31 +824,36 @@ export const tagField = defineBehavior({
 
     const group = ctx.use(
       tagGroup,
-      () => ({
-        items: tags(),
-        selectionMode: 'none' as const,
-        allowsRemoving: true,
-        get isDisabled() {
-          return isDisabled();
+      passProps(
+        props,
+        ['removeLabel', 'removeDescription', 'removeAnnouncement'],
+        {
+          get items() {
+            return tags();
+          },
+          selectionMode: 'none' as const,
+          allowsRemoving: true,
+          get isDisabled() {
+            return isDisabled();
+          },
+          get isReadOnly() {
+            return isReadOnly();
+          },
+          // Inside the box the arrows stop at the ends, where the input is.
+          get shouldFocusWrap() {
+            return !isInside();
+          },
+          get listId() {
+            return props.tagListId();
+          },
+          // Typing on a tag belongs to the input (Keyboard).
+          allowsTypeahead: false,
+          getFocusFallback: inputElement,
+          onRemove: (keys: readonly string[], details: ChangeDetails) => {
+            removeKeys(keys, details);
+          },
         },
-        get isReadOnly() {
-          return isReadOnly();
-        },
-        // Inside the box the arrows stop at the ends, where the input is.
-        get shouldFocusWrap() {
-          return !isInside();
-        },
-        removeLabel: props.removeLabel(),
-        removeDescription: props.removeDescription(),
-        removeAnnouncement: props.removeAnnouncement(),
-        listId: props.tagListId(),
-        // Typing on a tag belongs to the input (Keyboard).
-        allowsTypeahead: false,
-        getFocusFallback: inputElement,
-        onRemove: (keys: readonly string[], details: ChangeDetails) => {
-          removeKeys(keys, details);
-        },
-      }),
+      ),
       {
         parts: {
           list: 'tagList',

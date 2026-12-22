@@ -20,11 +20,11 @@ Documentation: [uniaria.tenphi.me](https://uniaria.tenphi.me).
 | `@uniaria/testing`  | Test instances, conformance runner, screen-reader helpers, `checkPattern`                    |
 | `@uniaria/styles`   | Optional default styles: prebuilt CSS and Tasty style objects                                |
 
-The components are Button, ToggleButton, Field, TextField (inputs and
-textareas), Checkbox, CheckboxGroup, Switch, RadioGroup, Dialog, Popover,
+The components are Button, ToggleButton, Field, Fieldset, TextField (inputs
+and textareas), Checkbox, CheckboxGroup, Switch, RadioGroup, Dialog, Popover,
 Tooltip, NumberField, Listbox, Select, Autocomplete, Combobox, MenuList,
-Menu, Form, Tabs, Tree, Slider, Splitter, Toolbar, Disclosure and DisclosureGroup,
-at React Aria-level accessibility.
+Menu, Form, Tabs, Tree, TagGroup, TagField, Slider, Splitter, Toolbar,
+Disclosure and DisclosureGroup, at React Aria-level accessibility.
 
 The agent bridge, `@uniaria/core/agent`, lets an AI agent read and operate
 the components on a page, one call per task, through
@@ -48,8 +48,8 @@ pnpm test:setup   # Playwright browsers
 pnpm test
 ```
 
-See [AGENTS.md](AGENTS.md) for the architecture rules, the component workflow
-and every command.
+See [AGENTS.md](AGENTS.md) for the goals, the architecture rules and every
+command, and the [roadmap](docs/contributing/roadmap.md) for what comes next.
 
 ## License
 

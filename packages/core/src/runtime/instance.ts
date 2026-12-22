@@ -102,7 +102,10 @@ export interface Instance<D extends AnyDefinition = AnyDefinition> {
   /** The store version: stable between changes (`useSyncExternalStore`). */
   getSnapshot(): number;
   subscribe(listener: () => void): () => void;
-  /** What `expose()` returns, cached until state or props change. */
+  /**
+   * What `expose()` returns, cached until state or props change, and the
+   * same object until one of its values does.
+   */
   getState(): StateOf<D>;
   /**
    * Part props from `connect()`, cached until state or props change, with
@@ -248,6 +251,18 @@ function havePropsChanged(
     if (!Object.is(a, b)) return true;
   }
   return false;
+}
+
+/** `next`, or `previous` while every value in it is the same. */
+function keepEqual(previous: unknown, next: unknown): unknown {
+  const a = previous as Readonly<Record<string, unknown>> | undefined;
+  const b = next as Readonly<Record<string, unknown>>;
+  if (a === undefined) return next;
+  const keys = Object.keys(b);
+  return keys.length === Object.keys(a).length &&
+    keys.every((key) => key in a && Object.is(a[key], b[key]))
+    ? previous
+    : next;
 }
 
 export function createInstance<D extends AnyDefinition>(
@@ -984,11 +999,14 @@ export function createInstance<D extends AnyDefinition>(
         exposed.propsVersion !== propsVersion ||
         exposed.linkedVersion !== linked
       ) {
+        // Most changes are internal (an element attached, a press under way)
+        // and change nothing here. A new object each time would render a
+        // component that reads the whole state for every one of them.
         exposed = {
           changes,
           propsVersion,
           linkedVersion: linked,
-          state: definition.expose(view),
+          state: keepEqual(exposed?.state, definition.expose(view)),
         };
       }
       return exposed.state;

@@ -41,10 +41,10 @@ Read the root [AGENTS.md](../../AGENTS.md) first, especially "Custom elements
   and their folders in `packages/core/src/components/` (`text-input/`,
   `number-input/`, `autocomplete/`) hold a `spec.md` that points to it.
 - `src/conformance-adapter.ts` implements the mount contract (it wraps the
-  template's parts in the host and sets props as properties) and
-  `src/conformance-suites.ts` runs every suite, in the four files
-  `src/conformance-<n>.browser.test.ts`. Raise its `phase` as the roadmap
-  advances.
+  template's parts in the host and sets props as properties).
+  `src/conformance/<component>.browser.test.ts` runs one component's suites
+  through `src/conformance-run.ts` and imports only the entries its scenarios
+  render; a new component needs its file, and its phase in `AHEAD` there.
 - Tests also mount the elements inside React to prove the two never fight
   over DOM nodes.
 
