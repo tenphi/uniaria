@@ -847,6 +847,15 @@ after 40 ms at rest), `projectDistance`, `solveSpring`, `rubberBand` and
 `sectorOf`, DOM-free. A spring adds `isSettled(t)`, and invalid arguments
 throw. React Aria and Cube UI Kit have none.
 
+Motion (`packages/core/src/motion/spec.md`) is built, as its own entry,
+`@uniaria/core/motion`, on the solver above: `springEasing()`, a spring as
+`linear()`; `createSpring()`, one element on springs that turn around at
+their speed, played by the Web Animations API, so presence waits for them;
+and `createLayoutMotion()`, items that slide to a new place. All land at
+once under reduced motion. It may import `dom/`; `dom/` never imports it, and
+takes a spring from the consumer instead (`createSwipeActions`' `spring`).
+React Aria and Cube UI Kit have none.
+
 Swipe actions (issue #123) are UI SDK's `createSwipeActions` on
 `createDrag` and the gesture math: a press that moves 8 px across, more
 than up or down, swipes the row's `content` through `--swipe-x`; a release
@@ -864,6 +873,9 @@ press `rowProps()` was given with its `dragstart`, as in `createReorder`.
 createDrag prevents the press's default, so a press on a button in the
 content doesn't focus it (a press on the open actions isn't a swipe, and
 keeps its default).
+With `spring`, a row settles on it at the speed it was let go with, over the
+consumer's `translate`, and a swipe that starts meanwhile takes it from
+where it shows.
 React Aria and Cube UI Kit have no swipe actions.
 
 A two-dimensional value (issue #123) is UI SDK's `createArea` on

@@ -1,0 +1,188 @@
+---
+title: Motion
+description: Springs for what opens, moves and is thrown, caught halfway at the speed it has.
+---
+
+import { Preview } from '@tenphi/cookbook/components';
+
+import cardCss from './demos/motion-card.css?raw';
+import cardHtml from './demos/motion-card.html?raw';
+import cardJs from './demos/motion-card.js?raw';
+import listCss from './demos/motion-list.css?raw';
+import listHtml from './demos/motion-list.html?raw';
+import listJs from './demos/motion-list.js?raw';
+
+A CSS transition has a fixed length and starts from standstill. That is fine
+for a tooltip. It feels wrong for what the user holds, throws or interrupts:
+a sheet let go halfway stops dead, then starts again.
+
+A **spring** has no fixed length. You can catch it at any moment and send it
+elsewhere, and it goes on from where it is, at the speed it has.
+
+`@uniaria/core/motion` has three:
+
+| You want                                                      | Use                                                   | JavaScript on the page |
+| ------------------------------------------------------------- | ----------------------------------------------------- | ---------------------- |
+| An overlay, a tab's indicator or a hover that moves naturally | [`springEasing()`](#a-spring-in-css), a spring as CSS | None                   |
+| Something the user drags, throws or catches                   | [`createSpring()`](#something-the-user-throws)        | Yes                    |
+| A list whose items slide when it changes                      | [`createLayoutMotion()`](#items-that-change-places)   | Yes                    |
+
+You choose what moves and how it looks. All three:
+
+- **Render nothing.** Motion goes straight to the element, in React and Vue
+  too.
+- **Run in the browser's own animations,** off the main thread, so a busy page
+  doesn't stop them. An overlay that closes [waits for them](./overlays.md).
+- **Respect `prefers-reduced-motion`:** the two that run on the page land at
+  once. In CSS, put the transition in a media query, as below.
+- **Leave your `transform` alone:** they use `translate`, `scale` and
+  `rotate`.
+
+## Two numbers
+
+Every spring takes the same two:
+
+- **`response`**: how long one swing takes, in seconds. 0.3 is quick, 0.5 is
+  calm.
+- **`dampingRatio`**: how fast it calms down. 1 never goes past its target,
+  0.8 goes a little past it, 0.5 bounces.
+
+Start from `{ response: 0.35, dampingRatio: 0.85 }`.
+
+## A spring in CSS
+
+`springEasing()` turns a spring into a `linear()` easing and a duration. Run
+it once, in your build or your console, and paste what it returns:
+
+```ts
+import { springEasing } from '@uniaria/core/motion';
+
+springEasing({ response: 0.35, dampingRatio: 0.85 });
+// { easing: 'linear(0, 0.0025 0.78%, …, 1)', duration: 511 }
+```
+
+```css
+@media (prefers-reduced-motion: no-preference) {
+  [data-uni='dialog'] {
+    transition:
+      translate 511ms linear(0, 0.0025 0.78%, …, 1),
+      opacity 150ms linear;
+  }
+}
+[data-uni='dialog']:is([data-entering], [data-exiting]) {
+  translate: 0 2rem;
+  opacity: 0;
+}
+```
+
+With the [default styles](./default-styles.md), set the
+[motion tokens](./theming.mdx#tokens) instead:
+`--uni-dialog-easing` and `--uni-dialog-transition`.
+
+## Something the user throws
+
+Throw the card, and catch it before it stops. Then press **Left** and
+**Right** quickly: it turns around without a jump.
+
+<Preview
+  title="A card on a spring"
+  height="20rem"
+  scripts={['/demo/motion.js']}
+  html={cardHtml}
+  css={cardCss}
+  javascript={cardJs}
+/>
+
+- `set()` puts the element somewhere at once, as under a finger.
+- `to()` springs it there. Pass the speed it was let go at as `velocity`;
+  [`createVelocityTracker`](../api/gesture.md#createvelocitytracker) measures
+  it.
+- `value()` says where it is now, so the next grab starts there.
+
+In React and Vue, `useSpring` makes one for an element and cleans up after
+it:
+
+```tsx
+import { useSpring } from '@uniaria/react/motion';
+
+function Card() {
+  const ref = useRef<HTMLDivElement>(null);
+  const spring = useSpring(ref, { response: 0.5, dampingRatio: 0.6 });
+  return (
+    <div ref={ref} onPointerEnter={() => spring.to({ scale: 1.05 })}>
+      …
+    </div>
+  );
+}
+```
+
+```vue
+<script setup lang="ts">
+import { useSpring } from '@uniaria/vue/motion';
+import { useTemplateRef } from 'vue';
+
+const card = useTemplateRef('card');
+const spring = useSpring(card, { response: 0.5, dampingRatio: 0.6 });
+</script>
+
+<template>
+  <div ref="card" @pointerenter="spring.to({ scale: 1.05 })">…</div>
+</template>
+```
+
+Whatever a drag does needs another way: here, the buttons.
+
+A row with actions behind it, as in a mail app, takes a spring too: pass
+`spring` to [`createSwipeActions`](../api/dom.md#createswipeactions).
+
+## Items that change places
+
+Shuffle the list, and press again before it settles.
+
+<Preview
+  title="A list that slides"
+  height="20rem"
+  scripts={['/demo/motion.js']}
+  html={listHtml}
+  css={listCss}
+  javascript={listJs}
+/>
+
+`createLayoutMotion()` goes in the `setup()` of a
+[component of your own](./custom-components.md). `<demo-sortable>` is this
+definition:
+
+```ts
+import { defineBehavior, prop } from '@uniaria/core';
+import type { DefaultItem } from '@uniaria/core/collections';
+import { createLayoutMotion } from '@uniaria/core/motion';
+
+export const sortable = defineBehavior({
+  name: 'sortable',
+  parts: ['root'],
+  itemParts: ['item'],
+  props: {
+    items: prop<readonly DefaultItem[]>([], {
+      attribute: false,
+      adopt: { items: { item: 'item' } },
+    }),
+  },
+  setup(ctx) {
+    createLayoutMotion(ctx, {
+      part: 'item',
+      watch: ctx.props.items,
+      response: 0.4,
+      dampingRatio: 0.75,
+      stagger: 20,
+    });
+    return {};
+  },
+  connect: () => ({ root: { attrs: {} } }),
+  connectItem: () => ({ attrs: {} }),
+});
+```
+
+An item that enters appears in its place, and one you remove is gone at once:
+UniAria never keeps a node you dropped. Animate an entrance with CSS.
+
+Every option is in the [reference](../api/motion.md).

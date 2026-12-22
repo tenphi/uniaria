@@ -1801,15 +1801,16 @@ side or both. The `start` actions sit at the row's start (the left in
 English) and show when the row swipes toward its end; the `end` actions
 the other way.
 
-| Option                           | Description                                                                                                                   |
-| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `row`                            | The row part: what a press swipes and the keys go to.                                                                         |
-| `content`                        | The part inside each row that moves aside.                                                                                    |
-| `startActions?`, `endActions?`   | The parts holding a row's actions at its start and its end, under the content.                                                |
-| `isDisabled?(key)`               | A row that can't be swiped or opened. One disabled during a swipe closes as the pointer lets go.                              |
-| `onFullSwipe?(key, side, event)` | Runs a side's action when a swipe goes past `fullSwipe()`, like archiving. Return `false` to refuse: the row settles instead. |
-| `fullSwipe?()`                   | How far across the row a full swipe goes, as a share of its width; 0.6.                                                       |
-| `onOpenChange?(open, change)`    | Hears the open row change, `{ key, side }` or `null`, with why: `drag`, `navigation`, `escape`, `outside`, `press`, `action`. |
+| Option                           | Description                                                                                                                                                                                                                                                  |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `row`                            | The row part: what a press swipes and the keys go to.                                                                                                                                                                                                        |
+| `content`                        | The part inside each row that moves aside.                                                                                                                                                                                                                   |
+| `startActions?`, `endActions?`   | The parts holding a row's actions at its start and its end, under the content.                                                                                                                                                                               |
+| `isDisabled?(key)`               | A row that can't be swiped or opened. One disabled during a swipe closes as the pointer lets go.                                                                                                                                                             |
+| `onFullSwipe?(key, side, event)` | Runs a side's action when a swipe goes past `fullSwipe()`, like archiving. Return `false` to refuse: the row settles instead.                                                                                                                                |
+| `fullSwipe?()`                   | How far across the row a full swipe goes, as a share of its width; 0.6.                                                                                                                                                                                      |
+| `spring?(content)`               | Makes the spring that settles a row, as `(content) => createSpring(content, { response: 0.35, dampingRatio: 0.85 })` from [`@uniaria/core/motion`](./motion.md#createspring): the row goes on at the speed it was let go with, and can be caught on its way. |
+| `onOpenChange?(open, change)`    | Hears the open row change, `{ key, side }` or `null`, with why: `drag`, `navigation`, `escape`, `outside`, `press`, `action`.                                                                                                                                |
 
 It returns:
 
@@ -1896,6 +1897,10 @@ setup(ctx) {
   inset-inline-end: 0;
 }
 ```
+
+With `spring`, leave the `transition` out: the spring moves `translate`, and
+hands it back to `--swipe-x` once the row is there. Without one, the
+transition settles the row from standstill.
 
 Give every swipe another way in: the arrow keys reach the actions, and a
 menu or a button on the row can run them too.
