@@ -3386,6 +3386,7 @@ result count or the value a stepper reached.
 | `announce(message, options?)`            | Reads `message`: text, or `{ 'aria-labelledby': id }` to read an element, which may stay hidden. Does nothing on the server.     |
 | `clearAnnouncer(politeness?, document?)` | Drops the messages still in a region and those waiting, so the next one is the only one read. Both regions by default.           |
 | `destroyAnnouncer(document?)`            | Removes the container; the next message creates it again.                                                                        |
+| `prepareAnnouncer(document?)`            | Creates the container now, for messages that come later. Does nothing when it is there, or on the server.                        |
 | `hostAnnouncer(element)`                 | Moves the container into `element`, a modal dialog the rest of the page is inert under, until the returned function releases it. |
 
 | `announce` option | Default        | Description                                                   |
@@ -3399,7 +3400,10 @@ The container is one visually hidden element per document, prepended to
 an assertive and a polite `role="log"` region, which stay between messages so
 screen readers keep tracking them. Repeating a message announces it again.
 Messages sent within 100 ms of the container's insertion wait and go in
-together, in order, because Safari ignores a region that new.
+together, in order, because Safari ignores a region that new. A screen reader
+can still miss a page's very first message, sent with the container that new.
+Call `prepareAnnouncer()` once your component is on the page and it is ready
+in time: [ToastRegion](../components/toast-region.mdx) does.
 
 ## Keyboard shortcuts
 

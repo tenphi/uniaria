@@ -1,3 +1,4 @@
+import { destroyAnnouncer } from '@uniaria/core/dom';
 import { createToastQueue } from '@uniaria/core/toast-region';
 import type { Toast, ToastQueue } from '@uniaria/core/toast-region';
 import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
@@ -89,6 +90,18 @@ describe('attributes', () => {
     expect(root.getAttribute('aria-keyshortcuts')).toBe('F8');
     await keyboard.press('F8');
     expect(document.activeElement).toBe(root.firstElementChild);
+  });
+});
+
+describe('the live regions', () => {
+  it('are on the page before the first toast', async () => {
+    destroyAnnouncer();
+    const liveRegions = () =>
+      document.querySelectorAll('[data-uni-live-announcer] [aria-live]');
+    expect(liveRegions()).toHaveLength(0);
+    region({ queue: createToastQueue() });
+    await settle();
+    expect(liveRegions()).toHaveLength(2);
   });
 });
 

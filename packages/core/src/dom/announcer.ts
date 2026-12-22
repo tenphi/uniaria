@@ -22,7 +22,9 @@
  * - One visually hidden container per document, prepended to `<body>` on the
  *   first message, holding an assertive and a polite `role="log"` region.
  *   Screen readers only track live regions that exist before their content
- *   changes, so the regions stay between messages. The container sits outside
+ *   changes, so the regions stay between messages. A message that goes into
+ *   new ones can be lost, so what knows it will announce has them made ahead
+ *   (`prepareAnnouncer`), as a toast region does. The container sits outside
  *   every consumer tree, and `data-uni-live-announcer` keeps it exposed
  *   while a modal hides the rest of the page.
  * - Each message is a new node, so repeating a message announces it again.
@@ -129,18 +131,21 @@ export function announce(
 ): void {
   const text =
     typeof message === 'string' ? message : message['aria-labelledby'];
-  const view = windowOf(options.document);
-  if (text === '' || !view?.document.body) return;
-  let announcer = view[KEY];
-  if (!announcer?.isAttached()) {
-    announcer?.destroy();
-    announcer = view[KEY] = createAnnouncer(view);
-  }
-  announcer.announce(
+  if (text === '') return;
+  announcerOf(options.document)?.announce(
     message,
     options.politeness ?? 'assertive',
     options.timeout ?? DEFAULT_TIMEOUT,
   );
+}
+
+/**
+ * Creates the live regions now, for a message that comes later: screen
+ * readers can miss the first one on a page when the regions are as new as
+ * the message. Does nothing when they are there, or on the server.
+ */
+export function prepareAnnouncer(document?: Document): void {
+  announcerOf(document);
 }
 
 /**
@@ -189,6 +194,18 @@ export function hostAnnouncer(element: Element): () => void {
 function windowOf(document: Document | undefined): AnnouncerWindow | null {
   const target = document ?? globalThis.document;
   return target?.defaultView ?? null;
+}
+
+/** The document's announcer, made when it has none in the page. */
+function announcerOf(document: Document | undefined): Announcer | undefined {
+  const view: AnnouncerWindow | null = windowOf(document);
+  if (!view?.document.body) return undefined;
+  let announcer = view[KEY];
+  if (!announcer?.isAttached()) {
+    announcer?.destroy();
+    announcer = view[KEY] = createAnnouncer(view);
+  }
+  return announcer;
 }
 
 function createAnnouncer(view: Window): Announcer {

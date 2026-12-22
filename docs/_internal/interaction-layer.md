@@ -1219,6 +1219,7 @@ These are decided; follow them rather than the catalogue.
 - **Live announcer** (§10). Plain functions: `announce(message, options)`
   with `politeness`, `timeout` and `document` options,
   `clearAnnouncer(politeness?, document?)` and `destroyAnnouncer(document?)`.
+  `prepareAnnouncer(document?)` makes the regions ahead of the first message.
   One container per document (React Aria has one for the global document),
   stored on its window under `Symbol.for('@uniaria/announcer/v1')` and
   marked `data-uni-live-announcer`. Messages sent during the 100 ms Safari

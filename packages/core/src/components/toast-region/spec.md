@@ -193,7 +193,9 @@ then: hover, pause, focus, swipe and exit write to the DOM.
 - **Without the Popover API** the region isn't in the top layer: it stays
   where the consumer's CSS puts it (`position: fixed`).
 - **An empty region costs nothing:** no listener, timer or measuring, and the
-  shortcut is free for the page.
+  shortcut is free for the page. It only creates the page's live regions as it
+  connects: VoiceOver and NVDA both missed the first toast on a page when they
+  were made with it.
 - **Layers.** The region is a persistent layer: a press or focus in it closes
   no popover, and it is shown again above a popover that opens.
 
