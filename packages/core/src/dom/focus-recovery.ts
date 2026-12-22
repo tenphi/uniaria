@@ -32,7 +32,11 @@
 
 import type { ListCollection } from '../collections';
 import { focusedElementIn } from './focusable';
-import type { DomPartProps, InteractionContext } from './types';
+import type {
+  DomItemHandlers,
+  DomKeyedPartProps,
+  InteractionContext,
+} from './types';
 
 const RECOVERABLE = Symbol.for('@uniaria/recoverable-focus/v1');
 
@@ -100,8 +104,10 @@ export interface FocusRecoveryOptions {
 export interface FocusRecovery {
   /** The item that holds focus, kept while its element leaves the page. */
   heldKey(): string | null;
-  /** An item's `focusin` and `focusout` handlers, for its part props. */
-  itemProps(key: string): DomPartProps;
+  /** `focusin` and `focusout` for the item part, the same for every item. */
+  readonly handlers: DomItemHandlers;
+  /** An item's part props: the handlers. */
+  itemProps(key: string): DomKeyedPartProps;
 }
 
 export function createFocusRecovery(
@@ -176,29 +182,28 @@ export function createFocusRecovery(
     });
   });
 
+  const handlers: DomItemHandlers = {
+    focusin(event, key) {
+      held = key;
+      heldElement =
+        options.element(key) ?? (event.target as HTMLElement | null);
+      if (heldElement) markRecoverable(heldElement);
+    },
+    focusout(_event, key) {
+      if (held !== key) return;
+      const element = heldElement;
+      queueMicrotask(() => {
+        if (held !== key || heldElement !== element || !element) return;
+        if (!element.isConnected) return;
+        if (element.contains(focusedElementIn(element))) return;
+        held = null;
+        heldElement = null;
+      });
+    },
+  };
   return {
     heldKey: () => held,
-    itemProps: (key) => ({
-      attrs: {},
-      on: {
-        focusin: (event) => {
-          held = key;
-          heldElement =
-            options.element(key) ?? (event.target as HTMLElement | null);
-          if (heldElement) markRecoverable(heldElement);
-        },
-        focusout: () => {
-          if (held !== key) return;
-          const element = heldElement;
-          queueMicrotask(() => {
-            if (held !== key || heldElement !== element || !element) return;
-            if (!element.isConnected) return;
-            if (element.contains(focusedElementIn(element))) return;
-            held = null;
-            heldElement = null;
-          });
-        },
-      },
-    }),
+    handlers,
+    itemProps: (key) => ({ key, attrs: {}, on: handlers }),
   };
 }

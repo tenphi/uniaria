@@ -74,7 +74,12 @@ import { keepFocus } from './keep-focus';
 import { isRtl } from './locale';
 import type { ReorderContext } from './reorder';
 import { isTextEntry } from './shortcuts';
-import type { DomHandlers, DomPartProps } from './types';
+import type {
+  DomHandlers,
+  DomItemHandlers,
+  DomKeyedPartProps,
+  DomPartProps,
+} from './types';
 import { mergeHandlers } from './types';
 
 /** What spans need of `setup()`'s context. */
@@ -187,13 +192,13 @@ export interface Spans<S extends Span = Span> {
   /** What a pointer is doing to a span, if anything. */
   action(id: string): SpansDraft['action'] | undefined;
   /** A track's props: `data-drop-target` while a moving span is over it, and its handlers. */
-  trackProps(track: string, handlers?: DomHandlers): DomPartProps;
+  trackProps(track: string, handlers?: DomItemHandlers): DomKeyedPartProps;
   /**
    * A span's props: `--span-start`, `--span-size`, `--span-lane`,
    * `--span-lanes`, `data-dragging`, `data-resizing` or `data-drawing`
    * while a pointer does that, and its handlers. Pass its other handlers in.
    */
-  itemProps(id: string, handlers?: DomHandlers): DomPartProps;
+  itemProps(id: string, handlers?: DomItemHandlers): DomKeyedPartProps;
   /** An edge's props: `data-edge`, and `data-resizing` while it drags. */
   edgeProps(id: string, edge: SpanEdge): DomPartProps;
   /** The value under a point on a track, on the grid: for a hover line or a "new event at" menu. */
@@ -872,6 +877,7 @@ export function createSpans<S extends Span = Span>(
         trackHandlers.set(track, on);
       }
       return {
+        key: track,
         attrs: {
           'data-drop-target': targetTrack() === track ? '' : undefined,
         },
@@ -884,6 +890,7 @@ export function createSpans<S extends Span = Span>(
       const span = find(value(), id);
       const { keydown, ...rest } = handlers;
       return {
+        key: id,
         attrs: {
           'data-dragging': action === 'move' ? '' : undefined,
           'data-resizing': action === 'resize' ? '' : undefined,
@@ -905,7 +912,7 @@ export function createSpans<S extends Span = Span>(
             const wasPrevented = event.defaultPrevented;
             onSpanKeyDown(id, event);
             if (event.defaultPrevented && !wasPrevented) return;
-            keydown?.(event);
+            keydown?.(event, id);
           },
         },
       };

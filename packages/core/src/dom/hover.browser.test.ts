@@ -3,7 +3,9 @@ import { userEvent } from 'vitest/browser';
 
 import { createInstance, defineBehavior, prop } from '../runtime';
 import { createBinder } from './binder';
-import { createHover } from './hover';
+import { createHover, createItemHover } from './hover';
+import { createItemPress } from './press';
+import { mergePartProps } from './types';
 
 const hoverable = defineBehavior({
   name: 'hoverable',
@@ -124,5 +126,108 @@ describe('createHover', () => {
     expect(isHovered()).toBe(true);
     await userEvent.hover(outside);
     expect(isHovered()).toBe(false);
+  });
+});
+
+/** Items hovered and pressed in one list. */
+const hoverableItems = defineBehavior({
+  name: 'hoverable-items',
+  parts: ['root'],
+  itemParts: ['item'],
+  props: { disabledKey: prop<string | undefined>(undefined) },
+  setup(ctx) {
+    const isDisabled = (key: string) => key === ctx.props.disabledKey();
+    const press = createItemPress(ctx, { part: 'item', isDisabled });
+    const hover = createItemHover(ctx, {
+      part: 'item',
+      isDisabled,
+      presses: [press],
+    });
+    return { press, hover, writes: [] as string[] };
+  },
+  expose: ({ api }) => ({ hovered: api.hover.hoveredKey() }),
+  connect: () => ({ root: { attrs: {} } }),
+  connectItem({ api }, _part, key) {
+    api.writes.push(key);
+    return mergePartProps(api.hover.itemProps(key), api.press.itemProps(key));
+  },
+});
+
+function mountItems() {
+  const host = document.createElement('div');
+  host.innerHTML = ['a', 'b', 'c']
+    .map((key) => `<div data-element="Item" data-key="${key}">${key}</div>`)
+    .join('');
+  document.body.append(host);
+  const instance = createInstance(hoverableItems);
+  const binder = createBinder(instance, { host });
+  const item = (key: string) =>
+    host.querySelector<HTMLElement>(`[data-key="${key}"]`)!;
+  for (const key of 'abc') binder.attachItem('item', key, item(key));
+  instance.start();
+  binder.start();
+  const hovered = () => instance.getState().hovered;
+  return { instance, binder, item, hovered };
+}
+
+const leave = (target: Element) =>
+  target.dispatchEvent(new PointerEvent('pointerleave'));
+
+describe('createItemHover', () => {
+  it('hovers one item at a time, and writes only the items it changes', () => {
+    const { instance, item, hovered } = mountItems();
+    const { writes } = instance.api;
+    enter(item('a'));
+    expect(hovered()).toBe('a');
+    expect(item('a').dataset.hovered).toBe('');
+    writes.length = 0;
+    leave(item('a'));
+    enter(item('b'), 'pen');
+    expect(item('a').dataset.hovered).toBeUndefined();
+    expect(item('b').dataset.hovered).toBe('');
+    expect(new Set(writes)).toEqual(new Set(['a', 'b']));
+  });
+
+  it('ignores touch, and an item that is disabled', () => {
+    const { instance, item, hovered } = mountItems();
+    enter(item('a'), 'touch');
+    expect(hovered()).toBe(null);
+    enter(item('a'));
+    instance.setProps({ disabledKey: 'a' });
+    instance.sync();
+    expect(hovered()).toBe(null);
+    enter(item('a'));
+    expect(hovered()).toBe(null);
+  });
+
+  it('ends when the item unmounts under a resting pointer', () => {
+    const { binder, item, hovered } = mountItems();
+    enter(item('a'));
+    binder.attachItem('item', 'a', null);
+    expect(hovered()).toBe(null);
+  });
+
+  it('hovers nothing a pressing pointer crosses', () => {
+    const { item, hovered } = mountItems();
+    enter(item('a'));
+    item('a').dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        button: 0,
+        pointerId: 1,
+        pointerType: 'mouse',
+      }),
+    );
+    leave(item('a'));
+    enter(item('b'));
+    expect(hovered()).toBe(null);
+    enter(item('a'));
+    expect(hovered()).toBe('a');
+    document.dispatchEvent(
+      new PointerEvent('pointerup', { button: 0, pointerId: 1 }),
+    );
+    leave(item('a'));
+    enter(item('b'));
+    expect(hovered()).toBe('b');
   });
 });

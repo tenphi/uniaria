@@ -71,7 +71,7 @@ export const disclosure = defineBehavior({
 
 ## 3. The behaviors to build on
 
-From `@uniaria/core/dom`: `createPress` (one press for mouse, touch, keyboard and screen readers), `createFocus` with focus-visible, `createHover`, `createFocusWithin`, `createRovingFocus` (one tab stop and arrow keys across items), `partEffect` for anything that needs a part's element, `mergeHandlers` to combine handlers on one part and `mergePartProps` to combine whole part props, and `createPreview` for options people try before they choose one (a theme, a font). From `@uniaria/core/collections`: `createSelection` and `arrowDirection`. Their pages are `api/dom.md` and `api/collections.md`.
+From `@uniaria/core/dom`: `createPress` (one press for mouse, touch, keyboard and screen readers), `createFocus` with focus-visible, `createHover`, `createFocusWithin`, `createRovingFocus` (one tab stop and arrow keys across items), `createItemPress` and `createItemHover` (press and hover for every item of a list, below), `partEffect` for anything that needs a part's element, `mergeHandlers` to combine handlers on one part and `mergePartProps` to combine whole part props, and `createPreview` for options people try before they choose one (a theme, a font). From `@uniaria/core/collections`: `createSelection` and `arrowDirection`. Their pages are `api/dom.md` and `api/collections.md`.
 
 - Never read a prop once and keep it: call the reader where you need the value.
 - Never call `stopPropagation()`: nested overlays and composed parts rely on events reaching them.
@@ -125,6 +125,32 @@ export const menubar = defineBehavior({
   Each item gives `{ key: 'file', textValue: 'File' }`. In React and Vue, pass `items`.
 
 - The name is the consumer's: `aria-label` on the root in their markup, not a prop.
+- Press, long press and hover on the items, one instance for all of them. Merge roving focus's props first, so its typeahead takes a Space before the press:
+
+  ```ts
+  setup(ctx) {
+    const roving = createRovingFocus(ctx, { part: 'item', items: ctx.props.items });
+    const press = createItemPress(ctx, {
+      part: 'item',
+      onPress: (key, event) => ctx.emit('pick', key),
+      onLongPress: (key) => copy(key), // Leave it out for no long press.
+    });
+    const hover = createItemHover(ctx, { part: 'item', presses: [press] });
+    const copied = ctx.state<string | null>(null); // Your own state, by key.
+    followItems(ctx, copied.get); // Writes the items it changes again.
+    return { roving, press, hover, copied: copied.get };
+  },
+  connectItem: ({ api }, _part, key) =>
+    mergePartProps(
+      api.roving.itemProps(key),
+      api.press.itemProps(key), // data-pressed, data-holding, data-held
+      api.hover.itemProps(key), // data-hovered
+      { attrs: { 'data-copied': flag(api.copied() === key) } },
+    ),
+  ```
+
+- A handler of your own on an item gets its key: `keydown: (event, key) => …`. Make it once in `setup()`, not in `connectItem()`.
+- Don't make each item a component of its own with an `owner`: a hundred instances start slower and take more memory than one. Do it only when consumers place each item themselves and give it props, as with Radio (`api/dom.md#items`).
 - Options: `axis: () => 'vertical'`, `isWrapping: () => true`, `allowsTypeahead: () => true` (matches `textValue`), `isFocusableWhenDisabled: () => true`, `onMove(key, event)` to select with focus, `move(key, event)` for a grid (`api/dom.md#createrovingfocus`).
 
 ## 4. Render it

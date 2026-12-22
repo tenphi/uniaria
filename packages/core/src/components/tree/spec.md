@@ -32,7 +32,7 @@ with the choice made here or in
   `treeKeyAction`, `treeCheckStates` and `toggleTreeChecked` from
   `collections/`; `createRovingFocus` (vertical, its `move` from
   `treeKeyAction`, `fallback` to the branch that closed, typeahead, page
-  keys, focusable disabled rows), `createItemPress`, `createHover`,
+  keys, focusable disabled rows), `createPlainItemPress`, `createHover`,
   `navigationIntent`, `openLink` and `isRtl` from `dom/`; item parts
   (`itemParts`, `connectItem`), as Listbox and MenuList.
 - **Owner:** none.
@@ -507,7 +507,7 @@ and focus on it moves to the tab stop.
 
 ## Pointer and touch
 
-- **A press** acts on release over the row it started on (`createItemPress`),
+- **A press** acts on release over the row it started on (`createPlainItemPress`),
   as Listbox's, for every pointer: Pressing a row.
 - **Modifiers** (`multiple`): Shift+click selects the range from the anchor
   and selects no text; Ctrl+click and ⌘-click toggle, as a plain click

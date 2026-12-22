@@ -1,11 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { createListCollection } from '../collections';
 import { createInstance, defineBehavior, event, prop } from '../runtime';
 import { createBinder } from './binder';
 import { commands, userEvent } from 'vitest/browser';
 
 import { createItemPress, createPress } from './press';
 import type { PressEvent, PressOptions } from './press';
+import { createRovingFocus } from './roving-focus';
+import { mergePartProps } from './types';
 
 // Press behavior runs through the Button conformance suite in both adapters;
 // these cover what a single component can't show.
@@ -1455,7 +1458,7 @@ const pressableItems = defineBehavior({
   setup(ctx) {
     const log: string[] = [];
     const press = createItemPress(ctx, {
-      element: (key) => ctx.itemElement('item', key) as HTMLElement | null,
+      part: 'item',
       isDisabled: (key) => key === ctx.props.disabledKey(),
       onPressStart: (key, event) =>
         log.push(`start ${key} ${event.pointerType}`),
@@ -1465,9 +1468,6 @@ const pressableItems = defineBehavior({
           `press ${key} ${event.pointerType}${event.shiftKey ? ' shift' : ''}`,
         ),
     });
-    ctx.watch(press.pressedKey, (key, previous) =>
-      ctx.invalidateItems([key, previous].filter((each) => each !== null)),
-    );
     return { ...press, log };
   },
   expose: ({ api }) => ({ pressedKey: api.pressedKey() }),
@@ -1477,7 +1477,7 @@ const pressableItems = defineBehavior({
       tabindex: '-1',
       'data-pressed': api.pressedKey() === key ? '' : undefined,
     },
-    on: api.handlers(key),
+    on: api.handlers,
   }),
 });
 
@@ -1637,8 +1637,6 @@ const nestedItems = defineBehavior({
     const pressOf = (part: string) =>
       createItemPress(ctx, {
         part,
-        element: (key) => ctx.itemElement(part, key) as HTMLElement | null,
-        isDisabled: () => false,
         shouldPreventFocusOnPress: () => part === 'action',
         onPressStart: (key, event) =>
           log.push(`start ${part} ${key} ${event.pointerType}`),
@@ -1649,9 +1647,9 @@ const nestedItems = defineBehavior({
   },
   expose: () => ({}),
   connect: () => ({ root: { attrs: {} } }),
-  connectItem: ({ api }, part, key) => ({
+  connectItem: ({ api }, part) => ({
     attrs: { tabindex: part === 'row' ? '-1' : undefined },
-    on: (part === 'row' ? api.row : api.action).handlers(key),
+    on: (part === 'row' ? api.row : api.action).handlers,
   }),
 });
 
@@ -1711,13 +1709,173 @@ describe('createItemPress nesting', () => {
     ]);
   });
 
-  it('presses the outer item again once the inner one detaches', () => {
+  it('presses the outer item again once the inner one detaches', async () => {
     const { instance, binder, element } = nested();
     binder.attachItem('action', 'a', null);
-    element('action-a').click();
-    expect(instance.api.log).toEqual([
-      'start row a virtual',
-      'press row a virtual',
+    await pointer.click(element('action-a'));
+    await vi.waitFor(() =>
+      expect(instance.api.log).toEqual([
+        'start row a mouse',
+        'press row a mouse',
+      ]),
+    );
+  });
+});
+
+const ITEM_DELAY = 150;
+
+/**
+ * Buttons in a list with one tab stop, a typeahead and a long press: every
+ * item interaction in one definition.
+ */
+const actions = defineBehavior({
+  name: 'actions',
+  parts: ['root'],
+  itemParts: ['item'],
+  props: {
+    disabledKey: prop<string | undefined>(undefined),
+    longPressPointerTypes:
+      prop<PressOptions['longPressPointerTypes']>(undefined),
+  },
+  setup(ctx) {
+    const { props } = ctx;
+    const log: string[] = [];
+    const isDisabled = (key: string) => key === props.disabledKey();
+    const items = ['copy', 'cut', 'cut b'].map((key) => ({ key }));
+    const collection = createListCollection(items, {
+      getKey: ({ key }) => key,
+      getTextValue: ({ key }) => key,
+      isDisabled: ({ key }) => isDisabled(key),
+    });
+    const roving = createRovingFocus(ctx, {
+      collection: () => collection,
+      element: (key) => ctx.itemElement('item', key) as HTMLElement | null,
+      allowsTypeahead: () => true,
+    });
+    const press = createItemPress(ctx, {
+      part: 'item',
+      isDisabled,
+      longPressDelay: ITEM_DELAY,
+      longPressPointerTypes: props.longPressPointerTypes(),
+      onPressStart: (key) => log.push(`start ${key}`),
+      onPressEnd: (key) => log.push(`end ${key}`),
+      onPress: (key, { pointerType }) =>
+        log.push(`press ${key} ${pointerType}`),
+      onLongPressStart: (key) => log.push(`hold ${key}`),
+      onLongPressEnd: (key) => log.push(`release ${key}`),
+      onLongPress: (key, { pointerType }) =>
+        log.push(`long ${key} ${pointerType}`),
+    });
+    /** How often each item's props were computed. */
+    const writes: string[] = [];
+    return { roving, press, log, writes };
+  },
+  expose: ({ api }) => ({ pressed: api.press.pressedKey() }),
+  connect: () => ({ root: { attrs: {} } }),
+  connectItem({ api }, _part, key) {
+    api.writes.push(key);
+    return mergePartProps(api.roving.itemProps(key), api.press.itemProps(key));
+  },
+});
+
+function actionList(
+  props: {
+    disabledKey?: string;
+    longPressPointerTypes?: PressOptions['longPressPointerTypes'];
+  } = {},
+) {
+  const host = document.createElement('div');
+  host.innerHTML = ['copy', 'cut', 'cut b']
+    .map(
+      (key) =>
+        `<button type="button" id="${key.replace(' ', '-')}" data-element="Item" data-key="${key}">${key}</button>`,
+    )
+    .join('');
+  document.body.append(host);
+  const instance = createInstance(actions, { props });
+  const binder = createBinder(instance, { host });
+  const item = (key: string) =>
+    host.querySelector<HTMLElement>(`[data-key="${key}"]`)!;
+  for (const key of ['copy', 'cut', 'cut b']) {
+    binder.attachItem('item', key, item(key));
+  }
+  instance.start();
+  binder.start();
+  const { log, writes } = instance.api;
+  writes.length = 0;
+  return { instance, item, log, writes };
+}
+
+describe('createItemPress from the keyboard', () => {
+  it.each([
+    ['Enter', 'Enter'],
+    ['Space', ' '],
+  ])('presses the focused item on %s, and marks only it', async (_, key) => {
+    const { item, log, writes } = actionList();
+    item('cut').focus();
+    writes.length = 0;
+    await input.uniKeyDown(key);
+    await vi.waitFor(() => expect(log).toEqual(['start cut']));
+    expect(item('cut').dataset.pressed).toBe('');
+    expect(item('copy').dataset.pressed).toBeUndefined();
+    await input.uniKeyUp(key);
+    await vi.waitFor(() =>
+      expect(log).toEqual(['start cut', 'end cut', 'press cut keyboard']),
+    );
+    expect(item('cut').dataset.pressed).toBeUndefined();
+    expect(new Set(writes)).toEqual(new Set(['cut']));
+  });
+
+  it('types a Space into a search instead of pressing', async () => {
+    const { item, log } = actionList();
+    item('copy').focus();
+    await userEvent.keyboard('cut');
+    await vi.waitFor(() => expect(document.activeElement).toBe(item('cut')));
+    await userEvent.keyboard(' b');
+    await vi.waitFor(() => expect(document.activeElement).toBe(item('cut b')));
+    expect(log).toEqual([]);
+  });
+
+  it('presses nothing from a disabled item', async () => {
+    const { item, log } = actionList({ disabledKey: 'cut' });
+    item('cut').focus();
+    await userEvent.keyboard('{Enter} ');
+    expect(log).toEqual([]);
+  });
+});
+
+describe('createItemPress long press', () => {
+  it('long presses an item instead of pressing it, marking the wait', async () => {
+    const { item, log } = actionList();
+    await pointer.down(item('cut'));
+    await vi.waitFor(() => expect(item('cut').dataset.holding).toBe(''));
+    expect(item('copy').dataset.holding).toBeUndefined();
+    await vi.waitFor(() => expect(item('cut').dataset.held).toBe(''));
+    expect(item('cut').dataset.holding).toBeUndefined();
+    expect(item('cut').dataset.pressed).toBeUndefined();
+    await pointer.up();
+    await vi.waitFor(() => expect(item('cut').dataset.held).toBeUndefined());
+    expect(log).toEqual([
+      'start cut',
+      'hold cut',
+      'release cut',
+      'end cut',
+      'long cut mouse',
     ]);
+
+    log.length = 0;
+    await pointer.click(item('copy'));
+    await vi.waitFor(() => expect(log.at(-1)).toBe('press copy mouse'));
+  });
+
+  it('long presses an item from a held key when asked', async () => {
+    const { item, log } = actionList({ longPressPointerTypes: ['keyboard'] });
+    item('cut').focus();
+    await input.uniKeyDown('Enter');
+    await vi.waitFor(() => expect(log).toContain('long cut keyboard'));
+    expect(item('cut').dataset.held).toBe('');
+    await input.uniKeyUp('Enter');
+    await vi.waitFor(() => expect(item('cut').dataset.held).toBeUndefined());
+    expect(log).not.toContain('press cut keyboard');
   });
 });

@@ -34,8 +34,13 @@
 import { consumeNextClick } from './consumed-click';
 import { isIOS, isMac } from './platform';
 import { isTextEntry } from './shortcuts';
-import type { DomHandlers, InteractionContext } from './types';
-import { partElement } from './types';
+import type {
+  DomHandlers,
+  DomItemHandlers,
+  InteractionContext,
+  ItemInteractionContext,
+} from './types';
+import { partElement, partHandlers } from './types';
 
 export interface ContextMenuEvent {
   /** The element whose context menu was asked for. */
@@ -67,15 +72,17 @@ export interface ContextMenu {
 }
 
 export interface ItemContextMenuOptions {
-  /** The element of an item, from its key. */
-  element(key: string): HTMLElement | null;
+  /** The item part whose context menu it is. */
+  readonly part: string;
+  /** The element of an item, from its key; the part's, unless you say so. */
+  element?(key: string): HTMLElement | null;
   isDisabled?(key: string): boolean;
   onContextMenu(key: string, event: ContextMenuEvent): void;
 }
 
 export interface ItemContextMenu {
-  /** Handlers for one item's part. */
-  handlers(key: string): DomHandlers;
+  /** Handlers for the item part, the same for every item. */
+  readonly handlers: DomItemHandlers;
 }
 
 /** React Aria's long press delay and drag tolerance, as `createPress`'s. */
@@ -86,13 +93,13 @@ const KEY_EVENT_WAIT = 10;
 /** A `contextmenu` this soon after a menu key came from that key. */
 const KEY_WINDOW = 1000;
 
-/** The handlers for one target, by key; shared state for every key. */
-function contextMenuHandlers<K>(
+/** The handlers for every target, each found by its key. */
+function contextMenuHandlers(
   ctx: InteractionContext,
-  target: (key: K) => HTMLElement | null,
-  isDisabled: (key: K) => boolean,
-  onContextMenu: (key: K, event: ContextMenuEvent) => void,
-): (key: K) => DomHandlers {
+  target: (key: string) => HTMLElement | null,
+  isDisabled: (key: string) => boolean,
+  onContextMenu: (key: string, event: ContextMenuEvent) => void,
+): DomItemHandlers {
   // A `contextmenu` arrived since the gesture began, so the fallbacks for
   // browsers that send none stay quiet.
   let hasEvent = false;
@@ -135,8 +142,8 @@ function contextMenuHandlers<K>(
     };
   };
 
-  return (key) => ({
-    contextmenu(event) {
+  return {
+    contextmenu(event, key) {
       const element = target(key);
       if (!element || event.defaultPrevented || isDisabled(key)) return;
       if (!element.contains(event.target as Node)) return;
@@ -160,7 +167,7 @@ function contextMenuHandlers<K>(
         ),
       );
     },
-    keydown(event) {
+    keydown(event, key) {
       const element = target(key);
       if (!element || isDisabled(key)) return;
       if (
@@ -206,7 +213,7 @@ function contextMenuHandlers<K>(
       );
       stopWaiting = () => clearTimeout(timer);
     },
-    pointerdown(event) {
+    pointerdown(event, key) {
       if (event.pointerType !== 'touch' || event.button !== 0) return;
       if (event.defaultPrevented) return;
       if (isTextEntry(event.composedPath?.()[0] ?? event.target)) return;
@@ -264,7 +271,7 @@ function contextMenuHandlers<K>(
         doc.removeEventListener('pointercancel', onEnd);
       };
     },
-  });
+  };
 }
 
 /** Asks for a part's context menu in every way a person can (see above). */
@@ -272,24 +279,30 @@ export function createContextMenu(
   ctx: InteractionContext,
   options: ContextMenuOptions,
 ): ContextMenu {
-  const handlers = contextMenuHandlers<undefined>(
-    ctx,
-    () => partElement(ctx, options.part) as HTMLElement | null,
-    () => options.isDisabled?.() ?? false,
-    (_key, event) => options.onContextMenu(event),
-  );
-  return { handlers: handlers(undefined) };
+  return {
+    handlers: partHandlers(
+      contextMenuHandlers(
+        ctx,
+        () => partElement(ctx, options.part),
+        () => options.isDisabled?.() ?? false,
+        (_key, event) => options.onContextMenu(event),
+      ),
+    ),
+  };
 }
 
 /** The same for the items of a collection, by key. */
 export function createItemContextMenu(
-  ctx: InteractionContext,
+  ctx: ItemInteractionContext,
   options: ItemContextMenuOptions,
 ): ItemContextMenu {
   return {
-    handlers: contextMenuHandlers<string>(
+    handlers: contextMenuHandlers(
       ctx,
-      (key) => options.element(key),
+      (key) =>
+        options.element
+          ? options.element(key)
+          : (ctx.itemElement(options.part, key) as HTMLElement | null),
       (key) => options.isDisabled?.(key) ?? false,
       (key, event) => options.onContextMenu(key, event),
     ),

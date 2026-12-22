@@ -2069,6 +2069,105 @@ describe('item parts', () => {
     expect(instance.api.computed).toEqual(['row:a', 'row:a', 'row:b']);
   });
 
+  it("hands an item's key to its handlers, one set for them all", () => {
+    const shared = defineBehavior({
+      name: 'shared',
+      parts: ['root'],
+      itemParts: ['row'],
+      props: {},
+      setup(ctx) {
+        const active = ctx.state<string | null>(null);
+        ctx.watch(active.get, () => ctx.invalidateItems());
+        const clicks: unknown[] = [];
+        const on = {
+          click(event: never, key: string) {
+            clicks.push([event, key]);
+            active.set(key);
+          },
+        };
+        return { active: active.get, on, clicks };
+      },
+      expose: () => ({}),
+      connect: () => ({ root: { attrs: {} } }),
+      connectItem: ({ api }, _part, key) => ({
+        attrs: { 'data-active': api.active() === key ? '' : undefined },
+        on: api.on,
+      }),
+    });
+    // Composed, the outer definition passes on what it gets.
+    const outer = defineBehavior({
+      name: 'outer',
+      parts: ['root'],
+      itemParts: ['row'],
+      props: {},
+      setup: (ctx) => ({ inner: ctx.use(shared, () => ({})) }),
+      expose: () => ({}),
+      connect: ({ api }) => ({ root: api.inner.connect().root }),
+      connectItem: ({ api }, part, key) => api.inner.connectItem(part, key),
+    });
+    for (const definition of [shared, outer]) {
+      const instance = createInstance(definition);
+      instance.start();
+      const { clicks } =
+        'inner' in instance.api ? instance.api.inner.api : instance.api;
+      const a = instance.connectItem('row', 'a');
+      const b = instance.connectItem('row', 'b');
+      const event = {} as never;
+      b.on!.click!(event);
+      a.on!.click!(event);
+      expect(clicks).toEqual([
+        [event, 'b'],
+        [event, 'a'],
+      ]);
+      // Written again, an item keeps its wrapped handlers.
+      const next = instance.connectItem('row', 'a');
+      expect(next.attrs['data-active']).toBe('');
+      expect(next.on).toBe(a.on);
+    }
+  });
+
+  it('hands the key that part props name to their handlers', () => {
+    const list = defineBehavior({
+      name: 'list',
+      parts: ['root'],
+      props: {},
+      setup() {
+        const clicks: string[] = [];
+        const on = {
+          click: (_event: never, key: string) => void clicks.push(key),
+        };
+        return { clicks, itemProps: (key: string) => ({ key, attrs: {}, on }) };
+      },
+      expose: () => ({}),
+      connect: () => ({ root: { attrs: {} } }),
+    });
+    // An item of the list, with a part of its own and an item part.
+    const item = defineBehavior({
+      name: 'item',
+      parts: ['root'],
+      itemParts: ['row'],
+      owner: { definition: list, attribute: 'list' },
+      props: { value: prop('') },
+      setup: (ctx) => ({ list: () => ctx.owner(list)!.api }),
+      expose: () => ({}),
+      connect: ({ props, api }) => ({
+        root: api.list().itemProps(props.value()),
+      }),
+      connectItem: ({ api }) => api.list().itemProps('named'),
+    });
+    const owner = createInstance(list);
+    const child = createInstance(item, { props: { value: 'a' } });
+    child.link(owner as never);
+    const event = {} as never;
+    const { on, ...rest } = child.connect().root;
+    expect(rest).toEqual({ attrs: { 'data-uni': 'item' } });
+    on!.click!(event);
+    child.setProps({ value: 'b' });
+    child.connect().root.on!.click!(event);
+    child.connectItem('row', 'own').on!.click!(event);
+    expect(owner.api.clicks).toEqual(['a', 'b', 'named']);
+  });
+
   it('recomputes every item when props change', () => {
     const instance = createInstance(rows, { props: { tone: 'plain' } });
     const a = instance.connectItem('row', 'a');

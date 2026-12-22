@@ -40,9 +40,14 @@ import {
   partElement,
   warn,
 } from '../../dom';
-import type { DomHandlers, DomPartProps } from '../../dom';
+import type { DomHandlers, DomItemPartProps, DomPartProps } from '../../dom';
 import { onFormReset } from '../../dom/form-reset';
-import type { ChangeDetails, ChangeOptions, PartProps } from '../../runtime';
+import type {
+  ChangeDetails,
+  ChangeOptions,
+  ItemPartProps,
+  PartProps,
+} from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
 import { NO_ITEM_PARTS, button } from '../button/button';
 import { collectionItems, listValue, toKeys } from '../agent';
@@ -1350,17 +1355,17 @@ export const autocomplete = defineBehavior({
     if (part === 'optionText') {
       return { attrs: { 'data-matched': flag(api.isTextMatch(key)) } };
     }
-    const item = api.list.connectItem(part, key) as DomPartProps;
+    const item = api.list.connectItem(part, key) as DomItemPartProps;
     const isHidden =
       part === 'group'
         ? api.isFiltered() &&
           !(api.section(key)?.keys.some((each) => api.isMatch(each)) ?? true)
         : part === 'option' && !api.isMatch(key);
-    const result: DomPartProps = {
+    const result: DomItemPartProps = {
       ...item,
       attrs: { ...item.attrs, hidden: flag(isHidden) },
     };
-    return result as PartProps;
+    return result as ItemPartProps;
   },
   // The agent bridge's autocomplete (agent bridge spec, Components): every
   // option is an item, matching what is typed or not.

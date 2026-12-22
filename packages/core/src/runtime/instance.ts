@@ -20,6 +20,7 @@ import type {
   ConnectedParts,
   Env,
   ItemPartOf,
+  ItemPartProps,
   LinkKey,
   Owned,
   PartHandler,
@@ -186,6 +187,17 @@ interface Watcher {
   value: unknown;
 }
 
+/** An item part's props, for the versions they were computed from. */
+interface CachedItem {
+  readonly all: number;
+  readonly key: number;
+  /** The handlers the definition returned; most return the same every time. */
+  readonly on: ItemPartProps['on'];
+  /** The key they get. */
+  readonly of: string;
+  readonly props: PartProps;
+}
+
 /** `ctx.itemEffect()`: its part, and the cleanup per key it ran for. */
 interface ItemEffect {
   readonly part: string;
@@ -342,7 +354,7 @@ export function createInstance<D extends AnyDefinition>(
   // page has thousands of buttons, and an empty map is 200 bytes (#457).
   const items = definition.itemParts && {
     elements: new Map<string, Map<string, unknown>>(),
-    cache: new Map<string, { all: number; key: number; props: PartProps }>(),
+    cache: new Map<string, CachedItem>(),
     versions: new Map<string, number>(),
     listeners: new Set<(keys: readonly string[] | null) => void>(),
   };
@@ -916,21 +928,26 @@ export function createInstance<D extends AnyDefinition>(
     });
   });
 
-  /** Handlers that each run in a batch, made as their first event comes. */
+  /**
+   * Handlers that each run in a batch, made as their first event comes. An
+   * item's also get its key.
+   */
   const batched = (
-    on: NonNullable<PartProps['on']>,
+    on: NonNullable<ItemPartProps['on']>,
+    key = '',
   ): NonNullable<PartProps['on']> => {
     const made: Record<string, PartHandler> = {};
     return sharedRecordOf(Object.keys(on).filter((type) => on[type]))(
-      (type) => (made[type] ??= (event) => store.batch(() => on[type]!(event))),
+      (type) =>
+        (made[type] ??= (event) => store.batch(() => on[type]!(event, key))),
     );
   };
 
   /** A part's props as adapters get them: marked, each handler in a batch. */
   const finished = (
     part: string,
-    { attrs, on, style, properties }: PartProps,
-    handlers: PartProps['on'] = on && batched(on),
+    { attrs, style, properties }: ItemPartProps,
+    handlers: PartProps['on'],
   ): PartProps => {
     const [attribute, value] = markers.get(part)!;
     return {
@@ -947,13 +964,20 @@ export function createInstance<D extends AnyDefinition>(
    */
   const batchedHandlers: Record<
     string,
-    { readonly on: PartProps['on']; readonly batched: PartProps['on'] }
+    {
+      readonly on: ItemPartProps['on'];
+      readonly key: string | undefined;
+      readonly batched: PartProps['on'];
+    }
   > = {};
-  const handlersOf = (part: string, on: PartProps['on']): PartProps['on'] => {
+  const handlersOf = (
+    part: string,
+    { on, key }: ItemPartProps,
+  ): PartProps['on'] => {
     if (!on) return undefined;
     let last = batchedHandlers[part];
-    if (last?.on !== on) {
-      last = batchedHandlers[part] = { on, batched: batched(on) };
+    if (last?.on !== on || last.key !== key) {
+      last = batchedHandlers[part] = { on, key, batched: batched(on, key) };
     }
     return last.batched;
   };
@@ -1090,7 +1114,7 @@ export function createInstance<D extends AnyDefinition>(
       ) {
         return connected.parts;
       }
-      const raw = definition.connect(view) as Record<string, PartProps>;
+      const raw = definition.connect(view) as Record<string, ItemPartProps>;
       // Only the parts someone reads: the ones rendered.
       const read: Record<string, PartProps> = {};
       const parts = ownRecord(
@@ -1098,7 +1122,7 @@ export function createInstance<D extends AnyDefinition>(
           (read[part] ??= finished(
             part,
             raw[part]!,
-            handlersOf(part, raw[part]!.on),
+            handlersOf(part, raw[part]!),
           )),
       );
       connected = { changes, propsVersion, linkedVersion: linked, parts };
@@ -1132,8 +1156,15 @@ export function createInstance<D extends AnyDefinition>(
       if (cached?.all === allVersion && cached.key === version) {
         return cached.props;
       }
-      const result = finished(part, definition.connectItem!(view, part, key));
-      cache.set(id, { all: allVersion, key: version, props: result });
+      const raw = definition.connectItem!(view, part, key);
+      const { on, key: of = key } = raw;
+      const handlers =
+        on &&
+        (cached?.on === on && cached.of === of
+          ? cached.props.on
+          : batched(on, of));
+      const result = finished(part, raw, handlers);
+      cache.set(id, { all: allVersion, key: version, on, of, props: result });
       return result;
     },
     attachItem(part, key, element) {

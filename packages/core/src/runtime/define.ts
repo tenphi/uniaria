@@ -49,6 +49,12 @@ import type { Instance } from './instance';
  */
 export type PartHandler = (event: never) => void;
 
+/**
+ * A handler on an item part, which also gets the item's key: one set of
+ * handlers, made once in `setup()`, serves every item.
+ */
+export type ItemPartHandler = (event: never, key: string) => void;
+
 /** Framework-neutral props for one part (root AGENTS.md → Part props). */
 export interface PartProps {
   /** ARIA values are strings; `undefined` removes the attribute. */
@@ -71,6 +77,22 @@ export interface PartProps {
   readonly properties?: Readonly<
     Record<string, string | number | boolean | undefined>
   >;
+}
+
+/** Props for an item part, from `connectItem()`: its handlers get the key. */
+export interface ItemPartProps extends Omit<PartProps, 'on'> {
+  readonly on?: Readonly<Record<string, ItemPartHandler | undefined>>;
+  /** The key its handlers get, when it isn't the item part's own. */
+  readonly key?: string;
+}
+
+/**
+ * Item part props that name their item, as an interaction's
+ * `itemProps(key)` returns them. They work on a part without a key too: a
+ * component that is an item of its owner spreads them on its root.
+ */
+export interface KeyedPartProps extends ItemPartProps {
+  readonly key: string;
 }
 
 /**
@@ -417,8 +439,11 @@ export interface Composed<D extends AnyDefinition> {
   state(): StateOf<D>;
   /** Its `connect()` now, keyed by its own part names, without part markers. */
   connect(): ConnectedParts<PartOf<D>>;
-  /** Its `connectItem()` now, for a definition with item parts. */
-  connectItem(part: ItemPartOf<D>, key: string): PartProps;
+  /**
+   * Its `connectItem()` now, for a definition with item parts. Its handlers
+   * get the key as their second argument, as the definition's own do.
+   */
+  connectItem(part: ItemPartOf<D>, key: string): ItemPartProps;
 }
 
 /** What `expose()` and `connect()` read. */
@@ -488,7 +513,9 @@ export interface BehaviorConfig<
    * has none, and `getState()` returns an empty object.
    */
   expose?(ctx: ViewContext<Part, P, Api>): State;
-  connect(ctx: ViewContext<Part, P, Api>): ConnectedParts<Part>;
+  connect(
+    ctx: ViewContext<Part, P, Api>,
+  ): Readonly<Record<Part, PartProps | KeyedPartProps>>;
 }
 
 /** The public state of a definition without `expose()`. */
@@ -517,12 +544,14 @@ export interface Definition<
   /**
    * Props for one item part of one item. Called only for rendered items,
    * and cached until `ctx.invalidateItems()` names the key or props change.
+   * Its handlers get the item's key as their second argument, so return the
+   * same ones for every item: nothing is made per item or per write.
    */
   connectItem?(
     ctx: ViewContext<Part, P, Api>,
     part: string,
     key: string,
-  ): PartProps;
+  ): ItemPartProps;
 }
 
 // Generic code (adapters, the instance) accepts definitions of any shape.
@@ -707,7 +736,7 @@ export function defineBehavior<
       ctx: ViewContext<Part, P, Api>,
       part: ItemPart,
       key: string,
-    ): PartProps;
+    ): ItemPartProps;
   },
 ): Definition<Part, P, E, Api, State> & {
   readonly owner: O;

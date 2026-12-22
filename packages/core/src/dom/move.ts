@@ -55,7 +55,13 @@ import { changeOf, requestChange } from './change';
 import { createDrag } from './drag';
 import { isComposing } from './events';
 import { isTextEntry } from './shortcuts';
-import type { DomHandlers, DomPartProps, InteractionContext } from './types';
+import type {
+  DomHandlers,
+  DomItemHandlers,
+  DomKeyedPartProps,
+  DomPartProps,
+  InteractionContext,
+} from './types';
 import { mergeHandlers } from './types';
 
 /** What a move needs of `setup()`'s context. */
@@ -182,7 +188,7 @@ export interface Move {
    * Each item's props: `data-dragging`, `--move-x` and `--move-y` while it
    * is dragged, and its handlers. Pass the item's other handlers in.
    */
-  itemProps(key: string, handlers?: DomHandlers): DomPartProps;
+  itemProps(key: string, handlers?: DomItemHandlers): DomKeyedPartProps;
   /** A handle's props. */
   handleProps(key: string): DomPartProps;
   /**
@@ -392,7 +398,7 @@ export function createMove(ctx: MoveContext, options: MoveOptions): Move {
       // own drag takes over.
       innerHandlers
         .get(held)
-        ?.dragstart?.(detail.event as unknown as DragEvent);
+        ?.dragstart?.(detail.event as unknown as DragEvent, held);
       setDraft({ keys, dx: 0, dy: 0 });
       const settings = options.autoScroll;
       const node = element(held);
@@ -506,7 +512,7 @@ export function createMove(ctx: MoveContext, options: MoveOptions): Move {
   };
 
   /** Each item's other handlers, for the `dragstart` that ends a press. */
-  const innerHandlers = new Map<string, DomHandlers>();
+  const innerHandlers = new Map<string, DomItemHandlers>();
   const handleHandlers = new Map<string, DomHandlers>();
 
   const isDragging = (key: string) => draft.get()?.keys.includes(key) ?? false;
@@ -520,6 +526,7 @@ export function createMove(ctx: MoveContext, options: MoveOptions): Move {
       const dragging = current?.keys.includes(key) ?? false;
       const { keydown, ...rest } = handlers;
       return {
+        key,
         attrs: { 'data-dragging': dragging ? '' : undefined },
         style: {
           '--move-x': dragging ? `${current!.dx}px` : undefined,
@@ -536,7 +543,7 @@ export function createMove(ctx: MoveContext, options: MoveOptions): Move {
             const wasPrevented = event.defaultPrevented;
             onKeyDown(key, event);
             if (event.defaultPrevented && !wasPrevented) return;
-            keydown?.(event);
+            keydown?.(event, key);
           },
         },
       };

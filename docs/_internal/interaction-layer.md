@@ -110,8 +110,8 @@ Cookbook site, where the press loads it. The part never saw the
 the browser's own toggle: the first tap on a menu button did nothing. The
 click now does the whole press, focus included, when its part joined the
 window's pressables after a pointer last went down (`isEarlierPress` in
-`dom/press.ts`). Only the browser's own click counts, and none a key makes.
-`createItemPress` does the same for an item part it is given. Checked with a
+`dom/press-engine.ts`). Only the browser's own click counts, and none a key makes.
+`createItemPress` does the same. Checked with a
 mouse in every browser, and with touch in Chromium alone; iOS needs a device.
 
 Decided on 2026-12-07: a native control nested in a pressable part (a link,
@@ -130,10 +130,30 @@ Chromium and WebKit, so it doesn't press the part either. React Aria's
 reads the key's target too (§1.32-33), so it leaves the default alone, but
 `isValidKeyboardEvent` reads the part, so it still presses it. A pointer
 press on the control still presses the part, as in React Aria, and the part
-being the native element itself is unchanged. `createItemPress` has no keys.
-Its `activeKey()` is the item a press started on while it lasts, the
+being the native element itself is unchanged. `createItemPress`'s
+`activeKey()` is the item a press started on while it lasts, the
 pointer over it or not, so MenuList keeps hover off its other items until
 the press ends (Menu, step 1).
+
+Items press like parts since 2026-12-22 (#472). `createItemPress` used to have
+no keys and no long press, so a grid of buttons built outside UniAria needed
+a component per item; it now does all `createPress` does, for every item of
+one instance. One engine runs both (`dom/press-engine.ts`), and keys
+(`press-keys.ts`) and long press (`press-hold.ts`) plug into it:
+
+- `createPress` and `createItemPress` take keys, and a long press when the
+  options have `onLongPress`.
+- UniAria's own lists handle their keys, so they take `createPlainItemPress`,
+  the engine alone.
+- Button takes `createPlainPress`, with keys but no long press (#457). Menu
+  gives its trigger one with `addLongPress()`.
+
+What differs for items: a `keydown` another handler prevented doesn't press,
+since roving focus's typeahead takes Space first, and the long press
+description is the consumer's (`createDescription`), one for all items.
+`createItemHover` is `createHover` for items, taken from what Listbox, Tabs,
+Tree, TagGroup and MenuList each did alone. Handlers get the item's key, so
+one set serves every item, and `followItems()` writes the changed ones again.
 
 Decided on 2026-12-07 (#266): a touch focuses the part only as it is
 released over it, in `createPress` and `createItemPress`, as iOS focuses a
@@ -991,8 +1011,7 @@ it differs from React Aria: the event
 says the pointer type, keyboard included (a `contextmenu` within a second of
 Shift+F10, the Menu key or Control+Enter); an outer target doesn't call
 `stopPropagation` but leaves a prevented event alone; and the release after
-an iOS hold doesn't press. Long press inside `createItemPress` isn't built:
-the context menu covers its main use. The iOS hold needs a device check.
+an iOS hold doesn't press. The iOS hold needs a device check.
 From a key, the point is the middle of the element focused inside the
 target, as Chromium reports the key's `contextmenu` (probed in Chromium
 158), else the target's middle, so a list's or a tree's focused row is where
@@ -1156,7 +1175,7 @@ These are decided; follow them rather than the catalogue.
   events whose target sits inside a nearer one, which works whichever
   instance sees the event first (the element adapter's delegation, as
   React's, shows the inner one first); nested overlays coordinate through
-  the global layer stack. `createItemPress` given its `part` registers each
+  the global layer stack. `createItemPress` registers each
   item element as it attaches, so an item part inside another (a tag's
   remove button, a menu item's inline action) presses only itself
   (TagGroup spec, Changes outside this spec).

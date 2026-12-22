@@ -53,7 +53,12 @@ import { isComposing } from './events';
 import { focusableWalker } from './focusable';
 import { isRtl } from './locale';
 import { isTextEntry } from './shortcuts';
-import type { DomHandlers, DomPartProps, InteractionContext } from './types';
+import type {
+  DomItemHandlers,
+  DomKeyedPartProps,
+  DomPartProps,
+  InteractionContext,
+} from './types';
 import { mergeHandlers } from './types';
 
 /** How far a press moves before it swipes, and how fast a release is a flick (px/ms). */
@@ -128,7 +133,7 @@ export interface SwipeActions {
    * other handlers in, so a key or a tap the row takes doesn't reach them,
    * and a swipe ends their press with their `dragstart`.
    */
-  rowProps(key: string, handlers?: DomHandlers): DomPartProps;
+  rowProps(key: string, handlers?: DomItemHandlers): DomKeyedPartProps;
   /**
    * The content's props: `--swipe-x`, `data-swipe` (the side that shows),
    * `data-swiping` while a pointer moves it and `data-full` while letting
@@ -295,7 +300,7 @@ export function createSwipeActions(
 
   let rowWidth = 1;
   /** Each row's other handlers, for the `dragstart` that ends a press. */
-  const innerHandlers = new Map<string, DomHandlers>();
+  const innerHandlers = new Map<string, DomItemHandlers>();
 
   const drag = createDrag(ctx, {
     element: () => {
@@ -335,7 +340,7 @@ export function createSwipeActions(
       // own drag takes over.
       innerHandlers
         .get(pressed.key)
-        ?.dragstart?.(detail.event as unknown as DragEvent);
+        ?.dragstart?.(detail.event as unknown as DragEvent, pressed.key);
       rowWidth = row(pressed.key)?.getBoundingClientRect().width || 1;
       tracker.reset();
       tracker.add(detail.event.timeStamp, detail.x);
@@ -519,6 +524,7 @@ export function createSwipeActions(
       innerHandlers.set(key, handlers);
       const { keydown, click, ...rest } = handlers;
       return {
+        key,
         attrs: {},
         on: {
           ...mergeHandlers(
@@ -527,7 +533,7 @@ export function createSwipeActions(
           ),
           keydown: (event) => {
             if (onKeyDown(key, event)) return;
-            keydown?.(event);
+            keydown?.(event, key);
           },
           click: (event) => {
             // A tap on an open row's content closes it, and only that.
@@ -536,11 +542,11 @@ export function createSwipeActions(
               event.preventDefault();
               // The row's press waits for this click and would click by
               // itself without it: end it without pressing, as a swipe does.
-              handlers.dragstart?.(event as unknown as DragEvent);
+              handlers.dragstart?.(event as unknown as DragEvent, key);
               close({ change: changeOf('press', event) });
               return;
             }
-            click?.(event);
+            click?.(event, key);
           },
         },
       };

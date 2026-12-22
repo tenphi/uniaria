@@ -13,7 +13,8 @@
  */
 
 /**
- * Hover for one part, modelled on React Aria's `useHover`
+ * Hover for one part, and for every item of a collection, modelled on React
+ * Aria's `useHover`
  * (`references/react-spectrum/packages/react-aria/src/interactions/useHover.ts`).
  *
  * - Starts on pointer enter for mouse and pen only: touch has no hover.
@@ -28,11 +29,20 @@
  * - While hovered, a document `pointerover` that lands outside the part ends
  *   hover too: a part that is removed or shrinks under a still pointer gets
  *   no `pointerleave`.
+ *
+ * `createItemHover` hovers one item at a time. An item removed under a still
+ * pointer stops being hovered as its element detaches.
  */
 
 import { modalityTrackerFor } from './modality';
-import type { DomHandlers, InteractionContext } from './types';
-import { elementEffect, partElement } from './types';
+import type {
+  DomHandlers,
+  DomItemHandlers,
+  DomKeyedPartProps,
+  InteractionContext,
+  ItemInteractionContext,
+} from './types';
+import { elementEffect, followItems, partElement } from './types';
 
 export interface HoverOptions {
   /**
@@ -53,6 +63,46 @@ export interface Hover {
    * only the events of its first.
    */
   handlersFor(part: string): DomHandlers;
+}
+
+export interface ItemHoverOptions {
+  /** The item part hovered. */
+  readonly part: string;
+  /** The element of an item, from its key; the part's, unless you say so. */
+  element?(key: string): HTMLElement | null;
+  isDisabled?(key: string): boolean;
+  /**
+   * The items' presses, if any: one that started on an item holds the
+   * pointer until it ends, so what it crosses takes no hover.
+   */
+  readonly presses?: readonly { activeKey(): string | null }[];
+}
+
+export interface ItemHover {
+  /** The item under a mouse or a pen, or `null`. */
+  hoveredKey(): string | null;
+  /**
+   * Whether a pointer event on an item may hover it: a mouse or a pen, not
+   * touch or the mouse iOS emulates after it, on an enabled item, with no
+   * press holding the pointer. For a handler of your own, such as focus that
+   * follows the pointer.
+   */
+  canHover(key: string, event: PointerEvent): boolean;
+  /** Hovers an item, or none. */
+  setHovered(key: string | null): void;
+  /** Handlers for the item part, the same for every item. */
+  readonly handlers: DomItemHandlers;
+  /** An item's part props: the handlers, and `data-hovered` while hovered. */
+  itemProps(key: string): DomKeyedPartProps;
+}
+
+/** Touch has no hover, and iOS follows a tap with a mouse that isn't there. */
+function isHoverPointer(event: PointerEvent, element: Element): boolean {
+  if (event.pointerType === 'touch') return false;
+  return !(
+    event.pointerType === 'mouse' &&
+    modalityTrackerFor(element)?.isEmulatingMouse()
+  );
 }
 
 /** The node the pointer entered (see the module notes on React). */
@@ -82,15 +132,9 @@ export function createHover(
     const element = hoverable();
     if (
       !element?.contains(enteredNode(event)) ||
-      event.pointerType === 'touch' ||
       isHovered.get() ||
-      options.isDisabled()
-    ) {
-      return;
-    }
-    if (
-      event.pointerType === 'mouse' &&
-      modalityTrackerFor(element)?.isEmulatingMouse()
+      options.isDisabled() ||
+      !isHoverPointer(event, element)
     ) {
       return;
     }
@@ -133,6 +177,67 @@ export function createHover(
       pointerleave(event) {
         if (currentPart() === part) leave(event);
       },
+    }),
+  };
+}
+
+/**
+ * Hover for the items of a collection, one at a time, by the item's key.
+ * The items it changes are written again by themselves.
+ */
+export function createItemHover(
+  ctx: ItemInteractionContext,
+  options: ItemHoverOptions,
+): ItemHover {
+  const hovered = ctx.state<string | null>(null);
+  const isDisabled = (key: string) => options.isDisabled?.(key) ?? false;
+  const leave = (key: string) => {
+    if (hovered.get() === key) hovered.set(null);
+  };
+  const canHover = (key: string, event: PointerEvent) => {
+    const element = options.element
+      ? options.element(key)
+      : (ctx.itemElement(options.part, key) as HTMLElement | null);
+    if (!element || isDisabled(key) || !isHoverPointer(event, element)) {
+      return false;
+    }
+    return (options.presses ?? []).every(
+      (press) => (press.activeKey() ?? key) === key,
+    );
+  };
+
+  followItems(ctx, hovered.get);
+  ctx.watch(
+    () => {
+      const key = hovered.get();
+      return key !== null && isDisabled(key);
+    },
+    (isOn) => {
+      if (isOn) hovered.set(null);
+    },
+  );
+  ctx.itemEffect(options.part, (key, element) => {
+    // Started early, as `createHover` does.
+    modalityTrackerFor(element as Element);
+    // An item that unmounts under a resting pointer gets no pointerleave.
+    return () => leave(key);
+  });
+
+  const handlers: DomItemHandlers = {
+    pointerenter(event, key) {
+      if (canHover(key, event)) hovered.set(key);
+    },
+    pointerleave: (_event, key) => leave(key),
+  };
+  return {
+    hoveredKey: hovered.get,
+    canHover,
+    setHovered: (key) => hovered.set(key),
+    handlers,
+    itemProps: (key) => ({
+      key,
+      attrs: { 'data-hovered': hovered.get() === key ? '' : undefined },
+      on: handlers,
     }),
   };
 }

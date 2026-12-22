@@ -65,8 +65,7 @@ function mount(
           }),
       });
       const press = createItemPress(ctx, {
-        element,
-        isDisabled: () => false,
+        part: 'cell',
         onPress: (key) => presses.push(key),
       });
       const range = createCellRange(ctx, {
@@ -98,7 +97,7 @@ function mount(
       const roving = api.roving.itemProps(key);
       const { attrs, on } = api.range.cellProps(
         key,
-        mergeHandlers(api.press.handlers(key), roving.on ?? {}),
+        mergeHandlers(api.press.handlers, roving.on ?? {}),
       );
       return { attrs: { ...roving.attrs, ...attrs, role: 'gridcell' }, on };
     },

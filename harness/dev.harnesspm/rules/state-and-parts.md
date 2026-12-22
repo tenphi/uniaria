@@ -77,6 +77,11 @@ type PartProps = {
 };
 ```
 
+An item part's props (`ItemPartProps`) are the same, but each handler also gets
+the item's key. Props that name a `key` give their handlers that one, on a part
+without a key too: so an owner's `itemProps(key)` works on the root of a
+component that is its item.
+
 The DOM-free runtime types handlers as `(event: never) => void`, so it needs
 no DOM types; definitions use `DomPartProps` from `dom/`, which types each
 handler with its event.

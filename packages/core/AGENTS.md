@@ -25,6 +25,11 @@ Read the root [AGENTS.md](../../AGENTS.md) first. Local rules:
   state in `ctx.state()`, clean up through `ctx.effect()`, and batch any
   document listener they add (`ctx.batch()`), since only part handlers are
   batched for them.
+- An interaction for items (`createItemPress`, `createItemHover`) is made once
+  for them all. It returns shared `handlers`, which get the key, and
+  `itemProps(key)`, which names it, and it writes the items it changes again
+  with `followItems()`. UniAria's own lists handle their keys, so they take
+  `createPlainItemPress`, without keys or long press in the bundle.
 - Anything that needs a part element goes through `partEffect()`, never a
   `ctx.effect()` that reads the element once: a custom element connects
   before the parser adds its children, so parts often attach after

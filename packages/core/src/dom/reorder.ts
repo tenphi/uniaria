@@ -92,7 +92,13 @@ import { isFocusable } from './focusable';
 import { keepFocus } from './keep-focus';
 import { isRtl } from './locale';
 import { isTextEntry } from './shortcuts';
-import type { DomHandlers, DomPartProps, InteractionContext } from './types';
+import type {
+  DomHandlers,
+  DomItemHandlers,
+  DomKeyedPartProps,
+  DomPartProps,
+  InteractionContext,
+} from './types';
 import { mergeHandlers } from './types';
 
 /** What a reorder needs of `setup()`'s context. */
@@ -203,7 +209,7 @@ export interface Reorder {
    * reach them, and a drag ends their press without pressing, as the
    * browser's own drag does.
    */
-  itemProps(key: string, handlers?: DomHandlers): DomPartProps;
+  itemProps(key: string, handlers?: DomItemHandlers): DomKeyedPartProps;
   /** A handle's `pointerdown`. */
   handleProps(key: string): DomPartProps;
   /** Picks an item up, as Enter does; returns whether it did. */
@@ -697,7 +703,9 @@ export function createReorder(
       if (key === null || !node || !grab(key, true)) return false;
       // A press on the item ends without pressing, as when the browser's
       // own drag takes over.
-      innerHandlers.get(key)?.dragstart?.(detail.event as unknown as DragEvent);
+      innerHandlers
+        .get(key)
+        ?.dragstart?.(detail.event as unknown as DragEvent, key);
       const settings = options.autoScroll;
       const from = {
         x: detail.x - detail.offsetX,
@@ -910,7 +918,7 @@ export function createReorder(
   };
 
   /** Each item's other handlers, for the `dragstart` that ends a press. */
-  const innerHandlers = new Map<string, DomHandlers>();
+  const innerHandlers = new Map<string, DomItemHandlers>();
   const handleHandlers = new Map<string, DomHandlers>();
 
   return {
@@ -926,6 +934,7 @@ export function createReorder(
       const isMoving = current?.keys.includes(key) ?? false;
       const { keydown, ...rest } = handlers;
       return {
+        key,
         attrs: {
           'data-moving': isMoving ? '' : undefined,
           'data-dragging': isMoving && current?.isPointer ? '' : undefined,
@@ -941,7 +950,7 @@ export function createReorder(
             const wasPrevented = event.defaultPrevented;
             onKeyDown(key, event);
             if (event.defaultPrevented && !wasPrevented) return;
-            keydown?.(event);
+            keydown?.(event, key);
           },
         },
       };

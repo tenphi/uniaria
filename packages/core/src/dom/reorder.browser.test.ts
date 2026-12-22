@@ -65,9 +65,7 @@ function mount({
     setup(ctx) {
       const press = hasPress
         ? createItemPress(ctx, {
-            element: (each) =>
-              ctx.itemElement('item', each) as HTMLElement | null,
-            isDisabled: () => false,
+            part: 'item',
             onPress: (each) => presses.push(each),
           })
         : null;
@@ -93,10 +91,7 @@ function mount({
       part === 'item'
         ? api.itemProps(
             key,
-            mergeHandlers(
-              api.press?.handlers(key) ?? {},
-              handlers?.(key) ?? {},
-            ),
+            mergeHandlers(api.press?.handlers ?? {}, handlers?.(key) ?? {}),
           )
         : api.handleProps(key),
   });

@@ -24,10 +24,11 @@
  * A native `<button>` is the browser's: the set disables it natively, so
  * Button writes neither `disabled` nor `aria-disabled` there for the set.
  *
- * A definition that composes Button can give it a long press through its
- * internal `api.setLongPress()` (Menu's trigger in long press mode, Menu
- * spec, Pointer and touch): `createPress`'s long press, with a description
- * of its own, which the root names. Button's own props have none.
+ * A definition that composes Button can give it a long press (Menu's
+ * trigger in long press mode, Menu spec, Pointer and touch): `addLongPress()`
+ * on its internal `api.press`, with a description of its own, which the root
+ * names (`api.describeLongPress()`). Button's own props have none, so it
+ * doesn't bundle one (#457).
  */
 
 import {
@@ -76,21 +77,6 @@ export const TRIGGER_PARTS = {
 /** The parts referenced or hovered only while rendered. */
 const OPTIONAL_PARTS = ['label', 'description', 'frame'] as const;
 type OptionalPart = (typeof OPTIONAL_PARTS)[number];
-
-/**
- * A long press a composing definition gives Button through
- * `api.setLongPress()`, read on every press.
- */
-export interface ButtonLongPress {
-  /** Whether a long press is on now; off, Button presses as usual. */
-  isEnabled(): boolean;
-  onLongPress(event: PressEvent): void;
-  /**
-   * The id of the hidden description that tells how to long press, or the
-   * way around it (`createDescription`); `undefined` for none now.
-   */
-  descriptionId(): string | undefined;
-}
 
 function role(isLink: boolean, isNative: boolean, isDisabled: boolean) {
   // An `a` without `href` has no role, so a disabled link needs one.
@@ -155,7 +141,7 @@ export const button = defineBehavior({
       announcement: ctx.props.pendingAnnouncement,
     });
 
-    let longPress: ButtonLongPress | undefined;
+    let longPressDescriptionId: (() => string | undefined) | undefined;
     const press = createPlainPress(ctx, {
       part: 'root',
       // Pending refuses presses as disabled does, and prevents the click
@@ -168,11 +154,6 @@ export const button = defineBehavior({
         void pending.track(
           ctx.emit('press', detail, changeOf('press', detail)),
         ),
-      // Read on every press, so a long press comes and goes with the
-      // composing definition's props.
-      get onLongPress() {
-        return longPress?.isEnabled() ? longPress.onLongPress : undefined;
-      },
     });
     // Over the frame while one is rendered: the button, an extra or a gap
     // between them.
@@ -219,10 +200,15 @@ export const button = defineBehavior({
         focus.handlers,
       ),
       frameHandlers: hover.handlersFor('frame'),
-      longPressDescriptionId: () => longPress?.descriptionId(),
-      /** For a composing definition only: see the module notes. */
-      setLongPress: (options: ButtonLongPress) => {
-        longPress = options;
+      // For a composing definition only: see the module notes.
+      press: press.engine,
+      longPressDescriptionId: () => longPressDescriptionId?.(),
+      /**
+       * The id of the hidden description that tells how to long press, or
+       * the way around it (`createDescription`); `undefined` for none now.
+       */
+      describeLongPress(id: () => string | undefined) {
+        longPressDescriptionId = id;
       },
     };
   },

@@ -56,9 +56,9 @@
  *   into view by its position, before it renders. A move to an item that
  *   isn't rendered makes it the tab stop, which the list keeps rendered, and
  *   it takes focus once its element attaches (see above).
- * - With `allowsTypeahead()`, typing moves focus to the next item whose text
- *   starts with what was typed (`createTypeahead`, as Listbox has), in the
- *   root's language. A toolbar has none, as the APG's doesn't.
+ * - With `allowsTypeahead()`, typing moves focus to the first item, from the
+ *   focused one on, whose text starts with what was typed
+ *   (`createTypeahead`, as Listbox has), in the root's language. A toolbar has none, as the APG's doesn't.
  * - `rootProps()` gives the root `tabindex="-1"`, so Firefox doesn't make a
  *   list that scrolls a Tab stop of its own, and `"0"` while no item can
  *   take focus, so an empty list can still be reached, as React Aria's
@@ -110,8 +110,13 @@ import {
 import { isRtl, localeOf } from './locale';
 import { modalityTrackerFor } from './modality';
 import type { LostFocus } from './focus-recovery';
-import type { DomPartProps, InteractionContext } from './types';
-import { elementEffect, mergeHandlers } from './types';
+import type {
+  DomItemHandlers,
+  DomKeyedPartProps,
+  DomPartProps,
+  InteractionContext,
+} from './types';
+import { elementEffect, followItems, mergeHandlers } from './types';
 import { isTextEntry } from './shortcuts';
 
 /** Whether `element` scrolls along the axis, as React Aria's `isScrollable`. */
@@ -285,8 +290,10 @@ export interface RovingFocus {
   tabStop(): string | null;
   /** The item with DOM focus, or `null`. */
   focusedKey(): string | null;
+  /** Handlers for the item part, the same for every item. */
+  readonly handlers: DomItemHandlers;
   /** An item's `tabindex` and handlers, for its part props. */
-  itemProps(key: string): DomPartProps;
+  itemProps(key: string): DomKeyedPartProps;
   /**
    * The root's `tabindex` and its `focusin` handler, for its part props:
    * `"0"` while no item can take focus, else `"-1"`.
@@ -904,6 +911,32 @@ export function createRovingFocus(
     options.onMove?.(target, event, intent);
   };
 
+  // An item may show that it has focus.
+  followItems(ctx, focused.get);
+
+  const handlers = mergeHandlers(recovery.handlers, {
+    focusin(event, key) {
+      if (isLeaving) return;
+      const target = event.target as Element;
+      if (
+        hasItemControls() &&
+        target !== options.element(key) &&
+        !holds((event as FocusEvent).relatedTarget as Node | null) &&
+        enterAtTabStop(target)
+      ) {
+        return;
+      }
+      ctx.batch(() => {
+        focused.set(key);
+        last.set(key);
+      });
+    },
+    focusout(_event, key) {
+      if (focused.get() === key) focused.set(null);
+    },
+    keydown: (event, key) => onKeyDown(key, event),
+  });
+
   return {
     tabStop,
     focusedKey: () => focused.get(),
@@ -925,30 +958,11 @@ export function createRovingFocus(
         },
       },
     }),
+    handlers,
     itemProps: (key) => ({
+      key,
       attrs: { tabindex: key === tabStop() ? '0' : '-1' },
-      on: mergeHandlers(recovery.itemProps(key).on ?? {}, {
-        focusin: (event) => {
-          if (isLeaving) return;
-          const target = event.target as Element;
-          if (
-            hasItemControls() &&
-            target !== options.element(key) &&
-            !holds((event as FocusEvent).relatedTarget as Node | null) &&
-            enterAtTabStop(target)
-          ) {
-            return;
-          }
-          ctx.batch(() => {
-            focused.set(key);
-            last.set(key);
-          });
-        },
-        focusout: () => {
-          if (focused.get() === key) focused.set(null);
-        },
-        keydown: (event) => onKeyDown(key, event),
-      }),
+      on: handlers,
     }),
   };
 }

@@ -858,6 +858,11 @@ The rest comes from the same building blocks:
   [Modifiers](../api/dom.md#modifiers).
 - **A list, a tree or a menu**: `allowsTypeahead: () => true`, so typing
   moves to the item whose `textValue` starts with it.
+- **Press, long press and hover**: `createItemPress` and `createItemHover`,
+  made once for all the items, each with an `itemProps(key)` to merge after
+  roving focus's. `followItems` writes an item again for state of your own,
+  such as the one just copied. See [Items](../api/dom.md#items), with a whole
+  example.
 - **Roles on the items**, as a menubar's `menuitem`:
   `mergePartProps(api.roving.itemProps(key), { attrs: { role: 'menuitem' } })`
   in `connectItem()`.
@@ -883,6 +888,10 @@ The rest comes from the same building blocks:
   and Vue call `ui.actions.expand()`, and the element gets an `expand()`
   method. See
   [Actions](../api/core.md#actions).
+- **Items, or a component for each?** Take items: one instance runs them
+  all, so a page of hundreds starts faster and takes less memory. A
+  component per item, linked to an [owner](../api/core.md#owners-and-links), is for
+  items that consumers place one by one with props of their own, as Radio is.
 - **Hover and focus.** `createHover` and `createFocus` add `isHovered`,
   `isFocused` and `isFocusVisible`; merge their handlers with the press's.
   See [Interactions](../api/dom.md#interactions).

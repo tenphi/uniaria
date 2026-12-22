@@ -45,7 +45,8 @@ import type { ListCollection } from '../../collections';
 import {
   changeOf,
   createFocusWithin,
-  createItemPress,
+  createItemHover,
+  followItems,
   holdsFocusable,
   isComposing,
   isDevelopmentMode,
@@ -58,9 +59,10 @@ import {
   partElement,
   warn,
 } from '../../dom';
-import type { DomPartProps } from '../../dom';
+import type { DomItemPartProps, DomPartProps } from '../../dom';
 import { markRecoverable } from '../../dom/focus-recovery';
-import type { ChangeOptions, PartProps } from '../../runtime';
+import { createPlainItemPress } from '../../dom/press';
+import type { ChangeOptions, ItemPartProps, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
 import { collectionItems, listValue, toKeys } from '../agent';
 import { labelControl, labellingProps } from '../field/labelling';
@@ -127,19 +129,6 @@ export function optionTooltipSource(
 
 type Orientation = 'vertical' | 'horizontal';
 type SelectionMode = 'single' | 'multiple';
-
-/** Keys present in one list and not the other. */
-function difference(
-  a: readonly string[],
-  b: readonly string[],
-): readonly string[] {
-  const inA = new Set(a);
-  const inB = new Set(b);
-  return [
-    ...a.filter((key) => !inB.has(key)),
-    ...b.filter((key) => !inA.has(key)),
-  ];
-}
 
 /** The nearest box that scrolls `element` along the list's axis. */
 function scrollerOf(
@@ -295,7 +284,6 @@ export const listbox = defineBehavior({
     const focusedKey = ctx.state<string | null>(null);
     /** The option focused last, where Tab comes back to. */
     const lastFocused = ctx.state<string | null>(null);
-    const hoveredKey = ctx.state<string | null>(null);
     // Virtual focus: the highlighted option, and whether the keyboard moved
     // it there (its focus-visible).
     const highlightedKey = ctx.state<string | null>(null);
@@ -371,25 +359,17 @@ export const listbox = defineBehavior({
       });
 
     // Each change an option shows names its keys (see the module notes).
-    const invalidate = (...keys: (string | null)[]) => {
-      ctx.invalidateItems(keys.filter((key): key is string => key !== null));
+    const invalidate = (key: string | null) => {
+      if (key !== null) ctx.invalidateItems([key]);
     };
-    const follow = (read: () => string | null) =>
-      ctx.watch(read, (key, previous) => invalidate(key, previous));
-    follow(tabStop);
-    follow(focusedKey.get);
-    follow(hoveredKey.get);
-    follow(highlightedKey.get);
+    followItems(ctx, tabStop);
+    followItems(ctx, focusedKey.get);
+    followItems(ctx, highlightedKey.get);
+    followItems(ctx, value);
     ctx.watch(isHighlightVisible.get, () => invalidate(highlightedKey.get()));
     ctx.watch(focusWithin.isFocusVisible, () => invalidate(focusedKey.get()));
-    ctx.watch(value, (next, previous) => {
-      ctx.invalidateItems(difference(next, previous));
-    });
     // Every option follows it, from a prop or a fieldset.
-    ctx.watch(isDisabled, (isOn) => {
-      if (isOn) hoveredKey.set(null);
-      ctx.invalidateItems();
-    });
+    ctx.watch(isDisabled, () => ctx.invalidateItems());
 
     // Selection (Selection): presses, ranges from an anchor, select-all.
     const selection = createSelection<ChangeOptions>({
@@ -434,10 +414,6 @@ export const listbox = defineBehavior({
           (element as HTMLElement).focus({ preventScroll: true });
         }
       }
-      // A row that unmounts under a resting pointer gets no pointerleave.
-      return () => {
-        if (hoveredKey.get() === key) hoveredKey.set(null);
-      };
     });
 
     if (isDevelopmentMode) {
@@ -628,8 +604,8 @@ export const listbox = defineBehavior({
       moveTo(tabStop());
     };
 
-    const press = createItemPress(ctx, {
-      element: optionElement,
+    const press = createPlainItemPress(ctx, {
+      part: 'option',
       isDisabled: (key) => !isEnabled(key),
       shouldPreventFocusOnPress: isVirtual,
       onPress(key, pressEvent) {
@@ -641,112 +617,89 @@ export const listbox = defineBehavior({
         activate(key, changeOf('option', pressEvent));
       },
     });
-    follow(press.pressedKey);
 
-    /**
-     * The option's element, when a pointer event on it may hover it: a
-     * mouse or pen, not touch or the mouse iOS emulates after one, and an
-     * enabled option.
-     */
-    const hoverTarget = (
-      key: string,
-      pointerEvent: PointerEvent,
-    ): HTMLElement | null => {
-      if (pointerEvent.pointerType === 'touch' || !isEnabled(key)) return null;
-      const element = optionElement(key);
-      if (!element) return null;
-      if (
-        pointerEvent.pointerType === 'mouse' &&
-        modalityTrackerFor(element)?.isEmulatingMouse()
-      ) {
-        return null;
-      }
-      return element;
-    };
+    const hover = createItemHover(ctx, {
+      part: 'option',
+      isDisabled: (key) => !isEnabled(key),
+    });
 
-    const optionHandlers = (key: string) =>
-      mergeHandlers(
-        {
-          pointerdown() {
-            focusBeforePress = lastFocused.get();
-          },
-          mousedown(mouseEvent) {
-            // A disabled option keeps focus where it was rather than
-            // dropping it to the body, and Shift+click selects no text.
-            if (!isEnabled(key) || (mouseEvent.shiftKey && isMultiple())) {
-              mouseEvent.preventDefault();
-            }
-          },
-          focusin(focusEvent) {
-            const element = optionElement(key);
-            if (!element || focusEvent.target !== element) return;
-            focusedKey.set(key);
-            lastFocused.set(key);
-            // Recovery moves focus on from it once it leaves (below).
-            markRecoverable(element);
-          },
-          focusout(focusEvent) {
-            const element = optionElement(key);
-            if (!element || focusEvent.target !== element) return;
-            // Chromium reports a focused option's removal as focus leaving
-            // for nowhere while the option is still connected. The
-            // collection watch below, run once the removal is read, must
-            // still find it focused to move focus on, so focus leaving for
-            // nowhere is taken a task later, if the option is still there.
-            if (focusEvent.relatedTarget === null) {
-              element.ownerDocument.defaultView?.setTimeout(() => {
-                if (
-                  focusedKey.get() === key &&
-                  element.isConnected &&
-                  element.ownerDocument.activeElement !== element
-                ) {
-                  ctx.batch(() => focusedKey.set(null));
-                }
-              });
-              return;
-            }
-            if (focusedKey.get() === key) focusedKey.set(null);
-          },
-          keydown: (keyEvent) => onOptionKeyDown(key, keyEvent),
-          pointerenter(pointerEvent) {
-            if (hoverTarget(key, pointerEvent)) hoveredKey.set(key);
-          },
-          // Hover focus follows a pointer that moves, never one resting
-          // where an option appears or scrolls to: the browser marks what
-          // lands under it too, and Enter would then pick an option the
-          // user never pointed at (MenuList does the same).
-          pointermove(pointerEvent) {
-            if (!props.shouldFocusOnHover()) return;
-            const element = hoverTarget(key, pointerEvent);
-            if (!element) return;
-            if (modalityTrackerFor(element)?.isRestingMove(pointerEvent)) {
-              return;
-            }
-            hoveredKey.set(key);
-            // A highlight the keys moved stays until a press, as keyboard
-            // focus does below (React Aria).
-            if (isVirtual()) {
-              if (!isHighlightVisible.get() && focusedKey.get() !== key) {
-                highlight(key, false);
-              }
-              return;
-            }
-            // Hover focus stays inside the list, and leaves keyboard focus
-            // where it is.
-            if (
-              focusWithin.isFocusWithin() &&
-              !focusWithin.isFocusVisible() &&
-              element.ownerDocument.activeElement !== element
-            ) {
-              element.focus({ preventScroll: true });
-            }
-          },
-          pointerleave() {
-            if (hoveredKey.get() === key) hoveredKey.set(null);
-          },
+    const optionHandlers = mergeHandlers(
+      {
+        pointerdown() {
+          focusBeforePress = lastFocused.get();
         },
-        press.handlers(key),
-      );
+        mousedown(mouseEvent, key) {
+          // A disabled option keeps focus where it was rather than
+          // dropping it to the body, and Shift+click selects no text.
+          if (!isEnabled(key) || (mouseEvent.shiftKey && isMultiple())) {
+            mouseEvent.preventDefault();
+          }
+        },
+        focusin(focusEvent, key) {
+          const element = optionElement(key);
+          if (!element || focusEvent.target !== element) return;
+          focusedKey.set(key);
+          lastFocused.set(key);
+          // Recovery moves focus on from it once it leaves (below).
+          markRecoverable(element);
+        },
+        focusout(focusEvent, key) {
+          const element = optionElement(key);
+          if (!element || focusEvent.target !== element) return;
+          // Chromium reports a focused option's removal as focus leaving
+          // for nowhere while the option is still connected. The
+          // collection watch below, run once the removal is read, must
+          // still find it focused to move focus on, so focus leaving for
+          // nowhere is taken a task later, if the option is still there.
+          if (focusEvent.relatedTarget === null) {
+            element.ownerDocument.defaultView?.setTimeout(() => {
+              if (
+                focusedKey.get() === key &&
+                element.isConnected &&
+                element.ownerDocument.activeElement !== element
+              ) {
+                ctx.batch(() => focusedKey.set(null));
+              }
+            });
+            return;
+          }
+          if (focusedKey.get() === key) focusedKey.set(null);
+        },
+        keydown: (keyEvent, key) => onOptionKeyDown(key, keyEvent),
+        // Hover focus follows a pointer that moves, never one resting
+        // where an option appears or scrolls to: the browser marks what
+        // lands under it too, and Enter would then pick an option the
+        // user never pointed at (MenuList does the same).
+        pointermove(pointerEvent, key) {
+          if (!props.shouldFocusOnHover()) return;
+          const element = optionElement(key);
+          if (!element || !hover.canHover(key, pointerEvent)) return;
+          if (modalityTrackerFor(element)?.isRestingMove(pointerEvent)) {
+            return;
+          }
+          hover.setHovered(key);
+          // A highlight the keys moved stays until a press, as keyboard
+          // focus does below (React Aria).
+          if (isVirtual()) {
+            if (!isHighlightVisible.get() && focusedKey.get() !== key) {
+              highlight(key, false);
+            }
+            return;
+          }
+          // Hover focus stays inside the list, and leaves keyboard focus
+          // where it is.
+          if (
+            focusWithin.isFocusWithin() &&
+            !focusWithin.isFocusVisible() &&
+            element.ownerDocument.activeElement !== element
+          ) {
+            element.focus({ preventScroll: true });
+          }
+        },
+      },
+      hover.handlers,
+      press.handlers,
+    );
 
     // The focused option went away (its item removed or disabled): focus
     // moves to the next option of the old order still enabled, else the
@@ -816,7 +769,7 @@ export const listbox = defineBehavior({
     const api = {
       focusedKey: () => (isVirtual() ? highlightedKey.get() : focusedKey.get()),
       isHighlightVisible: () => isHighlightVisible.get(),
-      hoveredKey: () => hoveredKey.get(),
+      hoveredKey: hover.hoveredKey,
       isFocusVisible: focusWithin.isFocusVisible,
     };
     // The composed list in Select and Combobox sees no link: they drive it.
@@ -1042,12 +995,12 @@ export const listbox = defineBehavior({
       ...common,
       'data-disabled': flag(isDisabled),
     };
-    const result: DomPartProps = {
+    const result: DomItemPartProps = {
       attrs,
-      on: api.optionHandlers(key),
+      on: api.optionHandlers,
       style: api.virtual.optionStyle(key),
     };
-    return result as PartProps;
+    return result as ItemPartProps;
   },
   // The agent bridge's listbox (agent bridge spec, Components): its
   // options are its items, from its data.

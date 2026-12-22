@@ -56,7 +56,11 @@ import { isComposing } from './events';
 import { focusFromPress, isFocusable } from './focusable';
 import { isTextEntry } from './shortcuts';
 import { disableTextSelection, restoreTextSelection } from './text-selection';
-import type { DomPartProps, InteractionContext } from './types';
+import type {
+  DomItemHandlers,
+  DomKeyedPartProps,
+  InteractionContext,
+} from './types';
 import { partElement } from './types';
 
 /** A pointer that can press an option and slide across the others. */
@@ -125,7 +129,7 @@ export interface Preview {
    * click, key and focus handlers. Merge them after roving focus's, so a
    * key it took (Space while typing ahead) doesn't choose.
    */
-  itemProps(key: string): DomPartProps;
+  itemProps(key: string): DomKeyedPartProps;
   /**
    * Previews an option. The chosen option, a disabled one and `null` end
    * the preview. Returns whether the preview changed.
@@ -457,19 +461,22 @@ export function createPreview(
     });
   });
 
+  const handlers: DomItemHandlers = {
+    pointerdown: (event, key) => onPointerDown(key, event),
+    pointerenter: (event, key) => onPointerEnter(key, event),
+    pointerleave: (event, key) => onPointerLeave(key, event),
+    click: (event, key) => onClick(key, event),
+    keydown: (event, key) => onKeyDown(key, event),
+    focusout: onFocusOut,
+  };
+
   return {
     previewKey: current,
     isSliding: () => isSlidingNow.get(),
     itemProps: (key) => ({
+      key,
       attrs: { 'data-previewing': current() === key ? '' : undefined },
-      on: {
-        pointerdown: (event) => onPointerDown(key, event),
-        pointerenter: (event) => onPointerEnter(key, event),
-        pointerleave: (event) => onPointerLeave(key, event),
-        click: (event) => onClick(key, event),
-        keydown: (event) => onKeyDown(key, event),
-        focusout: onFocusOut,
-      },
+      on: handlers,
     }),
     show,
     clear,

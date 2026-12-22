@@ -72,17 +72,17 @@ import {
   changeOf,
   createFieldsetDisabled,
   createFocusWithin,
-  createItemPress,
+  createItemHover,
   createRovingFocus,
   createTreeReorder,
   createVirtualizer,
+  followItems,
   holdsFocusable,
   isApple,
   isComposing,
   isDevelopmentMode,
   isRtl,
   mergeHandlers,
-  modalityTrackerFor,
   openLink,
   partEffect,
   partElement,
@@ -90,7 +90,8 @@ import {
   warn,
 } from '../../dom';
 import type {
-  DomHandlers,
+  DomItemHandlers,
+  DomItemPartProps,
   DomPartProps,
   PressEvent,
   RovingLayout,
@@ -98,7 +99,8 @@ import type {
   TreeReorderMove,
 } from '../../dom';
 import { isAnchorLink } from '../../dom/link';
-import type { ChangeOptions, PartProps } from '../../runtime';
+import { createPlainItemPress } from '../../dom/press';
+import type { ChangeOptions, ItemPartProps, PartProps } from '../../runtime';
 import { bindable, defineBehavior, event, itemId, prop } from '../../runtime';
 import { listValue, toKeys } from '../agent';
 import { keysOf } from '../listbox/keys';
@@ -140,19 +142,6 @@ const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 /** Ids joined for an `aria-*` reference; `undefined` when there are none. */
 const references = (...ids: (string | undefined)[]): string | undefined =>
   ids.filter(Boolean).join(' ') || undefined;
-
-/** Keys present in one list and not the other. */
-function difference(
-  a: readonly string[],
-  b: readonly string[],
-): readonly string[] {
-  const inA = new Set(a);
-  const inB = new Set(b);
-  return [
-    ...a.filter((key) => !inB.has(key)),
-    ...b.filter((key) => !inA.has(key)),
-  ];
-}
 
 const isSame = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((key, index) => key === b[index]);
@@ -633,8 +622,8 @@ export const tree = defineBehavior({
     /** The row focused before a pointer press moved focus. */
     let focusBeforePress: string | null = null;
 
-    const press = createItemPress(ctx, {
-      element: itemElement,
+    const press = createPlainItemPress(ctx, {
+      part: 'item',
       isDisabled: (key) => !isEnabled(key),
       onPress(key, pressEvent: PressEvent) {
         // A link follows its own click (Links).
@@ -668,8 +657,8 @@ export const tree = defineBehavior({
 
     // The toggle part opens and closes its branch, a disabled one too, and
     // nothing else (Pressing a row).
-    const togglePress = createItemPress(ctx, {
-      element: toggleElement,
+    const togglePress = createPlainItemPress(ctx, {
+      part: 'itemToggle',
       isDisabled: (key) => isDisabled() || rowsOf().get(key)?.isBranch !== true,
       onPress(key, pressEvent: PressEvent) {
         focusRow(key);
@@ -681,8 +670,8 @@ export const tree = defineBehavior({
     });
 
     // The checkbox part checks its row only, with no action.
-    const checkboxPress = createItemPress(ctx, {
-      element: checkboxElement,
+    const checkboxPress = createPlainItemPress(ctx, {
+      part: 'itemCheckbox',
       isDisabled: (key) => !isEnabled(key) || !hasCheckbox(key),
       onPress(key, pressEvent: PressEvent) {
         focusRow(key);
@@ -758,39 +747,23 @@ export const tree = defineBehavior({
     };
 
     /** The row's press, leaving events to its toggle and checkbox parts. */
-    const rowPressHandlers = (key: string): DomHandlers => {
-      const handlers = press.handlers(key) as Record<
-        string,
-        ((domEvent: Event) => void) | undefined
-      >;
-      const guarded: Record<string, (domEvent: Event) => void> = {};
-      for (const [type, handler] of Object.entries(handlers)) {
-        if (!handler) continue;
-        guarded[type] = (domEvent) => {
-          if (!isFromControl(key, domEvent)) handler(domEvent);
-        };
-      }
-      return guarded as DomHandlers;
-    };
+    const rowPressHandlers: DomItemHandlers = Object.fromEntries(
+      Object.entries(press.handlers).map(([type, handler]) => [
+        type,
+        (domEvent: Event, key: string) => {
+          if (!isFromControl(key, domEvent)) {
+            (handler as (event: Event, key: string) => void)(domEvent, key);
+          }
+        },
+      ]),
+    );
 
-    const hoveredKey = ctx.state<string | null>(null);
-
-    /** A mouse or pen over an enabled row marks it (Pointer and touch). */
-    const onHover = (key: string, pointerEvent: PointerEvent) => {
-      if (pointerEvent.pointerType === 'touch') return;
-      const element = itemElement(key);
-      if (!element || !isEnabled(key)) return;
-      // A press that started on another row holds the pointer until it ends.
-      const pressing = press.activeKey();
-      if (pressing !== null && pressing !== key) return;
-      if (
-        pointerEvent.pointerType === 'mouse' &&
-        modalityTrackerFor(element)?.isEmulatingMouse()
-      ) {
-        return;
-      }
-      hoveredKey.set(key);
-    };
+    // A press that started on another row holds the pointer until it ends.
+    const hover = createItemHover(ctx, {
+      part: 'item',
+      isDisabled: (key) => !isEnabled(key),
+      presses: [press],
+    });
 
     /** Alt+Enter picks a row up, and drops it (Reordering). */
     const onReorderKey = (key: string, keyEvent: KeyboardEvent) => {
@@ -816,81 +789,54 @@ export const tree = defineBehavior({
      * A row's handlers. While it can move, the reorder's come first: a key
      * it takes, or a drag, doesn't reach the others.
      */
-    const itemHandlers = (key: string): DomHandlers => {
-      const handlers = rowHandlers(key);
-      return props.allowsReordering()
-        ? (reorder.itemProps(key, handlers).on ?? handlers)
-        : handlers;
-    };
+    const itemHandlers = (key: string): DomItemHandlers =>
+      (props.allowsReordering()
+        ? reorder.itemProps(key, rowHandlers).on
+        : undefined) ?? rowHandlers;
 
-    const rowHandlers = (key: string) =>
-      mergeHandlers(
-        { keydown: (keyEvent) => onReorderKey(key, keyEvent) },
-        {
-          // Before roving focus, which would take Space for typeahead.
-          keydown: (keyEvent) => onItemKeyDown(key, keyEvent),
-          pointerdown() {
-            focusBeforePress = lastFocused.get();
-          },
-          mousedown(mouseEvent) {
-            // Shift+click selects no text.
-            if (
-              mouseEvent.shiftKey &&
-              isMultiple() &&
-              !isFromControl(key, mouseEvent)
-            ) {
-              mouseEvent.preventDefault();
-            }
-          },
+    const rowHandlers = mergeHandlers(
+      { keydown: (keyEvent, key) => onReorderKey(key, keyEvent) },
+      {
+        // Before roving focus, which would take Space for typeahead.
+        keydown: (keyEvent, key) => onItemKeyDown(key, keyEvent),
+        pointerdown() {
+          focusBeforePress = lastFocused.get();
         },
-        roving.itemProps(key).on ?? {},
-        rowPressHandlers(key),
-        {
-          pointerenter: (pointerEvent) => onHover(key, pointerEvent),
-          pointerleave() {
-            if (hoveredKey.get() === key) hoveredKey.set(null);
-          },
+        mousedown(mouseEvent, key) {
+          // Shift+click selects no text.
+          if (
+            mouseEvent.shiftKey &&
+            isMultiple() &&
+            !isFromControl(key, mouseEvent)
+          ) {
+            mouseEvent.preventDefault();
+          }
         },
-      );
-
-    const toggleHandlers = (key: string) =>
-      mergeHandlers(togglePress.handlers(key), {
-        // The toggle in a link row opens its branch, not the link.
-        click(clickEvent) {
-          if (isLink(key)) clickEvent.preventDefault();
-        },
-      });
-
-    ctx.itemEffect('item', (key) => () => {
-      // A row that unmounts under a resting pointer gets no pointerleave.
-      if (hoveredKey.get() === key) hoveredKey.set(null);
-    });
-    // Every row follows it, from a prop or a fieldset.
-    ctx.watch(isDisabled, (isOn) => {
-      if (isOn) hoveredKey.set(null);
-      ctx.invalidateItems();
-    });
-
-    // Each change a row shows names its keys (see the module notes).
-    const invalidate = (...keys: (string | null)[]) => {
-      ctx.invalidateItems(keys.filter((key): key is string => key !== null));
-    };
-    const follow = (read: () => string | null) =>
-      ctx.watch(read, (key, previous) => invalidate(key, previous));
-    follow(roving.focusedKey);
-    follow(hoveredKey.get);
-    follow(press.pressedKey);
-    follow(togglePress.pressedKey);
-    follow(checkboxPress.pressedKey);
-    ctx.watch(focusWithin.isFocusVisible, () =>
-      invalidate(roving.focusedKey()),
+      },
+      roving.handlers,
+      rowPressHandlers,
+      hover.handlers,
     );
+
+    const toggleHandlers = mergeHandlers(togglePress.handlers, {
+      // The toggle in a link row opens its branch, not the link.
+      click(clickEvent, key) {
+        if (isLink(key)) clickEvent.preventDefault();
+      },
+    });
+
+    // Every row follows it, from a prop or a fieldset.
+    ctx.watch(isDisabled, () => ctx.invalidateItems());
+    ctx.watch(focusWithin.isFocusVisible, () => {
+      const key = roving.focusedKey();
+      if (key !== null) ctx.invalidateItems([key]);
+    });
     // Opening and closing shows and hides rows.
     ctx.watch(expanded, () => ctx.invalidateItems());
-    ctx.watch(value, (next, previous) => {
-      // A check cascades to the rows above and under it.
+    followItems(ctx, value);
+    // A check cascades to the rows above and under it.
+    ctx.watch(value, () => {
       if (props.isCheckable()) ctx.invalidateItems();
-      else ctx.invalidateItems(difference(next, previous));
     });
 
     // The empty part describes the tree while it is empty, once rendered.
@@ -978,7 +924,7 @@ export const tree = defineBehavior({
       isEnabled,
       isLoading: (key: string) => props.loadingKeys().includes(key),
       roving,
-      hoveredKey: () => hoveredKey.get(),
+      hoveredKey: hover.hoveredKey,
       pressedKey: press.pressedKey,
       togglePressedKey: togglePress.pressedKey,
       checkboxPressedKey: checkboxPress.pressedKey,
@@ -989,7 +935,7 @@ export const tree = defineBehavior({
       base: () => ctx.ids.root,
       itemHandlers,
       toggleHandlers,
-      checkboxHandlers: (key: string) => checkboxPress.handlers(key),
+      checkboxHandlers: checkboxPress.handlers,
       isRendered: (part: string, key: string) =>
         ctx.itemElement(part, key) !== null,
       /**
@@ -1207,8 +1153,8 @@ export const tree = defineBehavior({
             ...tokens,
             'data-pressed': flag(api.togglePressedKey() === key),
           },
-          on: api.toggleHandlers(key),
-        } as PartProps;
+          on: api.toggleHandlers,
+        } as ItemPartProps;
       case 'itemCheckbox':
         return {
           attrs: {
@@ -1216,12 +1162,12 @@ export const tree = defineBehavior({
             ...tokens,
             'data-pressed': flag(api.checkboxPressedKey() === key),
           },
-          on: api.checkboxHandlers(key),
-        } as PartProps;
+          on: api.checkboxHandlers,
+        } as ItemPartProps;
     }
     const roving = api.roving.itemProps(key);
     const isFocused = api.roving.focusedKey() === key;
-    const result: DomPartProps = {
+    const result: DomItemPartProps = {
       attrs: {
         role: 'treeitem',
         id: itemId(base, 'item', key),
@@ -1273,7 +1219,7 @@ export const tree = defineBehavior({
       },
       on: api.itemHandlers(key),
     };
-    return result as PartProps;
+    return result as ItemPartProps;
   },
   // The agent bridge's tree (Agent bridge, Resolved questions 14): UI SDK's
   // kind, state and actions, and every row as an item.

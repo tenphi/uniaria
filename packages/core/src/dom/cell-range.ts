@@ -54,7 +54,12 @@ import { createDrag } from './drag';
 import { isComposing } from './events';
 import { isRtl } from './locale';
 import { isTextEntry } from './shortcuts';
-import type { DomHandlers, DomPartProps, InteractionContext } from './types';
+import type {
+  DomItemHandlers,
+  DomKeyedPartProps,
+  DomPartProps,
+  InteractionContext,
+} from './types';
 import { mergeHandlers } from './types';
 
 /** What a cell range needs of `setup()`'s context. */
@@ -126,7 +131,7 @@ export interface CellRangeSelection {
    * key the range takes doesn't reach them, a key they handle drops the
    * range, and a paint ends their press without pressing.
    */
-  cellProps(key: string, handlers?: DomHandlers): DomPartProps;
+  cellProps(key: string, handlers?: DomItemHandlers): DomKeyedPartProps;
   /**
    * Selects a range, or `null` for the active cell alone. Returns `false`
    * when nothing changes or the change is cancelled. `change` is
@@ -177,7 +182,7 @@ export function createCellRange(
   /** Each cell's key, by element, to find the cell under a pointer. */
   const keyOf = new WeakMap<Element, string>();
   /** Each cell's other handlers, for the `dragstart` that ends a press. */
-  const innerHandlers = new Map<string, DomHandlers>();
+  const innerHandlers = new Map<string, DomItemHandlers>();
 
   const element = (key: string) =>
     (ctx.itemElement(options.item, key) as HTMLElement | null) ?? null;
@@ -422,7 +427,7 @@ export function createCellRange(
   const onKeyDown = (
     key: string,
     event: KeyboardEvent,
-    inner?: DomHandlers['keydown'],
+    inner?: DomItemHandlers['keydown'],
   ) => {
     if (
       event.defaultPrevented ||
@@ -431,7 +436,7 @@ export function createCellRange(
       isDisabled() ||
       targetOf(event) !== element(key)
     ) {
-      inner?.(event);
+      inner?.(event, key);
       return;
     }
     const next = rangeFor(key, event);
@@ -443,7 +448,7 @@ export function createCellRange(
     // A key the grid's focus handles moves the active cell, which drops
     // the range.
     const before = options.active();
-    inner?.(event);
+    inner?.(event, key);
     if (options.active() !== before && options.value()) {
       select(null, changeOf('navigation', event));
     }
@@ -498,7 +503,7 @@ export function createCellRange(
       // own drag takes over.
       innerHandlers
         .get(pressed)
-        ?.dragstart?.(detail.event as unknown as DragEvent);
+        ?.dragstart?.(detail.event as unknown as DragEvent, pressed);
       const settings = options.autoScroll;
       const node = element(pressed);
       scroll =
@@ -567,6 +572,7 @@ export function createCellRange(
       const isSelected = current?.includes(key) ?? false;
       const { keydown, pointerdown, ...rest } = handlers;
       return {
+        key,
         attrs: {
           'aria-selected': isSelected ? 'true' : 'false',
           'data-selected': isSelected ? '' : undefined,
@@ -576,7 +582,7 @@ export function createCellRange(
           ...mergeHandlers(rest),
           keydown: (event) => onKeyDown(key, event, keydown),
           pointerdown: (event) => {
-            if (!onPointerDown(key, event)) pointerdown?.(event);
+            if (!onPointerDown(key, event)) pointerdown?.(event, key);
           },
         },
       };

@@ -36,7 +36,7 @@ import {
   changeOf,
   createFocusWithin,
   createHover,
-  createItemPress,
+  createItemHover,
   createPending,
   firstFocusable,
   hostAnnouncer,
@@ -54,12 +54,19 @@ import {
   supportsPopover,
   warn,
 } from '../../dom';
-import type { DomHandlers, DomPartProps, PressEvent } from '../../dom';
+import type {
+  DomHandlers,
+  DomItemHandlers,
+  DomItemPartProps,
+  DomPartProps,
+  PressEvent,
+} from '../../dom';
 import { focusedElementIn } from '../../dom/focusable';
 import { isOpenLayer } from '../../dom/layers';
 import { deepActiveElement } from '../../dom/modal-dialogs';
 import { exitAnimations, finiteAnimations } from '../../dom/presence';
-import type { ChangeOptions, PartProps } from '../../runtime';
+import { createPlainItemPress } from '../../dom/press';
+import type { ChangeOptions, ItemPartProps, PartProps } from '../../runtime';
 import { defineBehavior, event, itemId, prop } from '../../runtime';
 import { createActionReport } from '../../runtime/action';
 import { toKeys } from '../agent';
@@ -175,9 +182,8 @@ export const toastRegion = defineBehavior({
     const place = ctx.state<ToastPlace | null>(null);
     const isPageHidden = ctx.state(false);
     const isWindowBlurred = ctx.state(false);
-    /** The part with focus and the hovered button (`nameOf()`). */
+    /** The part with focus (`nameOf()`). */
     const focusedPart = ctx.state<string | null>(null);
-    const hoveredButton = ctx.state<string | null>(null);
     const ticks = ctx.state(0);
     /** What these hold changed: `connect()` reads them. */
     const tick = () => ticks.set(ticks.get() + 1);
@@ -734,17 +740,18 @@ export const toastRegion = defineBehavior({
       keyEvent.preventDefault();
       close(key, changeOf('escape', keyEvent, element));
     };
-    const toastHandlers = (key: string): DomHandlers => ({
-      pointerdown: (pointerEvent) => swipes.onPointerDown(key, pointerEvent),
-      keydown: (keyEvent) => onEscape(key, keyEvent),
-      focusin(focusEvent) {
+    const toastHandlers: DomItemHandlers = {
+      pointerdown: (pointerEvent, key) =>
+        swipes.onPointerDown(key, pointerEvent),
+      keydown: (keyEvent, key) => onEscape(key, keyEvent),
+      focusin(focusEvent, key) {
         const part = FOCUS_PARTS.find(
           (each) => itemOf(each, key) === focusEvent.target,
         );
         focusedPart.set(part ? nameOf(part, key) : null);
       },
       focusout: () => focusedPart.set(null),
-    });
+    };
 
     const toastOf = (key: string) =>
       isLive(key) ? lane?.records.get(key)?.toast : undefined;
@@ -806,7 +813,7 @@ export const toastRegion = defineBehavior({
         ? changeOf(reason, undefined, pressEvent.target)
         : changeOf(reason, pressEvent, pressEvent.target);
     const presses = {
-      toastAction: createItemPress(ctx, {
+      toastAction: createPlainItemPress(ctx, {
         part: 'toastAction',
         element: (key) => itemOf('toastAction', key),
         isDisabled: (key) => !canRun(key),
@@ -814,7 +821,7 @@ export const toastRegion = defineBehavior({
           runAction(key, pressChange('press', pressEvent));
         },
       }),
-      toastClose: createItemPress(ctx, {
+      toastClose: createPlainItemPress(ctx, {
         part: 'toastClose',
         element: (key) => itemOf('toastClose', key),
         isDisabled: (key) => !isLive(key),
@@ -823,24 +830,25 @@ export const toastRegion = defineBehavior({
         },
       }),
     };
-    const buttonHandlers = (part: ButtonPart, key: string): DomHandlers => {
-      const name = nameOf(part, key);
-      return mergeHandlers(presses[part].handlers(key), {
-        pointerenter(pointerEvent) {
-          const element = itemOf(part, key);
-          if (
-            !element ||
-            pointerEvent.pointerType === 'touch' ||
-            modalityTrackerFor(element)?.isEmulatingMouse()
-          ) {
-            return;
-          }
-          hoveredButton.set(name);
-        },
-        pointerleave() {
-          if (hoveredButton.get() === name) hoveredButton.set(null);
-        },
-      });
+    const hovers = {
+      toastAction: createItemHover(ctx, {
+        part: 'toastAction',
+        element: (key) => itemOf('toastAction', key),
+      }),
+      toastClose: createItemHover(ctx, {
+        part: 'toastClose',
+        element: (key) => itemOf('toastClose', key),
+      }),
+    };
+    const buttonHandlers = {
+      toastAction: mergeHandlers(
+        presses.toastAction.handlers,
+        hovers.toastAction.handlers,
+      ),
+      toastClose: mergeHandlers(
+        presses.toastClose.handlers,
+        hovers.toastClose.handlers,
+      ),
     };
 
     // There are only a few toasts, so every change writes them all again.
@@ -850,9 +858,6 @@ export const toastRegion = defineBehavior({
       isExpanded,
       focusedPart.get,
       focusWithin.isFocusVisible,
-      hoveredButton.get,
-      presses.toastAction.pressedKey,
-      presses.toastClose.pressedKey,
       pending.keys,
     ];
     for (const read of changes) ctx.watch(read, () => ctx.invalidateItems());
@@ -924,7 +929,7 @@ export const toastRegion = defineBehavior({
         focusedPart.get() === nameOf(part, key),
       isFocusVisible: focusWithin.isFocusVisible,
       isHovered: (part: ButtonPart, key: string) =>
-        hoveredButton.get() === nameOf(part, key),
+        hovers[part].hoveredKey() === key,
       isPressed: (part: ButtonPart, key: string) =>
         presses[part].pressedKey() === key,
       isRendered: (part: string, key: string) => itemOf(part, key) !== null,
@@ -1012,7 +1017,7 @@ export const toastRegion = defineBehavior({
       case 'toastClose': {
         const isPending = part === 'toastAction' && api.isPending(key);
         const title = refer('toastTitle');
-        const button: DomPartProps = {
+        const button: DomItemPartProps = {
           attrs: {
             ...common,
             type: api.isButton(part, key) ? 'button' : undefined,
@@ -1032,16 +1037,16 @@ export const toastRegion = defineBehavior({
             'data-pressed': flag(api.isPressed(part, key)),
             ...focused,
           },
-          on: api.buttonHandlers(part, key),
+          on: api.buttonHandlers[part],
         };
-        return button as PartProps;
+        return button as ItemPartProps;
       }
     }
     const duration = durationOf(toast);
     const isExiting = api.isExiting(key);
     const swipe = api.swipeOf(key);
     const place = api.placeOf(key);
-    const group: DomPartProps = {
+    const group: DomItemPartProps = {
       attrs: {
         ...common,
         role: 'group',
@@ -1069,9 +1074,9 @@ export const toastRegion = defineBehavior({
         '--toast-height':
           place?.height === undefined ? undefined : `${place.height}px`,
       },
-      on: api.toastHandlers(key),
+      on: api.toastHandlers,
     };
-    return group as PartProps;
+    return group as ItemPartProps;
   },
   // The agent bridge's toast region (Agent bridge): listed only while it has
   // toasts, which are its items.

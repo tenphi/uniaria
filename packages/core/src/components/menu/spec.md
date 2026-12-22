@@ -34,7 +34,7 @@ the choice made here or in [Resolved questions](#resolved-questions).
   `.../menubar/`).
 - **Builds on:** MenuList: `createListCollection` with groups,
   `createRovingFocus` (vertical, wrapping, focusable disabled items,
-  typeahead, page keys), `createItemPress`, `createHover`, and
+  typeahead, page keys), `createPlainItemPress`, `createHover`, and
   `createPending` for pending actions (owner, 2026-12-08, #362). Menu: MenuList,
   Popover and Button (`ctx.use`), `createPress`'s long press,
   `createContextMenu`, `createPosition`, the layer stack.
