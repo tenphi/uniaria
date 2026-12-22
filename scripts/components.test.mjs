@@ -17,7 +17,11 @@ const folders = (path) =>
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name);
 
-const components = folders('packages/core/src/components/');
+/** A folder with only a spec is a component approved but not built yet. */
+const isBuilt = (name) =>
+  existsSync(new URL(`packages/core/src/components/${name}/index.ts`, root));
+
+const components = folders('packages/core/src/components/').filter(isBuilt);
 
 /** Components another one's suites and page cover, and which. */
 const COVERED_BY = {

@@ -124,6 +124,14 @@ export type InputNeed = 'touch' | 'screenReader';
 export interface ScenarioContext<Props, State> {
   /** Mounts the suite's component through the adapter under test. */
   mount(options: MountOptions<Props>): Promise<Mounted<Props, State>>;
+  /**
+   * Calls a function UniAria exports beside the component, such as
+   * `createToastQueue`, and returns its result, which the suite types from
+   * the spec: `create<ToastQueue>('createToastQueue')`. Scenarios never
+   * import the implementation, so the adapter's test file hands it over
+   * (`RunOptions.exports`).
+   */
+  create<Result>(name: string, ...args: readonly unknown[]): Result;
   pointer: PointerInput;
   keyboard: KeyboardInput;
   /** Only in scenarios that declare `needs: ['touch']`. */

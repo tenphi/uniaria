@@ -126,6 +126,15 @@ const fixtureSuite = defineConformance<FixtureProps, FixtureState>(
       expect(mounted.state()).toEqual({ isDisabled: false });
     });
 
+    scenario(
+      'create() calls what the run hands over, and fails for the rest',
+      async ({ create }) => {
+        const sum: number = create('add', 1, 2);
+        expect(sum).toBe(3);
+        expect(() => create('missing')).toThrow(/"missing" is not handed/);
+      },
+    );
+
     group('pointer', () => {
       scenario(
         'clicks with a real mouse and records events',
@@ -415,4 +424,7 @@ const fixtureSuite = defineConformance<FixtureProps, FixtureState>(
   },
 );
 
-runConformance(fixtureAdapter, [fixtureSuite], { phase: 1 });
+runConformance(fixtureAdapter, [fixtureSuite], {
+  phase: 1,
+  exports: { add: (a: number, b: number) => a + b },
+});

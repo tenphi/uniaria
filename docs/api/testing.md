@@ -115,26 +115,27 @@ A template is the consumer's markup, described without a framework. Each
 adapter renders it its own way: React spreads part props onto the elements,
 custom elements wrap them in the host.
 
-| Helper                                   | Description                                                                                                                                                                                                                            |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `h(tag, attrs?, ...children)`            | An element. `part` in `attrs` names the UniAria part; every other key is an attribute the consumer owns, with its DOM name (`class`, `for`, `aria-label`). Children are nodes or text.                                                 |
-| `nested(component, props?, ...children)` | Another component inside, such as a checkbox in its group. React renders it with its own `useBehavior()` inside its owner's `OwnerProvider`; custom elements wrap its children in `<uni-checkbox>`. Parts in its children are its own. |
-| `rows(render)`                           | Rows rendered from the component's `renderedKeys` and `renderedSections`, as a virtualized list's consumer renders them: `rows(({ keys }) => keys.map((key) => h('div', { part: 'option', 'data-key': key }, key)))`.                  |
-| `VIRTUALIZER`                            | Stands for `virtualizer` from `@uniaria/core/virtual` in a scenario's props; each adapter passes the real one.                                                                                                                         |
+| Helper                                   | Description                                                                                                                                                                                                                                                                                |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `h(tag, attrs?, ...children)`            | An element. `part` in `attrs` names the UniAria part; every other key is an attribute the consumer owns, with its DOM name (`class`, `for`, `aria-label`). Children are nodes or text.                                                                                                     |
+| `nested(component, props?, ...children)` | Another component inside, such as a checkbox in its group. React renders it with its own `useBehavior()` inside its owner's `OwnerProvider`; custom elements wrap its children in `<uni-checkbox>`. Parts in its children are its own.                                                     |
+| `rows(render)`                           | Rows rendered from the component's state, as its consumer renders them: a virtualized list's from `keys` and `sections` (`renderedKeys`, `renderedSections`), a toast region's from `toasts`. `rows(({ keys }) => keys.map((key) => h('div', { part: 'option', 'data-key': key }, key)))`. |
+| `VIRTUALIZER`                            | Stands for `virtualizer` from `@uniaria/core/virtual` in a scenario's props; each adapter passes the real one.                                                                                                                                                                             |
 
 ### The scenario context
 
 Each scenario receives:
 
-| Member           | Description                                                                                                                                         |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mount(options)` | Mounts the suite's component through the adapter under test: `template`, `props`, and the `events` to record. Returns a `Mounted`.                  |
-| `pointer`        | Real mouse input at an element's center: `down`, `up`, `move`, `moveOutside` (24 px below), `click`, `wheel`. It can hold a button while moving.    |
-| `keyboard`       | Real keys to the focused element: `down`, `up`, `press`, and `tab({ isBackward })`. Key names follow Playwright: `Enter`, `Space`, `ArrowDown`.     |
-| `touch`          | One finger: `down`, `move`, `moveOutside`, `up`, `tap`. Only in scenarios that declare `needs: ['touch']`.                                          |
-| `spoken()`       | Reads the whole document with the virtual screen reader and returns every phrase, from `document` to `end of document`.                             |
-| `listen()`       | Starts hearing live regions. The function it returns gives what they announced since, each phrase prefixed with its politeness: `assertive: Saved`. |
-| `screenReader`   | A real screen reader. Only in scenarios that declare `needs: ['screenReader']`. See [real screen readers](#real-screen-readers).                    |
+| Member                  | Description                                                                                                                                         |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mount(options)`        | Mounts the suite's component through the adapter under test: `template`, `props`, and the `events` to record. Returns a `Mounted`.                  |
+| `create(name, ...args)` | Calls a function that ships beside the component, such as `createToastQueue`, from the run's `exports`, and returns its result.                     |
+| `pointer`               | Real mouse input at an element's center: `down`, `up`, `move`, `moveOutside` (24 px below), `click`, `wheel`. It can hold a button while moving.    |
+| `keyboard`              | Real keys to the focused element: `down`, `up`, `press`, and `tab({ isBackward })`. Key names follow Playwright: `Enter`, `Space`, `ArrowDown`.     |
+| `touch`                 | One finger: `down`, `move`, `moveOutside`, `up`, `tap`. Only in scenarios that declare `needs: ['touch']`.                                          |
+| `spoken()`              | Reads the whole document with the virtual screen reader and returns every phrase, from `document` to `end of document`.                             |
+| `listen()`              | Starts hearing live regions. The function it returns gives what they announced since, each phrase prefixed with its politeness: `assertive: Saved`. |
+| `screenReader`          | A real screen reader. Only in scenarios that declare `needs: ['screenReader']`. See [real screen readers](#real-screen-readers).                    |
 
 `Mounted` is what a scenario asserts on:
 
@@ -304,6 +305,7 @@ runConformance(myAdapter, [disclosureConformance], { phase: 1 });
 | Option         | Default     | Description                                                                                                                                       |
 | -------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `phase`        | every phase | The highest roadmap phase the adapter implements. Later scenarios are skipped.                                                                    |
+| `exports`      | none        | Functions the scenarios call through `create()`, by name: `{ createToastQueue }`.                                                                 |
 | `screenReader` | `false`     | Runs only the scenarios that need a real screen reader, with the machine's screen reader started for the file. Without it they aren't registered. |
 
 UniAria's own suites, one per component, live in the repository's

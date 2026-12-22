@@ -9,6 +9,7 @@
 
 import type { AnyDefinition } from '@uniaria/core';
 import { suites } from '@uniaria/conformance';
+import type { RunExports } from '@uniaria/testing/browser';
 import { runConformance } from '@uniaria/testing/browser';
 
 import { vueAdapter, registerDefinitions } from './conformance-adapter';
@@ -26,11 +27,13 @@ const AHEAD: ReadonlyMap<string, number> = new Map();
 
 /**
  * Runs every suite of a definition's component, in roadmap order. `nested`
- * holds the definitions its scenarios nest or put around it.
+ * holds the definitions its scenarios nest or put around it, `exports` what
+ * they create beside it.
  */
 export function runComponent(
   definition: AnyDefinition,
   nested: readonly AnyDefinition[] = [],
+  exports: RunExports = {},
 ): void {
   registerDefinitions([definition, ...nested]);
   const component = definition.name;
@@ -38,5 +41,7 @@ export function runComponent(
   const own = suites.filter((suite) => suite.component === component);
   if (own.length === 0) throw new Error(`No suite names "${component}".`);
   // A run per suite, so each registers its scenarios on its own.
-  for (const suite of own) runConformance(vueAdapter, [suite], { phase });
+  for (const suite of own) {
+    runConformance(vueAdapter, [suite], { phase, exports });
+  }
 }
