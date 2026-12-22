@@ -44,6 +44,7 @@ import type { ChangeDetails, ChangeOptions } from '../runtime';
 import { changeOf, requestChange } from './change';
 import { decimalsOf } from './decimals';
 import { createDrag } from './drag';
+import { focusFromPress } from './focusable';
 import { isRtl } from './locale';
 import { createPendingCommit } from './pending-commit';
 import { isAndroid, isIOS } from './platform';
@@ -235,12 +236,12 @@ export function createArea(
   };
 
   /** Focuses an input as a press or a key does: no scrolling. */
-  const focusInput = (axis: AreaAxisName) => {
+  const focusInput = (axis: AreaAxisName, isPress = false) => {
     focused.set(axis);
     const element = input(axis);
-    if (element && element.ownerDocument.activeElement !== element) {
-      element.focus({ preventScroll: true });
-    }
+    if (!element || element.ownerDocument.activeElement === element) return;
+    if (isPress) focusFromPress(element);
+    else element.focus({ preventScroll: true });
   };
 
   // Keys held down: the value they started from, committed on release.
@@ -326,7 +327,7 @@ export function createArea(
       },
     };
     isDragging.set(true);
-    focusInput(focused.get());
+    focusInput(focused.get(), true);
     return true;
   };
 

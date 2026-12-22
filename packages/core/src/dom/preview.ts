@@ -53,7 +53,7 @@ import { announce } from './announcer';
 import { changeOf, requestChange } from './change';
 import { consumeNextClick, isConsumedClick } from './consumed-click';
 import { isComposing } from './events';
-import { isFocusable } from './focusable';
+import { focusFromPress, isFocusable } from './focusable';
 import { isTextEntry } from './shortcuts';
 import { disableTextSelection, restoreTextSelection } from './text-selection';
 import type { DomPartProps, InteractionContext } from './types';
@@ -260,7 +260,7 @@ export function createPreview(
     event.preventDefault();
     const doc = element.ownerDocument;
     if (doc.activeElement !== element && isFocusable(element)) {
-      element.focus({ preventScroll: true });
+      focusFromPress(element);
     }
     const view = doc.defaultView;
     const { pointerId } = event;

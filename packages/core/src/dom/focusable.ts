@@ -77,6 +77,31 @@ export function isFocusable(element: Element): boolean {
 }
 
 /**
+ * Focuses `element` for a pointer press, as the browser's own press focus
+ * would: without `:focus-visible`. A script's `focus()` turns it on when
+ * nothing had focus before, as on the first press on a page, or when what
+ * had it matched, so CSS that binds to it would show a ring that
+ * `data-focus-visible` doesn't. Only then is it turned off by hand:
+ * Chromium keeps it off until focus moves, where a key would otherwise turn
+ * it on. `focusVisible` is only newly Baseline (February 2026): an older
+ * browser ignores it, and the press still focuses.
+ */
+export function focusFromPress(element: HTMLElement): void {
+  const { activeElement, body } = element.ownerDocument;
+  let active = activeElement;
+  // The document's is the host of a shadow root that holds the focus.
+  while (active?.shadowRoot?.activeElement) {
+    active = active.shadowRoot.activeElement;
+  }
+  const wouldShow =
+    !active || active === body || active.matches(':focus-visible');
+  element.focus({
+    preventScroll: true,
+    ...(wouldShow && { focusVisible: false }),
+  });
+}
+
+/**
  * Whether `element` is or holds something that could take focus, shown or
  * not: for development checks on content that may be hidden, such as the
  * options of a closed Select.

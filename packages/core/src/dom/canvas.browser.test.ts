@@ -347,6 +347,7 @@ describe('createViewport with a pointer', () => {
     const down = pointer('pointerdown', at(300, 250), surface);
     expect(down.defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(surface);
+    expect(surface.matches(':focus-visible')).toBe(false);
     pointer('pointermove', at(302, 251));
     expect(changes).toEqual([]);
     expect(surface.hasAttribute('data-panning')).toBe(false);

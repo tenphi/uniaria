@@ -59,7 +59,7 @@ import {
   watchLanguage,
 } from '../../dom';
 import type { DomHandlers, DomPartProps, DragDetail } from '../../dom';
-import { focusedElementIn } from '../../dom/focusable';
+import { focusedElementIn, focusFromPress } from '../../dom/focusable';
 import { onFormReset } from '../../dom/form-reset';
 import { createPendingCommit } from '../../dom/pending-commit';
 import type { ChangeOptions, PartProps } from '../../runtime';
@@ -472,7 +472,7 @@ export const slider = defineBehavior({
     const focusThumb = (index: number) => {
       const input = inputElement(index);
       if (input && input.ownerDocument.activeElement !== input) {
-        input.focus({ preventScroll: true });
+        focusFromPress(input);
       }
     };
 

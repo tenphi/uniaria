@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { commands } from 'vitest/browser';
 
 import { createBinder } from '../../dom';
 import { createInstance } from '../../runtime';
@@ -7,7 +8,8 @@ import { numberInput } from './number-input';
 // NumberInput has no element and no conformance suite of its own:
 // NumberField's covers it through composition (composition spec). These
 // cover NumberInput on its own in a disabled fieldset (Field spec, A
-// disabled fieldset, step 2), its scrub area included.
+// disabled fieldset, step 2), its scrub area included, and the focus a tap
+// gives a stepper.
 
 const stops: (() => void)[] = [];
 
@@ -20,6 +22,12 @@ afterEach(() => {
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 
 const FALLBACKS = Symbol.for('@uniaria/fallbacks/v1');
+
+/** Touch, which only Chromium takes in the harness. */
+const touch = commands as unknown as {
+  uniTouchSupported(): Promise<boolean>;
+  uniTouch(phase: 'touchStart' | 'touchEnd', selector?: string): Promise<void>;
+};
 
 /** A synthetic mouse event at `x`, on the scrub area's row. */
 const mouse = (type: string, x: number, on: EventTarget = document) =>
@@ -105,6 +113,19 @@ function start(props: Record<string, unknown> = {}) {
     changes,
   };
 }
+
+describe('a tap on a stepper', () => {
+  it('focuses the button without :focus-visible', async () => {
+    if (!(await touch.uniTouchSupported())) return;
+    const { increment, state } = start();
+    await settle();
+    await touch.uniTouch('touchStart', '#increment');
+    await touch.uniTouch('touchEnd');
+    await expect.poll(() => state().value).toBe(6);
+    expect(document.activeElement).toBe(increment);
+    expect(increment.matches(':focus-visible')).toBe(false);
+  });
+});
 
 describe('in a disabled fieldset', () => {
   it('follows the set live, and leaves the input to the browser', async () => {

@@ -64,6 +64,7 @@ import type {
   DragDetail,
   PressEvent,
 } from '../../dom';
+import { focusFromPress } from '../../dom/focusable';
 import { onFormReset } from '../../dom/form-reset';
 import type { ChangeOptions } from '../../runtime';
 import { bindable, defineBehavior, event, prop } from '../../runtime';
@@ -640,8 +641,10 @@ export const numberInput = defineBehavior({
     const focusOnPress = (event: PressEvent) => {
       const input = partElement(ctx, 'input');
       if (!input || input.ownerDocument.activeElement === input) return;
+      const stepper = event.target as HTMLElement;
       if (event.pointerType === 'mouse') input.focus();
-      else (event.target as HTMLElement).focus();
+      else if (event.pointerType === 'virtual') stepper.focus();
+      else focusFromPress(stepper);
     };
     // The stepper held now. It stays enabled until it is released, so a
     // press held to a bound goes on: disabling it would end the press and

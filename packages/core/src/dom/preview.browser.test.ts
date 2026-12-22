@@ -288,6 +288,7 @@ describe('createPreview with a mouse', () => {
     // The release chose: its click is consumed, so nothing chooses again.
     expect(clicks).toEqual([true]);
     expect(document.activeElement).toBe(elements.get('serif'));
+    expect(elements.get('serif')!.matches(':focus-visible')).toBe(false);
   });
 
   it('previews each option a press slides over and chooses the one it lets go on', async () => {

@@ -180,6 +180,7 @@ describe('createArea with a pointer', () => {
       source: 'mouse',
     });
     expect(document.activeElement).toBe(xInput);
+    expect(xInput.matches(':focus-visible')).toBe(false);
     expect(root.hasAttribute('data-dragging')).toBe(true);
     pointer('pointermove', at(0.9, 0.6));
     expect(value()).toEqual({ x: 0.9, y: 0.4 });

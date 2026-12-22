@@ -186,6 +186,32 @@ describe('named and indexed parts together', () => {
   });
 });
 
+describe('a press on the track', () => {
+  it('focuses the thumb it moves without :focus-visible', async () => {
+    const { instance, root, inputAt } = start(1, { defaultValue: 20 });
+    await settle();
+    const track = root.querySelector('[data-element="Track"]')!;
+    const box = track.getBoundingClientRect();
+    const press = (type: string) =>
+      track.dispatchEvent(
+        new PointerEvent(type, {
+          pointerId: 9,
+          pointerType: 'mouse',
+          isPrimary: true,
+          bubbles: true,
+          cancelable: true,
+          clientX: box.left + box.width * 0.6,
+          clientY: box.top + box.height / 2,
+        }),
+      );
+    press('pointerdown');
+    expect(document.activeElement).toBe(inputAt(0));
+    expect(inputAt(0).matches(':focus-visible')).toBe(false);
+    press('pointerup');
+    expect(instance.getState().value).toBe(60);
+  });
+});
+
 describe('focus and hover as the count changes', () => {
   it('forget an indexed thumb the value no longer has', async () => {
     const { instance, thumbAt, inputAt, rerender } = start(4, {

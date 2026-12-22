@@ -108,6 +108,7 @@ describe('createDrag', () => {
     const down = pointer('pointerdown', center, element);
     expect(down.defaultPrevented).toBe(true);
     expect(document.activeElement).toBe(element);
+    expect(element.matches(':focus-visible')).toBe(false);
     expect(log).toEqual([]);
     pointer('pointermove', { x: center.x + 5, y: center.y });
     expect(instance.getState().isDragging).toBe(true);
