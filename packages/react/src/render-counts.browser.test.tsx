@@ -69,6 +69,14 @@ const find = (root: HTMLElement, selector: string) =>
 const click = (selector: string) => (root: HTMLElement) =>
   pointer.click(find(root, selector));
 const press = (key: string) => () => keyboard.press(key);
+/**
+ * A key no component acts on, which shows the focus the mouse hid. A step
+ * of its own: a key that also acts would tell the component twice, first
+ * through the page's input modality, and whether React renders in between
+ * depends on how the browser is driven (Playwright's Firefox sends keys from
+ * a script, so both changes land in one render).
+ */
+const showFocus = press('F2');
 
 const CASES: Record<string, Case> = {
   button: {
@@ -77,7 +85,8 @@ const CASES: Record<string, Case> = {
     steps: [
       ['hover', (root) => pointer.move(find(root, 'button')), 1],
       ['click', click('button'), 2],
-      ['Space', press('Space'), 3],
+      ['show focus', showFocus, 1],
+      ['Space', press('Space'), 2],
     ],
   },
   checkbox: {
@@ -137,7 +146,8 @@ const CASES: Record<string, Case> = {
     ),
     steps: [
       ['open', click('button'), 1],
-      ['ArrowDown', press('ArrowDown'), 2],
+      ['show focus', showFocus, 1],
+      ['ArrowDown', press('ArrowDown'), 1],
       ['Enter', press('Enter'), 1],
     ],
   },
@@ -226,7 +236,8 @@ const CASES: Record<string, Case> = {
     ),
     steps: [
       ['click', click('button + button'), 2],
-      ['ArrowRight', press('ArrowRight'), 2],
+      ['show focus', showFocus, 1],
+      ['ArrowRight', press('ArrowRight'), 1],
     ],
   },
   slider: {
