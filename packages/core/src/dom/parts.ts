@@ -170,12 +170,19 @@ export function queryItemParts(
   return found;
 }
 
+const hasElement = (nodes: NodeList): boolean =>
+  Array.prototype.some.call(
+    nodes,
+    (node: Node) => node.nodeType === node.ELEMENT_NODE,
+  );
+
 /**
  * Calls `callback` whenever parts of `component` may have been added,
  * removed or renamed, an item's text value may have changed (its text or
  * `data-text-value`), or a nested element's tag was defined as a host. A
- * change of text counts only inside one of the host's items, and classes
- * never do, so a consumer's class toggles and other text cost no rescan.
+ * change of text counts only inside one of the host's items, whether the
+ * text node changed or was replaced (`textContent`), and classes never do,
+ * so a consumer's class toggles and other text cost no rescan.
  * `itemAttributes` are the attributes items are read from as well
  * (`ItemsAdoption.fields`).
  */
@@ -187,9 +194,18 @@ export function observeParts(
   const view = host.ownerDocument.defaultView;
   if (!view) return () => undefined;
   const isRelevant = (record: MutationRecord): boolean => {
-    if (record.type !== 'characterData') return true;
+    const { type, target } = record;
+    if (
+      type === 'attributes' ||
+      hasElement(record.addedNodes) ||
+      hasElement(record.removedNodes)
+    ) {
+      return true;
+    }
     // Text matters only as an item's text value: inside one of its items.
-    const item = record.target.parentElement?.closest('[data-key]');
+    const around =
+      type === 'childList' ? (target as Element) : target.parentElement;
+    const item = around?.closest('[data-key]');
     return (
       !!item && item !== host && host.contains(item) && belongsTo(item, host)
     );

@@ -996,7 +996,23 @@ describe('item parts', () => {
     (host.querySelector('p')!.firstChild as Text).data = 'Fruits';
     await new Promise((resolve) => setTimeout(resolve));
     expect(scans).not.toHaveBeenCalled();
+    // Replaced text is a change of children, not of characters (#471).
+    host.querySelector('p')!.textContent = 'All fruit';
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(scans).not.toHaveBeenCalled();
     scans.mockRestore();
+  });
+
+  it('reads an item’s text again when its text is replaced', async () => {
+    const { host, row } = rowsIn(mount(ROWS));
+    row('apple').textContent = 'Green apple';
+    row('kiwi').firstChild!.remove();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(host.instance.getState().items).toEqual([
+      { key: 'apple', textValue: 'Green apple' },
+      { key: 'citrus', items: [{ key: 'lemon', textValue: 'Lemon' }] },
+      { key: 'kiwi', textValue: '' },
+    ]);
   });
 
   it('keeps items the consumer sets, and the same items while the markup reads the same', async () => {
