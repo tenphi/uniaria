@@ -1,6 +1,6 @@
 # Motion spec
 
-Status: draft
+Status: approved by @tenphi on 2026-12-22
 
 ## Summary
 
@@ -130,20 +130,20 @@ tag, a sorted table, a stack of toasts.
   with the instance leaves no animation.
 - **Size:** a limit of its own. Aim: 1 kB for step 1, 4 kB for all three.
 
-## Open questions
+## Resolved questions
 
-Each has a recommendation; the owner decides.
+Settled as recommended when the owner approved this spec (2026-12-22).
 
-1. **Does motion belong here?** UniAria never ships a look. _Recommended:
-   yes, for the mechanics above: catching a sheet at its speed is behavior,
-   like following the finger is. The values stay the consumer's._
-2. **Its own entry, or part of `@uniaria/core/gesture`?** _Recommended: its
-   own. Gesture is math with no DOM, and stays so._
-3. **A hook in React and Vue (`useSpring(ref, options)`)?** _Recommended: yes,
-   in step 2: someone who only wants to move a card shouldn't have to write a
-   definition. It cleans up, and renders nothing._
-4. **Something for plain HTML, such as a Cookbook page?** _Recommended: not
-   yet. Step 1's tokens cover CSS, and a script can call `createSpring()`.
-   Decide after step 2, from what people build._
-5. **Motion before or after Toast?** _Recommended: Toast first. It works with
-   CSS transitions, and step 3 improves its stack later._
+1. **Does motion belong here?** Yes, for the mechanics above: catching a
+   sheet at its speed is behavior, like following the finger is. The values
+   stay the consumer's, since UniAria never ships a look.
+2. **Its own entry, or part of `@uniaria/core/gesture`?** Its own. Gesture is
+   math with no DOM, and stays so.
+3. **A hook in React and Vue (`useSpring(ref, options)`)?** Yes, in step 2:
+   someone who only wants to move a card shouldn't have to write a
+   definition. It cleans up, and renders nothing.
+4. **Something for plain HTML, such as a Cookbook page?** Not yet. Step 1's
+   tokens cover CSS, and a script can call `createSpring()`. Decide after
+   step 2, from what people build.
+5. **Motion before or after Toast?** Toast first. It works with CSS
+   transitions, and step 3 improves its stack later.
