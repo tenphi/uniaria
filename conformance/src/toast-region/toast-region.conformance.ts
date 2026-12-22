@@ -9,7 +9,8 @@
  * agent bridge.
  *
  * Phase 36. Every scenario here is skipped until the implementation raises
- * the adapters to it. Swiping and stacks come with steps 2 and 3.
+ * the adapters to it. Step 2, swiping, is in `swipe.conformance.ts`; stacks
+ * come with step 3.
  *
  * The queue comes from `create('createToastQueue')`, as an app creates it,
  * and the toasts are rendered from the region's `toasts` (`rows()`).
@@ -20,19 +21,8 @@
  */
 
 import { createAgent } from '@uniaria/core/agent';
-import {
-  defineConformance,
-  h,
-  nested,
-  partSelector,
-  rows,
-} from '@uniaria/testing';
-import type {
-  Mounted,
-  RenderedToast,
-  ScenarioContext,
-  TemplateNode,
-} from '@uniaria/testing';
+import { defineConformance, h, nested, partSelector } from '@uniaria/testing';
+import type { TemplateNode } from '@uniaria/testing';
 import { expect } from 'vitest';
 
 import {
@@ -44,6 +34,22 @@ import {
   pause,
   pendingAttributes,
 } from '../menu/fixtures';
+import {
+  COMPONENT,
+  EVENTS,
+  dismissals,
+  endExit,
+  exits,
+  expectShown,
+  find,
+  page,
+  put,
+  region,
+  rendered,
+  setUp,
+  shownIds,
+} from './fixtures';
+import type { Context, Setup } from './fixtures';
 import type {
   ToastActionDetails,
   ToastDismissDetails,
@@ -53,15 +59,8 @@ import type {
   ToastRegionState,
 } from './types';
 
-type MountedRegion = Mounted<ToastRegionProps, ToastRegionState>;
-type Context = ScenarioContext<ToastRegionProps, ToastRegionState>;
-
 const PHASE = { phase: 36 } as const;
 const TOUCH = { phase: 36, needs: ['touch'] } as const;
-
-const COMPONENT = 'toast-region';
-
-const EVENTS = ['toastsChange', 'dismiss'];
 
 /** A toast's time, short enough to wait for. */
 const SHORT = 200;
@@ -71,157 +70,10 @@ const LONGER = 600;
 /** What an action that never finishes returns. */
 const NEVER = new Promise(() => undefined);
 
-/**
- * The region sits at the bottom right, clear of the page's own content, and
- * its toasts stack in document order. `.sc-slow` toasts exit for a minute,
- * so a scenario ends the animation itself (`endExit()`).
- */
-const STYLE = h(
-  'style',
-  null,
-  '.sc-toasts { position: fixed; inset: auto 0 0 auto; width: 220px; height: auto; margin: 0; padding: 0; border: 0; overflow: visible }' +
-    ' .sc-toast { height: 40px; box-sizing: border-box; font: 12px/20px sans-serif }' +
-    ' @keyframes sc-toast-fade { to { opacity: 0 } }' +
-    ' .sc-slow [data-exiting] { animation: sc-toast-fade 60s linear forwards }',
-);
-
-interface RegionOptions {
-  readonly hasClose?: boolean;
-  /** Classes on the root besides its own. */
-  readonly rootClass?: string;
-  /** Called each time the toasts render. */
-  readonly onRender?: () => void;
-}
-
-/** A region's root, rendering each toast with every part it needs. */
-function region({
-  hasClose = true,
-  rootClass = '',
-  onRender = () => undefined,
-}: RegionOptions = {}): TemplateNode {
-  const part = (toast: RenderedToast, name: string) => ({
-    part: name,
-    'data-key': toast.id,
-  });
-  return h(
-    'div',
-    { part: 'root', class: `sc-toasts ${rootClass}`.trim() },
-    rows(({ toasts }) => {
-      onRender();
-      return toasts.map((toast) =>
-        h(
-          'div',
-          { ...part(toast, 'toast'), class: 'sc-toast' },
-          h('strong', part(toast, 'toastTitle'), String(toast.title)),
-          ...(toast.description === undefined
-            ? []
-            : [
-                h(
-                  'span',
-                  part(toast, 'toastDescription'),
-                  String(toast.description),
-                ),
-              ]),
-          ...(toast.action
-            ? [
-                h(
-                  'button',
-                  part(toast, 'toastAction'),
-                  String(toast.action.label),
-                ),
-              ]
-            : []),
-          ...(hasClose ? [h('button', part(toast, 'toastClose'), '×')] : []),
-        ),
-      );
-    }),
-  );
-}
-
-/** The page: a text field, a paragraph and the region after them. */
-function page(options?: RegionOptions): TemplateNode[] {
-  return [
-    STYLE,
-    h('input', { id: 'field', 'aria-label': 'Field' }),
-    h('p', { id: 'page' }, 'Page'),
-    region(options),
-  ];
-}
-
-interface Setup {
-  readonly mounted: MountedRegion;
-  readonly queue: ToastQueue;
-}
-
-/** Mounts the page with a queue of its own. */
-async function setUp(
-  { mount, create }: Context,
-  {
-    template = page(),
-    props = {},
-  }: {
-    readonly template?: readonly TemplateNode[];
-    readonly props?: Partial<ToastRegionProps>;
-  } = {},
-): Promise<Setup> {
-  const queue = create<ToastQueue>('createToastQueue');
-  const mounted = await mount({
-    template,
-    props: { queue, ...props },
-    events: EVENTS,
-  });
-  return { mounted, queue };
-}
-
 /** The ids an attribute lists; empty when it is missing. */
 function idList(element: Element, attribute: string): string[] {
   return element.getAttribute(attribute)?.split(' ').filter(Boolean) ?? [];
 }
-
-/** An item part's element for a toast, or `null`. */
-function find(
-  mounted: MountedRegion,
-  part: string,
-  id: string,
-): HTMLElement | null {
-  return mounted.container.querySelector<HTMLElement>(
-    `${partSelector(COMPONENT, part)}[data-key="${id}"]`,
-  );
-}
-
-/** An item part's element for a toast, once it renders. */
-async function rendered(
-  mounted: MountedRegion,
-  part: string,
-  id: string,
-): Promise<HTMLElement> {
-  await expect
-    .poll(() => find(mounted, part, id), { message: `${part} ${id}` })
-    .toBeTruthy();
-  return find(mounted, part, id)!;
-}
-
-/** Adds a toast and waits until it renders. */
-async function put(
-  { mounted, queue }: Setup,
-  toast: ToastOptions,
-): Promise<{ readonly id: string; readonly element: HTMLElement }> {
-  const id = queue.add(toast);
-  return { id, element: await rendered(mounted, 'toast', id) };
-}
-
-/** The ids of the toasts in the page that aren't closing, in document order. */
-function shownIds(mounted: MountedRegion): string[] {
-  return mounted
-    .parts('toast')
-    .filter((element) => !element.hasAttribute('data-exiting'))
-    .map((element) => element.dataset.key!);
-}
-
-const expectShown = (mounted: MountedRegion, ids: readonly string[]) =>
-  expect.poll(() => shownIds(mounted)).toEqual(ids);
-
-const dismissals = (mounted: MountedRegion) => details(mounted, 'dismiss');
 
 /** Whether an element is shown in the top layer, or shown at all without it. */
 function isInTopLayer(element: Element): boolean {
@@ -229,17 +81,6 @@ function isInTopLayer(element: Element): boolean {
     ? element.matches(':popover-open')
     : element.checkVisibility();
 }
-
-/** Ends the exit animations running in `element`. */
-function endExit(element: Element): void {
-  const animations = element.getAnimations({ subtree: true });
-  expect(animations.length).toBeGreaterThan(0);
-  for (const animation of animations) animation.finish();
-}
-
-/** Waits until an exit animation runs on `element`. */
-const exits = (element: Element) =>
-  expect.poll(() => element.getAnimations().length).toBe(1);
 
 /** Long enough for an announcement to reach its live region and be heard. */
 const settle = () => pause(500);
@@ -1828,7 +1669,8 @@ export const toastRegionConformance = defineConformance<
           .poll(async () => (spoken += await screenReader.spoken()), {
             timeout: 10_000,
           })
-          .toMatch(/Message deleted\. Undo available, press F8/);
+          // NVDA reports the key as "F 8" (owner, 2026-12-22).
+          .toMatch(/Message deleted\. Undo available, press F ?8/);
         expect(document.activeElement).toBe(field);
 
         await screenReader.press('Tab');
