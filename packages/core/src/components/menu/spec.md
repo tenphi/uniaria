@@ -334,8 +334,8 @@ so browsers count them (React Aria writes them only while virtualized).
   questions 6).
 - **Long press mode.** A press runs the trigger's own `press`, which Menu
   reports as its `press` event (Resolved questions 17); holding
-  500 ms opens the menu (`createPress`'s long press), and
-  `longPressDescription` tells screen readers ("Long press or press Alt +
+  500 ms opens the menu (`createPress`'s long press), and a hidden
+  description (`createDescription`) tells screen readers ("Long press or press Alt +
   ArrowDown to open menu", React Aria's text, through the trigger's
   description).
 - **Pressing an item** runs it on release, as a button does.

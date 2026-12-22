@@ -147,6 +147,20 @@ export const reactStyleName = (name: string): string =>
     : name.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase());
 
 /**
+ * The type among a part's handlers that a React event of `type` is for:
+ * React names `focusin` and `focusout` after the props they reach,
+ * `focus` and `blur`.
+ */
+export function domEventType(
+  type: string,
+  on: Readonly<Record<string, unknown>>,
+): string | undefined {
+  if (on[type]) return type;
+  const focus = { focus: 'focusin', blur: 'focusout' }[type];
+  return focus && on[focus] ? focus : undefined;
+}
+
+/**
  * The React handler prop for a DOM event name, or `undefined` for one of
  * `NATIVE_EVENTS`, which the adapter listens for on the element.
  */

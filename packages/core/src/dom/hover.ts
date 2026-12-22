@@ -107,14 +107,14 @@ export function createHover(
   ctx.watch(options.isDisabled, (isDisabled) => {
     if (isDisabled) end();
   });
-  ctx.effect(() => end);
-  // Started early, so it has seen the tap before iOS's emulated mouse enter.
   elementEffect(ctx, hoverable, (element) => {
+    // Started early, so it has seen the tap before iOS's emulated mouse
+    // enter.
     modalityTrackerFor(element);
+    // Also for another hoverable part, such as a frame rendered later: hover
+    // starts over again there.
+    return end;
   });
-  // Another hoverable part, such as a frame rendered later: hover starts
-  // over again there.
-  ctx.watch(hoverable, () => end());
 
   // React passes the native pointerover and pointerout behind its enter
   // and leave events, so the target may be a descendant.

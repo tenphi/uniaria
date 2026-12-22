@@ -60,6 +60,7 @@
 import {
   changeOf,
   createContextMenu,
+  createDescription,
   createFieldsetDisabled,
   createSafeArea,
   firstFocusable,
@@ -780,13 +781,21 @@ export const menu = defineBehavior({
       }),
       { parts: TRIGGER_PARTS },
     );
+    const longPressDescription = createDescription(ctx, {
+      part: 'trigger',
+      text: () =>
+        isLongPress() && !trigger.api.isDisabled() && !trigger.api.isPending()
+          ? LONG_PRESS_DESCRIPTION
+          : undefined,
+      isHiddenFromKeyboard: () => true,
+    });
     trigger.api.setLongPress({
       isEnabled: isLongPress,
       onLongPress: (pressEvent) => {
         focusTrigger();
         open('first', changeOf('trigger', pressEvent));
       },
-      description: () => LONG_PRESS_DESCRIPTION,
+      descriptionId: longPressDescription.id,
     });
 
     // A consumer's own `aria-haspopup` on the trigger stays (Anatomy,

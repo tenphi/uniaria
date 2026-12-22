@@ -406,10 +406,16 @@ function isNativeActivationKey(
   return hasNativeActivation(element);
 }
 
-export function createPress(
+/**
+ * `createPress()` without the long press description, for a definition whose
+ * long press, if any, a composing one gives: Button (#457). The description
+ * is a state, two watchers and an effect on every button, for Menu's trigger
+ * alone, which makes its own.
+ */
+export function createPlainPress(
   ctx: InteractionContext,
   options: PressOptions,
-): Press {
+): Omit<Press, 'descriptionId'> {
   const isPressed = ctx.state(false);
   const isHolding = ctx.state(false);
   const isHeld = ctx.state(false);
@@ -964,6 +970,22 @@ export function createPress(
     },
   };
 
+  return {
+    isPressed: () => isPressed.get(),
+    isHolding: () => isHolding.get(),
+    isHeld: () => isHeld.get(),
+    handlers,
+  };
+}
+
+export function createPress(
+  ctx: InteractionContext,
+  options: PressOptions,
+): Press {
+  const press = createPlainPress(ctx, options);
+  if (!options.longPressDescription) {
+    return { ...press, descriptionId: () => undefined };
+  }
   const description = createDescription(ctx, {
     part: options.part,
     text: () =>
@@ -972,19 +994,12 @@ export function createPress(
         : undefined,
     // Keys long press only where they hold: not on a link or submit button.
     isHiddenFromKeyboard: () => {
-      const target = element();
-      if (!longPressTypes.includes('keyboard')) return true;
+      if (!options.longPressPointerTypes?.includes('keyboard')) return true;
+      const target = partElement(ctx, options.part);
       return target !== null && hasNativeActivation(target);
     },
   });
-
-  return {
-    isPressed: () => isPressed.get(),
-    isHolding: () => isHolding.get(),
-    isHeld: () => isHeld.get(),
-    handlers,
-    descriptionId: () => description.id(),
-  };
+  return { ...press, descriptionId: () => description.id() };
 }
 
 export interface ItemPressOptions {

@@ -18,7 +18,7 @@ import type {
   PartProps,
   PropsOf,
 } from '@uniaria/core';
-import { createInstance, isOwnerDefinition } from '@uniaria/core';
+import { createInstance, isOwnerDefinition, partRecord } from '@uniaria/core';
 import type { Binder, PartProvision } from '@uniaria/core/dom';
 import {
   createBinder,
@@ -87,18 +87,24 @@ interface Attaching {
   rendered: PartProps | undefined;
 }
 
-interface Internal<D extends AnyDefinition> {
-  readonly instance: Instance<D>;
-  readonly binder: Binder;
-  readonly handlers: Map<string, (event: Event) => void>;
-  readonly refs: Map<string, (target: unknown) => void>;
+/** What a part keeps from one render to the next, once a render read it. */
+interface PartCache {
+  readonly ref: (target: unknown) => void;
+  /** Its live values from the first render. */
+  readonly defaults: Readonly<Record<string, unknown>>;
+  /** Handles every event of the part. */
+  readonly handler: (event: Event) => void;
+}
+
+/** What a component with items keeps for them. */
+interface ItemState {
   /** Per item part and event type; the key comes from the element. */
-  readonly itemHandlers: Map<string, (event: Event) => void>;
+  readonly handlers: Map<string, (event: Event) => void>;
   /**
    * Per item part and key: its ref, its live defaults from its first
    * render, and the props it last rendered.
    */
-  readonly items: Map<
+  readonly cache: Map<
     string,
     {
       readonly ref: (target: unknown) => void;
@@ -106,12 +112,21 @@ interface Internal<D extends AnyDefinition> {
       rendered?: { readonly props: PartProps; readonly vue: VuePartProps };
     }
   >;
-  readonly getItemProps: (part: string, key: string) => VuePartProps;
   /**
    * Items rendered since the last post-patch sync, by part and key, with
    * the store's version they rendered at; an item that unmounts leaves.
    */
-  readonly renderedItems: Map<string, number>;
+  readonly rendered: Map<string, number>;
+}
+
+interface Internal<D extends AnyDefinition> {
+  readonly instance: Instance<D>;
+  readonly binder: Binder;
+  /** The parts a render has read. */
+  readonly parts: Record<string, PartCache>;
+  /** From the first item props a render asks for. */
+  items?: ItemState;
+  readonly getItemProps: (part: string, key: string) => VuePartProps;
   /**
    * Elements Vue set or cleared through a ref since the last flush, per
    * part, or per item part and key. On first mount Vue calls a ref before
@@ -125,17 +140,18 @@ interface Internal<D extends AnyDefinition> {
   readonly flush: () => void;
   /** The owner provided on its part elements while started. */
   provision?: PartProvision;
-  /** Live values from the first render, kept stable after it. */
-  readonly defaults: Map<string, Readonly<Record<string, unknown>>>;
+  /** What `connect()` returned for the first render: the parts' `defaults`. */
+  first?: Readonly<Record<string, PartProps>>;
   /** Rendering on the server: its renderer provides the SSR context. */
   readonly isServer: boolean;
-  /** Elements whose attributes were checked against the render. */
-  readonly checked: WeakSet<Element>;
   rendered?: {
     readonly connected: unknown;
-    readonly parts: Record<string, VuePartProps>;
+    readonly parts: Readonly<Record<string, VuePartProps>>;
   };
 }
+
+/** Elements whose attributes were checked against the render, in development. */
+const checked = new WeakMap<Element, object>();
 
 /**
  * The element a ref target stands for: the element, or for a component
@@ -183,8 +199,9 @@ function flushAttaching<D extends AnyDefinition>(internal: Internal<D>): void {
   internal.attaching.clear();
   internal.instance.batch(() => {
     for (const [id, { part, key, element, rendered }] of list) {
-      if (element && isDevelopmentMode && !internal.checked.has(element)) {
-        internal.checked.add(element);
+      const { instance } = internal;
+      if (element && isDevelopmentMode && checked.get(element) !== instance) {
+        checked.set(element, instance);
         checkOwnership(internal, part, element, rendered);
       }
       internal.attached.set(id, element);
@@ -217,6 +234,14 @@ function queueAttaching<D extends AnyDefinition>(
   internal.attaching.set(id, entry);
 }
 
+function itemsOf<D extends AnyDefinition>(internal: Internal<D>): ItemState {
+  return (internal.items ??= {
+    handlers: new Map(),
+    cache: new Map(),
+    rendered: new Map(),
+  });
+}
+
 /**
  * `getItemProps` for one instance: Vue props from the cached
  * `connectItem()`, reused while it returns the same object, with handlers
@@ -226,17 +251,18 @@ function createGetItemProps<D extends AnyDefinition>(
   internal: () => Internal<D>,
 ): (part: string, key: string) => VuePartProps {
   return (part, key) => {
-    const { instance, binder, itemHandlers, items, renderedItems, isServer } =
-      internal();
+    const { instance, binder, isServer } = internal();
+    const items = itemsOf(internal());
     const props = instance.connectItem(part as never, key);
     const id = `${part}\n${key}`;
-    renderedItems.set(id, instance.getSnapshot());
-    let item = items.get(id);
+    items.rendered.set(id, instance.getSnapshot());
+    let item = items.cache.get(id);
     if (!item) {
       const ref = (target: unknown) => {
         const current = internal();
         const element = toElement(target);
-        const entry = current.items.get(id);
+        const { cache, rendered } = itemsOf(current);
+        const entry = cache.get(id);
         queueAttaching(current, id, {
           part,
           key,
@@ -248,12 +274,12 @@ function createGetItemProps<D extends AnyDefinition>(
         // render record goes too, so rows scrolled through between two
         // syncs don't pile up.
         if (!element && entry?.ref === ref) {
-          current.items.delete(id);
-          current.renderedItems.delete(id);
+          cache.delete(id);
+          rendered.delete(id);
         }
       };
       item = { ref };
-      items.set(id, item);
+      items.cache.set(id, item);
     }
     if (item.rendered?.props === props) return item.rendered.vue;
     // From the item's first render only, as a part's: a later one would
@@ -262,7 +288,7 @@ function createGetItemProps<D extends AnyDefinition>(
     const result = toVueAttrs(props, { ...item.defaults });
     for (const type of Object.keys(props.on ?? {})) {
       const handlerKey = `${part}:${type}`;
-      let handler = itemHandlers.get(handlerKey);
+      let handler = items.handlers.get(handlerKey);
       if (!handler) {
         handler = (event: Event) => {
           const target = binder.itemOf(event.currentTarget as Element);
@@ -271,7 +297,7 @@ function createGetItemProps<D extends AnyDefinition>(
             .connectItem(target.part as never, target.key)
             .on?.[type]?.(event as never);
         };
-        itemHandlers.set(handlerKey, handler);
+        items.handlers.set(handlerKey, handler);
       }
       result[vueEventName(type)] = handler;
     }
@@ -294,14 +320,14 @@ const NO_ITEMS: readonly string[] = [];
 function itemsRenderedBeforeFlush(
   internal: Internal<AnyDefinition>,
 ): readonly string[] {
-  const { instance, renderedItems } = internal;
-  if (renderedItems.size === 0) return NO_ITEMS;
-  const version = instance.getSnapshot();
+  const rendered = internal.items?.rendered;
+  if (!rendered?.size) return NO_ITEMS;
+  const version = internal.instance.getSnapshot();
   const ids: string[] = [];
-  for (const [id, rendered] of renderedItems) {
-    if (rendered !== version) ids.push(id);
+  for (const [id, renderedAt] of rendered) {
+    if (renderedAt !== version) ids.push(id);
   }
-  renderedItems.clear();
+  rendered.clear();
   return ids;
 }
 
@@ -315,7 +341,7 @@ function rewriteStaleItems(
 ): void {
   const { instance, binder, items } = internal;
   for (const id of ids) {
-    const rendered = items.get(id)?.rendered;
+    const rendered = items?.cache.get(id)?.rendered;
     if (!rendered) continue;
     const at = id.indexOf('\n');
     const part = id.slice(0, at);
@@ -326,53 +352,62 @@ function rewriteStaleItems(
   }
 }
 
+/** A part's ref, live defaults and handler, kept for every later render. */
+function partCache<D extends AnyDefinition>(
+  internal: Internal<D>,
+  part: string,
+): PartCache {
+  const { instance, isServer } = internal;
+  return {
+    ref: (target) =>
+      queueAttaching(internal, part, {
+        part,
+        element: toElement(target),
+        rendered: (
+          internal.rendered?.connected as
+            Readonly<Record<string, PartProps>> | undefined
+        )?.[part],
+      }),
+    // From the first render only: a later one would reset the value
+    // attribute, which a form reset goes back to.
+    defaults: liveDefaults(internal.first![part]!, isServer),
+    // Calls the handler from the latest connect() with the native event.
+    handler: (event) => {
+      const latest = instance.connect() as Readonly<Record<string, PartProps>>;
+      latest[part]?.on?.[event.type]?.(event as never);
+    },
+  };
+}
+
+function toVuePart<D extends AnyDefinition>(
+  internal: Internal<D>,
+  part: string,
+  props: PartProps,
+): VuePartProps {
+  const { ref, defaults, handler } = (internal.parts[part] ??= partCache(
+    internal,
+    part,
+  ));
+  const result = toVueAttrs(props, { ...defaults });
+  for (const type of Object.keys(props.on ?? {})) {
+    result[vueEventName(type)] = handler;
+  }
+  return { ...result, ref } as VuePartProps;
+}
+
+/**
+ * Each part's Vue props, made when the render first reads the part: most
+ * components have parts most uses never render (#457).
+ */
 function toVueParts<D extends AnyDefinition>(
   internal: Internal<D>,
   connected: Readonly<Record<string, PartProps>>,
-): Record<string, VuePartProps> {
-  const { instance, handlers, refs, defaults, isServer } = internal;
-  const parts: Record<string, VuePartProps> = {};
-  for (const [part, props] of Object.entries(connected)) {
-    // From the first render only: a later one would reset the value
-    // attribute, which a form reset goes back to.
-    let initial = defaults.get(part);
-    if (!initial) {
-      initial = liveDefaults(props, isServer);
-      defaults.set(part, initial);
-    }
-    const result = toVueAttrs(props, { ...initial });
-    // Handlers keep their identity across renders and call the handler from
-    // the latest connect() with the native event.
-    for (const type of Object.keys(props.on ?? {})) {
-      const key = `${part}:${type}`;
-      let handler = handlers.get(key);
-      if (!handler) {
-        handler = (event: Event) => {
-          const latest = instance.connect() as Readonly<
-            Record<string, PartProps>
-          >;
-          latest[part]?.on?.[type]?.(event as never);
-        };
-        handlers.set(key, handler);
-      }
-      result[vueEventName(type)] = handler;
-    }
-    let ref = refs.get(part);
-    if (!ref) {
-      ref = (target: unknown) =>
-        queueAttaching(internal, part, {
-          part,
-          element: toElement(target),
-          rendered: (
-            internal.rendered?.connected as
-              Readonly<Record<string, PartProps>> | undefined
-          )?.[part],
-        });
-      refs.set(part, ref);
-    }
-    parts[part] = { ...result, ref } as VuePartProps;
-  }
-  return parts;
+): Readonly<Record<string, VuePartProps>> {
+  const read: Record<string, VuePartProps> = {};
+  return partRecord(
+    internal.instance.definition,
+    (part) => (read[part] ??= toVuePart(internal, part, connected[part]!)),
+  );
 }
 
 /** A getter for the props, whichever form they came in. */
@@ -407,12 +442,8 @@ export function useBehavior<D extends AnyDefinition>(
   const internal: Internal<D> = {
     instance,
     binder: createBinder(instance),
-    handlers: new Map(),
-    refs: new Map(),
-    itemHandlers: new Map(),
-    items: new Map(),
+    parts: {},
     getItemProps: createGetItemProps(() => internal),
-    renderedItems: new Map(),
     attaching: new Map(),
     attached: new Map(),
     flush: () => {
@@ -420,9 +451,7 @@ export function useBehavior<D extends AnyDefinition>(
       // A part rendered after mount, or on another element, answers too.
       internal.provision?.update();
     },
-    defaults: new Map(),
     isServer: inject(ssrContextKey, null) !== null,
-    checked: new WeakSet(),
   };
   const { binder } = internal;
 
@@ -542,6 +571,8 @@ export function useBehavior<D extends AnyDefinition>(
   let stop: (() => void) | null = null;
   const begin = () => {
     if (stop) return;
+    // A first render that read no part has its values all the same.
+    internal.first ??= instance.connect();
     flushAttaching(internal);
     // In one batch, so the start's element effects run once the binder has
     // written the parts: an overlay open from the start is `data-entering`
@@ -586,6 +617,7 @@ export function useBehavior<D extends AnyDefinition>(
     actions: instance.actions,
     get parts() {
       const connected = instance.connect();
+      internal.first ??= connected;
       if (internal.rendered?.connected !== connected) {
         internal.rendered = {
           connected,

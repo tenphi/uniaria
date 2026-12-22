@@ -1875,6 +1875,15 @@ describe('links', () => {
       expect(instance.api.own()?.instance).toBe(linked);
     });
 
+    it('passes a link on in every instance, not only the first', () => {
+      const linked = createInstance(hint, { props: { text: 'Linked' } });
+      const definition = card(true);
+      createInstance(definition, { props: { hint: linked } });
+      const second = createInstance(definition, { props: { hint: linked } });
+      expect(second.api.inner.api.linked()?.instance).toBe(linked);
+      expect(second.api.own()).toBeUndefined();
+    });
+
     it('reads a link passed on, which the composer reads no more', () => {
       const linked = createInstance(hint, { props: { text: 'Linked' } });
       const instance = createInstance(card(true), { props: { hint: linked } });

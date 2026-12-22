@@ -91,5 +91,5 @@ export type {
   ChangeReason,
   ChangeSource,
 } from './change';
-export { createInstance } from './instance';
+export { createInstance, partRecord } from './instance';
 export type { Instance, InstanceOptions } from './instance';
