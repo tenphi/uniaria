@@ -58,8 +58,8 @@ export function createFocus(
   };
 
   // Starting the tracker here means it has seen the input by the time focus
-  // arrives. The part may already have focus (autofocus); before any input
-  // the modality is unknown and focus counts as visible.
+  // arrives. The part may already have focus (autofocus, or a press that
+  // loaded UniAria); before any input the browser says whether it's visible.
   partEffect(ctx, part, (element) => {
     modalityTrackerFor(element);
     if (focusedElementIn(element) === element) enter(element);

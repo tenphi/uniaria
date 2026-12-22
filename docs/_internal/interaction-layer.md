@@ -1162,7 +1162,12 @@ These are decided; follow them rather than the catalogue.
   `Symbol.for('@uniaria/modality/v1')`, created on first use and never
   torn down (§3.17 tears down on `beforeunload`). It still wraps
   `HTMLElement.prototype.focus`, as React Aria does (§3.7). The iOS emulated
-  mouse window for hover lives in the same tracker. Focus the window gets
+  mouse window for hover lives in the same tracker. Before any input,
+  `isFocusVisible()` asks the browser's `:focus-visible`, where React Aria
+  counts focus as visible (§3): a press that loads UniAria comes before the
+  tracker. `get()` stays `null`, which a focus scope reads as TalkBack. For
+  the same reason, focus within the emulated mouse window is the touch's,
+  not a screen reader's. Focus the window gets
   back with no input on the page is restored focus to React Aria (§3.8,
   §3.11), but a Tab or Shift+Tab inside a frame, or in the browser's own
   controls, brings it too: the tracker tells it apart

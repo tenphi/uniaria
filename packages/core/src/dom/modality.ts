@@ -28,6 +28,11 @@
  * after a scroll, and the focus that comes back with the window from outside
  * the page, as a Tab inside a frame brings it (`isFocusFromOutside()`).
  *
+ * It can start after the input that matters, as when a press loads UniAria
+ * (found on a Cookbook site). Until it sees any, the browser says whether
+ * focus is visible, while `get()` stays `null`: the browser can't tell a
+ * press from a screen reader's click.
+ *
  * Like React Aria, the tracker wraps `HTMLElement.prototype.focus` (once per
  * window, calling the original): a script's `focus()` call is not input, and
  * without the wrapper it would look like a screen reader moving focus. It
@@ -36,6 +41,7 @@
  * to its trigger with a visible ring.
  */
 
+import { isFocusShown } from './focusable';
 import { isMac } from './platform';
 import { isVirtualClick } from './virtual-click';
 
@@ -52,7 +58,10 @@ export interface ModalityTracker {
    * the arrow keys does, and notifies listeners.
    */
   set(modality: Modality): void;
-  /** Focus should look visible: the last input was not a pointer. */
+  /**
+   * Focus should look visible: the last input was not a pointer. Before any
+   * input, whether the browser shows it.
+   */
   isFocusVisible(): boolean;
   /**
    * A touch pointer went up in the last 500 ms, so a mouse event now is the
@@ -180,6 +189,9 @@ function createTracker(view: Window): ModalityTracker {
   const restingMoves = new WeakSet<PointerEvent>();
   const isMacPlatform = isMac(view);
 
+  const isEmulatingMouse = () =>
+    view.performance.now() - lastTouchUp < EMULATED_MOUSE_WINDOW;
+
   const notify = (next: Modality, event: ModalityEvent) => {
     modality = next;
     for (const listener of [...listeners]) listener(next, event);
@@ -246,7 +258,11 @@ function createTracker(view: Window): ModalityTracker {
       hasBlurredWindow && !hasInputBeforeFocus && focused
         ? new WeakRef(focused)
         : undefined;
-    if (!hasInputBeforeFocus && !hasBlurredWindow) notify('virtual', event);
+    // A touch moves focus as it ends, and the tracker may have started since
+    // its `pointerdown`.
+    if (!hasInputBeforeFocus && !hasBlurredWindow && !isEmulatingMouse()) {
+      notify('virtual', event);
+    }
     hasInputBeforeFocus = false;
     hasBlurredWindow = false;
   };
@@ -305,9 +321,9 @@ function createTracker(view: Window): ModalityTracker {
   return {
     get: () => modality,
     set: (next) => notify(next, null),
-    isFocusVisible: () => modality !== 'pointer',
-    isEmulatingMouse: () =>
-      view.performance.now() - lastTouchUp < EMULATED_MOUSE_WINDOW,
+    isFocusVisible: () =>
+      modality ? modality !== 'pointer' : isFocusShown(document),
+    isEmulatingMouse,
     isRestingMove: (event) => restingMoves.has(event),
     lastKeyTime: () => lastKey,
     isFocusFromOutside: (element) => focusFromOutside?.deref() === element,
