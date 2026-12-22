@@ -1,0 +1,235 @@
+/**
+ * How many times components render, exactly, on a page of many (owner,
+ * 2026-12-22): React's `render-counts.browser.test.tsx` has the whole list
+ * and says how to read a count that changes. Vue renders once per tick, so
+ * changes of one interaction can share a render, and the counts here are
+ * never above React's.
+ */
+
+import type { AnyDefinition } from '@uniaria/core';
+import { button } from '@uniaria/core/button';
+import { combobox } from '@uniaria/core/combobox';
+import { disclosure } from '@uniaria/core/disclosure';
+import { select } from '@uniaria/core/select';
+import { textField } from '@uniaria/core/text-field';
+import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { App, VNodeChild } from 'vue';
+import { createApp, defineComponent, h, nextTick, ref } from 'vue';
+
+import type { BehaviorHandle } from './use-behavior';
+import { useBehavior } from './use-behavior';
+import { useBehaviorState } from './use-behavior-state';
+
+const COUNT = 20;
+
+const FRUITS = ['Apple', 'Banana', 'Cherry'].map((textValue) => ({
+  key: textValue.toLowerCase(),
+  textValue,
+}));
+
+type Parts = Record<string, Record<string, unknown>>;
+type Item = (part: string, key: string) => Record<string, unknown>;
+
+interface Case {
+  readonly definition: AnyDefinition;
+  readonly props?: object;
+  readonly render: (parts: Parts, item: Item) => VNodeChild;
+  /** Each step, and the renders of the instance it acts on. */
+  readonly steps: readonly (readonly [
+    name: string,
+    act: (root: HTMLElement) => Promise<void>,
+    renders: number,
+  ])[];
+}
+
+const options = (item: Item) =>
+  FRUITS.map(({ key, textValue }) =>
+    h('div', { key, ...item('option', key) }, textValue),
+  );
+const click = (selector: string) => (root: HTMLElement) =>
+  pointer.click(root.querySelector(selector)!);
+const press = (key: string) => () => keyboard.press(key);
+
+const CASES: Record<string, Case> = {
+  button: {
+    definition: button,
+    render: (parts) => h('button', parts.root, 'Save'),
+    steps: [
+      ['hover', (root) => pointer.move(root.querySelector('button')!), 1],
+      ['click', click('button'), 2],
+      ['Space', press('Space'), 3],
+    ],
+  },
+  'text-field': {
+    definition: textField,
+    render: (parts) =>
+      h('div', parts.root, [
+        h('label', parts.label, 'Name'),
+        h('input', parts.input),
+      ]),
+    steps: [
+      ['click', click('input'), 2],
+      ['a character', press('a'), 1],
+      ['another', press('b'), 1],
+    ],
+  },
+  select: {
+    definition: select,
+    props: { items: FRUITS },
+    render: (parts, item) =>
+      h('div', parts.root, [
+        h('span', parts.label, 'Fruit'),
+        h('button', parts.trigger, [h('span', parts.value)]),
+        h('div', parts.popover, [h('div', parts.list, options(item))]),
+      ]),
+    steps: [
+      ['open', click('button'), 1],
+      ['ArrowDown', press('ArrowDown'), 2],
+      ['Enter', press('Enter'), 1],
+    ],
+  },
+  combobox: {
+    definition: combobox,
+    props: { items: FRUITS },
+    render: (parts, item) =>
+      h('div', parts.root, [
+        h('label', parts.label, 'Fruit'),
+        h('input', parts.input),
+        h('div', parts.popover, [h('div', parts.list, options(item))]),
+      ]),
+    steps: [
+      ['click', click('input'), 1],
+      ['a character', press('b'), 1],
+      ['ArrowDown', press('ArrowDown'), 1],
+      ['Enter', press('Enter'), 1],
+    ],
+  },
+  disclosure: {
+    definition: disclosure,
+    render: (parts) =>
+      h('div', parts.root, [
+        h('button', parts.trigger, 'More'),
+        h('div', parts.panel, 'Details'),
+      ]),
+    steps: [
+      ['expand', click('button'), 2],
+      ['collapse', press('Enter'), 2],
+    ],
+  },
+};
+
+const apps: App[] = [];
+
+beforeEach(async () => {
+  // Away from the page, so it hovers nothing as it mounts under the pointer.
+  const corner = document.createElement('div');
+  corner.style.cssText =
+    'position: fixed; right: 0; bottom: 0; width: 8px; height: 8px';
+  document.body.append(corner);
+  await pointer.move(corner);
+  corner.remove();
+});
+
+afterEach(async () => {
+  await releaseInput();
+  for (const app of apps.splice(0)) app.unmount();
+  document.body.replaceChildren();
+});
+
+/** Two frames and a task, after Vue's own tick. */
+const settle = async () => {
+  await nextTick();
+  await new Promise((resolve) =>
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => setTimeout(resolve)),
+    ),
+  );
+};
+
+/** A page of `COUNT` instances, and how often each has rendered. */
+function mountPage({ definition, props, render }: Case, isReading: boolean) {
+  const renders = Array.from({ length: COUNT }, () => 0);
+  const version = ref(0);
+  const Instance = defineComponent({
+    props: { index: { type: Number, required: true }, version: Number },
+    setup(own) {
+      const handle = useBehavior(definition, {
+        ...props,
+      }) as BehaviorHandle<AnyDefinition>;
+      const state = isReading
+        ? useBehaviorState(handle, (current) => current)
+        : undefined;
+      return () => {
+        renders[own.index]!++;
+        // Read, as a template would: that is what follows them.
+        void own.version;
+        void state?.value;
+        return render(handle.parts as Parts, handle.getItemProps as Item);
+      };
+    },
+  });
+  const container = document.createElement('div');
+  document.body.append(container);
+  const app = createApp({
+    render: () =>
+      renders.map((_, index) =>
+        h('div', { key: index }, [
+          h(Instance, { index, version: version.value }),
+        ]),
+      ),
+  });
+  apps.push(app);
+  app.mount(container);
+  return {
+    update: () => version.value++,
+    renders,
+    target: container.children[COUNT / 2] as HTMLElement,
+  };
+}
+
+/** The renders of `renders[COUNT / 2]` since `before`, and of all others. */
+function since(before: readonly number[], renders: readonly number[]) {
+  const added = renders.map((count, index) => count - before[index]!);
+  const [own] = added.splice(COUNT / 2, 1);
+  return { own, others: added.reduce((sum, count) => sum + count, 0) };
+}
+
+describe.each(Object.entries(CASES))('%s', (_name, each) => {
+  it('renders each instance once as the page mounts and once as it updates', async () => {
+    for (const isReading of [false, true]) {
+      const page = mountPage(each, isReading);
+      await settle();
+      expect(new Set(page.renders)).toEqual(new Set([1]));
+      page.update();
+      await settle();
+      expect(new Set(page.renders)).toEqual(new Set([2]));
+    }
+  });
+
+  it('renders nothing for its own state when it reads none', async () => {
+    const page = mountPage(each, false);
+    for (const [, act] of each.steps) {
+      await act(page.target);
+      await settle();
+    }
+    expect(new Set(page.renders)).toEqual(new Set([1]));
+  });
+
+  it('renders only the instance that changed when it reads its state, as often as listed', async () => {
+    const page = mountPage(each, true);
+    await settle();
+    const counted: Record<string, unknown> = {};
+    for (const [name, act] of each.steps) {
+      const before = [...page.renders];
+      await act(page.target);
+      await settle();
+      counted[name] = since(before, page.renders);
+    }
+    expect(counted).toEqual(
+      Object.fromEntries(
+        each.steps.map(([name, , own]) => [name, { own, others: 0 }]),
+      ),
+    );
+  });
+});

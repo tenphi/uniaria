@@ -229,6 +229,19 @@ re-renders only when its selected value changes, and a prop change renders
 once. `packages/vue/src/use-behavior.browser.test.ts` does the same for
 Vue.
 
+`render-counts.browser.test.tsx` in React, and its Vue counterpart, put 20
+instances of one component on a page and check exact numbers:
+
+- mounting and updating the page renders each instance once;
+- an instance that reads no state renders for none of its own;
+- one that reads **all** its state renders as often as listed for each step
+  (hover, click, a character typed), and the other 19 never.
+
+Every listed render shows a public value that changed. When a number goes
+up, find what changed before you change it: a new public state is a reason,
+an internal change that reaches a render is a bug. When it goes down, lower
+it, so it stays.
+
 `packages/react/src/compare/compare.browser.test.tsx` compares Button with
 React Aria's: at every step of one real-input script it requires the same
 state attributes and presses, and no UniAria render for interactions.

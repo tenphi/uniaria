@@ -315,6 +315,30 @@ describe('createInstance', () => {
     expect(instance.getState()).not.toBe(state);
   });
 
+  it('returns the same state object while only internal state changes', () => {
+    const counter = defineBehavior({
+      name: 'counter',
+      parts: ['root'],
+      props: {},
+      setup(ctx) {
+        const internal = ctx.state(0);
+        const shown = ctx.state(0);
+        return { internal, shown };
+      },
+      expose: ({ api }) => ({ shown: api.shown.get() }),
+      connect: ({ api }) => ({
+        root: { attrs: { 'data-internal': String(api.internal.get()) } },
+      }),
+    });
+    const instance = createInstance(counter);
+    const state = instance.getState();
+    instance.api.internal.set(1);
+    expect(instance.connect().root.attrs['data-internal']).toBe('1');
+    expect(instance.getState()).toBe(state);
+    instance.api.shown.set(1);
+    expect(instance.getState()).toEqual({ shown: 1 });
+  });
+
   describe('bindables', () => {
     it('commits uncontrolled changes and reports them', () => {
       const onOpenChange = vi.fn();
@@ -2085,14 +2109,17 @@ describe('item parts', () => {
   });
 
   it('re-runs connect() and expose() when an item element attaches or detaches while started', () => {
-    const instance = createInstance(rows);
+    const expose = vi.fn(rows.expose);
+    const instance = createInstance({ ...rows, expose });
     instance.start();
     const connected = instance.connect();
-    const state = instance.getState();
+    instance.getState();
+    expose.mockClear();
     instance.attachItem('row', 'a', {});
     const attached = instance.connect();
     expect(attached).not.toBe(connected);
-    expect(instance.getState()).not.toBe(state);
+    instance.getState();
+    expect(expose).toHaveBeenCalledOnce();
     instance.attachItem('row', 'a', null);
     expect(instance.connect()).not.toBe(attached);
     instance.stop();

@@ -925,6 +925,9 @@ group }) => …)` in `conformance/src/<name>/`. They name the component by
 - Interactions are tested in real browsers, not in a simulated DOM.
 - React and Vue tests count renders: an internal interaction (hover, press, focus,
   highlight, opening an overlay) re-renders the owning component zero times.
+  `render-counts.browser.test` in both adapters lists the exact renders of a
+  component that reads all its state, among 20 of them (owner, 2026-12-22):
+  add a new component there, and raise a number only for a new public state.
 - Spoken output is checked with `@guidepup/virtual-screen-reader` in CI on
   every push. Real screen readers run nightly
   (`.github/workflows/screen-readers.yml`): VoiceOver on macOS and NVDA on

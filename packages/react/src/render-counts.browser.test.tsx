@@ -1,0 +1,360 @@
+/**
+ * How many times components render, exactly (owner, 2026-12-22): a page of
+ * the same component, where each instance either reads no state or reads all
+ * of it. The conformance scenarios check that a component that reads no
+ * state never renders for its own; this checks what only many instances
+ * show: that one instance's change renders no other, and how often the one
+ * that reads its state renders for it.
+ *
+ * A count that goes up is a regression, unless the component reports a new
+ * state: read what changed before you change a number here. One that goes
+ * down is an improvement: lower the number, so it stays.
+ */
+
+import type { AnyDefinition } from '@uniaria/core';
+import { button } from '@uniaria/core/button';
+import { checkbox } from '@uniaria/core/checkbox';
+import { combobox } from '@uniaria/core/combobox';
+import { disclosure } from '@uniaria/core/disclosure';
+import { menu } from '@uniaria/core/menu';
+import { numberField } from '@uniaria/core/number-field';
+import { popover } from '@uniaria/core/popover';
+import { select } from '@uniaria/core/select';
+import { slider } from '@uniaria/core/slider';
+import { tabs } from '@uniaria/core/tabs';
+import { textField } from '@uniaria/core/text-field';
+import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
+import type { ReactNode } from 'react';
+import { flushSync } from 'react-dom';
+import { createRoot } from 'react-dom/client';
+import type { Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import type { BehaviorHandle } from './use-behavior';
+import { useBehavior, useBehaviorState } from './use-behavior';
+
+/** Enough that a change reaching every instance can't pass for one of its own. */
+const COUNT = 20;
+
+const FRUITS = ['Apple', 'Banana', 'Cherry'].map((textValue) => ({
+  key: textValue.toLowerCase(),
+  textValue,
+}));
+
+type Handle = BehaviorHandle<AnyDefinition>;
+type Parts = Record<string, object>;
+type Item = (part: string, key: string) => object;
+
+interface Case {
+  readonly definition: AnyDefinition;
+  readonly props?: object;
+  readonly render: (parts: Parts, item: Item) => ReactNode;
+  /** Each step, and the renders of the instance it acts on. */
+  readonly steps: readonly (readonly [
+    name: string,
+    act: (root: HTMLElement) => Promise<void>,
+    renders: number,
+  ])[];
+}
+
+const options = (item: Item, part: string) =>
+  FRUITS.map(({ key, textValue }) => (
+    <div key={key} {...item(part, key)}>
+      {textValue}
+    </div>
+  ));
+
+const find = (root: HTMLElement, selector: string) =>
+  root.querySelector<HTMLElement>(selector)!;
+const click = (selector: string) => (root: HTMLElement) =>
+  pointer.click(find(root, selector));
+const press = (key: string) => () => keyboard.press(key);
+
+const CASES: Record<string, Case> = {
+  button: {
+    definition: button,
+    render: (parts) => <button {...parts.root}>Save</button>,
+    steps: [
+      ['hover', (root) => pointer.move(find(root, 'button')), 1],
+      ['click', click('button'), 2],
+      ['Space', press('Space'), 3],
+    ],
+  },
+  checkbox: {
+    definition: checkbox,
+    render: (parts) => (
+      <label {...parts.root}>
+        <input {...parts.input} type="checkbox" />
+        <span {...parts.label}>Email</span>
+      </label>
+    ),
+    steps: [
+      ['click', click('input'), 3],
+      ['Space', press('Space'), 2],
+    ],
+  },
+  'text-field': {
+    definition: textField,
+    render: (parts) => (
+      <div {...parts.root}>
+        <label {...parts.label}>Name</label>
+        <input {...parts.input} />
+      </div>
+    ),
+    steps: [
+      ['click', click('input'), 2],
+      ['a character', press('a'), 1],
+      ['another', press('b'), 1],
+    ],
+  },
+  'number-field': {
+    definition: numberField,
+    props: { defaultValue: 1 },
+    render: (parts) => (
+      <div {...parts.root}>
+        <label {...parts.label}>Amount</label>
+        <input {...parts.input} />
+      </div>
+    ),
+    steps: [
+      ['click', click('input'), 2],
+      ['ArrowUp', press('ArrowUp'), 1],
+    ],
+  },
+  select: {
+    definition: select,
+    props: { items: FRUITS },
+    render: (parts, item) => (
+      <div {...parts.root}>
+        <span {...parts.label}>Fruit</span>
+        <button {...parts.trigger}>
+          <span {...parts.value} />
+        </button>
+        <div {...parts.popover}>
+          <div {...parts.list}>{options(item, 'option')}</div>
+        </div>
+      </div>
+    ),
+    steps: [
+      ['open', click('button'), 1],
+      ['ArrowDown', press('ArrowDown'), 2],
+      ['Enter', press('Enter'), 1],
+    ],
+  },
+  combobox: {
+    definition: combobox,
+    props: { items: FRUITS },
+    render: (parts, item) => (
+      <div {...parts.root}>
+        <label {...parts.label}>Fruit</label>
+        <input {...parts.input} />
+        <div {...parts.popover}>
+          <div {...parts.list}>{options(item, 'option')}</div>
+        </div>
+      </div>
+    ),
+    steps: [
+      ['click', click('input'), 1],
+      ['a character', press('b'), 1],
+      ['ArrowDown', press('ArrowDown'), 1],
+      ['Enter', press('Enter'), 1],
+    ],
+  },
+  menu: {
+    definition: menu,
+    props: { items: FRUITS },
+    render: (parts, item) => (
+      <>
+        <button {...parts.trigger}>Fruits</button>
+        <div {...parts.root}>
+          <div {...parts.list}>{options(item, 'item')}</div>
+        </div>
+      </>
+    ),
+    steps: [
+      ['open', click('button'), 1],
+      ['ArrowDown', press('ArrowDown'), 1],
+      ['Escape', press('Escape'), 3],
+    ],
+  },
+  popover: {
+    definition: popover,
+    render: (parts) => (
+      <>
+        <button {...parts.trigger}>Filters</button>
+        <div {...parts.root} aria-label="Filters">
+          <button>Apply</button>
+        </div>
+      </>
+    ),
+    steps: [
+      ['open', click('button'), 2],
+      ['Escape', press('Escape'), 2],
+    ],
+  },
+  disclosure: {
+    definition: disclosure,
+    render: (parts) => (
+      <div {...parts.root}>
+        <button {...parts.trigger}>More</button>
+        <div {...parts.panel}>Details</div>
+      </div>
+    ),
+    steps: [
+      ['expand', click('button'), 2],
+      ['collapse', press('Enter'), 2],
+    ],
+  },
+  tabs: {
+    definition: tabs,
+    props: { items: FRUITS },
+    render: (parts, item) => (
+      <div {...parts.root}>
+        <div {...parts.list} aria-label="Fruits">
+          {FRUITS.map(({ key, textValue }) => (
+            <button key={key} {...item('tab', key)}>
+              {textValue}
+            </button>
+          ))}
+        </div>
+        {FRUITS.map(({ key, textValue }) => (
+          <div key={key} {...item('panel', key)}>
+            {textValue}
+          </div>
+        ))}
+      </div>
+    ),
+    steps: [
+      ['click', click('button + button'), 2],
+      ['ArrowRight', press('ArrowRight'), 2],
+    ],
+  },
+  slider: {
+    definition: slider,
+    props: { defaultValue: 50 },
+    render: (parts) => (
+      <div {...parts.root}>
+        <span {...parts.label}>Price</span>
+        <div {...parts.track} style={{ width: 200, height: 20 }}>
+          <div {...parts.thumb}>
+            <input {...parts.input} />
+          </div>
+        </div>
+      </div>
+    ),
+    steps: [
+      ['click the track', click('[data-element="Track"]'), 2],
+      ['ArrowRight', press('ArrowRight'), 2],
+    ],
+  },
+};
+
+const roots: Root[] = [];
+
+beforeEach(async () => {
+  // Away from the page, so it hovers nothing as it mounts under the pointer.
+  const corner = document.createElement('div');
+  corner.style.cssText =
+    'position: fixed; right: 0; bottom: 0; width: 8px; height: 8px';
+  document.body.append(corner);
+  await pointer.move(corner);
+  corner.remove();
+});
+
+afterEach(async () => {
+  await releaseInput();
+  for (const root of roots.splice(0)) root.unmount();
+  document.body.replaceChildren();
+});
+
+/** Two frames and a task: React renders hover updates after the event. */
+const settle = () =>
+  new Promise((resolve) =>
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => setTimeout(resolve)),
+    ),
+  );
+
+/** A page of `COUNT` instances, and how often each has rendered. */
+function mountPage({ definition, props, render }: Case, isReading: boolean) {
+  const renders = Array.from({ length: COUNT }, () => 0);
+  const view = (handle: Handle) =>
+    render(handle.parts as Parts, handle.getItemProps as Item);
+  function Reading({ index }: { readonly index: number }) {
+    renders[index]!++;
+    const handle = useBehavior(definition, props ?? {}) as Handle;
+    useBehaviorState(handle, (state) => state);
+    return view(handle);
+  }
+  function Silent({ index }: { readonly index: number }) {
+    renders[index]!++;
+    return view(useBehavior(definition, props ?? {}) as Handle);
+  }
+  const Instance = isReading ? Reading : Silent;
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  roots.push(root);
+  const update = () =>
+    flushSync(() =>
+      root.render(
+        renders.map((_, index) => (
+          <div key={index}>
+            <Instance index={index} />
+          </div>
+        )),
+      ),
+    );
+  update();
+  return {
+    update,
+    renders,
+    target: container.children[COUNT / 2] as HTMLElement,
+  };
+}
+
+/** The renders of `renders[COUNT / 2]` since `before`, and of all others. */
+function since(before: readonly number[], renders: readonly number[]) {
+  const added = renders.map((count, index) => count - before[index]!);
+  const [own] = added.splice(COUNT / 2, 1);
+  return { own, others: added.reduce((sum, count) => sum + count, 0) };
+}
+
+describe.each(Object.entries(CASES))('%s', (_name, each) => {
+  it('renders each instance once as the page mounts and once as it updates', async () => {
+    for (const isReading of [false, true]) {
+      const page = mountPage(each, isReading);
+      await settle();
+      expect(new Set(page.renders)).toEqual(new Set([1]));
+      page.update();
+      await settle();
+      expect(new Set(page.renders)).toEqual(new Set([2]));
+    }
+  });
+
+  it('renders nothing for its own state when it reads none', async () => {
+    const page = mountPage(each, false);
+    for (const [, act] of each.steps) {
+      await act(page.target);
+      await settle();
+    }
+    expect(new Set(page.renders)).toEqual(new Set([1]));
+  });
+
+  it('renders only the instance that changed when it reads its state, as often as listed', async () => {
+    const page = mountPage(each, true);
+    await settle();
+    const counted: Record<string, unknown> = {};
+    for (const [name, act] of each.steps) {
+      const before = [...page.renders];
+      await act(page.target);
+      await settle();
+      counted[name] = since(before, page.renders);
+    }
+    expect(counted).toEqual(
+      Object.fromEntries(
+        each.steps.map(([name, , own]) => [name, { own, others: 0 }]),
+      ),
+    );
+  });
+});
