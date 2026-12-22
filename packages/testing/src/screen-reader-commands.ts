@@ -14,6 +14,7 @@
  */
 
 import { execFile } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { promisify } from 'node:util';
 
 import type * as GuidepupModule from '@guidepup/guidepup';
@@ -21,8 +22,12 @@ import type {} from '@vitest/browser-playwright';
 import type { BrowserCommand, BrowserCommandContext } from 'vitest/node';
 
 import type { ScreenReaderName } from './conformance/scenario';
-import { listen } from './screen-reader-listening';
-import type { Listening } from './screen-reader-listening';
+import {
+  hearNvda,
+  listenToNvda,
+  listenToVoiceOver,
+} from './screen-reader-listening';
+import type { Listening, SpeakingClient } from './screen-reader-listening';
 
 type Guidepup = typeof GuidepupModule;
 type Reader = Guidepup['voiceOver'] | Guidepup['nvda'];
@@ -35,18 +40,45 @@ interface Running {
   read: number;
   /**
    * Log entries `spoken` leaves out: focus reports while discovering, and
-   * what listening heard when it was nothing new.
+   * what listening heard, which it returns itself.
    */
   readonly hidden: Set<number>;
   /** Hearing what it says on its own, until the next key. */
   listening?: Listening | undefined;
-  /** The last phrase before the log was cleared. */
-  cleared: string;
+  /** What it heard, until `spoken` returns it. */
+  heard: string[];
   /** When NVDA last reported the focus. */
   reportedAt: number;
 }
 
 let running: Running | undefined;
+
+/** Everything NVDA has said since it was first started. */
+let nvdaPhrases: string[] | undefined;
+
+/**
+ * Hooks into the NVDA client Guidepup keeps to itself. The package has no
+ * `exports`, so its files can be reached; `^0.40.0` keeps to one minor.
+ */
+function phrasesOfNvda(): string[] {
+  if (nvdaPhrases) return nvdaPhrases;
+  const { NVDAClient } = createRequire(import.meta.url)(
+    '@guidepup/guidepup/lib/windows/NVDA/NVDAClient.js',
+  ) as { NVDAClient: { prototype: SpeakingClient } };
+  const phrases: string[] = [];
+  hearNvda(NVDAClient.prototype, (phrase) => {
+    phrases.push(phrase);
+    if (!isDiscovering()) return;
+    // eslint-disable-next-line no-console
+    console.log(
+      `[nvda] ${new Date().toISOString()} says ${JSON.stringify(phrase)}`,
+    );
+  });
+  return (nvdaPhrases = phrases);
+}
+
+/** Logs more, for writing a new scenario. */
+const isDiscovering = () => process.env.UNIARIA_SCREEN_READERS === 'discover';
 
 /**
  * VoiceOver without its hints ("Speak instructions for using the item"),
@@ -303,6 +335,7 @@ export const uniScreenReaderStart: BrowserCommand<[]> = async (context) => {
   }
   const guidepup = await import('@guidepup/guidepup');
   const reader = name === 'voiceover' ? guidepup.voiceOver : guidepup.nvda;
+  if (name === 'nvda') phrasesOfNvda();
   await startReader(name, reader);
   try {
     if (name === 'voiceover') await enterPageWithVoiceOver(guidepup, context);
@@ -318,40 +351,43 @@ export const uniScreenReaderStart: BrowserCommand<[]> = async (context) => {
     guidepup,
     read: 0,
     hidden: new Set(),
-    cleared: '',
+    heard: [],
     reportedAt: -Infinity,
   };
   return name;
 };
 
+/** Listens from now on, `last` being what the screen reader just said. */
+function listen(current: Running, last: string): Listening {
+  return current.name === 'nvda'
+    ? listenToNvda(phrasesOfNvda())
+    : listenToVoiceOver(current.reader, last);
+}
+
+/** Keeps what listening heard for `spoken`, which returns it. */
+async function hear(current: Running): Promise<void> {
+  const { listening, reader, heard, hidden } = current;
+  if (!listening) return;
+  const from = (await reader.spokenPhraseLog()).length;
+  heard.push(...(await listening.heard()));
+  // Asking VoiceOver puts its answer in the log as well.
+  const { length } = await reader.spokenPhraseLog();
+  for (let index = from; index < length; index++) hidden.add(index);
+}
+
 /**
- * Stops listening, before anything else is asked of the screen reader: it
- * does one thing at a time. With `shouldHear`, what it said goes in its log,
- * marked as hidden when it is nothing, or VoiceOver's last phrase again.
+ * Stops listening, before a key: what it sets off is in the log. NVDA has
+ * said the rest by itself; VoiceOver isn't asked, since that takes a while.
  */
-async function stopListening(
-  current: Running,
-  options?: { readonly shouldHear: boolean },
-): Promise<void> {
-  const { listening } = current;
+async function stopListening(current: Running): Promise<void> {
+  if (current.name === 'nvda') await hear(current);
   current.listening = undefined;
-  const heard = await listening?.stop(options);
-  if (heard === undefined || heard === null) return;
-  const log = await current.reader.spokenPhraseLog();
-  const before = log.at(-2) ?? current.cleared;
-  if (
-    heard === '' ||
-    (current.name === 'voiceover' && before.endsWith(heard))
-  ) {
-    current.hidden.add(log.length - 1);
-  }
 }
 
 /** Stops the screen reader, if one runs. */
 export const uniScreenReaderStop: BrowserCommand<[]> = async () => {
   const current = running;
   running = undefined;
-  if (current) await stopListening(current).catch(() => undefined);
   await current?.reader.stop().catch(() => undefined);
 };
 
@@ -363,14 +399,15 @@ export const uniScreenReaderStop: BrowserCommand<[]> = async () => {
  */
 export const uniScreenReaderSettle: BrowserCommand<[]> = async () => {
   const current = active();
-  await stopListening(current);
+  current.listening = undefined;
   await delay(500);
   await current.reader.press('Shift');
-  current.cleared = (await current.reader.spokenPhraseLog()).at(-1) ?? '';
+  const last = (await current.reader.spokenPhraseLog()).at(-1) ?? '';
   await current.reader.clearSpokenPhraseLog();
   current.read = 0;
   current.hidden.clear();
-  current.listening = await listen(current.name, current.reader);
+  current.heard = [];
+  current.listening = listen(current, last);
 };
 
 /** NVDA spells the focus out when asked twice within half a second. */
@@ -403,7 +440,7 @@ async function readFocus(current: Running): Promise<string> {
  * from one it didn't announce.
  */
 async function reportFocus(current: Running, after: string): Promise<void> {
-  if (process.env.UNIARIA_SCREEN_READERS !== 'discover') return;
+  if (!isDiscovering()) return;
   // eslint-disable-next-line no-console
   console.log(
     `[${current.name}] focus after ${after}: ${JSON.stringify(await readFocus(current))}`,
@@ -461,17 +498,13 @@ export const uniScreenReaderNext: BrowserCommand<[]> = async () => {
  */
 export const uniScreenReaderSpoken: BrowserCommand<[]> = async () => {
   const current = active();
-  const wasListening = current.listening !== undefined;
-  await stopListening(current, { shouldHear: true });
+  await hear(current);
   const log = await current.reader.spokenPhraseLog();
   const fresh = log
     .slice(current.read)
     .filter((_, index) => !current.hidden.has(current.read + index));
   current.read = log.length;
-  if (wasListening) {
-    current.listening = await listen(current.name, current.reader);
-  }
-  return fresh;
+  return [...current.heard.splice(0), ...fresh];
 };
 
 /**

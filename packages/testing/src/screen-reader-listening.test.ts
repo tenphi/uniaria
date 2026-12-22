@@ -1,55 +1,67 @@
+import { EventEmitter } from 'node:events';
+
 import { describe, expect, it } from 'vitest';
 
-import { listen } from './screen-reader-listening';
-import type { CapturingReader } from './screen-reader-listening';
+import {
+  hearNvda,
+  listenToNvda,
+  listenToVoiceOver,
+} from './screen-reader-listening';
 
-/** Guidepup's NVDA: it hears only what is said while a capture is open. */
-function fakeNvda() {
-  let heard: string[] | null = null;
-  const reader: CapturingReader = {
-    async capture(action) {
-      // It stops what NVDA is saying before it records.
-      await new Promise((resolve) => setTimeout(resolve, 5));
-      const phrases: string[] = (heard = []);
-      await action();
-      heard = null;
-      return { spokenPhrase: phrases.join('. ') };
-    },
-  };
-  return { reader, say: (phrase: string) => heard?.push(phrase) };
-}
+describe('hearNvda', () => {
+  /** Guidepup's client: it emits what NVDA says from inside the class. */
+  function nvda() {
+    class Client extends EventEmitter {
+      say(phrase: string) {
+        this.emit('speak', phrase);
+      }
+    }
+    const phrases: string[] = [];
+    hearNvda(Client.prototype, (phrase) => phrases.push(phrase));
+    return { client: new Client(), phrases };
+  }
 
-describe('listen', () => {
-  it('hears what NVDA says on its own, from the moment it resolves', async () => {
-    const { reader, say } = fakeNvda();
-    say('before');
-    const listening = await listen('nvda', reader);
-    say('Message deleted');
-    expect(await listening.stop()).toBe('Message deleted');
-    say('after');
-    const again = await listen('nvda', reader);
-    expect(await again.stop()).toBe('');
+  it('hears every phrase, and Guidepup still gets it', () => {
+    const { client, phrases } = nvda();
+    const recorded: string[] = [];
+    client.on('speak', (phrase: string) => recorded.push(phrase));
+    client.say('Saved');
+    client.say('');
+    client.emit('cancel');
+    expect(phrases).toEqual(['Saved']);
+    expect(recorded).toEqual(['Saved', '']);
   });
 
-  it('rejects when NVDA is gone, rather than wait', async () => {
-    const reader: CapturingReader = {
-      capture: () => Promise.reject(new Error('NVDA not running')),
-    };
-    await expect(listen('nvda', reader)).rejects.toThrow('NVDA not running');
+  it('gives each phrase once, from the moment it listens', async () => {
+    const { client, phrases } = nvda();
+    client.say('before');
+    const listening = listenToNvda(phrases);
+    expect(await listening.heard()).toEqual([]);
+    client.say('Message deleted');
+    client.say('Undo available, press F8');
+    expect(await listening.heard()).toEqual([
+      'Message deleted',
+      'Undo available, press F8',
+    ]);
+    expect(await listening.heard()).toEqual([]);
   });
+});
 
-  it('asks VoiceOver for its last phrase only when it should be heard', async () => {
-    let asked = 0;
-    const reader: CapturingReader = {
-      async capture(action) {
-        await action();
-        asked += 1;
-        return { spokenPhrase: 'Saved' };
+describe('listenToVoiceOver', () => {
+  it('leaves out what it said before', async () => {
+    let last = 'Field edit text';
+    const listening = listenToVoiceOver(
+      {
+        async capture(action) {
+          await action();
+          return { spokenPhrase: last };
+        },
       },
-    };
-    const listening = await listen('voiceover', reader);
-    expect(await listening.stop()).toBeNull();
-    expect(asked).toBe(0);
-    expect(await listening.stop({ shouldHear: true })).toBe('Saved');
+      'Email. Field edit text',
+    );
+    expect(await listening.heard()).toEqual([]);
+    last = 'Saved';
+    expect(await listening.heard()).toEqual(['Saved']);
+    expect(await listening.heard()).toEqual([]);
   });
 });

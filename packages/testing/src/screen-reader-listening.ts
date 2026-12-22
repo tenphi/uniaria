@@ -3,16 +3,15 @@
  * toast read while the user is elsewhere. Guidepup records speech only while
  * one of its commands runs, so without this the log stays empty.
  *
- * - **NVDA** sends its speech as it speaks, so a recording has to be open
- *   when it does. It opens once NVDA is silent, since opening one stops
- *   what NVDA is saying, and closing one takes a second of silence.
+ * - **NVDA** sends every phrase to Guidepup's client, which emits it whether
+ *   it records or not: `hearNvda()` hooks into that. Keeping a recording
+ *   open instead loses speech, since opening one presses Control, which
+ *   stops what NVDA is saying, and takes over a second each time.
  * - **VoiceOver** only gives its last phrase, whenever asked. It is asked
  *   when a scenario wants to hear it, and may give what it said before.
  */
 
-import type { ScreenReaderName } from './conformance/scenario';
-
-/** What this needs of Guidepup's screen readers. */
+/** What this needs of Guidepup's VoiceOver. */
 export interface CapturingReader {
   capture(
     action: () => unknown,
@@ -20,47 +19,61 @@ export interface CapturingReader {
   ): Promise<{ readonly spokenPhrase: string }>;
 }
 
-export interface Listening {
-  /**
-   * Ends it and resolves with what was said. It is in the reader's log too,
-   * as the last entry, unless VoiceOver wasn't asked: `null`.
-   */
-  stop(options?: { readonly shouldHear?: boolean }): Promise<string | null>;
+/** Guidepup's NVDA client, a Node event emitter. */
+export interface SpeakingClient {
+  emit(type: string | symbol, ...details: unknown[]): boolean;
 }
 
-const UNTIL_SILENT = { capture: true } as const;
+export interface Listening {
+  /** What was said since it started, or since the last call. */
+  heard(): Promise<readonly string[]>;
+}
 
-/** Starts listening; resolves once speech is heard. */
-export async function listen(
-  name: ScreenReaderName,
-  reader: CapturingReader,
-): Promise<Listening> {
-  if (name === 'voiceover') {
-    return {
-      async stop({ shouldHear = false } = {}) {
-        if (!shouldHear) return null;
-        const heard = await reader.capture(() => undefined, UNTIL_SILENT);
-        return heard.spokenPhrase;
-      },
-    };
-  }
-  let end!: () => void;
-  const ended = new Promise<void>((resolve) => {
-    end = resolve;
-  });
-  let recording!: Promise<{ readonly spokenPhrase: string }>;
-  await new Promise<void>((resolve, reject) => {
-    recording = reader.capture(() => {
-      resolve();
-      return ended;
-    }, UNTIL_SILENT);
-    // One that fails to open would leave the promise above waiting.
-    recording.catch(reject);
-  });
+/**
+ * Runs `onPhrase` with each phrase NVDA says, for every client made from
+ * `prototype` (Guidepup's own `NVDAClient`, which it keeps private).
+ */
+export function hearNvda(
+  prototype: SpeakingClient,
+  onPhrase: (phrase: string) => void,
+): void {
+  const { emit } = prototype;
+  prototype.emit = function (type, ...details) {
+    const [phrase] = details;
+    // NVDA also sends pauses and changes of voice, with no text in them.
+    if (type === 'speak' && typeof phrase === 'string' && phrase.trim()) {
+      onPhrase(phrase);
+    }
+    return emit.call(this, type, ...details);
+  };
+}
+
+/** The phrases `hearNvda()` adds to `phrases`, from now on. */
+export function listenToNvda(phrases: readonly string[]): Listening {
+  let from = phrases.length;
   return {
-    async stop() {
-      end();
-      return (await recording).spokenPhrase;
+    heard() {
+      const heard = phrases.slice(from);
+      from = phrases.length;
+      return Promise.resolve(heard);
+    },
+  };
+}
+
+/** Asks VoiceOver for its last phrase; `last` is the one it said before. */
+export function listenToVoiceOver(
+  reader: CapturingReader,
+  last: string,
+): Listening {
+  let before = last;
+  return {
+    async heard() {
+      const { spokenPhrase } = await reader.capture(() => undefined, {
+        capture: true,
+      });
+      if (spokenPhrase === '' || before.endsWith(spokenPhrase)) return [];
+      before = spokenPhrase;
+      return [spokenPhrase];
     },
   };
 }
