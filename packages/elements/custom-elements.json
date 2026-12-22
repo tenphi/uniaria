@@ -6873,6 +6873,14 @@
               "fieldName": "shouldPauseOnWindowBlur"
             },
             {
+              "name": "swipe-directions",
+              "description": "Where a toast can be swiped to dismiss it; `[]` for none. The attribute takes JSON: `'[\"end\", \"up\"]'`.",
+              "type": {
+                "text": "readonly ('start' | 'end' | 'up' | 'down')[]"
+              },
+              "fieldName": "swipeDirections"
+            },
+            {
               "name": "region-label",
               "description": "The region's name.",
               "type": { "text": "string" },
@@ -6932,6 +6940,15 @@
               "description": "Another window or app in front stops the time. A hidden page always does.",
               "default": "true",
               "attribute": "pause-on-window-blur"
+            },
+            {
+              "kind": "field",
+              "name": "swipeDirections",
+              "type": {
+                "text": "readonly ('start' | 'end' | 'up' | 'down')[]"
+              },
+              "description": "Where a toast can be swiped to dismiss it; `[]` for none. The attribute takes JSON: `'[\"end\", \"up\"]'`.",
+              "attribute": "swipe-directions"
             },
             {
               "kind": "field",

@@ -104,6 +104,8 @@ const UNIARIA_STATES = new Set([
   'open',
   'entering',
   'exiting',
+  'swiping',
+  'swipe',
   'placement',
   'orientation',
   'placeholder',
@@ -348,6 +350,9 @@ describe('the built CSS', () => {
       '--slider-position',
       // A disclosure panel's height, which UniAria measures (Disclosure spec).
       '--panel-height',
+      // How far a toast is swiped, which UniAria writes (ToastRegion spec).
+      '--swipe-x',
+      '--swipe-y',
       // A tree row's level, which UniAria writes (Tree spec).
       '--tree-level',
     ]);

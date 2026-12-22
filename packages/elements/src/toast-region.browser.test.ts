@@ -67,6 +67,15 @@ const titles = (host: Element) =>
     ({ textContent }) => textContent,
   );
 
+/** Something to move the pointer to, `x` pixels right of `element`'s center. */
+function beside(element: Element, x: number): Element {
+  const { left, top, width, height } = element.getBoundingClientRect();
+  const spot = document.createElement('div');
+  spot.style.cssText = `position: fixed; pointer-events: none; width: 2px; height: 2px; left: ${left + width / 2 + x - 1}px; top: ${top + height / 2 - 1}px`;
+  document.body.append(spot);
+  return spot;
+}
+
 /** Past the timers and frames a change sets off. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
 
@@ -102,6 +111,55 @@ describe('the live regions', () => {
     region({ queue: createToastQueue() });
     await settle();
     expect(liveRegions()).toHaveLength(2);
+  });
+});
+
+describe('swiping', () => {
+  it('takes its directions as JSON', async () => {
+    const queue = createToastQueue();
+    const host = region({ queue, attributes: `swipe-directions='["up"]'` });
+    expect(host.swipeDirections).toEqual(['up']);
+    queue.add({ title: 'Saved' });
+    await settle();
+    const toast = host.querySelector<HTMLElement>('[data-element="Toast"]')!;
+    expect(toast.style.touchAction).toBe('pan-x pinch-zoom');
+    host.setAttribute('swipe-directions', '[]');
+    await settle();
+    expect(toast.style.touchAction).toBe('');
+  });
+
+  it('a toast that closes under the pointer leaves from there, and the next one starts at rest', async () => {
+    const queue = createToastQueue();
+    const host = region({ queue });
+    const id = queue.add({ title: 'Saved', duration: null });
+    await settle();
+    const toast = host.querySelector<HTMLElement>('[data-element="Toast"]')!;
+    toast.style.cssText += '; width: 200px; user-select: none';
+    toast.style.transition = 'opacity 60ms';
+    const style = document.createElement('style');
+    style.textContent = '[data-exiting] { opacity: 0 }';
+    document.body.append(style);
+    const to = beside(toast, 40);
+    await pointer.down(toast);
+    await pointer.move(to);
+    expect(toast.hasAttribute('data-swiping')).toBe(true);
+    queue.close(id);
+    await vi.waitFor(() =>
+      expect(toast.hasAttribute('data-exiting')).toBe(true),
+    );
+    expect(toast.hasAttribute('data-swiping')).toBe(false);
+    expect(toast.hasAttribute('data-swipe')).toBe(false);
+    expect(
+      Math.round(parseFloat(toast.style.getPropertyValue('--swipe-x'))),
+    ).toBe(40);
+    await vi.waitFor(() => expect(titles(host)).toEqual([]));
+    await pointer.up();
+    await pointer.moveOutside(document.body);
+    queue.add({ id, title: 'Next', duration: 200 });
+    await settle();
+    const next = host.querySelector<HTMLElement>('[data-element="Toast"]')!;
+    expect(next.style.getPropertyValue('--swipe-x')).toBe('');
+    await vi.waitFor(() => expect(queue.toasts()).toHaveLength(0));
   });
 });
 

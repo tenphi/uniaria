@@ -31,6 +31,9 @@ export default {
     '$slider-position',
     // A disclosure panel's height, which UniAria measures and writes on it.
     '$panel-height',
+    // How far a toast is swiped, which UniAria writes on it.
+    '$swipe-x',
+    '$swipe-y',
   ],
   units: Object.keys(UNITS),
   states: Object.keys(STATES),

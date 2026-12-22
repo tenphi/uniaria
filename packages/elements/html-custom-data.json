@@ -2716,6 +2716,13 @@
           "valueSet": "v"
         },
         {
+          "name": "swipe-directions",
+          "description": {
+            "kind": "markdown",
+            "value": "Where a toast can be swiped to dismiss it; `[]` for none. The attribute takes JSON: `'[\"end\", \"up\"]'`."
+          }
+        },
+        {
           "name": "region-label",
           "description": { "kind": "markdown", "value": "The region's name." }
         },
@@ -4306,7 +4313,7 @@
           "name": "ToastClose",
           "description": {
             "kind": "markdown",
-            "value": "- `toastClose` of `<uni-toast-region>`, an item: give it a `data-key`: Optional, and recommended: on touch it is the only way to dismiss a toast."
+            "value": "- `toastClose` of `<uni-toast-region>`, an item: give it a `data-key`: Optional, and recommended: a swipe is easy to miss, and some people can't make one."
           }
         },
         {

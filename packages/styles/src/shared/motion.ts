@@ -131,13 +131,20 @@ export const dialogMotionStyles = {
 /**
  * A toast's motion: faded and 16 pixels below its place, rising into it,
  * and only fading as it closes, since the toasts above it move down then.
+ * It stays under a pointer that swipes it and moves on the way it was
+ * swiped as it closes, or back into its place.
  * On the toast's own state, in `$uni-dialog-transition`.
  */
 export const toastMotionStyles = {
   opacity: { '': 1, '@own(entering | exiting)': 0 },
-  translate: { '': 'none', '@own(entering)': '0 2x' },
+  translate: {
+    '': '($swipe-x, 0px) ($swipe-y, 0px)',
+    '@own(entering)': '0 2x',
+    '@own(exiting & swipe)': '($swipe-x * 2) ($swipe-y * 2)',
+  },
   transition: {
     '': 'opacity $uni-dialog-transition linear, translate $uni-dialog-transition ease-out',
+    '@own(swiping)': 'opacity $uni-dialog-transition linear',
     '@uni-reduced-motion': false,
   },
 } satisfies Styles;
