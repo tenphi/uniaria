@@ -54,6 +54,7 @@ import {
 import { tagFieldSuggestionsConformance } from './tag-field/suggestions.conformance';
 import { tagGroupConformance } from './tag-group/tag-group.conformance';
 import { textFieldConformance } from './text-field/text-field.conformance';
+import { toastRegionConformance } from './toast-region/toast-region.conformance';
 import { toggleButtonConformance } from './toggle-button/toggle-button.conformance';
 import { toggleButtonItemsConformance } from './toggle-button/items.conformance';
 import { tooltipConformance } from './tooltip/tooltip.conformance';
@@ -315,4 +316,6 @@ export const suites = [
   tagFieldSuggestionsConformance,
   // Native popover markup (phase 35, #448).
   popoverNativeConformance,
+  // The ToastRegion spec, step 1: toasts (phase 36).
+  toastRegionConformance,
 ];
