@@ -82,8 +82,9 @@ Every component follows its
 [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/patterns/)
 pattern. The same scenarios drive real mouse, touch and keyboard input in
 Chromium, Firefox and WebKit, through React, Vue and custom elements, check
-what a virtual screen reader says on every push, and run against VoiceOver
-and NVDA every night. React Aria remains the reference for browser and
+what a virtual screen reader says on every push, and for the form controls,
+overlays and lists, some run against VoiceOver and NVDA every night.
+React Aria remains the reference for browser and
 screen-reader edge cases, and its testing across devices and assistive
 technology is broader. See [Accessibility](./accessibility.md).
 
@@ -117,8 +118,8 @@ against its WAI-ARIA pattern, is adapted from UI SDK's (see
 
 ## When to pick something else
 
-- **You need a component UniAria doesn't have yet**, such as a context
-  menu, a table, a tree, a date picker, toasts or drag and drop. React Aria
+- **You need a component UniAria doesn't have yet**, such as a table, a
+  calendar or date picker, toasts, a file input or a color picker. React Aria
   has the widest set.
 - **You want ready-made components** with an API of their own rather than
   props on your markup: Radix, Base UI, Headless UI or Ark UI.

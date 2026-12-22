@@ -360,15 +360,20 @@ The difference shows in long lists, in pages with many components, and in
 design-system components whose render is expensive. A thousand buttons in
 React, against React Aria's:
 
-|                                     | React Aria | UniAria |
-| ----------------------------------- | ---------: | ------: |
-| Renders, hovering 200 buttons       |        400 |       0 |
-| Renders, clicking 100 buttons       |        598 |       0 |
-| Renders, pressing Tab 200 times     |        601 |       0 |
-| Script time, hovering 200 buttons   |    98.0 ms | 32.9 ms |
-| Script time, clicking 100 buttons   |    79.8 ms | 18.2 ms |
-| Script time, pressing Tab 200 times |    80.6 ms |  9.9 ms |
-| One button, gzip                    |    11.9 kB |  8.4 kB |
+|                                     | React Aria |  UniAria |
+| ----------------------------------- | ---------: | -------: |
+| Renders, hovering 200 buttons       |        400 |        0 |
+| Renders, clicking 100 buttons       |        598 |        0 |
+| Renders, pressing Tab 200 times     |        601 |        0 |
+| Script time, hovering 200 buttons   |   174.3 ms |  71.7 ms |
+| Script time, clicking 100 buttons   |   182.9 ms |  65.9 ms |
+| Script time, pressing Tab 200 times |   168.6 ms |  42.7 ms |
+| Mounting 1,000 buttons              |    69.6 ms | 135.5 ms |
+| One button, gzip                    |    11.7 kB |  22.1 kB |
+
+Interactions cost less, and the start costs more: UniAria's Button does more
+(links, tooltips, long presses, pending actions, icons and extras), so it is
+larger and mounts slower than React Aria's hooks alone.
 
 Production builds in headless Chromium, medians of seven runs
 ([the benchmark](https://github.com/tenphi/uniaria/blob/main/packages/react/bench/results.md)).

@@ -231,7 +231,9 @@ isEqual?)` reads one selected value through `useSyncExternalStore` and
   is. ToggleButton is Button plus selection. The composed definition runs on the
   same instance (store, lifecycle, elements), reads its props from the
   `props` function on every access (pass callbacks through to receive its
-  events), and renders on the composing component's parts of the same name,
+  events; pass computed values with `passProps()`, so reading one prop
+  computes only that one: `pass-props.test.ts` limits the reads), and
+  renders on the composing component's parts of the same name,
   or as `{ parts }` maps them.
   A part with neither is left out, as a `null` mapping leaves it out, and the
   DOM binder warns once per page in development; `null` silences the
@@ -934,6 +936,16 @@ group }) => …)` in `conformance/src/<name>/`. They name the component by
   workflow; its `discover` input logs what the reader holds for the focus
   after each key, for writing a new scenario. A night with no new commit on
   `main` skips it.
+- CI plans the browser jobs from how long each file took in the last run
+  (`scripts/test-shards.mjs`; owner, 2026-12-22), so never assign files to
+  jobs by hand. Its `shards` job fails when a file runs in no job, one file
+  outgrows a job, or the tests need more jobs than `MAX_JOBS`: fix the cause
+  it names, and raise a limit only with the owner's approval.
+- Every component has a conformance file in each adapter,
+  `packages/<adapter>/src/conformance/<name>.browser.test.ts`, that imports
+  only what its scenarios render, so `pnpm check` reruns what a change
+  reaches. `scripts/components.test.mjs` checks the files, the page and the
+  lists that name each component.
 - If one engine fails to launch locally, run the others by project name
   (`browser (chromium)`, `browser (webkit)`) and rely on CI for the rest.
 
