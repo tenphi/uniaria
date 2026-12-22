@@ -218,6 +218,11 @@
       "types": "./dist/gesture/index.d.ts",
       "default": "./dist/gesture/index.js"
     },
+    "./motion": {
+      "uniaria-source": "./src/motion/index.ts",
+      "types": "./dist/motion/index.d.ts",
+      "default": "./dist/motion/index.js"
+    },
     "./preferences": {
       "uniaria-source": "./src/preferences/index.ts",
       "types": "./dist/preferences/index.d.ts",

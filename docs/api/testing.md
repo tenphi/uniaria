@@ -347,7 +347,7 @@ so a test can check forced colors (Chromium only), `prefers-contrast: more`,
 reduced motion or a color scheme. It needs `uniCommands` registered, and
 resolves once the page has restyled, so computed styles already follow. The
 page outlives a test, so end what you set: `null` ends a feature's
-emulation.
+emulation, and puts reduced motion back to `no-preference`.
 
 ```ts
 import { emulateMedia } from '@uniaria/testing/browser';

@@ -19,8 +19,10 @@ pointer and your animation frames:
   farther it goes.
 - **Direction.** `sectorOf` turns a stroke into one of a few equal wedges.
 
-Each is plain math: numbers in, numbers out, with no DOM. You keep the
-position and run the frames; follow the pointer with
+Each is plain math: numbers in, numbers out, with no DOM. To move an element
+on a spring, [`createSpring`](./motion.md#createspring) does the rest of this
+page's work for you. For anything else, a canvas or a value of your own, you
+keep the position and run the frames; follow the pointer with
 [`createDrag`](./dom.md#createdrag) or your own handlers. It is an entry of
 its own, so a page that never imports it doesn't load it.
 

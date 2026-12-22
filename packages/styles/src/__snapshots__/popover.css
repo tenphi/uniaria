@@ -32,7 +32,7 @@
 [data-uni="popover"]:where(:not([data-placement="left"]):not([data-placement="right"]):not([data-placement="top"])) { transform-origin: top; }
 
 @media (not (prefers-reduced-motion: reduce)) {
-  [data-uni="popover"] { transition: opacity var(--uni-overlay-transition) linear, transform var(--uni-overlay-transition) ease-out, scale var(--uni-overlay-transition) ease-out; }
+  [data-uni="popover"] { transition: opacity var(--uni-overlay-transition) linear, transform var(--uni-overlay-transition) var(--uni-overlay-easing), scale var(--uni-overlay-transition) var(--uni-overlay-easing); }
 }
 
 [data-uni="popover"]:where(:not([data-exiting]):not([data-open]):not(:has(> [data-element="Arrow"]))) { overflow: auto; }

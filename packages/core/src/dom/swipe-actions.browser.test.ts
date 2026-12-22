@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { createSpring } from '../motion';
 import { createInstance, defineBehavior } from '../runtime';
 import type { ChangeOptions } from '../runtime';
 import { createHostBinder } from './host-binder';
@@ -631,5 +632,116 @@ describe('createSwipeActions from code', () => {
   it('gives rows touch-action: pan-y, unless they have their own', () => {
     const { rows } = mount();
     expect(rows.get('a')!.row.style.touchAction).toBe('pan-y');
+  });
+});
+
+describe('createSwipeActions with a spring', () => {
+  const spring: SwipeActionsOptions['spring'] = (content) =>
+    createSpring(content, { response: 0.4, dampingRatio: 0.9 });
+
+  /** The row's one animation, held at `time`, and where the row shows. */
+  const hold = (content: Element, time: number) => {
+    const [animation, ...others] = content.getAnimations();
+    expect(others).toEqual([]);
+    animation!.pause();
+    animation!.currentTime = time;
+    return parseFloat(getComputedStyle(content).translate) || 0;
+  };
+
+  it('settles from where it was let go, at the speed it had', async () => {
+    const { rows, x, api } = mount({ options: { spring } });
+    const { row, content } = rows.get('a')!;
+    // A flick back toward the start: the row closes, but goes on first.
+    const gesture = await swipe(row, [
+      [-20, 0],
+      [-40, 0],
+      [-60, 0],
+    ]);
+    gesture.release();
+    expect(api.open()).toEqual({ key: 'a', side: 'end' });
+    // The actions show at once; only the row's place takes its time.
+    expect(x('a')).toBe('-120px');
+    expect(content.hasAttribute('data-swiping')).toBe(false);
+    expect(Math.round(hold(content, 0))).toBe(-60);
+    // 1.25 px/ms: a spring from standstill would have moved half as far.
+    expect(hold(content, 16)).toBeLessThan(-77);
+  });
+
+  it('leaves the row to --swipe-x once it is there', async () => {
+    const { rows, x } = mount({ options: { spring } });
+    const { row, content } = rows.get('a')!;
+    const gesture = await swipe(row, slowly(-80), { restBeforeRelease: 60 });
+    gesture.release();
+    content.getAnimations()[0]!.finish();
+    // Its own inline style is back, which places it by `--swipe-x`.
+    await expect
+      .poll(() => content.style.translate)
+      .toBe('var(--swipe-x, 0px)');
+    expect(content.getAnimations()).toEqual([]);
+    expect(x('a')).toBe('-120px');
+    expect(getComputedStyle(content).translate).toBe('-120px');
+  });
+
+  it('is caught on its way, where it shows', async () => {
+    const { rows, api } = mount({ options: { spring } });
+    const { row, content } = rows.get('a')!;
+    (await swipe(row, slowly(-80), { restBeforeRelease: 60 })).release();
+    const shown = hold(content, 60);
+    expect(shown).toBeLessThan(-81);
+    expect(shown).toBeGreaterThan(-119);
+    const start = centerOf(row);
+    pointer('pointerdown', start, row);
+    pointer('pointermove', { x: start.x + 10, y: start.y });
+    expect(api.draft()!.x).toBeCloseTo(shown + 10, 0);
+    expect(content.getAnimations()).toEqual([]);
+    expect(parseFloat(getComputedStyle(content).translate)).toBeCloseTo(
+      shown + 10,
+      0,
+    );
+    pointer('pointerup', { x: start.x + 10, y: start.y }, row);
+  });
+
+  it('plays the keyboard, the row before and a cancelled swipe too', async () => {
+    const { rows, api, changes } = mount({ options: { spring } });
+    const [a, b] = [rows.get('a')!, rows.get('b')!];
+    a.row.focus();
+    key(a.row, 'ArrowLeft');
+    // Focus doesn't wait for the row.
+    expect(document.activeElement?.textContent).toBe('Mute');
+    expect(hold(a.content, 0)).toBe(0);
+    a.content.getAnimations()[0]!.finish();
+    await expect.poll(() => a.content.getAnimations()).toEqual([]);
+
+    api.show('b', 'end');
+    expect(hold(a.content, 0)).toBe(-120);
+    expect(hold(b.content, 0)).toBe(0);
+    b.content.getAnimations()[0]!.finish();
+    await expect.poll(() => b.content.getAnimations()).toEqual([]);
+
+    changes.length = 0;
+    const gesture = await swipe(b.row, slowly(30), { restBeforeRelease: 60 });
+    gesture.escape();
+    expect(api.open()).toEqual({ key: 'b', side: 'end' });
+    expect(changes).toEqual([]);
+    expect(Math.round(hold(b.content, 0))).toBe(-90);
+  });
+
+  it('leaves no animation behind when the instance stops', async () => {
+    const { rows, instance } = mount({ options: { spring } });
+    const { row, content } = rows.get('a')!;
+    (await swipe(row, slowly(-80), { restBeforeRelease: 60 })).release();
+    expect(content.getAnimations()).toHaveLength(1);
+    instance.stop();
+    expect(content.getAnimations()).toEqual([]);
+    expect(content.style.translate).toBe('var(--swipe-x, 0px)');
+  });
+
+  it('starts none when the instance stops in the middle of a swipe', async () => {
+    const { rows, instance } = mount({ options: { spring } });
+    const { row, content } = rows.get('a')!;
+    await swipe(row, slowly(-80));
+    instance.stop();
+    await wait(20);
+    expect(content.getAnimations()).toEqual([]);
   });
 });

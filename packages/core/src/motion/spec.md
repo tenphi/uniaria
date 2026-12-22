@@ -51,7 +51,7 @@ A spring as a CSS curve. DOM-free, so it also runs at build time.
 
 ```ts
 springEasing({ response: 0.35, dampingRatio: 0.85 });
-// { easing: 'linear(0, 0.012, …, 1)', duration: 379 }
+// { easing: 'linear(0, 0.0025 0.78%, …, 1)', duration: 511 }
 ```
 
 | Parameter      | Type     | Notes                                                         |
@@ -60,8 +60,13 @@ springEasing({ response: 0.35, dampingRatio: 0.85 });
 | `dampingRatio` | `number` | `1` settles without overshoot, less bounces                   |
 | `velocity`     | `number` | The speed it starts with, in distances per ms. `0` by default |
 
-`@uniaria/styles` then offers a spring as a token
-(`$uni-overlay-transition` set to one), with no JavaScript on the page.
+It ends once a thousandth of the spring's swing is left: under half a pixel
+for 400.
+
+`@uniaria/styles` takes a spring as a token, with no JavaScript on the page:
+`$uni-dialog-easing` beside `$uni-dialog-transition`, and
+`$uni-overlay-easing` beside `$uni-overlay-transition`. Both are `ease-out`
+until a theme sets them, so the default look, Cube UI Kit's, is as it was.
 
 ## Step 2: `createSpring()`
 
@@ -82,26 +87,42 @@ await sheet.settled;
 - **Interrupting:** `to()` reads the running spring's position and speed from
   `solveSpring`, not from the computed style, so it forces no layout.
 - **How it plays:** keyframes sampled from the solver, since a curve can't
-  describe a spring that starts at speed on its target. The end value stays
-  as an inline style, and `stop()` and `cancel()` remove or keep it.
+  describe a spring that starts at speed on its target. A line between two
+  of them stays within half a pixel over 400. A CSS variable isn't
+  registered, so the browser jumps from one keyframe to the next: it gets
+  one per frame of a 120 Hz screen.
+- **What stays:** the end value is the inline style from the start, under
+  the animation. `stop()` keeps the element where it is; `cancel()` puts
+  back the inline styles the element had.
 - **In a definition,** it runs in a `partEffect()` and stops with the
   instance.
-- **First users:** `createSwipeActions`' release, then Drawer.
+- **`useSpring(ref, options)`** in `@uniaria/react/motion` and
+  `@uniaria/vue/motion` cancels on unmount and takes the latest options.
+- **First users:** `createSwipeActions`, whose `spring` option settles a row
+  at the speed it was let go with (passed in, so a page without springs
+  loads none), then Drawer.
 
 ## Step 3: `createLayoutMotion()`
 
 Items that slide to their new place when a list changes: a reorder, a removed
 tag, a sorted table, a stack of toasts.
 
-- It keeps the last place of each rendered item, measures after the binder
-  has written a change, and plays the difference as a spring on `translate`.
-  Several changes in one flush are one motion.
+- It keeps the last place of each rendered item, measures after a change, and
+  plays the difference as a spring on `translate`.
+- **When it measures:** in a microtask after items attach or detach, or
+  after `watch()` changes (what the order comes from). React and Vue report
+  a removed element before they remove it, so measuring at once would read
+  the old layout. Several changes in one update are one motion.
+- **A place is a layout offset,** from the container: a scroll or an item's
+  own motion doesn't change it. A `ResizeObserver` keeps the places right
+  when something else moves the items, which slides nothing.
 - Items that enter or leave are the consumer's CSS. An item that a framework
   removed is gone: UniAria never keeps a node the consumer dropped.
 - It measures only rendered items, so a virtualized list costs what is on
   screen.
-- **Options:** the item part, the spring, and `stagger` in ms from one item
-  to the next.
+- **Options:** the item part, the spring, `watch`, the container part (the
+  root by default), and `stagger` in ms from one item to the next.
+  `update()` measures after a change it can't hear of.
 
 ## What it leaves out
 
@@ -129,6 +150,7 @@ tag, a sorted table, a stack of toasts.
   waits for a spring; reduced motion; no renders in React and Vue; stopping
   with the instance leaves no animation.
 - **Size:** a limit of its own. Aim: 1 kB for step 1, 4 kB for all three.
+  Built: 0.9 and 2.6 kB.
 
 ## Resolved questions
 

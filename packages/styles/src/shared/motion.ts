@@ -6,7 +6,9 @@ import type { Styles } from '@tenphi/tasty';
  * opening overlay `entering` and a closing one `exiting`, and waits for
  * these transitions before it hides it. Opacity is linear, movement and
  * scale ease out; under reduced motion nothing transitions, so overlays
- * show and hide at once.
+ * show and hide at once. A popover, a dialog and a toast take their easing
+ * from a token beside their duration, so a theme can make it a spring
+ * (`springEasing()` of `@uniaria/core/motion`).
  *
  * An overlay is `entering` from its first style (UniAria shows it once the
  * state is written), so opening needs no `transition: none`: it starts from
@@ -102,7 +104,7 @@ export const popoverMotionStyles = {
     'placement=right': 'left',
   },
   transition: {
-    '': 'opacity $uni-overlay-transition linear, scale $uni-overlay-transition ease-out',
+    '': 'opacity $uni-overlay-transition linear, scale $uni-overlay-transition $uni-overlay-easing',
     '@uni-reduced-motion': false,
   },
 } satisfies Styles;
@@ -115,7 +117,7 @@ export const dialogMotionStyles = {
   opacity: { '': 1, 'entering | exiting': 0 },
   translate: { '': 'none', 'entering | exiting': '0 -3x' },
   transition: {
-    '': 'opacity $uni-dialog-transition linear, translate $uni-dialog-transition ease-out',
+    '': 'opacity $uni-dialog-transition linear, translate $uni-dialog-transition $uni-dialog-easing',
     '@uni-reduced-motion': false,
   },
 
@@ -147,7 +149,7 @@ export const toastMotionStyles = {
     '@own(exiting & swipe)': '($swipe-x * 2) ($swipe-y * 2 + $stack-y)',
   },
   transition: {
-    '': 'opacity $uni-dialog-transition linear, translate $uni-dialog-transition ease-out, scale $uni-dialog-transition ease-out',
+    '': 'opacity $uni-dialog-transition linear, translate $uni-dialog-transition $uni-dialog-easing, scale $uni-dialog-transition $uni-dialog-easing',
     '@own(swiping)': 'opacity $uni-dialog-transition linear',
     '@uni-reduced-motion': false,
   },

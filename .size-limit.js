@@ -247,6 +247,32 @@ const gesture = [
 ];
 
 /**
+ * Springs as CSS, for one element and for a list's items (motion spec).
+ * @type {Check[]}
+ */
+const motion = [
+  {
+    name: '@uniaria/core/motion: springEasing',
+    path: 'packages/core/dist/motion/index.js',
+    import: { 'packages/core/dist/motion/index.js': '{ springEasing }' },
+  },
+  {
+    name: '@uniaria/core/motion',
+    path: 'packages/core/dist/motion/index.js',
+    import: {
+      'packages/core/dist/motion/index.js':
+        '{ springEasing, createSpring, createLayoutMotion }',
+    },
+  },
+  ...Object.entries(ADAPTERS).map(([name, { ignore }]) => ({
+    name: `@uniaria/${name}/motion`,
+    path: named(name, 'motion'),
+    import: { [named(name, 'motion')]: '{ useSpring }' },
+    ignore,
+  })),
+];
+
+/**
  * Storages, preferences, the color scheme and the pointer kind (#362).
  * @type {Check[]}
  */
@@ -297,6 +323,7 @@ const checks = [
   ...agent,
   ...asyncOptions,
   ...gesture,
+  ...motion,
   ...preferences,
 ]
   .map(limited)

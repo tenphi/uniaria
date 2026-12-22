@@ -30,6 +30,7 @@ export default defineConfig({
     disclosure: 'src/disclosure.ts',
     'disclosure-group': 'src/disclosure-group.ts',
     'async-options': 'src/async-options.ts',
+    motion: 'src/motion.ts',
     slider: 'src/slider.ts',
     splitter: 'src/splitter.ts',
     toolbar: 'src/toolbar.ts',

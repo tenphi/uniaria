@@ -48,6 +48,7 @@ export default defineDocsConfig({
               '/guide/forms',
               '/guide/overlays',
               '/guide/collections',
+              '/guide/motion',
             ],
           },
           {
@@ -135,6 +136,7 @@ export default defineDocsConfig({
               '/api/history',
               '/api/async-options',
               '/api/gesture',
+              '/api/motion',
               '/api/preferences',
             ],
           },

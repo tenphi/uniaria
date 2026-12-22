@@ -31,6 +31,7 @@ const entries = {
   '@uniaria/react/disclosure': () => import('./disclosure'),
   '@uniaria/react/disclosure-group': () => import('./disclosure-group'),
   '@uniaria/react/async-options': () => import('./async-options'),
+  '@uniaria/react/motion': () => import('./motion'),
   '@uniaria/react/slider': () => import('./slider'),
   '@uniaria/react/splitter': () => import('./splitter'),
   '@uniaria/react/toolbar': () => import('./toolbar'),

@@ -194,7 +194,10 @@ function touchSession(context: BrowserCommandContext): Promise<CDPSession> {
   return session;
 }
 
-/** Media features Playwright emulates; `null` ends a feature's emulation. */
+/**
+ * Media features Playwright emulates; `null` ends a feature's emulation.
+ * Reduced motion goes back to `no-preference`, as Playwright starts a page.
+ */
 export interface MediaFeatures {
   readonly forcedColors?: 'active' | 'none' | null;
   readonly contrast?: 'more' | 'no-preference' | null;
@@ -209,7 +212,13 @@ export interface MediaFeatures {
 export const uniEmulateMedia: BrowserCommand<
   [features: MediaFeatures]
 > = async (context, features) => {
-  await context.page.emulateMedia(features);
+  // In WebKit on Linux, `null` leaves a page in reduced motion, for every
+  // test file that runs on it later.
+  const { reducedMotion } = features;
+  await context.page.emulateMedia({
+    ...features,
+    ...(reducedMotion === null && { reducedMotion: 'no-preference' }),
+  });
 };
 
 export { screenReaderCommands } from './screen-reader-commands';

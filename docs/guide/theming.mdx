@@ -187,9 +187,20 @@ The sizes and durations:
 | `--uni-font-size-small`, `--uni-line-height-small` | `0.75rem`, `1.125rem`                       | Descriptions, errors and tooltips.                                                  |
 | `--uni-transition`                                 | `80ms`                                      | Hover and press, and the popups of Select, Combobox and Tooltip.                    |
 | `--uni-overlay-transition`                         | `120ms`                                     | A popover opening and closing.                                                      |
-| `--uni-dialog-transition`                          | `250ms`                                     | A dialog and its backdrop opening and closing.                                      |
+| `--uni-dialog-transition`                          | `250ms`                                     | A dialog and its backdrop opening and closing, and a toast.                         |
+| `--uni-overlay-easing`, `--uni-dialog-easing`      | `ease-out`                                  | How a popover, and a dialog or a toast, move in that time.                          |
 | `--uni-z-overlay`                                  | `1000`                                      | Popovers in browsers without the Popover API.                                       |
 | `--uni-quiet-hover`, `--uni-quiet-pressed`         | `.04`, `.06` (light); `.031`, `.046` (dark) | How much of its text color a quiet button mixes into its fill, hovered and pressed. |
+
+To open dialogs on a [spring](./motion.mdx#a-spring-in-css), set both of its
+tokens to what `springEasing()` returns:
+
+```css
+:root {
+  --uni-dialog-transition: 511ms;
+  --uni-dialog-easing: linear(0, 0.0025 0.78%, …, 1);
+}
+```
 
 Controls grow with the text: the sizes are in `rem`, and the control height is
 a minimum. Under `prefers-reduced-motion: reduce`, nothing transitions. The
