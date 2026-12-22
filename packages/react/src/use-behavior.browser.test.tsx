@@ -679,8 +679,54 @@ describe('live DOM properties', () => {
     error.mockRestore();
   });
 
+  it("starts a part a later render adds with the first render's value", () => {
+    function Late(props: { readonly text: string; readonly isShown: boolean }) {
+      const ui = useBehavior(live, { text: props.text });
+      return props.isShown ? <input {...ui.parts.input} /> : null;
+    }
+    const container = render(<Late text="first" isShown={false} />);
+    rerender(<Late text="second" isShown />);
+    const input = container.querySelector('input')!;
+    expect(input.value).toBe('second');
+    // What a form reset goes back to.
+    expect(input.getAttribute('value')).toBe('first');
+  });
+
   it('puts the starting value in server HTML', () => {
     expect(renderToString(<Live text="jane" />)).toContain('value="jane"');
+  });
+});
+
+const partial = (onRead: (part: string) => void) =>
+  defineBehavior({
+    name: 'partial',
+    parts: ['root', 'extra'],
+    props: { label: prop('') },
+    setup: () => ({}),
+    expose: () => ({}),
+    connect: ({ props }) => ({
+      root: { attrs: { 'aria-label': props.label() } },
+      extra: {
+        get attrs() {
+          onRead('extra');
+          return {};
+        },
+      },
+    }),
+  });
+
+describe('a part nobody renders', () => {
+  it('builds no props, on any render', () => {
+    const onRead = vi.fn();
+    const definition = partial(onRead);
+    function Root({ label }: { readonly label: string }) {
+      const ui = useBehavior(definition, { label });
+      return <div {...ui.parts.root} />;
+    }
+    const container = render(<Root label="One" />);
+    rerender(<Root label="Two" />);
+    expect(container.firstElementChild!.ariaLabel).toBe('Two');
+    expect(onRead).not.toHaveBeenCalled();
   });
 });
 

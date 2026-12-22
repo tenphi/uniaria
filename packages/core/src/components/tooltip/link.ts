@@ -132,7 +132,7 @@ export function linkTooltip(ctx: LinkContext, parts: TooltipParts) {
     parts.textFallback === undefined ? parts.focus : parts.textFallback;
   const hovered = () =>
     hoverParts.map((part) => partElement(ctx, part)).find(Boolean) ?? null;
-  const target = ctx.memo(
+  const elements = ctx.memo(
     () =>
       [
         linked(),
@@ -156,6 +156,9 @@ export function linkTooltip(ctx: LinkContext, parts: TooltipParts) {
       };
     },
   );
+
+  // Read on every change of the component, and most have no tooltip.
+  const target = () => (linked() ? elements() : null);
 
   let release: (() => void) | null = null;
   const take = (current: ReturnType<typeof target>) => {

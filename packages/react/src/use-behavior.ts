@@ -18,7 +18,7 @@ import type {
   PropsOf,
   StateOf,
 } from '@uniaria/core';
-import { createInstance, isOwnerDefinition } from '@uniaria/core';
+import { createInstance, isOwnerDefinition, partRecord } from '@uniaria/core';
 import type { Binder, PartProvision } from '@uniaria/core/dom';
 import {
   createBinder,
@@ -42,6 +42,7 @@ import {
 import { OwnerContext, findOwner } from './owner';
 import {
   NATIVE_EVENTS,
+  domEventType,
   reactEventName,
   reactPropName,
   reactPropValue,
@@ -89,22 +90,26 @@ function liveDefaults(props: PartProps): Record<string, unknown> {
   return result;
 }
 
-interface Internal<D extends AnyDefinition> {
-  readonly instance: Instance<D>;
-  readonly binder: Binder;
-  readonly handlers: Map<string, (event: SyntheticEvent) => void>;
-  readonly refs: Map<string, (element: Element | null) => void>;
+/** What a part keeps from one render to the next, once a render read it. */
+interface PartCache {
+  readonly ref: (element: Element | null) => void;
+  /** Its live defaults from the first render. */
+  readonly defaults: Readonly<Record<string, unknown>>;
+  /** Handles every event of the part. */
+  readonly handler: (event: SyntheticEvent) => void;
+}
+
+/** What a component with items keeps for them. */
+interface ItemState {
   /** Per item part and event type; the key comes from the element. */
-  readonly itemHandlers: Map<string, (event: SyntheticEvent) => void>;
+  readonly handlers: Map<string, (event: SyntheticEvent) => void>;
   /** Per item part, for `NATIVE_EVENTS`; the key comes from the element. */
-  readonly itemListeners: Map<string, (event: Event) => void>;
-  /** The element each part, or item, listens on for `NATIVE_EVENTS`. */
-  readonly listened: Map<string, Element>;
+  readonly listeners: Map<string, (event: Event) => void>;
   /**
    * Per item part and key: its ref, its live defaults from its first
    * render, and the props it last rendered.
    */
-  readonly items: Map<
+  readonly cache: Map<
     string,
     {
       readonly ref: (element: Element | null) => void;
@@ -112,12 +117,11 @@ interface Internal<D extends AnyDefinition> {
       rendered?: { readonly props: PartProps; readonly react: ReactPartProps };
     }
   >;
-  readonly getItemProps: (part: string, key: string) => ReactPartProps;
   /**
    * Items rendered since the owner last committed, by part and key, with
    * the store's version they rendered at; an item that unmounts leaves.
    */
-  readonly renderedItems: Map<string, number>;
+  readonly rendered: Map<string, number>;
   /**
    * Item elements React attached or detached since the last flush, per part
    * and key: each row has its own ref, so a commit that swaps a range of
@@ -127,14 +131,24 @@ interface Internal<D extends AnyDefinition> {
     string,
     { readonly part: string; readonly key: string; element: Element | null }
   >;
-  /** Default props from the first render, kept stable after it. */
-  readonly defaults: Map<string, Readonly<Record<string, unknown>>>;
-  /** Elements whose attributes were checked against the render. */
-  readonly checked: WeakSet<Element>;
+}
+
+interface Internal<D extends AnyDefinition> {
+  readonly instance: Instance<D>;
+  readonly binder: Binder;
+  /** The parts a render has read. */
+  readonly parts: Record<string, PartCache>;
+  /** From the first item props a render asks for. */
+  items?: ItemState;
+  readonly getItemProps: (part: string, key: string) => ReactPartProps;
+  /** The element each part, or item, listens on for `NATIVE_EVENTS`. */
+  listened?: Map<string, Element>;
+  /** What `connect()` returned for the first render: the parts' `defaults`. */
+  first?: Readonly<Record<string, PartProps>>;
   /** Whether the instance's owner came from React context. */
   isLinkedByContext: boolean;
   /** The inherited links that came from React context. */
-  readonly keysLinkedByContext: Set<LinkKey>;
+  keysLinkedByContext?: Set<LinkKey>;
   /** The owner provided on its part elements while started. */
   provision?: PartProvision;
   /** The props of the last render React committed, or of the first render. */
@@ -144,7 +158,7 @@ interface Internal<D extends AnyDefinition> {
   latestProps?: BehaviorProps<D>;
   rendered?: {
     readonly connected: unknown;
-    readonly parts: Record<string, ReactPartProps>;
+    readonly parts: Readonly<Record<string, ReactPartProps>>;
   };
 }
 
@@ -174,6 +188,17 @@ const syncing = new WeakSet<object>();
  * commit gives the render's props back.
  */
 const rendered = new Set<Internal<AnyDefinition>>();
+
+/** Elements whose attributes were checked against the render, in development. */
+const checked = new WeakMap<Element, object>();
+
+/** Whether `element` is new to `instance`, which has seen it from now on. */
+function isUnchecked(element: Element | null, instance: object): boolean {
+  if (!element || !isDevelopmentMode) return false;
+  if (checked.get(element) === instance) return false;
+  checked.set(element, instance);
+  return true;
+}
 
 /** The instance behind each handle `useBehavior` returned. */
 const internalOf = new WeakMap<object, Internal<AnyDefinition>>();
@@ -236,20 +261,20 @@ function checkOwnership<D extends AnyDefinition>(
  * has no prop for, and no longer on the element `id` had before.
  */
 function listenNatively(
-  listened: Map<string, Element>,
+  internal: Pick<Internal<AnyDefinition>, 'listened'>,
   id: string,
   element: Element | null,
   on: PartProps['on'],
   listener: (event: Event) => void,
 ): void {
-  const previous = listened.get(id);
+  const previous = internal.listened?.get(id);
   if (previous === element) return;
-  listened.delete(id);
+  internal.listened?.delete(id);
   for (const type of NATIVE_EVENTS) {
     previous?.removeEventListener(type, listener);
     if (!element || !on?.[type]) continue;
     element.addEventListener(type, listener);
-    listened.set(id, element);
+    (internal.listened ??= new Map()).set(id, element);
   }
 }
 
@@ -280,13 +305,24 @@ function toReactAttrs(
  * its items attached.
  */
 function flushAttaching<D extends AnyDefinition>(internal: Internal<D>): void {
-  if (internal.attaching.size === 0) return;
-  const list = Array.from(internal.attaching.values());
-  internal.attaching.clear();
+  const attaching = internal.items?.attaching;
+  if (!attaching?.size) return;
+  const list = Array.from(attaching.values());
+  attaching.clear();
   internal.instance.batch(() => {
     for (const { part, key, element } of list) {
       internal.binder.attachItem(part, key, element);
     }
+  });
+}
+
+function itemsOf<D extends AnyDefinition>(internal: Internal<D>): ItemState {
+  return (internal.items ??= {
+    handlers: new Map(),
+    listeners: new Map(),
+    cache: new Map(),
+    rendered: new Map(),
+    attaching: new Map(),
   });
 }
 
@@ -299,20 +335,21 @@ function createGetItemProps<D extends AnyDefinition>(
   internal: () => Internal<D>,
 ): (part: string, key: string) => ReactPartProps {
   return (part, key) => {
-    const { instance, binder, itemHandlers, items, renderedItems } = internal();
+    const { instance, binder } = internal();
+    const items = itemsOf(internal());
     const props = instance.connectItem(part as never, key);
     const id = `${part}\n${key}`;
-    renderedItems.set(id, instance.getSnapshot());
-    let item = items.get(id);
+    items.rendered.set(id, instance.getSnapshot());
+    let item = items.cache.get(id);
     if (!item) {
       const ref = (element: Element | null) => {
         const current = internal();
-        const entry = current.items.get(id);
-        if (element && isDevelopmentMode && !current.checked.has(element)) {
-          current.checked.add(element);
-          checkOwnership(current, part, element, entry?.rendered?.props);
+        const { cache, rendered, attaching, listeners } = itemsOf(current);
+        const entry = cache.get(id);
+        if (isUnchecked(element, current.instance)) {
+          checkOwnership(current, part, element!, entry?.rendered?.props);
         }
-        let listener = current.itemListeners.get(part);
+        let listener = listeners.get(part);
         if (!listener) {
           listener = (event: Event) => {
             const target = current.binder.itemOf(
@@ -323,22 +360,22 @@ function createGetItemProps<D extends AnyDefinition>(
               .connectItem(target.part as never, target.key)
               .on?.[event.type]?.(event as never);
           };
-          current.itemListeners.set(part, listener);
+          listeners.set(part, listener);
         }
         listenNatively(
-          current.listened,
+          current,
           id,
           element,
           entry?.rendered?.props.on,
           listener,
         );
-        const pending = current.attaching.get(id);
+        const pending = attaching.get(id);
         if (pending) pending.element = element;
         else {
-          if (current.attaching.size === 0) {
+          if (attaching.size === 0) {
             queueMicrotask(() => flushAttaching(current));
           }
-          current.attaching.set(id, { part, key, element });
+          attaching.set(id, { part, key, element });
         }
         // An item that unmounts takes its cache with it; a remount gets a
         // new ref, and the old one's detach leaves the new one's alone. Its
@@ -347,12 +384,12 @@ function createGetItemProps<D extends AnyDefinition>(
         // list scrolled through thousands of rows would keep them all. The
         // rewrite covers the items the owner renders in its own commit.
         if (!element && entry?.ref === ref) {
-          current.items.delete(id);
-          current.renderedItems.delete(id);
+          cache.delete(id);
+          rendered.delete(id);
         }
       };
       item = { ref };
-      items.set(id, item);
+      items.cache.set(id, item);
     }
     if (item.rendered?.props === props) return item.rendered.react;
     // From the item's first render only, as a part's: a later default would
@@ -364,7 +401,7 @@ function createGetItemProps<D extends AnyDefinition>(
       // Listened for on the element: the ref.
       if (name === undefined) continue;
       const handlerKey = `${part}:${type}`;
-      let handler = itemHandlers.get(handlerKey);
+      let handler = items.handlers.get(handlerKey);
       if (!handler) {
         handler = (event: SyntheticEvent) => {
           const target = binder.itemOf(event.currentTarget as Element);
@@ -373,7 +410,7 @@ function createGetItemProps<D extends AnyDefinition>(
             .connectItem(target.part as never, target.key)
             .on?.[type]?.(event.nativeEvent as never);
         };
-        itemHandlers.set(handlerKey, handler);
+        items.handlers.set(handlerKey, handler);
       }
       result[name] = handler;
     }
@@ -396,14 +433,14 @@ const NO_ITEMS: readonly string[] = [];
 function itemsRenderedBeforeFlush(
   internal: Internal<AnyDefinition>,
 ): readonly string[] {
-  const { instance, renderedItems } = internal;
-  if (renderedItems.size === 0) return NO_ITEMS;
-  const version = instance.getSnapshot();
+  const rendered = internal.items?.rendered;
+  if (!rendered?.size) return NO_ITEMS;
+  const version = internal.instance.getSnapshot();
   const ids: string[] = [];
-  for (const [id, rendered] of renderedItems) {
-    if (rendered !== version) ids.push(id);
+  for (const [id, renderedAt] of rendered) {
+    if (renderedAt !== version) ids.push(id);
   }
-  renderedItems.clear();
+  rendered.clear();
   return ids;
 }
 
@@ -417,7 +454,7 @@ function rewriteStaleItems(
 ): void {
   const { instance, binder, items } = internal;
   for (const id of ids) {
-    const rendered = items.get(id)?.rendered;
+    const rendered = items?.cache.get(id)?.rendered;
     if (!rendered) continue;
     const at = id.indexOf('\n');
     const part = id.slice(0, at);
@@ -428,69 +465,70 @@ function rewriteStaleItems(
   }
 }
 
+/** A part's ref, live defaults and handlers, kept for every later render. */
+function partCache<D extends AnyDefinition>(
+  internal: Internal<D>,
+  part: string,
+): PartCache {
+  const { instance, binder } = internal;
+  const latest = () =>
+    (instance.connect() as Readonly<Record<string, PartProps>>)[part];
+  const listener = (event: Event) =>
+    latest()?.on?.[event.type]?.(event as never);
+  return {
+    ref: (element) => {
+      // Once per element: one attached again (StrictMode does) carries what
+      // the binder wrote since the render.
+      if (isUnchecked(element, instance)) {
+        checkOwnership(internal, part, element!);
+      }
+      listenNatively(internal, part, element, latest()?.on, listener);
+      binder.attach(part, element);
+    },
+    // From the first render only: a later default would reset the value
+    // attribute, which a form reset goes back to.
+    defaults: liveDefaults(internal.first![part]!),
+    // Calls the handler from the latest connect() with the native event.
+    handler: (event) => {
+      const on = latest()?.on;
+      const type = on && domEventType(event.type, on);
+      if (type) on[type]!(event.nativeEvent as never);
+    },
+  };
+}
+
+function toReactPart<D extends AnyDefinition>(
+  internal: Internal<D>,
+  part: string,
+  props: PartProps,
+): ReactPartProps {
+  const { ref, defaults, handler } = (internal.parts[part] ??= partCache(
+    internal,
+    part,
+  ));
+  const result = toReactAttrs(props, { ...defaults });
+  for (const type of Object.keys(props.on ?? {})) {
+    const name = reactEventName(type);
+    // Listened for on the element: the ref.
+    if (name !== undefined) result[name] = handler;
+  }
+  result.ref = ref;
+  return result as ReactPartProps;
+}
+
+/**
+ * Each part's React props, made when the JSX first reads the part: most
+ * components have parts most uses never render (#457).
+ */
 function toReactParts<D extends AnyDefinition>(
   internal: Internal<D>,
   connected: Readonly<Record<string, PartProps>>,
-): Record<string, ReactPartProps> {
-  const { instance, binder, handlers, refs, defaults } = internal;
-  const parts: Record<string, ReactPartProps> = {};
-  for (const [part, props] of Object.entries(connected)) {
-    const result: Record<string, unknown> = {};
-    // From the first render only: a later default would reset the value
-    // attribute, which a form reset goes back to.
-    let initial = defaults.get(part);
-    if (!initial) {
-      initial = liveDefaults(props);
-      defaults.set(part, initial);
-    }
-    Object.assign(result, initial);
-    toReactAttrs(props, result);
-    // Handlers keep their identity across renders and call the handler from
-    // the latest connect() with the native event.
-    for (const type of Object.keys(props.on ?? {})) {
-      const name = reactEventName(type);
-      // Listened for on the element: the ref.
-      if (name === undefined) continue;
-      const key = `${part}:${type}`;
-      let handler = handlers.get(key);
-      if (!handler) {
-        handler = (event: SyntheticEvent) => {
-          const latest = instance.connect() as Readonly<
-            Record<string, PartProps>
-          >;
-          latest[part]?.on?.[type]?.(event.nativeEvent as never);
-        };
-        handlers.set(key, handler);
-      }
-      result[name] = handler;
-    }
-    let ref = refs.get(part);
-    if (!ref) {
-      const latest = () =>
-        (instance.connect() as Readonly<Record<string, PartProps>>)[part];
-      const listener = (event: Event) =>
-        latest()?.on?.[event.type]?.(event as never);
-      ref = (element: Element | null) => {
-        // Once per element: one attached again (StrictMode does) carries
-        // what the binder wrote since the render.
-        if (element && isDevelopmentMode && !internal.checked.has(element)) {
-          internal.checked.add(element);
-          checkOwnership(internal, part, element);
-        }
-        listenNatively(
-          internal.listened,
-          part,
-          element,
-          latest()?.on,
-          listener,
-        );
-        binder.attach(part, element);
-      };
-      refs.set(part, ref);
-    }
-    parts[part] = { ...result, ref };
-  }
-  return parts;
+): Readonly<Record<string, ReactPartProps>> {
+  const read: Record<string, ReactPartProps> = {};
+  return partRecord(
+    internal.instance.definition,
+    (part) => (read[part] ??= toReactPart(internal, part, connected[part]!)),
+  );
 }
 
 /**
@@ -514,19 +552,9 @@ export function useBehavior<D extends AnyDefinition>(
     ref.current = {
       instance,
       binder: createBinder(instance),
-      handlers: new Map(),
-      refs: new Map(),
-      itemHandlers: new Map(),
-      itemListeners: new Map(),
-      listened: new Map(),
-      items: new Map(),
+      parts: {},
       getItemProps: createGetItemProps(() => ref.current!),
-      renderedItems: new Map(),
-      attaching: new Map(),
-      defaults: new Map(),
-      checked: new WeakSet(),
       isLinkedByContext: false,
-      keysLinkedByContext: new Set(),
       committed: props,
     };
   } else {
@@ -563,9 +591,9 @@ export function useBehavior<D extends AnyDefinition>(
     const found = own === undefined ? findOwner(scope, key) : undefined;
     if (found) {
       instance.link(found, key);
-      internal.keysLinkedByContext.add(key);
+      (internal.keysLinkedByContext ??= new Set()).add(key);
     } else {
-      if (internal.keysLinkedByContext.delete(key)) {
+      if (internal.keysLinkedByContext?.delete(key)) {
         instance.link(undefined, key);
       }
       if (own === undefined) keysByDom.push(key);
@@ -664,6 +692,7 @@ export function useBehavior<D extends AnyDefinition>(
   });
 
   const connected = instance.connect();
+  internal.first ??= connected;
   if (internal.rendered?.connected !== connected) {
     internal.rendered = {
       connected,

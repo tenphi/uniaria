@@ -26,8 +26,8 @@
  *
  * A definition that composes Button can give it a long press through its
  * internal `api.setLongPress()` (Menu's trigger in long press mode, Menu
- * spec, Pointer and touch): `createPress`'s long press, its description
- * named by the root while long press is on. Button's own props have none.
+ * spec, Pointer and touch): `createPress`'s long press, with a description
+ * of its own, which the root names. Button's own props have none.
  */
 
 import {
@@ -36,13 +36,14 @@ import {
   createFocus,
   createHover,
   createPending,
-  createPress,
+  isDevelopmentMode,
   mergeHandlers,
   partEffect,
   partElement,
   warn,
 } from '../../dom';
 import type { DomPartProps, PressEvent } from '../../dom';
+import { createPlainPress } from '../../dom/press';
 import { defineBehavior, event, prop } from '../../runtime';
 import { linkTooltip, relationAttributes, tooltipLink } from '../tooltip/link';
 
@@ -84,8 +85,11 @@ export interface ButtonLongPress {
   /** Whether a long press is on now; off, Button presses as usual. */
   isEnabled(): boolean;
   onLongPress(event: PressEvent): void;
-  /** The hidden description that tells how to long press, or the way around it. */
-  description(): string | undefined;
+  /**
+   * The id of the hidden description that tells how to long press, or the
+   * way around it (`createDescription`); `undefined` for none now.
+   */
+  descriptionId(): string | undefined;
 }
 
 function role(isLink: boolean, isNative: boolean, isDisabled: boolean) {
@@ -152,7 +156,7 @@ export const button = defineBehavior({
     });
 
     let longPress: ButtonLongPress | undefined;
-    const press = createPress(ctx, {
+    const press = createPlainPress(ctx, {
       part: 'root',
       // Pending refuses presses as disabled does, and prevents the click
       // that would submit a form or follow a link again (Pending).
@@ -169,7 +173,6 @@ export const button = defineBehavior({
       get onLongPress() {
         return longPress?.isEnabled() ? longPress.onLongPress : undefined;
       },
-      longPressDescription: () => longPress?.description(),
     });
     // Over the frame while one is rendered: the button, an extra or a gap
     // between them.
@@ -189,16 +192,18 @@ export const button = defineBehavior({
       text: ['label', 'description'],
     });
     // The element adapter reads the tag; React can only check it.
-    partEffect(ctx, 'root', (root) => {
-      const expected = ctx.props.elementType();
-      if (ctx.props.href() !== undefined) return;
-      if (root.localName !== expected) {
-        warn(
-          `button: the root is <${root.localName}> but elementType is "${expected}". ` +
-            `Pass elementType="${root.localName}" so it gets the right role and keyboard handling.`,
-        );
-      }
-    });
+    if (isDevelopmentMode) {
+      partEffect(ctx, 'root', (root) => {
+        const expected = ctx.props.elementType();
+        if (ctx.props.href() !== undefined) return;
+        if (root.localName !== expected) {
+          warn(
+            `button: the root is <${root.localName}> but elementType is "${expected}". ` +
+              `Pass elementType="${root.localName}" so it gets the right role and keyboard handling.`,
+          );
+        }
+      });
+    }
     return {
       tooltip,
       isRendered,
@@ -214,7 +219,7 @@ export const button = defineBehavior({
         focus.handlers,
       ),
       frameHandlers: hover.handlersFor('frame'),
-      longPressDescriptionId: press.descriptionId,
+      longPressDescriptionId: () => longPress?.descriptionId(),
       /** For a composing definition only: see the module notes. */
       setLongPress: (options: ButtonLongPress) => {
         longPress = options;

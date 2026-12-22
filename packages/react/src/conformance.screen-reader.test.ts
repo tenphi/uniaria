@@ -24,6 +24,7 @@ import { tooltip } from '@uniaria/core/tooltip';
 import { runConformance } from '@uniaria/testing/browser';
 
 import { reactAdapter, registerDefinitions } from './conformance-adapter';
+import { REACHED } from './conformance-run';
 
 registerDefinitions([
   autocomplete,
@@ -43,4 +44,4 @@ registerDefinitions([
   toggleButton,
   tooltip,
 ]);
-runConformance(reactAdapter, suites, { phase: 7, screenReader: true });
+runConformance(reactAdapter, suites, { phase: REACHED, screenReader: true });

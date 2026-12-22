@@ -37,6 +37,7 @@ import type { ChangeOptions } from './change';
 import { createChangeDetails } from './change';
 import type { ObservedChange } from './observe';
 import { reportChange } from './observe';
+import { recordOf, sharedRecordOf } from './record';
 import type { BindableSpec, EventsSchema, PropsSchema } from './schema';
 import { callbackName, stateName } from './schema';
 import { createStore } from './store';
@@ -204,13 +205,71 @@ let counter = 0;
  */
 const propsVersions = new WeakMap<object, () => number>();
 
-/** Each part a prop names the id of (`idOf`), with that prop. */
-function idProps(definition: AnyDefinition): ReadonlyMap<string, string> {
-  const result = new Map<string, string>();
-  for (const info of definition.schema.props) {
-    if (info.idOf !== undefined) result.set(info.idOf, info.key);
+/** What every instance of a definition shares, worked out once. */
+interface Facts {
+  /** Each part a prop names the id of (`idOf`), with that prop. */
+  readonly idProps: ReadonlyMap<string, string>;
+  /** Each part's and item part's marker (root AGENTS.md → Part markers). */
+  readonly markers: ReadonlyMap<string, readonly [string, string]>;
+  /** The links it may read, never changed. */
+  readonly links: ReadonlySet<LinkKey>;
+  /** A record with a value per part. */
+  readonly partRecord: ReturnType<typeof recordOf>;
+}
+
+const factsOf = new WeakMap<AnyDefinition, Facts>();
+
+function facts(definition: AnyDefinition): Facts {
+  let result = factsOf.get(definition);
+  if (!result) {
+    const idProps = new Map<string, string>();
+    for (const info of definition.schema.props) {
+      if (info.idOf !== undefined) idProps.set(info.idOf, info.key);
+    }
+    const outside: readonly string[] = definition.outsideParts ?? [];
+    const markers = new Map(
+      [...definition.parts, ...(definition.itemParts ?? [])].map(
+        (part: string) =>
+          [
+            part,
+            partMarker(definition.name, part, outside.includes(part)),
+          ] as const,
+      ),
+    );
+    result = {
+      idProps,
+      markers,
+      links: new Set(definition.links),
+      partRecord: recordOf(definition.parts),
+    };
+    factsOf.set(definition, result);
   }
   return result;
+}
+
+/**
+ * For adapters: a record with a value per part of `definition`, read
+ * through `read` when someone reads the part.
+ */
+export const partRecord = <T>(
+  definition: AnyDefinition,
+  read: (part: string) => T,
+): Readonly<Record<string, T>> => facts(definition).partRecord(read);
+
+/** One handle per owner or linked instance, so it is stable while it is the same. */
+const handles = new WeakMap<Instance, Owned<AnyDefinition>>();
+
+function handleOf(owner: Instance): Owned<AnyDefinition> {
+  let handle = handles.get(owner);
+  if (!handle) {
+    handle = {
+      instance: owner,
+      api: owner.api,
+      state: () => owner.getState(),
+    };
+    handles.set(owner, handle);
+  }
+  return handle;
 }
 
 /**
@@ -279,28 +338,29 @@ export function createInstance<D extends AnyDefinition>(
   };
   // Item parts: elements per part and key, and connectItem() results cached
   // per part and key until every item (`allVersion`) or the key is
-  // invalidated.
-  const itemElements = new Map<string, Map<string, unknown>>();
-  const itemCache = new Map<
-    string,
-    { all: number; key: number; props: PartProps }
-  >();
-  const keyVersions = new Map<string, number>();
+  // invalidated. Like every map here, only for an instance that uses it: a
+  // page has thousands of buttons, and an empty map is 200 bytes (#457).
+  const items = definition.itemParts && {
+    elements: new Map<string, Map<string, unknown>>(),
+    cache: new Map<string, { all: number; key: number; props: PartProps }>(),
+    versions: new Map<string, number>(),
+    listeners: new Set<(keys: readonly string[] | null) => void>(),
+  };
   let allVersion = 0;
-  const itemListeners = new Set<(keys: readonly string[] | null) => void>();
   const markItems = (keys: readonly string[] | null) => {
+    if (!items) return;
     if (keys === null) allVersion++;
     else {
       for (const key of keys) {
-        keyVersions.set(key, (keyVersions.get(key) ?? 0) + 1);
+        items.versions.set(key, (items.versions.get(key) ?? 0) + 1);
       }
     }
-    for (const listener of Array.from(itemListeners)) listener(keys);
+    for (const listener of Array.from(items.listeners)) listener(keys);
   };
   // Not a change of state: connect() and expose() stay cached, and the
   // flush only lets the binder write the items.
   const invalidateItems = (keys?: Iterable<string>) => {
-    if (!definition.itemParts) return;
+    if (!items) return;
     const list = keys === undefined ? null : Array.from(keys);
     if (list?.length === 0) return;
     markItems(list);
@@ -311,58 +371,43 @@ export function createInstance<D extends AnyDefinition>(
    * The component's own bindables, each taking the value its prop held as
    * its uncontrolled one (`shouldKeepControlledValue`).
    */
-  const keepers = new Map<string, (value: unknown) => void>();
+  let keepers: Map<string, (value: unknown) => void> | undefined;
   let propsVersion = 0;
   let hasUnsyncedProps = false;
   let isStarted = false;
   const id = options.id ?? `uni-${++counter}`;
   // Part ids (root AGENTS.md → DOM, lifecycle and SSR): the consumer's id on
   // the element, else the prop that names it, else one made from `id`.
-  const adoptedIds = new Map<string, string>();
-  const ownIdProps = idProps(definition);
+  let adoptedIds: Map<string, string> | undefined;
+  const {
+    idProps: ownIdProps,
+    markers,
+    links,
+    partRecord: ownRecord,
+  } = facts(definition);
   /** The id a part has without the consumer's. */
   const ownId = (part: string) =>
     idFrom(ownIdProps, props, part) ?? `${id}-${part}`;
-  const ids: Record<string, string> = {};
-  for (const part of definition.parts) {
-    Object.defineProperty(ids, part, {
-      enumerable: true,
-      get: () => adoptedIds.get(part) ?? ownId(part),
-    });
-  }
-  const elements = new Map<string, unknown>();
+  const ids = ownRecord((part) => adoptedIds?.get(part) ?? ownId(part));
+  const elements: Record<string, unknown> = {};
   let linked: Instance | undefined;
   const currentOwner = () => (props.owner as Instance | undefined) ?? linked;
-  const linkedByKey = new Map<LinkKey, Instance>();
+  let linkedByKey: Map<LinkKey, Instance> | undefined;
   // The key's prop wins: an instance or a handle, and `null` for none
   // (Form spec, Runtime changes 4).
   const currentLink = (key: LinkKey) => {
     const own = linkTarget(props[key.name]);
-    return own === null ? undefined : (own ?? linkedByKey.get(key));
+    return own === null ? undefined : (own ?? linkedByKey?.get(key));
   };
   // What a definition follows of each linked instance (`ctx.link(key,
   // select)`), and what it last selected, from which instance.
-  const selectors = new Map<LinkKey, (api: unknown) => unknown>();
-  const selected = new Map<LinkKey, { target: Instance; value: unknown }>();
-  // One handle per owner, so `ctx.owner()` is stable while it is the same.
-  const handles = new WeakMap<Instance, Owned<AnyDefinition>>();
-  const handleOf = (owner: Instance): Owned<AnyDefinition> => {
-    let handle = handles.get(owner);
-    if (!handle) {
-      handle = {
-        instance: owner,
-        api: owner.api,
-        state: () => owner.getState(),
-      };
-      handles.set(owner, handle);
-    }
-    return handle;
-  };
+  let selectors: Map<LinkKey, (api: unknown) => unknown> | undefined;
+  let selected: Map<LinkKey, { target: Instance; value: unknown }> | undefined;
   // While started, the owner's and linked instances' changes count as this
   // instance's, so the binder re-runs connect() and watchers see them;
   // nothing renders. A key followed through a selector counts only the
   // changes that change what it selects.
-  const following = new Map<Instance, () => void>();
+  let following: Map<Instance, () => void> | undefined;
   /** The keys `target` is linked by now; none when it is the owner. */
   const keysOf = (target: Instance): LinkKey[] | null => {
     if (currentOwner() === target) return null;
@@ -375,37 +420,36 @@ export function createInstance<D extends AnyDefinition>(
     if (keys === null) return changed();
     let hasChanged = false;
     for (const key of keys) {
-      const select = selectors.get(key);
+      const select = selectors?.get(key);
       if (!select) {
         hasChanged = true;
         continue;
       }
       const value = select(target.api);
-      const last = selected.get(key);
+      const last = selected?.get(key);
       if (last?.target === target && Object.is(last.value, value)) continue;
-      selected.set(key, { target, value });
+      (selected ??= new Map()).set(key, { target, value });
       hasChanged = true;
     }
     if (hasChanged) changed();
   };
   const follow = () => {
-    const next = new Set<Instance>();
+    let next: Set<Instance> | undefined;
+    const add = (target: Instance | undefined) => {
+      if (target) (next ??= new Set()).add(target);
+    };
     if (isStarted) {
-      const owner = currentOwner();
-      if (owner) next.add(owner);
-      for (const key of definition.links ?? []) {
-        const target = currentLink(key);
-        if (target) next.add(target);
-      }
+      add(currentOwner());
+      for (const key of definition.links ?? []) add(currentLink(key));
     }
-    for (const [target, stop] of following) {
-      if (next.has(target)) continue;
+    for (const [target, stop] of following ?? []) {
+      if (next?.has(target)) continue;
       stop();
-      following.delete(target);
+      following!.delete(target);
     }
-    for (const target of next) {
-      if (!following.has(target)) {
-        following.set(
+    for (const target of next ?? []) {
+      if (!following?.has(target)) {
+        (following ??= new Map()).set(
           target,
           target.subscribe(() => onLinkedChange(target)),
         );
@@ -414,9 +458,9 @@ export function createInstance<D extends AnyDefinition>(
     // A new link, or none, is selected afresh, and so is every link once
     // stopped: its changes go unseen until the next start, which reads it
     // anew.
-    for (const [key, last] of Array.from(selected)) {
+    for (const [key, last] of Array.from(selected ?? [])) {
       if (!isStarted || currentLink(key) !== last.target) {
-        selected.delete(key);
+        selected!.delete(key);
       }
     }
   };
@@ -441,7 +485,7 @@ export function createInstance<D extends AnyDefinition>(
     if (typeof next === 'function') entry.cleanups.set(key, next);
   };
   const runItemEffects = (entry: ItemEffect) => {
-    for (const [key, element] of itemElements.get(entry.part) ?? []) {
+    for (const [key, element] of items?.elements.get(entry.part) ?? []) {
       runItemEffect(entry, key, element);
     }
   };
@@ -522,7 +566,7 @@ export function createInstance<D extends AnyDefinition>(
     readProps: () => Readonly<Record<string, unknown>>,
     partOf: (part: string) => string | null,
     outerId: (part: string) => string,
-    links: Set<LinkKey>,
+    links: ReadonlySet<LinkKey>,
   ): { api: unknown; view: ViewContext<string, PropsSchema, unknown> } => {
     const readers: Record<string, (() => unknown) | Bindable<unknown>> = {};
     /** What a change report reads its state with (`readWith`). */
@@ -563,7 +607,7 @@ export function createInstance<D extends AnyDefinition>(
         return readProps()[defaultKey] ?? defaultValue;
       };
       if (scoped === definition && options.shouldKeepControlledValue) {
-        keepers.set(key, (value) => {
+        (keepers ??= new Map()).set(key, (value: unknown) => {
           // A bound value stays its source's.
           if (bound() !== null) return;
           const own = isDirty
@@ -671,24 +715,21 @@ export function createInstance<D extends AnyDefinition>(
     // props coming after the consumer's id and before the outer's: its
     // composer's, whose own `idOf` props come before its composer's, so
     // every level agrees on the id of the element they render on.
-    const scopedIdProps = idProps(scoped);
-    const scopedIds: Record<string, string> = {};
-    for (const part of scoped.parts) {
-      const own = partOf(part);
-      Object.defineProperty(scopedIds, part, {
-        enumerable: true,
-        get: () =>
-          // A part left out still gets an id of its own, which nothing
-          // renders.
-          own === null
-            ? `${id}-${scoped.name}-${part}`
-            : (adoptedIds.get(own) ??
-              (scoped === definition
-                ? undefined
-                : idFrom(scopedIdProps, readProps(), part)) ??
-              outerId(part)),
-      });
-    }
+    const { idProps: scopedIdProps, partRecord: scopedRecord } = facts(scoped);
+    const scopedIds: Readonly<Record<string, string>> =
+      scoped === definition
+        ? ids
+        : scopedRecord((part) => {
+            const own = partOf(part);
+            // A part left out still gets an id of its own, which nothing
+            // renders.
+            if (own === null) return `${id}-${scoped.name}-${part}`;
+            return (
+              adoptedIds?.get(own) ??
+              idFrom(scopedIdProps, readProps(), part) ??
+              outerId(part)
+            );
+          });
 
     // The readers match the schema by construction; the generic types can't
     // see that, so they are cast once here.
@@ -751,9 +792,9 @@ export function createInstance<D extends AnyDefinition>(
       },
       element: (part) => {
         const own = partOf(part);
-        return own === null ? null : (elements.get(own) ?? null);
+        return own === null ? null : (elements[own] ?? null);
       },
-      itemElement: (part, key) => itemElements.get(part)?.get(key) ?? null,
+      itemElement: (part, key) => items?.elements.get(part)?.get(key) ?? null,
       itemEffect(part, effect) {
         const entry: ItemEffect = { part, effect, cleanups: new Map() };
         itemEffects.push(entry);
@@ -774,7 +815,10 @@ export function createInstance<D extends AnyDefinition>(
         // and a link passed on is no longer the composer's (composition
         // spec, Runtime changes 3).
         if (!links.has(key)) return undefined;
-        if (select) selectors.set(key, select as (api: unknown) => unknown);
+        if (select) {
+          selectors ??= new Map();
+          selectors.set(key, select as (api: unknown) => unknown);
+        }
         const target = currentLink(key);
         return target?.definition.provides?.includes(key)
           ? (handleOf(target) as never)
@@ -812,7 +856,8 @@ export function createInstance<D extends AnyDefinition>(
               `[uniaria] ${scoped.name} passes the "${key.name}" link to ${child.name}, but only a link both take can be passed on.`,
             );
           }
-          links.delete(key);
+          // A new set: every instance starts with the definition's.
+          links = new Set(Array.from(links).filter((each) => each !== key));
           passed.add(key);
         }
         const composed = scope(
@@ -845,7 +890,7 @@ export function createInstance<D extends AnyDefinition>(
     () => props,
     (part) => part,
     (part) => ids[part]!,
-    new Set(definition.links ?? []),
+    links,
   );
 
   // Subscribed before any adapter, so watchers settle state before the
@@ -866,26 +911,46 @@ export function createInstance<D extends AnyDefinition>(
     });
   });
 
-  // Part markers (root AGENTS.md): `data-uni` on the root, `data-uni-part`
-  // on each part outside it, `data-element` on every other part.
-  const outside = new Set<string>(definition.outsideParts ?? []);
-  const marked = (part: string, attrs: PartProps['attrs']) => {
-    const [attribute, value] = partMarker(
-      definition.name,
-      part,
-      outside.has(part),
+  /** Handlers that each run in a batch, made as their first event comes. */
+  const batched = (
+    on: NonNullable<PartProps['on']>,
+  ): NonNullable<PartProps['on']> => {
+    const made: Record<string, PartHandler> = {};
+    return sharedRecordOf(Object.keys(on).filter((type) => on[type]))(
+      (type) => (made[type] ??= (event) => store.batch(() => on[type]!(event))),
     );
-    return { ...attrs, [attribute]: value };
   };
 
-  const batched = (on: NonNullable<PartProps['on']>) => {
-    const result: Record<string, PartHandler> = {};
-    for (const [type, handler] of Object.entries(on)) {
-      if (handler) {
-        result[type] = (event: never) => store.batch(() => handler(event));
-      }
+  /** A part's props as adapters get them: marked, each handler in a batch. */
+  const finished = (
+    part: string,
+    { attrs, on, style, properties }: PartProps,
+    handlers: PartProps['on'] = on && batched(on),
+  ): PartProps => {
+    const [attribute, value] = markers.get(part)!;
+    return {
+      attrs: { ...attrs, [attribute]: value },
+      ...(handlers ? { on: handlers } : {}),
+      ...(style ? { style } : {}),
+      ...(properties ? { properties } : {}),
+    };
+  };
+
+  /**
+   * Each part's handlers as the definition last returned them, and batched:
+   * most definitions return the same ones every time.
+   */
+  const batchedHandlers: Record<
+    string,
+    { readonly on: PartProps['on']; readonly batched: PartProps['on'] }
+  > = {};
+  const handlersOf = (part: string, on: PartProps['on']): PartProps['on'] => {
+    if (!on) return undefined;
+    let last = batchedHandlers[part];
+    if (last?.on !== on) {
+      last = batchedHandlers[part] = { on, batched: batched(on) };
     }
-    return result;
+    return last.batched;
   };
 
   // The props versions of the owner and the linked instances, summed: each
@@ -906,7 +971,7 @@ export function createInstance<D extends AnyDefinition>(
         changes: number;
         propsVersion: number;
         linkedVersion: number;
-        parts: Record<string, PartProps>;
+        parts: Readonly<Record<string, PartProps>>;
       }
     | undefined;
   let exposed:
@@ -941,7 +1006,7 @@ export function createInstance<D extends AnyDefinition>(
     setProps(next) {
       const previous = props;
       props = next as Readonly<Record<string, unknown>>;
-      for (const [key, keep] of keepers) {
+      for (const [key, keep] of keepers ?? []) {
         if (previous[key] !== undefined && props[key] === undefined) {
           keep(previous[key]);
         }
@@ -949,7 +1014,7 @@ export function createInstance<D extends AnyDefinition>(
       if (havePropsChanged(previous, props)) {
         propsVersion++;
         hasUnsyncedProps = true;
-        if (definition.itemParts) markItems(null);
+        markItems(null);
       }
     },
     sync() {
@@ -965,7 +1030,7 @@ export function createInstance<D extends AnyDefinition>(
       // What connect() and expose() read from an owner or a linked instance
       // may have changed while this one didn't follow it (an id it adopted
       // as its elements attached), so their caches go.
-      if (following.size > 0) changes++;
+      if (following?.size) changes++;
       store.batch(() => {
         for (const watcher of watchers) watcher.value = watcher.read();
         for (const effect of effects) runEffect(effect);
@@ -1021,64 +1086,58 @@ export function createInstance<D extends AnyDefinition>(
         return connected.parts;
       }
       const raw = definition.connect(view) as Record<string, PartProps>;
-      const parts: Record<string, PartProps> = {};
-      for (const part of definition.parts) {
-        const { attrs, on, style, properties } = raw[part]!;
-        parts[part] = {
-          attrs: marked(part, attrs),
-          ...(on ? { on: batched(on) } : {}),
-          ...(style ? { style } : {}),
-          ...(properties ? { properties } : {}),
-        };
-      }
+      // Only the parts someone reads: the ones rendered.
+      const read: Record<string, PartProps> = {};
+      const parts = ownRecord(
+        (part) =>
+          (read[part] ??= finished(
+            part,
+            raw[part]!,
+            handlersOf(part, raw[part]!.on),
+          )),
+      );
       connected = { changes, propsVersion, linkedVersion: linked, parts };
       return parts;
     },
     attach(part, element) {
-      if ((elements.get(part) ?? null) === (element ?? null)) return;
-      if (element == null) elements.delete(part);
-      else elements.set(part, element);
+      if ((elements[part] ?? null) === (element ?? null)) return;
+      elements[part] = element ?? undefined;
       if (isStarted) changed();
     },
-    element: (part) => elements.get(part) ?? null,
+    element: (part) => elements[part] ?? null,
     adoptId(part, value) {
       const next =
         value === undefined || value === '' || value === ownId(part)
           ? undefined
           : value;
-      if (adoptedIds.get(part) === next) return;
-      if (next === undefined) adoptedIds.delete(part);
-      else adoptedIds.set(part, next);
+      if (adoptedIds?.get(part) === next) return;
+      if (next === undefined) adoptedIds?.delete(part);
+      else (adoptedIds ??= new Map()).set(part, next);
       // Item ids may be made from it (Listbox's from the list's).
-      if (definition.itemParts) markItems(null);
+      markItems(null);
       // Even before start: an instance that reads these ids (a radio its
       // group's error, a button its tooltip's root) may already follow it.
       changed();
     },
     connectItem(part, key) {
       const id = `${part}\n${key}`;
-      const version = keyVersions.get(key) ?? 0;
-      const cached = itemCache.get(id);
+      const { cache, versions } = items!;
+      const version = versions.get(key) ?? 0;
+      const cached = cache.get(id);
       if (cached?.all === allVersion && cached.key === version) {
         return cached.props;
       }
-      const raw = definition.connectItem!(view, part, key);
-      const { attrs, on, style, properties } = raw;
-      const result: PartProps = {
-        attrs: marked(part, attrs),
-        ...(on ? { on: batched(on) } : {}),
-        ...(style ? { style } : {}),
-        ...(properties ? { properties } : {}),
-      };
-      itemCache.set(id, { all: allVersion, key: version, props: result });
+      const result = finished(part, definition.connectItem!(view, part, key));
+      cache.set(id, { all: allVersion, key: version, props: result });
       return result;
     },
     attachItem(part, key, element) {
+      const { elements: itemElements, cache, versions } = items!;
       let byKey = itemElements.get(part);
       if ((byKey?.get(key) ?? null) === (element ?? null)) return;
       if (element == null) {
         byKey?.delete(key);
-        itemCache.delete(`${part}\n${key}`);
+        cache.delete(`${part}\n${key}`);
       } else {
         if (!byKey) itemElements.set(part, (byKey = new Map()));
         byKey.set(key, element);
@@ -1092,9 +1151,9 @@ export function createInstance<D extends AnyDefinition>(
         element == null &&
         definition.itemParts!.every((each) => !itemElements.get(each)?.has(key))
       ) {
-        keyVersions.delete(key);
+        versions.delete(key);
         for (const each of definition.itemParts!) {
-          itemCache.delete(`${each}\n${key}`);
+          cache.delete(`${each}\n${key}`);
         }
       }
       if (!isStarted) return;
@@ -1105,24 +1164,24 @@ export function createInstance<D extends AnyDefinition>(
         changed();
       });
     },
-    itemElement: (part, key) => itemElements.get(part)?.get(key) ?? null,
+    itemElement: (part, key) => items?.elements.get(part)?.get(key) ?? null,
     subscribeItems(listener) {
-      itemListeners.add(listener);
+      items?.listeners.add(listener);
       return () => {
-        itemListeners.delete(listener);
+        items?.listeners.delete(listener);
       };
     },
     batch: store.batch,
     link(owner, key) {
-      const previous = key ? linkedByKey.get(key) : linked;
+      const previous = key ? linkedByKey?.get(key) : linked;
       if (owner === previous) return;
       if (!key) linked = owner;
-      else if (owner) linkedByKey.set(key, owner);
-      else linkedByKey.delete(key);
+      else if (owner) (linkedByKey ??= new Map()).set(key, owner);
+      else linkedByKey?.delete(key);
       // A new owner changes what connect() and expose() return.
       propsVersion++;
       hasUnsyncedProps = true;
-      if (definition.itemParts) markItems(null);
+      markItems(null);
     },
     owner: currentOwner,
     linked: currentLink,

@@ -24,5 +24,6 @@ import './text-field';
 import './toggle-button';
 import './tooltip';
 import { elementsAdapter } from './conformance-adapter';
+import { REACHED } from './conformance-run';
 
-runConformance(elementsAdapter, suites, { phase: 7, screenReader: true });
+runConformance(elementsAdapter, suites, { phase: REACHED, screenReader: true });

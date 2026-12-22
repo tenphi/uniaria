@@ -1039,6 +1039,38 @@ const live = defineBehavior({
   }),
 });
 
+describe('a part nobody renders', () => {
+  it('builds no props, on any render', async () => {
+    const onRead = vi.fn();
+    const partial = defineBehavior({
+      name: 'partial',
+      parts: ['root', 'extra'],
+      props: { label: prop('') },
+      setup: () => ({}),
+      expose: () => ({}),
+      connect: ({ props }) => ({
+        root: { attrs: { 'aria-label': props.label() } },
+        extra: {
+          get attrs() {
+            onRead();
+            return {};
+          },
+        },
+      }),
+    });
+    const label = ref('One');
+    const Root = defineComponent(() => {
+      const ui = useBehavior(partial, () => ({ label: label.value }));
+      return () => h('div', ui.parts.root);
+    });
+    const element = render(() => h(Root));
+    label.value = 'Two';
+    await nextTick();
+    expect(element.firstElementChild!.ariaLabel).toBe('Two');
+    expect(onRead).not.toHaveBeenCalled();
+  });
+});
+
 describe('live DOM properties', () => {
   const text = ref('first');
   const Live = defineComponent(() => {
@@ -1056,6 +1088,23 @@ describe('live DOM properties', () => {
     await nextTick();
     expect(input.value).toBe('second');
     // Vue never controls the input: the default stays the first value.
+    expect(input.getAttribute('value')).toBe('first');
+  });
+
+  it("starts a part a later render adds with the first render's value", async () => {
+    text.value = 'first';
+    const isShown = ref(false);
+    const Late = defineComponent(() => {
+      const ui = useBehavior(live, () => ({ text: text.value }));
+      return () => (isShown.value ? h('input', ui.parts.input) : null);
+    });
+    const element = render(() => h(Late));
+    text.value = 'second';
+    isShown.value = true;
+    await nextTick();
+    const input = element.querySelector('input')!;
+    expect(input.value).toBe('second');
+    // What a form reset goes back to.
     expect(input.getAttribute('value')).toBe('first');
   });
 

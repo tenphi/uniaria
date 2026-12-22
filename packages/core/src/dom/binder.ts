@@ -17,7 +17,7 @@
  *
  * Except `id` (owner, 2026-10-19): a part keeps an id the consumer gave its
  * element. The binder reads it as the element attaches, before each write
- * and whenever it changes (a mutation observer, while started), and hands it
+ * and whenever it changes (a mutation observer the page shares), and hands it
  * to the instance (`adoptId()`), so `ids` and every reference follow it; it
  * writes the part's own id only where the element has none. Item parts keep
  * the ids made from their key.
@@ -103,14 +103,18 @@ export interface ItemTarget {
 
 interface Bound {
   readonly element: Element;
-  readonly attrs: Set<string>;
-  readonly style: Set<string>;
+  /** Reads the ids of a named part's binder again (`idObserver()`). */
+  readonly readIds?: () => void;
+  /** Every attribute `connect()` has returned for the part (`namesOf()`). */
+  attrs: ReadonlySet<string>;
+  /** The same for styles. */
+  style: ReadonlySet<string>;
   /** Each live property as the binder last wrote or found it. */
-  readonly properties: Map<string, unknown>;
+  properties?: Map<string, unknown>;
   /** Attributes the binder set on the element, with the value it set. */
-  readonly written: Map<string, string>;
+  written?: Map<string, string>;
   /** Styles the binder set, with the value the element then held. */
-  readonly writtenStyle: Map<string, string>;
+  writtenStyle?: Map<string, string>;
   /**
    * The part's id when the element last held it, written or rendered from
    * the part props: still the part's own while the id changes.
@@ -118,22 +122,36 @@ interface Bound {
   partId?: string;
 }
 
-const newBound = (element: Element): Bound => ({
-  element,
-  attrs: new Set(),
-  style: new Set(),
-  properties: new Map(),
-  written: new Map(),
-  writtenStyle: new Map(),
-});
+/**
+ * Sets of names shared by every element with the same ones: a part returns
+ * the same twenty attributes on a thousand buttons (#457). There are as many
+ * sets as parts have shapes.
+ */
+const nameSets = new Map<string, ReadonlySet<string>>();
+const NO_NAMES: ReadonlySet<string> = new Set();
 
-/** Every part bound to each element, by any binder. */
-const boundOn = new WeakMap<Element, Set<Bound>>();
+/** `known` with every name in `values`: itself while it has them all. */
+function namesOf(
+  known: ReadonlySet<string>,
+  values: Readonly<Record<string, unknown>>,
+): ReadonlySet<string> {
+  const names = Object.keys(values).filter((name) => !known.has(name));
+  if (names.length === 0) return known;
+  const all = [...known, ...names];
+  const id = all.join('\n');
+  let shared = nameSets.get(id);
+  if (!shared) nameSets.set(id, (shared = new Set(all)));
+  return shared;
+}
+
+/** Every part bound to each element, by any binder: nearly always one. */
+const boundOn = new WeakMap<Element, readonly Bound[]>();
 
 function register(entry: Bound): void {
-  let entries = boundOn.get(entry.element);
-  if (!entries) boundOn.set(entry.element, (entries = new Set()));
-  entries.add(entry);
+  const entries = boundOn.get(entry.element) ?? [];
+  if (!entries.includes(entry)) {
+    boundOn.set(entry.element, [...entries, entry]);
+  }
 }
 
 /**
@@ -143,9 +161,9 @@ function register(entry: Bound): void {
  * binder claims and writes them again.
  */
 function unregister(entry: Bound): void {
-  const entries = boundOn.get(entry.element);
-  entries?.delete(entry);
-  if (entries?.size === 0) boundOn.delete(entry.element);
+  const others = boundOn.get(entry.element)?.filter((each) => each !== entry);
+  if (others?.length) boundOn.set(entry.element, others);
+  else boundOn.delete(entry.element);
 }
 
 /**
@@ -155,27 +173,26 @@ function unregister(entry: Bound): void {
  */
 function release(entry: Bound): void {
   const { element } = entry;
+  unregister(entry);
   const others = boundOn.get(element);
-  others?.delete(entry);
-  if (others?.size === 0) boundOn.delete(element);
   const isClaimed = (name: string, kind: 'attrs' | 'style') => {
     for (const other of others ?? []) if (other[kind].has(name)) return true;
     return false;
   };
-  for (const [name, value] of entry.written) {
+  for (const [name, value] of entry.written ?? []) {
     if (element.getAttribute(name) === value && !isClaimed(name, 'attrs')) {
       element.removeAttribute(name);
     }
   }
   const style = (element as HTMLElement).style as
     CSSStyleDeclaration | undefined;
-  for (const [name, value] of entry.writtenStyle) {
+  for (const [name, value] of entry.writtenStyle ?? []) {
     if (style?.getPropertyValue(name) === value && !isClaimed(name, 'style')) {
       style.removeProperty(name);
     }
   }
-  entry.written.clear();
-  entry.writtenStyle.clear();
+  entry.written = undefined;
+  entry.writtenStyle = undefined;
 }
 
 interface BoundItem extends Bound {
@@ -183,6 +200,30 @@ interface BoundItem extends Bound {
   readonly key: string;
   /** The props written last: unchanged cached props need no write. */
   last?: PartProps;
+}
+
+const idObservers = new WeakMap<Window, MutationObserver>();
+
+/**
+ * A window's observer of part ids, one for every binder in it (#457). An
+ * element that stops being a part has nothing bound to it, so a change of
+ * its id reaches nobody.
+ */
+function idObserver(view: Window & typeof globalThis): MutationObserver {
+  let observer = idObservers.get(view);
+  if (!observer) {
+    observer = new view.MutationObserver((records) => {
+      const readers = new Set<() => void>();
+      for (const { target } of records) {
+        for (const { readIds } of boundOn.get(target as Element) ?? []) {
+          if (readIds) readers.add(readIds);
+        }
+      }
+      for (const readIds of readers) readIds();
+    });
+    idObservers.set(view, observer);
+  }
+  return observer;
 }
 
 /** A part element, or an item part's with its key. */
@@ -333,18 +374,18 @@ export function createBinder<D extends AnyDefinition>(
   const onPage = instance as unknown as Instance;
   if (isDevelopmentMode) warnLeftOut(instance.leftOutParts);
   const bound = new Map<string, Bound>();
-  const items = new Map<string, BoundItem>();
-  const itemsByKey = new Map<string, Set<BoundItem>>();
+  /** Only in a component with items. */
+  let items: Map<string, BoundItem> | undefined;
+  let itemsByKey: Map<string, Set<BoundItem>> | undefined;
   const targets = new Map<Element, Target>();
-  const delegated = new Set<string>();
+  /** Only with a host. */
+  let delegated: Set<string> | undefined;
   /** The root the listeners are on, from the first one to the last. */
   let root: Node | undefined;
   let unsubscribe: (() => void) | undefined;
   let unsubscribeItems: (() => void) | undefined;
   /** Keys of items to write on the next apply, or `'all'`. */
   let pending: Set<string> | 'all' = 'all';
-  /** Watches the parts' ids while started. */
-  let idObserver: MutationObserver | undefined;
 
   /**
    * Hands the instance the id the consumer gave a part's element: one that
@@ -360,7 +401,7 @@ export function createBinder<D extends AnyDefinition>(
     // The part's id as it was (its id prop changed): the write that follows
     // brings it up to date.
     if (value !== undefined && value === entry.partId) return;
-    entry.written.delete('id');
+    entry.written?.delete('id');
     instance.adoptId(part as never, value);
     entry.partId = value;
   };
@@ -371,21 +412,14 @@ export function createBinder<D extends AnyDefinition>(
     });
   };
 
+  /** Hears of a change of the element's id while started. */
   const observeId = (element: Element): void => {
-    if (!unsubscribe) return;
     const view = element.ownerDocument.defaultView;
-    if (!view) return;
-    idObserver ??= new view.MutationObserver((records) => {
-      instance.batch(() => {
-        for (const { target } of records) {
-          const part = targets.get(target as Element);
-          if (typeof part !== 'string') continue;
-          const entry = bound.get(part);
-          if (entry?.element === target) readId(part, entry);
-        }
-      });
+    if (!unsubscribe || !view) return;
+    idObserver(view).observe(element, {
+      attributes: true,
+      attributeFilter: ['id'],
     });
-    idObserver.observe(element, { attributes: true, attributeFilter: ['id'] });
   };
 
   /**
@@ -422,8 +456,8 @@ export function createBinder<D extends AnyDefinition>(
   const delegate = (types: readonly string[]): void => {
     if (!host || !unsubscribe) return;
     for (const type of types) {
-      if (delegated.has(type)) continue;
-      delegated.add(type);
+      if (delegated?.has(type)) continue;
+      (delegated ??= new Set()).add(type);
       root ??= host.getRootNode();
       listenFromRoot(root, type, host, dispatch);
     }
@@ -444,41 +478,47 @@ export function createBinder<D extends AnyDefinition>(
   };
 
   const writeProps = (entry: Bound, props: PartProps): void => {
-    const { element, written, writtenStyle } = entry;
-    for (const name of Object.keys(props.attrs)) entry.attrs.add(name);
+    const { element } = entry;
+    entry.attrs = namesOf(entry.attrs, props.attrs);
     for (const name of entry.attrs) {
       const value = props.attrs[name];
       if (value === undefined) {
         if (element.hasAttribute(name)) element.removeAttribute(name);
-        written.delete(name);
+        entry.written?.delete(name);
       } else if (element.getAttribute(name) !== value) {
         element.setAttribute(name, value);
-        written.set(name, value);
+        (entry.written ??= new Map()).set(name, value);
         if (name === 'id') entry.partId = value;
       }
     }
     const style = (element as HTMLElement).style as
       CSSStyleDeclaration | undefined;
     if (style) {
-      for (const name of Object.keys(props.style ?? {})) entry.style.add(name);
+      if (props.style) entry.style = namesOf(entry.style, props.style);
       for (const name of entry.style) {
         const value = props.style?.[name];
         if (value === undefined) {
           style.removeProperty(name);
-          writtenStyle.delete(name);
+          entry.writtenStyle?.delete(name);
         } else if (style.getPropertyValue(name) !== value) {
           style.setProperty(name, value);
-          writtenStyle.set(name, style.getPropertyValue(name));
+          (entry.writtenStyle ??= new Map()).set(
+            name,
+            style.getPropertyValue(name),
+          );
         }
       }
     }
-    const changing = root !== undefined && isChanging(root);
-    const target = element as unknown as Record<string, unknown>;
-    for (const [name, value] of Object.entries(props.properties ?? {})) {
-      if (value === undefined) continue;
-      const known = changing ? entry.properties.get(name) : target[name];
-      if (known !== value) target[name] = value;
-      entry.properties.set(name, value);
+    if (props.properties) {
+      const changing = root !== undefined && isChanging(root);
+      const target = element as unknown as Record<string, unknown>;
+      const last = (entry.properties ??= new Map());
+      for (const [name, value] of Object.entries(props.properties)) {
+        if (value === undefined) continue;
+        const known = changing ? last.get(name) : target[name];
+        if (known !== value) target[name] = value;
+        last.set(name, value);
+      }
     }
     if (props.on) delegate(Object.keys(props.on));
   };
@@ -489,18 +529,19 @@ export function createBinder<D extends AnyDefinition>(
     readIds();
     for (const [part, entry] of bound) write(part, entry);
     const keys = pending;
-    pending = new Set();
+    // Without items, there is nothing to tell apart.
+    if (instance.definition.itemParts) pending = new Set();
     if (keys === 'all') {
-      for (const entry of items.values()) writeItem(entry);
+      for (const entry of items?.values() ?? []) writeItem(entry);
       return;
     }
     for (const key of keys) {
-      for (const entry of itemsByKey.get(key) ?? []) writeItem(entry);
+      for (const entry of itemsByKey?.get(key) ?? []) writeItem(entry);
     }
   };
 
   const detachItem = (entry: BoundItem): void => {
-    items.delete(itemEntryId(entry.part, entry.key));
+    items?.delete(itemEntryId(entry.part, entry.key));
     // Two rows that swap keys in place (an index-keyed list) map each
     // element to the other key first: forget only this key's mapping.
     const target = targets.get(entry.element);
@@ -511,9 +552,9 @@ export function createBinder<D extends AnyDefinition>(
     ) {
       targets.delete(entry.element);
     }
-    const siblings = itemsByKey.get(entry.key);
+    const siblings = itemsByKey?.get(entry.key);
     siblings?.delete(entry);
-    if (siblings?.size === 0) itemsByKey.delete(entry.key);
+    if (siblings?.size === 0) itemsByKey?.delete(entry.key);
     release(entry);
   };
 
@@ -521,7 +562,9 @@ export function createBinder<D extends AnyDefinition>(
     attach(part, element) {
       const current = bound.get(part);
       if ((current?.element ?? null) === element) return;
-      const entry = element ? newBound(element) : undefined;
+      const entry: Bound | undefined = element
+        ? { element, readIds, attrs: NO_NAMES, style: NO_NAMES }
+        : undefined;
       // One flush for the element and its id, which references follow.
       instance.batch(() => {
         if (current) {
@@ -550,13 +593,20 @@ export function createBinder<D extends AnyDefinition>(
       }
     },
     attachItem(part, key, element) {
-      const current = items.get(itemEntryId(part, key));
+      const current = items?.get(itemEntryId(part, key));
       if (current?.element === element) return;
       if (current) detachItem(current);
       if (element) {
-        const entry: BoundItem = { ...newBound(element), part, key };
+        const entry: BoundItem = {
+          element,
+          attrs: NO_NAMES,
+          style: NO_NAMES,
+          part,
+          key,
+        };
         register(entry);
-        items.set(itemEntryId(part, key), entry);
+        (items ??= new Map()).set(itemEntryId(part, key), entry);
+        itemsByKey ??= new Map();
         let siblings = itemsByKey.get(key);
         if (!siblings) itemsByKey.set(key, (siblings = new Set()));
         siblings.add(entry);
@@ -565,13 +615,13 @@ export function createBinder<D extends AnyDefinition>(
       // Written before the instance hears of it, so its item effects see
       // the element with its attributes (a row focused as it attaches needs
       // its tabindex).
-      const entry = items.get(itemEntryId(part, key));
+      const entry = items?.get(itemEntryId(part, key));
       if (unsubscribe && entry) writeItem(entry);
       // Invalidates the key, so its other parts are written on the flush.
       instance.attachItem(part as never, key, element);
     },
     rewriteItem(part, key) {
-      const entry = items.get(itemEntryId(part, key));
+      const entry = items?.get(itemEntryId(part, key));
       if (!unsubscribe || !entry) return;
       entry.last = undefined;
       writeItem(entry);
@@ -597,7 +647,7 @@ export function createBinder<D extends AnyDefinition>(
         register(entry);
         observeId(entry.element);
       }
-      for (const entry of items.values()) register(entry);
+      for (const entry of items?.values() ?? []) register(entry);
       apply();
       // On the page once it has an element (agent bridge spec, Runtime
       // changes 2); a custom element's parts can attach later.
@@ -606,19 +656,17 @@ export function createBinder<D extends AnyDefinition>(
     stop() {
       pageInstances().delete(onPage);
       for (const entry of bound.values()) unregister(entry);
-      for (const entry of items.values()) unregister(entry);
+      for (const entry of items?.values() ?? []) unregister(entry);
       unsubscribe?.();
       unsubscribe = undefined;
-      idObserver?.disconnect();
-      idObserver = undefined;
       unsubscribeItems?.();
       unsubscribeItems = undefined;
       if (host && root) {
-        for (const type of [...delegated, ...CHANGING]) {
+        for (const type of [...(delegated ?? []), ...CHANGING]) {
           unlistenFromRoot(root, type, host);
         }
       }
-      delegated.clear();
+      delegated = undefined;
       root = undefined;
     },
     apply,
