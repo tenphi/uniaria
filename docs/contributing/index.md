@@ -10,9 +10,13 @@ component starts and reviews the APIs at each phase gate.
 
 The binding rules live in `AGENTS.md` files. The
 [root `AGENTS.md`](https://github.com/tenphi/uniaria/blob/main/AGENTS.md)
-summarizes the design, the architecture rules, the component workflow and
-every command; read it in full before you change anything. Each package adds
-a short file with its local rules:
+holds the goals, the design in short and every command; read it in full
+before you change anything. Its table
+[Where the rules are](https://github.com/tenphi/uniaria/blob/main/AGENTS.md#where-the-rules-are)
+points to the detailed rules in
+[`harness/dev.harnesspm/rules/`](https://github.com/tenphi/uniaria/tree/main/harness/dev.harnesspm/rules),
+one file per kind of change; read those for what you change. Each package
+adds a short file with its local rules:
 [`@uniaria/core`](https://github.com/tenphi/uniaria/blob/main/packages/core/AGENTS.md),
 [`@uniaria/react`](https://github.com/tenphi/uniaria/blob/main/packages/react/AGENTS.md),
 [`@uniaria/vue`](https://github.com/tenphi/uniaria/blob/main/packages/vue/AGENTS.md),
@@ -29,6 +33,7 @@ This section is the readable overview. It explains how the pieces fit and
 links to the rules rather than repeating each one. If a page here and an
 `AGENTS.md` disagree, the `AGENTS.md` wins.
 
+- [Roadmap](./roadmap.md): what UniAria is for, and what comes next.
 - [Architecture](./architecture.md): the layers, the runtime and its store,
   the DOM binder, the adapters, owners, overlays and custom elements.
 - [Component workflow](./component-workflow.md): spec, conformance scenarios,
@@ -53,6 +58,7 @@ links to the rules rather than repeating each one. If a page here and an
 | `apps/agent-benchmark` | UI SDK's agent benchmark screen, built with the custom elements, so UI SDK's harness measures the agent bridge on it                                                                                                              | No                   |
 | `apps/agent-eval`      | Measures the `uniaria-build` skill: an agent builds a few interfaces with only the skill and the docs, and tests judge what it wrote                                                                                              | No                   |
 | `docs`                 | The site's pages. `docs/_internal/` holds the component spec template and `interaction-layer.md`, the catalogue of what `dom/` must do; it is never published                                                                     | No                   |
+| `harness`              | The detailed rules for changing UniAria, which the root `AGENTS.md` maps and harnesspm loads for an agent by the files it changes                                                                                                 | No                   |
 | `scripts`              | Repository checks CI runs, and the script that fetches the reference repos                                                                                                                                                        | No                   |
 | `.github`              | The CI, nightly screen-reader, release and site workflows, and the Dependabot configuration                                                                                                                                       | No                   |
 | `references`           | Read-only clones of related projects, for reading their source and tests (gitignored)                                                                                                                                             | No                   |
@@ -86,7 +92,7 @@ pnpm test
 - **`pnpm test:setup`** installs the Playwright builds of Chromium, Firefox
   and WebKit that the browser tests run in.
 - **`pnpm references`** is optional. It clones the related projects listed in
-  the root `AGENTS.md` (Reference repos) into `references/`, or updates them;
+  the root `AGENTS.md` (its Reference repos rules) into `references/`, or updates them;
   pass names to fetch only some (`pnpm references zag virtual`). Read them,
   never edit or import them.
 
@@ -95,28 +101,30 @@ export condition, so tests and type checks never need a build first.
 
 ## Commands
 
-| Command                                          | What it does                                                                                                                                       |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm install`                                   | Installs the workspace. Versions younger than 14 days are refused on purpose.                                                                      |
-| `pnpm test:setup`                                | Installs the Playwright browsers.                                                                                                                  |
-| `pnpm test`                                      | The `node` project, then the `browser` project (Chromium, Firefox, WebKit).                                                                        |
-| `pnpm test:node`                                 | Only the DOM-free tests.                                                                                                                           |
-| `pnpm test:browser`                              | Only the browser tests, in all three engines.                                                                                                      |
-| `pnpm vitest run --project "browser (chromium)"` | One browser engine.                                                                                                                                |
-| `pnpm test:watch`                                | Vitest in watch mode.                                                                                                                              |
-| `pnpm test:screen-readers`                       | The real screen-reader project. It exists only in the nightly workflow; see [Testing](./testing.md#real-screen-readers).                           |
-| `pnpm build`                                     | Builds every published package with tsdown: ESM, `.d.ts` files and sourcemaps.                                                                     |
-| `pnpm typecheck`                                 | Type-checks every workspace package, including the DOM-free core configuration.                                                                    |
-| `pnpm lint` / `pnpm lint:fix`                    | Oxlint, including the architecture boundaries and the Tasty rules for the site.                                                                    |
-| `pnpm format` / `pnpm format:check`              | Prettier: single quotes, semicolons, trailing commas, 80 columns.                                                                                  |
-| `pnpm check`                                     | What CI would fail on, before a push (see [How changes land](#how-changes-land)); `--all` runs every browser test in Chromium.                     |
-| `pnpm hygiene` / `pnpm hygiene:fix`              | Lint, format check and type check in one go, each cached; the `:fix` variant fixes lint and formats first.                                         |
-| `pnpm check:conformance`                         | Fails when an unpushed commit changes both conformance scenarios and implementation.                                                               |
-| `pnpm check:harness`                             | Writes the docs `@uniaria/core` ships to coding agents, checks the `uniaria-build` skill against the code and validates the harness.               |
-| `pnpm bench`                                     | Times UniAria's Button, React Aria's and a plain one in a production build; rewrites `packages/react/bench/results.md`.                            |
-| `pnpm size`                                      | Builds, then reports the brotlied size of each entry point with each adapter, and of the prebuilt CSS (`.size-limit.js`). There are no limits yet. |
-| `pnpm references [name …]`                       | Clones or updates the reference repos.                                                                                                             |
-| `pnpm changeset`                                 | Creates a changeset for a user-visible package change (see [How changes land](#how-changes-land)).                                                 |
+| Command                                          | What it does                                                                                                                         |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `pnpm install`                                   | Installs the workspace. Versions younger than 14 days are refused on purpose.                                                        |
+| `pnpm test:setup`                                | Installs the Playwright browsers.                                                                                                    |
+| `pnpm test`                                      | The `node` project, then the `browser` project (Chromium, Firefox, WebKit).                                                          |
+| `pnpm test:node`                                 | Only the DOM-free tests.                                                                                                             |
+| `pnpm test:browser`                              | Only the browser tests, in all three engines.                                                                                        |
+| `pnpm vitest run --project "browser (chromium)"` | One browser engine.                                                                                                                  |
+| `pnpm test:watch`                                | Vitest in watch mode.                                                                                                                |
+| `pnpm test:screen-readers`                       | The real screen-reader project. It exists only in the nightly workflow; see [Testing](./testing.md#real-screen-readers).             |
+| `pnpm build`                                     | Builds every published package with tsdown: ESM, `.d.ts` files and sourcemaps.                                                       |
+| `pnpm typecheck`                                 | Type-checks every workspace package, including the DOM-free core configuration.                                                      |
+| `pnpm lint` / `pnpm lint:fix`                    | Oxlint, including the architecture boundaries and the Tasty rules for the site.                                                      |
+| `pnpm format` / `pnpm format:check`              | Prettier: single quotes, semicolons, trailing commas, 80 columns.                                                                    |
+| `pnpm check`                                     | What CI would fail on, before a push (see [How changes land](#how-changes-land)); `--all` runs every browser test in Chromium.       |
+| `pnpm hygiene` / `pnpm hygiene:fix`              | Lint, format check and type check in one go, each cached; the `:fix` variant fixes lint and formats first.                           |
+| `pnpm check:conformance`                         | Fails when an unpushed commit changes both conformance scenarios and implementation.                                                 |
+| `pnpm check:harness`                             | Writes the docs `@uniaria/core` ships to coding agents, checks the `uniaria-build` skill against the code and validates the harness. |
+| `pnpm bench`                                     | Times UniAria's Button, React Aria's and a plain one in a production build; rewrites `packages/react/bench/results.md`.              |
+| `pnpm size`                                      | Builds, then reports the brotlied size of each entry point with each adapter, and of the prebuilt CSS (`.size-limit.js`).            |
+| `pnpm size:check`                                | On a build, fails when a bundle is over its limit in `.size-limits.json`. CI runs it.                                                |
+| `pnpm size:limits`                               | On a build, gives a new entry a limit 15% above its size, and a new one to an entry over its own.                                    |
+| `pnpm references [name …]`                       | Clones or updates the reference repos.                                                                                               |
+| `pnpm changeset`                                 | Creates a changeset for a user-visible package change (see [How changes land](#how-changes-land)).                                   |
 
 The site has its own commands; see [Documentation](./documentation.md#commands).
 

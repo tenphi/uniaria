@@ -136,7 +136,8 @@ decision it implements.
   its package's `tsdown.config.ts`, `package.json` `exports`,
   `src/ssr-safety.test.ts` and `src/named-hooks.test.ts`, and add the
   component to the root `.size-limit.js` (`COMPONENTS`, or `DEFINITIONS`
-  for one without an element). The entries only name the generic hooks:
+  for one without an element), then run `pnpm build && pnpm size:limits` to
+  give it a size limit. The entries only name the generic hooks:
   `@uniaria/react` and `@uniaria/vue` still hold no component-specific
   behavior.
 - **Docs.** A page in `docs/components/<name>.mdx` with a live demo, listed
@@ -194,7 +195,7 @@ Before any of these, stop and ask the owner in the conversation:
   `types/host.d.ts`, `pnpm-workspace.yaml`, or anything in `scripts/` or
   `.github/`.
 - Deviating from the WAI-ARIA Authoring Practices pattern for a component.
-- Anything that contradicts `AGENTS.md`.
+- Anything that contradicts `AGENTS.md` or the rules it points to.
 
 ## Dependencies
 

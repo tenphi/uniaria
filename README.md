@@ -48,8 +48,8 @@ pnpm test:setup   # Playwright browsers
 pnpm test
 ```
 
-See [AGENTS.md](AGENTS.md) for the architecture rules, the component workflow
-and every command.
+See [AGENTS.md](AGENTS.md) for the goals, the architecture rules and every
+command, and the [roadmap](docs/contributing/roadmap.md) for what comes next.
 
 ## License
 
