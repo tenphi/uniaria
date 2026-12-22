@@ -7,7 +7,7 @@ import {
   prop,
 } from '../runtime';
 import type { ChangeDetails, ChangeOptions } from '../runtime';
-import { createBinder } from './binder';
+import { createHostBinder } from './host-binder';
 import { createItemPress } from './press';
 import { createReorder, reorderMessage } from './reorder';
 import type { ReorderMessage, ReorderOptions } from './reorder';
@@ -123,7 +123,7 @@ function mount({
   host.append(root);
   document.body.append(host);
   const instance = createInstance(list, { props: {} });
-  const binder = createBinder(instance, { host });
+  const binder = createHostBinder(instance, host);
   binder.attach('root', root);
   for (const [key, item] of items) {
     binder.attachItem('item', key, item);

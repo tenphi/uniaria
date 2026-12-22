@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { commands } from 'vitest/browser';
 
 import { createInstance, defineBehavior, prop } from '../runtime';
-import { createBinder } from './binder';
+import { createHostBinder } from './host-binder';
 import { createDrag } from './drag';
 import type { DragDetail, DragOptions } from './drag';
 
@@ -59,7 +59,7 @@ function mount(options: Options = {}, style = '') {
   host.append(element);
   document.body.append(host, target);
   const instance = createInstance(handle, { props: {} });
-  const binder = createBinder(instance, { host });
+  const binder = createHostBinder(instance, host);
   binder.attach('root', element);
   instance.start();
   binder.start();

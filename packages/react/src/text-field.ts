@@ -4,8 +4,9 @@ import { textField } from '@uniaria/core/text-field';
 
 import type { NamedHook, NamedStateHook } from './named-hooks';
 import { namedHook } from './named-hooks';
-import type { BehaviorHandle } from './use-behavior';
-import { useBehaviorState } from './use-behavior';
+import { ownerSupport } from './owners';
+import type { BehaviorHandle } from './use-instance';
+import { useBehaviorState } from './use-instance';
 
 /** What `useTextField` returns. */
 export type TextFieldHandle = BehaviorHandle<typeof textField>;
@@ -14,6 +15,7 @@ export type TextFieldHandle = BehaviorHandle<typeof textField>;
 export const useTextField: NamedHook<typeof textField> = namedHook(
   'TextField',
   textField,
+  { owners: ownerSupport },
 );
 
 /** `useBehaviorState` for TextField: one value of its state. */

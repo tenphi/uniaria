@@ -6,7 +6,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createBinder } from '../../dom/binder';
+import { createHostBinder } from '../../dom/host-binder';
 import { createInstance, defineBehavior } from '../../runtime';
 import { createSwipes } from './swipes';
 import type { Swipes, ToastSwipeDirection } from './swipes';
@@ -60,7 +60,7 @@ function mount({
   host.append(root);
   document.body.append(host);
   const instance = createInstance(toasts, { props: {} });
-  const binder = createBinder(instance, { host });
+  const binder = createHostBinder(instance, host);
   binder.attach('root', root);
   binder.attachItem('toast', 'a', toast);
   instance.start();

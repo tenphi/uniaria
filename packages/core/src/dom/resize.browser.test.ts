@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { createInstance, defineBehavior } from '../runtime';
 import type { ChangeOptions } from '../runtime';
-import { createBinder } from './binder';
+import { createHostBinder } from './host-binder';
 import { createItemPress } from './press';
 import { createResize } from './resize';
 import type {
@@ -174,7 +174,7 @@ function mount({
   host.append(root);
   document.body.append(host);
   const instance = createInstance(frame, { props: {} });
-  const binder = createBinder(instance, { host });
+  const binder = createHostBinder(instance, host);
   binder.attach('root', root);
   for (const [key, box] of elements) binder.attachItem('box', key, box);
   for (const [key, node] of handleElements) {

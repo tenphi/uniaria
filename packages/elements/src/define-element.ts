@@ -78,14 +78,14 @@ import {
 } from '@uniaria/core';
 import type { Binder } from '@uniaria/core/dom';
 import {
-  UNI_HOST,
-  createBinder,
+  createHostBinder,
   isDevelopmentMode,
   observeParts,
   provideOwner,
   queryItemParts,
   queryParts,
   requestOwner,
+  UNI_HOST,
 } from '@uniaria/core/dom';
 
 import { checkMarkers, isHost, registerMarkers, warnOnce } from './markers';
@@ -538,7 +538,7 @@ export function defineElement<D extends AnyDefinition>(
         // `el.value = undefined` stops controlling and keeps what's shown.
         shouldKeepControlledValue: true,
       });
-      this.#binder = createBinder(this.instance, { host: this });
+      this.#binder = createHostBinder(this.instance, this);
       // Properties a framework set before the element was defined shadow the
       // accessors; move them onto the accessors.
       for (const property of properties.keys()) {

@@ -4,7 +4,8 @@ import { toolbar } from '@uniaria/core/toolbar';
 
 import type { NamedHook, NamedStateHook } from './named-hooks';
 import { namedHook } from './named-hooks';
-import type { BehaviorHandle } from './use-behavior';
+import { ownerSupport } from './owners';
+import type { BehaviorHandle } from './use-instance';
 import { useBehaviorState } from './use-behavior-state';
 
 /** What `useToolbar` returns. */
@@ -18,6 +19,7 @@ export type ToolbarHandle = BehaviorHandle<typeof toolbar>;
 export const useToolbar: NamedHook<typeof toolbar> = namedHook(
   'Toolbar',
   toolbar,
+  { owners: ownerSupport },
 );
 
 /** `useBehaviorState` for Toolbar: one value of its state, as a ref. */

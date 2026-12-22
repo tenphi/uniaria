@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createListCollection, gridMove } from '../collections';
 import { bindable, createInstance, defineBehavior } from '../runtime';
 import type { ChangeDetails } from '../runtime';
-import { createBinder } from './binder';
+import { createHostBinder } from './host-binder';
 import { cellRangeMessage, createCellRange } from './cell-range';
 import type { CellRangeOptions, CellRangeValue } from './cell-range';
 import { isRtl } from './locale';
@@ -120,7 +120,7 @@ function mount(
   host.append(root);
   document.body.append(host);
   const instance = createInstance(sheet, { props: {} });
-  const binder = createBinder(instance, { host });
+  const binder = createHostBinder(instance, host);
   binder.attach('root', root);
   for (const [key, cell] of cells) binder.attachItem('cell', key, cell);
   instance.start();

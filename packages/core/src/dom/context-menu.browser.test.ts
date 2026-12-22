@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
 import { createInstance, defineBehavior, event, prop } from '../runtime';
-import { createBinder } from './binder';
+import { createHostBinder } from './host-binder';
 import { createContextMenu, createItemContextMenu } from './context-menu';
 import type { ContextMenuEvent } from './context-menu';
 import { createPress } from './press';
@@ -82,7 +82,7 @@ function mount(props: Record<string, unknown> = {}) {
       ...props,
     },
   });
-  const binder = createBinder(instance, { host: document.body });
+  const binder = createHostBinder(instance, document.body);
   binder.attach('root', element);
   instance.start();
   binder.start();
@@ -380,7 +380,7 @@ describe('createItemContextMenu', () => {
         onContextMenu: (detail: { key: string }) => opened.push(detail.key),
       },
     });
-    const binder = createBinder(instance, { host: document.body });
+    const binder = createHostBinder(instance, document.body);
     binder.attach('root', list);
     for (const row of list.querySelectorAll<HTMLElement>('li')) {
       binder.attachItem('row', row.dataset.key!, row);

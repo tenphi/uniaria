@@ -27,6 +27,11 @@ for internal state", and this package's [spec](./spec.md). Local rules:
 - Lifecycle: `onMounted` and `onActivated` start (one batch for
   `instance.start()` and `binder.start()`), `onDeactivated` and
   `onBeforeUnmount` stop, while the elements are still in the document.
+- Code only some definitions need is a half of its own, `src/items.ts` (item
+  parts) or `src/owners.ts` (owners, inherited links), which `useInstance()`
+  takes. `useBehavior` passes both; a named composable passes those its definition
+  needs, so Button bundles neither (#457). `src/named-hooks.test.ts` fails for
+  a composable that leaves out one it needs.
 - Every `useBehavior` provides its instance (`provide()`, never state) and
   finds its owner during setup: the `owner` prop, then the nearest provided
   instance, then the DOM after mount. It also answers DOM requests for its

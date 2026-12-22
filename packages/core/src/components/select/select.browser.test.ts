@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
-import { createBinder } from '../../dom';
+import { createHostBinder } from '../../dom';
 import { createInstance } from '../../runtime';
 import { select } from './select';
 
@@ -35,7 +35,7 @@ function start(
     props: { items: FRUIT, ...props } as never,
     env: { document },
   });
-  const binder = createBinder(instance, { host });
+  const binder = createHostBinder(instance, host);
   for (const element of host.querySelectorAll<HTMLElement>('[data-element]')) {
     const part = element.dataset.element!;
     const name = part[0]!.toLowerCase() + part.slice(1);

@@ -1,15 +1,16 @@
 /**
  * What each component's named hooks are built from (`@uniaria/react/button`).
  * `useButton` comes from `namedHook()`: `useBehavior` with the definition,
- * named for React DevTools. `useButtonState` is `useBehaviorState` itself,
+ * named for React DevTools, without the halves of the adapter it doesn't
+ * need (`Support`): development warns about one it does. `useButtonState` is `useBehaviorState` itself,
  * typed for the component, so it costs nothing at run time. Each entry is
  * then a few lines, a few dozen bytes on top of its definition.
  */
 
 import type { AnyDefinition, Instance, StateOf } from '@uniaria/core';
 
-import type { BehaviorHandle, BehaviorProps } from './use-behavior';
-import { useBehavior } from './use-behavior';
+import type { BehaviorHandle, BehaviorProps, Support } from './use-instance';
+import { useInstance } from './use-instance';
 
 /** A component's hook: `useButton(props?)`. */
 export type NamedHook<D extends AnyDefinition> = (
@@ -62,13 +63,18 @@ export type NamedStateHook<D extends AnyDefinition> = <T>(
   isEqual?: (a: T, b: T) => boolean,
 ) => T;
 
-/** `useBehavior` with `definition`, named `use<Name>` for React DevTools. */
+/**
+ * `useBehavior` with `definition`, named `use<Name>` for React DevTools.
+ * `support` holds `items` for a definition with item parts, and `owners`
+ * for one that has an owner or an inherited link, or is an owner.
+ */
 export function namedHook<D extends AnyDefinition>(
   name: string,
   definition: D,
+  support: Support = {},
 ): NamedHook<D> {
   const useNamed: NamedHook<D> = (props = {} as BehaviorProps<D>) =>
-    useBehavior(definition, props);
+    useInstance(definition, props, support);
   Object.defineProperty(useNamed, 'name', { value: `use${name}` });
   return useNamed;
 }

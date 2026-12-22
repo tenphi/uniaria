@@ -30,7 +30,7 @@ import type { PressEvent, PointerType } from './press';
 import type { PressHold } from './press-hold';
 import type { PressKeys } from './press-keys';
 import { disableTextSelection, restoreTextSelection } from './text-selection';
-import type { DomItemHandlers, InteractionContext } from './types';
+import type { DomSharedHandlers, InteractionContext } from './types';
 import { isVirtualClick } from './virtual-click';
 import type { Cell } from '../runtime';
 
@@ -112,8 +112,8 @@ export interface PressEngine {
    * restore: a long press ends the press before the finger lifts.
    */
   takeUnselectable(): HTMLElement | null;
-  /** For the part, or for every item part. */
-  readonly handlers: DomItemHandlers;
+  /** For the part, or for every item part: a part has no key. */
+  readonly handlers: DomSharedHandlers;
 }
 
 /**
@@ -451,7 +451,7 @@ export function createPressEngine(
       return taken;
     },
     handlers: {
-      pointerdown(event, key) {
+      pointerdown(event, key = '') {
         const target = options.element(key);
         if (!target || event.button !== 0 || !isOwnEvent(event, target)) {
           return;
@@ -478,14 +478,14 @@ export function createPressEngine(
         listen(doc, 'pointermove', onPointerMove);
         listen(doc, 'pointercancel', onPointerCancel);
       },
-      mousedown(event, key) {
+      mousedown(event, key = '') {
         const target = options.element(key);
         if (!target || !isOwnEvent(event, target)) return;
         if (event.button === 0 && options.shouldPreventFocusOnPress?.()) {
           event.preventDefault();
         }
       },
-      pointerenter(event, key) {
+      pointerenter(event, key = '') {
         const press = heldBy(event, key);
         if (!press || press.isOver) return;
         press.isOver = true;
@@ -493,7 +493,7 @@ export function createPressEngine(
         report('onPressStart', press, event);
         engine.hold?.start(event);
       },
-      pointerleave(event, key) {
+      pointerleave(event, key = '') {
         const press = heldBy(event, key);
         if (!press?.isOver) return;
         press.isOver = false;
@@ -501,11 +501,11 @@ export function createPressEngine(
         pressedKey.set(null);
         report('onPressEnd', press, event);
       },
-      dragstart(_event, key) {
+      dragstart(_event, key = '') {
         // Safari sends no pointercancel when a drag takes over.
         if (active?.key === key) finish(false);
       },
-      click(event, key) {
+      click(event, key = '') {
         const target = options.element(key);
         if (!target || !isOwnEvent(event, target)) return;
         if (isConsumedClick(event)) {

@@ -1,4 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { defineBehavior } from '@uniaria/core';
+import { select } from '@uniaria/core/select';
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+
+import { namedHook } from './named-hooks';
 
 /** Each component's entry has a hook and a state hook named after it. */
 const ENTRIES = {
@@ -40,6 +46,19 @@ const ENTRIES = {
 const pascal = (subpath: string) =>
   subpath.replace(/(?:^|-)(\w)/g, (_, letter: string) => letter.toUpperCase());
 
+/** What rendering a component that calls `useIt` warns about. */
+function warningsOf(useIt: () => unknown): string {
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  function It() {
+    useIt();
+    return null;
+  }
+  renderToString(createElement(It));
+  const warnings = warn.mock.calls.join('\n');
+  warn.mockRestore();
+  return warnings;
+}
+
 describe('named hooks', () => {
   it.each(Object.entries(ENTRIES))(
     '%s has use<Name> and use<Name>State',
@@ -55,4 +74,40 @@ describe('named hooks', () => {
       );
     },
   );
+
+  it.each(Object.entries(ENTRIES))(
+    '%s has the halves of the adapter it needs',
+    async (subpath, load) => {
+      const entry = (await load()) as unknown as Record<string, () => unknown>;
+      expect(warningsOf(entry[`use${pascal(subpath)}`]!)).not.toContain(
+        'leaves out',
+      );
+    },
+  );
+
+  it('warns about a half it leaves out', () => {
+    expect(warningsOf(namedHook('Select', select))).toContain(
+      'select: its hook leaves out',
+    );
+    // A component another one names as its owner answers for it in the DOM.
+    const board = defineBehavior({
+      name: 'board',
+      parts: ['root'],
+      props: {},
+      setup: () => ({}),
+      connect: () => ({ root: { attrs: {} } }),
+    });
+    expect(warningsOf(namedHook('Board', board))).toBe('');
+    defineBehavior({
+      name: 'badge',
+      parts: ['root'],
+      props: {},
+      owner: { definition: board, attribute: 'board' },
+      setup: () => ({}),
+      connect: () => ({ root: { attrs: {} } }),
+    });
+    expect(warningsOf(namedHook('Board', board))).toContain(
+      'board: its hook leaves out',
+    );
+  });
 });

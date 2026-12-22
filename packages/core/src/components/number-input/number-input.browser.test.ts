@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { commands } from 'vitest/browser';
 
-import { createBinder } from '../../dom';
+import { createHostBinder } from '../../dom';
 import { createInstance } from '../../runtime';
 import { numberInput } from './number-input';
 
@@ -70,7 +70,7 @@ function start(props: Record<string, unknown> = {}) {
     } as never,
     env: { document },
   });
-  const binder = createBinder(instance, { host: set });
+  const binder = createHostBinder(instance, set);
   for (const part of [
     'root',
     'scrubArea',

@@ -2,9 +2,10 @@
 
 import { splitter } from '@uniaria/core/splitter';
 
+import { itemSupport } from './items';
 import type { NamedHook, NamedStateHook } from './named-hooks';
 import { namedHook } from './named-hooks';
-import type { BehaviorHandle } from './use-behavior';
+import type { BehaviorHandle } from './use-instance';
 import { useBehaviorState } from './use-behavior-state';
 
 /** What `useSplitter` returns. */
@@ -17,6 +18,7 @@ export type SplitterHandle = BehaviorHandle<typeof splitter>;
 export const useSplitter: NamedHook<typeof splitter> = namedHook(
   'Splitter',
   splitter,
+  { items: itemSupport },
 );
 
 /** `useBehaviorState` for Splitter: one value of its state, as a ref. */

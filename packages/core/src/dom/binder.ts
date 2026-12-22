@@ -35,9 +35,8 @@
  * before the `input` or `click` event that tells the instance. A consumer's
  * listener on the path that flushes the instance (by setting an attribute of
  * the host) would write the old value back, and the user's keystroke or
- * toggle would be lost. From a custom element's root capturing such an event
- * until the root's bubble phase, where the instance hears of it, the binder
- * writes only a property the instance changed since it last wrote it.
+ * toggle would be lost. Until the instance hears of it (`isChanging()`), the
+ * binder writes only a property the instance changed since it last wrote it.
  *
  * Item parts (Listbox spec, Item parts) are bound per part and key. After a
  * flush the binder writes only the items the instance reports invalidated,
@@ -46,21 +45,9 @@
  * may have committed older props over them has it write one again
  * (`rewriteItem()`).
  *
- * Custom elements also pass their host: the binder then delegates each
- * part's listeners for it from the host's root, the document or a shadow
- * root, as React delegates from its root container (owner, 2026-10-19): in
- * the bubble phase for events that bubble, so the consumer's listeners on the
- * path run first and can prevent one, and in the capture phase for those that
- * don't, like `pointerenter`. A bubbling event reaches every part on its path,
- * innermost first, as React's listeners on each part element would; one that
- * doesn't bubble reaches only its target's part. React attaches its own
- * listeners.
- *
- * Never from the host itself: Chromium exposes an element with a `click` or
- * `mousedown` listener as clickable, and NVDA then says "clickable" before
- * every control inside it (probed; listeners on the document are not
- * reported). One pair of listeners per event type and root serves every host
- * in it, and none after a handler stops propagation.
+ * A custom element's binder also delegates its parts' listeners
+ * (`./host-binder`). React and Vue attach their own, so they bundle none of
+ * it (#457).
  *
  * A started instance with a part element is on the page registry
  * (`./registry`), which the agent bridge lists components from.
@@ -70,10 +57,20 @@ import type { AnyDefinition, Instance, PartProps } from '../runtime';
 import { isDevelopmentMode, warn } from '#dev';
 import { pageInstances } from './registry';
 
-export interface BinderOptions {
-  /** The custom-element host to delegate part listeners for. */
-  readonly host?: HTMLElement;
+/** The listeners a custom element's binder delegates (`./host-binder`). */
+export interface HostEvents {
+  /** Listens for these event types too, from the first part that does. */
+  listen(types: readonly string[]): void;
+  /** The browser's own change is on its way to the instance. */
+  isChanging(): boolean;
+  start(): void;
+  stop(): void;
 }
+
+/** Makes them, from the part, or item, an element is attached for. */
+export type CreateHostEvents = (
+  targetOf: (element: Element) => Target | undefined,
+) => HostEvents;
 
 export interface Binder {
   /** Registers (or with `null`, removes) a part's element; the ref target. */
@@ -227,120 +224,7 @@ function idObserver(view: Window & typeof globalThis): MutationObserver {
 }
 
 /** A part element, or an item part's with its key. */
-type Target = string | ItemTarget;
-
-type Dispatch = (event: Event) => void;
-
-/**
- * One event type's listeners on a root, and the hosts they serve: with no
- * dispatch, a host that only guards its properties from the type's events.
- */
-interface RootListener {
-  readonly hosts: Map<Node, Dispatch | undefined>;
-  readonly capture: Dispatch;
-  readonly bubble: Dispatch;
-}
-
-const rootListeners = new WeakMap<Node, Map<string, RootListener>>();
-
-/** Event types that come after the browser changed a live property. */
-const CHANGING = new Set(['click', 'input', 'change']);
-
-/** Per root, such events between its capture and bubble phases. */
-const changingEvents = new WeakMap<Node, Set<Event>>();
-
-/**
- * Whether an event of a `CHANGING` type is on its way to the hosts of
- * `root`. One whose propagation a listener stopped never reaches the bubble
- * phase, and counts until its dispatch ends.
- */
-function isChanging(root: Node): boolean {
-  const events = changingEvents.get(root);
-  if (!events) return false;
-  for (const event of events) {
-    if (event.eventPhase === Event.NONE) events.delete(event);
-  }
-  return events.size > 0;
-}
-
-/** The browser treats these as passive on the document unless told not to. */
-const PASSIVE_BY_DEFAULT = new Set([
-  'touchstart',
-  'touchmove',
-  'wheel',
-  'mousewheel',
-]);
-
-/**
- * Hands `event` to every host on its path: innermost first for one that
- * bubbles, as the bubble phase reaches them, outermost first for one that
- * doesn't, as the capture phase does. None after a handler stops it.
- */
-function dispatchToHosts(
-  hosts: Map<Node, Dispatch | undefined>,
-  event: Event,
-): void {
-  const reached: Dispatch[] = [];
-  for (let node = event.target as Node | null; node; node = node.parentNode) {
-    const dispatch = hosts.get(node);
-    if (dispatch) reached.push(dispatch);
-  }
-  if (!event.bubbles) reached.reverse();
-  for (const dispatch of reached) {
-    dispatch(event);
-    if (event.cancelBubble) return;
-  }
-}
-
-/** Listens for `host`; with no `dispatch`, only to guard its properties. */
-function listenFromRoot(
-  root: Node,
-  type: string,
-  host: Node,
-  dispatch?: Dispatch,
-): void {
-  let types = rootListeners.get(root);
-  if (!types) rootListeners.set(root, (types = new Map()));
-  let entry = types.get(type);
-  if (!entry) {
-    const hosts = new Map<Node, Dispatch | undefined>();
-    entry = {
-      hosts,
-      // Events that don't bubble reach the root only while capturing, and
-      // reach the hosts before any consumer's listener.
-      capture: (event) => {
-        if (!event.bubbles) dispatchToHosts(hosts, event);
-        else if (CHANGING.has(type)) {
-          let events = changingEvents.get(root);
-          if (!events) changingEvents.set(root, (events = new Set()));
-          events.add(event);
-        }
-      },
-      // Bubbling ones once every listener on their path has run, so a
-      // consumer's listener can prevent one first, as with React.
-      bubble: (event) => {
-        changingEvents.get(root)?.delete(event);
-        dispatchToHosts(hosts, event);
-      },
-    };
-    types.set(type, entry);
-    const passive = PASSIVE_BY_DEFAULT.has(type) ? { passive: false } : {};
-    root.addEventListener(type, entry.capture, { ...passive, capture: true });
-    root.addEventListener(type, entry.bubble, passive);
-  }
-  if (dispatch || !entry.hosts.has(host)) entry.hosts.set(host, dispatch);
-}
-
-function unlistenFromRoot(root: Node, type: string, host: Node): void {
-  const types = rootListeners.get(root);
-  const entry = types?.get(type);
-  if (!types || !entry) return;
-  entry.hosts.delete(host);
-  if (entry.hosts.size > 0) return;
-  root.removeEventListener(type, entry.capture, true);
-  root.removeEventListener(type, entry.bubble);
-  types.delete(type);
-}
+export type Target = string | ItemTarget;
 
 const itemEntryId = (part: string, key: string) => `${part}\n${key}`;
 
@@ -367,9 +251,9 @@ function warnLeftOut(parts: Instance['leftOutParts']): void {
 
 export function createBinder<D extends AnyDefinition>(
   instance: Instance<D>,
-  options: BinderOptions = {},
+  /** Internal: `createHostBinder()` gives a custom element's. */
+  createHostEvents?: CreateHostEvents,
 ): Binder {
-  const { host } = options;
   // The registry holds instances of any definition.
   const onPage = instance as unknown as Instance;
   if (isDevelopmentMode) warnLeftOut(instance.leftOutParts);
@@ -377,11 +261,9 @@ export function createBinder<D extends AnyDefinition>(
   /** Only in a component with items. */
   let items: Map<string, BoundItem> | undefined;
   let itemsByKey: Map<string, Set<BoundItem>> | undefined;
-  const targets = new Map<Element, Target>();
-  /** Only with a host. */
-  let delegated: Set<string> | undefined;
-  /** The root the listeners are on, from the first one to the last. */
-  let root: Node | undefined;
+  /** Items, and a host's parts: nobody asks for another component's part. */
+  let targets: Map<Element, Target> | undefined;
+  const host = createHostEvents?.((element) => targets?.get(element));
   let unsubscribe: (() => void) | undefined;
   let unsubscribeItems: (() => void) | undefined;
   /** Keys of items to write on the next apply, or `'all'`. */
@@ -420,47 +302,6 @@ export function createBinder<D extends AnyDefinition>(
       attributes: true,
       attributeFilter: ['id'],
     });
-  };
-
-  /**
-   * The parts an event reaches, innermost first: every part on the path from
-   * the target up to the host for a bubbling event, as the bubble phase
-   * would, and only the target's own part for one that doesn't bubble.
-   */
-  const partsOf = (event: Event): Target[] => {
-    let node = event.target as Node | null;
-    if (!event.bubbles) {
-      const target = node ? targets.get(node as Element) : undefined;
-      return target === undefined ? [] : [target];
-    }
-    const path: Target[] = [];
-    while (node && node !== host) {
-      const target = targets.get(node as Element);
-      if (target !== undefined) path.push(target);
-      node = node.parentNode;
-    }
-    return path;
-  };
-
-  const dispatch = (event: Event): void => {
-    for (const target of partsOf(event)) {
-      // Fresh props for each part: a handler may have changed state.
-      const props =
-        typeof target === 'string'
-          ? (instance.connect() as Readonly<Record<string, PartProps>>)[target]
-          : instance.connectItem(target.part as never, target.key);
-      props?.on?.[event.type]?.(event as never);
-    }
-  };
-
-  const delegate = (types: readonly string[]): void => {
-    if (!host || !unsubscribe) return;
-    for (const type of types) {
-      if (delegated?.has(type)) continue;
-      (delegated ??= new Set()).add(type);
-      root ??= host.getRootNode();
-      listenFromRoot(root, type, host, dispatch);
-    }
   };
 
   const write = (part: string, entry: Bound): void => {
@@ -510,7 +351,7 @@ export function createBinder<D extends AnyDefinition>(
       }
     }
     if (props.properties) {
-      const changing = root !== undefined && isChanging(root);
+      const changing = host?.isChanging() ?? false;
       const target = element as unknown as Record<string, unknown>;
       const last = (entry.properties ??= new Map());
       for (const [name, value] of Object.entries(props.properties)) {
@@ -520,7 +361,7 @@ export function createBinder<D extends AnyDefinition>(
         last.set(name, value);
       }
     }
-    if (props.on) delegate(Object.keys(props.on));
+    if (host && props.on && unsubscribe) host.listen(Object.keys(props.on));
   };
 
   const apply = (): void => {
@@ -544,13 +385,13 @@ export function createBinder<D extends AnyDefinition>(
     items?.delete(itemEntryId(entry.part, entry.key));
     // Two rows that swap keys in place (an index-keyed list) map each
     // element to the other key first: forget only this key's mapping.
-    const target = targets.get(entry.element);
+    const target = targets?.get(entry.element);
     if (
       typeof target === 'object' &&
       target.part === entry.part &&
       target.key === entry.key
     ) {
-      targets.delete(entry.element);
+      targets!.delete(entry.element);
     }
     const siblings = itemsByKey?.get(entry.key);
     siblings?.delete(entry);
@@ -569,7 +410,7 @@ export function createBinder<D extends AnyDefinition>(
       instance.batch(() => {
         if (current) {
           // Two elements that swap parts map each to the other part first.
-          if (targets.get(current.element) === part) {
+          if (targets?.get(current.element) === part) {
             targets.delete(current.element);
           }
           bound.delete(part);
@@ -577,7 +418,7 @@ export function createBinder<D extends AnyDefinition>(
         }
         if (entry) {
           bound.set(part, entry);
-          targets.set(entry.element, part);
+          if (host) (targets ??= new Map()).set(entry.element, part);
           register(entry);
           observeId(entry.element);
           readId(part, entry);
@@ -610,7 +451,7 @@ export function createBinder<D extends AnyDefinition>(
         let siblings = itemsByKey.get(key);
         if (!siblings) itemsByKey.set(key, (siblings = new Set()));
         siblings.add(entry);
-        targets.set(element, { part, key });
+        (targets ??= new Map()).set(element, { part, key });
       }
       // Written before the instance hears of it, so its item effects see
       // the element with its attributes (a row focused as it attaches needs
@@ -627,15 +468,12 @@ export function createBinder<D extends AnyDefinition>(
       writeItem(entry);
     },
     itemOf(element) {
-      const target = targets.get(element);
+      const target = targets?.get(element);
       return typeof target === 'object' ? target : undefined;
     },
     start() {
       if (unsubscribe) return;
-      if (host) {
-        root ??= host.getRootNode();
-        for (const type of CHANGING) listenFromRoot(root, type, host);
-      }
+      host?.start();
       pending = 'all';
       unsubscribeItems = instance.subscribeItems((keys) => {
         if (pending === 'all') return;
@@ -661,13 +499,7 @@ export function createBinder<D extends AnyDefinition>(
       unsubscribe = undefined;
       unsubscribeItems?.();
       unsubscribeItems = undefined;
-      if (host && root) {
-        for (const type of [...(delegated ?? []), ...CHANGING]) {
-          unlistenFromRoot(root, type, host);
-        }
-      }
-      delegated = undefined;
-      root = undefined;
+      host?.stop();
     },
     apply,
   };

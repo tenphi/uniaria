@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { createInstance, defineBehavior, prop } from '../runtime';
 import type { ChangeOptions } from '../runtime';
-import { createBinder } from './binder';
+import { createHostBinder } from './host-binder';
 import { createTransfer, transferMessage } from './transfer';
 import type {
   TransferLists,
@@ -116,7 +116,7 @@ function mount({
   host.append(root);
   document.body.append(host);
   const instance = createInstance(board, { props: {} });
-  const binder = createBinder(instance, { host });
+  const binder = createHostBinder(instance, host);
   binder.attach('root', root);
   for (const [list, column] of columns)
     binder.attachItem('column', list, column);

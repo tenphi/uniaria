@@ -386,7 +386,10 @@ packages/vue/
 ├── tsdown.config.ts           One entry, ESM, platform neutral
 └── src/
     ├── index.ts               useBehavior, useBehaviorState, types
-    ├── use-behavior.ts
+    ├── use-behavior.ts        Any definition: every half of the adapter
+    ├── use-instance.ts        The adapter, with the halves it is given
+    ├── items.ts               The half for item parts
+    ├── owners.ts              The half for owners and inherited links
     ├── use-behavior-state.ts
     ├── owner.ts               The provide/inject scope
     ├── props.ts               Part props → Vue props

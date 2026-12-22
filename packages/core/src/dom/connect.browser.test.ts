@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { createInstance, defineBehavior } from '../runtime';
 import type { ChangeOptions } from '../runtime';
-import { createBinder } from './binder';
+import { createHostBinder } from './host-binder';
 import { createConnect } from './connect';
 import type {
   Connect,
@@ -121,7 +121,7 @@ function mount(options: Partial<ConnectOptions> = {}) {
   host.append(root);
   document.body.append(host);
   const instance = createInstance(definition, { props: {} });
-  const binder = createBinder(instance, { host });
+  const binder = createHostBinder(instance, host);
   binder.attach('root', root);
   for (const [name, node] of nodes) binder.attachItem('node', name, node);
   for (const [key, port] of ports) binder.attachItem('port', key, port);

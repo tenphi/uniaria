@@ -4,8 +4,8 @@ import { textInput } from '@uniaria/core/text-input';
 
 import type { NamedHook, NamedStateHook } from './named-hooks';
 import { namedHook } from './named-hooks';
-import type { BehaviorHandle } from './use-behavior';
-import { useBehaviorState } from './use-behavior';
+import type { BehaviorHandle } from './use-instance';
+import { useBehaviorState } from './use-instance';
 
 /** What `useTextInput` returns. */
 export type TextInputHandle = BehaviorHandle<typeof textInput>;

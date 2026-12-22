@@ -24,6 +24,7 @@
  */
 
 import { announce } from './announcer';
+import type { Cell } from '../runtime';
 import { warn } from '#dev';
 import { partElement } from './types';
 import type { InteractionContext } from './types';
@@ -35,6 +36,9 @@ const ANNOUNCE_DELAY = 1000;
 const WHOLE = Symbol('whole');
 
 type Key = string | typeof WHOLE;
+
+/** Shared, so a reader sees no change until there is one. */
+const NONE: readonly never[] = [];
 
 export interface PendingOptions {
   /** The part whose document the announcement goes to: the root. */
@@ -74,69 +78,71 @@ export function createPending(
   ctx: InteractionContext,
   options: PendingOptions,
 ): Pending {
+  // Made with the first wait, which most components never have (#457).
   /** One entry per wait, in the order they started. */
-  const entries = ctx.state<readonly Entry[]>([]);
-  const keys = ctx.state<readonly string[]>([]);
+  let entries: Cell<readonly Entry[]> | undefined;
+  let keys: Cell<readonly string[]> | undefined;
 
   const update = (next: readonly Entry[]) => {
-    entries.set(next);
+    (entries ??= ctx.state(NONE)).set(next);
     const pendingKeys: string[] = [];
     for (const entry of next) {
       if (typeof entry.key === 'string' && !pendingKeys.includes(entry.key)) {
         pendingKeys.push(entry.key);
       }
     }
-    const current = keys.get();
+    const current = keys?.get() ?? NONE;
     if (
       pendingKeys.length !== current.length ||
       pendingKeys.some((key, index) => key !== current[index])
     ) {
-      keys.set(pendingKeys);
+      (keys ??= ctx.state(NONE)).set(pendingKeys);
     }
   };
 
   const isPending = (key?: string): boolean => {
     const wanted: Key = key ?? WHOLE;
-    if (entries.get().some((entry) => entry.key === wanted)) return true;
+    if (entries?.get().some((entry) => entry.key === wanted)) return true;
     return key === undefined && options.isPending?.() === true;
   };
   const isAnyPending = () =>
-    entries.get().length > 0 || options.isPending?.() === true;
+    (entries !== undefined && entries.get().length > 0) ||
+    options.isPending?.() === true;
 
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const cancel = () => {
+  /** Announces it once it has been pending long enough. */
+  const follow = (isNow: boolean) => {
     clearTimeout(timer);
-    timer = undefined;
+    timer = isNow
+      ? setTimeout(() => {
+          const text = options.announcement?.() ?? 'Loading';
+          const element = partElement(ctx, options.part);
+          if (!text || !element) return;
+          announce(text, {
+            politeness: 'polite',
+            document: element.ownerDocument,
+          });
+        }, ANNOUNCE_DELAY)
+      : undefined;
   };
-  const schedule = () => {
-    cancel();
-    timer = setTimeout(() => {
-      timer = undefined;
-      const text = options.announcement?.() ?? 'Loading';
-      const element = partElement(ctx, options.part);
-      if (!text || !element) return;
-      announce(text, {
-        politeness: 'polite',
-        document: element.ownerDocument,
-      });
-    }, ANNOUNCE_DELAY);
-  };
-  ctx.watch(isAnyPending, (isNow) => (isNow ? schedule() : cancel()));
+  ctx.watch(isAnyPending, follow);
   ctx.effect(() => {
-    if (isAnyPending()) schedule();
-    return cancel;
+    if (isAnyPending()) follow(true);
+    return () => follow(false);
   });
 
   return {
     isPending,
-    keys: keys.get,
+    keys: () => keys?.get() ?? NONE,
     isAnyPending,
     track(wait, key) {
       if (!wait) return undefined;
       const entry: Entry = { key: key ?? WHOLE };
-      ctx.batch(() => update([...entries.get(), entry]));
+      ctx.batch(() => update([...(entries?.get() ?? NONE), entry]));
       const settle = (isResolved: boolean) => {
-        ctx.batch(() => update(entries.get().filter((each) => each !== entry)));
+        ctx.batch(() =>
+          update(entries!.get().filter((each) => each !== entry)),
+        );
         return isResolved;
       };
       return Promise.resolve(wait).then(

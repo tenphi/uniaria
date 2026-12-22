@@ -19,7 +19,8 @@
  * tag, not `instanceof`, so a fieldset in another frame counts.
  *
  * Nothing runs on the server: the state starts `false` until the instance
- * starts.
+ * starts. `followFieldsets` is the same for one element, for a definition
+ * that has an element effect of its own (Button, #457).
  */
 
 import type { InteractionContext } from './types';
@@ -30,6 +31,51 @@ function disables(fieldset: Element, element: Element): boolean {
   if (!fieldset.hasAttribute('disabled')) return false;
   const legend = fieldset.querySelector(':scope > legend');
   return !legend?.contains(element);
+}
+
+/**
+ * Tells `onChange` whether a fieldset around `element` disables it, now if
+ * one does and whenever that changes, until the returned function is called.
+ */
+export function followFieldsets(
+  element: HTMLElement,
+  onChange: (isDisabled: boolean) => void,
+): (() => void) | undefined {
+  // Nothing to watch, as on most pages: `closest()` finds that out fast.
+  if (element.isConnected && !element.parentElement?.closest('fieldset')) {
+    return undefined;
+  }
+  let observer: MutationObserver | undefined;
+  let isActive = true;
+  const check = () => {
+    if (!isActive) return;
+    let outermost: Element | null = null;
+    let isNow = false;
+    for (let node = element.parentElement; node; node = node.parentElement) {
+      if (node.localName !== 'fieldset') continue;
+      outermost = node;
+      if (!isNow && disables(node, element)) isNow = true;
+    }
+    observer?.disconnect();
+    if (outermost) {
+      const view = element.ownerDocument.defaultView;
+      observer ??= view ? new view.MutationObserver(check) : undefined;
+      for (let node = element.parentElement; node; node = node.parentElement) {
+        observer?.observe(node, {
+          childList: true,
+          attributeFilter: ['disabled'],
+        });
+        if (node === outermost) break;
+      }
+    }
+    onChange(isNow);
+  };
+  if (element.isConnected) check();
+  else queueMicrotask(check);
+  return () => {
+    isActive = false;
+    observer?.disconnect();
+  };
 }
 
 /**
@@ -44,42 +90,12 @@ export function createFieldsetDisabled(
   read: () => HTMLElement | null,
 ): () => boolean {
   const isDisabled = ctx.state(false);
+  const update = (value: boolean) => ctx.batch(() => isDisabled.set(value));
   elementEffect(ctx, read, (element) => {
-    let observer: MutationObserver | undefined;
-    let isActive = true;
-    const check = () => {
-      if (!isActive) return;
-      let outermost: Element | null = null;
-      let isNow = false;
-      for (let node = element.parentElement; node; node = node.parentElement) {
-        if (node.localName !== 'fieldset') continue;
-        outermost = node;
-        if (!isNow && disables(node, element)) isNow = true;
-      }
-      observer?.disconnect();
-      if (outermost) {
-        const view = element.ownerDocument.defaultView;
-        observer ??= view ? new view.MutationObserver(check) : undefined;
-        for (
-          let node = element.parentElement;
-          node;
-          node = node.parentElement
-        ) {
-          observer?.observe(node, {
-            childList: true,
-            attributeFilter: ['disabled'],
-          });
-          if (node === outermost) break;
-        }
-      }
-      ctx.batch(() => isDisabled.set(isNow));
-    };
-    if (element.isConnected) check();
-    else queueMicrotask(check);
+    const stop = followFieldsets(element, update);
     return () => {
-      isActive = false;
-      observer?.disconnect();
-      ctx.batch(() => isDisabled.set(false));
+      stop?.();
+      update(false);
     };
   });
   return () => isDisabled.get();

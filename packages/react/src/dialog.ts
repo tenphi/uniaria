@@ -4,8 +4,8 @@ import { dialog } from '@uniaria/core/dialog';
 
 import type { NamedHook, NamedStateHook } from './named-hooks';
 import { namedHook } from './named-hooks';
-import type { BehaviorHandle } from './use-behavior';
-import { useBehaviorState } from './use-behavior';
+import type { BehaviorHandle } from './use-instance';
+import { useBehaviorState } from './use-instance';
 
 /** What `useDialog` returns. */
 export type DialogHandle = BehaviorHandle<typeof dialog>;

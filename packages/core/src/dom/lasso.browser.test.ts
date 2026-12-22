@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { commands } from 'vitest/browser';
 
 import { createInstance, defineBehavior } from '../runtime';
-import { createBinder } from './binder';
+import { createHostBinder } from './host-binder';
 import { createLasso } from './lasso';
 import type { LassoOptions } from './lasso';
 
@@ -81,7 +81,7 @@ function mount(options: Partial<LassoOptions> = {}, surfaceStyle = '') {
   host.append(surface);
   document.body.append(host);
   const instance = createInstance(board, { props: {} });
-  const binder = createBinder(instance, { host });
+  const binder = createHostBinder(instance, host);
   binder.attach('surface', surface);
   binder.attach('lasso', lasso);
   for (const [key, item] of items) binder.attachItem('item', key, item);

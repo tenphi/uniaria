@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from 'vitest';
 import { commands, userEvent } from 'vitest/browser';
 
-import { createBinder, destroyAnnouncer } from '../../dom';
+import { createHostBinder, destroyAnnouncer } from '../../dom';
 import { createInstance } from '../../runtime';
 import type { AnyDefinition, Instance } from '../../runtime';
 import { field } from '../field/field';
@@ -35,7 +35,7 @@ function bind(
     props: props as never,
     env: { document },
   });
-  const binder = createBinder(instance, { host });
+  const binder = createHostBinder(instance, host);
   const root = host.querySelector<HTMLElement>(
     `[data-uni="${definition.name}"]`,
   );

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { createBinder } from '../../dom';
+import { createHostBinder } from '../../dom';
 import { createInstance } from '../../runtime';
 import { disclosureGroup } from '../disclosure-group/disclosure-group';
 import { disclosure } from './disclosure';
@@ -39,7 +39,7 @@ function startDisclosure(
     } as never,
     env: { document },
   });
-  const binder = createBinder(instance, { host });
+  const binder = createHostBinder(instance, host);
   const byId = (part: string) => host.querySelector<HTMLElement>(`#${part}`)!;
   binder.attach('root', byId(id));
   binder.attach('trigger', byId(`${id}-trigger`));
@@ -79,7 +79,7 @@ describe('in a disabled fieldset', () => {
     set.innerHTML = `<div id="faq">${markup('shipping')}${markup('returns')}</div>`;
     document.body.append(set);
     const group = createInstance(disclosureGroup, { env: { document } });
-    const groupBinder = createBinder(group, { host: set });
+    const groupBinder = createHostBinder(group, set);
     groupBinder.attach('root', set.querySelector<HTMLElement>('#faq')!);
     group.start();
     groupBinder.start();

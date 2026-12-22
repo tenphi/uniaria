@@ -4,8 +4,9 @@ import { checkbox } from '@uniaria/core/checkbox';
 
 import type { NamedHook, NamedStateHook } from './named-hooks';
 import { namedHook } from './named-hooks';
-import type { BehaviorHandle } from './use-behavior';
-import { useBehaviorState } from './use-behavior';
+import { ownerSupport } from './owners';
+import type { BehaviorHandle } from './use-instance';
+import { useBehaviorState } from './use-instance';
 
 /** What `useCheckbox` returns. */
 export type CheckboxHandle = BehaviorHandle<typeof checkbox>;
@@ -14,6 +15,7 @@ export type CheckboxHandle = BehaviorHandle<typeof checkbox>;
 export const useCheckbox: NamedHook<typeof checkbox> = namedHook(
   'Checkbox',
   checkbox,
+  { owners: ownerSupport },
 );
 
 /** `useBehaviorState` for Checkbox: one value of its state. */

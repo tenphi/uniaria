@@ -797,7 +797,7 @@ export const menu = defineBehavior({
       focusTrigger();
       open('first', changeOf('trigger', pressEvent));
     };
-    addLongPress(trigger.api.press, {
+    addLongPress(trigger.api.press(), {
       get onLongPress() {
         return isLongPress() ? onLongPress : undefined;
       },

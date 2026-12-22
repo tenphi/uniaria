@@ -2,10 +2,12 @@
 
 import { menu } from '@uniaria/core/menu';
 
+import { itemSupport } from './items';
 import type { NamedCollectionHook, NamedStateHook } from './named-hooks';
 import { namedHook } from './named-hooks';
-import type { BehaviorHandle } from './use-behavior';
-import { useBehaviorState } from './use-behavior';
+import { ownerSupport } from './owners';
+import type { BehaviorHandle } from './use-instance';
+import { useBehaviorState } from './use-instance';
 
 /** What `useMenu` returns. */
 export type MenuHandle = BehaviorHandle<typeof menu>;
@@ -18,6 +20,7 @@ export type MenuHandle = BehaviorHandle<typeof menu>;
 export const useMenu: NamedCollectionHook<typeof menu> = namedHook(
   'Menu',
   menu,
+  { items: itemSupport, owners: ownerSupport },
 ) as NamedCollectionHook<typeof menu>;
 
 /** `useBehaviorState` for Menu: one value of its state. */

@@ -47,6 +47,10 @@ Read the root [AGENTS.md](../../AGENTS.md) first. Local rules:
   pressed, open, or with something to show.
   `components/idle-cost.browser.test.ts` fails when a key press elsewhere
   changes an idle component.
+- What a page has thousands of makes its interactions with the first event
+  (`lazy()` and `lazyHandlers()` in `dom/lazy.ts`; Button does), since most
+  are never touched. `components/mount-cost.browser.test.ts` limits what
+  mounting one more creates.
 - Pass computed props to a composed definition with `passProps()`
   (`components/pass-props.ts`), never as an object built on every read:
   the cost multiplies at every level, and `components/pass-props.test.ts`

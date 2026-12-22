@@ -4,8 +4,9 @@ import { toggleSwitch } from '@uniaria/core/switch';
 
 import type { NamedHook, NamedStateHook } from './named-hooks';
 import { namedHook } from './named-hooks';
-import type { BehaviorHandle } from './use-behavior';
-import { useBehaviorState } from './use-behavior';
+import { ownerSupport } from './owners';
+import type { BehaviorHandle } from './use-instance';
+import { useBehaviorState } from './use-instance';
 
 /** What `useSwitch` returns. */
 export type SwitchHandle = BehaviorHandle<typeof toggleSwitch>;
@@ -14,6 +15,7 @@ export type SwitchHandle = BehaviorHandle<typeof toggleSwitch>;
 export const useSwitch: NamedHook<typeof toggleSwitch> = namedHook(
   'Switch',
   toggleSwitch,
+  { owners: ownerSupport },
 );
 
 /** `useBehaviorState` for Switch: one value of its state. */

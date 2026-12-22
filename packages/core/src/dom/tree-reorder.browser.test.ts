@@ -4,7 +4,7 @@ import { userEvent } from 'vitest/browser';
 import type { TreeRow } from '../collections';
 import { createInstance, defineBehavior, prop } from '../runtime';
 import type { ChangeOptions } from '../runtime';
-import { createBinder } from './binder';
+import { createHostBinder } from './host-binder';
 import { createTreeReorder, treeReorderMessage } from './tree-reorder';
 import type {
   TreeReorderMessage,
@@ -134,7 +134,7 @@ function mount({
   host.append(root);
   document.body.append(host);
   const instance = createInstance(tree, { props: {} });
-  const binder = createBinder(instance, { host });
+  const binder = createHostBinder(instance, host);
   binder.attach('root', root);
   // A framework's render: the rows on screen follow the reorder's rows.
   const render = () => {

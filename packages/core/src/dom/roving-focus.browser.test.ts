@@ -4,6 +4,7 @@ import { userEvent } from 'vitest/browser';
 import { createListCollection } from '../collections';
 import { bindable, createInstance, defineBehavior, prop } from '../runtime';
 import { createBinder } from './binder';
+import { createHostBinder } from './host-binder';
 import { createRovingFocus, PENDING_MS } from './roving-focus';
 import type { RovingFocusOptions, RovingLayout } from './roving-focus';
 import { mergePartProps } from './types';
@@ -1201,7 +1202,7 @@ describe('createRovingFocus with controls inside items', () => {
     const instance = createInstance(fileList, {
       props: { items, ...props } as never,
     });
-    const binder = createBinder(instance, { host });
+    const binder = createHostBinder(instance, host);
     binder.attach('root', root);
     for (const [key, row] of rowsByKey) binder.attachItem('row', key, row);
     instance.start();

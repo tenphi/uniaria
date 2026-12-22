@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createListCollection } from '../collections';
 import { createInstance, defineBehavior, event, prop } from '../runtime';
-import { createBinder } from './binder';
+import { createHostBinder } from './host-binder';
 import { commands, userEvent } from 'vitest/browser';
 
 import { createItemPress, createPress } from './press';
@@ -153,7 +153,7 @@ describe('createPress nesting', () => {
       },
     });
     if (host) {
-      const binder = createBinder(instance, { host });
+      const binder = createHostBinder(instance, host);
       binder.attach('root', element);
       instance.start();
       binder.start();
@@ -238,7 +238,7 @@ const logging = defineBehavior({
 function mountLogging(element: HTMLElement, host?: HTMLElement) {
   const instance = createInstance(logging);
   if (host) {
-    const binder = createBinder(instance, { host });
+    const binder = createHostBinder(instance, host);
     binder.attach('root', element);
     instance.start();
     binder.start();
@@ -690,7 +690,7 @@ describe('createPress that starts during a press', () => {
     const element = (id: string) => host.querySelector<HTMLElement>(`#${id}`)!;
     const mount = () => {
       const instance = createInstance(nestedItems);
-      const binder = createBinder(instance, { host });
+      const binder = createHostBinder(instance, host);
       binder.attachItem('row', 'a', element('late-row'));
       instance.start();
       binder.start();
@@ -710,7 +710,7 @@ describe('createPress that starts during a press', () => {
     host.innerHTML =
       '<div id="late-row"><a id="late-action" href="#nowhere">Open</a></div>';
     const instance = createInstance(nestedItems);
-    const binder = createBinder(instance, { host });
+    const binder = createHostBinder(instance, host);
     binder.attachItem(
       'row',
       'a',
@@ -753,7 +753,7 @@ describe('createPress on a part its own press disables', () => {
     const onPress = vi.fn();
     const instance = createInstance(selfDisabling, { props: { onPress } });
     if (host) {
-      const binder = createBinder(instance, { host });
+      const binder = createHostBinder(instance, host);
       binder.attach('root', element);
       instance.start();
       binder.start();
@@ -1493,7 +1493,7 @@ function items(disabledKey?: string, parent: ParentNode = document.body) {
   const instance = createInstance(pressableItems, {
     props: disabledKey ? { disabledKey } : {},
   });
-  const binder = createBinder(instance, { host });
+  const binder = createHostBinder(instance, host);
   const item = (key: string) =>
     host.querySelector<HTMLElement>(`[data-key="${key}"]`)!;
   binder.attachItem('item', 'a', item('a'));
@@ -1666,7 +1666,7 @@ function nested() {
     .join('');
   document.body.append(host);
   const instance = createInstance(nestedItems);
-  const binder = createBinder(instance, { host });
+  const binder = createHostBinder(instance, host);
   const element = (id: string) => host.querySelector<HTMLElement>(`#${id}`)!;
   for (const key of ['a', 'b']) {
     binder.attachItem('row', key, element(`row-${key}`));
@@ -1793,7 +1793,7 @@ function actionList(
     .join('');
   document.body.append(host);
   const instance = createInstance(actions, { props });
-  const binder = createBinder(instance, { host });
+  const binder = createHostBinder(instance, host);
   const item = (key: string) =>
     host.querySelector<HTMLElement>(`[data-key="${key}"]`)!;
   for (const key of ['copy', 'cut', 'cut b']) {

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { commands, userEvent } from 'vitest/browser';
 
 import { createInstance, defineBehavior, prop } from '../runtime';
-import { createBinder } from './binder';
+import { createHostBinder } from './host-binder';
 import { createFocus, createPressFocus } from './focus';
 import { modalityTrackerFor } from './modality';
 
@@ -34,7 +34,7 @@ function mount(
   document.body.append(host);
   const root = host.querySelector<HTMLElement>('[data-uni="focusable"]')!;
   const instance = createInstance(focusable, { props });
-  const binder = createBinder(instance, { host });
+  const binder = createHostBinder(instance, host);
   if (isAttached) binder.attach('root', root);
   instance.start();
   binder.start();
@@ -150,7 +150,7 @@ describe('createFocus in a shadow root', () => {
     outer.attachShadow({ mode: 'open' }).append(host);
     const root = host.querySelector<HTMLElement>('[data-uni="focusable"]')!;
     const instance = createInstance(focusable);
-    const binder = createBinder(instance, { host });
+    const binder = createHostBinder(instance, host);
     if (isAttached) binder.attach('root', root);
     instance.start();
     binder.start();
@@ -205,7 +205,7 @@ describe('createPressFocus', () => {
     const label = host.querySelector<HTMLElement>('#label')!;
     const box = host.querySelector<HTMLInputElement>('#box')!;
     const instance = createInstance(pressFocusable, { props: {} });
-    const binder = createBinder(instance, { host });
+    const binder = createHostBinder(instance, host);
     binder.attach('root', label);
     binder.attach('input', box);
     instance.start();

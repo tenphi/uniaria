@@ -4,7 +4,8 @@ import { numberField } from '@uniaria/core/number-field';
 
 import type { NamedHook, NamedStateHook } from './named-hooks';
 import { namedHook } from './named-hooks';
-import type { BehaviorHandle } from './use-behavior';
+import { ownerSupport } from './owners';
+import type { BehaviorHandle } from './use-instance';
 import { useBehaviorState } from './use-behavior-state';
 
 /** What `useNumberField` returns. */
@@ -14,6 +15,7 @@ export type NumberFieldHandle = BehaviorHandle<typeof numberField>;
 export const useNumberField: NamedHook<typeof numberField> = namedHook(
   'NumberField',
   numberField,
+  { owners: ownerSupport },
 );
 
 /** `useBehaviorState` for NumberField: one value of its state, as a ref. */

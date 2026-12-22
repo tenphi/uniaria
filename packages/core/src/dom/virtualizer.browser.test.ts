@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { createInstance, defineBehavior } from '../runtime';
 import { virtualizer as engine } from '../virtual';
-import { createBinder } from './binder';
+import { createHostBinder } from './host-binder';
 import { createVirtualizer } from './virtualizer';
 import type { VirtualizerHandle, VirtualizerOptions } from './virtualizer';
 
@@ -104,7 +104,7 @@ function mount(options: MountOptions = {}) {
   document.body.append(host);
 
   const instance = createInstance(definition, { props: {} });
-  const binder = createBinder(instance, { host });
+  const binder = createHostBinder(instance, host);
   binder.attach('scroller', scroller);
   binder.attach('list', list);
   const api = instance.api as unknown as VirtualizerHandle;

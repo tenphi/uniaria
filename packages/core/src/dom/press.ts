@@ -111,7 +111,7 @@ import type {
   InteractionContext,
   ItemInteractionContext,
 } from './types';
-import { followItems, partEffect, partElement, partHandlers } from './types';
+import { followItems, partEffect, partElement } from './types';
 import { isVirtualClick } from './virtual-click';
 
 export { isVirtualClick };
@@ -294,6 +294,8 @@ function partListener(options: Partial<PressOptions>): PressListener {
 /**
  * `createPress()` without long press, for Button (#457): a definition that
  * composes it gives it one with `addLongPress()`, as Menu does its trigger.
+ * Button makes it with the first event, so it makes the part pressable
+ * itself, before that (`preparePressable`).
  */
 export function createPlainPress(
   ctx: InteractionContext,
@@ -309,11 +311,10 @@ export function createPlainPress(
     onElement: (effect) => partEffect(ctx, part, effect),
   });
   const keys = createPressKeys(engine);
-  engine.options.onElement(preparePressable);
   return {
     engine,
     isPressed: () => engine.pressedKey.get() !== null,
-    handlers: partHandlers({ ...engine.handlers, ...keys.handlers }),
+    handlers: { ...engine.handlers, ...keys.handlers },
   };
 }
 
@@ -333,6 +334,7 @@ export function createPress(
   options: PressOptions,
 ): Press {
   const { engine, isPressed, handlers } = createPlainPress(ctx, options);
+  engine.options.onElement(preparePressable);
   const hold = 'onLongPress' in options ? addLongPress(engine, options) : null;
   const press = {
     isPressed,

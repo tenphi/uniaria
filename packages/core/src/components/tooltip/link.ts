@@ -118,13 +118,12 @@ interface LinkContext extends InteractionContext {
   ): () => T;
 }
 
-/**
- * For a component that declares `links: [tooltipLink]`: hands the linked
- * tooltip its parts while started, and returns the relation its focusable
- * part carries.
- */
-export function linkTooltip(ctx: LinkContext, parts: TooltipParts) {
-  const linked = () => ctx.link(tooltipLink);
+/** The linked tooltip with the elements it is handed, while there is one. */
+function routing(
+  ctx: LinkContext,
+  parts: TooltipParts,
+  linked: () => Linked<TooltipLinkApi> | undefined,
+) {
   const hoverParts =
     typeof parts.hover === 'string' ? [parts.hover] : parts.hover;
   const textParts = parts.text ?? [];
@@ -132,7 +131,7 @@ export function linkTooltip(ctx: LinkContext, parts: TooltipParts) {
     parts.textFallback === undefined ? parts.focus : parts.textFallback;
   const hovered = () =>
     hoverParts.map((part) => partElement(ctx, part)).find(Boolean) ?? null;
-  const elements = ctx.memo(
+  return ctx.memo(
     () =>
       [
         linked(),
@@ -156,9 +155,19 @@ export function linkTooltip(ctx: LinkContext, parts: TooltipParts) {
       };
     },
   );
+}
 
-  // Read on every change of the component, and most have no tooltip.
-  const target = () => (linked() ? elements() : null);
+/**
+ * For a component that declares `links: [tooltipLink]`: hands the linked
+ * tooltip its parts while started, and returns the relation its focusable
+ * part carries.
+ */
+export function linkTooltip(ctx: LinkContext, parts: TooltipParts) {
+  const linked = () => ctx.link(tooltipLink);
+  // Made with the first tooltip, which most components never have (#457).
+  let route: ReturnType<typeof routing> | undefined;
+  const target = () =>
+    linked() ? (route ??= routing(ctx, parts, linked))() : null;
 
   let release: (() => void) | null = null;
   const take = (current: ReturnType<typeof target>) => {

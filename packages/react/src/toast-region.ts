@@ -2,10 +2,11 @@
 
 import { toastRegion } from '@uniaria/core/toast-region';
 
+import { itemSupport } from './items';
 import type { NamedCollectionHook, NamedStateHook } from './named-hooks';
 import { namedHook } from './named-hooks';
-import type { BehaviorHandle } from './use-behavior';
-import { useBehaviorState } from './use-behavior';
+import type { BehaviorHandle } from './use-instance';
+import { useBehaviorState } from './use-instance';
 
 /** What `useToastRegion` returns. */
 export type ToastRegionHandle = BehaviorHandle<typeof toastRegion>;
@@ -16,9 +17,9 @@ export type ToastRegionHandle = BehaviorHandle<typeof toastRegion>;
  * toast of the `toasts` state and what is in it.
  */
 export const useToastRegion: NamedCollectionHook<typeof toastRegion> =
-  namedHook('ToastRegion', toastRegion) as NamedCollectionHook<
-    typeof toastRegion
-  >;
+  namedHook('ToastRegion', toastRegion, {
+    items: itemSupport,
+  }) as NamedCollectionHook<typeof toastRegion>;
 
 /** `useBehaviorState` for ToastRegion: one value of its state. */
 export const useToastRegionState: NamedStateHook<typeof toastRegion> =

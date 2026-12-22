@@ -51,6 +51,12 @@ components' composables (`useListbox`, `useSelect`, `useCombobox`,
 `useAutocomplete`, `useTabs`) take the item's type from `items`, in an
 object or a getter, so `getKey: (item) => item.id` knows the item.
 
+A composable also leaves out what its component doesn't use: `useButton` has no
+code for items or owners, so it is smaller than `useBehavior(button)`. If
+a component you define yourself names one of UniAria's as its `owner`, use
+`useBehavior` for that owner; development warns when a composable leaves out what
+its component needs.
+
 The entries and names are the same as React's: `@uniaria/vue/<component>`
 exports `use<Component>` and `use<Component>State`, such as
 `@uniaria/vue/toggle-button` with `useToggleButton` and
