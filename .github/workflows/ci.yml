@@ -58,6 +58,12 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # Limits stand 15% above the size when set, so few changes meet one
+      # (scripts/size-limits.mjs). Docs can't change a bundle.
+      - name: Bundle sizes
+        if: needs.changes.outputs.browser == 'true'
+        run: pnpm size:check
+
       - name: Agent harness
         run: pnpm check:harness && pnpm exec harnesspm sync --check
 
