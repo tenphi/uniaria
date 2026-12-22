@@ -46,11 +46,9 @@ for internal state", and this package's [spec](./spec.md). Local rules:
   Vue's runtime compiler (`vue/dist/vue.esm-bundler.js`) instead of a Vite
   plugin. Several apps on one page need their own `app.config.idPrefix`,
   since `useId()` counts per app.
-- `src/conformance-adapter.ts` implements the mount contract and
-  `src/conformance-suites.ts` runs every suite, in the four files
-  `src/conformance-<n>.browser.test.ts`. Raise its `phase` as the roadmap
-  advances, and register each new definition in the adapter's
-  `definitions` map, as in React's. It binds a template's `id` and
+- `src/conformance-adapter.ts` implements the mount contract, and
+  `src/conformance/<component>.browser.test.ts` runs one component's suites
+  through `src/conformance-run.ts`, as in React. The adapter binds a template's `id` and
   `aria-haspopup` after `v-bind`, as React's renders them after the spread.
 - `vue` stays a peer dependency (`^3.5.0`: `useId()`).
 

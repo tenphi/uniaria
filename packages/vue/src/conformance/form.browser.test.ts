@@ -1,0 +1,28 @@
+/** Form's conformance suites against the Vue adapter. */
+
+import { checkbox } from '@uniaria/core/checkbox';
+import { checkboxGroup } from '@uniaria/core/checkbox-group';
+import { field } from '@uniaria/core/field';
+import { form } from '@uniaria/core/form';
+import { numberField } from '@uniaria/core/number-field';
+import { radio } from '@uniaria/core/radio';
+import { radioGroup } from '@uniaria/core/radio-group';
+import { select } from '@uniaria/core/select';
+import { toggleSwitch } from '@uniaria/core/switch';
+import { tagField } from '@uniaria/core/tag-field';
+import { textField } from '@uniaria/core/text-field';
+
+import { runComponent } from '../conformance-run';
+
+runComponent(form, [
+  checkbox,
+  checkboxGroup,
+  field,
+  numberField,
+  radio,
+  radioGroup,
+  select,
+  toggleSwitch,
+  tagField,
+  textField,
+]);

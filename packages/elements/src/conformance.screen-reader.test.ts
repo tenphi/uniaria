@@ -7,6 +7,22 @@
 import { suites } from '@uniaria/conformance';
 import { runConformance } from '@uniaria/testing/browser';
 
+import './autocomplete';
+import './button';
+import './checkbox';
+import './checkbox-group';
+import './combobox';
+import './dialog';
+import './listbox';
+import './number-field';
+import './popover';
+import './radio';
+import './radio-group';
+import './select';
+import './switch';
+import './text-field';
+import './toggle-button';
+import './tooltip';
 import { elementsAdapter } from './conformance-adapter';
 
 runConformance(elementsAdapter, suites, { phase: 7, screenReader: true });

@@ -110,12 +110,13 @@ decision it implements.
   `packages/core/tsdown.config.ts`, an `exports` entry in
   `packages/core/package.json` with the `uniaria-source` condition first,
   and a line in `packages/core/src/ssr-safety.test.ts`.
-- **Make it known to every conformance run:** add the definition to the
-  `definitions` maps in `packages/react/src/conformance-adapter.tsx` and
-  `packages/vue/src/conformance-adapter.ts`, and import its element entry in
-  `packages/elements/src/conformance-adapter.ts`.
-  Each adapter's `conformance-suites.ts` runs suites up to the roadmap
-  phase it declares; raise it as the roadmap advances.
+- **Run its conformance in every adapter:** add
+  `src/conformance/<name>.browser.test.ts` to `packages/react`,
+  `packages/vue` and `packages/elements`, naming the component and the ones
+  its scenarios nest, and add the component to `AHEAD` in each adapter's
+  `conformance-run.ts` with its scenarios' phase. CI finds the files and
+  gives them a job (see
+  [How CI splits the browser tests](./testing.md#how-ci-splits-the-browser-tests)).
 
 ## 4. Adapters and docs
 

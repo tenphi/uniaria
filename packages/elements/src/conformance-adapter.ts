@@ -16,36 +16,6 @@ import type {
 } from '@uniaria/testing';
 import { VIRTUALIZER, renderTemplate } from '@uniaria/testing';
 
-import './button';
-import './toggle-button';
-import './field';
-import './fieldset';
-import './text-field';
-import './checkbox';
-import './checkbox-group';
-import './switch';
-import './radio';
-import './radio-group';
-import './dialog';
-import './popover';
-import './tooltip';
-import './number-field';
-import './listbox';
-import './select';
-import './autocomplete';
-import './combobox';
-import './form';
-import './tabs';
-import './disclosure';
-import './disclosure-group';
-import './slider';
-import './splitter';
-import './toolbar';
-import './menu-list';
-import './menu';
-import './tag-field';
-import './tag-group';
-import './tree';
 import type {
   UniActionEvent,
   UniChangeEvent,
@@ -114,8 +84,17 @@ function patch(parent: ParentNode, next: readonly Node[]): void {
   });
 }
 
+/** Throws unless the running test file imports the component's entry. */
+function assertRegistered(component: string): void {
+  if (customElements.get(`uni-${component}`)) return;
+  throw new Error(
+    `<uni-${component}> is not registered: import '../${component}'.`,
+  );
+}
+
 /** A registered component's parts outside its root, from its definition. */
 function outsideParts(component: string): readonly string[] {
+  assertRegistered(component);
   const element = document.createElement(`uni-${component}`);
   const { definition } = (element as UniElement<AnyDefinition>).instance;
   return definition.outsideParts ?? [];
@@ -165,12 +144,11 @@ export const elementsAdapter: ConformanceAdapter = {
   name: 'elements',
   async mount({ component, props, template, events, record, container }) {
     const name = `uni-${component}`;
-    if (!customElements.get(name)) {
-      throw new Error(`<${name}> is not registered.`);
-    }
+    assertRegistered(component);
     // Nested components get their own hosts, props set as properties.
     const nestedHosts = new Map<Element, Readonly<Record<string, unknown>>>();
     const nestedHost = (node: TemplateComponent) => {
+      assertRegistered(node.component);
       const element = document.createElement(`uni-${node.component}`);
       for (const [key, value] of Object.entries(node.props)) {
         (element as unknown as Record<string, unknown>)[key] = value;
