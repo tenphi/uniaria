@@ -159,6 +159,18 @@ describe('createPress: longPressDescription', () => {
     await expect.poll(() => descriptionOf(button)).not.toBeNull();
   });
 
+  it('follows a text that arrives while the user is on a keyboard', async () => {
+    const { button, setProps } = mount(trigger, { description: '' });
+    await userEvent.keyboard('{ArrowDown}');
+    setProps({ description: 'Hold to open the menu' });
+    await settled().toBe(1);
+    expect(descriptionOf(button)).toBeNull();
+    modalityTrackerFor(button)!.set('pointer');
+    await expect
+      .poll(() => descriptionOf(button)?.textContent)
+      .toBe('Hold to open the menu');
+  });
+
   it('keeps it for the keyboard when keys hold too, but not on a submit button', async () => {
     const { button } = mount(trigger, { holdsFromKeyboard: true });
     button.type = 'button';

@@ -37,6 +37,15 @@ Read the root [AGENTS.md](../../AGENTS.md) first. Local rules:
   part's elements come and go with the rows a list renders: anything that
   needs one goes through `ctx.itemEffect()`, which runs per key as each
   attaches.
+- An idle component costs nothing. Follow a page-wide source (the modality
+  tracker, a document listener) only while the instance needs it: focused,
+  pressed, open, or with something to show.
+  `components/idle-cost.browser.test.ts` fails when a key press elsewhere
+  changes an idle component.
+- Pass computed props to a composed definition with `passProps()`
+  (`components/pass-props.ts`), never as an object built on every read:
+  the cost multiplies at every level, and `components/pass-props.test.ts`
+  limits it. The object is made once, so whatever can change is a getter.
 - `src/virtual/` is the `./virtual` entry: the only code that imports
   `@tanstack/virtual-core`, which the build bundles into it. Everything else
   sees the engine through the `Virtualizer` interface in `dom/virtual.ts`.
