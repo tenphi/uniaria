@@ -2680,10 +2680,13 @@ export const formConformance = defineConformance<FormProps, FormState>(
           const heard = {
             voiceover: {
               field: /Email required edit text/,
+              // The message may cut off "Submit button" (#484).
+              left: /Email Enter your email/,
               invalid: /Email Enter your email required invalid data/,
             },
             nvda: {
               field: /Email, edit, required/,
+              left: /Email Enter your email\. .*Submit, button/,
               invalid: /Email, edit, required, invalid entry, Enter your email/,
             },
           }[screenReader.name];
@@ -2702,7 +2705,8 @@ export const formConformance = defineConformance<FormProps, FormState>(
           await screenReader.press('Tab');
           expect.soft(await screenReader.spoken()).toMatch(heard.field);
           await screenReader.press('Tab');
-          expect.soft(await screenReader.spoken()).toMatch(/Submit/);
+          // An error shown on blur is announced with its field's label.
+          expect.soft(await screenReader.spoken()).toMatch(heard.left);
           await screenReader.press('Enter');
           expect.soft(await screenReader.spoken()).toMatch(heard.invalid);
         },
