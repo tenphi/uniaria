@@ -1448,5 +1448,39 @@ export const toolbarConformance = defineConformance<ToolbarProps, ToolbarState>(
         PHASE,
       );
     });
+
+    group('real screen readers', () => {
+      scenario(
+        'Tab reads the toolbar and its first control, an arrow the next, and Space presses it',
+        async ({ mount, screenReader }) => {
+          const heard = {
+            voiceover: {
+              entered: /Bold/,
+              next: /Italic/,
+              pressed: /selected|pressed/,
+            },
+            nvda: {
+              entered:
+                /Text formatting, tool bar, Bold, toggle button, not pressed/,
+              next: /Italic, toggle button, not pressed/,
+              pressed: /pressed/,
+            },
+          }[screenReader.name];
+          const mounted = await mount({ template: between([toolbar()]) });
+          await screenReader.startFrom(
+            mounted.container.querySelector<HTMLElement>(
+              '[aria-label="Before"]',
+            )!,
+          );
+          await screenReader.press('Tab');
+          expect.soft(await screenReader.spoken()).toMatch(heard.entered);
+          await screenReader.press('ArrowRight');
+          expect.soft(await screenReader.spoken()).toMatch(heard.next);
+          await screenReader.press('Space');
+          expect.soft(await screenReader.spoken()).toMatch(heard.pressed);
+        },
+        { ...PHASE, needs: ['screenReader'] },
+      );
+    });
   },
 );

@@ -1162,4 +1162,31 @@ export const disclosureConformance = defineConformance<
       PHASE,
     );
   });
+
+  group('real screen readers', () => {
+    scenario(
+      'Tab reads the trigger collapsed, and Enter reads it expanded',
+      async ({ mount, screenReader }) => {
+        const heard = {
+          voiceover: {
+            trigger: /Shipping details .*collapsed .*button/,
+            expanded: /expanded/,
+          },
+          nvda: {
+            trigger: /Shipping details, button, collapsed/,
+            expanded: /expanded/,
+          },
+        }[screenReader.name];
+        const mounted = await mount({ template: between([section()]) });
+        await screenReader.startFrom(
+          mounted.container.querySelector<HTMLElement>('#before')!,
+        );
+        await screenReader.press('Tab');
+        expect.soft(await screenReader.spoken()).toMatch(heard.trigger);
+        await screenReader.press('Enter');
+        expect.soft(await screenReader.spoken()).toMatch(heard.expanded);
+      },
+      { ...PHASE, needs: ['screenReader'] },
+    );
+  });
 });

@@ -11,18 +11,29 @@ import { checkbox } from '@uniaria/core/checkbox';
 import { checkboxGroup } from '@uniaria/core/checkbox-group';
 import { combobox } from '@uniaria/core/combobox';
 import { dialog } from '@uniaria/core/dialog';
+import { disclosure } from '@uniaria/core/disclosure';
+import { disclosureGroup } from '@uniaria/core/disclosure-group';
+import { field } from '@uniaria/core/field';
+import { fieldset } from '@uniaria/core/fieldset';
+import { form } from '@uniaria/core/form';
 import { listbox } from '@uniaria/core/listbox';
 import { menu } from '@uniaria/core/menu';
+import { menuList } from '@uniaria/core/menu-list';
 import { numberField } from '@uniaria/core/number-field';
 import { popover } from '@uniaria/core/popover';
 import { radio } from '@uniaria/core/radio';
 import { radioGroup } from '@uniaria/core/radio-group';
 import { select } from '@uniaria/core/select';
 import { slider } from '@uniaria/core/slider';
+import { splitter } from '@uniaria/core/splitter';
 import { toggleSwitch } from '@uniaria/core/switch';
+import { tabs } from '@uniaria/core/tabs';
+import { tagField } from '@uniaria/core/tag-field';
+import { tagGroup } from '@uniaria/core/tag-group';
 import { textField } from '@uniaria/core/text-field';
 import { createToastQueue, toastRegion } from '@uniaria/core/toast-region';
 import { toggleButton } from '@uniaria/core/toggle-button';
+import { toolbar } from '@uniaria/core/toolbar';
 import { tooltip } from '@uniaria/core/tooltip';
 import { tree } from '@uniaria/core/tree';
 import { runConformance } from '@uniaria/testing/browser';
@@ -37,18 +48,29 @@ registerDefinitions([
   checkboxGroup,
   combobox,
   dialog,
+  disclosure,
+  disclosureGroup,
+  field,
+  fieldset,
+  form,
   listbox,
   menu,
+  menuList,
   numberField,
   popover,
   radio,
   radioGroup,
   select,
   slider,
-  toggleSwitch,
+  splitter,
+  tabs,
+  tagField,
+  tagGroup,
   textField,
   toastRegion,
   toggleButton,
+  toggleSwitch,
+  toolbar,
   tooltip,
   tree,
 ]);

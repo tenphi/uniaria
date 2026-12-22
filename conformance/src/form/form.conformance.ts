@@ -2672,5 +2672,39 @@ export const formConformance = defineConformance<FormProps, FormState>(
         PHASE,
       );
     });
+
+    group('real screen readers', () => {
+      scenario(
+        'a failed submit moves to the first invalid field and reads its error',
+        async ({ mount, screenReader }) => {
+          const heard = {
+            voiceover: { field: /Email .*edit text/, invalid: /Email/ },
+            nvda: {
+              field: /Email, edit, required/,
+              invalid:
+                /Email, edit, focused, required, invalid entry, Enter your email/,
+            },
+          }[screenReader.name];
+          const mounted = await mount({
+            template: signUp([
+              textField('email', 'Email', {
+                isRequired: true,
+                validationMessages: { valueMissing: 'Enter your email' },
+              }),
+            ]),
+            props: { handleSubmit: () => undefined },
+          });
+          await screenReader.startFrom(
+            mounted.container.querySelector<HTMLElement>('#before')!,
+          );
+          await screenReader.press('Tab');
+          expect.soft(await screenReader.spoken()).toMatch(heard.field);
+          await screenReader.press('Enter');
+          // Focus is on the field already: a focus report has its new state.
+          expect.soft(await screenReader.readFocus()).toMatch(heard.invalid);
+        },
+        { ...PHASE, needs: ['screenReader'] },
+      );
+    });
   },
 );

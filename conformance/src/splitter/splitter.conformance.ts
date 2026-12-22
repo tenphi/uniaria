@@ -2317,4 +2317,28 @@ export const splitterConformance = defineConformance<
       PHASE_30,
     );
   });
+
+  group('real screen readers', () => {
+    scenario(
+      'Tab reads the handle with its name and value, and an arrow reads the new value',
+      async ({ mount, screenReader }) => {
+        const heard = {
+          voiceover: { handle: /Files .*splitter|25 .*Files/, moved: /26/ },
+          nvda: { handle: /Files, splitter, 25/, moved: /26/ },
+        }[screenReader.name];
+        const mounted = await mount({
+          template: splitter({ isBetween: true }),
+          props: { panels: BOUNDED },
+        });
+        await screenReader.startFrom(
+          mounted.container.querySelector<HTMLElement>('#before')!,
+        );
+        await screenReader.press('Tab');
+        expect.soft(await screenReader.spoken()).toMatch(heard.handle);
+        await screenReader.press('ArrowRight');
+        expect.soft(await screenReader.spoken()).toMatch(heard.moved);
+      },
+      { ...PHASE, needs: ['screenReader'] },
+    );
+  });
 });

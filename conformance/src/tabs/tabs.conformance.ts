@@ -2620,5 +2620,39 @@ export const tabsConformance = defineConformance<TabsProps, TabsState>(
         CATCH_UP,
       );
     });
+
+    group('real screen readers', () => {
+      scenario(
+        'Tab reads the selected tab and its position, an arrow the next, and Tab its panel',
+        async ({ mount, screenReader }) => {
+          const heard = {
+            voiceover: {
+              tab: /npm .*selected .*tab|npm .*tab/,
+              next: /pnpm/,
+              panel: /pnpm/,
+            },
+            nvda: {
+              tab: /Installation, tab control, npm, tab, selected, 1 of 3/,
+              next: /pnpm, tab, selected, 2 of 3/,
+              panel: /pnpm, property page/,
+            },
+          }[screenReader.name];
+          const mounted = await mount({
+            template: between(installation()),
+            props: { items: MANAGERS },
+          });
+          await screenReader.startFrom(
+            mounted.container.querySelector<HTMLElement>('#before')!,
+          );
+          await screenReader.press('Tab');
+          expect.soft(await screenReader.spoken()).toMatch(heard.tab);
+          await screenReader.press('ArrowRight');
+          expect.soft(await screenReader.spoken()).toMatch(heard.next);
+          await screenReader.press('Tab');
+          expect.soft(await screenReader.spoken()).toMatch(heard.panel);
+        },
+        { ...PHASE, needs: ['screenReader'] },
+      );
+    });
   },
 );

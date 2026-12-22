@@ -435,4 +435,31 @@ export const fieldsetConformance = defineConformance<
       PHASE,
     );
   });
+
+  group('real screen readers', () => {
+    scenario(
+      'Tab into a field reads the set with its legend and description, then the field',
+      async ({ mount, screenReader }) => {
+        const heard = {
+          voiceover: { entered: /Street .*Shipping address/ },
+          nvda: {
+            entered:
+              /Shipping address, grouping, Where we send your order, Street, edit/,
+          },
+        }[screenReader.name];
+        const mounted = await mount({
+          template: [
+            h('input', { id: 'before', 'aria-label': 'Before' }),
+            address(),
+          ],
+        });
+        await screenReader.startFrom(
+          mounted.container.querySelector<HTMLElement>('#before')!,
+        );
+        await screenReader.press('Tab');
+        expect.soft(await screenReader.spoken()).toMatch(heard.entered);
+      },
+      { ...PHASE, needs: ['screenReader'] },
+    );
+  });
 });

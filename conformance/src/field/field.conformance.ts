@@ -921,5 +921,33 @@ export const fieldConformance = defineConformance<FieldProps, FieldState>(
         FIELDSET_PHASE,
       );
     });
+
+    group('real screen readers', () => {
+      scenario(
+        'Tab reads the control with its label, its state, its description and its error',
+        async ({ mount, screenReader }) => {
+          const heard = {
+            voiceover: { control: /Email .*invalid|invalid .*Email/ },
+            nvda: {
+              control:
+                /Email, edit, required, invalid entry, We never share it Enter a valid email/,
+            },
+          }[screenReader.name];
+          const mounted = await mount({
+            template: [
+              h('input', { id: 'before', 'aria-label': 'Before' }),
+              email(),
+            ],
+            props: { isRequired: true, isInvalid: true },
+          });
+          await screenReader.startFrom(
+            mounted.container.querySelector<HTMLElement>('#before')!,
+          );
+          await screenReader.press('Tab');
+          expect.soft(await screenReader.spoken()).toMatch(heard.control);
+        },
+        { ...PHASE, needs: ['screenReader'] },
+      );
+    });
   },
 );
