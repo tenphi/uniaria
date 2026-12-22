@@ -139,7 +139,10 @@ export const dialogMotionStyles = {
 export const toastMotionStyles = {
   opacity: { '': 1, '@own(entering | exiting)': 0 },
   translate: {
-    '': '($swipe-x, 0px) (($swipe-y, 0px) + $stack-y)',
+    // None at rest in a column: a moved toast paints over its neighbors.
+    '': 'none',
+    'stacked | @own(swiping | swipe)':
+      '($swipe-x, 0px) (($swipe-y, 0px) + $stack-y)',
     '@own(entering)': '0 ($stack-y + 2x)',
     '@own(exiting & swipe)': '($swipe-x * 2) ($swipe-y * 2 + $stack-y)',
   },

@@ -93,8 +93,8 @@ export const toastRegionStyles: Styles = {
       [PILE]:
         '(($toast-height, 0px) - ($toast-front-height, 0px) - ($toast-index, 0) * 1x)',
     },
-    scale: { '': 1, [PILE]: '(1 - ($toast-index, 0) * .05) 1' },
-    position: { '': 'relative', [STACK]: 'absolute' },
+    scale: { '': 'none', [PILE]: '(1 - ($toast-index, 0) * .05) 1' },
+    position: { '': 'static', [STACK]: 'absolute' },
     inset: { '': 'auto', [STACK]: 'auto 0 0' },
     zIndex: {
       '': 'auto',
