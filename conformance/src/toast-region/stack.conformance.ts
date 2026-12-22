@@ -125,12 +125,15 @@ export const toastRegionStackConformance = defineConformance<
         const root = mounted.part('root');
         expect(placeOf(element)).toEqual(nothing);
         expect(read(root, '--stack-height')).toBe('');
+        expect(root.hasAttribute('data-stacked')).toBe(false);
 
         await mounted.setProps({ isStacked: true });
+        expect(root.hasAttribute('data-stacked')).toBe(true);
         await expectPlace(element, place(0, 0, 40));
         await expectStack(mounted, 40, 40);
 
         await mounted.setProps({ isStacked: false });
+        expect(root.hasAttribute('data-stacked')).toBe(false);
         await expect.poll(() => placeOf(element)).toEqual(nothing);
         expect(read(root, '--toast-front-height')).toBe('');
         expect(read(root, '--stack-height')).toBe('');
