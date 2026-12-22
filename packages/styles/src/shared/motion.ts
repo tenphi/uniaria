@@ -127,3 +127,17 @@ export const dialogMotionStyles = {
     },
   },
 } satisfies Styles;
+
+/**
+ * A toast's motion: faded and 16 pixels below its place, rising into it,
+ * and only fading as it closes, since the toasts above it move down then.
+ * On the toast's own state, in `$uni-dialog-transition`.
+ */
+export const toastMotionStyles = {
+  opacity: { '': 1, '@own(entering | exiting)': 0 },
+  translate: { '': 'none', '@own(entering)': '0 2x' },
+  transition: {
+    '': 'opacity $uni-dialog-transition linear, translate $uni-dialog-transition ease-out',
+    '@uni-reduced-motion': false,
+  },
+} satisfies Styles;

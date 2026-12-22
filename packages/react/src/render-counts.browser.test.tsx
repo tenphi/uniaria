@@ -23,6 +23,7 @@ import { select } from '@uniaria/core/select';
 import { slider } from '@uniaria/core/slider';
 import { tabs } from '@uniaria/core/tabs';
 import { textField } from '@uniaria/core/text-field';
+import { createToastQueue, toastRegion } from '@uniaria/core/toast-region';
 import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
 import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
@@ -47,7 +48,7 @@ type Item = (part: string, key: string) => object;
 
 interface Case {
   readonly definition: AnyDefinition;
-  readonly props?: object;
+  readonly props?: object | ((index: number) => object);
   readonly render: (parts: Parts, item: Item) => ReactNode;
   /** Each step, and the renders of the instance it acts on. */
   readonly steps: readonly (readonly [
@@ -77,6 +78,13 @@ const press = (key: string) => () => keyboard.press(key);
  * a script, so both changes land in one render).
  */
 const showFocus = press('F2');
+
+/**
+ * A toast region shows its queue's toasts, so each instance has a queue of
+ * its own. The markup is there from the start: only the counts matter.
+ */
+const toastQueues = Array.from({ length: COUNT }, () => createToastQueue());
+const toastQueue = toastQueues[COUNT / 2]!;
 
 const CASES: Record<string, Case> = {
   button: {
@@ -258,6 +266,38 @@ const CASES: Record<string, Case> = {
       ['ArrowRight', press('ArrowRight'), 2],
     ],
   },
+  'toast-region': {
+    definition: toastRegion,
+    props: (index) => ({ queue: toastQueues[index] }),
+    render: (parts, item) => (
+      <div {...parts.root}>
+        <div {...item('toast', 'saved')}>
+          <span {...item('toastTitle', 'saved')}>Saved</span>
+          <button {...item('toastClose', 'saved')}>×</button>
+        </div>
+      </div>
+    ),
+    steps: [
+      [
+        'a toast',
+        async () => {
+          toastQueue.add({ id: 'saved', title: 'Saved', duration: null });
+        },
+        1,
+      ],
+      ['hover', (root) => pointer.move(find(root, 'span')), 1],
+      [
+        'close it',
+        async (root) => {
+          await click('button')(root);
+          // The pointer counts again two frames after the toast has gone.
+          await settle();
+          await settle();
+        },
+        1,
+      ],
+    ],
+  },
 };
 
 const roots: Root[] = [];
@@ -289,17 +329,19 @@ const settle = () =>
 /** A page of `COUNT` instances, and how often each has rendered. */
 function mountPage({ definition, props, render }: Case, isReading: boolean) {
   const renders = Array.from({ length: COUNT }, () => 0);
+  const propsOf = (index: number) =>
+    typeof props === 'function' ? props(index) : (props ?? {});
   const view = (handle: Handle) =>
     render(handle.parts as Parts, handle.getItemProps as Item);
   function Reading({ index }: { readonly index: number }) {
     renders[index]!++;
-    const handle = useBehavior(definition, props ?? {}) as Handle;
+    const handle = useBehavior(definition, propsOf(index)) as Handle;
     useBehaviorState(handle, (state) => state);
     return view(handle);
   }
   function Silent({ index }: { readonly index: number }) {
     renders[index]!++;
-    return view(useBehavior(definition, props ?? {}) as Handle);
+    return view(useBehavior(definition, propsOf(index)) as Handle);
   }
   const Instance = isReading ? Reading : Silent;
   const container = document.createElement('div');

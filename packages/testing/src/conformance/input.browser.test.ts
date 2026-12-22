@@ -41,6 +41,22 @@ test('pointer presses an element inside shadow roots, not one like it in the pag
   expect(clicked).toEqual(['Outer', 'Inner']);
 });
 
+test('pointer finds its element when a live region goes before it meanwhile', async () => {
+  // The announcer prepends its container on a page's first announcement,
+  // such as a toast's as the pointer goes to it.
+  document.body.innerHTML =
+    '<p><button type="button">First</button></p><p><button type="button">Second</button></p>';
+  const clicked: string[] = [];
+  document.addEventListener('click', (event) => {
+    clicked.push((event.target as Element).textContent ?? '');
+  });
+
+  const click = pointer.click(document.querySelectorAll('button')[1]!);
+  document.body.prepend(document.createElement('div'));
+  await click;
+  expect(clicked).toEqual(['Second']);
+});
+
 test('pointer.wheel resolves in a task after its event, once every listener has it', async () => {
   // Firefox's wheel command can return before the event: then resolving in
   // the runner's capture listener let a scenario go on in the microtasks

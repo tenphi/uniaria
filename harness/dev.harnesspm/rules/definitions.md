@@ -28,7 +28,10 @@ paths:
   attribute or live DOM property, like Button's `elementType` and `href` and
   TextField's input `value`; a bindable adopts into its `default<Key>`) and
   `idOf` (the part whose id a plain prop sets, like Field's `controlId`; see
-  DOM, lifecycle and SSR). `event<Detail>({ hasDetails: true })` declares a
+  DOM, lifecycle and SSR). A plain prop's `nullAttribute` makes `null` a
+  value of its own, not the default, and names the attribute that stands for
+  it (ToastRegion's `shortcut="none"`).
+  `event<Detail>({ hasDetails: true })` declares a
   commit event whose callback also gets the change's details, as a
   bindable's does, from `ctx.emit(name, detail, change)` (Splitter's
   `layoutCommit`; the Splitter spec, #123).
@@ -167,7 +170,7 @@ paths:
 - `null` (owner decision, 2026-10-19): only `undefined` leaves a bindable
   uncontrolled; `null` is a controlled value (a Select's `value: null`
   selects nothing). A plain prop reads `undefined` and `null` alike, as its
-  default.
+  default, unless it has a `nullAttribute` (above).
 - Form reset (owner decision, 2026-10-19) goes through the bindable's
   `reset()`, in every form component, as a native reset does: uncontrolled,
   the first change is forgotten, so the value follows `default<Name>` again,

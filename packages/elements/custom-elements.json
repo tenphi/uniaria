@@ -6834,6 +6834,180 @@
     },
     {
       "kind": "javascript-module",
+      "path": "dist/toast-region.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "UniToastRegion",
+          "description": "Short messages about what just happened, read to screen reader users and gone on their own, from a queue any code can add to.",
+          "customElement": true,
+          "tagName": "uni-toast-region",
+          "superclass": { "name": "HTMLElement" },
+          "attributes": [
+            {
+              "name": "max-visible",
+              "description": "How many toasts show at once. Older ones wait.",
+              "type": { "text": "number" },
+              "default": "3",
+              "fieldName": "maxVisible"
+            },
+            {
+              "name": "shortcut",
+              "description": "Moves focus to the newest toast, and back. A shortcut, or `null` (`shortcut=\"none\"`) for none.",
+              "type": { "text": "string | null" },
+              "default": "\"F8\"",
+              "fieldName": "shortcut"
+            },
+            {
+              "name": "pause-on-hover",
+              "description": "The pointer over the region stops the time. Keyboard focus always does.",
+              "type": { "text": "boolean" },
+              "default": "true",
+              "fieldName": "shouldPauseOnHover"
+            },
+            {
+              "name": "pause-on-window-blur",
+              "description": "Another window or app in front stops the time. A hidden page always does.",
+              "type": { "text": "boolean" },
+              "default": "true",
+              "fieldName": "shouldPauseOnWindowBlur"
+            },
+            {
+              "name": "region-label",
+              "description": "The region's name.",
+              "type": { "text": "string" },
+              "default": "\"Notifications\"",
+              "fieldName": "regionLabel"
+            },
+            {
+              "name": "close-label",
+              "description": "The close button's own name, read with the toast's title.",
+              "type": { "text": "string" },
+              "default": "\"Dismiss\"",
+              "fieldName": "closeLabel"
+            },
+            {
+              "name": "pending-announcement",
+              "description": "Read once an action has been pending for a second.",
+              "type": { "text": "string" },
+              "default": "\"Loading\"",
+              "fieldName": "pendingAnnouncement"
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "queue",
+              "type": { "text": "ToastQueue" },
+              "description": "Required. The queue it shows."
+            },
+            {
+              "kind": "field",
+              "name": "maxVisible",
+              "type": { "text": "number" },
+              "description": "How many toasts show at once. Older ones wait.",
+              "default": "3",
+              "attribute": "max-visible"
+            },
+            {
+              "kind": "field",
+              "name": "shortcut",
+              "type": { "text": "string | null" },
+              "description": "Moves focus to the newest toast, and back. A shortcut, or `null` (`shortcut=\"none\"`) for none.",
+              "default": "\"F8\"",
+              "attribute": "shortcut"
+            },
+            {
+              "kind": "field",
+              "name": "shouldPauseOnHover",
+              "type": { "text": "boolean" },
+              "description": "The pointer over the region stops the time. Keyboard focus always does.",
+              "default": "true",
+              "attribute": "pause-on-hover"
+            },
+            {
+              "kind": "field",
+              "name": "shouldPauseOnWindowBlur",
+              "type": { "text": "boolean" },
+              "description": "Another window or app in front stops the time. A hidden page always does.",
+              "default": "true",
+              "attribute": "pause-on-window-blur"
+            },
+            {
+              "kind": "field",
+              "name": "regionLabel",
+              "type": { "text": "string" },
+              "description": "The region's name.",
+              "default": "\"Notifications\"",
+              "attribute": "region-label"
+            },
+            {
+              "kind": "field",
+              "name": "closeLabel",
+              "type": { "text": "string" },
+              "description": "The close button's own name, read with the toast's title.",
+              "default": "\"Dismiss\"",
+              "attribute": "close-label"
+            },
+            {
+              "kind": "field",
+              "name": "actionAnnouncement",
+              "type": {
+                "text": "(label: string, shortcut: string | null) => string"
+              },
+              "description": "Read after a toast that has an action, since a screen reader user can't see the button. `shortcut` is ready to read. `''` says nothing more."
+            },
+            {
+              "kind": "field",
+              "name": "pendingAnnouncement",
+              "type": { "text": "string" },
+              "description": "Read once an action has been pending for a second.",
+              "default": "\"Loading\"",
+              "attribute": "pending-announcement"
+            },
+            {
+              "kind": "field",
+              "name": "instance",
+              "type": { "text": "Instance" },
+              "readonly": true,
+              "description": "The behavior instance the element drives."
+            }
+          ],
+          "events": [
+            {
+              "name": "toastschange",
+              "type": { "text": "CustomEvent" },
+              "description": "The toasts to render changed. In React and Vue, read the `toasts` state instead."
+            },
+            {
+              "name": "dismiss",
+              "type": { "text": "CustomEvent" },
+              "description": "A toast closed. The callback also gets the change's details, and the DOM event carries its `reason`."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "UniToastRegion",
+          "declaration": {
+            "name": "UniToastRegion",
+            "module": "dist/toast-region.js"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "uni-toast-region",
+          "declaration": {
+            "name": "UniToastRegion",
+            "module": "dist/toast-region.js"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "dist/tag-field.js",
       "declarations": [
         {

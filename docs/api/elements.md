@@ -50,6 +50,7 @@ a `<uni-number-field>` without a label part is the number input.
 | `@uniaria/elements/dialog`         | `<uni-dialog>`         | `UniDialog`        |
 | `@uniaria/elements/popover`        | `<uni-popover>`        | `UniPopover`       |
 | `@uniaria/elements/tooltip`        | `<uni-tooltip>`        | `UniTooltip`       |
+| `@uniaria/elements/toast-region`   | `<uni-toast-region>`   | `UniToastRegion`   |
 | `@uniaria/elements/listbox`        | `<uni-listbox>`        | `UniListbox`       |
 | `@uniaria/elements/select`         | `<uni-select>`         | `UniSelect`        |
 | `@uniaria/elements/combobox`       | `<uni-combobox>`       | `UniCombobox`      |

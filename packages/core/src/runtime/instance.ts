@@ -582,7 +582,12 @@ export function createInstance<D extends AnyDefinition>(
     for (const info of scoped.schema.props) {
       const { key, defaultValue } = info;
       if (info.kind === 'prop') {
-        readers[key] = () => readProps()[key] ?? defaultValue;
+        readers[key] = info.nullAttribute
+          ? () => {
+              const value = readProps()[key];
+              return value === undefined ? defaultValue : value;
+            }
+          : () => readProps()[key] ?? defaultValue;
         continue;
       }
       // Like a form control's value attribute, the default applies until the

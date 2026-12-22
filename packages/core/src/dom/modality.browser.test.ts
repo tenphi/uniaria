@@ -197,6 +197,16 @@ describe('modalityTracker', () => {
     ).toBe(false);
   });
 
+  it('knows the window lost focus only once it did', () => {
+    const tracker = modalityTracker(window);
+    window.dispatchEvent(new FocusEvent('focus'));
+    expect(tracker.isWindowBlurred!()).toBe(false);
+    window.dispatchEvent(new FocusEvent('blur'));
+    expect(tracker.isWindowBlurred!()).toBe(true);
+    window.dispatchEvent(new FocusEvent('focus'));
+    expect(tracker.isWindowBlurred!()).toBe(false);
+  });
+
   it('notifies with no event when set explicitly', () => {
     const tracker = modalityTracker(window);
     const listener = vi.fn();

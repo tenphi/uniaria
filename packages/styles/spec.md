@@ -376,14 +376,14 @@ named colors, and `palette.tokens()` prefixing each with its theme, the
 default's with nothing. No theme is named like a role, so `#uni-fill-text`
 can only be the default theme's.
 
-| Theme      | Colors                                                         | Used by                                                    |
-| ---------- | -------------------------------------------------------------- | ---------------------------------------------------------- |
-| `default`  | Neutral, the base of every component: surfaces, text, borders. | All 20.                                                    |
-| `accent`   | Selection, primary actions and the focus ring.                 | Checkbox, Switch, Radio, ToggleButton, options, Button.    |
-| `danger`   | Invalid fields, error messages, destructive actions.           | Every field's invalid state and error.                     |
-| `warning`  | Cautions.                                                      | No component yet: future ones (Alert, Toast) and your own. |
-| `note`     | Information to point out.                                      | As `warning`.                                              |
-| `disabled` | A disabled component, which switches to it whole.              | Every component that can be disabled.                      |
+| Theme      | Colors                                                         | Used by                                                 |
+| ---------- | -------------------------------------------------------------- | ------------------------------------------------------- |
+| `default`  | Neutral, the base of every component: surfaces, text, borders. | All 20.                                                 |
+| `accent`   | Selection, primary actions and the focus ring.                 | Checkbox, Switch, Radio, ToggleButton, options, Button. |
+| `danger`   | Invalid fields, error messages, destructive actions.           | Every field's invalid state and error, an error toast.  |
+| `warning`  | Cautions.                                                      | A warning toast, and your own.                          |
+| `note`     | Information to point out.                                      | A note toast, and your own.                             |
+| `disabled` | A disabled component, which switches to it whole.              | Every component that can be disabled.                   |
 
 | Role                               | Colors                                                                                                                                | Contrast, checked in every scheme              |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
@@ -468,7 +468,7 @@ can only be the default theme's.
 | `$uni-font-size-small`, `$uni-line-height-small` | Descriptions, errors and tooltips: 12 and 18.                                                                                                                                                              |
 | `$uni-transition`                                | Hover and press, and the popups of Select, Combobox and Tooltip, as UI Kit's `$transition`: 80ms.                                                                                                          |
 | `$uni-overlay-transition`                        | Popover opening and closing, as UI Kit's `$disclosure-transition`: 120ms.                                                                                                                                  |
-| `$uni-dialog-transition`                         | Dialog and its backdrop opening and closing, as UI Kit's modal: 250ms.                                                                                                                                     |
+| `$uni-dialog-transition`                         | Dialog and its backdrop opening and closing, as UI Kit's modal, and a toast entering and leaving: 250ms.                                                                                                   |
 | `$uni-z-overlay`                                 | Popovers without the Popover API (Browser support guide).                                                                                                                                                  |
 | `$uni-quiet-hover`, `$uni-quiet-pressed`         | How much of its text color a quiet button mixes into its fill: .04 and .06 in light schemes, .031 and .046 in dark ones (UI Kit's `current` theme), in each scheme's block. Changed on 2026-10-22 (owner). |
 
@@ -602,6 +602,7 @@ Every component, each in its own file and stylesheet:
 | Tree          | root, item, itemLabel, itemDescription, itemExtras, itemToggle, itemCheckbox, empty                                                          | Rows are the option's, with no box around them, indented 20 pixels a level from `--tree-level`; a leaf keeps the toggle's room, so its text lines up with a branch's. A selected row and the current page's take the accent fill (the option's check under forced colors, where the row the hover fill marks takes the system highlight, a checked box in it edged in `HighlightText`); a checked row keeps its colors. The toggle is a chevron in a 24-pixel target, turning down open; the checkbox is Checkbox's box with its check or dash. A row's grid is set only while it isn't `hidden`.                                                                                                                                                                                                                                         |
 | TagGroup      | root, label, list, tag, tagCell, tagDescription, tagRemove, empty, description, error                                                        | After UI Kit's TagList: Field's column, the list a wrapping row of chips 4 pixels apart. A chip is a pill around a 24-pixel box in a button's colors, lighter hovered and darker pressed only while selectable and not read-only, the accent fill once selected (WCAG 1.4.1, as ToggleButton), the disabled theme disabled, its ring outside. `tagDescription` is small text in the chip's color, which keeps its contrast on every fill. `tagRemove` is a 24-pixel circle in the chip's end cap, tinted with its text color hovered (UI Kit's faded mark falls below 3:1 on the accent). Empty, the list is the tab stop with a ring, and the empty part takes its cell.                                                                                                                                                                 |
 | TagField      | root, label, wrapper, tagList, input, the tag parts, button, popover, arrow, scroller, list, the option parts, empty, description, error     | TextField's column and box, with TagGroup's chips and tag parts 4 pixels apart in a row that wraps: below the box, or inside it where the markup puts the tag list in the wrapper (`:has(Wrapper TagList)`). Inside, the box wraps the chips and the input, which keeps 48 pixels at least, and its block padding is set from a chip's height, so one line of chips is the box's height, as UI Kit's TagInput. The tag list stays a box of its own, where UI Kit lays its chips out with `display: contents`, so the grid keeps its role in every engine. Chips are never selectable here: the surface at rest, the danger theme while `validateTag` refuses the value, the disabled theme while locked. With suggestions (added in #421), the button and the popup are Combobox's.                                                       |
+| ToastRegion   | root, toast, toastTitle, toastDescription, toastAction, toastClose                                                                           | After UI Kit's toasts: a column at the bottom end of the screen, 16 pixels from its edges, Dialog's 22.5rem wide within the viewport less 32 pixels, the newest toast at the bottom, 8 pixels apart. A toast is Popover's surface: the title at weight 600 over the description in soft text, the action, a Button (`data-variant` included), and the close part, a quiet 24-pixel square, beside them, 8 pixels apart. `data-type` picks a theme: `error` danger, `warning` and `note` their own, neutral where the build leaves those out (`extraThemes`); any other type, `success` included, is neutral.                                                                                                                                                                                                                              |
 | Fieldset      | root, legend, description                                                                                                                    | The fields in a column 16 pixels apart, as UI Kit's form spaces them (UI Kit has no fieldset), under the legend, UI Kit's 16/22 `h5` at weight 600, 8 pixels above what follows it: a `<legend>` sits outside the grid, so its own margin makes that gap. The description is a field's. The browser's margin, padding, border and minimum width go, so the set narrows as a field does. Disabled (`@uni-disabled`: its own `isDisabled`, a set around it, or a native `disabled` before upgrade), the legend and description take the disabled text; the fields dim themselves.                                                                                                                                                                                                                                                           |
 
 - Every interactive part keeps a target of at least 24 by 24 CSS pixels
@@ -657,6 +658,8 @@ hides it; the styles key the hidden look on `entering | exiting`
   the side toward its trigger, in `$uni-overlay-transition`.
 - **Dialog:** faded and 24 pixels up, its `::backdrop` faded, in
   `$uni-dialog-transition`.
+- **Toast** (ToastRegion): faded and 16 pixels down as it enters, and only
+  faded as it leaves, in `$uni-dialog-transition`.
 
 Opacity transitions linearly, movement and scale ease. Under reduced
 motion no transition runs, so overlays appear and disappear at once.
@@ -1056,7 +1059,8 @@ With the spec's approval, its recommendations for the open questions:
     change to a token's name or a selector is major, as for any public API.
 14. **Status themes:** `warning` and `note` are in the palette and in
     `tokens.css` now, for your own components and the future Alert and
-    Toast; no `success` until something needs it.
+    Toast; no `success` until something needs it. ToastRegion took them in
+    its first step (its `type`); a `success` toast is neutral.
 15. **States before custom elements upgrade:** the states the native
     element shows itself fall back to it (`:has(input:checked)` for a
     selected checkbox, switch or radio, `:disabled`); `:has()` is widely

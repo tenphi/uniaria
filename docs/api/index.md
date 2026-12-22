@@ -82,6 +82,7 @@ and field layouts that compose them.
 | `dialog`           | `dialog`          | `<uni-dialog>`           | [Dialog](../components/dialog.mdx)                                                   |
 | `popover`          | `popover`         | `<uni-popover>`          | [Popover](../components/popover.mdx)                                                 |
 | `tooltip`          | `tooltip`         | `<uni-tooltip>`          | [Tooltip](../components/tooltip.mdx)                                                 |
+| `toast-region`     | `toastRegion`     | `<uni-toast-region>`     | [ToastRegion](../components/toast-region.mdx)                                        |
 | `listbox`          | `listbox`         | `<uni-listbox>`          | [Listbox](../components/listbox.mdx)                                                 |
 | `autocomplete`     | `autocomplete`    | `<uni-autocomplete>`     | [Autocomplete](../components/autocomplete.mdx)                                       |
 | `select`           | `select`          | `<uni-select>`           | [Select](../components/select.mdx)                                                   |
@@ -102,6 +103,8 @@ definition of your own that takes one calls
 and reads its text from (`textFallback`, `focus` by default, while no
 `text` part is rendered; `null` for none), and returns `describedBy()` and `labelledBy()`, the tooltip's id for
 the `focus` part's `aria-describedby` or `aria-labelledby`.
+`@uniaria/core/toast-region` exports `createToastQueue()`, the list of toasts a
+region shows ([The queue](../components/toast-region.mdx#the-queue)).
 `@uniaria/core/form` exports `formLink`, the key a field of your own finds
 its form through (see
 [A field of your own](../guide/custom-components.md#a-field-of-your-own)).

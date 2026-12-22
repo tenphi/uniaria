@@ -60,6 +60,24 @@ export function finiteAnimations(element: Element): Animation[] {
   });
 }
 
+/**
+ * The animations an exit started on `element`: those not running `before`
+ * it. What the element itself was playing counts too, since an exit that
+ * reverses an entering animation keeps its object; so does its backdrop's,
+ * but no other pseudo-element's (a toast's progress bar).
+ */
+export function exitAnimations(
+  element: Element,
+  before: ReadonlySet<Animation>,
+): Animation[] {
+  return finiteAnimations(element).filter((animation) => {
+    if (!before.has(animation)) return true;
+    const effect = animation.effect as KeyframeEffect | null;
+    const pseudo = effect?.pseudoElement;
+    return effect?.target === element && (!pseudo || pseudo === '::backdrop');
+  });
+}
+
 export function createPresence(
   ctx: InteractionContext,
   options: PresenceOptions,
@@ -129,13 +147,7 @@ export function createPresence(
     // attribute; `getAnimations()` computes styles, which starts transitions.
     afterFrames(1, () => {
       const element = partElement(ctx, options.part);
-      const animations = element
-        ? finiteAnimations(element).filter(
-            (animation) =>
-              !before.has(animation) ||
-              (animation.effect as KeyframeEffect | null)?.target === element,
-          )
-        : [];
+      const animations = element ? exitAnimations(element, before) : [];
       if (animations.length === 0) return finish();
       void Promise.all(
         animations.map((animation) =>

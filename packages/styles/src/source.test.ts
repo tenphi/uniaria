@@ -31,6 +31,7 @@ import { tabs } from '@uniaria/core/tabs';
 import { tagField } from '@uniaria/core/tag-field';
 import { tagGroup } from '@uniaria/core/tag-group';
 import { textField } from '@uniaria/core/text-field';
+import { toastRegion } from '@uniaria/core/toast-region';
 import { toggleButton } from '@uniaria/core/toggle-button';
 import { toolbar } from '@uniaria/core/toolbar';
 import { tree } from '@uniaria/core/tree';
@@ -78,6 +79,7 @@ const DEFINITIONS: Record<
   'tag-group': tagGroup,
   'tag-field': tagField,
   tree,
+  'toast-region': toastRegion,
 };
 
 /** Elements of the consumer's own that the styles expect, by component. */
@@ -110,6 +112,8 @@ const UNIARIA_STATES = new Set([
   'instant',
   'dragging',
   'expanded',
+  // A toast's kind (ToastRegion spec).
+  'type',
   // A tree's rows (Tree spec).
   'branch',
   'checkable',

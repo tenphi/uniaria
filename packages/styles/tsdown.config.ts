@@ -34,6 +34,7 @@ export default defineConfig({
     'menu-list': 'src/components/menu-list.ts',
     menu: 'src/components/menu.ts',
     'tag-group': 'src/components/tag-group.ts',
+    'toast-region': 'src/components/toast-region.ts',
     'tag-field': 'src/components/tag-field.ts',
     tree: 'src/components/tree.ts',
     build: 'src/build.ts',

@@ -186,6 +186,7 @@ function detailsOf(details: ChangeDetails) {
 
 function convert(info: PropInfo, value: string | null): unknown {
   if (value === null) return undefined;
+  if (value === info.nullAttribute) return null;
   switch (info.type) {
     case 'boolean':
       // Present means true, as in HTML; `"false"` turns off a prop that is

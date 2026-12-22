@@ -353,6 +353,30 @@ describe('createInstance', () => {
       expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything());
     });
 
+    it('reads null as the default, unless it stands for a value of its own', () => {
+      const hinted = defineBehavior({
+        name: 'hinted',
+        parts: ['root'],
+        props: {
+          plain: prop<string | null>('F8'),
+          shortcut: prop<string | null>('F8', { nullAttribute: 'none' }),
+        },
+        setup: (ctx) => ctx.props,
+        expose: ({ api }) => ({
+          plain: api.plain(),
+          shortcut: api.shortcut(),
+        }),
+        connect: () => ({ root: { attrs: {} } }),
+      });
+      const instance = createInstance(hinted, {
+        props: { plain: null, shortcut: null },
+      });
+      expect(instance.getState()).toEqual({ plain: 'F8', shortcut: null });
+      instance.setProps({ shortcut: undefined });
+      instance.sync();
+      expect(instance.getState()).toEqual({ plain: 'F8', shortcut: 'F8' });
+    });
+
     it('follows its default until the first uncontrolled change', () => {
       const instance = createInstance(disclosure);
       instance.setProps({ defaultOpen: true });

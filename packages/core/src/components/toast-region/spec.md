@@ -316,7 +316,7 @@ runs.
 | `data-type`                              | toast, every part | The toast's `type`.                                                                |
 | `data-front`                             | toast             | The newest one shown.                                                              |
 | `data-entering`, `data-exiting`          | toast             | The first two frames; closing.                                                     |
-| `data-focused`, `data-focus-visible`     | toast             | Has focus; from the keyboard.                                                      |
+| `data-focused`, `data-focus-visible`     | toast, buttons    | Has focus; from the keyboard.                                                      |
 | `--toast-duration`                       | toast             | How long it shows, for a CSS progress bar with `data-paused`. Not set without one. |
 | `data-swiping`, `data-swipe`             | toast (step 2)    | A pointer moves it; the direction it left in, for the exit animation.              |
 | `--swipe-x`, `--swipe-y`                 | toast (step 2)    | How far it was moved.                                                              |
@@ -388,7 +388,9 @@ toasts.add({
 
 ```html
 <!-- Custom elements -->
-<uni-toast-region id="region"></uni-toast-region>
+<uni-toast-region id="region">
+  <div data-uni="toast-region"></div>
+</uni-toast-region>
 <script type="module">
   import { createToastQueue } from '@uniaria/core/toast-region';
   import '@uniaria/elements/toast-region';
@@ -400,7 +402,7 @@ toasts.add({
 </script>
 ```
 
-`render` is the consumer's: it adds an element per new toast
+`render` is the consumer's: in the root, it adds an element per new toast
 (`data-element="Toast"`, `data-key`) and removes those that left. The element
 creates no nodes (Resolved questions 6).
 

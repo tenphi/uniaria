@@ -4,7 +4,7 @@ description: An optional look for every component, as prebuilt CSS, as CSS built
 ---
 
 UniAria has no look, and everything in [Styling](./styling.md) works without
-this page. `@uniaria/styles` adds one: a neutral look for all 29 components,
+this page. `@uniaria/styles` adds one: a neutral look for all 30 components,
 accessible in every scheme, which you can keep, retheme
 ([Theming](./theming.mdx)) or replace part by part. The demos on these pages
 use it.
@@ -40,7 +40,7 @@ import '@uniaria/styles/css';
 Every CSS entry has types, so the import type-checks with TypeScript's
 `noUncheckedSideEffectImports`.
 
-That is everything: the tokens and all 29 components. The package has a file
+That is everything: the tokens and all 30 components. The package has a file
 for each part of it too:
 
 | Import                                | Holds                                                                  |
@@ -167,9 +167,9 @@ writeFileSync(
 | ------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `palette`     | The package's          | The colors: a palette from [`createPalette()`](./theming.mdx#your-palette), or `false` to leave them out.                               |
 | `tokens`      | None                   | Tokens over the sizes and the palette, as CSS: one value, or one per scheme ([Theming](./theming.mdx#tokens)).                          |
-| `components`  | All 29                 | The components to style; `[]` writes the tokens only.                                                                                   |
+| `components`  | All 30                 | The components to style; `[]` writes the tokens only.                                                                                   |
 | `overrides`   | None                   | Tasty styles merged into a component's, by its name (`checkbox`), or into a part outside its root, by its marker (`'popover-trigger'`). |
-| `extraThemes` | `['warning', 'note']`  | The status themes to write, which no component uses: they are there for yours.                                                          |
+| `extraThemes` | `['warning', 'note']`  | The status themes to write, for your own components and the [toasts](../components/toast-region.mdx) of those types.                    |
 | `schemes`     | Dark and high contrast | `{ dark: false }` or `{ highContrast: false }` leaves those schemes out.                                                                |
 | `layer`       | None                   | A cascade layer for the whole file.                                                                                                     |
 

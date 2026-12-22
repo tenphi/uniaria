@@ -461,6 +461,12 @@ export function isOpenLayer(element: Element): boolean {
     : false;
 }
 
+/** The open layers' elements in a window, bottom first. */
+export function layerElements(view: Window | null): readonly Element[] {
+  const stack = view ? (view as StackWindow)[KEY] : undefined;
+  return stack?.entries.map((entry) => entry.element) ?? [];
+}
+
 /** Whether `element` is the topmost open layer in its window. */
 export function isTopLayer(element: HTMLElement): boolean {
   const view = element.ownerDocument.defaultView;

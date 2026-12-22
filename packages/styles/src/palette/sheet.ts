@@ -17,7 +17,8 @@ export type TokenValue = string | Readonly<Partial<Record<Scheme, string>>>;
 export type TokenValues = Readonly<Record<string, TokenValue>>;
 
 /**
- * The status themes no component uses, written for the consumer's own
+ * The status themes a page can do without: only toasts of those types use
+ * them, and look neutral without one. The rest is the consumer's own use
  * (spec: Resolved questions 14).
  */
 export const EXTRA_THEMES = ['warning', 'note'] as const;

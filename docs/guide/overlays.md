@@ -68,7 +68,8 @@ on a row's menu button closes this menu and opens that one. A non-modal
 popover, such as a Combobox's list, always lets the press act.
 
 Use `shouldCloseOnInteractOutside` to keep a popover open for chosen targets,
-such as a toast or a related panel.
+such as a related panel. Toasts need nothing: a press or focus in a
+[ToastRegion](../components/toast-region.mdx) closes no overlay.
 
 ### Nested overlays
 
@@ -82,7 +83,9 @@ dialog.
 
 A dialog opened from inside a popover stacks above it and leaves it open; a
 popover used inside a modal dialog must be inside the dialog's element (it is,
-when its markup is), since everything outside a modal dialog is inert.
+when its markup is), since everything outside a modal dialog is inert. Toasts
+too: a dialog holds a
+[toast region of its own](../components/toast-region.mdx#in-a-modal-dialog).
 
 ## Focus
 

@@ -106,6 +106,12 @@ export interface PropOptions {
    * React's server HTML has it.
    */
   readonly idOf?: string;
+  /**
+   * `null` is a value of this prop ("no shortcut"), not its default as in
+   * other plain props, and this attribute value stands for it: `'none'`
+   * (ToastRegion spec, Props). Only `undefined` reads as the default.
+   */
+  readonly nullAttribute?: string;
 }
 
 export interface PropSpec<T> {
@@ -210,6 +216,8 @@ export interface PropInfo {
   readonly adopt?: PropAdoption;
   /** The part whose id the prop sets (`PropOptions.idOf`). */
   readonly idOf?: string;
+  /** The attribute value that reads as `null` (`PropOptions.nullAttribute`). */
+  readonly nullAttribute?: string;
   /** Bindables only: the camelCase change event. */
   readonly changeEvent?: string;
 }
@@ -308,6 +316,9 @@ export function resolveSchema(
       attribute,
       ...(spec.options.adopt ? { adopt: spec.options.adopt } : {}),
       ...(spec.options.idOf ? { idOf: spec.options.idOf } : {}),
+      ...(spec.options.nullAttribute
+        ? { nullAttribute: spec.options.nullAttribute }
+        : {}),
       ...(changeEvent ? { changeEvent } : {}),
     });
     if (changeEvent) names.push(changeEvent);

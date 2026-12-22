@@ -179,13 +179,14 @@ what its own `emit()` returned, with the details it got:
 
 ### Options
 
-| Option      | For             | Type                                          | Description                                                                                                                                                               |
-| ----------- | --------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `attribute` | both            | `string \| false`                             | The element attribute. Defaults to a [derived name](#naming-conventions). `false` makes the prop a property only, for values an attribute can't hold (functions, arrays). |
-| `type`      | both            | `'boolean' \| 'string' \| 'number' \| 'json'` | How the element converts the attribute. Inferred from the default; set it when the default is `undefined` and the value isn't a string.                                   |
-| `adopt`     | both            | `PropAdoption`                                | Where the custom element reads the prop when the consumer leaves it unset (below).                                                                                        |
-| `idOf`      | `prop` only     | `string`                                      | The part whose id this string prop sets, such as Field's `controlId`. A part's id is the one its element carries, else this prop, else the generated one.                 |
-| `event`     | `bindable` only | `string`                                      | The change event's camelCase name, instead of `<name>Change`.                                                                                                             |
+| Option          | For             | Type                                          | Description                                                                                                                                                               |
+| --------------- | --------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `attribute`     | both            | `string \| false`                             | The element attribute. Defaults to a [derived name](#naming-conventions). `false` makes the prop a property only, for values an attribute can't hold (functions, arrays). |
+| `type`          | both            | `'boolean' \| 'string' \| 'number' \| 'json'` | How the element converts the attribute. Inferred from the default; set it when the default is `undefined` and the value isn't a string.                                   |
+| `adopt`         | both            | `PropAdoption`                                | Where the custom element reads the prop when the consumer leaves it unset (below).                                                                                        |
+| `idOf`          | `prop` only     | `string`                                      | The part whose id this string prop sets, such as Field's `controlId`. A part's id is the one its element carries, else this prop, else the generated one.                 |
+| `nullAttribute` | `prop` only     | `string`                                      | Makes `null` a value of its own instead of the default, and names the attribute value that stands for it: ToastRegion's `shortcut="none"`.                                |
+| `event`         | `bindable` only | `string`                                      | The change event's camelCase name, instead of `<name>Change`.                                                                                                             |
 
 `adopt` lets a custom element take a value from the consumer's markup, so
 server-rendered HTML works before JavaScript runs. It applies only in the
