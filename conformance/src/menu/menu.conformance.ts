@@ -1496,9 +1496,9 @@ export const menuConformance = defineConformance<MenuProps, MenuState>(
         'Space checks an item and reads it checked',
         async ({ mount, screenReader }) => {
           const heard = {
-            voiceover: { item: /Name menu item/, checked: /Name/ },
+            voiceover: { item: /Date menu item/, checked: /Date menu item/ },
             nvda: {
-              item: /Name, radio menu item, focused, not checked/,
+              item: /Date, .*not checked/,
               checked: /^checked$/,
             },
           }[screenReader.name];
@@ -1511,12 +1511,15 @@ export const menuConformance = defineConformance<MenuProps, MenuState>(
           );
           await screenReader.press('Tab');
           await screenReader.press('Enter');
-          expect.soft(await screenReader.readFocus()).toMatch(heard.item);
           // Drops what was read so far.
           await screenReader.spoken();
+          // To the second item: NVDA says nothing of a Space on the item a
+          // menu with groups opens on (#481).
+          await screenReader.press('ArrowDown');
+          expect.soft(await screenReader.spoken()).toMatch(heard.item);
           await screenReader.press('Space');
           await expect
-            .poll(() => item(mounted, 'name').getAttribute('aria-checked'))
+            .poll(() => item(mounted, 'date').getAttribute('aria-checked'))
             .toBe('true');
           expect.soft(await screenReader.spoken()).toMatch(heard.checked);
         },

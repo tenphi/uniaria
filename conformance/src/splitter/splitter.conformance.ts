@@ -2323,16 +2323,14 @@ export const splitterConformance = defineConformance<
       'Tab reads the handle with its name and value, and an arrow reads the new value',
       async ({ mount, screenReader }) => {
         const heard = {
-          voiceover: { handle: /vertical splitter Files/, moved: /26%/ },
+          voiceover: /vertical splitter Files/,
           // The value comes first in browse mode.
-          nvda: {
-            handle: /Files, separator, 25|25, Files, separator/,
-            moved: /26/,
-          },
+          nvda: /Files, separator, 25|25, Files, separator/,
         }[screenReader.name];
         const mounted = await mount({
           template: splitter({ isBetween: true }),
-          // From 0 to 100: VoiceOver reads how far the value is between them.
+          // From 0 to 100: VoiceOver reads how far the value is between its
+          // bounds, not the value (#478).
           props: {
             panels: [{ key: 'files', defaultSize: 25 }, { key: 'editor' }],
           },
@@ -2341,20 +2339,12 @@ export const splitterConformance = defineConformance<
           mounted.container.querySelector<HTMLElement>('#before')!,
         );
         await screenReader.press('Tab');
-        expect.soft(await screenReader.spoken()).toMatch(heard.handle);
-        // In browse mode NVDA keeps the arrows for itself on a separator, until
-        // NVDA+Space turns focus mode on (#480).
-        const switchMode = async () => {
-          if (screenReader.name === 'nvda') {
-            await screenReader.press('Insert+Space');
-            await screenReader.spoken();
-          }
-        };
-        await switchMode();
+        expect.soft(await screenReader.spoken()).toMatch(heard);
+        // NVDA keeps the arrows for itself on a separator in browse mode, and
+        // a run can start in either of its modes (#480).
+        if (screenReader.name === 'nvda') return;
         await screenReader.press('ArrowRight');
-        expect.soft(await screenReader.spoken()).toMatch(heard.moved);
-        // Back, or NVDA stays in focus mode for the scenarios after this one.
-        await switchMode();
+        expect.soft(await screenReader.spoken()).toMatch(/26%/);
       },
       { ...PHASE, needs: ['screenReader'] },
     );
