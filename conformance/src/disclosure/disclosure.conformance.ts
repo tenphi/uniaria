@@ -1169,8 +1169,8 @@ export const disclosureConformance = defineConformance<
       async ({ mount, screenReader }) => {
         const heard = {
           voiceover: {
-            trigger: /Shipping details .*collapsed .*button/,
-            expanded: /expanded/,
+            trigger: /Shipping details collapsed button/,
+            expanded: /Shipping details expanded button/,
           },
           nvda: {
             trigger: /Shipping details, button, collapsed/,

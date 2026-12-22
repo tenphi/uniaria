@@ -1455,15 +1455,15 @@ export const toolbarConformance = defineConformance<ToolbarProps, ToolbarState>(
         async ({ mount, screenReader }) => {
           const heard = {
             voiceover: {
-              entered: /Bold/,
-              next: /Italic/,
-              pressed: /selected|pressed/,
+              entered: /Bold toggle button/,
+              next: /Italic toggle button/,
+              pressed: /selected Italic toggle button/,
             },
             nvda: {
               entered:
-                /Text formatting, tool bar, Bold, toggle button, not pressed/,
+                /Text formatting, tool bar\. Bold, toggle button, not pressed/,
               next: /Italic, toggle button, not pressed/,
-              pressed: /pressed/,
+              pressed: /^pressed$/,
             },
           }[screenReader.name];
           const mounted = await mount({ template: between([toolbar()]) });

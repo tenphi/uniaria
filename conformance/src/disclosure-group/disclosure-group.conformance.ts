@@ -838,9 +838,9 @@ export const disclosureGroupConformance = defineConformance<
       async ({ mount, screenReader }) => {
         const heard = {
           voiceover: {
-            first: /Shipping .*button/,
-            next: /Returns .*button/,
-            expanded: /expanded/,
+            first: /Shipping collapsed button/,
+            next: /Returns collapsed button/,
+            expanded: /Returns expanded button/,
           },
           nvda: {
             first: /Shipping, button, collapsed/,

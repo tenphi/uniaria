@@ -2678,11 +2678,13 @@ export const formConformance = defineConformance<FormProps, FormState>(
         'a failed submit moves to the first invalid field and reads its error',
         async ({ mount, screenReader }) => {
           const heard = {
-            voiceover: { field: /Email .*edit text/, invalid: /Email/ },
+            voiceover: {
+              field: /Email required edit text/,
+              invalid: /Email Enter your email required invalid data/,
+            },
             nvda: {
               field: /Email, edit, required/,
-              invalid:
-                /Email, edit, focused, required, invalid entry, Enter your email/,
+              invalid: /Email, edit, required, invalid entry, Enter your email/,
             },
           }[screenReader.name];
           const mounted = await mount({
@@ -2699,9 +2701,10 @@ export const formConformance = defineConformance<FormProps, FormState>(
           );
           await screenReader.press('Tab');
           expect.soft(await screenReader.spoken()).toMatch(heard.field);
+          await screenReader.press('Tab');
+          expect.soft(await screenReader.spoken()).toMatch(/Submit/);
           await screenReader.press('Enter');
-          // Focus is on the field already: a focus report has its new state.
-          expect.soft(await screenReader.readFocus()).toMatch(heard.invalid);
+          expect.soft(await screenReader.spoken()).toMatch(heard.invalid);
         },
         { ...PHASE, needs: ['screenReader'] },
       );

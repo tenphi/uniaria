@@ -1174,9 +1174,13 @@ export const menuListConformance = defineConformance<
       'Tab reads the item in focus and its position, and an arrow reads the next',
       async ({ mount, screenReader }) => {
         const heard = {
-          voiceover: { entered: /Rename/, focus: /Rename/, next: /Duplicate/ },
+          voiceover: {
+            entered: /Rename menu item \(1 of 5\) menu Actions/,
+            focus: /Rename menu item/,
+            next: /Duplicate menu item \(2 of 5\)/,
+          },
           nvda: {
-            entered: /Actions, menu/,
+            entered: /Rename, 1 of 5/,
             focus: /Rename, menu item, focused, 1 of 5/,
             next: /Duplicate, 2 of 5/,
           },
@@ -1190,7 +1194,7 @@ export const menuListConformance = defineConformance<
         );
         await screenReader.press('Tab');
         expect.soft(await screenReader.spoken()).toMatch(heard.entered);
-        // NVDA's speech stops at the menu; its focus report names the item.
+        // The focus report has the role, which NVDA leaves out as it moves.
         expect.soft(await screenReader.readFocus()).toMatch(heard.focus);
         await screenReader.press('ArrowDown');
         expect.soft(await screenReader.spoken()).toMatch(heard.next);

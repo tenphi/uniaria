@@ -2627,12 +2627,12 @@ export const tabsConformance = defineConformance<TabsProps, TabsState>(
         async ({ mount, screenReader }) => {
           const heard = {
             voiceover: {
-              tab: /npm .*selected .*tab|npm .*tab/,
-              next: /pnpm/,
-              panel: /pnpm/,
+              tab: /npm selected tab, 1 of 3 Installation tab group/,
+              next: /pnpm selected tab, 2 of 3/,
+              panel: /pnpm tab panel/,
             },
             nvda: {
-              tab: /Installation, tab control, npm, tab, selected, 1 of 3/,
+              tab: /Installation, tab control\. npm, tab, selected, 1 of 3/,
               next: /pnpm, tab, selected, 2 of 3/,
               panel: /pnpm, property page/,
             },

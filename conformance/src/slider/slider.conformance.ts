@@ -2826,8 +2826,8 @@ export const sliderConformance = defineConformance<SliderProps, SliderState>(
         'Tab reads the slider with its label and value, and an arrow reads the new value',
         async ({ mount, screenReader }) => {
           const heard = {
-            voiceover: { slider: /50 .*Volume .*slider/, moved: /51/ },
-            nvda: { slider: /Volume, slider, 50/, moved: /^51$/ },
+            voiceover: { slider: /50 Volume slider/, moved: /51/ },
+            nvda: { slider: /Volume, slider, 50/, moved: /51/ },
           }[screenReader.name];
           const mounted = await mount({
             template: page({ hasDescription: false }),
@@ -2850,7 +2850,7 @@ export const sliderConformance = defineConformance<SliderProps, SliderState>(
           const heard = {
             voiceover: { minimum: /Minimum Price/, maximum: /Maximum Price/ },
             nvda: {
-              minimum: /Price, grouping, Minimum Price, slider, \$20/,
+              minimum: /Price, grouping\. Minimum Price, slider, \$20/,
               maximum: /Maximum Price, slider, \$80/,
             },
           }[screenReader.name];

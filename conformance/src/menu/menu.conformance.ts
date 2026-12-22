@@ -1452,14 +1452,14 @@ export const menuConformance = defineConformance<MenuProps, MenuState>(
           const heard = {
             voiceover: {
               trigger: /Actions .*pop ?up .*button/,
-              opened: /Rename/,
-              focus: /Rename/,
-              next: /Duplicate/,
+              opened: /Rename menu item \(1 of 5\) menu Actions/,
+              focus: /Rename menu item/,
+              next: /Duplicate menu item \(2 of 5\)/,
               closed: /Actions .*pop ?up .*button/,
             },
             nvda: {
-              trigger: /Actions, menu button, collapsed, submenu/,
-              opened: /Actions, menu/,
+              trigger: /Actions, menu button, collapsed/,
+              opened: /Rename, 1 of 5/,
               focus: /Rename, menu item, focused, 1 of 5/,
               next: /Duplicate, 2 of 5/,
               closed: /Actions, menu button, focused, collapsed/,
@@ -1476,7 +1476,7 @@ export const menuConformance = defineConformance<MenuProps, MenuState>(
           expect.soft(await screenReader.spoken()).toMatch(heard.trigger);
           await screenReader.press('Enter');
           expect.soft(await screenReader.spoken()).toMatch(heard.opened);
-          // NVDA's speech stops at the menu; its focus report names the item.
+          // The focus report has the role, which NVDA leaves out as it moves.
           expect.soft(await screenReader.readFocus()).toMatch(heard.focus);
           await screenReader.press('ArrowDown');
           expect.soft(await screenReader.spoken()).toMatch(heard.next);
@@ -1508,8 +1508,16 @@ export const menuConformance = defineConformance<MenuProps, MenuState>(
           await screenReader.press('Tab');
           await screenReader.press('Enter');
           await screenReader.press('End');
+          await expect.poll(() => focused(mounted)).toBe('extensions');
           expect.soft(await screenReader.readFocus()).toMatch(heard.item);
+          // Drops what was read so far.
+          await screenReader.spoken();
           await screenReader.press('Space');
+          await expect
+            .poll(() =>
+              item(mounted, 'extensions').getAttribute('aria-checked'),
+            )
+            .toBe('true');
           expect.soft(await screenReader.spoken()).toMatch(heard.checked);
         },
         { ...PHASE, needs: ['screenReader'] },

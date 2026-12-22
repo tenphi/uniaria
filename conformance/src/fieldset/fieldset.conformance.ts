@@ -441,10 +441,10 @@ export const fieldsetConformance = defineConformance<
       'Tab into a field reads the set with its legend and description, then the field',
       async ({ mount, screenReader }) => {
         const heard = {
-          voiceover: { entered: /Street .*Shipping address/ },
+          voiceover: { entered: /Street edit text Shipping address group/ },
           nvda: {
             entered:
-              /Shipping address, grouping, Where we send your order, Street, edit/,
+              /Shipping address, grouping, Where we send your order\. Street, edit/,
           },
         }[screenReader.name];
         const mounted = await mount({

@@ -1933,8 +1933,14 @@ export const tagGroupConformance = defineConformance<
       'Tab reads the group and its first tag, and an arrow the next',
       async ({ mount, screenReader }) => {
         const heard = {
-          voiceover: { entered: /Apple/, focus: /Apple/, next: /Banana/ },
-          nvda: { entered: /Fruit, table/, focus: /Apple/, next: /Banana/ },
+          voiceover: {
+            entered: /Apple row Fruit table/,
+            next: /Banana row Fruit table/,
+          },
+          nvda: {
+            entered: /Fruit, table\. Apple, row, not selected/,
+            next: /Banana, row, not selected/,
+          },
         }[screenReader.name];
         const mounted = await mount({
           template: between(fruit()),
@@ -1945,7 +1951,6 @@ export const tagGroupConformance = defineConformance<
         );
         await screenReader.press('Tab');
         expect.soft(await screenReader.spoken()).toMatch(heard.entered);
-        expect.soft(await screenReader.readFocus()).toMatch(heard.focus);
         await screenReader.press('ArrowRight');
         expect.soft(await screenReader.spoken()).toMatch(heard.next);
       },

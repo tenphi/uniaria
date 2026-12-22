@@ -2308,17 +2308,18 @@ export const treeConformance = defineConformance<TreeProps, TreeState>(
         async ({ mount, screenReader }) => {
           const heard = {
             voiceover: {
-              entered: /Docs/,
-              focus: /Docs/,
-              opened: /expanded/,
-              next: /Guide/,
+              entered: /Docs collapsed outline row \(1 of 3\)/,
+              focus: /Docs collapsed outline row/,
+              opened: /row 1 expanded/,
+              next: /Guide outline row \(1 of 2\)/,
             },
             nvda: {
-              entered: /Files, tree view/,
+              entered:
+                /Files, tree view\. level 1, Docs, not selected, collapsed, 1 of 3/,
               focus:
-                /Docs, tree view item, focused, (not selected, )?collapsed, 1 of 3, level 1/,
+                /Docs, tree view item, focused, collapsed, 1 of 3, level 1/,
               opened: /expanded/,
-              next: /Guide, (not selected, )?1 of 2, level 2/,
+              next: /level 2, Guide, not selected, 1 of 2/,
             },
           }[screenReader.name];
           const mounted = await mount({
@@ -2330,7 +2331,6 @@ export const treeConformance = defineConformance<TreeProps, TreeState>(
           );
           await screenReader.press('Tab');
           expect.soft(await screenReader.spoken()).toMatch(heard.entered);
-          // NVDA's speech stops at the tree; its focus report names the row.
           expect.soft(await screenReader.readFocus()).toMatch(heard.focus);
           await screenReader.press('ArrowRight');
           expect.soft(await screenReader.spoken()).toMatch(heard.opened);

@@ -927,7 +927,10 @@ export const fieldConformance = defineConformance<FieldProps, FieldState>(
         'Tab reads the control with its label, its state, its description and its error',
         async ({ mount, screenReader }) => {
           const heard = {
-            voiceover: { control: /Email .*invalid|invalid .*Email/ },
+            voiceover: {
+              control:
+                /Email We never share it Enter a valid email required invalid data/,
+            },
             nvda: {
               control:
                 /Email, edit, required, invalid entry, We never share it Enter a valid email/,

@@ -1979,8 +1979,14 @@ export const tagFieldConformance = defineConformance<
       'Tab reads the input with its tags, and Enter adds one and says so',
       async ({ mount, screenReader }) => {
         const heard = {
-          voiceover: { input: /Recipients .*edit text/, added: /Bo/ },
-          nvda: { input: /Recipients, edit, .*Selected: Ana/, added: /Bo/ },
+          voiceover: {
+            input: /Recipients Selected: Ana\..*edit text/,
+            added: /Added Bo/,
+          },
+          nvda: {
+            input: /Recipients, edit, .*Selected: Ana/,
+            added: /Added Bo\. Selected: Ana, Bo/,
+          },
         }[screenReader.name];
         const mounted = await mount({
           template: between(recipients({ tags: ['Ana', 'Bo'] })),

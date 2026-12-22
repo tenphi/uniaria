@@ -2323,12 +2323,15 @@ export const splitterConformance = defineConformance<
       'Tab reads the handle with its name and value, and an arrow reads the new value',
       async ({ mount, screenReader }) => {
         const heard = {
-          voiceover: { handle: /Files .*splitter|25 .*Files/, moved: /26/ },
-          nvda: { handle: /Files, splitter, 25/, moved: /26/ },
+          voiceover: { handle: /vertical splitter Files/, moved: /26%/ },
+          nvda: { handle: /Files, separator, 25/, moved: /26/ },
         }[screenReader.name];
         const mounted = await mount({
           template: splitter({ isBetween: true }),
-          props: { panels: BOUNDED },
+          // From 0 to 100: VoiceOver reads how far the value is between them.
+          props: {
+            panels: [{ key: 'files', defaultSize: 25 }, { key: 'editor' }],
+          },
         });
         await screenReader.startFrom(
           mounted.container.querySelector<HTMLElement>('#before')!,
