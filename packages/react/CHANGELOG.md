@@ -1,5 +1,15 @@
 # @uniaria/react
 
+## 0.20.0
+
+### Patch Changes
+
+- [#463](https://github.com/tenphi/uniaria/pull/463) [`c672ba1`](https://github.com/tenphi/uniaria/commit/c672ba112141f875fb60786d840f7776b49506ae) Thanks [@tenphi](https://github.com/tenphi)! - Components mount faster and take less memory. A thousand buttons in React take a third less time to mount and a third less memory: the props of a part are built when a render reads them, so the parts you don't render cost nothing, and a component keeps no empty collections for features it doesn't use.
+  
+  In Vue, a part that a later render adds now starts with the value from the first render as its default, as in React, so a form reset goes back to it.
+- Updated dependencies [[`15b923f`](https://github.com/tenphi/uniaria/commit/15b923f7f744cd10e8ead492d52467b91aa4785d), [`c672ba1`](https://github.com/tenphi/uniaria/commit/c672ba112141f875fb60786d840f7776b49506ae), [`15b923f`](https://github.com/tenphi/uniaria/commit/15b923f7f744cd10e8ead492d52467b91aa4785d), [`69f46fc`](https://github.com/tenphi/uniaria/commit/69f46fc8c2de4e5db457e5598bc04a1b5bd0667e), [`15b923f`](https://github.com/tenphi/uniaria/commit/15b923f7f744cd10e8ead492d52467b91aa4785d)]:
+  - @uniaria/core@0.20.0
+
 ## 0.19.1
 
 ### Patch Changes

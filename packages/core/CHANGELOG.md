@@ -1,5 +1,21 @@
 # @uniaria/core
 
+## 0.20.0
+
+### Patch Changes
+
+- [#460](https://github.com/tenphi/uniaria/pull/460) [`15b923f`](https://github.com/tenphi/uniaria/commit/15b923f7f744cd10e8ead492d52467b91aa4785d) Thanks [@tenphi](https://github.com/tenphi)! - Buttons without a long-press description no longer run again when the user switches between the mouse and the keyboard. On a page with 1,000 buttons, pressing Tab takes a third of the script time it did, and a component that reads all of a button's state renders only when that button changes.
+
+- [#463](https://github.com/tenphi/uniaria/pull/463) [`c672ba1`](https://github.com/tenphi/uniaria/commit/c672ba112141f875fb60786d840f7776b49506ae) Thanks [@tenphi](https://github.com/tenphi)! - Components mount faster and take less memory. A thousand buttons in React take a third less time to mount and a third less memory: the props of a part are built when a render reads them, so the parts you don't render cost nothing, and a component keeps no empty collections for features it doesn't use.
+  
+  In Vue, a part that a later render adds now starts with the value from the first render as its default, as in React, so a form reset goes back to it.
+
+- [#460](https://github.com/tenphi/uniaria/pull/460) [`15b923f`](https://github.com/tenphi/uniaria/commit/15b923f7f744cd10e8ead492d52467b91aa4785d) Thanks [@tenphi](https://github.com/tenphi)! - Combobox, TagField, Select, Autocomplete, Menu and the text and number fields read each prop once instead of all of them for every one read. A closed Combobox with 10 options used to read its props 448,000 times each time its state changed, about 43 ms; it now takes 1,000 reads and about 1.4 ms, and TagField is as much faster.
+
+- [#465](https://github.com/tenphi/uniaria/pull/465) [`69f46fc`](https://github.com/tenphi/uniaria/commit/69f46fc8c2de4e5db457e5598bc04a1b5bd0667e) Thanks [@tenphi](https://github.com/tenphi)! - Pressing a component with a mouse, pen or touch no longer turns on the browser's `:focus-visible`. It did when nothing on the page had focus, as on the first press, so CSS that draws its focus ring with `:focus-visible` showed one, though `data-focus-visible` was off. It needs Chrome 145, Firefox 104 or Safari 18.4; older browsers behave as before. `data-focus-visible` stays the one to style: in Chromium, a key pressed right after such a press turns it on, but not `:focus-visible`, until focus moves.
+
+- [#460](https://github.com/tenphi/uniaria/pull/460) [`15b923f`](https://github.com/tenphi/uniaria/commit/15b923f7f744cd10e8ead492d52467b91aa4785d) Thanks [@tenphi](https://github.com/tenphi)! - A component that reads all of a behavior's state (`useBehaviorState(ui, (state) => state)`) no longer renders when only internal state changed: `getState()` returns the same object until a value in it changes. Opening a Select renders such a component once instead of four times, and expanding a Disclosure twice instead of five.
+
 ## 0.19.1
 
 ### Patch Changes
