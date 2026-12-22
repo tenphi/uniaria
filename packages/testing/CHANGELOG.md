@@ -1,5 +1,19 @@
 # @uniaria/testing
 
+## 0.20.0
+
+### Minor Changes
+
+- [#464](https://github.com/tenphi/uniaria/pull/464) [`2b6374e`](https://github.com/tenphi/uniaria/commit/2b6374e2d1abb03a2325c4e5a62b41aa8809cd74) Thanks [@tenphi](https://github.com/tenphi)! - Conformance scenarios can test a component that works with an object the app creates, such as a toast queue. `create('createToastQueue')` in a scenario calls the function you pass in `runConformance`'s `exports`, and `rows()` also renders from a component's `toasts`.
+
+### Patch Changes
+
+- [#460](https://github.com/tenphi/uniaria/pull/460) [`15b923f`](https://github.com/tenphi/uniaria/commit/15b923f7f744cd10e8ead492d52467b91aa4785d) Thanks [@tenphi](https://github.com/tenphi)! - Scenarios depend less on how fast the runner is, and not on what ran before them. `pointer.down()` resolves as soon as the page has the press, so a slow answer from the runner no longer counts as part of a hold. `listen()` hears the first message on a page at once, instead of missing one sent while the live announcer was new.
+
+- [#460](https://github.com/tenphi/uniaria/pull/460) [`15b923f`](https://github.com/tenphi/uniaria/commit/15b923f7f744cd10e8ead492d52467b91aa4785d) Thanks [@tenphi](https://github.com/tenphi)! - `touch.tap()` presses and lifts in one command, as `pointer.click()` does, so a slow runner can't hold the finger long enough to count as a long press.
+- Updated dependencies [[`15b923f`](https://github.com/tenphi/uniaria/commit/15b923f7f744cd10e8ead492d52467b91aa4785d), [`c672ba1`](https://github.com/tenphi/uniaria/commit/c672ba112141f875fb60786d840f7776b49506ae), [`15b923f`](https://github.com/tenphi/uniaria/commit/15b923f7f744cd10e8ead492d52467b91aa4785d), [`69f46fc`](https://github.com/tenphi/uniaria/commit/69f46fc8c2de4e5db457e5598bc04a1b5bd0667e), [`15b923f`](https://github.com/tenphi/uniaria/commit/15b923f7f744cd10e8ead492d52467b91aa4785d)]:
+  - @uniaria/core@0.20.0
+
 ## 0.19.1
 
 ### Patch Changes
