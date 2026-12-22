@@ -55,11 +55,10 @@ pnpm test:watch                                  # watch mode
 ```
 
 Vitest's own arguments narrow a run further: a file path, or `-t` with part
-of a test's name. Conformance tests are named after the suite and the
-adapter, such as `checkbox (react)`:
+of a test's name. Each component's conformance has a file per adapter:
 
 ```sh
-pnpm vitest run --project "browser (webkit)" packages/react/src/conformance- -t "checkbox (react)"
+pnpm vitest run --project "browser (webkit)" packages/react/src/conformance/checkbox.browser.test.ts
 ```
 
 `pnpm check` runs what CI would fail on, quickly enough to run before every
@@ -146,8 +145,10 @@ runs it against a plain-DOM fixture adapter in every browser.
 A scenario declares the roadmap phase whose features it needs
 (`{ phase: 2 }`; 1 by default). An adapter's run declares the phase it has
 reached, `runConformance(adapter, suites, { phase: 7 })`, and later scenarios
-are reported as skipped, not failed. Raise the phase in the adapter's
-`conformance-suites.ts` as the roadmap advances.
+are reported as skipped, not failed. Each adapter's `conformance-run.ts`
+holds the phase every component has reached, `REACHED`, and the components
+ahead of it, `AHEAD`. New scenarios take the next free phase; the change that
+implements them adds its component to `AHEAD`.
 
 ### The agent bridge
 
@@ -160,12 +161,13 @@ the bridge, `@uniaria/core/agent`, as an app does.
 
 ### Every adapter
 
-`packages/react/src/conformance-suites.ts`,
-`packages/vue/src/conformance-suites.ts` and
-`packages/elements/src/conformance-suites.ts` run every suite, in four
-files each (`conformance-1.browser.test.ts` to `conformance-4`), since a
-file is what Vitest runs in parallel: the first three hold the slowest
-components, Combobox alone in the first, and the fourth the rest.
+Each adapter runs a component's suites from a file of its own,
+`packages/<adapter>/src/conformance/<component>.browser.test.ts`, which names
+the component and the ones its scenarios nest, and nothing else. A file is
+what Vitest runs in parallel and what `vitest --changed` picks, so a change to
+one component runs its files rather than everyone's.
+`scripts/components.test.mjs` fails while a component has no file in an
+adapter.
 
 - **React** renders the template inside StrictMode, so every scenario also
   runs through a double mount, spreading `ui.parts.<name>` onto the part
@@ -184,6 +186,26 @@ scenarios force the fallback for browsers without the Popover API through
 the development switch (`Symbol.for('@uniaria/fallbacks/v1')`), and
 scenarios that place a part run in both positioning modes, `'script'` and
 `'css'`.
+
+## How CI splits the browser tests
+
+CI's time should stay the same as components are added, so nobody assigns
+tests to jobs. `scripts/test-shards.mjs` does, from how long each file took
+in the last run: it gives each browser as many jobs as its files need to
+finish in about three minutes, and runs the longest files first. A file with
+no recorded time gets a guess, so a new one needs no setup.
+
+The `shards` job checks the result after every run. It fails when the split
+can't fix itself:
+
+- **A file ran in no job.** The planner's file pattern and the `browser`
+  project's `include` disagree.
+- **One file takes longer than one and a half jobs.** Split its scenarios
+  into two files, or make them wait less.
+- **The tests need more jobs than the cap,** `MAX_JOBS`. Make the slowest
+  files faster, or raise the cap on purpose.
+
+The run's summary page lists the jobs, and each browser's total test time.
 
 ## Render counts
 

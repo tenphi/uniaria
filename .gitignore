@@ -58,3 +58,7 @@ specs/
 
 # What the agent evaluation's runs wrote.
 apps/agent-eval/runs/
+
+# CI's shard plan and times (scripts/test-shards.mjs).
+/shard-plan.json
+/test-times.json

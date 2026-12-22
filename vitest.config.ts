@@ -2,6 +2,7 @@ import { playwright } from '@vitest/browser-playwright';
 import { defaultClientConditions, defaultServerConditions } from 'vite';
 import { defaultExclude, defineConfig } from 'vitest/config';
 
+import { PlannedSequencer } from './scripts/test-sequencer.mjs';
 import {
   screenReaderCommands,
   uniCommands,
@@ -50,6 +51,8 @@ export default defineConfig({
     include: ['vue', 'vue/server-renderer', 'vue/dist/vue.esm-bundler.js'],
   },
   test: {
+    // The longest files first, and CI's shards from a plan.
+    sequence: { sequencer: PlannedSequencer },
     projects: [
       {
         extends: true,
