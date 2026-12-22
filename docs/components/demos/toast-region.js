@@ -65,3 +65,11 @@ const ACTIONS = {
 for (const button of document.querySelectorAll('[data-toast]')) {
   button.addEventListener('press', ACTIONS[button.dataset.toast]);
 }
+
+document
+  .getElementById('stacked')
+  .addEventListener('selectedchange', ({ detail: isSelected }) => {
+    for (const region of document.querySelectorAll('uni-toast-region')) {
+      region.toggleAttribute('stacked', isSelected);
+    }
+  });

@@ -290,11 +290,46 @@ or shows it again.
 - **`maxVisible` toasts show at once**, the newest. Older ones wait with their
   time stopped, and come back when there is room, so nothing is lost unseen.
 - **A toast's time stops** while the pointer (not touch) is over the region,
-  while keyboard focus is in it, while another window is in front, while the
-  page is hidden, and while the toast's action is pending. It goes on where it
-  stopped.
+  while keyboard focus is in it, while a toast is swiped, while another window
+  is in front, while the page is hidden, and while the toast's action is
+  pending. It goes on where it stopped.
 - **The newest toast is first** in the DOM, so Tab reaches it first.
   `flex-direction: column-reverse` puts it at the bottom.
+
+### Swiping
+
+A dismissable toast follows a finger, a pen or a mouse that drags it toward
+the end of the line: right in English, left in Arabic. Let go past half its
+width, or with a flick, and it closes; else it goes back.
+
+- **`swipeDirections`** says where to: `start`, `end`, `up` and `down`, as many
+  as you like. Pick those that lead off the screen from where the region is:
+  `['up']` for toasts at the top. `[]` turns swiping off.
+- **UniAria moves nothing itself:** it writes `--swipe-x` and `--swipe-y`, and
+  [your CSS](#styling) moves the toast. The default styles do.
+- **Scrolling still works** along the other axis, and pulling a toast the
+  wrong way resists.
+- **Not a swipe:** a drag from a button, a link or a field in the toast, and a
+  mouse on its text, which selects it. Escape puts a toast back.
+
+Keep the close button: swiping needs a pointer, and nothing on screen says it
+is possible.
+
+### Stacking
+
+With `isStacked`, UniAria measures the toasts and writes what your CSS needs
+to pile them up behind the newest one and spread them out again: each toast's
+place, its height and the height of those in front of it
+([variables](#styling), [example](#a-stack)).
+
+- **Your CSS decides** how the pile looks and when it opens. `data-expanded`
+  says that the pointer or keyboard focus is in the region.
+- **Touch never sets `data-expanded`**, since a finger can't hover. Keep the
+  toasts a column there, as the default styles do, or the ones behind can't be
+  read.
+- **A toast that closes keeps its place** while it exits, and the others close
+  up around it.
+- **Turn it on only for a stack:** without it, nothing is measured.
 
 ### In a modal dialog
 
@@ -370,7 +405,7 @@ dialog with its time stopped. Development builds warn about it.
 | `toastTitle`       | any                | The message. It names the toast.                                                                                                                            |
 | `toastDescription` | any                | Optional. More detail.                                                                                                                                      |
 | `toastAction`      | `button` or `a`    | Optional. Runs the toast's `action`.                                                                                                                        |
-| `toastClose`       | `button`           | Optional, and recommended: on touch it is the only way to dismiss a toast. Named `closeLabel` and the toast's title: "Dismiss Saved".                       |
+| `toastClose`       | `button`           | Optional, and recommended: a swipe is easy to miss, and some people can't make one. Named `closeLabel` and the toast's title: "Dismiss Saved".              |
 
 Every part but the root is an item part, one per toast:
 `getItemProps(part, toast.id)` in React and Vue, `data-element` with the
@@ -389,6 +424,8 @@ mounted shows it), and when a toast waits below a modal dialog.
 | `shortcut`                | `shortcut`             | `string \| null`                                      | `'F8'`                       | Moves focus to the newest toast, and back. A [shortcut](../api/dom.md#keyboard-shortcuts), or `null` (`shortcut="none"`) for none.           |
 | `shouldPauseOnHover`      | `pause-on-hover`       | `boolean`                                             | `true`                       | The pointer over the region stops the time. Keyboard focus always does.                                                                      |
 | `shouldPauseOnWindowBlur` | `pause-on-window-blur` | `boolean`                                             | `true`                       | Another window or app in front stops the time. A hidden page always does.                                                                    |
+| `swipeDirections`         | `swipe-directions`     | `readonly ('start' \| 'end' \| 'up' \| 'down')[]`     | `['end']`                    | Where a toast can be [swiped](#swiping) to dismiss it; `[]` for none. The attribute takes JSON: `'["end", "up"]'`.                           |
+| `isStacked`               | `stacked`              | `boolean`                                             | `false`                      | Measures the toasts and writes the variables a [stack](#stacking) needs.                                                                     |
 | `regionLabel`             | `region-label`         | `string`                                              | `'Notifications'`            | The region's name.                                                                                                                           |
 | `closeLabel`              | `close-label`          | `string`                                              | `'Dismiss'`                  | The close button's own name, read with the toast's title.                                                                                    |
 | `actionAnnouncement`      | — (property)           | `(label: string, shortcut: string \| null) => string` | `'Undo available, press F8'` | Read after a toast that has an action, since a screen reader user can't see the button. `shortcut` is ready to read. `''` says nothing more. |
@@ -413,6 +450,7 @@ is free for the page.
 | `close`   | A press on its close button.                 |
 | `press`   | A press on its action.                       |
 | `escape`  | Escape, with focus in it.                    |
+| `drag`    | A swipe.                                     |
 | `action`  | Your code: `toasts.close()` or `closeAll()`. |
 
 A toast's own `onDismiss(details)` gets the same reason. See
@@ -432,23 +470,32 @@ On the custom element, read `element.instance.getState()`. See
 
 ## Styling
 
-| Attribute                            | On                                 | When                                                              |
-| ------------------------------------ | ---------------------------------- | ----------------------------------------------------------------- |
-| `data-uni="toast-region"`            | root                               | Always.                                                           |
-| `data-empty`                         | root                               | It has no toasts.                                                 |
-| `data-expanded`                      | root, toast                        | The pointer or keyboard focus is in the region.                   |
-| `data-paused`                        | root, toast                        | Its time stands still. Not on a toast that stays until dismissed. |
-| `data-type`                          | toast and its parts                | The toast's `type`.                                               |
-| `data-front`                         | toast                              | The newest one.                                                   |
-| `data-entering`                      | toast                              | The first two frames.                                             |
-| `data-exiting`                       | toast                              | It is closing, until its exit animations end.                     |
-| `data-focused`, `data-focus-visible` | toast, `toastAction`, `toastClose` | It has focus; from the keyboard.                                  |
-| `data-hovered`, `data-pressed`       | `toastAction`, `toastClose`        | As on a [Button](./button.mdx).                                   |
-| `data-pending`                       | `toastAction`                      | Its action is running.                                            |
+| Attribute                                 | On                                 | When                                                              |
+| ----------------------------------------- | ---------------------------------- | ----------------------------------------------------------------- |
+| `data-uni="toast-region"`                 | root                               | Always.                                                           |
+| `data-empty`                              | root                               | It has no toasts.                                                 |
+| `data-expanded`                           | root, toast                        | The pointer or keyboard focus is in the region.                   |
+| `data-paused`                             | root, toast                        | Its time stands still. Not on a toast that stays until dismissed. |
+| `data-stacked`                            | root                               | `isStacked` is on.                                                |
+| `data-type`                               | toast and its parts                | The toast's `type`.                                               |
+| `data-front`                              | toast                              | The newest one.                                                   |
+| `data-entering`                           | toast                              | The first two frames.                                             |
+| `data-exiting`                            | toast                              | It is closing, until its exit animations end.                     |
+| `data-swiping`                            | toast                              | A pointer moves it.                                               |
+| `data-swipe="start \| end \| up \| down"` | toast                              | It was swiped away, in this direction.                            |
+| `data-focused`, `data-focus-visible`      | toast, `toastAction`, `toastClose` | It has focus; from the keyboard.                                  |
+| `data-hovered`, `data-pressed`            | `toastAction`, `toastClose`        | As on a [Button](./button.mdx).                                   |
+| `data-pending`                            | `toastAction`                      | Its action is running.                                            |
 
-| CSS variable       | On    | Value                                                          |
-| ------------------ | ----- | -------------------------------------------------------------- |
-| `--toast-duration` | toast | How long the toast shows, such as `5000ms`. Unset without one. |
+| CSS variable             | On    | Value                                                                                     |
+| ------------------------ | ----- | ----------------------------------------------------------------------------------------- |
+| `--toast-duration`       | toast | How long the toast shows, such as `5000ms`. Unset without one.                            |
+| `--swipe-x`, `--swipe-y` | toast | How far a swipe has moved it, such as `80px`: right and down count up. Unset at rest.     |
+| `--toast-index`          | toast | With `isStacked`: its place, `0` for the newest.                                          |
+| `--toast-height`         | toast | With `isStacked`: its own height, whatever height your CSS gives it.                      |
+| `--toast-offset`         | toast | With `isStacked`: the height of the toasts in front of it, without the gaps between them. |
+| `--toast-front-height`   | root  | With `isStacked`: the newest toast's height.                                              |
+| `--stack-height`         | root  | With `isStacked`: the height of all toasts together, without the gaps.                    |
 
 Place the region with `position: fixed`. It is a popover, so the browser gives
 it a border, padding and a centering margin: reset them. Set `display` only
@@ -489,6 +536,65 @@ and leaves `toasts` once its transitions and animations have ended:
   opacity: 0;
 }
 ```
+
+Move a swiped toast with `translate`, with no transition while the pointer
+holds it. A toast that is swiped away keeps its offset while it exits, so
+twice as much moves it on the same way:
+
+```css
+[data-uni='toast-region'] [data-element='Toast'] {
+  translate: var(--swipe-x, 0) var(--swipe-y, 0);
+}
+[data-uni='toast-region'] [data-element='Toast'][data-swiping] {
+  transition: none;
+}
+[data-uni='toast-region'] [data-element='Toast'][data-swipe] {
+  translate: calc(var(--swipe-x) * 2) calc(var(--swipe-y) * 2);
+}
+```
+
+UniAria sets an inline `touch-action` on a toast that can be swiped, so the
+browser keeps the other axis for scrolling. Your own inline value wins.
+
+#### A stack
+
+With `isStacked`, put every toast at the region's bottom edge and move it from
+there. This pile gives them all the front one's height, shows 8 pixels of each
+toast behind it, and spreads out on hover or keyboard focus:
+
+```css
+@media (hover: hover) {
+  [data-uni='toast-region'][data-stacked]:not([data-empty]) {
+    display: block;
+    inline-size: 20rem;
+    block-size: 0;
+  }
+  [data-uni='toast-region'][data-stacked] [data-element='Toast'] {
+    --y: calc(-1 * (var(--toast-offset, 0px) + var(--toast-index, 0) * 8px));
+    box-sizing: border-box;
+    position: absolute;
+    inset: auto 0 0;
+    z-index: calc(-1 * var(--toast-index, 0));
+    translate: var(--swipe-x, 0) calc(var(--swipe-y, 0px) + var(--y));
+    transition:
+      translate 200ms,
+      scale 200ms;
+  }
+  [data-uni='toast-region'][data-stacked]:not([data-expanded])
+    [data-element='Toast'] {
+    --y: calc(var(--toast-index, 0) * -8px);
+    block-size: var(--toast-front-height, auto);
+    overflow: hidden;
+    scale: calc(1 - var(--toast-index, 0) * 0.05) 1;
+  }
+}
+```
+
+Fill the gaps between the toasts of an open stack, such as with a `::before`
+8 pixels high above each one, or the pointer leaves the region on its way up
+and the stack closes.
+
+#### The time left
 
 `--toast-duration` and `data-paused` draw the time left as a bar:
 
@@ -540,7 +646,14 @@ neutral until you give it your own. For another corner, override `inset`:
 ```
 
 A toast fades in as it rises 16 pixels into place, and fades out, in 250
-milliseconds. Under reduced motion it shows and hides at once.
+milliseconds. It follows a swipe, and moves on the same way as it goes. Under
+reduced motion it shows and hides at once.
+
+With `isStacked`, the toasts pile up behind the newest one, each a little
+narrower and 8 pixels higher, and spread out into the column on hover or
+keyboard focus. On a touch screen they stay a column. The pile is made for a
+region at the bottom of the screen: for one at the top, leave `isStacked` off
+or write [your own stack](#a-stack).
 
 ## Keyboard
 

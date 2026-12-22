@@ -1,6 +1,6 @@
 /**
- * ToastRegion, from the approved spec (`./spec.md`), step 1: the region that
- * shows a queue's toasts (`./queue.ts`). The consumer renders them from
+ * ToastRegion, from the approved spec (`./spec.md`): the region that shows a
+ * queue's toasts (`./queue.ts`). The consumer renders them from
  * `toasts`; the region decides what is on screen, for how long, what is
  * announced and where focus goes.
  *
@@ -15,7 +15,8 @@
  *   exit animation, which are `inert`.
  * - **Time** (`./countdowns.ts`) stands still while the pointer or keyboard
  *   focus is in the region, the window has no focus, the page is hidden, a
- *   dialog makes the region inert, or the toast's own action is pending.
+ *   dialog makes the region inert, a pointer swipes a toast (`./swipes.ts`),
+ *   or the toast's own action is pending.
  * - **Announcements** go through `announce()` a task after the toast
  *   rendered, so the text read is the text shown. The live regions are made
  *   as the region connects, or screen readers can miss a toast that comes
@@ -72,6 +73,9 @@ import type {
   ToastRecord,
 } from './queue';
 import { settleSeats, takeSeat } from './seats';
+import { createStack } from './stack';
+import { createSwipes } from './swipes';
+import type { ToastSwipeDirection } from './swipes';
 
 /** Why a toast closed. */
 export type ToastDismissReason =
@@ -150,6 +154,8 @@ export const toastRegion = defineBehavior({
     shortcut: prop<string | null>('F8', { nullAttribute: 'none' }),
     shouldPauseOnHover: prop(true),
     shouldPauseOnWindowBlur: prop(true),
+    swipeDirections: prop<readonly ToastSwipeDirection[]>(['end']),
+    isStacked: prop(false),
     regionLabel: prop('Notifications'),
     closeLabel: prop('Dismiss'),
     actionAnnouncement: prop<
@@ -200,6 +206,18 @@ export const toastRegion = defineBehavior({
       for (const exit of exits.values()) if (exit.holdsHover) return true;
       return false;
     };
+    const swipes = createSwipes(ctx, {
+      toast: toastElement,
+      directions: props.swipeDirections,
+      canDismiss: (key) => canDismiss(key),
+      onDismiss: (key, dragEvent) => {
+        close(key, changeOf('drag', dragEvent, toastElement(key)));
+      },
+    });
+    const stack = createStack({
+      keys: () => live().map((toast) => toast.id),
+      onChange: () => ctx.batch(tick),
+    });
     const hasKeyboardFocus = () =>
       focusWithin.isFocusWithin() && focusWithin.isFocusVisible();
     const isExpanded = () => !isEmpty() && (isHovered() || hasKeyboardFocus());
@@ -209,6 +227,7 @@ export const toastRegion = defineBehavior({
         isPageHidden.get() ||
         (props.shouldPauseOnWindowBlur() && isWindowBlurred.get()) ||
         (props.shouldPauseOnHover() && isHovered()) ||
+        swipes.isSwiping() ||
         hasKeyboardFocus());
 
     const pending = createPending(ctx, {
@@ -348,6 +367,7 @@ export const toastRegion = defineBehavior({
       if (lane) settleSeats(lane);
     };
     const startExit = (toast: AnyToast, order: number) => {
+      swipes.release(toast.id);
       const element = toastElement(toast.id);
       const before = new Set(element ? finiteAnimations(element) : []);
       const exit: Exit = {
@@ -389,7 +409,7 @@ export const toastRegion = defineBehavior({
       for (const record of shown) {
         const { id } = record.toast;
         // Added again under the id of one that is closing.
-        exits.delete(id);
+        if (exits.delete(id)) swipes.forget(id);
         if (!record.isShown) entering.add(id);
         record.isShown = true;
       }
@@ -409,6 +429,10 @@ export const toastRegion = defineBehavior({
       ) {
         rendered.set(list.length > 0 ? list : NONE);
       }
+      for (const { id } of shown.map((record) => record.toast)) {
+        swipes.followTouch(id);
+      }
+      stack.update();
       tick();
       countDown();
       readSoon();
@@ -449,6 +473,7 @@ export const toastRegion = defineBehavior({
         leave() {
           ctx.batch(() => {
             place.set(null);
+            swipes.cancel();
             exits.clear();
             entering.clear();
             rendered.set(NONE);
@@ -484,7 +509,13 @@ export const toastRegion = defineBehavior({
       awaitedKey = null;
     });
 
-    ctx.watch(rendered.get, (toasts) => ctx.emit('toastsChange', toasts));
+    ctx.watch(rendered.get, (toasts) => {
+      swipes.keep(toasts.map((toast) => toast.id));
+      ctx.emit('toastsChange', toasts);
+    });
+    ctx.watch(props.swipeDirections, () => {
+      for (const { id } of live()) swipes.followTouch(id);
+    });
     ctx.watch(isPaused, countDown);
     ctx.watch(pending.keys, countDown);
 
@@ -501,12 +532,37 @@ export const toastRegion = defineBehavior({
         });
       }
       readSoon();
+      swipes.followTouch(key);
       if (!entering.has(key)) return;
       nextFrame(() =>
         nextFrame(() => {
           if (entering.delete(key)) tick();
         }),
       );
+    });
+
+    // Its place in the stack, measured only while there is one.
+    const measured = new Map<
+      string,
+      { readonly element: HTMLElement; stop?: (() => void) | undefined }
+    >();
+    ctx.itemEffect('toast', (key, element) => {
+      const entry: { element: HTMLElement; stop?: (() => void) | undefined } = {
+        element: element as HTMLElement,
+      };
+      measured.set(key, entry);
+      if (props.isStacked()) entry.stop = stack.observe(key, entry.element);
+      return () => {
+        entry.stop?.();
+        if (measured.get(key) === entry) measured.delete(key);
+      };
+    });
+    ctx.watch(props.isStacked, (isStacked) => {
+      for (const [key, entry] of measured) {
+        entry.stop?.();
+        entry.stop = isStacked ? stack.observe(key, entry.element) : undefined;
+      }
+      tick();
     });
 
     // While it has toasts: in the top layer, live above every layer, and
@@ -679,6 +735,7 @@ export const toastRegion = defineBehavior({
       close(key, changeOf('escape', keyEvent, element));
     };
     const toastHandlers = (key: string): DomHandlers => ({
+      pointerdown: (pointerEvent) => swipes.onPointerDown(key, pointerEvent),
       keydown: (keyEvent) => onEscape(key, keyEvent),
       focusin(focusEvent) {
         const part = FOCUS_PARTS.find(
@@ -860,6 +917,9 @@ export const toastRegion = defineBehavior({
       isExiting: (key: string) => exits.has(key),
       isEntering: (key: string) => entering.has(key),
       isPending: pending.isPending,
+      swipeOf: swipes.of,
+      placeOf: (key: string) => (props.isStacked() ? stack.of(key) : undefined),
+      stackSize: () => (props.isStacked() ? stack.size() : undefined),
       isFocused: (part: string, key: string) =>
         focusedPart.get() === nameOf(part, key),
       isFocusVisible: focusWithin.isFocusVisible,
@@ -908,6 +968,7 @@ export const toastRegion = defineBehavior({
   connect({ props, api }) {
     const isEmpty = api.toasts().length === 0;
     const shortcut = props.shortcut();
+    const size = api.stackSize();
     const root: DomPartProps = {
       attrs: {
         popover: 'manual',
@@ -919,6 +980,11 @@ export const toastRegion = defineBehavior({
         'data-empty': flag(isEmpty),
         'data-expanded': flag(api.isExpanded()),
         'data-paused': flag(api.isPaused()),
+        'data-stacked': flag(props.isStacked()),
+      },
+      style: {
+        '--toast-front-height': size && `${size.front}px`,
+        '--stack-height': size && `${size.all}px`,
       },
       on: api.rootHandlers,
     };
@@ -973,6 +1039,8 @@ export const toastRegion = defineBehavior({
     }
     const duration = durationOf(toast);
     const isExiting = api.isExiting(key);
+    const swipe = api.swipeOf(key);
+    const place = api.placeOf(key);
     const group: DomPartProps = {
       attrs: {
         ...common,
@@ -988,10 +1056,18 @@ export const toastRegion = defineBehavior({
         'data-paused': flag(
           duration !== null && (api.isPaused() || api.isPending(key)),
         ),
+        'data-swiping': flag(swipe?.isSwiping === true),
+        'data-swipe': swipe?.direction,
         ...focused,
       },
       style: {
         '--toast-duration': duration === null ? undefined : `${duration}ms`,
+        '--swipe-x': swipe && `${swipe.x}px`,
+        '--swipe-y': swipe && `${swipe.y}px`,
+        '--toast-index': place && `${place.index}`,
+        '--toast-offset': place && `${place.offset}px`,
+        '--toast-height':
+          place?.height === undefined ? undefined : `${place.height}px`,
       },
       on: api.toastHandlers(key),
     };

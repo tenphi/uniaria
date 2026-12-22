@@ -322,13 +322,18 @@ runs.
 | `--toast-duration`                       | toast             | How long it shows, for a CSS progress bar with `data-paused`. Not set without one. |
 | `data-swiping`, `data-swipe`             | toast (step 2)    | A pointer moves it; the direction it left in, for the exit animation.              |
 | `--swipe-x`, `--swipe-y`                 | toast (step 2)    | How far it was moved.                                                              |
+| `data-stacked`                           | root (step 3)     | `isStacked` is on.                                                                 |
 | `--toast-index`                          | toast (step 3)    | Its place, 0 for the newest.                                                       |
 | `--toast-offset`, `--toast-height`       | toast (step 3)    | The height of the toasts in front of it; its own height.                           |
 | `--toast-front-height`, `--stack-height` | root (step 3)     | The newest toast's height; all of them together.                                   |
 
 Styles UniAria writes: `touch-action` on a toast that can be swiped (step 2),
 which yields to an inline value. The variables of step 3 need the toasts'
-sizes, so UniAria measures only with `isStacked`.
+sizes, so UniAria measures only with `isStacked`. A toast's height is its
+natural one, whatever height the CSS gives it in a pile. Offsets and the
+stack's height leave out the gaps, which are the CSS's. A closing toast keeps
+its place while the others close up. Touch never sets `data-expanded`, so a
+pile needs `(hover: hover)`.
 
 ## Expected spoken output
 
@@ -500,3 +505,8 @@ Decided by @tenphi on 2026-12-22, each as recommended: the one marked ✅.
    - (b) The element clones a `<template>` the consumer writes. Much nicer for
      plain HTML and Cookbook, but it changes the rule that an element creates
      no nodes. It can be added later without breaking (a).
+
+Approved by @tenphi on the same day, while step 3 was built:
+
+- **`data-stacked` on the root** while `isStacked` is on, so CSS, the default
+  styles included, piles the toasts up only then.

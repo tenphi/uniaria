@@ -1254,6 +1254,24 @@ const GALLERIES: readonly Gallery[] = [
     isFocused: true,
   },
   {
+    name: 'toast-region-stacked',
+    html: `
+      <uni-toast-region stacked>
+        <div data-uni="toast-region"></div>
+      </uni-toast-region>`,
+    layout: 'page',
+    toasts: [
+      { title: 'Saved', type: 'success' },
+      // Taller than the one in front, and cut to it.
+      {
+        title: 'Upload failed',
+        description: 'The file is larger than 10 MB.',
+        type: 'error',
+      },
+      { title: 'Message deleted', action: { label: 'Undo' } },
+    ],
+  },
+  {
     name: 'slider',
     html: [
       slider('Volume', { value: '40' }),

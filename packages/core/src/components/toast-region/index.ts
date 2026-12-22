@@ -11,6 +11,7 @@ import type { toastRegion } from './toast-region';
 
 export { createToastQueue } from './queue';
 export type { Toast, ToastAction, ToastOptions, ToastQueue } from './queue';
+export type { ToastSwipeDirection } from './swipes';
 export { toastRegion } from './toast-region';
 export type { ToastDismissal, ToastDismissReason } from './toast-region';
 
