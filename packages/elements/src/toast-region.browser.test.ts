@@ -163,6 +163,36 @@ describe('swiping', () => {
   });
 });
 
+describe('stacks', () => {
+  it('`stacked` measures the toasts, and leaves nothing behind without it', async () => {
+    const queue = createToastQueue();
+    const host = region({ queue, attributes: 'stacked' });
+    expect(host.isStacked).toBe(true);
+    queue.add({ title: 'First' });
+    queue.add({ title: 'Second' });
+    await settle();
+    const root = host.firstElementChild as HTMLElement;
+    const [second, first] = [
+      ...host.querySelectorAll<HTMLElement>('[data-element="Toast"]'),
+    ];
+    const height = (element: HTMLElement) =>
+      parseFloat(element.style.getPropertyValue('--toast-height'));
+    expect(height(second!)).toBeCloseTo(
+      second!.getBoundingClientRect().height,
+      1,
+    );
+    expect(parseFloat(first!.style.getPropertyValue('--toast-offset'))).toBe(
+      height(second!),
+    );
+    host.removeAttribute('stacked');
+    await settle();
+    expect(first!.getAttribute('style')).not.toMatch(
+      /--toast-(index|offset|height)/,
+    );
+    expect(root.getAttribute('style') ?? '').not.toContain('--');
+  });
+});
+
 describe('the queue', () => {
   it('another one replaces the toasts, and the first keeps its own', async () => {
     const first = createToastQueue();

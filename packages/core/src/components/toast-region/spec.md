@@ -329,7 +329,11 @@ runs.
 
 Styles UniAria writes: `touch-action` on a toast that can be swiped (step 2),
 which yields to an inline value. The variables of step 3 need the toasts'
-sizes, so UniAria measures only with `isStacked`.
+sizes, so UniAria measures only with `isStacked`. A toast's height is its
+natural one, whatever height the CSS gives it in a pile. Offsets and the
+stack's height leave out the gaps, which are the CSS's. A closing toast keeps
+its place while the others close up. Touch never sets `data-expanded`, so a
+pile needs `(hover: hover)`.
 
 ## Expected spoken output
 

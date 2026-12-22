@@ -5,9 +5,10 @@ import { createToastQueue } from '@uniaria/core/toast-region';
 // defined takes their parts for its own.
 import '@uniaria/elements/button';
 import '@uniaria/elements/toast-region';
+import '@uniaria/elements/toggle-button';
 import '@uniaria/elements/dialog';
 
-import css from 'uniaria-styles:toast-region,dialog,button';
+import css from 'uniaria-styles:toast-region,dialog,button,toggle-button';
 
 // The demo's script is a plain one, which can't import it.
 Object.assign(window, { createToastQueue });

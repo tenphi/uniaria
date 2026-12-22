@@ -2723,6 +2723,14 @@
           }
         },
         {
+          "name": "stacked",
+          "description": {
+            "kind": "markdown",
+            "value": "Measures the toasts and writes the variables a stack needs."
+          },
+          "valueSet": "v"
+        },
+        {
           "name": "region-label",
           "description": { "kind": "markdown", "value": "The region's name." }
         },
