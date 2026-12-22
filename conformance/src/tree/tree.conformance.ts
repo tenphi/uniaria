@@ -2301,5 +2301,44 @@ export const treeConformance = defineConformance<TreeProps, TreeState>(
         PHASE,
       );
     });
+
+    group('real screen readers', () => {
+      scenario(
+        'Tab reads the row in focus with its level, and the arrows open it and read its first row',
+        async ({ mount, screenReader }) => {
+          const heard = {
+            voiceover: {
+              entered: /Docs collapsed outline row \(1 of 3\)/,
+              focus: /Docs collapsed outline row/,
+              opened: /row 1 expanded/,
+              next: /Guide outline row \(1 of 2\)/,
+            },
+            nvda: {
+              entered:
+                /Files, tree view\. level 1, Docs, not selected, collapsed, 1 of 3/,
+              focus:
+                /Docs, tree view item, focused, collapsed, 1 of 3, level 1/,
+              opened: /expanded/,
+              next: /level 2, Guide, not selected, 1 of 2/,
+            },
+          }[screenReader.name];
+          const mounted = await mount({
+            template: treeMarkup(),
+            props: { items: FILES, ...NAMED, selectionMode: 'single' },
+          });
+          await screenReader.startFrom(
+            mounted.container.querySelector<HTMLElement>('#before')!,
+          );
+          await screenReader.press('Tab');
+          expect.soft(await screenReader.spoken()).toMatch(heard.entered);
+          expect.soft(await screenReader.readFocus()).toMatch(heard.focus);
+          await screenReader.press('ArrowRight');
+          expect.soft(await screenReader.spoken()).toMatch(heard.opened);
+          await screenReader.press('ArrowDown');
+          expect.soft(await screenReader.spoken()).toMatch(heard.next);
+        },
+        { ...PHASE, needs: ['screenReader'] },
+      );
+    });
   },
 );

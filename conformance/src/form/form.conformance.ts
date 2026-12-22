@@ -2672,5 +2672,46 @@ export const formConformance = defineConformance<FormProps, FormState>(
         PHASE,
       );
     });
+
+    group('real screen readers', () => {
+      scenario(
+        'a failed submit moves to the first invalid field and reads its error',
+        async ({ mount, screenReader }) => {
+          const heard = {
+            voiceover: {
+              field: /Email required edit text/,
+              // The message may cut off "Submit button" (#484).
+              left: /Email Enter your email/,
+              invalid: /Email Enter your email required invalid data/,
+            },
+            nvda: {
+              field: /Email, edit, required/,
+              left: /Email Enter your email\. .*Submit, button/,
+              invalid: /Email, edit, required, invalid entry, Enter your email/,
+            },
+          }[screenReader.name];
+          const mounted = await mount({
+            template: signUp([
+              textField('email', 'Email', {
+                isRequired: true,
+                validationMessages: { valueMissing: 'Enter your email' },
+              }),
+            ]),
+            props: { handleSubmit: () => undefined },
+          });
+          await screenReader.startFrom(
+            mounted.container.querySelector<HTMLElement>('#before')!,
+          );
+          await screenReader.press('Tab');
+          expect.soft(await screenReader.spoken()).toMatch(heard.field);
+          await screenReader.press('Tab');
+          // An error shown on blur is announced with its field's label.
+          expect.soft(await screenReader.spoken()).toMatch(heard.left);
+          await screenReader.press('Enter');
+          expect.soft(await screenReader.spoken()).toMatch(heard.invalid);
+        },
+        { ...PHASE, needs: ['screenReader'] },
+      );
+    });
   },
 );

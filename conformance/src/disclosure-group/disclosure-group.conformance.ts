@@ -831,4 +831,40 @@ export const disclosureGroupConformance = defineConformance<
       PHASE,
     );
   });
+
+  group('real screen readers', () => {
+    scenario(
+      'Tab reads the next trigger, and Space reads it expanded',
+      async ({ mount, screenReader }) => {
+        const heard = {
+          voiceover: {
+            first: /Shipping collapsed button/,
+            next: /Returns collapsed button/,
+            expanded: /Returns expanded button/,
+          },
+          nvda: {
+            first: /Shipping, button, collapsed/,
+            next: /Returns, button, collapsed/,
+            expanded: /expanded/,
+          },
+        }[screenReader.name];
+        const mounted = await mount({
+          template: [
+            h('input', { id: 'before', 'aria-label': 'Before' }),
+            faq(),
+          ],
+        });
+        await screenReader.startFrom(
+          mounted.container.querySelector<HTMLElement>('#before')!,
+        );
+        await screenReader.press('Tab');
+        expect.soft(await screenReader.spoken()).toMatch(heard.first);
+        await screenReader.press('Tab');
+        expect.soft(await screenReader.spoken()).toMatch(heard.next);
+        await screenReader.press('Space');
+        expect.soft(await screenReader.spoken()).toMatch(heard.expanded);
+      },
+      { ...PHASE, needs: ['screenReader'] },
+    );
+  });
 });

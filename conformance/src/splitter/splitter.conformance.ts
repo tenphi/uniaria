@@ -2317,4 +2317,36 @@ export const splitterConformance = defineConformance<
       PHASE_30,
     );
   });
+
+  group('real screen readers', () => {
+    scenario(
+      'Tab reads the handle with its name and value, and an arrow reads the new value',
+      async ({ mount, screenReader }) => {
+        const heard = {
+          voiceover: /vertical splitter Files/,
+          // The value comes first in browse mode.
+          nvda: /Files, separator, 25|25, Files, separator/,
+        }[screenReader.name];
+        const mounted = await mount({
+          template: splitter({ isBetween: true }),
+          // From 0 to 100: VoiceOver reads how far the value is between its
+          // bounds, not the value (#478).
+          props: {
+            panels: [{ key: 'files', defaultSize: 25 }, { key: 'editor' }],
+          },
+        });
+        await screenReader.startFrom(
+          mounted.container.querySelector<HTMLElement>('#before')!,
+        );
+        await screenReader.press('Tab');
+        expect.soft(await screenReader.spoken()).toMatch(heard);
+        // NVDA keeps the arrows for itself on a separator in browse mode, and
+        // a run can start in either of its modes (#480).
+        if (screenReader.name === 'nvda') return;
+        await screenReader.press('ArrowRight');
+        expect.soft(await screenReader.spoken()).toMatch(/26%/);
+      },
+      { ...PHASE, needs: ['screenReader'] },
+    );
+  });
 });

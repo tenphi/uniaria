@@ -1927,4 +1927,34 @@ export const tagGroupConformance = defineConformance<
       PHASE,
     );
   });
+
+  group('real screen readers', () => {
+    scenario(
+      'Tab reads the group and its first tag, and an arrow the next',
+      async ({ mount, screenReader }) => {
+        const heard = {
+          voiceover: {
+            entered: /Apple row Fruit table/,
+            next: /Banana row Fruit table/,
+          },
+          nvda: {
+            entered: /Fruit, table\. Apple, row, not selected/,
+            next: /Banana, row, not selected/,
+          },
+        }[screenReader.name];
+        const mounted = await mount({
+          template: between(fruit()),
+          props: { items: FRUIT, selectionMode: 'multiple' },
+        });
+        await screenReader.startFrom(
+          mounted.container.querySelector<HTMLElement>('#before')!,
+        );
+        await screenReader.press('Tab');
+        expect.soft(await screenReader.spoken()).toMatch(heard.entered);
+        await screenReader.press('ArrowRight');
+        expect.soft(await screenReader.spoken()).toMatch(heard.next);
+      },
+      { ...PHASE, needs: ['screenReader'] },
+    );
+  });
 });

@@ -1444,5 +1444,88 @@ export const menuConformance = defineConformance<MenuProps, MenuState>(
         PHASE,
       );
     });
+
+    group('real screen readers', () => {
+      scenario(
+        'Enter opens the menu on its first item, an arrow reads the next, End the last, and Escape reads the trigger again',
+        async ({ mount, screenReader }) => {
+          const heard = {
+            voiceover: {
+              trigger: /Actions .*pop ?up .*button/,
+              opened: /Rename menu item \(1 of 5\) menu Actions/,
+              focus: /Rename menu item/,
+              next: /Duplicate menu item \(2 of 5\)/,
+              last: /Delete dimmed menu item \(5 of 5\)/,
+              closed: /Actions .*pop ?up .*button/,
+            },
+            nvda: {
+              trigger: /Actions, menu button, collapsed/,
+              opened: /Rename, 1 of 5/,
+              focus: /Rename, menu item, focused, 1 of 5/,
+              next: /Duplicate, 2 of 5/,
+              last: /Delete, unavailable, 5 of 5/,
+              closed: /Actions, menu button, focused, collapsed/,
+            },
+          }[screenReader.name];
+          const mounted = await mount({
+            template: menu(),
+            props: { items: ACTIONS },
+          });
+          await screenReader.startFrom(
+            mounted.container.querySelector<HTMLElement>('#before')!,
+          );
+          await screenReader.press('Tab');
+          expect.soft(await screenReader.spoken()).toMatch(heard.trigger);
+          await screenReader.press('Enter');
+          expect.soft(await screenReader.spoken()).toMatch(heard.opened);
+          // The focus report has the role, which NVDA leaves out as it moves.
+          expect.soft(await screenReader.readFocus()).toMatch(heard.focus);
+          await screenReader.press('ArrowDown');
+          expect.soft(await screenReader.spoken()).toMatch(heard.next);
+          await screenReader.press('End');
+          expect.soft(await screenReader.spoken()).toMatch(heard.last);
+          await screenReader.press('Escape');
+          // NVDA reads the page again as the menu leaves the top layer; its
+          // focus report names the trigger.
+          expect.soft(await screenReader.readFocus()).toMatch(heard.closed);
+        },
+        { ...PHASE, needs: ['screenReader'] },
+      );
+
+      scenario(
+        'Space checks an item and reads it checked',
+        async ({ mount, screenReader }) => {
+          const heard = {
+            // VoiceOver doesn't say that it is checked (#482).
+            voiceover: { item: /Date menu item/, checked: /Date menu item/ },
+            nvda: {
+              item: /Date, .*not checked/,
+              checked: /^checked$/,
+            },
+          }[screenReader.name];
+          const mounted = await mount({
+            template: menu({ items: VIEW }),
+            props: { items: VIEW },
+          });
+          await screenReader.startFrom(
+            mounted.container.querySelector<HTMLElement>('#before')!,
+          );
+          await screenReader.press('Tab');
+          await screenReader.press('Enter');
+          // Drops what was read so far.
+          await screenReader.spoken();
+          // To the second item: NVDA says nothing of a Space on the item a
+          // menu with groups opens on (#481).
+          await screenReader.press('ArrowDown');
+          expect.soft(await screenReader.spoken()).toMatch(heard.item);
+          await screenReader.press('Space');
+          await expect
+            .poll(() => item(mounted, 'date').getAttribute('aria-checked'))
+            .toBe('true');
+          expect.soft(await screenReader.spoken()).toMatch(heard.checked);
+        },
+        { ...PHASE, needs: ['screenReader'] },
+      );
+    });
   },
 );

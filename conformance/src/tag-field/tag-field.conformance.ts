@@ -1974,6 +1974,37 @@ export const tagFieldConformance = defineConformance<
     );
   });
 
+  group('real screen readers', () => {
+    scenario(
+      'Tab reads the input with its tags, and Enter adds one and says so',
+      async ({ mount, screenReader }) => {
+        const heard = {
+          voiceover: {
+            input: /Recipients Selected: Ana\..*edit text/,
+            added: /Added Bo/,
+          },
+          nvda: {
+            input: /Recipients, edit, .*Selected: Ana/,
+            added: /Added Bo\. Selected: Ana, Bo/,
+          },
+        }[screenReader.name];
+        const mounted = await mount({
+          template: between(recipients({ tags: ['Ana', 'Bo'] })),
+          props: { defaultValue: ['Ana'] },
+        });
+        await screenReader.startFrom(
+          mounted.container.querySelector<HTMLElement>('#before')!,
+        );
+        await screenReader.press('Tab');
+        expect.soft(await screenReader.spoken()).toMatch(heard.input);
+        await screenReader.type('Bo');
+        await screenReader.press('Enter');
+        expect.soft(await screenReader.spoken()).toMatch(heard.added);
+      },
+      { ...PHASE, needs: ['screenReader'] },
+    );
+  });
+
   group('agent bridge', () => {
     scenario(
       'lists the field as a tag field with its value, query, its values as items and its actions; none while read-only',

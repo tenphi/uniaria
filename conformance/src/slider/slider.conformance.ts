@@ -2820,5 +2820,58 @@ export const sliderConformance = defineConformance<SliderProps, SliderState>(
         THUMBS,
       );
     });
+
+    group('real screen readers', () => {
+      scenario(
+        'Tab reads the slider with its label and value, and an arrow reads the new value',
+        async ({ mount, screenReader }) => {
+          const heard = {
+            voiceover: { slider: /50 Volume slider/, moved: /51/ },
+            nvda: { slider: /Volume, slider, 50/, moved: /51/ },
+          }[screenReader.name];
+          const mounted = await mount({
+            template: page({ hasDescription: false }),
+            props: { defaultValue: 50 },
+          });
+          await screenReader.startFrom(
+            mounted.container.querySelector<HTMLElement>('#before')!,
+          );
+          await screenReader.press('Tab');
+          expect.soft(await screenReader.spoken()).toMatch(heard.slider);
+          await screenReader.press('ArrowRight');
+          expect.soft(await screenReader.spoken()).toMatch(heard.moved);
+        },
+        { ...PHASE, needs: ['screenReader'] },
+      );
+
+      scenario(
+        "reads a range's thumbs by their own names, with the group they share",
+        async ({ mount, screenReader }) => {
+          const heard = {
+            voiceover: { minimum: /Minimum Price/, maximum: /Maximum Price/ },
+            nvda: {
+              minimum: /Price, grouping\. Minimum Price, slider, \$20/,
+              maximum: /Maximum Price, slider, \$80/,
+            },
+          }[screenReader.name];
+          const mounted = await mount({
+            template: page({
+              label: 'Price',
+              isRange: true,
+              hasDescription: false,
+            }),
+            props: { defaultValue: [20, 80], ...PRICE },
+          });
+          await screenReader.startFrom(
+            mounted.container.querySelector<HTMLElement>('#before')!,
+          );
+          await screenReader.press('Tab');
+          expect.soft(await screenReader.spoken()).toMatch(heard.minimum);
+          await screenReader.press('Tab');
+          expect.soft(await screenReader.spoken()).toMatch(heard.maximum);
+        },
+        { ...PHASE, needs: ['screenReader'] },
+      );
+    });
   },
 );

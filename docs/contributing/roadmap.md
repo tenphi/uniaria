@@ -56,7 +56,11 @@ that reacts needs a custom element or a script:
 - **Gates that scale.** Render counts, idle cost, prop reads and bundle sizes
   each have a check with room for small changes, so a pull request meets one
   only when something jumped.
-- **Known gaps.** Button is larger and slower to mount than React Aria's
-  ([#457](https://github.com/tenphi/uniaria/issues/457)), and some components
-  have no scenario for a real screen reader
-  ([#458](https://github.com/tenphi/uniaria/issues/458)).
+- **Known gaps.** Button mounts about as fast as React Aria's, but its bundle
+  is still larger. What real screen readers read is checked for every
+  component, and that found problems still open: in Menu
+  ([#481](https://github.com/tenphi/uniaria/issues/481),
+  [#482](https://github.com/tenphi/uniaria/issues/482)), Splitter
+  ([#478](https://github.com/tenphi/uniaria/issues/478),
+  [#480](https://github.com/tenphi/uniaria/issues/480)) and Tabs
+  ([#479](https://github.com/tenphi/uniaria/issues/479)).

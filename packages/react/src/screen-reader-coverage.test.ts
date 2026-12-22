@@ -8,27 +8,6 @@ import { suites } from '@uniaria/conformance';
 import type { Scenario, ScenarioGroup } from '@uniaria/testing';
 import { expect, it } from 'vitest';
 
-/**
- * Components without a scenario yet (#458). Remove one as it gets its
- * scenario; add none.
- */
-const MISSING: readonly string[] = [
-  'disclosure',
-  'disclosure-group',
-  'field',
-  'fieldset',
-  'form',
-  'menu',
-  'menu-list',
-  'slider',
-  'splitter',
-  'tabs',
-  'tag-field',
-  'tag-group',
-  'toolbar',
-  'tree',
-];
-
 type Child = Scenario<never, never> | ScenarioGroup<never, never>;
 
 const isForScreenReader = (child: Child): boolean =>
@@ -45,5 +24,5 @@ it('every component has a scenario for a real screen reader', () => {
   const without = suites
     .map((suite) => suite.component)
     .filter((component) => !covered.has(component));
-  expect(Array.from(new Set(without)).sort()).toEqual(MISSING);
+  expect(Array.from(new Set(without))).toEqual([]);
 });
