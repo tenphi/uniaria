@@ -1,6 +1,6 @@
 /**
- * ToastRegion, from the approved spec (`./spec.md`), steps 1 and 2: the region
- * that shows a queue's toasts (`./queue.ts`). The consumer renders them from
+ * ToastRegion, from the approved spec (`./spec.md`): the region that shows a
+ * queue's toasts (`./queue.ts`). The consumer renders them from
  * `toasts`; the region decides what is on screen, for how long, what is
  * announced and where focus goes.
  *
@@ -73,6 +73,7 @@ import type {
   ToastRecord,
 } from './queue';
 import { settleSeats, takeSeat } from './seats';
+import { createStack } from './stack';
 import { createSwipes } from './swipes';
 import type { ToastSwipeDirection } from './swipes';
 
@@ -154,6 +155,7 @@ export const toastRegion = defineBehavior({
     shouldPauseOnHover: prop(true),
     shouldPauseOnWindowBlur: prop(true),
     swipeDirections: prop<readonly ToastSwipeDirection[]>(['end']),
+    isStacked: prop(false),
     regionLabel: prop('Notifications'),
     closeLabel: prop('Dismiss'),
     actionAnnouncement: prop<
@@ -211,6 +213,10 @@ export const toastRegion = defineBehavior({
       onDismiss: (key, dragEvent) => {
         close(key, changeOf('drag', dragEvent, toastElement(key)));
       },
+    });
+    const stack = createStack({
+      keys: () => live().map((toast) => toast.id),
+      onChange: () => ctx.batch(tick),
     });
     const hasKeyboardFocus = () =>
       focusWithin.isFocusWithin() && focusWithin.isFocusVisible();
@@ -426,6 +432,7 @@ export const toastRegion = defineBehavior({
       for (const { id } of shown.map((record) => record.toast)) {
         swipes.followTouch(id);
       }
+      stack.update();
       tick();
       countDown();
       readSoon();
@@ -532,6 +539,30 @@ export const toastRegion = defineBehavior({
           if (entering.delete(key)) tick();
         }),
       );
+    });
+
+    // Its place in the stack, measured only while there is one.
+    const measured = new Map<
+      string,
+      { readonly element: HTMLElement; stop?: (() => void) | undefined }
+    >();
+    ctx.itemEffect('toast', (key, element) => {
+      const entry: { element: HTMLElement; stop?: (() => void) | undefined } = {
+        element: element as HTMLElement,
+      };
+      measured.set(key, entry);
+      if (props.isStacked()) entry.stop = stack.observe(key, entry.element);
+      return () => {
+        entry.stop?.();
+        if (measured.get(key) === entry) measured.delete(key);
+      };
+    });
+    ctx.watch(props.isStacked, (isStacked) => {
+      for (const [key, entry] of measured) {
+        entry.stop?.();
+        entry.stop = isStacked ? stack.observe(key, entry.element) : undefined;
+      }
+      tick();
     });
 
     // While it has toasts: in the top layer, live above every layer, and
@@ -887,6 +918,8 @@ export const toastRegion = defineBehavior({
       isEntering: (key: string) => entering.has(key),
       isPending: pending.isPending,
       swipeOf: swipes.of,
+      placeOf: (key: string) => (props.isStacked() ? stack.of(key) : undefined),
+      stackSize: () => (props.isStacked() ? stack.size() : undefined),
       isFocused: (part: string, key: string) =>
         focusedPart.get() === nameOf(part, key),
       isFocusVisible: focusWithin.isFocusVisible,
@@ -935,6 +968,7 @@ export const toastRegion = defineBehavior({
   connect({ props, api }) {
     const isEmpty = api.toasts().length === 0;
     const shortcut = props.shortcut();
+    const size = api.stackSize();
     const root: DomPartProps = {
       attrs: {
         popover: 'manual',
@@ -946,6 +980,10 @@ export const toastRegion = defineBehavior({
         'data-empty': flag(isEmpty),
         'data-expanded': flag(api.isExpanded()),
         'data-paused': flag(api.isPaused()),
+      },
+      style: {
+        '--toast-front-height': size && `${size.front}px`,
+        '--stack-height': size && `${size.all}px`,
       },
       on: api.rootHandlers,
     };
@@ -1001,6 +1039,7 @@ export const toastRegion = defineBehavior({
     const duration = durationOf(toast);
     const isExiting = api.isExiting(key);
     const swipe = api.swipeOf(key);
+    const place = api.placeOf(key);
     const group: DomPartProps = {
       attrs: {
         ...common,
@@ -1024,6 +1063,10 @@ export const toastRegion = defineBehavior({
         '--toast-duration': duration === null ? undefined : `${duration}ms`,
         '--swipe-x': swipe && `${swipe.x}px`,
         '--swipe-y': swipe && `${swipe.y}px`,
+        '--toast-index': place && `${place.index}`,
+        '--toast-offset': place && `${place.offset}px`,
+        '--toast-height':
+          place?.height === undefined ? undefined : `${place.height}px`,
       },
       on: api.toastHandlers(key),
     };

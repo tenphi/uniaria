@@ -17,7 +17,7 @@ import { elementsAdapter } from './conformance-adapter';
  * The roadmap phase every component has reached. The nightly run with real
  * screen readers goes up to it too (`conformance.screen-reader.test.ts`).
  */
-export const REACHED = 37;
+export const REACHED = 38;
 
 /**
  * Components ahead of `REACHED`, by name, while others are behind: new
