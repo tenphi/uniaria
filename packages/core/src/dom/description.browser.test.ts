@@ -179,6 +179,11 @@ describe('createPress: longPressDescription', () => {
     const tracker = modalityTrackerFor(button)!;
     try {
       button.focus();
+      // Focusing can scroll the runner's page a few pixels, in WebKit only a
+      // frame later, which sends a pointer resting on this one a move: the
+      // key has to come after it (#431).
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
       await userEvent.keyboard('{ArrowDown}');
       expect(tracker.get()).toBe('keyboard');
       await expect.poll(() => descriptionOf(button)).not.toBeNull();

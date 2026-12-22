@@ -25,7 +25,7 @@
  * when the first interaction asks for it and never stops, so the modality is
  * already known when the next instance mounts. It also marks the pointer
  * moves that didn't move the pointer (`isRestingMove()`), which WebKit sends
- * after a scroll, and the focus that comes back with the window from outside
+ * after a scroll and which change no modality, and the focus that comes back with the window from outside
  * the page, as a Tab inside a frame brings it (`isFocusFromOutside()`).
  *
  * It can start after the input that matters, as when a press loads UniAria
@@ -231,7 +231,11 @@ function createTracker(view: Window): ModalityTracker {
     if (event.type === 'pointermove') {
       const { pointerId, clientX, clientY, screenX, screenY } = event;
       const move = `${pointerId} ${clientX} ${clientY} ${screenX} ${screenY}`;
-      if (move === lastMove) restingMoves.add(event);
+      // No hand moved it, so the last input is still the last one.
+      if (move === lastMove) {
+        restingMoves.add(event);
+        return;
+      }
       lastMove = move;
     }
     if (event.type === 'pointerdown') {
