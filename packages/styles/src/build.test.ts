@@ -168,9 +168,9 @@ describe('buildCss options', () => {
   test('extraThemes keeps only the status themes listed', () => {
     const warning = tokensCss({ extraThemes: ['warning'] });
     expect(warning).toContain('--uni-warning-surface-color:');
-    expect(warning).not.toContain('--uni-note-');
+    expect(warning).not.toMatch(/--uni-(success|note)-/);
     const none = tokensCss({ extraThemes: [] });
-    expect(none).not.toMatch(/--uni-(warning|note)-/);
+    expect(none).not.toMatch(/--uni-(success|warning|note)-/);
     expect(none).toContain('--uni-danger-surface-color:');
   });
 

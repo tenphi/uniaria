@@ -5,10 +5,15 @@ import { toastMotionStyles } from '../shared/motion';
 
 /**
  * The toast types with a theme of their own: an error takes an invalid
- * field's. The build can leave the other two themes out (`extraThemes`),
- * and those toasts look neutral then.
+ * field's. The build can leave the other themes out (`extraThemes`), and
+ * those toasts look neutral then.
  */
-const TYPES = { error: 'danger', warning: 'warning', note: 'note' } as const;
+const TYPES = {
+  error: 'danger',
+  success: 'success',
+  warning: 'warning',
+  note: 'note',
+} as const;
 
 /** A role's color in a toast: neutral, or its type's (`TYPES`). */
 function typed(role: 'surface' | 'border' | 'text', prefix = '') {
@@ -95,7 +100,7 @@ export const toastRegionStyles: Styles = {
     // Soft text keeps its contrast on the neutral surface only.
     color: {
       '': '#uni-text-soft',
-      '@own(type=error | type=warning | type=note)': 'inherit',
+      '@own(type=error | type=success | type=warning | type=note)': 'inherit',
     },
   },
   ToastAction: {

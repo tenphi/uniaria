@@ -21,7 +21,7 @@ export type TokenValues = Readonly<Record<string, TokenValue>>;
  * them, and look neutral without one. The rest is the consumer's own use
  * (spec: Resolved questions 14).
  */
-export const EXTRA_THEMES = ['warning', 'note'] as const;
+export const EXTRA_THEMES = ['success', 'warning', 'note'] as const;
 
 export type ExtraTheme = (typeof EXTRA_THEMES)[number];
 
@@ -30,7 +30,7 @@ export interface TokenSheetOptions {
   readonly palette: Palette | false;
   /** Tokens over the sizes and the palette. */
   readonly tokens?: TokenValues;
-  /** The status themes to keep. Default: both. */
+  /** The status themes to keep. Default: all. */
   readonly extraThemes?: readonly ExtraTheme[];
 }
 
