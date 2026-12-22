@@ -653,8 +653,6 @@ describe.each([
     afterEach(() => emulateMedia({ forcedColors: null, reducedMotion: null }));
 
     test('with reduced motion, the thumb jumps', async () => {
-      // Set, not left to the reset after the last run: in WebKit on Linux,
-      // `null` didn't end the emulation.
       await emulateMedia({ reducedMotion: 'no-preference' });
       const root = await adapter.switch();
       const durations = () =>

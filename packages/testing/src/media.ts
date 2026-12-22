@@ -18,8 +18,8 @@ declare module 'vitest/browser' {
 
 /**
  * Emulates media features for the whole page until set again; `null` ends
- * a feature's emulation. Reset what you set after each test, since the
- * page outlives it. Resolves once the page has restyled: Firefox and WebKit
+ * a feature's emulation, and puts reduced motion back to `no-preference`.
+ * Reset what you set after each test, since the page outlives it. Resolves once the page has restyled: Firefox and WebKit
  * re-evaluate their stylesheets' media queries on the next frame, after
  * `matchMedia()` already answers.
  */
