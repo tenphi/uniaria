@@ -505,3 +505,8 @@ Decided by @tenphi on 2026-12-22, each as recommended: the one marked ✅.
    - (b) The element clones a `<template>` the consumer writes. Much nicer for
      plain HTML and Cookbook, but it changes the rule that an element creates
      no nodes. It can be added later without breaking (a).
+
+Approved by @tenphi on the same day, while step 3 was built:
+
+- **`data-stacked` on the root** while `isStacked` is on, so CSS, the default
+  styles included, piles the toasts up only then.
