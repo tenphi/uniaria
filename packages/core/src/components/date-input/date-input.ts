@@ -717,6 +717,11 @@ export const dateInput = defineBehavior({
           focusedPlace.set(Number(key));
           selectText(event.target as HTMLInputElement);
         },
+        // WebKit drops a selection that was pressed on after `click`, unless
+        // the release is prevented.
+        mouseup(event) {
+          if (event.button === 0) event.preventDefault();
+        },
         // A mouse press puts the caret where it was, after focus.
         click(event) {
           selectText(event.target as HTMLInputElement);
