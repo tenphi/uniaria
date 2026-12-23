@@ -13,13 +13,13 @@ paths:
 
 ## Dependencies
 
-Small utilities are built in-house; only large, domain-heavy packages are
-reused. The approved runtime dependencies are:
+Small utilities are built in-house, the date math included (owner,
+2026-12-23, the Dates spec); only large, domain-heavy packages are reused. The
+approved runtime dependencies are:
 
 | Package                     | Used for                                                         |
 | --------------------------- | ---------------------------------------------------------------- |
 | `@internationalized/number` | Locale-aware number parsing and formatting (NumberField, Slider) |
-| `@internationalized/date`   | Calendars and date math (later date components)                  |
 | `@tanstack/virtual-core`    | Virtualization (see Collections)                                 |
 
 `@tanstack/virtual-core` is a development dependency bundled into

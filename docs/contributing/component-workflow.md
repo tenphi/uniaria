@@ -205,7 +205,6 @@ reused. The approved runtime dependencies:
 | Package                     | Used for                                                         |
 | --------------------------- | ---------------------------------------------------------------- |
 | `@internationalized/number` | Locale-aware number parsing and formatting (NumberField, Slider) |
-| `@internationalized/date`   | Calendars and date math, for later date components               |
 | `@tanstack/virtual-core`    | Virtualization, bundled into `@uniaria/core/virtual`             |
 
 `@tanstack/virtual-core` is a development dependency, pinned to one exact
