@@ -5,8 +5,8 @@
  * presses, keys or a mouse drag, its preview and its rules; several months
  * side by side, whose places go on counting; the month and year selects;
  * announcements, spoken output, render counts, the agent bridge, a Form and
- * a dialog around it. Also a selected day's name on Apple's devices, which
- * changes step 1 too (`selectedLabel`; owner, 2026-12-23).
+ * a dialog around it. Also a selected day's name on Apple's devices and on
+ * Windows, which changes step 1 too (`selectedLabel`; owner, 2026-12-23).
  *
  * Phase 43. Every scenario here is skipped until the implementation raises
  * the adapters to it. Step 1's are in `calendar.conformance.ts`.
@@ -1592,7 +1592,7 @@ export const calendarRangeConformance = defineConformance<
     );
   });
 
-  group("a selected day's name on Apple's devices", () => {
+  group("a selected day's name on Apple's devices and on Windows", () => {
     /** The dates whose name ends with a word, and nothing else about them. */
     const named = (mounted: MountedCalendar, end: string) =>
       mounted.parts('day').flatMap((element) => {
@@ -1679,9 +1679,94 @@ export const calendarRangeConformance = defineConformance<
     );
 
     scenario(
+      'on Windows the only selected day says so, once focus has left the day that was picked',
+      ({ mount, pointer, keyboard }) =>
+        onPlatform('Win32', async () => {
+          const mounted = await mount({
+            template: calendar(),
+            props: { ...BASE, defaultValue: '2026-12-24' },
+          });
+          const renders = mounted.renderCount();
+          await expect
+            .poll(() => named(mounted, SELECTED))
+            .toEqual(['2026-12-24']);
+          // Selected already, so it says so while it has focus.
+          await keyboard.press('Tab');
+          await keyboard.press('Tab');
+          await keyboard.press('Tab');
+          expect(focusedDate(mounted)).toBe('2026-12-24');
+          expect(named(mounted, SELECTED)).toEqual(['2026-12-24']);
+          // NVDA reads the attribute as it changes: the name would repeat it.
+          await pointer.click(day(mounted, '2026-12-15'));
+          expect(datesWith(mounted, 'aria-selected')).toEqual(['2026-12-15']);
+          expect(named(mounted, SELECTED)).toEqual([]);
+          await keyboard.press('ArrowRight');
+          expect(focusedDate(mounted)).toBe('2026-12-16');
+          expect(named(mounted, SELECTED)).toEqual(['2026-12-15']);
+          await keyboard.press('ArrowLeft');
+          expect(focusedDate(mounted)).toBe('2026-12-15');
+          expect(named(mounted, SELECTED)).toEqual(['2026-12-15']);
+          expect(datesWith(mounted, 'aria-selected')).toEqual(['2026-12-15']);
+          expect(mounted.renderCount()).toBe(renders);
+        }),
+      PHASE,
+    );
+
+    scenario(
+      'on Windows days say so by the attribute alone while their grid has two or more',
+      ({ mount, pointer }) =>
+        onPlatform('Win32', async () => {
+          const mounted = await mount({
+            template: calendar(),
+            props: {
+              ...BASE,
+              selectionMode: 'multiple',
+              defaultValue: ['2026-12-24'],
+            },
+          });
+          await expect
+            .poll(() => named(mounted, SELECTED))
+            .toEqual(['2026-12-24']);
+          await pointer.click(day(mounted, '2026-12-15'));
+          expect(named(mounted, SELECTED)).toEqual([]);
+          expect(datesWith(mounted, 'aria-selected')).toEqual([
+            '2026-12-15',
+            '2026-12-24',
+          ]);
+          await pointer.click(day(mounted, '2026-12-15'));
+          expect(named(mounted, SELECTED)).toEqual(['2026-12-24']);
+        }),
+      PHASE,
+    );
+
+    scenario(
+      'on Windows each month of a range counts its own days',
+      ({ mount }) =>
+        onPlatform('Win32', async () => {
+          const mounted = await mount({
+            template: calendar({ months: 2 }),
+            props: {
+              ...RANGE,
+              visibleMonths: 2,
+              defaultValue: ['2026-12-30', '2027-01-01'],
+            },
+          });
+          await expect
+            .poll(() => named(mounted, SELECTED))
+            .toEqual(['2027-01-01']);
+          expect(datesWith(mounted, 'aria-selected')).toEqual([
+            '2026-12-30',
+            '2026-12-31',
+            '2027-01-01',
+          ]);
+        }),
+      PHASE,
+    );
+
+    scenario(
       'on other machines the attribute alone says it',
       ({ mount, spoken }) =>
-        onPlatform('Win32', async () => {
+        onPlatform('Linux x86_64', async () => {
           const mounted = await mount({
             template: calendar(),
             props: { ...BASE, defaultValue: '2026-12-24' },
@@ -1913,6 +1998,34 @@ export const calendarRangeConformance = defineConformance<
           .soft(await screenReader.spoken())
           .toMatch(/Friday, January 1, 2027/);
         expect(focusedDate(mounted)).toBe('2027-01-01');
+      },
+      NEEDS,
+    );
+
+    scenario(
+      'each day of a range reads that it is selected, once, also alone in its month',
+      async ({ mount, screenReader }) => {
+        const mounted = await mount({
+          template: between(calendar({ months: 2, hasGridHeadings: true })),
+          props: {
+            ...RANGE,
+            visibleMonths: 2,
+            defaultValue: ['2026-12-30', '2027-01-01'],
+          },
+        });
+        const dayRead = async (date: string) => {
+          const said = await screenReader.spoken();
+          expect.soft(said).toContain(nameOf(date));
+          expect.soft(said.match(/selected/g), said).toHaveLength(1);
+          expect(focusedDate(mounted)).toBe(date);
+        };
+        await screenReader.startFrom(byId(mounted, 'after'));
+        await screenReader.press('Shift+Tab');
+        await dayRead('2026-12-30');
+        await screenReader.press('ArrowRight');
+        await dayRead('2026-12-31');
+        await screenReader.press('ArrowRight');
+        await dayRead('2027-01-01');
       },
       NEEDS,
     );
