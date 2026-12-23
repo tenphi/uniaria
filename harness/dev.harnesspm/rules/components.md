@@ -104,7 +104,9 @@ months). DateField joined on 2026-12-23 (owner, the Dates and DateField
 specs), a field with its element `<uni-date-field>`, and DateInput, the
 control it is built on. TimeField, with its element `<uni-time-field>`, and
 TimeInput came with the second step of the same spec, which gave DateField a
-time too.
+time too. DatePicker joined on 2026-12-23 (owner, the Dates and DatePicker
+specs), a field with its element `<uni-date-picker>`: one date, in the first
+of its two steps (one date, then ranges, times, a clear button and presets).
 
 Button also covers navigation (link mode with `href`); there is no separate
 Link component. Field plus a text control is `<Name>Field` (TextField,

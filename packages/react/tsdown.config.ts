@@ -42,6 +42,7 @@ export default defineConfig({
     'date-field': 'src/date-field.ts',
     'time-input': 'src/time-input.ts',
     'time-field': 'src/time-field.ts',
+    'date-picker': 'src/date-picker.ts',
     'tag-field': 'src/tag-field.ts',
     menu: 'src/menu.ts',
     tree: 'src/tree.ts',

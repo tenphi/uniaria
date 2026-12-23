@@ -193,6 +193,11 @@
       "types": "./dist/time-field/index.d.ts",
       "default": "./dist/time-field/index.js"
     },
+    "./date-picker": {
+      "uniaria-source": "./src/components/date-picker/index.ts",
+      "types": "./dist/date-picker/index.d.ts",
+      "default": "./dist/date-picker/index.js"
+    },
     "./tag-field": {
       "uniaria-source": "./src/components/tag-field/index.ts",
       "types": "./dist/tag-field/index.d.ts",

@@ -107,6 +107,7 @@ and links the group's error to each.
 | Calendar      | Nothing natively. In UniAria's [Form](../components/form.mdx), its date, its list or its range, under its `name`.        |
 | DateField     | The date, `2026-12-23`, or `2026-12-23T14:30` with a time, from an optional `hiddenInput` part that carries your `name`. |
 | TimeField     | The time, `14:30`, from an optional `hiddenInput` part that carries your `name`.                                         |
+| DatePicker    | As DateField.                                                                                                            |
 | NumberField   | The number, unformatted (`1234.5`), from an optional `hiddenInput` part that carries your `name`.                        |
 | Select        | The selected keys, from an optional `hiddenSelect` part: a hidden native `<select>` that also takes autofill.            |
 | Combobox      | The selected key (or the custom text), from an optional `hiddenInput` part.                                              |

@@ -1,0 +1,23 @@
+/* The page's layout. The pickers' look is @uniaria/styles' default. */
+:root {
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
+}
+body {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+  min-block-size: 27rem;
+  margin: 1.5rem;
+  background: var(--uni-surface-color);
+  color: var(--uni-text-color);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.row > uni-date-picker {
+  inline-size: 13rem;
+}

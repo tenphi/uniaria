@@ -16,6 +16,7 @@ import { button } from '@uniaria/core/button';
 import { calendar } from '@uniaria/core/calendar';
 import { dateField } from '@uniaria/core/date-field';
 import { timeField } from '@uniaria/core/time-field';
+import { datePicker } from '@uniaria/core/date-picker';
 import { checkbox } from '@uniaria/core/checkbox';
 import { combobox } from '@uniaria/core/combobox';
 import { disclosure } from '@uniaria/core/disclosure';
@@ -314,6 +315,43 @@ const CASES: Record<string, Case> = {
       ['a digit of two', press('1'), 1],
       ['the second, and on to the minute', press('2'), 1],
       ['ArrowRight', press('ArrowRight'), 0],
+    ],
+  },
+  'date-picker': {
+    definition: datePicker,
+    props: {
+      defaultValue: '2026-12-15',
+      today: '2026-12-23',
+      locale: 'en-US',
+    },
+    render: (parts, item) => (
+      <div {...parts.root}>
+        <div {...parts.wrapper}>
+          <span {...parts.startInput}>
+            {['0', '1', '2'].map((key) => (
+              <input key={key} {...item('segment', key)} />
+            ))}
+          </span>
+          <button {...parts.trigger}>▾</button>
+        </div>
+        <div {...parts.popover}>
+          <table {...parts.calendar}>
+            <tbody>
+              <tr>
+                {Array.from({ length: 42 }, (_, index) => (
+                  <td key={index} {...item('day', String(index))} />
+                ))}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    ),
+    steps: [
+      ['hover', (root) => pointer.move(find(root, 'button')), 0],
+      ['open', click('button'), 2],
+      ['ArrowRight', press('ArrowRight'), 0],
+      ['pick, which closes it', press('Enter'), 1],
     ],
   },
   calendar: {

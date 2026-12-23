@@ -23,7 +23,11 @@ const REACHED = 45;
  * adds its component here. Raise `REACHED` and drop the entries once no
  * scenario below them is waiting.
  */
-const AHEAD: ReadonlyMap<string, number> = new Map();
+const AHEAD: ReadonlyMap<string, number> = new Map([
+  ['date-picker', 46],
+  ['dialog', 46],
+  ['form', 46],
+]);
 
 /**
  * Runs every suite of a definition's component, in roadmap order. `nested`

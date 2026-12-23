@@ -552,7 +552,8 @@ That is how there is exactly one implementation of each behavior, at two
 levels. Controls are behaviors for one widget: Button, ToggleButton,
 TextInput, NumberInput (TextInput and two Buttons), Listbox, Autocomplete,
 Popover and Dialog. Fields put Field around a control and hold a form
-value. TextField is Field and TextInput, DateField is Field and DateInput, TimeField is Field and TimeInput, NumberField is Field and
+value. TextField is Field and TextInput, DateField is Field and DateInput, TimeField is Field and TimeInput, DatePicker is Field and DateInput with a Calendar in a
+Popover, NumberField is Field and
 NumberInput, Select composes Field, Listbox,
 Popover and a Button trigger, and Combobox is Autocomplete (Field,
 TextInput and Listbox) and Popover. A control is labelled by one Field:

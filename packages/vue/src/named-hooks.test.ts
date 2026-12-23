@@ -44,6 +44,7 @@ const ENTRIES = {
   'date-field': () => import('./date-field'),
   'time-input': () => import('./time-input'),
   'time-field': () => import('./time-field'),
+  'date-picker': () => import('./date-picker'),
   'tag-field': () => import('./tag-field'),
   tree: () => import('./tree'),
 };

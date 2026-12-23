@@ -83,6 +83,7 @@ and field layouts that compose them.
 | `time-input`       | `timeInput`       | None                     | [Custom components](../guide/custom-components.md#build-on-the-controls)             |
 | `date-field`       | `dateField`       | `<uni-date-field>`       | [DateField](../components/date-field.mdx)                                            |
 | `time-field`       | `timeField`       | `<uni-time-field>`       | [TimeField](../components/time-field.mdx)                                            |
+| `date-picker`      | `datePicker`      | `<uni-date-picker>`      | [DatePicker](../components/date-picker.mdx)                                          |
 | `splitter`         | `splitter`        | `<uni-splitter>`         | [Splitter](../components/splitter.mdx)                                               |
 | `toolbar`          | `toolbar`         | `<uni-toolbar>`          | [Toolbar](../components/toolbar.mdx)                                                 |
 | `disclosure`       | `disclosure`      | `<uni-disclosure>`       | [Disclosure](../components/disclosure.mdx)                                           |

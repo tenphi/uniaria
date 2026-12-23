@@ -61,6 +61,7 @@ a `<uni-number-field>` without a label part is the number input.
 | `@uniaria/elements/calendar`       | `<uni-calendar>`       | `UniCalendar`      |
 | `@uniaria/elements/date-field`     | `<uni-date-field>`     | `UniDateField`     |
 | `@uniaria/elements/time-field`     | `<uni-time-field>`     | `UniTimeField`     |
+| `@uniaria/elements/date-picker`    | `<uni-date-picker>`    | `UniDatePicker`    |
 | `@uniaria/elements/splitter`       | `<uni-splitter>`       | `UniSplitter`      |
 | `@uniaria/elements/toolbar`        | `<uni-toolbar>`        | `UniToolbar`       |
 | `@uniaria/elements/menu-list`      | `<uni-menu-list>`      | `UniMenuList`      |

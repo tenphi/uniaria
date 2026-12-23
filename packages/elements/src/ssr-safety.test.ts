@@ -38,6 +38,7 @@ const entries = {
   '@uniaria/elements/calendar': () => import('./calendar'),
   '@uniaria/elements/date-field': () => import('./date-field'),
   '@uniaria/elements/time-field': () => import('./time-field'),
+  '@uniaria/elements/date-picker': () => import('./date-picker'),
   '@uniaria/elements/tag-field': () => import('./tag-field'),
   '@uniaria/elements/menu': () => import('./menu'),
   '@uniaria/elements/tree': () => import('./tree'),

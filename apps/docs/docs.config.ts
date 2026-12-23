@@ -92,6 +92,7 @@ export default defineDocsConfig({
               '/components/calendar',
               '/components/date-field',
               '/components/time-field',
+              '/components/date-picker',
             ],
           },
           {

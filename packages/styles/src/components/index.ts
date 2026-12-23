@@ -11,6 +11,7 @@ import { buttonExtrasStyles, buttonFrameStyles, buttonStyles } from './button';
 import { calendarStyles } from './calendar';
 import { dateFieldStyles } from './date-field';
 import { timeFieldStyles } from './time-field';
+import { datePickerStyles } from './date-picker';
 import { checkboxStyles } from './checkbox';
 import { checkboxGroupStyles } from './checkbox-group';
 import { comboboxStyles } from './combobox';
@@ -140,6 +141,7 @@ export const COMPONENTS = {
   calendar: { styles: calendarStyles },
   'date-field': { styles: dateFieldStyles },
   'time-field': { styles: timeFieldStyles },
+  'date-picker': { styles: datePickerStyles },
 } as const satisfies Record<string, ComponentStyles>;
 
 export type ComponentName = keyof typeof COMPONENTS;

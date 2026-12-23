@@ -107,8 +107,8 @@ const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 /** How long a change the consumer controls is waited for, in ms. */
 const WAIT = 1000;
 
-/** What a place shows. */
-interface Layout {
+/** What the places show. Exported for DatePicker's declarations. */
+export interface Layout {
   /** The months shown, one per grid. */
   readonly months: readonly ISOMonth[];
   readonly weekStart: number;
@@ -627,6 +627,9 @@ export const calendar = defineBehavior({
       if (isTaken) asked = null;
       return isTaken;
     };
+    // A composer hears a finished pick here: one that changes nothing
+    // reports no `valueChange` (`api.onPicked()`).
+    let onPicked: (() => void) | undefined;
     const range = createRangePicker(ctx, {
       isActive: () => isRange() && !isDisabled() && !isReadOnly(),
       value: () => (isRange() ? values() : []),
@@ -658,7 +661,11 @@ export const calendar = defineBehavior({
         if (!document) return;
         announce(props.rangeEndPrompt(), { document, politeness: 'polite' });
       },
-      onPick: setRange,
+      onPick(pair, change) {
+        const isTaken = setRange(pair, change);
+        onPicked?.();
+        return isTaken;
+      },
       onDrop: (date, change) => {
         hover.setHovered(null);
         const place = placeOf(date);
@@ -701,6 +708,7 @@ export const calendar = defineBehavior({
         pick(date, change);
         // A day of the month before or after shows its month.
         if (placeOf(date) === null) focusIn(date, change);
+        if (!isRange()) onPicked?.();
       },
     });
     const hover = createItemHover(ctx, {
@@ -823,6 +831,10 @@ export const calendar = defineBehavior({
     const previous = pager(-1, 'previous');
     const next = pager(1, 'next');
 
+    const focusTarget = () => {
+      const stop = roving.tabStop();
+      return stop === null ? null : dayElement(stop);
+    };
     // In a form, the form holds the value (Form spec, Field binds).
     field.bindValue({
       value: props.value,
@@ -831,10 +843,7 @@ export const calendar = defineBehavior({
       kind: 'select',
       defaultTrigger: 'change',
       isFocusWithin: focusWithin.isFocusWithin,
-      focusTarget: () => {
-        const stop = roving.tabStop();
-        return stop === null ? null : dayElement(stop);
-      },
+      focusTarget,
       // Nothing submits natively (Summary).
       submitControls: () => [],
       isControlSubmitted: false,
@@ -1007,6 +1016,24 @@ export const calendar = defineBehavior({
         else roving.setTabStop(null);
         return true;
       },
+      /**
+       * For DatePicker, whose calendar opens and closes. `restart()` starts
+       * over, as each opening does: a date's month first, else `fallback`,
+       * else today's, and focus will go to that date's day.
+       */
+      restart(date: ISODate | null, fallback?: ISOMonth) {
+        checkClock();
+        range.drop();
+        const day = clampDate(date ?? today(), min(), max());
+        remembered.set(day);
+        roving.setTabStop(null);
+        const first =
+          date === null && isISOMonth(fallback) ? fallback : fit(monthOf(day));
+        if (first !== month()) requestMonth(first, changeOf('action'));
+      },
+      /** The day Tab lands on, which takes focus as it opens. */
+      focusTarget,
+      onPicked: (listener: () => void) => void (onPicked = listener),
       /** Sets the value as picks would: the agent bridge's path. */
       setValue(given: unknown): boolean {
         const dates = listOf(given);

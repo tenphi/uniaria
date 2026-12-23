@@ -8377,6 +8377,714 @@
     },
     {
       "kind": "javascript-module",
+      "path": "dist/date-picker.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "UniDatePicker",
+          "description": "A date typed in segments, or picked from a calendar that a button opens, with limits, unavailable dates and form support.",
+          "customElement": true,
+          "tagName": "uni-date-picker",
+          "superclass": { "name": "HTMLElement" },
+          "attributes": [
+            {
+              "name": "default-value",
+              "description": "The starting `value`, while the `value` property is unset.",
+              "type": { "text": "string" },
+              "default": "null",
+              "fieldName": "defaultValue"
+            },
+            {
+              "name": "default-open",
+              "description": "Whether the calendar is open. Changes come from `openChange`.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "defaultOpen"
+            },
+            {
+              "name": "open-on-press",
+              "description": "A press on the segments, or typing in them, opens the calendar too.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "shouldOpenOnPress"
+            },
+            {
+              "name": "close-on-select",
+              "description": "A pick closes the calendar.",
+              "type": { "text": "boolean" },
+              "default": "true",
+              "fieldName": "shouldCloseOnSelect"
+            },
+            {
+              "name": "min-value",
+              "description": "Sets `minValue`.",
+              "type": { "text": "string" },
+              "fieldName": "minValue"
+            },
+            {
+              "name": "max-value",
+              "description": "Sets `maxValue`.",
+              "type": { "text": "string" },
+              "fieldName": "maxValue"
+            },
+            {
+              "name": "unavailable-dates",
+              "description": "Sets `unavailableDates`.",
+              "type": { "text": "object" },
+              "fieldName": "unavailableDates"
+            },
+            {
+              "name": "locale",
+              "description": "Sets `locale`.",
+              "type": { "text": "string" },
+              "fieldName": "locale"
+            },
+            {
+              "name": "button-label",
+              "description": "The button's name. The date follows it.",
+              "type": { "text": "string" },
+              "default": "\"Choose date\"",
+              "fieldName": "buttonLabel"
+            },
+            {
+              "name": "empty-label",
+              "description": "Sets `emptyLabel`.",
+              "type": { "text": "string" },
+              "default": "\"Empty\"",
+              "fieldName": "emptyLabel"
+            },
+            {
+              "name": "default-month",
+              "description": "The starting `month`, while the `month` property is unset.",
+              "type": { "text": "string" },
+              "fieldName": "defaultMonth"
+            },
+            {
+              "name": "visible-months",
+              "description": "Sets `visibleMonths`.",
+              "type": { "text": "number" },
+              "default": "1",
+              "fieldName": "visibleMonths"
+            },
+            {
+              "name": "page-by-month",
+              "description": "Sets `shouldPageByMonth`.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "shouldPageByMonth"
+            },
+            {
+              "name": "allows-empty",
+              "description": "Sets `allowsEmpty`.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "allowsEmpty"
+            },
+            {
+              "name": "week-starts-on",
+              "description": "Sets `weekStartsOn`.",
+              "type": { "text": "number" },
+              "fieldName": "weekStartsOn"
+            },
+            {
+              "name": "weekday-format",
+              "description": "Sets `weekdayFormat`.",
+              "type": { "text": "string" },
+              "default": "\"short\"",
+              "fieldName": "weekdayFormat"
+            },
+            {
+              "name": "has-adjacent-days",
+              "description": "Sets `hasAdjacentDays`.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "hasAdjacentDays"
+            },
+            {
+              "name": "has-fixed-weeks",
+              "description": "Sets `hasFixedWeeks`.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "hasFixedWeeks"
+            },
+            {
+              "name": "today",
+              "description": "Sets `today`.",
+              "type": { "text": "string" },
+              "fieldName": "today"
+            },
+            {
+              "name": "time-zone",
+              "description": "Sets `timeZone`.",
+              "type": { "text": "string" },
+              "fieldName": "timeZone"
+            },
+            {
+              "name": "previous-label",
+              "description": "Sets `previousLabel`.",
+              "type": { "text": "string" },
+              "default": "\"Previous\"",
+              "fieldName": "previousLabel"
+            },
+            {
+              "name": "next-label",
+              "description": "Sets `nextLabel`.",
+              "type": { "text": "string" },
+              "default": "\"Next\"",
+              "fieldName": "nextLabel"
+            },
+            {
+              "name": "month-label",
+              "description": "Sets `monthLabel`.",
+              "type": { "text": "string" },
+              "default": "\"Month\"",
+              "fieldName": "monthLabel"
+            },
+            {
+              "name": "year-label",
+              "description": "Sets `yearLabel`.",
+              "type": { "text": "string" },
+              "default": "\"Year\"",
+              "fieldName": "yearLabel"
+            },
+            {
+              "name": "selected-label",
+              "description": "Sets `selectedLabel`.",
+              "type": { "text": "string" },
+              "default": "\"selected\"",
+              "fieldName": "selectedLabel"
+            },
+            {
+              "name": "position-area",
+              "description": "Where the calendar goes, as Popover's.",
+              "type": { "text": "string" },
+              "default": "\"block-end span-inline-end\"",
+              "fieldName": "positionArea"
+            },
+            {
+              "name": "position-try-fallbacks",
+              "description": "Where it goes when it doesn't fit.",
+              "type": { "text": "string" },
+              "default": "\"flip-block, flip-inline\"",
+              "fieldName": "positionTryFallbacks"
+            },
+            {
+              "name": "block-outside-press",
+              "description": "A press outside that closes it does nothing else. Opened from the field, it always acts.",
+              "type": { "text": "boolean | ((target: Element) => boolean)" },
+              "default": "true",
+              "fieldName": "shouldBlockOutsidePress"
+            },
+            {
+              "name": "disabled",
+              "description": "Sets `isDisabled`.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isDisabled"
+            },
+            {
+              "name": "readonly",
+              "description": "Sets `isReadOnly`.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isReadOnly"
+            },
+            {
+              "name": "required",
+              "description": "Sets `isRequired`.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "isRequired"
+            },
+            {
+              "name": "invalid",
+              "description": "Sets `isInvalid`.",
+              "type": { "text": "boolean" },
+              "fieldName": "isInvalid"
+            },
+            {
+              "name": "labelled-by",
+              "description": "Sets `labelledBy`.",
+              "type": { "text": "string" },
+              "fieldName": "labelledBy"
+            },
+            {
+              "name": "described-by",
+              "description": "Sets `describedBy`.",
+              "type": { "text": "string" },
+              "fieldName": "describedBy"
+            },
+            {
+              "name": "name",
+              "description": "Sets `name`.",
+              "type": { "text": "string" },
+              "fieldName": "name"
+            },
+            {
+              "name": "validation-trigger",
+              "description": "Sets `validationTrigger`.",
+              "type": { "text": "string" },
+              "fieldName": "validationTrigger"
+            },
+            {
+              "name": "validation-delay",
+              "description": "Sets `validationDelay`.",
+              "type": { "text": "number" },
+              "fieldName": "validationDelay"
+            },
+            {
+              "name": "depends-on",
+              "description": "Sets `dependsOn`.",
+              "type": { "text": "unknown[]" },
+              "default": "[]",
+              "fieldName": "dependsOn"
+            },
+            {
+              "name": "preserve",
+              "description": "Sets `shouldPreserve`.",
+              "type": { "text": "boolean" },
+              "default": "true",
+              "fieldName": "shouldPreserve"
+            },
+            {
+              "name": "form",
+              "description": "The id of the element its `form` link names; an empty value means none.",
+              "type": { "text": "string" }
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "value",
+              "type": { "text": "string" },
+              "description": "The current `value`. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": { "text": "string" },
+              "description": "The starting `value`, while `value` is unset.",
+              "default": "null",
+              "attribute": "default-value"
+            },
+            {
+              "kind": "field",
+              "name": "isOpen",
+              "type": { "text": "boolean" },
+              "description": "Whether the calendar is open. Changes come from `openChange`. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultOpen",
+              "type": { "text": "boolean" },
+              "description": "Whether the calendar is open. Changes come from `openChange`.",
+              "default": "false",
+              "attribute": "default-open"
+            },
+            {
+              "kind": "field",
+              "name": "shouldOpenOnPress",
+              "type": { "text": "boolean" },
+              "description": "A press on the segments, or typing in them, opens the calendar too.",
+              "default": "false",
+              "attribute": "open-on-press"
+            },
+            {
+              "kind": "field",
+              "name": "shouldCloseOnSelect",
+              "type": { "text": "boolean" },
+              "description": "A pick closes the calendar.",
+              "default": "true",
+              "attribute": "close-on-select"
+            },
+            {
+              "kind": "field",
+              "name": "minValue",
+              "type": { "text": "string" },
+              "description": "The `minValue` prop.",
+              "attribute": "min-value"
+            },
+            {
+              "kind": "field",
+              "name": "maxValue",
+              "type": { "text": "string" },
+              "description": "The `maxValue` prop.",
+              "attribute": "max-value"
+            },
+            {
+              "kind": "field",
+              "name": "unavailableDates",
+              "type": { "text": "object" },
+              "description": "The `unavailableDates` prop.",
+              "attribute": "unavailable-dates"
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": { "text": "string" },
+              "description": "The `locale` prop.",
+              "attribute": "locale"
+            },
+            {
+              "kind": "field",
+              "name": "buttonLabel",
+              "type": { "text": "string" },
+              "description": "The button's name. The date follows it.",
+              "default": "\"Choose date\"",
+              "attribute": "button-label"
+            },
+            {
+              "kind": "field",
+              "name": "segmentLabels",
+              "type": { "text": "object" },
+              "description": "The `segmentLabels` prop."
+            },
+            {
+              "kind": "field",
+              "name": "segmentPlaceholders",
+              "type": { "text": "object" },
+              "description": "The `segmentPlaceholders` prop."
+            },
+            {
+              "kind": "field",
+              "name": "emptyLabel",
+              "type": { "text": "string" },
+              "description": "The `emptyLabel` prop.",
+              "default": "\"Empty\"",
+              "attribute": "empty-label"
+            },
+            {
+              "kind": "field",
+              "name": "month",
+              "type": { "text": "string" },
+              "description": "The current `month`. Reads the current value; setting it controls the value, and `undefined` lets it go."
+            },
+            {
+              "kind": "field",
+              "name": "defaultMonth",
+              "type": { "text": "string" },
+              "description": "The starting `month`, while `month` is unset.",
+              "attribute": "default-month"
+            },
+            {
+              "kind": "field",
+              "name": "visibleMonths",
+              "type": { "text": "number" },
+              "description": "The `visibleMonths` prop.",
+              "default": "1",
+              "attribute": "visible-months"
+            },
+            {
+              "kind": "field",
+              "name": "shouldPageByMonth",
+              "type": { "text": "boolean" },
+              "description": "The `shouldPageByMonth` prop.",
+              "default": "false",
+              "attribute": "page-by-month"
+            },
+            {
+              "kind": "field",
+              "name": "allowsEmpty",
+              "type": { "text": "boolean" },
+              "description": "The `allowsEmpty` prop.",
+              "default": "false",
+              "attribute": "allows-empty"
+            },
+            {
+              "kind": "field",
+              "name": "weekStartsOn",
+              "type": { "text": "number" },
+              "description": "The `weekStartsOn` prop.",
+              "attribute": "week-starts-on"
+            },
+            {
+              "kind": "field",
+              "name": "weekdayFormat",
+              "type": { "text": "string" },
+              "description": "The `weekdayFormat` prop.",
+              "default": "\"short\"",
+              "attribute": "weekday-format"
+            },
+            {
+              "kind": "field",
+              "name": "hasAdjacentDays",
+              "type": { "text": "boolean" },
+              "description": "The `hasAdjacentDays` prop.",
+              "default": "false",
+              "attribute": "has-adjacent-days"
+            },
+            {
+              "kind": "field",
+              "name": "hasFixedWeeks",
+              "type": { "text": "boolean" },
+              "description": "The `hasFixedWeeks` prop.",
+              "default": "false",
+              "attribute": "has-fixed-weeks"
+            },
+            {
+              "kind": "field",
+              "name": "today",
+              "type": { "text": "string" },
+              "description": "The `today` prop.",
+              "attribute": "today"
+            },
+            {
+              "kind": "field",
+              "name": "timeZone",
+              "type": { "text": "string" },
+              "description": "The `timeZone` prop.",
+              "attribute": "time-zone"
+            },
+            {
+              "kind": "field",
+              "name": "previousLabel",
+              "type": { "text": "string" },
+              "description": "The `previousLabel` prop.",
+              "default": "\"Previous\"",
+              "attribute": "previous-label"
+            },
+            {
+              "kind": "field",
+              "name": "nextLabel",
+              "type": { "text": "string" },
+              "description": "The `nextLabel` prop.",
+              "default": "\"Next\"",
+              "attribute": "next-label"
+            },
+            {
+              "kind": "field",
+              "name": "monthLabel",
+              "type": { "text": "string" },
+              "description": "The `monthLabel` prop.",
+              "default": "\"Month\"",
+              "attribute": "month-label"
+            },
+            {
+              "kind": "field",
+              "name": "yearLabel",
+              "type": { "text": "string" },
+              "description": "The `yearLabel` prop.",
+              "default": "\"Year\"",
+              "attribute": "year-label"
+            },
+            {
+              "kind": "field",
+              "name": "selectedLabel",
+              "type": { "text": "string" },
+              "description": "The `selectedLabel` prop.",
+              "default": "\"selected\"",
+              "attribute": "selected-label"
+            },
+            {
+              "kind": "field",
+              "name": "positionArea",
+              "type": { "text": "string" },
+              "description": "Where the calendar goes, as Popover's.",
+              "default": "\"block-end span-inline-end\"",
+              "attribute": "position-area"
+            },
+            {
+              "kind": "field",
+              "name": "positionTryFallbacks",
+              "type": { "text": "string" },
+              "description": "Where it goes when it doesn't fit.",
+              "default": "\"flip-block, flip-inline\"",
+              "attribute": "position-try-fallbacks"
+            },
+            {
+              "kind": "field",
+              "name": "shouldCloseOnInteractOutside",
+              "type": { "text": "(target: Element) => boolean" },
+              "description": "Return `false` to keep it open for a press on `target`."
+            },
+            {
+              "kind": "field",
+              "name": "shouldBlockOutsidePress",
+              "type": { "text": "boolean | ((target: Element) => boolean)" },
+              "description": "A press outside that closes it does nothing else. Opened from the field, it always acts.",
+              "default": "true",
+              "attribute": "block-outside-press"
+            },
+            {
+              "kind": "field",
+              "name": "isDisabled",
+              "type": { "text": "boolean" },
+              "description": "The `isDisabled` prop.",
+              "default": "false",
+              "attribute": "disabled"
+            },
+            {
+              "kind": "field",
+              "name": "isReadOnly",
+              "type": { "text": "boolean" },
+              "description": "The `isReadOnly` prop.",
+              "default": "false",
+              "attribute": "readonly"
+            },
+            {
+              "kind": "field",
+              "name": "isRequired",
+              "type": { "text": "boolean" },
+              "description": "The `isRequired` prop.",
+              "default": "false",
+              "attribute": "required"
+            },
+            {
+              "kind": "field",
+              "name": "isInvalid",
+              "type": { "text": "boolean" },
+              "description": "The `isInvalid` prop.",
+              "attribute": "invalid"
+            },
+            {
+              "kind": "field",
+              "name": "labelElementType",
+              "type": { "text": "string" },
+              "description": "The `labelElementType` prop.",
+              "default": "\"span\""
+            },
+            {
+              "kind": "field",
+              "name": "labelledBy",
+              "type": { "text": "string" },
+              "description": "The `labelledBy` prop.",
+              "attribute": "labelled-by"
+            },
+            {
+              "kind": "field",
+              "name": "describedBy",
+              "type": { "text": "string" },
+              "description": "The `describedBy` prop.",
+              "attribute": "described-by"
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": { "text": "string" },
+              "description": "The `name` prop.",
+              "attribute": "name"
+            },
+            {
+              "kind": "field",
+              "name": "validate",
+              "type": { "text": "string" },
+              "description": "The `validate` prop."
+            },
+            {
+              "kind": "field",
+              "name": "validationTrigger",
+              "type": { "text": "string" },
+              "description": "The `validationTrigger` prop.",
+              "attribute": "validation-trigger"
+            },
+            {
+              "kind": "field",
+              "name": "validationDelay",
+              "type": { "text": "number" },
+              "description": "The `validationDelay` prop.",
+              "attribute": "validation-delay"
+            },
+            {
+              "kind": "field",
+              "name": "validationMessages",
+              "type": { "text": "string" },
+              "description": "The `validationMessages` prop."
+            },
+            {
+              "kind": "field",
+              "name": "dependsOn",
+              "type": { "text": "unknown[]" },
+              "description": "The `dependsOn` prop.",
+              "default": "[]",
+              "attribute": "depends-on"
+            },
+            {
+              "kind": "field",
+              "name": "isEqual",
+              "type": { "text": "string" },
+              "description": "The `isEqual` prop."
+            },
+            {
+              "kind": "field",
+              "name": "shouldPreserve",
+              "type": { "text": "boolean" },
+              "description": "The `shouldPreserve` prop.",
+              "default": "true",
+              "attribute": "preserve"
+            },
+            {
+              "kind": "field",
+              "name": "instance",
+              "type": { "text": "Instance" },
+              "readonly": true,
+              "description": "The behavior instance the element drives."
+            },
+            {
+              "kind": "method",
+              "name": "open",
+              "description": "The `open` action, as `instance.actions.open()`."
+            },
+            {
+              "kind": "method",
+              "name": "close",
+              "description": "The `close` action, as `instance.actions.close()`."
+            },
+            {
+              "kind": "method",
+              "name": "previous",
+              "description": "The `previous` action, as `instance.actions.previous()`."
+            },
+            {
+              "kind": "method",
+              "name": "next",
+              "description": "The `next` action, as `instance.actions.next()`."
+            },
+            {
+              "kind": "method",
+              "name": "showDate",
+              "description": "The `showDate` action, as `instance.actions.showDate()`."
+            }
+          ],
+          "events": [
+            {
+              "name": "valuechange",
+              "type": { "text": "CustomEvent<string>" },
+              "description": "A day is picked, or typing makes another date or none. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+            },
+            {
+              "name": "openchange",
+              "type": { "text": "CustomEvent<boolean>" },
+              "description": "The calendar should open or close. `detail` is the new `isOpen`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+            },
+            {
+              "name": "monthchange",
+              "type": { "text": "CustomEvent<string>" },
+              "description": "Another month should show: a page, a typed date, or an opening. `detail` is the new `month`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+            }
+          ]
+        }
+      ],
+      "exports": [
+        {
+          "kind": "js",
+          "name": "UniDatePicker",
+          "declaration": {
+            "name": "UniDatePicker",
+            "module": "dist/date-picker.js"
+          }
+        },
+        {
+          "kind": "custom-element-definition",
+          "name": "uni-date-picker",
+          "declaration": {
+            "name": "UniDatePicker",
+            "module": "dist/date-picker.js"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "dist/tag-field.js",
       "declarations": [
         {

@@ -48,6 +48,7 @@ const entries = {
   '@uniaria/core/date-field': () => import('./components/date-field/index'),
   '@uniaria/core/time-input': () => import('./components/time-input/index'),
   '@uniaria/core/time-field': () => import('./components/time-field/index'),
+  '@uniaria/core/date-picker': () => import('./components/date-picker/index'),
   '@uniaria/core/tag-field': () => import('./components/tag-field/index'),
   '@uniaria/core/tree': () => import('./components/tree/index'),
   '@uniaria/core/virtual': () => import('./virtual/index'),

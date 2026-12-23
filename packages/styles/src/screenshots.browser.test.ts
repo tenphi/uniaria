@@ -16,6 +16,7 @@ import '@uniaria/elements/checkbox-group';
 import '@uniaria/elements/combobox';
 import '@uniaria/elements/date-field';
 import '@uniaria/elements/time-field';
+import '@uniaria/elements/date-picker';
 import '@uniaria/elements/dialog';
 import '@uniaria/elements/disclosure';
 import '@uniaria/elements/disclosure-group';
@@ -909,6 +910,33 @@ const calendar = (attributes: string, hasMessages = false) => `
     </div>
   </uni-calendar>`;
 
+const datePicker = (
+  attributes: string,
+  { label = 'Due date', messages = '' } = {},
+) => `
+  <uni-date-picker ${attributes.includes('locale') ? '' : `locale="en-US"`} today="2026-12-23" ${attributes}>
+    <div data-uni="date-picker">
+      <span data-element="Label">${label}</span>
+      <div data-element="Wrapper">
+        <span data-element="StartInput">${places(
+          3,
+          (key) =>
+            `<input data-element="Segment" data-key="${key}" /><span data-element="Separator" data-key="${key}"></span>`,
+        )}</span>
+        <button data-element="Trigger"></button>
+      </div>
+      ${messages}
+      <div data-element="Popover">
+        <div data-element="Calendar">
+          <button data-element="Previous">‹</button>
+          <h2 data-element="Heading"></h2>
+          <button data-element="Next">›</button>${calendarMonth(0)}
+        </div>
+        <button data-element="Close">Close</button>
+      </div>
+    </div>
+  </uni-date-picker>`;
+
 /** Two months side by side, with the selects, and one with a range. */
 const calendarRange = (attributes: string, months = 1) => `
   <uni-calendar locale="en-US" today="2026-12-23" selection-mode="range" visible-months="${months}" ${attributes}>
@@ -1419,6 +1447,34 @@ const GALLERIES: readonly Gallery[] = [
     ].join(''),
     columns: 2,
     isFocused: true,
+  },
+  {
+    name: 'date-picker',
+    html: [
+      datePicker(FILLED, { label: 'Focused' }),
+      datePicker('', { label: 'Empty' }),
+      datePicker(FILLED, {
+        label: 'Invoice date',
+        messages: '<p data-element="Description">The day it was sent.</p>',
+      }),
+      datePicker(`${FILLED} min-value="2027-01-01"`, {
+        label: 'Invalid',
+        messages: '<p data-element="Error">Pick a day next year.</p>',
+      }),
+      datePicker(`${FILLED} disabled`, { label: 'Disabled' }),
+      datePicker(`${FILLED} readonly`, { label: 'Read-only' }),
+      // The numbers read from the left, at the page's start; the button is at
+      // its end.
+      `<div dir="rtl">${datePicker(`${FILLED} locale="he"`, { label: 'עברית' })}</div>`,
+      `<div dir="rtl">${datePicker(`${FILLED} locale="ar-EG"`, { label: 'العربية' })}</div>`,
+    ].join(''),
+    columns: 2,
+    isFocused: true,
+  },
+  {
+    name: 'date-picker-open',
+    html: datePicker('default-value="2026-12-10" default-open'),
+    layout: 'popup',
   },
   {
     name: 'calendar',

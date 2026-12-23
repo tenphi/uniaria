@@ -38,6 +38,7 @@ export default defineConfig({
     calendar: 'src/components/calendar.ts',
     'date-field': 'src/components/date-field.ts',
     'time-field': 'src/components/time-field.ts',
+    'date-picker': 'src/components/date-picker.ts',
     'tag-field': 'src/components/tag-field.ts',
     tree: 'src/components/tree.ts',
     build: 'src/build.ts',
