@@ -25,6 +25,10 @@ import {
 } from './calendar/calendar-range.conformance';
 import { checkboxConformance } from './checkbox/checkbox.conformance';
 import { checkboxGroupConformance } from './checkbox-group/checkbox-group.conformance';
+import {
+  dateFieldConformance,
+  dateFieldFormConformance,
+} from './date-field/date-field.conformance';
 import { dialogConformance } from './dialog/dialog.conformance';
 import { dialogItemsConformance } from './dialog/items.conformance';
 import { disclosureConformance } from './disclosure/disclosure.conformance';
@@ -350,4 +354,7 @@ export const suites = [
   calendarRangeConformance,
   calendarRangeFormConformance,
   calendarRangeDialogConformance,
+  // The DateField spec, dates (phase 44), and in a Form.
+  dateFieldConformance,
+  dateFieldFormConformance,
 ];
