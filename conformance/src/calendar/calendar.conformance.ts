@@ -523,6 +523,35 @@ export const calendarConformance = defineConformance<
       },
       PHASE,
     );
+
+    scenario(
+      'without today, the time zone says which day it is',
+      async ({ mount }) => {
+        /** The date now in a time zone: `sv-SE` writes `YYYY-MM-DD`. */
+        const dateIn = (timeZone: string) =>
+          new Intl.DateTimeFormat('sv-SE', { timeZone }).format(new Date());
+        const marked: unknown[] = [];
+        // 26 hours apart, so never the same day.
+        for (const timeZone of ['Pacific/Kiritimati', 'Etc/GMT+12']) {
+          const before = dateIn(timeZone);
+          const mounted = await mount({
+            template: month(),
+            props: { locale: 'en-US', timeZone },
+          });
+          const today = datesWith(mounted, 'data-today');
+          // Midnight may pass in between.
+          const expected = [before, dateIn(timeZone)];
+          expect(today).toHaveLength(1);
+          expect(expected).toContain(today[0]);
+          expect(expected.map((date) => date.slice(0, 7))).toContain(
+            mounted.state().month,
+          );
+          marked.push(today[0]);
+        }
+        expect(marked[0]).not.toBe(marked[1]);
+      },
+      PHASE,
+    );
   });
 
   group('picking one date', () => {
@@ -1125,6 +1154,71 @@ export const calendarConformance = defineConformance<
         // It can't take focus any more.
         await mounted.setProps({ maxValue: '2026-12-23' });
         expect(tabStop(mounted)).toBe(TODAY);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'focus on a day goes to the day Tab lands on when the month changes other than by a key',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: between(month()),
+          props: { ...BASE, defaultValue: '2027-02-10' },
+        });
+        await mounted.call('showDate', '2026-12-01');
+        day(mounted, '2026-12-01').focus();
+        // January starts in place 5, so December 1's place is empty there.
+        await mounted.call('next');
+        expect(focusedDate(mounted)).toBe('2027-01-01');
+        expect(tabStop(mounted)).toBe('2027-01-01');
+        // January 1's place has a day in February, but not Tab's.
+        await mounted.call('next');
+        expect(focusedDate(mounted)).toBe('2027-02-10');
+        await mounted.call('showDate', '2027-03-17');
+        expect(focusedDate(mounted)).toBe('2027-03-17');
+        // Another day of the same month, too.
+        await mounted.call('showDate', '2027-03-18');
+        expect(focusedDate(mounted)).toBe('2027-03-18');
+        // Focus elsewhere stays there.
+        byId(mounted, 'after').focus();
+        await mounted.call('previous');
+        expect(activeElement(mounted)).toBe(byId(mounted, 'after'));
+      },
+      PHASE,
+    );
+
+    scenario(
+      'focus on a day follows a controlled month that changes by itself',
+      async ({ mount }) => {
+        const mounted = await mount({
+          template: month(),
+          props: { ...BASE, month: '2026-12' },
+        });
+        day(mounted, '2026-12-01').focus();
+        await mounted.setProps({ month: '2027-01' });
+        expect(focusedDate(mounted)).toBe('2027-01-01');
+        await mounted.setProps({ month: '2027-02', minValue: '2027-02-09' });
+        expect(focusedDate(mounted)).toBe('2027-02-09');
+        // Today is in this month.
+        await mounted.setProps({ month: '2026-12', minValue: undefined });
+        expect(focusedDate(mounted)).toBe(TODAY);
+      },
+      PHASE,
+    );
+
+    scenario(
+      'a page key that stays in the same cell still moves the day Tab comes back to',
+      async ({ mount, keyboard, pointer }) => {
+        const mounted = await mount({
+          template: month(),
+          props: { ...BASE, defaultMonth: '2026-02' },
+        });
+        day(mounted, '2026-02-14').focus();
+        await keyboard.press('PageDown');
+        expect(focusedDate(mounted)).toBe('2026-03-14');
+        await pointer.click(mounted.part('next'));
+        await pointer.click(mounted.part('previous'));
+        expect(tabStop(mounted)).toBe('2026-03-14');
       },
       PHASE,
     );
