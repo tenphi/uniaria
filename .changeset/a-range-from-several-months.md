@@ -12,5 +12,6 @@
 - **Preview:** `data-in-range`, `data-range-start` and `data-range-end` show the range as it would be, and `preview` in the state has it.
 - **Several months:** `visibleMonths`, with a `gridHeading` part for each. Previous and Next move by all of them, or by one with `shouldPageByMonth`.
 - **Selects:** render empty `monthSelect` and `yearSelect` parts, and UniAria writes their options.
-- **VoiceOver** says that a day is selected: on Apple's platforms its name ends in `selectedLabel` ("selected").
+- **VoiceOver and NVDA** say that a day is selected: where they leave `aria-selected` out, its name ends in `selectedLabel` ("selected").
+- **`isWindows(view)`** in `@uniaria/core/dom`, beside `isApple()`.
 - **Agents:** `setValue` takes a list, for several dates and for a range. Before, it refused one.

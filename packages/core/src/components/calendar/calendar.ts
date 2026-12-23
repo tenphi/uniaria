@@ -55,9 +55,11 @@ import {
   createRepeatPress,
   createRovingFocus,
   elementEffect,
+  followItems,
   isApple,
   isDevelopmentMode,
   isRtl,
+  isWindows,
   localeOf,
   mergeHandlers,
   partElement,
@@ -263,17 +265,20 @@ export const calendar = defineBehavior({
     // The page's language, once an element says it. The server writes
     // `en-US`.
     const inherited = ctx.state('en-US');
-    // VoiceOver leaves `aria-selected` out on a grid's cell, so on Apple's
-    // platforms a selected day's name says it (spec, Announcements). NVDA
-    // reads the attribute, and would say it twice. The server's names are
-    // plain, and the word comes once an element says where it runs.
-    const shouldNameSelected = ctx.state(false);
+    // Which selected days say so in their name too (spec, Announcements), as
+    // no reader reads every `aria-selected`:
+    // - VoiceOver never does on a grid's cell: `every`, on Apple's platforms.
+    // - NVDA reads it on a pick, but leaves it out as focus comes to the only
+    //   selected cell of a table: `lone`, on Windows.
+    // The server's names are plain: an element says where it runs.
+    const named = ctx.state<'none' | 'lone' | 'every'>('none');
     elementEffect(ctx, calendarElement, (element) => {
       const read = () => inherited.set(localeOf(element) ?? 'en-US');
       const view = element.ownerDocument.defaultView;
       ctx.batch(() => {
         read();
-        shouldNameSelected.set(view !== null && isApple(view));
+        if (!view) return;
+        named.set(isApple(view) ? 'every' : isWindows(view) ? 'lone' : 'none');
       });
       return watchLanguage(element.ownerDocument, () => ctx.batch(read));
     });
@@ -483,9 +488,16 @@ export const calendar = defineBehavior({
     // The day focused last, or the one `showDate()` named: where Tab lands
     // while its month is shown.
     const remembered = ctx.state<ISODate | null>(null);
+    /**
+     * The date that was picked while its day has focus, until focus leaves
+     * it: NVDA reads the attribute change there, and would say a new name
+     * too.
+     */
+    const justPicked = ctx.state<ISODate | null>(null);
     /** Focus is on a date, or about to be. */
     const remember = (date: ISODate | null) => {
       remembered.set(date);
+      if (date !== justPicked.get()) justPicked.set(null);
       range.aim(date);
     };
 
@@ -853,7 +865,7 @@ export const calendar = defineBehavior({
       isReadOnly,
       hasHeading.get,
       headed.get,
-      shouldNameSelected.get,
+      named.get,
     ] as (() => unknown)[]) {
       ctx.watch(read, () => ctx.invalidateItems());
     }
@@ -903,13 +915,39 @@ export const calendar = defineBehavior({
           );
         }),
     );
-    ctx.watch(marks, (now, before) => {
+    const marked = ctx.memo(
+      () => [marks(), layout()] as const,
+      (...both) => both,
+    );
+    ctx.watch(marked, ([now, shown], [before, shownBefore]) => {
       ctx.invalidateItems(
         now.flatMap((mark, index) =>
-          mark === before[index] ? [] : [String(index)],
+          // A selected day may be its grid's only one now, or no more.
+          mark === before[index] && !(mark & SELECTED) ? [] : [String(index)],
         ),
       );
+      // Another month in the same places picks nothing.
+      const key = roving.focusedKey();
+      const index = key === null ? -1 : indexOf(key);
+      if (
+        shown === shownBefore &&
+        (now[index] ?? 0) & ~(before[index] ?? 0) & SELECTED
+      ) {
+        justPicked.set(dateAt(key!));
+      }
     });
+    followItems(ctx, () => placeOf(justPicked.get()));
+    ctx.watch(roving.focusedKey, (key) => {
+      if (key === null) justPicked.set(null);
+    });
+    /** Whether a selected day's name says so, as no reader would. */
+    const isNamed = (key: string): boolean => {
+      if (named.get() !== 'lone') return named.get() === 'every';
+      if (dateAt(key) === justPicked.get()) return false;
+      const start = Math.floor(indexOf(key) / MONTH_PLACES) * MONTH_PLACES;
+      const inGrid = marks().slice(start, start + MONTH_PLACES);
+      return inGrid.filter((mark) => mark & SELECTED).length === 1;
+    };
     ctx.watch(focusWithin.isFocusVisible, () => {
       const key = roving.focusedKey();
       if (key !== null) ctx.invalidateItems([key]);
@@ -1027,8 +1065,8 @@ export const calendar = defineBehavior({
       },
       dayHandlers,
       /** What a selected day's name adds, if anything. */
-      selectedLabel: () =>
-        shouldNameSelected.get() ? props.selectedLabel() : '',
+      selectedLabel: (key: string) =>
+        isNamed(key) ? props.selectedLabel() : '',
     };
   },
   expose({ api }) {
@@ -1188,7 +1226,7 @@ export const calendar = defineBehavior({
         properties: { textContent: date === null ? '' : names.number(date) },
       };
     }
-    const selected = day.isPicked ? api.selectedLabel() : '';
+    const selected = day.isPicked ? api.selectedLabel(key) : '';
     const result: DomItemPartProps = {
       attrs: {
         role: 'gridcell',

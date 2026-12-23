@@ -2944,7 +2944,7 @@
           "name": "selected-label",
           "description": {
             "kind": "markdown",
-            "value": "Ends a picked day's name on Apple's platforms, where VoiceOver doesn't read `aria-selected`. `''` adds nothing."
+            "value": "Ends a picked day's name on Apple's platforms and on Windows, where the screen reader wouldn't say it. `''` adds nothing."
           }
         },
         {

@@ -7212,7 +7212,7 @@
             },
             {
               "name": "selected-label",
-              "description": "Ends a picked day's name on Apple's platforms, where VoiceOver doesn't read `aria-selected`. `''` adds nothing.",
+              "description": "Ends a picked day's name on Apple's platforms and on Windows, where the screen reader wouldn't say it. `''` adds nothing.",
               "type": { "text": "string" },
               "default": "\"selected\"",
               "fieldName": "selectedLabel"
@@ -7495,7 +7495,7 @@
               "kind": "field",
               "name": "selectedLabel",
               "type": { "text": "string" },
-              "description": "Ends a picked day's name on Apple's platforms, where VoiceOver doesn't read `aria-selected`. `''` adds nothing.",
+              "description": "Ends a picked day's name on Apple's platforms and on Windows, where the screen reader wouldn't say it. `''` adds nothing.",
               "default": "\"selected\"",
               "attribute": "selected-label"
             },

@@ -287,8 +287,92 @@ describe("a selected day's name", () => {
     expect(names(host)[0]).toBe('Tuesday, December 8, 2026');
   });
 
-  it('is plain elsewhere, where the reader reads aria-selected', async () => {
-    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Win32');
+  describe('on Windows, where NVDA skips the only selected cell', () => {
+    const TENTH = 'Thursday, December 10, 2026';
+    const onWindows = (attributes = '') => {
+      vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Win32');
+      return render(`today="2026-12-10" locale="en-US" ${attributes}`);
+    };
+    /** Every name a day had, from now on. */
+    const watchName = (cell: HTMLElement) => {
+      const seen: (string | null)[] = [];
+      const observer = new MutationObserver(() =>
+        seen.push(cell.getAttribute('aria-label')),
+      );
+      observer.observe(cell, { attributeFilter: ['aria-label'] });
+      return seen;
+    };
+
+    it('says it once focus has left the day, not on the pick', async () => {
+      const { host, day } = onWindows();
+      const cell = day(TENTH);
+      const seen = watchName(cell);
+      cell.focus();
+      await keyboard.press('Enter');
+      await settle();
+      expect(names(host)).toEqual([TENTH]);
+      expect(seen).toEqual([]);
+      await keyboard.press('ArrowRight');
+      expect(names(host)).toEqual([`${TENTH}, selected`]);
+      // It stays while focus is back on it.
+      await keyboard.press('ArrowLeft');
+      await settle();
+      expect(document.activeElement).toBe(cell);
+      expect(seen).toEqual([`${TENTH}, selected`]);
+    });
+
+    it('says it as focus leaves the calendar, and as a page key comes back to the same cell', async () => {
+      const { host, day } = onWindows('default-month="2026-02"');
+      const february = 'Saturday, February 14, 2026';
+      day(february).focus();
+      await keyboard.press('Enter');
+      expect(names(host)).toEqual([february]);
+      // March 14 is in the same cell.
+      const cell = document.activeElement;
+      await keyboard.press('PageDown');
+      await keyboard.press('PageUp');
+      expect(document.activeElement).toBe(cell);
+      expect(names(host)).toEqual([`${february}, selected`]);
+      await keyboard.press('ArrowRight');
+      await keyboard.press('Enter');
+      expect(names(host)).toEqual(['Sunday, February 15, 2026']);
+      (document.activeElement as HTMLElement).blur();
+      expect(names(host)).toEqual(['Sunday, February 15, 2026, selected']);
+    });
+
+    it('leaves a second selected day, and the first with it, to the attribute', async () => {
+      const { host, day } = onWindows(
+        `selection-mode="multiple" default-value='["2026-12-10"]'`,
+      );
+      await settle();
+      expect(names(host)).toEqual([`${TENTH}, selected`]);
+      await pointer.click(day('Tuesday, December 15, 2026'));
+      expect(names(host)).toEqual([TENTH, 'Tuesday, December 15, 2026']);
+      await keyboard.press('Enter');
+      expect(names(host)).toEqual([`${TENTH}, selected`]);
+    });
+
+    it('stays plain for a controlled value that arrives while the day has focus', async () => {
+      const { host, day } = onWindows();
+      host.value = null;
+      await settle();
+      const cell = day(TENTH);
+      const seen = watchName(cell);
+      await pointer.click(cell);
+      expect(names(host)).toEqual([]);
+      host.value = '2026-12-10';
+      await settle();
+      expect(names(host)).toEqual([TENTH]);
+      expect(seen).toEqual([]);
+      host.value = '2026-12-11';
+      await settle();
+      // Focus never was on that one.
+      expect(names(host)).toEqual(['Friday, December 11, 2026, selected']);
+    });
+  });
+
+  it('is plain elsewhere, where only the attribute says it', async () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Linux x86_64');
     const { host } = render('locale="en-US" default-value="2026-12-10"');
     await settle();
     expect(names(host)).toEqual(['Thursday, December 10, 2026']);

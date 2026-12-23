@@ -82,7 +82,14 @@ export type { LinkModifiers } from './link';
 export type { DismissReason, Layer, LayerOptions } from './layers';
 export { provideOnParts, provideOwner, requestOwner } from './owner';
 export type { PartProvision } from './owner';
-export { isAndroid, isApple, isIOS, isIPhone, isMac } from './platform';
+export {
+  isAndroid,
+  isApple,
+  isIOS,
+  isIPhone,
+  isMac,
+  isWindows,
+} from './platform';
 export {
   ariaKeyshortcuts,
   formatShortcut,

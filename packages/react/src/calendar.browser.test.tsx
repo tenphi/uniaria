@@ -187,6 +187,71 @@ it('two months end up right over a page built in another month, limits and all',
   expect(year!.value).toBe('2026');
 });
 
+it('on Windows, names the only selected day of each month, and renders nothing for it', async () => {
+  vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Win32');
+  let renders = 0;
+  const Stay = () => {
+    renders++;
+    const { parts, getItemProps } = useCalendar({
+      locale: 'en-US',
+      today: '2026-12-23',
+      visibleMonths: 2,
+      selectionMode: 'range',
+      defaultValue: ['2026-12-31', '2027-01-01'],
+    });
+    return (
+      <div {...parts.root} aria-label="Stay">
+        {[0, 1].map((month) => (
+          <table key={month} {...getItemProps('grid', String(month))}>
+            <tbody>
+              {WEEKS.map((week) => (
+                <tr
+                  key={week}
+                  {...getItemProps('week', String(month * 6 + week))}
+                >
+                  {DAYS.map((day) => {
+                    const place = String(month * 42 + week * 7 + day);
+                    return (
+                      <td key={day} {...getItemProps('day', place)}>
+                        <span {...getItemProps('dayNumber', place)} />
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ))}
+      </div>
+    );
+  };
+  const container = document.createElement('div');
+  document.body.append(container);
+  root = createRoot(container);
+  flushSync(() => root!.render(<Stay />));
+  const names = () =>
+    [...container.querySelectorAll('[aria-selected]')].map((each) =>
+      each.getAttribute('aria-label'),
+    );
+  const day = (name: string) =>
+    container.querySelector<HTMLElement>(`[aria-label^="${name}"]`)!;
+  await expect
+    .poll(names)
+    .toEqual([
+      'Thursday, December 31, 2026, selected',
+      'Friday, January 1, 2027, selected',
+    ]);
+  // Two in January now: NVDA says it of both.
+  await pointer.click(day('Thursday, December 31, 2026'));
+  await pointer.click(day('Saturday, January 2, 2027'));
+  expect(names()).toEqual([
+    'Thursday, December 31, 2026, selected',
+    'Friday, January 1, 2027',
+    'Saturday, January 2, 2027',
+  ]);
+  expect(renders).toBe(1);
+});
+
 it('renders once a month for content that reads the dates', async () => {
   const container = document.createElement('div');
   document.body.append(container);

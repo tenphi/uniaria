@@ -1,7 +1,8 @@
 # Calendar spec
 
 Status: approved by @tenphi on 2026-12-23
-Changed on 2026-12-23 (owner): `selectedLabel`.
+Changed on 2026-12-23 (owner): `selectedLabel`, on Apple's platforms, then on
+Windows.
 
 Read the [Dates spec](../dates.md) first: how a date is written, fixed places,
 and what the owner decided.
@@ -90,31 +91,31 @@ December 2026".
 
 ## Props
 
-| Prop                     | Type                                    | Default                   | Bindable | Change event  | Notes                                                                                                |
-| ------------------------ | --------------------------------------- | ------------------------- | -------- | ------------- | ---------------------------------------------------------------------------------------------------- |
-| selectionMode            | `'single' \| 'multiple' \| 'range'`     | `'single'`                | no       | —             | `'range'` in step 2.                                                                                 |
-| value                    | `string \| readonly string[] \| null`   | `null`                    | yes      | `valueChange` | One date; a sorted list (`[]` for none); or a pair.                                                  |
-| month                    | `string`                                | the value's, else today's | yes      | `monthChange` | The first month shown, `YYYY-MM`.                                                                    |
-| visibleMonths            | `number`                                | `1`                       | no       | —             | Step 2. How many months the markup has.                                                              |
-| shouldPageByMonth        | `boolean`                               | `false`                   | no       | —             | Step 2. Previous and Next move one month, not all the shown ones.                                    |
-| minValue, maxValue       | `string \| undefined`                   | —                         | no       | —             | The first and the last date that can be picked.                                                      |
-| unavailableDates         | matchers or `(date: string) => boolean` | —                         | no       | —             | Dates spec, Dates that can't be picked.                                                              |
-| minDays, maxDays         | `number \| undefined`                   | —                         | no       | —             | Step 2. A range's length, both ends counted.                                                         |
-| allowsUnavailableInRange | `boolean`                               | `false`                   | no       | —             | Step 2. A range may run over unavailable days. Its ends never are.                                   |
-| allowsEmpty              | `boolean`                               | `false`                   | no       | —             | Picking the selected date again clears it. `'multiple'` always can.                                  |
-| weekStartsOn             | `0`–`6`                                 | the language's            | no       | —             | 0 is Sunday.                                                                                         |
-| weekdayFormat            | `'narrow' \| 'short' \| 'long'`         | `'short'`                 | no       | —             | What `weekday` shows.                                                                                |
-| hasAdjacentDays          | `boolean`                               | `false`                   | no       | —             | Fills the first and last weeks with the days of the months around. Without it those cells are empty. |
-| hasFixedWeeks            | `boolean`                               | `false`                   | no       | —             | Always shows 6 weeks, so the height never changes.                                                   |
-| today                    | `string \| undefined`                   | the current date          | no       | —             | Set it for a server render, or for a test.                                                           |
-| timeZone                 | `string \| undefined`                   | the browser's             | no       | —             | Decides which day is today.                                                                          |
-| locale                   | `string \| undefined`                   | the page's                | no       | —             | A BCP 47 tag (Dates spec, Language).                                                                 |
-| previousLabel, nextLabel | `string`                                | `'Previous'`, `'Next'`    | no       | —             | The buttons' names.                                                                                  |
-| monthLabel, yearLabel    | `string`                                | `'Month'`, `'Year'`       | no       | —             | Step 2. The selects' names.                                                                          |
-| rangeEndPrompt           | `string`                                | `'Choose the end date'`   | no       | —             | Step 2. Announced once a range has its first end.                                                    |
-| selectedLabel            | `string`                                | `'selected'`              | no       | —             | Ends a selected day's name on Apple's platforms (Announcements). `''` adds nothing.                  |
-| isDisabled, isReadOnly   | `boolean`                               | `false`                   | no       | —             | Read-only days keep focus and paging.                                                                |
-| Field's                  |                                         |                           |          |               | `name`, `isRequired`, `isInvalid`, `labelledBy`, `describedBy`, …                                    |
+| Prop                     | Type                                    | Default                   | Bindable | Change event  | Notes                                                                                                                                |
+| ------------------------ | --------------------------------------- | ------------------------- | -------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| selectionMode            | `'single' \| 'multiple' \| 'range'`     | `'single'`                | no       | —             | `'range'` in step 2.                                                                                                                 |
+| value                    | `string \| readonly string[] \| null`   | `null`                    | yes      | `valueChange` | One date; a sorted list (`[]` for none); or a pair.                                                                                  |
+| month                    | `string`                                | the value's, else today's | yes      | `monthChange` | The first month shown, `YYYY-MM`.                                                                                                    |
+| visibleMonths            | `number`                                | `1`                       | no       | —             | Step 2. How many months the markup has.                                                                                              |
+| shouldPageByMonth        | `boolean`                               | `false`                   | no       | —             | Step 2. Previous and Next move one month, not all the shown ones.                                                                    |
+| minValue, maxValue       | `string \| undefined`                   | —                         | no       | —             | The first and the last date that can be picked.                                                                                      |
+| unavailableDates         | matchers or `(date: string) => boolean` | —                         | no       | —             | Dates spec, Dates that can't be picked.                                                                                              |
+| minDays, maxDays         | `number \| undefined`                   | —                         | no       | —             | Step 2. A range's length, both ends counted.                                                                                         |
+| allowsUnavailableInRange | `boolean`                               | `false`                   | no       | —             | Step 2. A range may run over unavailable days. Its ends never are.                                                                   |
+| allowsEmpty              | `boolean`                               | `false`                   | no       | —             | Picking the selected date again clears it. `'multiple'` always can.                                                                  |
+| weekStartsOn             | `0`–`6`                                 | the language's            | no       | —             | 0 is Sunday.                                                                                                                         |
+| weekdayFormat            | `'narrow' \| 'short' \| 'long'`         | `'short'`                 | no       | —             | What `weekday` shows.                                                                                                                |
+| hasAdjacentDays          | `boolean`                               | `false`                   | no       | —             | Fills the first and last weeks with the days of the months around. Without it those cells are empty.                                 |
+| hasFixedWeeks            | `boolean`                               | `false`                   | no       | —             | Always shows 6 weeks, so the height never changes.                                                                                   |
+| today                    | `string \| undefined`                   | the current date          | no       | —             | Set it for a server render, or for a test.                                                                                           |
+| timeZone                 | `string \| undefined`                   | the browser's             | no       | —             | Decides which day is today.                                                                                                          |
+| locale                   | `string \| undefined`                   | the page's                | no       | —             | A BCP 47 tag (Dates spec, Language).                                                                                                 |
+| previousLabel, nextLabel | `string`                                | `'Previous'`, `'Next'`    | no       | —             | The buttons' names.                                                                                                                  |
+| monthLabel, yearLabel    | `string`                                | `'Month'`, `'Year'`       | no       | —             | Step 2. The selects' names.                                                                                                          |
+| rangeEndPrompt           | `string`                                | `'Choose the end date'`   | no       | —             | Step 2. Announced once a range has its first end.                                                                                    |
+| selectedLabel            | `string`                                | `'selected'`              | no       | —             | Ends a selected day's name on Apple's platforms and on Windows, where its reader wouldn't say it (Announcements). `''` adds nothing. |
+| isDisabled, isReadOnly   | `boolean`                               | `false`                   | no       | —             | Read-only days keep focus and paging.                                                                                                |
+| Field's                  |                                         |                           |          |               | `name`, `isRequired`, `isInvalid`, `labelledBy`, `describedBy`, …                                                                    |
 
 **The month shown while `month` is unset** is the value's, else today's, kept
 within the limits. It follows the value until the first page or pick, so a
@@ -290,12 +291,20 @@ Unavailable days take focus and can't be picked.
   change.
 - **Keys:** nothing of UniAria's own. The reader reads the day that has focus,
   and its name has the month.
-- **A pick:** nothing of UniAria's own. NVDA reads `aria-selected` as it changes.
-  VoiceOver leaves it out, so on Apple's platforms a selected day's name ends in
-  `selectedLabel`: "Wednesday, December 23, 2026, selected". It reads a new name of
-  the cell with focus, so it says a pick too. Every day with
-  `aria-selected="true"` has the word. The server writes the plain name, and the word
-  comes once the calendar runs.
+- **A pick:** nothing of UniAria's own. No reader reads every `aria-selected`,
+  though, so a selected day's name ends in `selectedLabel` where its reader would
+  say nothing: "Wednesday, December 23, 2026, selected".
+  - **On Apple's platforms,** every selected day. VoiceOver leaves `aria-selected`
+    out on a grid's cell, and reads a new name of the cell with focus, so it says a
+    pick too.
+  - **On Windows,** the only selected day of a grid. NVDA reads the attribute as it
+    changes, and with several selected in a table. It leaves it out as focus comes to
+    the only one, as redundant. Each month's table counts for itself, so a range from
+    December 31 to January 1 has the word on both ends. A day picked while it has
+    focus gets the word once focus leaves it: else NVDA would say both.
+  - **Elsewhere,** the attribute alone. `aria-selected` is the same everywhere.
+  - The server writes the plain name, and the word comes once the calendar runs.
+  - JAWS and Narrator aren't tested. They may say "selected" twice there.
 - **A range's first end:** `rangeEndPrompt`, politely.
 
 ## Pointer and touch
@@ -365,6 +374,17 @@ A range, with `selectedLabel`, the same day in React and the elements
 | `aria-selected` alone | not said    | not said                  |
 | `aria-description`    | not said    | "selected"                |
 | the word in its name  | "selected"  | "selected"                |
+
+NVDA, with one date picked:
+
+| Step                   | The attribute alone ([run 6](https://github.com/tenphi/uniaria/actions/runs/51388544737)) |
+| ---------------------- | ----------------------------------------------------------------------------------------- |
+| Enter on the day       | "selected"                                                                                |
+| Arrow Left, back to it | "Wednesday, December 23, 2026, column 4, current date"                                    |
+
+VoiceOver, in the same run: "Wednesday, December 23, 2026, selected" on the pick, and
+"Wednesday, December 23, 2026, selected 23 current date column 4, row 20 – 26" on the
+way back.
 
 The runs use Chromium: Safari isn't known.
 
