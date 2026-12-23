@@ -650,6 +650,12 @@ error). With a form, the rules become:
   already on the next field. Politely (owner, 2026-12-23, #484): an
   assertive message cut off the reading of the control focus had moved to,
   so with VoiceOver a person often didn't hear where they were.
+  It also waits 100 ms, and isn't sent when focus is back by then: the blur
+  comes before focus lands, and an error sent with it still made VoiceOver
+  skip the control, or the error
+  ([VoiceOver](https://github.com/tenphi/uniaria/actions/runs/51376457306),
+  2026-12-23: right in 1 of 3 tries at once, and in 6 of 6 after 100 or
+  300 ms).
 - **A shown error whose text changes while its control has focus** isn't
   announced again: with every change checking again, that would speak on
   every key. The control's description holds the new text.
