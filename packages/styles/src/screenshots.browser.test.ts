@@ -14,6 +14,7 @@ import '@uniaria/elements/calendar';
 import '@uniaria/elements/checkbox';
 import '@uniaria/elements/checkbox-group';
 import '@uniaria/elements/combobox';
+import '@uniaria/elements/date-field';
 import '@uniaria/elements/dialog';
 import '@uniaria/elements/disclosure';
 import '@uniaria/elements/disclosure-group';
@@ -833,6 +834,24 @@ const splitter = (props: { isVertical?: boolean; isDisabled?: boolean }) => `
     </div>
   </uni-splitter>`;
 
+const dateField = (
+  attributes: string,
+  { label = 'Due date', messages = '' } = {},
+) => `
+  <uni-date-field ${attributes.includes('locale') ? '' : `locale="en-US"`} ${attributes}>
+    <div data-uni="date-field">
+      <span data-element="Label">${label}</span>
+      <div data-element="Wrapper">${['0', '1', '2']
+        .map(
+          (key) =>
+            `<input data-element="Segment" data-key="${key}" /><span data-element="Separator" data-key="${key}"></span>`,
+        )
+        .join('')}</div>
+      ${messages}
+    </div>
+  </uni-date-field>`;
+const FILLED = 'default-value="2026-12-23"';
+
 // December 2026, with the clock set, so every day looks the same any day.
 const places = (length: number, cell: (place: number) => string) =>
   Array.from({ length }, (_, place) => cell(place)).join('');
@@ -1332,6 +1351,30 @@ const GALLERIES: readonly Gallery[] = [
       slider('Volume', { value: '40', isReadOnly: true }),
       slider('Volume', { value: '40', isDisabled: true }),
       slider('Volume', { value: '40', isVertical: true }),
+    ].join(''),
+    columns: 2,
+    isFocused: true,
+  },
+  {
+    name: 'date-field',
+    html: [
+      dateField(FILLED, { label: 'Focused' }),
+      dateField('', { label: 'Empty' }),
+      dateField(FILLED, {
+        label: 'Invoice date',
+        messages: '<p data-element="Description">The day it was sent.</p>',
+      }),
+      dateField(`${FILLED} min-value="2027-01-01"`, {
+        label: 'Invalid',
+        messages: '<p data-element="Error">Pick a day next year.</p>',
+      }),
+      dateField(`${FILLED} disabled`, { label: 'Disabled' }),
+      dateField(`${FILLED} readonly`, { label: 'Read-only' }),
+      dateField(`${FILLED} locale="ko"`, { label: 'Korean' }),
+      dateField('disabled', { label: 'Disabled, empty' }),
+      // Both read from the right, and the numbers of the first don't.
+      `<div dir="rtl">${dateField(`${FILLED} locale="he"`, { label: 'עברית' })}</div>`,
+      `<div dir="rtl">${dateField(`${FILLED} locale="ar-EG"`, { label: 'العربية' })}</div>`,
     ].join(''),
     columns: 2,
     isFocused: true,

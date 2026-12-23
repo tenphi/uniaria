@@ -12,6 +12,7 @@ import { calendar } from '@uniaria/core/calendar';
 import { checkbox } from '@uniaria/core/checkbox';
 import { checkboxGroup } from '@uniaria/core/checkbox-group';
 import { combobox } from '@uniaria/core/combobox';
+import { dateField } from '@uniaria/core/date-field';
 import { dialog } from '@uniaria/core/dialog';
 import { disclosure } from '@uniaria/core/disclosure';
 import { disclosureGroup } from '@uniaria/core/disclosure-group';
@@ -82,6 +83,7 @@ const DEFINITIONS: Record<
   tree,
   'toast-region': toastRegion,
   calendar,
+  'date-field': dateField,
 };
 
 /** Elements of the consumer's own that the styles expect, by component. */

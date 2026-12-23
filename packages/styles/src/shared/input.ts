@@ -70,6 +70,16 @@ export const inputBoxStyles = boxStyles(
 export const controlBoxStyles = boxStyles('(disabled | @own(@uni-disabled))');
 
 /**
+ * The box of a date's segments, which are inputs of their own: disabled with
+ * its root, and read-only as an input box is, unless a segment shows its
+ * placeholder.
+ */
+export const segmentsBoxStyles = boxStyles(
+  '(disabled | @own(@uni-disabled))',
+  '(readonly & !@own(:has(Segment:placeholder-shown)))',
+);
+
+/**
  * The text you type: one line of the page's type, a soft placeholder. A
  * disabled input's placeholder fades with its text, or it would read
  * darker than the text it stands for.

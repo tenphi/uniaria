@@ -90,6 +90,7 @@ export default defineDocsConfig({
               '/components/radio-group',
               '/components/slider',
               '/components/calendar',
+              '/components/date-field',
             ],
           },
           {

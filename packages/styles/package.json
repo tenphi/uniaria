@@ -157,6 +157,11 @@
       "types": "./dist/calendar.d.ts",
       "default": "./dist/calendar.js"
     },
+    "./date-field": {
+      "uniaria-source": "./src/components/date-field.ts",
+      "types": "./dist/date-field.d.ts",
+      "default": "./dist/date-field.js"
+    },
     "./tag-field": {
       "uniaria-source": "./src/components/tag-field.ts",
       "types": "./dist/tag-field.d.ts",

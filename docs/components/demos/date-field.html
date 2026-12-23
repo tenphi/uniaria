@@ -1,0 +1,56 @@
+<form id="invoice">
+  <div class="row">
+    <uni-date-field id="due" default-value="2026-12-23" min-value="2026-12-01">
+      <div data-uni="date-field">
+        <span data-element="Label">Due date</span>
+        <div data-element="Wrapper">
+          <input data-element="Segment" data-key="0" />
+          <span data-element="Separator" data-key="0"></span>
+          <input data-element="Segment" data-key="1" />
+          <span data-element="Separator" data-key="1"></span>
+          <input data-element="Segment" data-key="2" />
+          <span data-element="Separator" data-key="2"></span>
+        </div>
+        <input type="hidden" data-element="HiddenInput" name="due" />
+        <p data-element="Description">From December 2026 on.</p>
+        <p data-element="Error">This is before December 2026.</p>
+      </div>
+    </uni-date-field>
+
+    <uni-date-field id="sent" locale="de-DE">
+      <div data-uni="date-field">
+        <span data-element="Label">Sent</span>
+        <div data-element="Wrapper">
+          <input data-element="Segment" data-key="0" />
+          <span data-element="Separator" data-key="0"></span>
+          <input data-element="Segment" data-key="1" />
+          <span data-element="Separator" data-key="1"></span>
+          <input data-element="Segment" data-key="2" />
+          <span data-element="Separator" data-key="2"></span>
+        </div>
+        <input type="hidden" data-element="HiddenInput" name="sent" />
+        <p data-element="Description">The same markup, in German.</p>
+      </div>
+    </uni-date-field>
+
+    <uni-date-field id="paid" default-value="2026-12-01" disabled>
+      <div data-uni="date-field">
+        <span data-element="Label">Paid</span>
+        <div data-element="Wrapper">
+          <input data-element="Segment" data-key="0" />
+          <span data-element="Separator" data-key="0"></span>
+          <input data-element="Segment" data-key="1" />
+          <span data-element="Separator" data-key="1"></span>
+          <input data-element="Segment" data-key="2" />
+          <span data-element="Separator" data-key="2"></span>
+        </div>
+        <input type="hidden" data-element="HiddenInput" name="paid" />
+      </div>
+    </uni-date-field>
+  </div>
+
+  <uni-button type="submit">
+    <button data-uni="button" data-variant="primary">Save</button>
+  </uni-button>
+</form>
+<output id="log">Type a date, or step a segment with the arrow keys.</output>

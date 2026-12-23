@@ -89,11 +89,11 @@ Base UI and Zag.js, and when one of them fits better, see
 
 UniAria covers Button (with link mode), ToggleButton, Form, Field, Fieldset,
 TextField (inputs and text areas), NumberField, Checkbox, CheckboxGroup,
-Switch, RadioGroup, Slider, Calendar, Splitter, Toolbar, Disclosure, DisclosureGroup,
+Switch, RadioGroup, Slider, Calendar, DateField, Splitter, Toolbar, Disclosure, DisclosureGroup,
 Dialog, Popover, Tooltip, ToastRegion, Listbox, Autocomplete, Select,
 Combobox, Menu (with MenuList, its list on its own), Tree, TagGroup, TagField
-and Tabs. TextInput, the input inside the text fields, and NumberInput, the
-number input inside NumberField, have no element and are for your own
+and Tabs. TextInput, the input inside the text fields, NumberInput, the
+number input inside NumberField, and DateInput, the segments inside DateField, have no element and are for your own
 definitions and field layouts. See
 [Components](../components/index.mdx) and
 [Custom components](./custom-components.md#build-on-the-controls).

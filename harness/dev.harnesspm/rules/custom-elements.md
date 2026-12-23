@@ -10,7 +10,8 @@ paths: ['/packages/elements/**']
 - No shadow DOM, no Lit. `defineElement` creates element classes inside the
   call, never at module scope.
 - Every component has an element except TextInput (owner, 2026-10-24, the
-  composition spec) and NumberInput (owner, 2026-12-06, #146), which are
+  composition spec), NumberInput (owner, 2026-12-06, #146) and DateInput
+  (owner, 2026-12-23, the Dates spec), which are
   only composed: a TextField that renders only its input part is the input
   on its own, and a NumberField without a label is the number input. React
   and Vue can still render them with `useBehavior`, since the adapters are
@@ -31,9 +32,10 @@ paths: ['/packages/elements/**']
   (its text), its hidden `<select>` (its `<option>`s; TagField's too,
   owner, 2026-12-08, #362), Tooltip's `text`
   (the text it shows), Field's `errorText` (the first error a form
-  found), Slider's `output` (the value text) and Calendar's `heading`,
-  `gridHeading`, `weekday` and `dayNumber` (the names and numbers of a month)
-  and its `monthSelect` and `yearSelect` (their `<option>`s) are the eleven
+  found), Slider's `output` (the value text), Calendar's `heading`,
+  `gridHeading`, `weekday` and `dayNumber` (the names and numbers of a month),
+  its `monthSelect` and `yearSelect` (their `<option>`s), and DateField's
+  `separator` (what the language puts between the segments) are the twelve
   (Select spec, Resolved questions 10 and 11; the items spec, Resolved
   questions 5; the Form spec, Resolved questions 5; the Slider spec, Anatomy;
   the Dates spec, Fixed places).

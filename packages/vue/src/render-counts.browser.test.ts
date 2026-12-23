@@ -9,6 +9,7 @@
 import type { AnyDefinition } from '@uniaria/core';
 import { button } from '@uniaria/core/button';
 import { calendar } from '@uniaria/core/calendar';
+import { dateField } from '@uniaria/core/date-field';
 import { combobox } from '@uniaria/core/combobox';
 import { disclosure } from '@uniaria/core/disclosure';
 import { select } from '@uniaria/core/select';
@@ -137,6 +138,27 @@ const CASES: Record<string, Case> = {
     steps: [
       ['expand', click('button'), 2],
       ['collapse', press('Enter'), 2],
+    ],
+  },
+  'date-field': {
+    definition: dateField,
+    props: { defaultValue: '2026-12-23', locale: 'en-US' },
+    render: (parts, item) =>
+      h('div', parts.root, [
+        h('span', parts.label, 'Due date'),
+        h(
+          'div',
+          parts.wrapper,
+          ['0', '1', '2'].map((key) => h('input', item('segment', key))),
+        ),
+      ]),
+    steps: [
+      ['hover', (root) => pointer.move(root.querySelector('input')!), 0],
+      ['click', click('input'), 1],
+      ['ArrowUp', press('ArrowUp'), 1],
+      ['a digit of two', press('1'), 1],
+      ['the second, and on to the day', press('2'), 1],
+      ['ArrowRight', press('ArrowRight'), 0],
     ],
   },
   calendar: {

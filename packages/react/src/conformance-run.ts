@@ -18,7 +18,7 @@ import { reactAdapter, registerDefinitions } from './conformance-adapter';
  * The roadmap phase every component has reached. The nightly run with real
  * screen readers goes up to it too (`conformance.screen-reader.test.ts`).
  */
-export const REACHED = 43;
+export const REACHED = 44;
 
 /**
  * Components ahead of `REACHED`, by name, while others are behind: new
@@ -27,6 +27,10 @@ export const REACHED = 43;
  * scenario below them is waiting.
  */
 const AHEAD: ReadonlyMap<string, number> = new Map();
+
+/** The phase a component has reached, by its name. */
+export const phaseOf = (component: string): number =>
+  AHEAD.get(component) ?? REACHED;
 
 /**
  * Runs every suite of a definition's component, in roadmap order. `nested`
@@ -40,7 +44,7 @@ export function runComponent(
 ): void {
   registerDefinitions([definition, ...nested]);
   const component = definition.name;
-  const phase = AHEAD.get(component) ?? REACHED;
+  const phase = phaseOf(component);
   const own = suites.filter((suite) => suite.component === component);
   if (own.length === 0) throw new Error(`No suite names "${component}".`);
   // A run per suite, so each registers its scenarios on its own.

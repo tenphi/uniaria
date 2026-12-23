@@ -39,17 +39,20 @@ const pad = (value: number, length: number) =>
   String(value).padStart(length, '0');
 
 /** A year, a month from 1 and a day from 1, as a date. */
-const toDate = (year: number, month: number, day: number): ISODate =>
+export const toDate = (year: number, month: number, day: number): ISODate =>
   `${pad(year, 4)}-${pad(month, 2)}-${pad(day, 2)}`;
 
-const partsOf = (date: ISODate): [year: number, month: number, day: number] => [
+/** A date's year, month from 1 and day. */
+export const partsOf = (
+  date: ISODate,
+): [year: number, month: number, day: number] => [
   Number(date.slice(0, 4)),
   Number(date.slice(5, 7)),
   Number(date.slice(8, 10)),
 ];
 
 /** How many days a month has; `month` is from 1. */
-function daysInMonth(year: number, month: number): number {
+export function daysInMonth(year: number, month: number): number {
   if (month === 2) {
     const isLeap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
     return isLeap ? 29 : 28;

@@ -371,6 +371,10 @@ compose them the same way:
   keys, buttons and wheel, the bounds) and no label, description, error or
   form value. NumberField is Field and NumberInput. See
   [A number in your own field layout](#a-number-in-your-own-field-layout).
+- **DateInput** (`@uniaria/core/date-input`) is [DateField](../components/date-field.mdx)
+  without Field: the segments and the box around them, with no label,
+  description, error or form value. `labelledBy` and `describedBy` point at
+  yours. DateField is Field and DateInput.
 - **Autocomplete** (`@uniaria/core/autocomplete`) is a text input that
   filters a list and moves a highlight through it while focus stays in the
   input. It has its own label, description and error parts, and an element.

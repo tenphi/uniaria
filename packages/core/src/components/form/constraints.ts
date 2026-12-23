@@ -28,7 +28,7 @@ const CONSTRAINTS = [
 ] as const;
 
 /** Failures a detached control can report, in the order checked. */
-const DETACHED: readonly MessageKey[] = [
+const DETACHED: readonly Exclude<MessageKey, 'unavailable'>[] = [
   'typeMismatch',
   'patternMismatch',
   'rangeUnderflow',
@@ -178,5 +178,32 @@ export function checkNumber(
   if (validity.stepMismatch) {
     return { key: 'stepMismatch', message: copy.validationMessage, step };
   }
+  return null;
+}
+
+/** A date's limits, as DateField checks its own: ISO dates. */
+export interface DateRange {
+  readonly min?: string | undefined;
+  readonly max?: string | undefined;
+}
+
+/**
+ * The limit a date is outside of, with the browser's message from a
+ * detached `type="date"` input, which names the limit in its language, or
+ * `null`.
+ */
+export function checkDate(
+  doc: Document,
+  value: string,
+  { min, max }: DateRange,
+): Issue | null {
+  const copy = doc.createElement('input');
+  copy.type = 'date';
+  if (min !== undefined) copy.min = min;
+  if (max !== undefined) copy.max = max;
+  copy.value = value;
+  const { validity, validationMessage: message } = copy;
+  if (validity.rangeUnderflow) return { key: 'rangeUnderflow', message };
+  if (validity.rangeOverflow) return { key: 'rangeOverflow', message };
   return null;
 }

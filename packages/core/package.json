@@ -173,6 +173,16 @@
       "types": "./dist/calendar/index.d.ts",
       "default": "./dist/calendar/index.js"
     },
+    "./date-input": {
+      "uniaria-source": "./src/components/date-input/index.ts",
+      "types": "./dist/date-input/index.d.ts",
+      "default": "./dist/date-input/index.js"
+    },
+    "./date-field": {
+      "uniaria-source": "./src/components/date-field/index.ts",
+      "types": "./dist/date-field/index.d.ts",
+      "default": "./dist/date-field/index.js"
+    },
     "./tag-field": {
       "uniaria-source": "./src/components/tag-field/index.ts",
       "types": "./dist/tag-field/index.d.ts",
