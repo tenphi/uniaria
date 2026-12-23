@@ -24,13 +24,13 @@ yet comes first.
 In this order (owner, 2026-12-22). The owner approves a spec before work on
 each one starts (see [Component workflow](./component-workflow.md)).
 
-| Next                                                   | Why now                                                         | What it builds on                                                      |
-| ------------------------------------------------------ | --------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| **Calendar, DateInput, DatePicker**                    | Dates are the largest gap for a form                            | `gridMove`, NumberInput, Popover, `@internationalized/date` (approved) |
-| **Command palette**                                    | Almost all composition                                          | Autocomplete, MenuList, Dialog                                         |
-| **Drawer**                                             | Motion is here now, which it needs to feel right under a finger | Dialog, `createDrag`, [`createSpring`](../api/motion.md#createspring)  |
-| **Progress, Meter, Pagination, one-time code, Rating** | Small, and each one is a case somebody builds by hand           | Field, RadioGroup, Button                                              |
-| **FileInput, ColorPicker, Carousel**                   | Larger, and asked for less often                                | Area, Slider, scroll snap                                              |
+| Next                                                   | Why now                                                         | What it builds on                                                                                                                       |
+| ------------------------------------------------------ | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| **Calendar, DateField, TimeField, DatePicker**         | Dates are the largest gap for a form                            | `gridMove`, Field, Popover, the drafted [Dates spec](https://github.com/tenphi/uniaria/blob/main/packages/core/src/components/dates.md) |
+| **Command palette**                                    | Almost all composition                                          | Autocomplete, MenuList, Dialog                                                                                                          |
+| **Drawer**                                             | Motion is here now, which it needs to feel right under a finger | Dialog, `createDrag`, [`createSpring`](../api/motion.md#createspring)                                                                   |
+| **Progress, Meter, Pagination, one-time code, Rating** | Small, and each one is a case somebody builds by hand           | Field, RadioGroup, Button                                                                                                               |
+| **FileInput, ColorPicker, Carousel**                   | Larger, and asked for less often                                | Area, Slider, scroll snap                                                                                                               |
 
 [Issue #362](https://github.com/tenphi/uniaria/issues/362) has the full list,
 with what each component reuses.
@@ -60,4 +60,6 @@ that reacts needs a custom element or a script:
   component, and that found problems still open: in Menu
   ([#481](https://github.com/tenphi/uniaria/issues/481),
   [#482](https://github.com/tenphi/uniaria/issues/482)) and Tabs
-  ([#479](https://github.com/tenphi/uniaria/issues/479)).
+  ([#479](https://github.com/tenphi/uniaria/issues/479)). Splitter's second
+  step, approved on 2026-12-08, isn't built yet: a hit area wider than the
+  handle, and handles that cross.
