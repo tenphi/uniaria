@@ -1496,7 +1496,8 @@ export const menuConformance = defineConformance<MenuProps, MenuState>(
         'Space checks an item and reads it checked',
         async ({ mount, screenReader }) => {
           const heard = {
-            // VoiceOver doesn't say that it is checked (#482).
+            // VoiceOver says that an item is checked as focus reaches it, and
+            // not as Space changes it, in plain HTML too (#482).
             voiceover: { item: /Date menu item/, checked: /Date menu item/ },
             nvda: {
               item: /Date, .*not checked/,
@@ -1514,8 +1515,8 @@ export const menuConformance = defineConformance<MenuProps, MenuState>(
           await screenReader.press('Enter');
           // Drops what was read so far.
           await screenReader.spoken();
-          // To the second item: NVDA says nothing of a Space on the item a
-          // menu with groups opens on (#481).
+          // To the second item: NVDA says nothing of a Space on a checkable
+          // item a menu opens on, in plain HTML too (#481).
           await screenReader.press('ArrowDown');
           expect.soft(await screenReader.spoken()).toMatch(heard.item);
           await screenReader.press('Space');
