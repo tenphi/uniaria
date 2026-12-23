@@ -33,6 +33,11 @@ import {
   dateTimeFieldConformance,
   dateTimeFieldFormConformance,
 } from './date-field/date-time.conformance';
+import {
+  datePickerConformance,
+  datePickerDialogConformance,
+  datePickerFormConformance,
+} from './date-picker/date-picker.conformance';
 import { dialogConformance } from './dialog/dialog.conformance';
 import { dialogItemsConformance } from './dialog/items.conformance';
 import { disclosureConformance } from './disclosure/disclosure.conformance';
@@ -371,4 +376,8 @@ export const suites = [
   dateTimeFieldFormConformance,
   timeFieldConformance,
   timeFieldFormConformance,
+  // The DatePicker spec, one date (phase 46), in a Form and in a Dialog.
+  datePickerConformance,
+  datePickerFormConformance,
+  datePickerDialogConformance,
 ];
