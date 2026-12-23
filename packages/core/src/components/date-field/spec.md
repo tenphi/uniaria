@@ -299,8 +299,11 @@ Tried again on 2026-12-23 with the real component
 | the second digit, next segment empty  | "2. 12". The next segment's name in about one of three | "2. day, spin button, editable, ––, blank"    |
 | Delete                                | "Empty"                                                | "blank. Empty. selection removed" (the month) |
 
-The missing name of the next segment is a gap: moving focus before the full
-segment's text is written didn't change it.
+**A gap:** VoiceOver names the next empty segment only in about a third of the
+moves. In run 4 it did in 5 of 16 with typed digits announced, and in 5 of 16
+with nothing announced while typing, so UniAria's message isn't the cause.
+Moving focus before the full segment's text is written didn't help either (4 of
+16).
 
 Both read the field's label once, on the way in, so the segments don't repeat
 it (except on iOS, which reads no groups).
