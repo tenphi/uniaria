@@ -33,8 +33,9 @@ paths: ['/packages/elements/**']
   owner, 2026-12-08, #362), Tooltip's `text`
   (the text it shows), Field's `errorText` (the first error a form
   found), Slider's `output` (the value text), Calendar's `heading`,
-  `weekday` and `dayNumber` (the names and numbers of a month) and
-  DateField's `separator` (what the language puts between the segments) are the nine
+  `gridHeading`, `weekday` and `dayNumber` (the names and numbers of a month),
+  its `monthSelect` and `yearSelect` (their `<option>`s), and DateField's
+  `separator` (what the language puts between the segments) are the twelve
   (Select spec, Resolved questions 10 and 11; the items spec, Resolved
   questions 5; the Form spec, Resolved questions 5; the Slider spec, Anatomy;
   the Dates spec, Fixed places).

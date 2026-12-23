@@ -5,7 +5,8 @@
  * presses, keys or a mouse drag, its preview and its rules; several months
  * side by side, whose places go on counting; the month and year selects;
  * announcements, spoken output, render counts, the agent bridge, a Form and
- * a dialog around it.
+ * a dialog around it. Also a selected day's name on Apple's devices and on
+ * Windows, which changes step 1 too (`selectedLabel`; owner, 2026-12-23).
  *
  * Phase 43. Every scenario here is skipped until the implementation raises
  * the adapters to it. Step 1's are in `calendar.conformance.ts`.
@@ -22,6 +23,7 @@ import { expect } from 'vitest';
 
 import type { DialogProps, DialogState } from '../dialog/types';
 import type { FormProps, FormState } from '../form/types';
+import { dateNameOf, onPlatform, saidOnce, SELECTED } from './fixtures';
 import type { CalendarProps, CalendarState } from './types';
 
 type MountedCalendar = Mounted<CalendarProps, CalendarState>;
@@ -178,7 +180,7 @@ function focusedDate(mounted: MountedCalendar): string | null {
   const active = activeElement(mounted);
   if (active?.dataset.element !== 'Day') return null;
   const date = dateOf(mounted, active);
-  expect(active.getAttribute('aria-label')).toBe(date && nameOf(date));
+  expect(dateNameOf(active)).toBe(date && nameOf(date));
   return date;
 }
 
@@ -1590,6 +1592,195 @@ export const calendarRangeConformance = defineConformance<
     );
   });
 
+  group("a selected day's name on Apple's devices and on Windows", () => {
+    /** The dates whose name ends with a word, and nothing else about them. */
+    const named = (mounted: MountedCalendar, end: string) =>
+      mounted.parts('day').flatMap((element) => {
+        const name = element.getAttribute('aria-label');
+        if (!name?.endsWith(end)) return [];
+        const date = dateOf(mounted, element);
+        expect(name).toBe(`${nameOf(date!)}${end}`);
+        return [date];
+      });
+
+    for (const platform of ['MacIntel', 'iPhone']) {
+      scenario(
+        `says that it is selected, after its date (${platform})`,
+        ({ mount, pointer }) =>
+          onPlatform(platform, async () => {
+            const mounted = await mount({
+              template: calendar(),
+              props: { ...BASE, defaultValue: '2026-12-24' },
+            });
+            const renders = mounted.renderCount();
+            await expect
+              .poll(() => named(mounted, SELECTED))
+              .toEqual(['2026-12-24']);
+            await pointer.click(day(mounted, '2026-12-15'));
+            expect(named(mounted, SELECTED)).toEqual(['2026-12-15']);
+            expect(day(mounted, '2026-12-24').getAttribute('aria-label')).toBe(
+              nameOf('2026-12-24'),
+            );
+            // Another reader may still go by the attribute.
+            expect(datesWith(mounted, 'aria-selected')).toEqual(['2026-12-15']);
+            expect(mounted.renderCount()).toBe(renders);
+          }),
+        PHASE,
+      );
+    }
+
+    scenario(
+      'takes another word, and an empty one leaves the date alone',
+      ({ mount }) =>
+        onPlatform('MacIntel', async () => {
+          const mounted = await mount({
+            template: calendar(),
+            props: {
+              ...BASE,
+              defaultValue: '2026-12-24',
+              selectedLabel: 'ausgewählt',
+            },
+          });
+          await expect
+            .poll(() => named(mounted, ', ausgewählt'))
+            .toEqual(['2026-12-24']);
+          await mounted.setProps({ selectedLabel: '' });
+          expect(day(mounted, '2026-12-24').getAttribute('aria-label')).toBe(
+            nameOf('2026-12-24'),
+          );
+        }),
+      PHASE,
+    );
+
+    scenario(
+      'every selected day of a range says so, but no preview and no unavailable day inside',
+      ({ mount, pointer }) =>
+        onPlatform('MacIntel', async () => {
+          const mounted = await mount({
+            template: calendar(),
+            props: {
+              ...RANGE,
+              unavailableDates: ['2026-12-10'],
+              allowsUnavailableInRange: true,
+            },
+          });
+          await pointer.click(day(mounted, '2026-12-08'));
+          await pointer.move(day(mounted, '2026-12-11'));
+          expect(mounted.state().preview).toEqual(['2026-12-08', '2026-12-11']);
+          expect(named(mounted, SELECTED)).toEqual(['2026-12-08']);
+          await pointer.click(day(mounted, '2026-12-11'));
+          expect(named(mounted, SELECTED)).toEqual([
+            '2026-12-08',
+            '2026-12-09',
+            '2026-12-11',
+          ]);
+        }),
+      PHASE,
+    );
+
+    scenario(
+      'on Windows the only selected day says so, once focus has left the day that was picked',
+      ({ mount, pointer, keyboard }) =>
+        onPlatform('Win32', async () => {
+          const mounted = await mount({
+            template: calendar(),
+            props: { ...BASE, defaultValue: '2026-12-24' },
+          });
+          const renders = mounted.renderCount();
+          await expect
+            .poll(() => named(mounted, SELECTED))
+            .toEqual(['2026-12-24']);
+          // Selected already, so it says so while it has focus.
+          await keyboard.press('Tab');
+          await keyboard.press('Tab');
+          await keyboard.press('Tab');
+          expect(focusedDate(mounted)).toBe('2026-12-24');
+          expect(named(mounted, SELECTED)).toEqual(['2026-12-24']);
+          // NVDA reads the attribute as it changes: the name would repeat it.
+          await pointer.click(day(mounted, '2026-12-15'));
+          expect(datesWith(mounted, 'aria-selected')).toEqual(['2026-12-15']);
+          expect(named(mounted, SELECTED)).toEqual([]);
+          await keyboard.press('ArrowRight');
+          expect(focusedDate(mounted)).toBe('2026-12-16');
+          expect(named(mounted, SELECTED)).toEqual(['2026-12-15']);
+          await keyboard.press('ArrowLeft');
+          expect(focusedDate(mounted)).toBe('2026-12-15');
+          expect(named(mounted, SELECTED)).toEqual(['2026-12-15']);
+          expect(datesWith(mounted, 'aria-selected')).toEqual(['2026-12-15']);
+          expect(mounted.renderCount()).toBe(renders);
+        }),
+      PHASE,
+    );
+
+    scenario(
+      'on Windows days say so by the attribute alone while their grid has two or more',
+      ({ mount, pointer }) =>
+        onPlatform('Win32', async () => {
+          const mounted = await mount({
+            template: calendar(),
+            props: {
+              ...BASE,
+              selectionMode: 'multiple',
+              defaultValue: ['2026-12-24'],
+            },
+          });
+          await expect
+            .poll(() => named(mounted, SELECTED))
+            .toEqual(['2026-12-24']);
+          await pointer.click(day(mounted, '2026-12-15'));
+          expect(named(mounted, SELECTED)).toEqual([]);
+          expect(datesWith(mounted, 'aria-selected')).toEqual([
+            '2026-12-15',
+            '2026-12-24',
+          ]);
+          await pointer.click(day(mounted, '2026-12-15'));
+          expect(named(mounted, SELECTED)).toEqual(['2026-12-24']);
+        }),
+      PHASE,
+    );
+
+    scenario(
+      'on Windows each month of a range counts its own days',
+      ({ mount }) =>
+        onPlatform('Win32', async () => {
+          const mounted = await mount({
+            template: calendar({ months: 2 }),
+            props: {
+              ...RANGE,
+              visibleMonths: 2,
+              defaultValue: ['2026-12-30', '2027-01-01'],
+            },
+          });
+          await expect
+            .poll(() => named(mounted, SELECTED))
+            .toEqual(['2027-01-01']);
+          expect(datesWith(mounted, 'aria-selected')).toEqual([
+            '2026-12-30',
+            '2026-12-31',
+            '2027-01-01',
+          ]);
+        }),
+      PHASE,
+    );
+
+    scenario(
+      'on other machines the attribute alone says it',
+      ({ mount, spoken }) =>
+        onPlatform('Linux x86_64', async () => {
+          const mounted = await mount({
+            template: calendar(),
+            props: { ...BASE, defaultValue: '2026-12-24' },
+          });
+          expect(datesWith(mounted, 'aria-selected')).toEqual(['2026-12-24']);
+          expect(named(mounted, SELECTED)).toEqual([]);
+          expect(await spoken()).toContain(
+            `gridcell, ${nameOf('2026-12-24')}, selected`,
+          );
+        }),
+      PHASE,
+    );
+  });
+
   group('spoken output', () => {
     scenario(
       'reads each month, the days of the range as selected and the preview as not',
@@ -1602,7 +1793,7 @@ export const calendarRangeConformance = defineConformance<
             defaultValue: ['2026-12-30', '2027-01-01'],
           },
         });
-        const phrases = await spoken();
+        const phrases = saidOnce(await spoken());
         expect(phrases).toContain(
           'heading, December 2026 – January 2027, level 2',
         );
@@ -1717,11 +1908,32 @@ export const calendarRangeConformance = defineConformance<
 
   group('real screen readers', () => {
     const NEEDS = { ...PHASE, needs: ['screenReader'] } as const;
-    /**
-     * NVDA says that a day is selected. VoiceOver leaves `aria-selected` out
-     * on a grid's cell (2026-12-23), so there these expect the day alone.
-     */
-    const SELECTED = { voiceover: '', nvda: '.*selected' } as const;
+
+    scenario(
+      'Enter on a day reads that it is selected, and so does coming back to it',
+      async ({ mount, screenReader }) => {
+        const mounted = await mount({
+          template: between(calendar()),
+          props: BASE,
+          events: EVENTS,
+        });
+        await screenReader.startFrom(byId(mounted, 'after'));
+        await screenReader.press('Shift+Tab');
+        expect.soft(await screenReader.spoken()).not.toMatch(/selected/);
+        await screenReader.press('Enter');
+        expect.soft(await screenReader.spoken()).toMatch(/selected/);
+        await screenReader.press('ArrowRight');
+        const next = await screenReader.spoken();
+        expect.soft(next).toMatch(/Thursday, December 24, 2026/);
+        expect.soft(next).not.toMatch(/selected/);
+        await screenReader.press('ArrowLeft');
+        expect
+          .soft(await screenReader.spoken())
+          .toMatch(/Wednesday, December 23, 2026.*selected/);
+        expect(changes(mounted)).toEqual([TODAY]);
+      },
+      NEEDS,
+    );
 
     scenario(
       'Enter on a day asks for the end date, and Enter on another picks it',
@@ -1742,20 +1954,14 @@ export const calendarRangeConformance = defineConformance<
           .toMatch(/Thursday, December 24, 2026/);
         await screenReader.press('Enter');
         // NVDA reads the change alone, VoiceOver the day again.
-        expect
-          .soft(await screenReader.spoken())
-          .toMatch(
-            { voiceover: /Thursday, December 24, 2026/, nvda: /selected/ }[
-              screenReader.name
-            ],
-          );
+        expect.soft(await screenReader.spoken()).toMatch(/selected/);
         expect(changes(mounted)).toEqual([[TODAY, '2026-12-24']]);
       },
       NEEDS,
     );
 
     scenario(
-      'an arrow reads a day of the range as selected where the reader says so, and one outside never',
+      'an arrow reads a day of the range as selected, and one outside not',
       async ({ mount, screenReader }) => {
         const mounted = await mount({
           template: between(calendar()),
@@ -1765,14 +1971,9 @@ export const calendarRangeConformance = defineConformance<
         await screenReader.press('Shift+Tab');
         await screenReader.spoken();
         await screenReader.press('ArrowRight');
-        const inside = await screenReader.spoken();
         expect
-          .soft(inside)
-          .toMatch(
-            new RegExp(
-              `Wednesday, December 23, 2026${SELECTED[screenReader.name]}`,
-            ),
-          );
+          .soft(await screenReader.spoken())
+          .toMatch(/Wednesday, December 23, 2026.*selected/);
         await screenReader.press('ArrowRight');
         const outside = await screenReader.spoken();
         expect.soft(outside).toMatch(/Thursday, December 24, 2026/);
@@ -1797,6 +1998,34 @@ export const calendarRangeConformance = defineConformance<
           .soft(await screenReader.spoken())
           .toMatch(/Friday, January 1, 2027/);
         expect(focusedDate(mounted)).toBe('2027-01-01');
+      },
+      NEEDS,
+    );
+
+    scenario(
+      'each day of a range reads that it is selected, once, also alone in its month',
+      async ({ mount, screenReader }) => {
+        const mounted = await mount({
+          template: between(calendar({ months: 2, hasGridHeadings: true })),
+          props: {
+            ...RANGE,
+            visibleMonths: 2,
+            defaultValue: ['2026-12-30', '2027-01-01'],
+          },
+        });
+        const dayRead = async (date: string) => {
+          const said = await screenReader.spoken();
+          expect.soft(said).toContain(nameOf(date));
+          expect.soft(said.match(/selected/g), said).toHaveLength(1);
+          expect(focusedDate(mounted)).toBe(date);
+        };
+        await screenReader.startFrom(byId(mounted, 'after'));
+        await screenReader.press('Shift+Tab');
+        await dayRead('2026-12-30');
+        await screenReader.press('ArrowRight');
+        await dayRead('2026-12-31');
+        await screenReader.press('ArrowRight');
+        await dayRead('2027-01-01');
       },
       NEEDS,
     );

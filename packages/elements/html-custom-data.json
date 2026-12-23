@@ -2760,29 +2760,33 @@
       "name": "uni-calendar",
       "description": {
         "kind": "markdown",
-        "value": "A month as a grid of days to pick one date or several from, with limits, unavailable dates and full keyboard navigation."
+        "value": "A month, or several side by side, as grids of days to pick one date, several or a range from, with limits, unavailable dates and full keyboard navigation."
       },
       "attributes": [
         {
           "name": "selection-mode",
           "description": {
             "kind": "markdown",
-            "value": "One date, or several."
+            "value": "One date, several, or a range."
           },
-          "values": [{ "name": "single" }, { "name": "multiple" }]
+          "values": [
+            { "name": "single" },
+            { "name": "multiple" },
+            { "name": "range" }
+          ]
         },
         {
           "name": "default-value",
           "description": {
             "kind": "markdown",
-            "value": "One date, or a list in multiple mode (JSON in the attribute). Changes come from `valueChange`."
+            "value": "One date, a list in multiple mode, or a pair in range mode (JSON in the attribute). Changes come from `valueChange`."
           }
         },
         {
           "name": "default-month",
           "description": {
             "kind": "markdown",
-            "value": "The month shown, `YYYY-MM`. Changes come from `monthChange`."
+            "value": "The month shown, or the first of several, `YYYY-MM`. Changes come from `monthChange`."
           }
         },
         {
@@ -2807,10 +2811,47 @@
           }
         },
         {
+          "name": "visible-months",
+          "description": {
+            "kind": "markdown",
+            "value": "How many months the markup has."
+          }
+        },
+        {
+          "name": "page-by-month",
+          "description": {
+            "kind": "markdown",
+            "value": "Previous and Next move one month, not all the ones shown."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "min-days",
+          "description": {
+            "kind": "markdown",
+            "value": "How many days a range has, both ends counted."
+          }
+        },
+        {
+          "name": "max-days",
+          "description": {
+            "kind": "markdown",
+            "value": "How many days a range has, both ends counted."
+          }
+        },
+        {
+          "name": "allows-unavailable-in-range",
+          "description": {
+            "kind": "markdown",
+            "value": "A range may run over unavailable days. Its ends never are."
+          },
+          "valueSet": "v"
+        },
+        {
           "name": "allows-empty",
           "description": {
             "kind": "markdown",
-            "value": "Picking the picked date again clears it. Multiple mode always can."
+            "value": "Picking the picked date again clears it. Multiple mode always can. No effect on a range."
           },
           "valueSet": "v"
         },
@@ -2882,6 +2923,28 @@
           "description": {
             "kind": "markdown",
             "value": "The Next button's name."
+          }
+        },
+        {
+          "name": "month-label",
+          "description": { "kind": "markdown", "value": "The selects' names." }
+        },
+        {
+          "name": "year-label",
+          "description": { "kind": "markdown", "value": "The selects' names." }
+        },
+        {
+          "name": "range-end-prompt",
+          "description": {
+            "kind": "markdown",
+            "value": "Announced once a range has its first end."
+          }
+        },
+        {
+          "name": "selected-label",
+          "description": {
+            "kind": "markdown",
+            "value": "Ends a picked day's name on Apple's platforms and on Windows, where the screen reader wouldn't say it. `''` adds nothing."
           }
         },
         {
@@ -4397,6 +4460,13 @@
           }
         },
         {
+          "name": "GridHeading",
+          "description": {
+            "kind": "markdown",
+            "value": "- `gridHeading` of `<uni-calendar>`, an item: give it a `data-key`: Optional, for several months."
+          }
+        },
+        {
           "name": "Group",
           "description": {
             "kind": "markdown",
@@ -4428,7 +4498,7 @@
           "name": "Heading",
           "description": {
             "kind": "markdown",
-            "value": "- `heading` of `<uni-calendar>`: UniAria writes the month: \"December 2026\"."
+            "value": "- `heading` of `<uni-calendar>`: UniAria writes the month: \"December 2026\", or the first and the last of several."
           }
         },
         {
@@ -4548,6 +4618,13 @@
           "description": {
             "kind": "markdown",
             "value": "- `list` of `<uni-listbox>`: Holds the options and groups.\n- `list` of `<uni-select>`: Inside the popover.\n- `list` of `<uni-autocomplete>`: Always shown.\n- `list` of `<uni-combobox>`: Inside the popover.\n- `list` of `<uni-tabs>`: Holds the tabs, and nothing else that takes focus.\n- `list` of `<uni-menu>`: MenuList's root: `role=\"menu\"`, named by the trigger.\n- `list` of `<uni-tag-group>`: Holds the tags: `role=\"grid\"`, or `group` while empty.\n- `list` of `<uni-tag-field>`: With suggestions, inside the popover."
+          }
+        },
+        {
+          "name": "MonthSelect",
+          "description": {
+            "kind": "markdown",
+            "value": "- `monthSelect` of `<uni-calendar>`: Optional."
           }
         },
         {
@@ -4821,6 +4898,13 @@
           "description": {
             "kind": "markdown",
             "value": "- `wrapper` of `<uni-text-field>`: Optional.\n- `wrapper` of `<uni-checkbox>`: Optional.\n- `wrapper` of `<uni-number-field>`: Optional.\n- `wrapper` of `<uni-autocomplete>`: Optional.\n- `wrapper` of `<uni-combobox>`: Optional.\n- `wrapper` of `<uni-date-field>`: The box around the segments.\n- `wrapper` of `<uni-tag-field>`: Optional.\n- `wrapper` of `<uni-radio>`: Optional.\n- `wrapper` of `<uni-switch>`: Optional."
+          }
+        },
+        {
+          "name": "YearSelect",
+          "description": {
+            "kind": "markdown",
+            "value": "- `yearSelect` of `<uni-calendar>`: Optional."
           }
         }
       ]

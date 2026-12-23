@@ -91,6 +91,23 @@ describe('attributes', () => {
     expect(several.day('Tuesday, December 1, 2026').dataset.disabled).toBe('');
   });
 
+  it('take a range as JSON, and its rules', async () => {
+    const { host, day, selected } = render(
+      `today="2026-12-23" locale="en-US" selection-mode="range" min-days="2"
+       default-value='["2026-12-10", "2026-12-11"]' allows-unavailable-in-range
+       unavailable-dates='["2026-12-15"]'`,
+    );
+    expect(host.value).toEqual(['2026-12-10', '2026-12-11']);
+    expect(selected()).toHaveLength(2);
+    const changes = record(host);
+    await pointer.click(day('Monday, December 14, 2026'));
+    await pointer.click(day('Monday, December 14, 2026'));
+    await pointer.click(day('Wednesday, December 16, 2026'));
+    expect(changes).toEqual([
+      ['valuechange', ['2026-12-14', '2026-12-16'], 'option'],
+    ]);
+  });
+
   it('take limits, options and another month while they change', async () => {
     const { host, heading } = render();
     host.setAttribute('default-month', '2027-02');
@@ -144,6 +161,221 @@ describe('properties and events', () => {
     host.month = '2027-01';
     await settle();
     expect(document.activeElement).toBe(day('Friday, January 15, 2027'));
+  });
+});
+
+describe('a range half picked', () => {
+  const RANGE = 'today="2026-12-23" locale="en-US" selection-mode="range"';
+  const isSelecting = (host: Element) =>
+    host.querySelector('[data-selecting]') !== null;
+
+  it('stays while the window has no focus', async () => {
+    const { host, day } = render(RANGE);
+    const cell = day('Thursday, December 10, 2026');
+    await pointer.click(cell);
+    // As a browser does when another window takes focus.
+    cell.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    window.dispatchEvent(new Event('blur'));
+    await settle();
+    expect(isSelecting(host)).toBe(true);
+  });
+
+  it('stays for a press outside that leaves focus here, as on a toolbar', async () => {
+    const { host, day } = render(RANGE);
+    const button = document.createElement('button');
+    button.textContent = 'This week';
+    button.addEventListener('mousedown', (event) => event.preventDefault());
+    document.body.append(button);
+    await pointer.click(day('Thursday, December 10, 2026'));
+    await pointer.click(button);
+    await settle();
+    expect(isSelecting(host)).toBe(true);
+  });
+
+  it('keeps the preview on the day a key went to while the mouse rests', async () => {
+    const { host, day } = render(RANGE);
+    const preview = () => host.instance.getState().preview;
+    let last: PointerEvent | undefined;
+    const onMove = (event: PointerEvent) => (last = event);
+    document.addEventListener('pointermove', onMove);
+    const cell = day('Wednesday, December 30, 2026');
+    await pointer.click(cell);
+    document.removeEventListener('pointermove', onMove);
+    await keyboard.press('ArrowDown');
+    const expected = ['2026-12-30', '2027-01-06'];
+    expect(preview()).toEqual(expected);
+    // What WebKit sends as another day turns up under the pointer.
+    const { pointerId, clientX, clientY, screenX, screenY } = last!;
+    for (const type of ['pointerenter', 'pointermove']) {
+      cell.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: type === 'pointermove',
+          pointerType: 'mouse',
+          pointerId,
+          clientX,
+          clientY,
+          screenX,
+          screenY,
+        }),
+      );
+    }
+    expect(preview()).toEqual(expected);
+  });
+
+  it('is dropped as the element leaves the page during a drag', async () => {
+    const { host, day } = render(RANGE);
+    const changes = record(host);
+    await pointer.down(day('Thursday, December 10, 2026'));
+    await pointer.move(day('Friday, December 11, 2026'));
+    expect(isSelecting(host)).toBe(true);
+    host.remove();
+    await pointer.up();
+    expect(changes).toEqual([]);
+  });
+});
+
+describe('the selects', () => {
+  it('stay on the month shown when a form around them resets', async () => {
+    const { host } = render();
+    const select = document.createElement('select');
+    select.dataset.element = 'MonthSelect';
+    host.querySelector('[data-uni]')!.prepend(select);
+    const form = document.createElement('form');
+    host.before(form);
+    form.append(host);
+    await expect.poll(() => select.value).toBe('12');
+    host.next();
+    await settle();
+    expect(select.value).toBe('01');
+    form.reset();
+    await settle();
+    expect(select.value).toBe('01');
+  });
+});
+
+describe("a selected day's name", () => {
+  const names = (host: Element) =>
+    [...host.querySelectorAll('[aria-selected="true"]')].map((each) =>
+      each.getAttribute('aria-label'),
+    );
+
+  it("ends in selectedLabel on Apple's platforms, for every selected day and no other", async () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+    const { host, day } = render(
+      `today="2026-12-23" locale="en-US" selection-mode="range"
+       allows-unavailable-in-range unavailable-dates='["2026-12-09"]'
+       default-value='["2026-12-08", "2026-12-10"]'`,
+    );
+    await settle();
+    expect(names(host)).toEqual([
+      'Tuesday, December 8, 2026, selected',
+      'Thursday, December 10, 2026, selected',
+    ]);
+    // Unavailable, inside the range: not selected.
+    expect(day('Wednesday, December 9, 2026').dataset.inRange).toBe('');
+    // A first end is, and the preview isn't.
+    await pointer.click(day('Monday, December 14, 2026'));
+    await keyboard.press('ArrowRight');
+    expect(names(host)).toEqual(['Monday, December 14, 2026, selected']);
+    expect(day('Tuesday, December 15, 2026').dataset.inRange).toBe('');
+    await keyboard.press('Escape');
+    host.setAttribute('selected-label', 'ausgewählt');
+    await settle();
+    expect(names(host)[0]).toBe('Tuesday, December 8, 2026, ausgewählt');
+    host.setAttribute('selected-label', '');
+    await settle();
+    expect(names(host)[0]).toBe('Tuesday, December 8, 2026');
+  });
+
+  describe('on Windows, where NVDA skips the only selected cell', () => {
+    const TENTH = 'Thursday, December 10, 2026';
+    const onWindows = (attributes = '') => {
+      vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Win32');
+      return render(`today="2026-12-10" locale="en-US" ${attributes}`);
+    };
+    /** Every name a day had, from now on. */
+    const watchName = (cell: HTMLElement) => {
+      const seen: (string | null)[] = [];
+      const observer = new MutationObserver(() =>
+        seen.push(cell.getAttribute('aria-label')),
+      );
+      observer.observe(cell, { attributeFilter: ['aria-label'] });
+      return seen;
+    };
+
+    it('says it once focus has left the day, not on the pick', async () => {
+      const { host, day } = onWindows();
+      const cell = day(TENTH);
+      const seen = watchName(cell);
+      cell.focus();
+      await keyboard.press('Enter');
+      await settle();
+      expect(names(host)).toEqual([TENTH]);
+      expect(seen).toEqual([]);
+      await keyboard.press('ArrowRight');
+      expect(names(host)).toEqual([`${TENTH}, selected`]);
+      // It stays while focus is back on it.
+      await keyboard.press('ArrowLeft');
+      await settle();
+      expect(document.activeElement).toBe(cell);
+      expect(seen).toEqual([`${TENTH}, selected`]);
+    });
+
+    it('says it as focus leaves the calendar, and as a page key comes back to the same cell', async () => {
+      const { host, day } = onWindows('default-month="2026-02"');
+      const february = 'Saturday, February 14, 2026';
+      day(february).focus();
+      await keyboard.press('Enter');
+      expect(names(host)).toEqual([february]);
+      // March 14 is in the same cell.
+      const cell = document.activeElement;
+      await keyboard.press('PageDown');
+      await keyboard.press('PageUp');
+      expect(document.activeElement).toBe(cell);
+      expect(names(host)).toEqual([`${february}, selected`]);
+      await keyboard.press('ArrowRight');
+      await keyboard.press('Enter');
+      expect(names(host)).toEqual(['Sunday, February 15, 2026']);
+      (document.activeElement as HTMLElement).blur();
+      expect(names(host)).toEqual(['Sunday, February 15, 2026, selected']);
+    });
+
+    it('leaves a second selected day, and the first with it, to the attribute', async () => {
+      const { host, day } = onWindows(
+        `selection-mode="multiple" default-value='["2026-12-10"]'`,
+      );
+      await settle();
+      expect(names(host)).toEqual([`${TENTH}, selected`]);
+      await pointer.click(day('Tuesday, December 15, 2026'));
+      expect(names(host)).toEqual([TENTH, 'Tuesday, December 15, 2026']);
+      await keyboard.press('Enter');
+      expect(names(host)).toEqual([`${TENTH}, selected`]);
+    });
+
+    it('stays plain for a controlled value that arrives while the day has focus', async () => {
+      const { host, day } = onWindows();
+      host.value = null;
+      await settle();
+      const cell = day(TENTH);
+      const seen = watchName(cell);
+      await pointer.click(cell);
+      expect(names(host)).toEqual([]);
+      host.value = '2026-12-10';
+      await settle();
+      expect(names(host)).toEqual([TENTH]);
+      expect(seen).toEqual([]);
+      host.value = '2026-12-11';
+      await settle();
+      // Focus never was on that one.
+      expect(names(host)).toEqual(['Friday, December 11, 2026, selected']);
+    });
+  });
+
+  it('is plain elsewhere, where only the attribute says it', async () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Linux x86_64');
+    const { host } = render('locale="en-US" default-value="2026-12-10"');
+    await settle();
+    expect(names(host)).toEqual(['Thursday, December 10, 2026']);
   });
 });
 

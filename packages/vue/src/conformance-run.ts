@@ -15,7 +15,7 @@ import { runConformance } from '@uniaria/testing/browser';
 import { vueAdapter, registerDefinitions } from './conformance-adapter';
 
 /** The roadmap phase every component has reached. */
-const REACHED = 42;
+const REACHED = 44;
 
 /**
  * Components ahead of `REACHED`, by name, while others are behind: new
@@ -23,7 +23,7 @@ const REACHED = 42;
  * adds its component here. Raise `REACHED` and drop the entries once no
  * scenario below them is waiting.
  */
-const AHEAD: ReadonlyMap<string, number> = new Map([['date-field', 44]]);
+const AHEAD: ReadonlyMap<string, number> = new Map();
 
 /**
  * Runs every suite of a definition's component, in roadmap order. `nested`

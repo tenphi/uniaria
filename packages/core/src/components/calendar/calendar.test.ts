@@ -51,6 +51,81 @@ describe('values that are no dates', () => {
   });
 });
 
+describe('a range', () => {
+  const RANGE = { selectionMode: 'range' } as const;
+
+  it('that is no pair of dates counts as none, and development says so', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const messages = () => warn.mock.calls.map(([message]) => String(message));
+    const picker = mount({ ...RANGE, value: '2026-12-08' });
+    expect(picker.getState().value).toBe(null);
+    expect(messages().join()).toContain("isn't a pair of dates");
+    warn.mockClear();
+    for (const value of [null, []]) {
+      expect(mount({ ...RANGE, value }).getState().value).toBe(null);
+    }
+    expect(messages()).toEqual([]);
+  });
+
+  it('is the same pair while its dates are the same, so nothing that reads it renders', () => {
+    const picker = mount({ ...RANGE, value: ['2026-12-08', '2026-12-10'] });
+    const { value } = picker.getState();
+    picker.setProps({ ...RANGE, value: ['2026-12-10', '2026-12-08'] });
+    expect(picker.getState().value).toBe(value);
+  });
+});
+
+describe('unavailable dates', () => {
+  it('that name no date match none, and development says so once', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const picker = mount({
+      unavailableDates: [
+        '2026-12-25',
+        { weekdays: [0] },
+        { start: '2026-12-29', end: '2026-12-30' },
+        // UI SDK's names, and no date.
+        { from: '2026-12-01', to: '2026-12-02' },
+        'christmas',
+      ] as never,
+    });
+    picker.connectItem('day', '2');
+    const messages = warn.mock.calls.map(([message]) => String(message));
+    expect(messages).toHaveLength(2);
+    expect(messages[0]).toContain('unavailableDates {"from"');
+    expect(messages[1]).toContain('unavailableDates "christmas"');
+  });
+});
+
+it("names a selected day plainly on the server, which can't know the platform", () => {
+  const picker = mount({ defaultValue: '2026-12-23' });
+  expect(picker.connectItem('day', '24').attrs).toMatchObject({
+    'aria-label': 'Wednesday, December 23, 2026',
+    'aria-selected': 'true',
+  });
+});
+
+describe('several months', () => {
+  it('are there in what the server renders, by name', () => {
+    const picker = mount({ visibleMonths: 2 });
+    const label = (key: string) =>
+      picker.connectItem('grid', key).attrs['aria-label'];
+    expect([label('0'), label('1'), label('2')]).toEqual([
+      'December 2026',
+      'January 2027',
+      undefined,
+    ]);
+    expect(picker.connectItem('day', '47').attrs['aria-label']).toBe(
+      'Friday, January 1, 2027',
+    );
+  });
+
+  it('are at least one, whatever the number', () => {
+    for (const visibleMonths of [0, -1, Number.NaN, 1.5]) {
+      expect(mount({ visibleMonths }).getState().dates).toHaveLength(42);
+    }
+  });
+});
+
 describe('today', () => {
   it('is the date in the time zone', () => {
     vi.useFakeTimers({ now: new Date('2026-12-31T23:30:00Z') });

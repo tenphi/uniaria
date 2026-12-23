@@ -47,6 +47,11 @@ export interface CalendarProps {
   monthLabel: string;
   yearLabel: string;
   rangeEndPrompt: string;
+  /**
+   * Ends a selected day's name on Apple's devices, and on Windows that of a
+   * grid's only selected day.
+   */
+  selectedLabel: string;
   isDisabled: boolean;
   isReadOnly: boolean;
   isRequired: boolean;

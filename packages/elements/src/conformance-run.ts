@@ -17,7 +17,7 @@ import { elementsAdapter } from './conformance-adapter';
  * The roadmap phase every component has reached. The nightly run with real
  * screen readers goes up to it too (`conformance.screen-reader.test.ts`).
  */
-export const REACHED = 42;
+export const REACHED = 44;
 
 /**
  * Components ahead of `REACHED`, by name, while others are behind: new
@@ -25,7 +25,7 @@ export const REACHED = 42;
  * adds its component here. Raise `REACHED` and drop the entries once no
  * scenario below them is waiting.
  */
-const AHEAD: ReadonlyMap<string, number> = new Map([['date-field', 44]]);
+const AHEAD: ReadonlyMap<string, number> = new Map();
 
 /** The phase a component has reached, by its name. */
 export const phaseOf = (component: string): number =>

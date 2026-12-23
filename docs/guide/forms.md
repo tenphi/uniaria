@@ -96,21 +96,21 @@ and links the group's error to each.
 
 ## Submitting
 
-| Component     | What the form submits                                                                                         |
-| ------------- | ------------------------------------------------------------------------------------------------------------- |
-| TextField     | The input's own `name` and value.                                                                             |
-| Checkbox      | The input's `name` and `value` while selected.                                                                |
-| CheckboxGroup | Each selected checkbox's `value`, under the group's `name`, which UniAria writes to every checkbox.           |
-| Switch        | The input's `name` and `value` while on.                                                                      |
-| RadioGroup    | The selected radio's value, under the group's `name`, which UniAria writes to every radio.                    |
-| Slider        | Each thumb's value, under the slider's `name`, which UniAria writes to every thumb's range input.             |
-| Calendar      | Nothing natively. In UniAria's [Form](../components/form.mdx), its date or its list, under its `name`.        |
-| DateField     | The date, `2026-12-23`, from an optional `hiddenInput` part that carries your `name`.                         |
-| NumberField   | The number, unformatted (`1234.5`), from an optional `hiddenInput` part that carries your `name`.             |
-| Select        | The selected keys, from an optional `hiddenSelect` part: a hidden native `<select>` that also takes autofill. |
-| Combobox      | The selected key (or the custom text), from an optional `hiddenInput` part.                                   |
-| Listbox       | Nothing: a listbox has no native form value. Read its `value` state.                                          |
-| Autocomplete  | The input's text, under its own `name` if you give it one. The selection isn't submitted.                     |
+| Component     | What the form submits                                                                                             |
+| ------------- | ----------------------------------------------------------------------------------------------------------------- |
+| TextField     | The input's own `name` and value.                                                                                 |
+| Checkbox      | The input's `name` and `value` while selected.                                                                    |
+| CheckboxGroup | Each selected checkbox's `value`, under the group's `name`, which UniAria writes to every checkbox.               |
+| Switch        | The input's `name` and `value` while on.                                                                          |
+| RadioGroup    | The selected radio's value, under the group's `name`, which UniAria writes to every radio.                        |
+| Slider        | Each thumb's value, under the slider's `name`, which UniAria writes to every thumb's range input.                 |
+| Calendar      | Nothing natively. In UniAria's [Form](../components/form.mdx), its date, its list or its range, under its `name`. |
+| DateField     | The date, `2026-12-23`, from an optional `hiddenInput` part that carries your `name`.                             |
+| NumberField   | The number, unformatted (`1234.5`), from an optional `hiddenInput` part that carries your `name`.                 |
+| Select        | The selected keys, from an optional `hiddenSelect` part: a hidden native `<select>` that also takes autofill.     |
+| Combobox      | The selected key (or the custom text), from an optional `hiddenInput` part.                                       |
+| Listbox       | Nothing: a listbox has no native form value. Read its `value` state.                                              |
+| Autocomplete  | The input's text, under its own `name` if you give it one. The selection isn't submitted.                         |
 
 Give a field its `name` (or put `name` on those parts; custom elements read it
 from there), and UniAria writes it on the control the field submits through.

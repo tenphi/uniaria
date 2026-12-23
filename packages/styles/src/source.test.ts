@@ -131,6 +131,9 @@ const UNIARIA_STATES = new Set([
   'today',
   'unavailable',
   'adjacent',
+  'in-range',
+  'range-start',
+  'range-end',
 ]);
 
 /** Attributes the consumer writes, which the styles read. */

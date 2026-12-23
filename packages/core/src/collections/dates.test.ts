@@ -5,6 +5,9 @@ import {
   addMonths,
   clampDate,
   dateToTime,
+  daysIn,
+  freeStretch,
+  monthsBetween,
   isISODate,
   isISOMonth,
   isUnavailable,
@@ -189,6 +192,46 @@ describe('weeks and months', () => {
     const last = monthDates('9999-12', options);
     expect(last.filter((date) => date === '9999-12-31')).toHaveLength(1);
     expect(last[41]).toBe(null);
+  });
+});
+
+describe('ranges', () => {
+  it('counts both ends, over a leap day and the end of a year', () => {
+    expect(daysIn('2026-12-23', '2026-12-23')).toBe(1);
+    expect(daysIn('2028-02-28', '2028-03-01')).toBe(3);
+    expect(daysIn('2026-12-31', '2027-01-01')).toBe(2);
+    // Clocks change in between, which a date knows nothing of.
+    expect(daysIn('2026-03-01', '2026-03-31')).toBe(31);
+  });
+
+  it('counts months either way', () => {
+    expect(monthsBetween('2026-12', '2027-01')).toBe(1);
+    expect(monthsBetween('2027-01', '2025-11')).toBe(-14);
+    expect(monthsBetween('2026-12', '2026-12')).toBe(0);
+  });
+
+  it('reaches as far as every day is free, and reads each date once', () => {
+    const read: string[] = [];
+    const reaches = freeStretch('2026-12-14', (date) => {
+      read.push(date);
+      return date === '2026-12-10' || date === '2026-12-18';
+    });
+    expect(reaches('2026-12-14')).toBe(true);
+    expect(read).toEqual([]);
+    expect(reaches('2026-12-17')).toBe(true);
+    expect(reaches('2026-12-18')).toBe(false);
+    expect(reaches('2027-06-01')).toBe(false);
+    expect(reaches('2026-12-11')).toBe(true);
+    expect(reaches('2026-12-10')).toBe(false);
+    expect(reaches('2026-12-01')).toBe(false);
+    expect(reaches('2026-12-16')).toBe(true);
+    expect(new Set(read).size).toBe(read.length);
+    expect(read).toHaveLength(8);
+  });
+
+  it('stops at the last year there is', () => {
+    const reaches = freeStretch('9999-12-30', () => false);
+    expect(reaches('9999-12-31')).toBe(true);
   });
 });
 
