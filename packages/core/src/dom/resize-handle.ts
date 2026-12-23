@@ -208,6 +208,7 @@ function createResizeHandles(doc: Document): ResizeHandles {
     target: Element | null,
     { clientX: x, clientY: y, pointerType }: PointerEvent,
   ): Found => {
+    if (target?.localName === 'iframe') return NOTHING;
     const path = pathOf(target);
     // Without measuring, since most moves are nowhere near a splitter.
     if (![...handles].some((each) => path.includes(each.container()!))) {
@@ -427,9 +428,7 @@ function createResizeHandles(doc: Document): ResizeHandles {
     ) {
       return;
     }
-    const target = targetOf(event);
-    const { list } =
-      target?.localName === 'iframe' ? NOTHING : find(target, event);
+    const { list } = find(targetOf(event), event);
     view.cancelAnimationFrame(frame);
     if (list.length > 0 || hovered.length > 0) setHovered(list);
   };
@@ -437,18 +436,23 @@ function createResizeHandles(doc: Document): ResizeHandles {
   const onPointerLeave = () => {
     if (hovered.length > 0 && !press) setHovered([]);
   };
+  // Entering a frame is the last the page hears of the pointer. Nothing else
+  // is read from it: as a pointer is captured, WebKit sends one that says no
+  // button is down.
+  const onPointerOver = (event: PointerEvent) => {
+    if (targetOf(event)?.localName === 'iframe') onPointerLeave();
+  };
 
   const listen = () => {
     const root = doc.documentElement;
     view.addEventListener('pointerdown', onPointerDown);
     doc.addEventListener('pointermove', onPointerMove, { passive: true });
-    // Entering a frame is the last the page hears of the pointer.
-    doc.addEventListener('pointerover', onPointerMove, { passive: true });
+    doc.addEventListener('pointerover', onPointerOver, { passive: true });
     root.addEventListener('pointerleave', onPointerLeave);
     return () => {
       view.removeEventListener('pointerdown', onPointerDown);
       doc.removeEventListener('pointermove', onPointerMove);
-      doc.removeEventListener('pointerover', onPointerMove);
+      doc.removeEventListener('pointerover', onPointerOver);
       root.removeEventListener('pointerleave', onPointerLeave);
     };
   };

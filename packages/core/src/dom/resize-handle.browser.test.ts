@@ -253,6 +253,15 @@ describe('bindResizeHandle', () => {
     expect(cursor()).toBe('col-resize');
   });
 
+  it('ends no press at a pointerover, which WebKit sends with no button', async () => {
+    mount();
+    send('pointerdown', 200);
+    send('pointerover', 300);
+    await frame();
+    await frame();
+    expect(cursor()).toBe('col-resize');
+  });
+
   it('drops a handle that can’t move any more, or that goes', () => {
     let axis: 'x' | null = 'x';
     const { log, registration } = mount({ axis: () => axis });
