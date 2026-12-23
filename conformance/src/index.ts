@@ -18,6 +18,11 @@ import {
   calendarConformance,
   calendarFormConformance,
 } from './calendar/calendar.conformance';
+import {
+  calendarRangeConformance,
+  calendarRangeDialogConformance,
+  calendarRangeFormConformance,
+} from './calendar/calendar-range.conformance';
 import { checkboxConformance } from './checkbox/checkbox.conformance';
 import { checkboxGroupConformance } from './checkbox-group/checkbox-group.conformance';
 import { dialogConformance } from './dialog/dialog.conformance';
@@ -78,6 +83,9 @@ export {
   buttonPendingConformance,
   calendarConformance,
   calendarFormConformance,
+  calendarRangeConformance,
+  calendarRangeDialogConformance,
+  calendarRangeFormConformance,
   checkboxConformance,
   checkboxGroupConformance,
   dialogConformance,
@@ -338,4 +346,8 @@ export const suites = [
   // The Calendar spec, step 1: dates (phase 42), and in a Form.
   calendarConformance,
   calendarFormConformance,
+  // Step 2: ranges, several months and the selects (phase 43).
+  calendarRangeConformance,
+  calendarRangeFormConformance,
+  calendarRangeDialogConformance,
 ];
