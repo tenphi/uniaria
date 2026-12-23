@@ -704,8 +704,9 @@ the menu by the rules above.
     the moment Space changes it.
   - VoiceOver takes End to the last item of the group, not of the menu.
   - NVDA says nothing when a menu opens on a checkable item and Space is the
-    first key. The item is checked all the same, and after any arrow key NVDA
-    reads each change.
+    first key. It is [NVDA's bug](https://github.com/nvaccess/nvda/issues/21353).
+    The item is checked all the same, and after any arrow key NVDA reads each
+    change.
 - **Submenus.** An item with a submenu reads "menuitem, Share, not
   expanded, has popup menu", and the submenu "menu, Share". The item is
   named by its text value too (`aria-label`), so the open submenu's items,
