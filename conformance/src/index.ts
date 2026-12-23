@@ -29,6 +29,10 @@ import {
   dateFieldConformance,
   dateFieldFormConformance,
 } from './date-field/date-field.conformance';
+import {
+  dateTimeFieldConformance,
+  dateTimeFieldFormConformance,
+} from './date-field/date-time.conformance';
 import { dialogConformance } from './dialog/dialog.conformance';
 import { dialogItemsConformance } from './dialog/items.conformance';
 import { disclosureConformance } from './disclosure/disclosure.conformance';
@@ -67,6 +71,10 @@ import {
 import { tagFieldSuggestionsConformance } from './tag-field/suggestions.conformance';
 import { tagGroupConformance } from './tag-group/tag-group.conformance';
 import { textFieldConformance } from './text-field/text-field.conformance';
+import {
+  timeFieldConformance,
+  timeFieldFormConformance,
+} from './time-field/time-field.conformance';
 import { toastRegionConformance } from './toast-region/toast-region.conformance';
 import { toastRegionStackConformance } from './toast-region/stack.conformance';
 import { toastRegionSwipeConformance } from './toast-region/swipe.conformance';
@@ -245,6 +253,7 @@ export type {
   TagGroupState,
 } from './tag-group/types';
 export type { TextFieldProps, TextFieldState } from './text-field/types';
+export type { TimeFieldProps, TimeFieldState } from './time-field/types';
 export type {
   ToggleButtonProps,
   ToggleButtonState,
@@ -357,4 +366,9 @@ export const suites = [
   // The DateField spec, dates (phase 44), and in a Form.
   dateFieldConformance,
   dateFieldFormConformance,
+  // The same spec, a date with a time and TimeField (phase 45), and in a Form.
+  dateTimeFieldConformance,
+  dateTimeFieldFormConformance,
+  timeFieldConformance,
+  timeFieldFormConformance,
 ];

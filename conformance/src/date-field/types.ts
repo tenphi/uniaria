@@ -1,12 +1,13 @@
 /**
  * DateField's props and public state, as the approved specs
  * (`packages/core/src/components/date-field/spec.md` and `../dates.md`)
- * define them for dates. Times come with a later step of the Dates spec.
+ * define them.
  */
 
 import type { CalendarDateMatcher } from '../calendar/types';
 
-export type DateSegmentType = 'year' | 'month' | 'day';
+export type DateSegmentType =
+  'year' | 'month' | 'day' | 'hour' | 'minute' | 'second' | 'dayPeriod';
 
 export type DateProblem =
   'badInput' | 'rangeUnderflow' | 'rangeOverflow' | 'unavailable';
@@ -14,9 +15,14 @@ export type DateProblem =
 type SegmentTexts = Readonly<Partial<Record<DateSegmentType, string>>>;
 
 export interface DateFieldProps {
-  /** `YYYY-MM-DD`, or `null` for none. */
+  /**
+   * `YYYY-MM-DD`, with a time `YYYY-MM-DDTHH:mm` or `YYYY-MM-DDTHH:mm:ss`,
+   * or `null` for none.
+   */
   value: string | null | undefined;
   defaultValue: string | null;
+  granularity: 'day' | 'minute' | 'second';
+  hourCycle: 12 | 24 | undefined;
   minValue: string | undefined;
   maxValue: string | undefined;
   unavailableDates:
