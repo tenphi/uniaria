@@ -397,7 +397,7 @@ export const dateTimeFieldFormConformance = defineConformance<
         await pointer.click(byId(mounted, 'submit'));
         await expect.poll(message).toBe('Enter a valid date');
         const hour = segment(mounted, COMPONENT, 'hour');
-        expect(hour.ownerDocument.activeElement).toBe(hour);
+        await expect.poll(() => hour.ownerDocument.activeElement).toBe(hour);
         await typeText(keyboard, '530p');
         byId(mounted, 'after').focus();
         expect(mounted.state().values).toEqual({ due: '2026-12-23T17:30' });

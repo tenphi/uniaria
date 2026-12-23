@@ -1180,7 +1180,9 @@ export const timeFieldFormConformance = defineConformance<FormProps, FormState>(
           await pointer.click(byId(mounted, 'submit'));
           await expect.poll(() => message(mounted)).toBe('Enter a valid time');
           const period = part(mounted, 'dayPeriod');
-          expect(period.ownerDocument.activeElement).toBe(period);
+          await expect
+            .poll(() => period.ownerDocument.activeElement)
+            .toBe(period);
           await keyboard.press('p');
           expect(mounted.state().values).toEqual({ start: '14:30' });
           await expect.poll(() => message(mounted)).toBe('');
