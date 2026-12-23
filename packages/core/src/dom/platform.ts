@@ -25,6 +25,10 @@ export function isApple(view: Window): boolean {
   return isMac(view) || isIOS(view);
 }
 
+export function isWindows(view: Window): boolean {
+  return /^Win/i.test(view.navigator.platform);
+}
+
 export function isIPhone(view: Window): boolean {
   return /^iPhone/i.test(view.navigator.platform);
 }

@@ -15,7 +15,7 @@ import { runConformance } from '@uniaria/testing/browser';
 import { vueAdapter, registerDefinitions } from './conformance-adapter';
 
 /** The roadmap phase every component has reached. */
-const REACHED = 42;
+const REACHED = 43;
 
 /**
  * Components ahead of `REACHED`, by name, while others are behind: new

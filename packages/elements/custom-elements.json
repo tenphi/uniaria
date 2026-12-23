@@ -7045,28 +7045,28 @@
         {
           "kind": "class",
           "name": "UniCalendar",
-          "description": "A month as a grid of days to pick one date or several from, with limits, unavailable dates and full keyboard navigation.",
+          "description": "A month, or several side by side, as grids of days to pick one date, several or a range from, with limits, unavailable dates and full keyboard navigation.",
           "customElement": true,
           "tagName": "uni-calendar",
           "superclass": { "name": "HTMLElement" },
           "attributes": [
             {
               "name": "selection-mode",
-              "description": "One date, or several.",
-              "type": { "text": "'single' | 'multiple'" },
+              "description": "One date, several, or a range.",
+              "type": { "text": "'single' | 'multiple' | 'range'" },
               "default": "\"single\"",
               "fieldName": "selectionMode"
             },
             {
               "name": "default-value",
-              "description": "One date, or a list in multiple mode (JSON in the attribute). Changes come from `valueChange`.",
+              "description": "One date, a list in multiple mode, or a pair in range mode (JSON in the attribute). Changes come from `valueChange`.",
               "type": { "text": "string | readonly string[] | null" },
               "default": "null",
               "fieldName": "defaultValue"
             },
             {
               "name": "default-month",
-              "description": "The month shown, `YYYY-MM`. Changes come from `monthChange`.",
+              "description": "The month shown, or the first of several, `YYYY-MM`. Changes come from `monthChange`.",
               "type": { "text": "string" },
               "fieldName": "defaultMonth"
             },
@@ -7091,8 +7091,41 @@
               "fieldName": "unavailableDates"
             },
             {
+              "name": "visible-months",
+              "description": "How many months the markup has.",
+              "type": { "text": "number" },
+              "default": "1",
+              "fieldName": "visibleMonths"
+            },
+            {
+              "name": "page-by-month",
+              "description": "Previous and Next move one month, not all the ones shown.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "shouldPageByMonth"
+            },
+            {
+              "name": "min-days",
+              "description": "How many days a range has, both ends counted.",
+              "type": { "text": "number" },
+              "fieldName": "minDays"
+            },
+            {
+              "name": "max-days",
+              "description": "How many days a range has, both ends counted.",
+              "type": { "text": "number" },
+              "fieldName": "maxDays"
+            },
+            {
+              "name": "allows-unavailable-in-range",
+              "description": "A range may run over unavailable days. Its ends never are.",
+              "type": { "text": "boolean" },
+              "default": "false",
+              "fieldName": "allowsUnavailableInRange"
+            },
+            {
               "name": "allows-empty",
-              "description": "Picking the picked date again clears it. Multiple mode always can.",
+              "description": "Picking the picked date again clears it. Multiple mode always can. No effect on a range.",
               "type": { "text": "boolean" },
               "default": "false",
               "fieldName": "allowsEmpty"
@@ -7155,6 +7188,34 @@
               "type": { "text": "string" },
               "default": "\"Next\"",
               "fieldName": "nextLabel"
+            },
+            {
+              "name": "month-label",
+              "description": "The selects' names.",
+              "type": { "text": "string" },
+              "default": "\"Month\"",
+              "fieldName": "monthLabel"
+            },
+            {
+              "name": "year-label",
+              "description": "The selects' names.",
+              "type": { "text": "string" },
+              "default": "\"Year\"",
+              "fieldName": "yearLabel"
+            },
+            {
+              "name": "range-end-prompt",
+              "description": "Announced once a range has its first end.",
+              "type": { "text": "string" },
+              "default": "\"Choose the end date\"",
+              "fieldName": "rangeEndPrompt"
+            },
+            {
+              "name": "selected-label",
+              "description": "Ends a picked day's name on Apple's platforms and on Windows, where the screen reader wouldn't say it. `''` adds nothing.",
+              "type": { "text": "string" },
+              "default": "\"selected\"",
+              "fieldName": "selectedLabel"
             },
             {
               "name": "disabled",
@@ -7237,8 +7298,8 @@
             {
               "kind": "field",
               "name": "selectionMode",
-              "type": { "text": "'single' | 'multiple'" },
-              "description": "One date, or several.",
+              "type": { "text": "'single' | 'multiple' | 'range'" },
+              "description": "One date, several, or a range.",
               "default": "\"single\"",
               "attribute": "selection-mode"
             },
@@ -7246,13 +7307,13 @@
               "kind": "field",
               "name": "value",
               "type": { "text": "string | readonly string[] | null" },
-              "description": "One date, or a list in multiple mode (JSON in the attribute). Changes come from `valueChange`. Reads the current value; setting it controls the value, and `undefined` lets it go."
+              "description": "One date, a list in multiple mode, or a pair in range mode (JSON in the attribute). Changes come from `valueChange`. Reads the current value; setting it controls the value, and `undefined` lets it go."
             },
             {
               "kind": "field",
               "name": "defaultValue",
               "type": { "text": "string | readonly string[] | null" },
-              "description": "One date, or a list in multiple mode (JSON in the attribute). Changes come from `valueChange`.",
+              "description": "One date, a list in multiple mode, or a pair in range mode (JSON in the attribute). Changes come from `valueChange`.",
               "default": "null",
               "attribute": "default-value"
             },
@@ -7260,13 +7321,13 @@
               "kind": "field",
               "name": "month",
               "type": { "text": "string" },
-              "description": "The month shown, `YYYY-MM`. Changes come from `monthChange`. Reads the current value; setting it controls the value, and `undefined` lets it go."
+              "description": "The month shown, or the first of several, `YYYY-MM`. Changes come from `monthChange`. Reads the current value; setting it controls the value, and `undefined` lets it go."
             },
             {
               "kind": "field",
               "name": "defaultMonth",
               "type": { "text": "string" },
-              "description": "The month shown, `YYYY-MM`. Changes come from `monthChange`.",
+              "description": "The month shown, or the first of several, `YYYY-MM`. Changes come from `monthChange`.",
               "attribute": "default-month"
             },
             {
@@ -7294,9 +7355,47 @@
             },
             {
               "kind": "field",
+              "name": "visibleMonths",
+              "type": { "text": "number" },
+              "description": "How many months the markup has.",
+              "default": "1",
+              "attribute": "visible-months"
+            },
+            {
+              "kind": "field",
+              "name": "shouldPageByMonth",
+              "type": { "text": "boolean" },
+              "description": "Previous and Next move one month, not all the ones shown.",
+              "default": "false",
+              "attribute": "page-by-month"
+            },
+            {
+              "kind": "field",
+              "name": "minDays",
+              "type": { "text": "number" },
+              "description": "How many days a range has, both ends counted.",
+              "attribute": "min-days"
+            },
+            {
+              "kind": "field",
+              "name": "maxDays",
+              "type": { "text": "number" },
+              "description": "How many days a range has, both ends counted.",
+              "attribute": "max-days"
+            },
+            {
+              "kind": "field",
+              "name": "allowsUnavailableInRange",
+              "type": { "text": "boolean" },
+              "description": "A range may run over unavailable days. Its ends never are.",
+              "default": "false",
+              "attribute": "allows-unavailable-in-range"
+            },
+            {
+              "kind": "field",
               "name": "allowsEmpty",
               "type": { "text": "boolean" },
-              "description": "Picking the picked date again clears it. Multiple mode always can.",
+              "description": "Picking the picked date again clears it. Multiple mode always can. No effect on a range.",
               "default": "false",
               "attribute": "allows-empty"
             },
@@ -7367,6 +7466,38 @@
               "description": "The Next button's name.",
               "default": "\"Next\"",
               "attribute": "next-label"
+            },
+            {
+              "kind": "field",
+              "name": "monthLabel",
+              "type": { "text": "string" },
+              "description": "The selects' names.",
+              "default": "\"Month\"",
+              "attribute": "month-label"
+            },
+            {
+              "kind": "field",
+              "name": "yearLabel",
+              "type": { "text": "string" },
+              "description": "The selects' names.",
+              "default": "\"Year\"",
+              "attribute": "year-label"
+            },
+            {
+              "kind": "field",
+              "name": "rangeEndPrompt",
+              "type": { "text": "string" },
+              "description": "Announced once a range has its first end.",
+              "default": "\"Choose the end date\"",
+              "attribute": "range-end-prompt"
+            },
+            {
+              "kind": "field",
+              "name": "selectedLabel",
+              "type": { "text": "string" },
+              "description": "Ends a picked day's name on Apple's platforms and on Windows, where the screen reader wouldn't say it. `''` adds nothing.",
+              "default": "\"selected\"",
+              "attribute": "selected-label"
             },
             {
               "kind": "field",
@@ -7504,12 +7635,12 @@
               "type": {
                 "text": "CustomEvent<string | readonly string[] | null>"
               },
-              "description": "A date is picked or taken back. Never for a value you set. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "A date is picked or taken back, or a range has both ends. Never for a value you set. `detail` is the new `value`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             },
             {
               "name": "monthchange",
               "type": { "text": "CustomEvent<string>" },
-              "description": "Another month is asked for: Previous, Next, a key past the month's end, a day of another month, an action. `detail` is the new `month`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
+              "description": "Another month is asked for: Previous, Next, a select, a key past the last day shown, a day of another month, an action. `detail` is the new `month`, and `reason`, `source` and `event` say why. Cancelable: `preventDefault()` keeps the value."
             }
           ]
         }

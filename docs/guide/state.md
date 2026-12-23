@@ -162,8 +162,8 @@ Each component reports these reasons:
 | Tooltip                         | `isOpen`            | `hover`, `focus`, `trigger`, `escape`, `action`                                                                              |
 | Tabs                            | `value`             | `option` (a press, Enter or Space), `navigation` (arrows, Home and End), `action`                                            |
 | Slider                          | `value`             | `drag` (a thumb, and Escape back), `press` (the track), `step` (a key), `input` (a phone's screen reader), `reset`, `action` |
-| Calendar                        | `value`             | `option` (a pick), `reset`, `action`, `clear` (an agent's)                                                                   |
-| Calendar                        | `month`             | `step` (Previous and Next), `navigation` (a key), `option` (a day of another month), `action`                                |
+| Calendar                        | `value`             | `option` (a pick), `drag` (a range), `reset`, `action`, `clear` (an agent's)                                                 |
+| Calendar                        | `month`             | `step` (Previous and Next), `navigation` (a key), `option` (a day of another month, a select), `drag`, `action`              |
 | Disclosure                      | `isExpanded`        | `trigger`, `browser` (find in page), `action`                                                                                |
 | DisclosureGroup                 | `value`             | `trigger`, `browser` (find in page), `action`                                                                                |
 | Field                           | `value`             | `input`, `action`                                                                                                            |

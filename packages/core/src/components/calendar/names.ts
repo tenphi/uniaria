@@ -14,6 +14,12 @@ export type WeekdayFormat = 'narrow' | 'short' | 'long';
 export interface CalendarNames {
   /** "December 2026" */
   month(month: ISOMonth): string;
+  /** "December 2026 – January 2027", or "November – December 2026". */
+  months(first: ISOMonth, last: ISOMonth): string;
+  /** "December": a month's name alone, from 1. */
+  monthName(month: number): string;
+  /** "2026" */
+  year(year: number): string;
   /** "Wednesday, December 23, 2026" */
   day(date: ISODate): string;
   /** "23" */
@@ -39,6 +45,8 @@ export function calendarNames(locale: string): CalendarNames {
       }));
   };
   const month = formatter({ month: 'long', year: 'numeric' });
+  const monthName = formatter({ month: 'long' });
+  const year = formatter({ year: 'numeric' });
   const day = formatter({
     weekday: 'long',
     day: 'numeric',
@@ -58,6 +66,19 @@ export function calendarNames(locale: string): CalendarNames {
       .find((part) => part.type === 'day')?.value ?? '';
   return {
     month: (value) => month().format(dateToTime(`${value}-01`)),
+    months: (first, last) =>
+      first === last
+        ? month().format(dateToTime(`${first}-01`))
+        : month()
+            .formatRange(dateToTime(`${first}-01`), dateToTime(`${last}-01`))
+            // Browsers differ in the spaces around the dash.
+            .replace(/\u2009/g, ' '),
+    monthName: (value) =>
+      monthName().format(
+        dateToTime(`2026-${String(value).padStart(2, '0')}-01`),
+      ),
+    year: (value) =>
+      year().format(dateToTime(`${String(value).padStart(4, '0')}-07-01`)),
     day: (date) => day().format(dateToTime(date)),
     number,
     weekday: (value, format) =>

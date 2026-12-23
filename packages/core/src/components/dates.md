@@ -155,7 +155,7 @@ implementation with the docs, the styles and the three adapters.
 1. **Calendar:** one date or several, one month, limits, unavailable dates.
    Built.
 2. **Calendar ranges:** picking a range, several months side by side, month and
-   year selects.
+   year selects. Built.
 3. **DateField.**
 4. **TimeField**, and a date with a time.
 5. **DatePicker:** one date, then a range, a clear button and presets.

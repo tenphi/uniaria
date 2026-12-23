@@ -14,4 +14,4 @@
 - **Accessibility:** each day is read by its full date, and Previous and Next announce the month they show.
 - **Language:** the names, the numerals and the first day of the week follow the page's language, with no date library.
 
-Use `useCalendar` in React and Vue, or `<uni-calendar>`. The default look is `@uniaria/styles/css/calendar.css` or `calendarStyles`. Ranges, several months and a date picker come next.
+Use `useCalendar` in React and Vue, or `<uni-calendar>`. The default look is `@uniaria/styles/css/calendar.css` or `calendarStyles`. A date picker comes next.

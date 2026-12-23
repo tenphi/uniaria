@@ -128,6 +128,13 @@ export function addMonths(date: ISODate, months: number): ISODate {
 export const shiftMonth = (month: ISOMonth, months: number): ISOMonth =>
   monthOf(addMonths(`${month}-01`, months));
 
+/** How many months after `from` the month `to` is, or before when negative. */
+export function monthsBetween(from: ISOMonth, to: ISOMonth): number {
+  const [fromYear, fromMonth] = partsOf(`${from}-01`);
+  const [toYear, toMonth] = partsOf(`${to}-01`);
+  return (toYear - fromYear) * 12 + toMonth - fromMonth;
+}
+
 /** The last day of a month. */
 export function lastDayOf(month: ISOMonth): ISODate {
   const [year, index] = partsOf(`${month}-01`);
@@ -137,6 +144,35 @@ export function lastDayOf(month: ISOMonth): ISODate {
 /** The day of the week, 0 for Sunday. */
 export const weekdayOf = (date: ISODate): number =>
   new Date(dateToTime(date)).getUTCDay();
+
+/** How many days a range has, both ends counted: a day to itself is 1. */
+export const daysIn = (start: ISODate, end: ISODate): number =>
+  (dateToTime(end) - dateToTime(start)) / DAY + 1;
+
+/**
+ * Whether every date from `from`, which is free, to another one is free,
+ * either way. It reads day by day and keeps how far it got, so asking for
+ * each day of a month reads each date once.
+ */
+export function freeStretch(
+  from: ISODate,
+  isTaken: (date: ISODate) => boolean,
+): (date: ISODate) => boolean {
+  // The last free day known each way, and whether the next one is taken.
+  const before = { date: from, isLast: false };
+  const after = { date: from, isLast: false };
+  return (date) => {
+    const isBefore = date < from;
+    const end = isBefore ? before : after;
+    const isReached = () => (isBefore ? date >= end.date : date <= end.date);
+    while (!end.isLast && !isReached()) {
+      const next = addDays(end.date, isBefore ? -1 : 1);
+      if (isTaken(next)) end.isLast = true;
+      else end.date = next;
+    }
+    return isReached();
+  };
+}
 
 /** The first day of a date's week, which starts on `weekStart` (0: Sunday). */
 export const startOfWeek = (date: ISODate, weekStart: number): ISODate =>
