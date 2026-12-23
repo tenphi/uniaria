@@ -47,6 +47,8 @@ export interface CalendarProps {
   monthLabel: string;
   yearLabel: string;
   rangeEndPrompt: string;
+  /** Ends a selected day's name on Apple's devices. */
+  selectedLabel: string;
   isDisabled: boolean;
   isReadOnly: boolean;
   isRequired: boolean;

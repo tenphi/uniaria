@@ -28,6 +28,7 @@ import type {
 import { expect } from 'vitest';
 
 import type { FormProps, FormState } from '../form/types';
+import { dateNameOf, saidOnce } from './fixtures';
 import type { CalendarProps, CalendarState } from './types';
 
 type MountedCalendar = Mounted<CalendarProps, CalendarState>;
@@ -167,7 +168,7 @@ function focusedDate(mounted: MountedCalendar): string | null {
   const active = activeElement(mounted);
   if (active?.dataset.element !== 'Day') return null;
   const date = mounted.state().dates[Number(active.dataset.key)] ?? null;
-  expect(active.getAttribute('aria-label')).toBe(date && nameOf(date));
+  expect(dateNameOf(active)).toBe(date && nameOf(date));
   return date;
 }
 
@@ -1614,7 +1615,7 @@ export const calendarConformance = defineConformance<
           template: month(),
           props: { ...BASE, defaultValue: '2026-12-24' },
         });
-        const phrases = await spoken();
+        const phrases = saidOnce(await spoken());
         expect(phrases).toContain('group, Departure');
         expect(phrases).toContain('heading, December 2026, level 2');
         expect(phrases).toContain('grid, December 2026');
