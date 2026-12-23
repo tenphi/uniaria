@@ -107,6 +107,27 @@ test('after a native drag the browser left open, releaseInput lets the next pres
   expect(pressed).toEqual(['pointerdown']);
 });
 
+test('releaseInput takes the mouse off what is next to come under it', async () => {
+  // The next test often puts its own element in the same place. WebKit then
+  // reported a hover nobody made, and a tooltip opened (#505).
+  const PLACE =
+    '<button type="button" style="position: fixed; left: 100px; top: 100px">Here</button>';
+  document.body.innerHTML = PLACE;
+  await pointer.move(document.querySelector('button')!);
+  expect(document.querySelector('button:hover')).not.toBeNull();
+  await releaseInput();
+  document.body.innerHTML = PLACE;
+  const heard: string[] = [];
+  const next = document.querySelector('button')!;
+  for (const type of ['pointerover', 'pointermove', 'mouseover']) {
+    next.addEventListener(type, () => heard.push(type));
+  }
+  // A page looks for what is under the mouse again as it renders.
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  expect(heard).toEqual([]);
+  expect(document.querySelector('button:hover')).toBeNull();
+});
+
 test('after a touch, releaseInput waits until the page takes the mouse for a mouse', async (context) => {
   if (!(await isTouchSupported())) context.skip('touch is Chromium only');
   // In a fast run, the next scenario's mouse came while the page still took

@@ -89,8 +89,8 @@ export const uniPointerUp: BrowserCommand<[button: MouseButton]> = async (
 
 /**
  * Moves the pointer to the page's corner, where nothing rests. The page
- * keeps it where the test file before left it, and what opens there counts
- * as hovered.
+ * keeps it where the scenario or the test file before left it, and what
+ * opens there counts as hovered.
  */
 export const uniPointerReset: BrowserCommand<[]> = async (context) => {
   await context.page.mouse.move(0, 0);
