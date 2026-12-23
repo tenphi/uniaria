@@ -55,6 +55,7 @@ import {
   createRepeatPress,
   createRovingFocus,
   elementEffect,
+  isApple,
   isDevelopmentMode,
   isRtl,
   localeOf,
@@ -179,6 +180,7 @@ export const calendar = defineBehavior({
     monthLabel: prop('Month'),
     yearLabel: prop('Year'),
     rangeEndPrompt: prop('Choose the end date'),
+    selectedLabel: prop('selected'),
     isDisabled: prop(false),
     isReadOnly: prop(false, { attribute: 'readonly' }),
     ...validityProps,
@@ -261,9 +263,18 @@ export const calendar = defineBehavior({
     // The page's language, once an element says it. The server writes
     // `en-US`.
     const inherited = ctx.state('en-US');
+    // VoiceOver leaves `aria-selected` out on a grid's cell, so on Apple's
+    // platforms a selected day's name says it (spec, Announcements). NVDA
+    // reads the attribute, and would say it twice. The server's names are
+    // plain, and the word comes once an element says where it runs.
+    const shouldNameSelected = ctx.state(false);
     elementEffect(ctx, calendarElement, (element) => {
       const read = () => inherited.set(localeOf(element) ?? 'en-US');
-      ctx.batch(read);
+      const view = element.ownerDocument.defaultView;
+      ctx.batch(() => {
+        read();
+        shouldNameSelected.set(view !== null && isApple(view));
+      });
       return watchLanguage(element.ownerDocument, () => ctx.batch(read));
     });
     const locale = () => canonicalLocale(props.locale()) ?? inherited.get();
@@ -842,6 +853,7 @@ export const calendar = defineBehavior({
       isReadOnly,
       hasHeading.get,
       headed.get,
+      shouldNameSelected.get,
     ] as (() => unknown)[]) {
       ctx.watch(read, () => ctx.invalidateItems());
     }
@@ -1014,6 +1026,9 @@ export const calendar = defineBehavior({
         };
       },
       dayHandlers,
+      /** What a selected day's name adds, if anything. */
+      selectedLabel: () =>
+        shouldNameSelected.get() ? props.selectedLabel() : '',
     };
   },
   expose({ api }) {
@@ -1173,11 +1188,15 @@ export const calendar = defineBehavior({
         properties: { textContent: date === null ? '' : names.number(date) },
       };
     }
+    const selected = day.isPicked ? api.selectedLabel() : '';
     const result: DomItemPartProps = {
       attrs: {
         role: 'gridcell',
         tabindex: day.isFocusable ? (day.isTabStop ? '0' : '-1') : undefined,
-        'aria-label': date === null ? undefined : names.day(date),
+        'aria-label':
+          date === null
+            ? undefined
+            : [names.day(date), selected].filter(Boolean).join(', '),
         // Left off the others: NVDA would say "not selected" on every day.
         'aria-selected': day.isPicked ? 'true' : undefined,
         'aria-current': day.isToday ? 'date' : undefined,

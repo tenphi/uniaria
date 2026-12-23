@@ -2941,6 +2941,13 @@
           }
         },
         {
+          "name": "selected-label",
+          "description": {
+            "kind": "markdown",
+            "value": "Ends a picked day's name on Apple's platforms, where VoiceOver doesn't read `aria-selected`. `''` adds nothing."
+          }
+        },
+        {
           "name": "disabled",
           "description": {
             "kind": "markdown",

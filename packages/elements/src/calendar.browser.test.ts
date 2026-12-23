@@ -223,6 +223,48 @@ describe('the selects', () => {
   });
 });
 
+describe("a selected day's name", () => {
+  const names = (host: Element) =>
+    [...host.querySelectorAll('[aria-selected="true"]')].map((each) =>
+      each.getAttribute('aria-label'),
+    );
+
+  it("ends in selectedLabel on Apple's platforms, for every selected day and no other", async () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+    const { host, day } = render(
+      `today="2026-12-23" locale="en-US" selection-mode="range"
+       allows-unavailable-in-range unavailable-dates='["2026-12-09"]'
+       default-value='["2026-12-08", "2026-12-10"]'`,
+    );
+    await settle();
+    expect(names(host)).toEqual([
+      'Tuesday, December 8, 2026, selected',
+      'Thursday, December 10, 2026, selected',
+    ]);
+    // Unavailable, inside the range: not selected.
+    expect(day('Wednesday, December 9, 2026').dataset.inRange).toBe('');
+    // A first end is, and the preview isn't.
+    await pointer.click(day('Monday, December 14, 2026'));
+    await keyboard.press('ArrowRight');
+    expect(names(host)).toEqual(['Monday, December 14, 2026, selected']);
+    expect(day('Tuesday, December 15, 2026').dataset.inRange).toBe('');
+    await keyboard.press('Escape');
+    host.setAttribute('selected-label', 'ausgewählt');
+    await settle();
+    expect(names(host)[0]).toBe('Tuesday, December 8, 2026, ausgewählt');
+    host.setAttribute('selected-label', '');
+    await settle();
+    expect(names(host)[0]).toBe('Tuesday, December 8, 2026');
+  });
+
+  it('is plain elsewhere, where the reader reads aria-selected', async () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Win32');
+    const { host } = render('locale="en-US" default-value="2026-12-10"');
+    await settle();
+    expect(names(host)).toEqual(['Thursday, December 10, 2026']);
+  });
+});
+
 describe('the page', () => {
   it('changes the language of every name with lang', async () => {
     document.documentElement.lang = 'en-US';

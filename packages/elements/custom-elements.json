@@ -7211,6 +7211,13 @@
               "fieldName": "rangeEndPrompt"
             },
             {
+              "name": "selected-label",
+              "description": "Ends a picked day's name on Apple's platforms, where VoiceOver doesn't read `aria-selected`. `''` adds nothing.",
+              "type": { "text": "string" },
+              "default": "\"selected\"",
+              "fieldName": "selectedLabel"
+            },
+            {
               "name": "disabled",
               "description": "No focus, no picks and no other months.",
               "type": { "text": "boolean" },
@@ -7483,6 +7490,14 @@
               "description": "Announced once a range has its first end.",
               "default": "\"Choose the end date\"",
               "attribute": "range-end-prompt"
+            },
+            {
+              "kind": "field",
+              "name": "selectedLabel",
+              "type": { "text": "string" },
+              "description": "Ends a picked day's name on Apple's platforms, where VoiceOver doesn't read `aria-selected`. `''` adds nothing.",
+              "default": "\"selected\"",
+              "attribute": "selected-label"
             },
             {
               "kind": "field",

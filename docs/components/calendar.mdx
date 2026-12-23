@@ -535,7 +535,7 @@ the nearest `lang`, else the browser's. `locale` sets another one, and
 `weekStartsOn` another first day. The calendar is always the Gregorian one.
 
 These are yours to translate: `previousLabel`, `nextLabel`, `monthLabel`,
-`yearLabel` and `rangeEndPrompt`.
+`yearLabel`, `rangeEndPrompt` and `selectedLabel`.
 
 ### On the server
 
@@ -600,6 +600,7 @@ Parts with a key take it in `getItemProps(part, key)`, or as `data-key`.
 | `nextLabel`                | `next-label`                                              | `string`                                                | `'Next'`                  | The Next button's name.                                                                                              |
 | `monthLabel`, `yearLabel`  | `month-label`, `year-label`                               | `string`                                                | `'Month'`, `'Year'`       | The selects' names.                                                                                                  |
 | `rangeEndPrompt`           | `range-end-prompt`                                        | `string`                                                | `'Choose the end date'`   | Announced once a range has its first end.                                                                            |
+| `selectedLabel`            | `selected-label`                                          | `string`                                                | `'selected'`              | Ends a picked day's name on Apple's platforms, where VoiceOver doesn't read `aria-selected`. `''` adds nothing.      |
 | `isDisabled`               | `disabled`                                                | `boolean`                                               | `false`                   | No focus, no picks and no other months.                                                                              |
 | `isReadOnly`               | `readonly`                                                | `boolean`                                               | `false`                   | Nothing can be picked; the days take focus and the months change.                                                    |
 | `isRequired`               | `required`                                                | `boolean`                                               | `false`                   | A date must be picked, which a [Form](./form.mdx) checks.                                                            |
@@ -745,8 +746,10 @@ When the month changes while a day has focus, by an action or by your own
 - **Each week has a short name**, "20 – 26". Without one, VoiceOver reads every
   date of the week when focus enters it.
 - **The picked day has `aria-selected="true"`, and the others have none**, so
-  NVDA doesn't say "not selected" on every day. VoiceOver in Chromium
-  leaves the state out: it reads the day alone, picked or not.
+  NVDA doesn't say "not selected" on every day. VoiceOver leaves
+  the state out, so on Apple's platforms a picked day's name says it:
+  "Wednesday, December 23, 2026, selected". Translate the word with
+  `selectedLabel`.
 - **In a range, every day in it is selected**, except unavailable ones. The
   preview isn't, since nothing is picked yet.
 - **The first end of a range announces `rangeEndPrompt`**, politely: "Choose the

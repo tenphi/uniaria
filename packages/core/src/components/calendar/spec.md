@@ -1,6 +1,7 @@
 # Calendar spec
 
 Status: approved by @tenphi on 2026-12-23
+Changed on 2026-12-23 (owner): `selectedLabel`.
 
 Read the [Dates spec](../dates.md) first: how a date is written, fixed places,
 and what the owner decided.
@@ -111,6 +112,7 @@ December 2026".
 | previousLabel, nextLabel | `string`                                | `'Previous'`, `'Next'`    | no       | —             | The buttons' names.                                                                                  |
 | monthLabel, yearLabel    | `string`                                | `'Month'`, `'Year'`       | no       | —             | Step 2. The selects' names.                                                                          |
 | rangeEndPrompt           | `string`                                | `'Choose the end date'`   | no       | —             | Step 2. Announced once a range has its first end.                                                    |
+| selectedLabel            | `string`                                | `'selected'`              | no       | —             | Ends a selected day's name on Apple's platforms (Announcements). `''` adds nothing.                  |
 | isDisabled, isReadOnly   | `boolean`                               | `false`                   | no       | —             | Read-only days keep focus and paging.                                                                |
 | Field's                  |                                         |                           |          |               | `name`, `isRequired`, `isInvalid`, `labelledBy`, `describedBy`, …                                    |
 
@@ -287,7 +289,12 @@ Unavailable days take focus and can't be picked.
   change.
 - **Keys:** nothing of UniAria's own. The reader reads the day that has focus,
   and its name has the month.
-- **A pick:** nothing where the reader reads `aria-selected` as it changes.
+- **A pick:** nothing of UniAria's own. NVDA reads `aria-selected` as it changes.
+  VoiceOver leaves it out, so on Apple's platforms a selected day's name ends in
+  `selectedLabel`: "Wednesday, December 23, 2026, selected". It reads a new name of
+  the cell with focus, so it says a pick too. Every day with
+  `aria-selected="true"` has the word. The server writes the plain name, and the word
+  comes once the calendar runs.
 - **A range's first end:** `rangeEndPrompt`, politely.
 
 ## Pointer and touch
@@ -347,8 +354,17 @@ A range, tried the same day in React and the elements
 | Arrow Right to a day in the range | "Wednesday, December 23, 2026 23 current date column 4, row 20 – 26"                 | "Wednesday, December 23, 2026, selected, column 4, current date" |
 | Arrow Right into the second month | "Friday, January 1, 2027 1 column 6, row 1 – 2 January 2027 table 7 columns, 7 rows" | "January 2027, table. Friday, January 1, 2027, row 2, column 6"  |
 
-**VoiceOver never says that a day is selected,** in any mode: it leaves
-`aria-selected` out on a `gridcell`. The runs use Chromium, so Safari isn't known.
+That run was without `selectedLabel`: VoiceOver leaves `aria-selected` out on a
+`gridcell`. Three ways to say it, tried with VoiceOver on 2026-12-23
+([run 5](https://github.com/tenphi/uniaria/actions/runs/51376457306)):
+
+| What the day has      | On the pick | On coming back to the day |
+| --------------------- | ----------- | ------------------------- |
+| `aria-selected` alone | not said    | not said                  |
+| `aria-description`    | not said    | "selected"                |
+| the word in its name  | "selected"  | "selected"                |
+
+So the word is in the name. The runs use Chromium: Safari isn't known.
 
 ## Expected spoken output
 

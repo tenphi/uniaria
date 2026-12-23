@@ -96,6 +96,14 @@ describe('unavailable dates', () => {
   });
 });
 
+it("names a selected day plainly on the server, which can't know the platform", () => {
+  const picker = mount({ defaultValue: '2026-12-23' });
+  expect(picker.connectItem('day', '24').attrs).toMatchObject({
+    'aria-label': 'Wednesday, December 23, 2026',
+    'aria-selected': 'true',
+  });
+});
+
 describe('several months', () => {
   it('are there in what the server renders, by name', () => {
     const picker = mount({ visibleMonths: 2 });
