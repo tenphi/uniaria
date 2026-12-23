@@ -30,8 +30,11 @@ export interface SegmentNames {
   text(type: SegmentType, value: number): string;
   /** What a screen reader reads for it: "4 – April", "2 PM". */
   spoken(type: SegmentType, value: number, fields: Fields): string;
-  /** AM (0) or PM (1) for a letter typed, or the word; else `undefined`. */
-  periodOf(text: string): 0 | 1 | undefined;
+  /**
+   * AM (0) or PM (1) for a word, its beginning, or a letter of its own.
+   * `null` for a beginning both words have, `undefined` for another text.
+   */
+  periodOf(text: string): 0 | 1 | null | undefined;
 }
 
 const PART = /^(year|month|day|hour|minute|second|dayPeriod)$/;
@@ -46,8 +49,39 @@ const isRtlLanguage = (locale: string): boolean =>
 /** Engines differ on which space they put, and so does the server. */
 const withPlainSpaces = (text: string) => text.replace(/\s/g, ' ');
 
+export const isLetter = (char: string): boolean => /^[\p{L}\p{M}]$/u.test(char);
+
+/** A text's letters alone, with their marks, which can tell two words apart. */
 const lettersOf = (text: string) =>
-  (text.normalize('NFKC').match(/\p{L}+/gu) ?? []).join('').toLowerCase();
+  (text.normalize('NFKC').match(/[\p{L}\p{M}]+/gu) ?? [])
+    .join('')
+    .toLowerCase();
+
+/** Whether a word starts with `text`; half a composed letter counts. */
+const startsWith = (word: string, text: string) =>
+  word.normalize('NFKD').startsWith(text.normalize('NFKD'));
+
+/**
+ * AM or PM after one letter more, where `letters` are those typed just
+ * before it. It goes on with their word if there is such a word, as the "μ"
+ * in the Greek "πμ" does, and else starts over: "μ" alone is PM.
+ */
+export function typePeriod(
+  letters: string,
+  char: string,
+  periodOf: SegmentNames['periodOf'],
+): { readonly letters: string; readonly period: 0 | 1 | undefined } {
+  let next = letters + char;
+  let period = periodOf(next);
+  if (period === undefined) {
+    next = char;
+    period = periodOf(char);
+  }
+  return {
+    letters: period === undefined ? '' : next,
+    period: period ?? undefined,
+  };
+}
 
 export function formatterOf(
   locale: string,
@@ -154,16 +188,21 @@ export function segmentNames(
     periodOf(text) {
       const typed = lettersOf(text);
       if (typed === '') return undefined;
-      if (typed === 'a' || typed === 'am') return 0;
-      if (typed === 'p' || typed === 'pm') return 1;
       const [am, pm] = periodNames().map(lettersOf) as [string, string];
+      // The language's words come first: AM starts with "p" in Albanian.
       if (typed === am) return 0;
       if (typed === pm) return 1;
-      // One letter: the first the two words don't share.
-      let index = 0;
-      while (index < am.length && am[index] === pm[index]) index++;
-      if (typed === am[index]) return 0;
-      return typed === pm[index] ? 1 : undefined;
+      const isAm = startsWith(am, typed);
+      const isPm = startsWith(pm, typed);
+      if (isAm !== isPm) return isAm ? 0 : 1;
+      if (typed === 'a' || typed === 'am') return 0;
+      if (typed === 'p' || typed === 'pm') return 1;
+      if (isAm) return null;
+      // A letter from inside a word: the first the two don't share.
+      const [own, other] = [[...am], [...pm]];
+      const index = own.findIndex((letter, place) => letter !== other[place]);
+      if (typed === own[index]) return 0;
+      return typed === other[index] ? 1 : undefined;
     },
   };
 }

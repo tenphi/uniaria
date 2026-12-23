@@ -140,8 +140,7 @@ export function parseTime(
   let letters = '';
   const between = text
     .replace(/\d+/g, ' ')
-    .replace(/\p{M}/gu, '')
-    .replace(/\p{L}+/gu, (word) => {
+    .replace(/[\p{L}\p{M}]+/gu, (word) => {
       if (!words.includes(word)) letters += word;
       return '';
     });
@@ -151,7 +150,7 @@ export function parseTime(
   const hour = Number(hours);
   if (letters !== '') {
     const period = periodOf(letters);
-    if (period === undefined || hour < 1 || hour > 12) return null;
+    if (typeof period !== 'number' || hour < 1 || hour > 12) return null;
     return withHour(rest, (hour % 12) + period * 12, cycle);
   }
   if (hour > 23) return null;

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { dateModel } from '../date-input/date-model';
 import type { Fields, Granularity, HourCycle } from '../date-input/segments';
+import { isLetter, typePeriod } from '../date-input/names';
 import {
   isTime,
   recast,
@@ -114,6 +115,9 @@ describe('a pasted time', () => {
     expect(read('午後2:30', 'ja', 12)).toBe('14:30:00');
     expect(read('2:30 μ.μ.', 'el')).toBe('14:30:00');
     expect(read('٢:٣٠ م', 'ar-EG')).toBe('14:30:00');
+    // Its two words differ only in a mark.
+    expect(read('2:30 ප.ව.', 'si')).toBe('14:30:00');
+    expect(read('2:30 පෙ.ව.', 'si')).toBe('02:30:00');
   });
 
   it('is partial with 12 hours and neither AM nor PM', () => {
@@ -177,6 +181,13 @@ describe('a pasted date with a time', () => {
   });
 });
 
+/** Every language the runtime has words for AM and PM in. */
+const LANGUAGES = Intl.DateTimeFormat.supportedLocalesOf(
+  'af am ar as az be bg bn bo br bs ca ccp ce cs cy da de dz ee el en es et eu fa ff fi fil fo fr fur fy ga gd gl gu ha he hi hr hu hy ia id ig is it ja jv ka kk km kn ko ks ku ky lb ln lo lt lv mai mg mi mk ml mn mni mr ms mt my ne nl no om or pa pl ps pt qu rm ro ru sa sd se si sk sl so sq sr su sv sw ta te tg th ti tk to tr tt ug uk ur uz vi wo xh yi yo zh zh-Hant zu'.split(
+    ' ',
+  ),
+);
+
 describe('AM and PM', () => {
   it('are the letters A and P, and the first the words of a language differ in', () => {
     const read = (locale: string, ...letters: string[]) =>
@@ -187,11 +198,39 @@ describe('AM and PM', () => {
       undefined,
       undefined,
     ]);
-    expect(read('ko', '전', '후', '오', 'a')).toEqual([0, 1, undefined, 0]);
-    expect(read('ja', '前', '後', '午')).toEqual([0, 1, undefined]);
+    expect(read('ko', '전', '후', '오', 'a')).toEqual([0, 1, null, 0]);
+    expect(read('ja', '前', '後', '午')).toEqual([0, 1, null]);
     expect(read('el', 'π', 'μ')).toEqual([0, 1]);
-    // Both start with "p" in Lithuanian: P stays PM.
-    expect(read('lt', 'r', 'o', 'p')).toEqual([0, 1, 1]);
+    // Both start with "p" in Lithuanian: P is PM until the next letter.
+    expect(read('lt', 'r', 'o', 'p', 'pr', 'po')).toEqual([0, 1, 1, 0, 1]);
+    // In Albanian only AM does.
+    expect(read('sq', 'p', 'm', 'a')).toEqual([0, 1, 0]);
+  });
+
+  it("are a language's own words, typed letter by letter", () => {
+    expect(LANGUAGES.length).toBeGreaterThan(80);
+    const wrong: string[] = [];
+    for (const locale of LANGUAGES) {
+      const { text, periodOf } = namesOf(locale, 'minute', 12);
+      for (const period of [0, 1] as const) {
+        const word = text('dayPeriod', period);
+        // The same word for both, or none in letters, can't be told apart.
+        if (text('dayPeriod', 0) === text('dayPeriod', 1)) continue;
+        if (!/\p{L}/u.test(word)) continue;
+        // After the other one, whose letters are still remembered.
+        let letters = '';
+        let typed: 0 | 1 | undefined;
+        for (const char of text('dayPeriod', period === 0 ? 1 : 0) + word) {
+          if (!isLetter(char)) continue;
+          const next = typePeriod(letters, char, periodOf);
+          ({ letters } = next);
+          typed = next.period ?? typed;
+        }
+        if (typed !== period) wrong.push(`${locale}: ${word}`);
+        if (periodOf(word) !== period) wrong.push(`${locale}: ${word}, whole`);
+      }
+    }
+    expect(wrong).toEqual([]);
   });
 
   it('are read with the hour, in the language', () => {

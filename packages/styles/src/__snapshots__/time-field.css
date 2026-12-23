@@ -101,7 +101,7 @@
 
 [data-uni="time-field"] [data-element="Segment"]:where(:not([data-uni="time-field"] [data-uni]:not([data-uni="time-field"]) *)):where([data-type="year"]) { inline-size: 4ch; min-inline-size: 4ch; max-inline-size: 4ch; }
 
-[data-uni="time-field"] [data-element="Segment"]:where(:not([data-uni="time-field"] [data-uni]:not([data-uni="time-field"]) *)):where([data-type="dayPeriod"]) { text-align: start; inline-size: 2.25em; min-inline-size: 2.25em; max-inline-size: 2.25em; }
+[data-uni="time-field"] [data-element="Segment"]:where(:not([data-uni="time-field"] [data-uni]:not([data-uni="time-field"]) *)):where([data-type="dayPeriod"]) { text-align: start; inline-size: 2.5em; min-inline-size: 2.5em; max-inline-size: 2.5em; }
 
 @media (not (forced-colors: active)) {
   [data-uni="time-field"] [data-element="Segment"]:where(:not([data-uni="time-field"] [data-uni]:not([data-uni="time-field"]) *)):where([data-focused]) { background-color: var(--uni-accent-fill-color); color: var(--uni-accent-fill-text-color); --current-color: var(--uni-accent-fill-text-color); }

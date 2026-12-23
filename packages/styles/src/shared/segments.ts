@@ -41,7 +41,7 @@ export const segmentFieldStyles: Styles = {
       '': 'fixed 2ch',
       '@own(type=year)': 'fixed 4ch',
       // Letters: "PM", "오후", "p. m.".
-      '@own(type=dayPeriod)': 'fixed 2.25em',
+      '@own(type=dayPeriod)': 'fixed 2.5em',
     },
     // eslint-disable-next-line tasty/consistent-token-usage -- WCAG 2.5.8 counts CSS pixels, whatever the root font size
     blockSize: 'min max(24px, $uni-line-height)',

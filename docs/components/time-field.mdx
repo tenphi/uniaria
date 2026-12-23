@@ -152,7 +152,7 @@ development builds say so once.
 The language decides, and `hourCycle` sets one or the other. With 12 hours:
 
 - **AM and PM are typed** with `A` and `P`, from any segment, or with the
-  language's own letters.
+  language's own words, such as `πμ` in Greek.
 - **They are never guessed:** `2:30` alone isn't a time yet, and the value stays
   `null`.
 - **Hours from `13` to `19`, and `00`,** become the ones they are: 13 is 1 PM.
@@ -272,19 +272,19 @@ layout. The styles key on the root, so wrap the parts in one
 
 ## Keyboard
 
-| Key                   | Behavior                                                                                                                      |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| a digit               | Fills the segment. Focus moves on once no more digits fit: with 12 hours, `2` is a whole hour, and `1` waits for more.        |
-| `:` `.` Space         | Finishes a segment with something in it, and moves on. After focus moved on by itself, it does nothing.                       |
-| `A`, `P`              | AM or PM, from any segment.                                                                                                   |
-| ArrowUp, ArrowDown    | One more or less, round at the ends. An empty segment starts at its lowest or its highest. In AM/PM, it changes to the other. |
-| Page Up, Page Down    | 3 hours, 15 minutes or 15 seconds.                                                                                            |
-| Home, End             | The segment's lowest or highest value.                                                                                        |
-| ArrowLeft, ArrowRight | The segment beside it, as seen on screen.                                                                                     |
-| Tab                   | The next segment: each is a tab stop, as in `<input type="time">`.                                                            |
-| Backspace             | Takes away the last digit, then empties the segment, then moves back.                                                         |
-| Delete                | Empties the segment.                                                                                                          |
-| Enter                 | Submits the form.                                                                                                             |
+| Key                   | Behavior                                                                                                                                     |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| a digit               | Fills the segment. Focus moves on once no more digits fit: with 12 hours, `2` is a whole hour, and `1` waits for more.                       |
+| `:` `.` Space         | Finishes a segment with something in it, and moves on. After focus moved on by itself, it does nothing.                                      |
+| `A`, `P`              | AM or PM, from any segment. The language's own words work too, letter by letter, and come first: in Albanian, where AM is `p.d.`, `P` is AM. |
+| ArrowUp, ArrowDown    | One more or less, round at the ends. An empty segment starts at its lowest or its highest. In AM/PM, it changes to the other.                |
+| Page Up, Page Down    | 3 hours, 15 minutes or 15 seconds.                                                                                                           |
+| Home, End             | The segment's lowest or highest value.                                                                                                       |
+| ArrowLeft, ArrowRight | The segment beside it, as seen on screen.                                                                                                    |
+| Tab                   | The next segment: each is a tab stop, as in `<input type="time">`.                                                                           |
+| Backspace             | Takes away the last digit, then empties the segment, then moves back.                                                                        |
+| Delete                | Empties the segment.                                                                                                                         |
+| Enter                 | Submits the form.                                                                                                                            |
 
 - **Paste** fills the time from `14:30`, `2:30 PM`, or as the language writes it.
   An hour of two digits without AM or PM is one of 24 hours. After `2:30`, focus

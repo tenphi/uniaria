@@ -93,6 +93,60 @@ it('keeps a time typed before the page says its language', async () => {
   expect(minute!.value).toBe('30');
 });
 
+it("takes the language's own words for AM and PM, by key, from any segment", async () => {
+  // Malay: PG and PTG. Each letter alone could be either's.
+  const { host, segments } = render('time', 'locale="ms"', 3);
+  await settle();
+  const type = async (text: string) => {
+    for (const char of text) await keyboard.press(char);
+  };
+  const value = () => (host as HTMLElementTagNameMap['uni-time-field']).value;
+  segments[0]!.focus();
+  await type('930ptg');
+  expect(value()).toBe('21:30');
+  await type('pg');
+  expect(value()).toBe('09:30');
+  // Its dots belong to the word.
+  segments[1]!.focus();
+  await type('p.t.g.');
+  expect(value()).toBe('21:30');
+  expect(document.activeElement).toBe(segments[1]);
+  await type('pg');
+  expect(value()).toBe('09:30');
+  // Another key in between ends the word: "g" alone is AM's.
+  await type('pt');
+  expect(value()).toBe('21:30');
+  await keyboard.press('ArrowUp');
+  await type('g');
+  expect(value()).toBe('09:31');
+});
+
+it('makes one change of a word that comes at once', async () => {
+  // Greek: "πμ" starts with AM's letter and ends with PM's.
+  const { host, segments } = render(
+    'time',
+    'locale="el" default-value="21:30"',
+    3,
+  );
+  await settle();
+  const changes: unknown[] = [];
+  host.addEventListener('valuechange', (event) =>
+    changes.push((event as CustomEvent).detail),
+  );
+  const period = segments[2]!;
+  const write = (text: string) => {
+    period.focus();
+    period.value = text;
+    period.dispatchEvent(
+      new InputEvent('input', { bubbles: true, data: text }),
+    );
+  };
+  write('πμ');
+  expect(changes).toEqual(['09:30']);
+  write('Μ.Μ.');
+  expect(changes).toEqual(['09:30', '21:30']);
+});
+
 it('says in development when segments are missing, for a language with AM and PM', async () => {
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   const said = () =>

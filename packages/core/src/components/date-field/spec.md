@@ -186,7 +186,7 @@ form's `validationMessages` already has, as NumberField does:
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | a digit               | Fills the segment. Focus moves on once no more digits fit: `4` is a whole month, `1` waits for more.                                  |
 | `/` `.` `-` `:` Space | Finishes a segment with something in it, and moves on.                                                                                |
-| `A`, `P`              | AM or PM, from any segment of a time with 12 hours. The language's own letters work too.                                              |
+| `A`, `P`              | AM or PM, from any segment of a time with 12 hours. The language's own words work too, letter by letter, and come first.              |
 | Arrow Up, Down        | One more or less. Goes round at the ends. An empty segment starts at today's date; an empty hour or minute, at its lowest or highest. |
 | Page Up, Page Down    | A bigger step: 5 years, 3 months, 7 days, 3 hours, 15 minutes, 15 seconds.                                                            |
 | Home, End             | The segment's lowest or highest value. The year has none: they do nothing there.                                                      |
@@ -224,10 +224,16 @@ Settled while building a time:
   PM going down. Home is AM and End is PM.
 - **`A` and `P` from another segment** finish what is typed there, and focus
   stays. In the AM/PM segment, focus moves on if another segment follows.
-- **The language's own letter** is the first one its two words don't share: 전 and
-  후 for 오전 and 오후. A whole word counts too, as an input method writes it. `A`
-  and `P` come first, so in Lithuanian, whose words both start with "p", `P` is
-  PM.
+- **The language's own words** can be typed letter by letter, from any segment. A
+  letter that goes on with the word typed so far is read with it: in Greek "πμ"
+  is AM, though "μ" alone is PM. One that doesn't starts over. A digit, a step,
+  Backspace and focus moving on forget the letters, and a dot in "p.m." is the
+  word's. A word that comes at once, as an input method writes it, is one change.
+- **The language's words come before `A` and `P`.** In Albanian AM is "p.d.", so
+  `P` is AM there. In Lithuanian both words start with "p", so `P` is PM until the
+  next letter says otherwise: "pr" is AM.
+- **A letter from inside a word** counts alone when only one of the two has it
+  there: 전 and 후 for 오전 and 오후.
 - **Page keys add** 3 hours or 15 minutes and don't round: 22:50 goes to 22:05.
 - **A pasted time** is `14:30`, `2:30 PM`, or as the language writes it. Without
   AM/PM, an hour of two digits is one of 24 (`02:30` is 2:30 AM), and `2:30`

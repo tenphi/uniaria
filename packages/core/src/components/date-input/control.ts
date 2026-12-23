@@ -60,6 +60,7 @@ import type {
 } from '../../runtime';
 import { bindable, prop } from '../../runtime';
 import { submitImplicitly } from './implicit-submit';
+import { isLetter, typePeriod } from './names';
 import type {
   Fields,
   Granularity,
@@ -441,6 +442,8 @@ export function setupSegments(
   const focusedPlace = ctx.state<number | null>(null);
   /** The place focus moved on to when the one before it was full. */
   let advancedTo: number | null = null;
+  /** The letters of AM or PM typed one after the other. */
+  let letters = '';
   const selectText = (element: HTMLInputElement) => {
     const select = () => {
       if (isFocused(element)) element.select();
@@ -500,33 +503,45 @@ export function setupSegments(
   const type = (from: number, text: string, change: ChangeOptions) => {
     let index = from;
     let news: string | undefined;
-    for (const char of text.normalize('NFKC')) {
+    let period: 0 | 1 | undefined;
+    const chars = [...text.normalize('NFKC')];
+    for (const [at, char] of chars.entries()) {
       const place = typeAt(index);
       if (!place) break;
       const wasAdvanced = advancedTo === index;
       const digit = digitOf(char);
       if (digit === null) {
         const { cycle, periodOf } = names();
-        // Without a time, the cycle is 24.
-        const period = cycle === 12 ? periodOf(char) : undefined;
-        if (period === undefined && !SEPARATOR.test(char)) continue;
-        advancedTo = null;
-        if (period !== undefined) {
-          // AM and PM, from any segment.
+        // AM and PM, from any segment. Without a time, the cycle is 24.
+        if (cycle === 12 && isLetter(char)) {
+          const typed = typePeriod(letters, char, periodOf);
+          ({ letters } = typed);
+          period = typed.period ?? period;
+          // A word that comes at once is one change, made at its end.
+          const following = chars[at + 1];
+          if (following !== undefined && isLetter(following)) continue;
+          if (period === undefined) continue;
+          advancedTo = null;
           const next = finished();
           const isNew = numberIn('dayPeriod', next) !== period;
           edit({ ...next, dayPeriod: period }, null, change);
+          period = undefined;
           if (place !== 'dayPeriod') {
             if (isNew) news = spokenOf('dayPeriod');
           } else if (hasPlace(index + 1)) advancedTo = ++index;
           continue;
         }
+        if (!SEPARATOR.test(char)) continue;
+        // A dot in "p.m." is the word's.
+        if (char === '.' && letters !== '') continue;
+        advancedTo = null;
         // It moved on already when the digits before it were enough.
         if (wasAdvanced || textOf(place) === '') continue;
         finish(change);
         if (hasPlace(index + 1)) index++;
         continue;
       }
+      letters = '';
       if (place === 'dayPeriod') continue;
       advancedTo = null;
       const { cycle } = names();
@@ -570,9 +585,13 @@ export function setupSegments(
     }
     if (news !== undefined) say(from, news);
     const target = advancedTo;
+    const word = letters;
     focusPlace(index);
-    // Focus arriving forgets it, whoever moved it.
-    ctx.afterFlush(() => (advancedTo = target));
+    // Focus arriving forgets both, whoever moved it.
+    ctx.afterFlush(() => {
+      advancedTo = target;
+      letters = word;
+    });
   };
   /** The number half typed digits are so far; none below the lowest. */
   const started = (text: string, lowest: number): number | null =>
@@ -580,6 +599,7 @@ export function setupSegments(
 
   /** Backspace takes the last digit; the rest empties the segment. */
   const remove = (index: number, isDigit: boolean, change: ChangeOptions) => {
+    letters = '';
     const place = typeAt(index);
     if (!place) return;
     const value = numberIn(place);
@@ -607,6 +627,7 @@ export function setupSegments(
     PageDown: [-1, true],
   };
   const step = (index: number, event: KeyboardEvent) => {
+    letters = '';
     const place = typeAt(index)!;
     const { cycle } = names();
     const before = finished();
@@ -638,6 +659,7 @@ export function setupSegments(
   };
 
   const paste = (index: number, text: string, event: Event) => {
+    letters = '';
     const pasted = model.parse(text, names());
     if (pasted === null) return;
     const next = { ...finished(), ...pasted };
@@ -800,6 +822,7 @@ export function setupSegments(
     {
       focusin(event, key) {
         advancedTo = null;
+        letters = '';
         focusedPlace.set(Number(key));
         selectText(event.target as HTMLInputElement);
       },
