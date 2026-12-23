@@ -208,6 +208,21 @@ days and segments, as Select's. `data-range` on the root and the wrapper of a ra
 DateField's, with `isFocusWithin` for the calendar too, `isOpen`, and Calendar's
 `month`, `heading`, `dates`, `canGoPrevious` and `canGoNext`.
 
+## What screen readers say
+
+Tried on 2026-12-23 with the built component in Chromium, the same in React and the
+element ([run](https://github.com/tenphi/uniaria/actions/runs/51445670267)):
+
+| What happens              | VoiceOver                                                                                                             | NVDA                                                                                             |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Shift + Tab to the button | "Choose date, Tuesday, December 15, 2026 dialog pop up collapsed button Due date group"                               | "Due date, grouping. Choose date, Tuesday, December 15, 2026, button, collapsed, opens dialog"   |
+| Enter opens the calendar  | "Due date dialog Tuesday, December 15, 2026, selected 15 column 3, row 13 – 19 December 2026 table 7 columns, 6 rows" | "Due date, dialog. December 2026, table. Tuesday, December 15, 2026, selected, …"                |
+| Arrow Right               | "Wednesday, December 16, 2026 16 column 4, row 13 – 19"                                                               | "Wednesday, December 16, 2026, column 4"                                                         |
+| Enter picks the day       | "Choose date, Wednesday, December 16, 2026 dialog pop up collapsed button Due date group"                             | "Due date, grouping. Choose date, Wednesday, December 16, 2026, button, collapsed, opens dialog" |
+
+Both say the group with the button, so the button's own name doesn't need the label.
+iOS wasn't tried.
+
 ## Expected spoken output
 
 To be confirmed by the conformance scenarios:
