@@ -1,5 +1,6 @@
 /** Form's conformance suites against the Vue adapter. */
 
+import { calendar } from '@uniaria/core/calendar';
 import { checkbox } from '@uniaria/core/checkbox';
 import { checkboxGroup } from '@uniaria/core/checkbox-group';
 import { field } from '@uniaria/core/field';
@@ -15,6 +16,7 @@ import { textField } from '@uniaria/core/text-field';
 import { runComponent } from '../conformance-run';
 
 runComponent(form, [
+  calendar,
   checkbox,
   checkboxGroup,
   field,

@@ -168,6 +168,11 @@
       "types": "./dist/toast-region/index.d.ts",
       "default": "./dist/toast-region/index.js"
     },
+    "./calendar": {
+      "uniaria-source": "./src/components/calendar/index.ts",
+      "types": "./dist/calendar/index.d.ts",
+      "default": "./dist/calendar/index.js"
+    },
     "./tag-field": {
       "uniaria-source": "./src/components/tag-field/index.ts",
       "types": "./dist/tag-field/index.d.ts",

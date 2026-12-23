@@ -10,6 +10,7 @@ import { runConformance } from '@uniaria/testing/browser';
 
 import './autocomplete';
 import './button';
+import './calendar';
 import './checkbox';
 import './checkbox-group';
 import './combobox';

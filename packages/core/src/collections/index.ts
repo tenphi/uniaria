@@ -21,6 +21,7 @@ export type {
   NavigationKeyInput,
 } from './navigation';
 export { gridMove } from './grid';
+export type { DateMatcher, UnavailableDates } from './dates';
 export {
   cellRange,
   cellRangeChanges,

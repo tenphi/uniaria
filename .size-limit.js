@@ -60,6 +60,7 @@ const COMPONENTS = {
   menu: 'menu',
   'tag-group': 'tagGroup',
   'toast-region': 'toastRegion',
+  'calendar': 'calendar',
   'tag-field': 'tagField',
   tree: 'tree',
 };
