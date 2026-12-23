@@ -60,6 +60,4 @@ that reacts needs a custom element or a script:
   component, and that found problems still open: in Menu
   ([#481](https://github.com/tenphi/uniaria/issues/481),
   [#482](https://github.com/tenphi/uniaria/issues/482)) and Tabs
-  ([#479](https://github.com/tenphi/uniaria/issues/479)). Splitter's second
-  step, approved on 2026-12-08, isn't built yet: a hit area wider than the
-  handle, and handles that cross.
+  ([#479](https://github.com/tenphi/uniaria/issues/479)).

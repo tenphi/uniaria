@@ -178,6 +178,11 @@ export interface DragOptions {
    * press it refuses is left alone, its default and focus included.
    */
   shouldStart?(event: PointerEvent): boolean;
+  /**
+   * Whether the press focuses the part, when it can take focus; `true`. Two
+   * parts one press drags can't both have it.
+   */
+  shouldFocus?(): boolean;
   /** The drag starts; `false` lets the press go, like a drag that can't start. */
   onDragStart?(detail: DragDetail): boolean | void;
   onDrag?(detail: DragDetail): void;
@@ -420,6 +425,7 @@ export function createDrag(
     // as a press's would.
     event.preventDefault();
     if (
+      (options.shouldFocus?.() ?? true) &&
       element.ownerDocument.activeElement !== element &&
       isFocusable(element)
     ) {

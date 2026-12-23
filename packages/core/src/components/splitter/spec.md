@@ -47,7 +47,7 @@ working, though they are no longer needed.
 - **Level:** a control (composition spec, Two levels): no Field, no form
   value.
 
-The additions of 2026-12-08 are built in two steps, each with its own
+The additions of 2026-12-08 were built in two steps, each with its own
 conformance scenarios and pull requests:
 
 1. **Saved layouts and disabled handles** ([Saving the
@@ -400,15 +400,18 @@ while a handle is on it.
   area, drags the handle as a press on it does: its default is prevented,
   the handle takes focus, and the pointer is captured. The click its
   release causes doesn't reach that content: `dom/` stops it, as the layer
-  stack stops a press outside a popup (UI SDK).
+  stack stops a press outside a popup (UI SDK). A double-click there is one
+  on the handle.
 - **Left alone:** a press the page prevented, any but the main button, a
   second touch, a press on a scrollbar (a panel's own often sits at the
   handle), and a press on a dialog, a popover or a menu open above the
   splitter, even one whose markup sits in a panel: a hit area covers its
-  splitter's content, not what is laid over it.
+  splitter's content, not what is laid over it. Laid over it is an open
+  `<dialog>` or popover, and anything `position: fixed`.
 - **Hover.** A mouse or a pen within the hit area marks the handle
   `data-hovered`, as on its box, and shows the cursor. A touch hovers
-  nothing.
+  nothing. Over an `<iframe>` beside the handle the page hears no pointer,
+  so there is neither a hover nor a press there.
 - A disabled handle, and every handle of a disabled splitter, has none.
 
 ### Handles that cross
@@ -663,8 +666,9 @@ React Aria has no splitter.
   cursor sheet, the way `dom/scroll-lock.ts` adopts its own. Its state is
   per document under `Symbol.for('@uniaria/resize-handles/v1')`, so two
   copies of UniAria share it. `docs/_internal/interaction-layer.md` gains
-  its section. `createDrag` itself doesn't change: it already takes a press
-  from any listener and follows the pointer from the document.
+  its section. `createDrag` already takes a press from any listener and
+  follows the pointer from the document; it gains `shouldFocus()`, since
+  only the nearer of two crossing handles takes focus.
 - **`@uniaria/core/preferences`:** none; the splitter uses
   `createPreference` and its storages as they are.
 - **`@uniaria/styles`** (owner, 2026-12-08, #362): the handle's `::before`

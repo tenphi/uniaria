@@ -463,38 +463,28 @@ On the custom element, read `element.layout` or
 
 ## Styling
 
-| Attribute                            | On                   | When                                                                         |
-| ------------------------------------ | -------------------- | ---------------------------------------------------------------------------- |
-| `data-uni="splitter"`                | root                 | Always.                                                                      |
-| `data-element="Panel"`, `"Handle"`   | the other parts      | Always.                                                                      |
-| `data-orientation`                   | every part           | `horizontal` or `vertical`. Always present.                                  |
-| `data-dragging`                      | every part; a handle | A drag is on; on a handle, that handle is dragged. Set a cursor on the root. |
-| `data-hovered`                       | handle               | A mouse or pen is over the handle.                                           |
-| `data-focused`, `data-focus-visible` | handle               | The handle has focus; from the keyboard.                                     |
-| `data-collapsed`                     | panel                | The panel is at its collapsed size.                                          |
-| `data-collapsible`                   | panel                | The panel can collapse.                                                      |
-| `data-disabled`                      | every part; a handle | The splitter is disabled; on a handle alone, that handle is.                 |
+| Attribute                            | On                   | When                                                         |
+| ------------------------------------ | -------------------- | ------------------------------------------------------------ |
+| `data-uni="splitter"`                | root                 | Always.                                                      |
+| `data-element="Panel"`, `"Handle"`   | the other parts      | Always.                                                      |
+| `data-orientation`                   | every part           | `horizontal` or `vertical`. Always present.                  |
+| `data-dragging`                      | every part; a handle | A drag is on; on a handle, that handle is dragged.           |
+| `data-hovered`                       | handle               | A mouse or pen is over the handle or its hit area.           |
+| `data-focused`, `data-focus-visible` | handle               | The handle has focus; from the keyboard.                     |
+| `data-collapsed`                     | panel                | The panel is at its collapsed size.                          |
+| `data-collapsible`                   | panel                | The panel can collapse.                                      |
+| `data-disabled`                      | every part; a handle | The splitter is disabled; on a handle alone, that handle is. |
 
 State attributes are present or absent, never `"false"`. The look of a
-handle is yours: its size, line, grip and cursor. A thin handle is easier to
-reach with a wider area a pseudo-element draws around it, since the handle
-is what the pointer presses:
+handle is yours: its size, line and grip. A line of 1 pixel is enough, since
+UniAria takes the presses around it ([Hit area and
+cursor](#hit-area-and-cursor)):
 
 ```css
 [data-uni='splitter'] [data-element='Handle'] {
   flex: none;
   width: 1px;
-  position: relative;
   background: gray;
-  cursor: col-resize;
-}
-[data-uni='splitter'] [data-element='Handle']::before {
-  content: '';
-  position: absolute;
-  inset: 0 -4px;
-}
-[data-uni='splitter'][data-dragging] {
-  cursor: col-resize;
 }
 ```
 
@@ -508,14 +498,33 @@ every part, as in the demo above, whose CSS tab holds only the page's layout.
 The styles key on the root, so wrap the parts in one
 (`data-uni="splitter"` inside `<uni-splitter>`). A handle is a hairline in
 the border color, the accent's border while the pointer is over it or drags
-it, with the focus ring around it on keyboard focus. Its pointer area is 8
-pixels across, centered on the line, and 24 under a coarse pointer. The
-cursor is the resize one on the handle, and on the whole splitter while a
-drag is on. Disabled, the splitter or a handle on its own, the line takes
-the disabled border color, the handle the default cursor and no area
-beyond the line. Panels scroll
-their content, and ease their size when a key or a collapse changes it,
-never during a drag.
+it, with the focus ring around it on keyboard focus. Disabled, the splitter
+or a handle on its own, the line takes the disabled border color. Panels
+scroll their content, and ease their size when a key or a collapse changes
+it, never during a drag.
+
+## Hit area and cursor
+
+A handle takes the presses around it, so a thin line is easy to grab:
+
+- **10 pixels across** for a mouse or a pen and **24 for a touch**,
+  centered on the handle, and as far past its ends. A wider handle takes only
+  its own box.
+- **A press beside the handle** drags it as one on it does, and clicks
+  nothing under it.
+- **What keeps its presses:** a scrollbar, a dialog, a popover or anything
+  fixed over the splitter, and content whose `pointerdown` handler calls
+  `preventDefault()`. An `<iframe>` keeps its own too: the page doesn't hear
+  them.
+- **Handles that cross.** Where a nested splitter's handle meets its
+  parent's, one press drags both, each along its own way. The nearer takes
+  focus.
+- **The cursor** shows on the whole page while a handle is hovered or
+  dragged: `col-resize` or `row-resize`, one that points the only way the
+  handle can still go at its limit, and `move` where two cross. Any `cursor`
+  you set outside a cascade layer wins.
+
+A disabled handle has no hit area and no cursor.
 
 ## Keyboard
 
@@ -600,7 +609,7 @@ React Aria has no splitter.
   only for the last eight, and a key with a comma in it gets its own.
 - **Disabling one handle**, as UI SDK's handle `disabled`: moves stop at
   it, and an agent can't move panels across it.
-- **No hit area beyond the handle** and no cursor on the whole page, which
-  UI SDK has: your CSS sizes the handle and sets the cursor.
+- **The cursor yields to yours.** UI SDK's hit area and page cursor are the
+  model, but its cursor rule is `!important`.
 - **Server HTML** carries the handles' values when the sizes are in
   percent. UI SDK renders none.

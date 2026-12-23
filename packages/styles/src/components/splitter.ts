@@ -6,25 +6,16 @@ import type { Styles } from '@tenphi/tasty';
  * over it or drags it, and the focus ring around it on keyboard focus.
  * The line is the handle's border on a box of no size, so forced colors
  * keep it; there it turns `Highlight` in use. Disabled, it takes the
- * disabled theme's border (`GrayText` under forced colors) and the default
- * cursor, as other controls show disabled.
+ * disabled theme's border (`GrayText` under forced colors).
  *
- * The handle is what the pointer presses, so a `::before` widens it to 8
- * pixels across, centered on the line, and to 24 under a coarse pointer
- * (WCAG 2.5.8), over the panels' edges; a disabled handle, the splitter's
- * or one on its own, keeps only the line. The cursor is the resize one on
- * the handle, and on the whole splitter while a drag is on. Panels scroll
- * their content, so a panel collapsed to nothing shows none of it, and
- * ease their size when a key or a collapse changes it, never while a drag
- * is on. UniAria writes the layout itself inline: nothing here sizes a
- * panel.
+ * Nothing here widens the line for the pointer or sets a cursor: UniAria's
+ * hit area takes the presses around it, and its cursor shows on the whole
+ * page (Splitter spec, Hit area and cursor). Panels scroll their content, so
+ * a panel collapsed to nothing shows none of it, and ease their size when a
+ * key or a collapse changes it, never while a drag is on. UniAria writes the
+ * layout itself inline: nothing here sizes a panel.
  */
 export const splitterStyles = {
-  cursor: {
-    '': false,
-    dragging: 'col-resize',
-    'dragging & orientation=vertical': 'row-resize',
-  },
   userSelect: { '': false, dragging: 'none' },
 
   // Every part carries the splitter's state attributes, so the parts read
@@ -76,35 +67,9 @@ export const splitterStyles = {
       '@own(focus-visible)': '1ow #uni-accent-outline',
       '@own(focus-visible) & @uni-forced-colors': '1ow Highlight',
     },
-    cursor: {
-      '': 'col-resize',
-      '@own(orientation=vertical)': 'row-resize',
-      '@own(disabled)': 'default',
-    },
     transition: {
       '': 'border $uni-transition',
       '@uni-reduced-motion': false,
-    },
-
-    // The area a press reaches, centered on the line. A pseudo-element has
-    // no state of its own, so the handle sets its insets. A disabled handle
-    // takes no press, so it leaves the panels' edges to them.
-    '$uni-handle-inline-inset': {
-      '': '-4px',
-      '@uni-coarse-pointer': '-12px',
-      '@own(orientation=vertical) | @own(disabled)': '0',
-    },
-    '$uni-handle-block-inset': {
-      '': '0',
-      '@own(orientation=vertical)': '-4px',
-      '@own(orientation=vertical) & @uni-coarse-pointer': '-12px',
-      '@own(disabled)': '0',
-    },
-    '&::before': {
-      content: '""',
-      position: 'absolute',
-      inlineInset: '$uni-handle-inline-inset',
-      blockInset: '$uni-handle-block-inset',
     },
   },
 } satisfies Styles;
