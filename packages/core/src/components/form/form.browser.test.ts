@@ -148,6 +148,34 @@ it('checks on blur and shows the first error', async () => {
   expect(error.hidden).toBe(true);
 });
 
+/** The error's label and text, as the live region holds them. */
+const announced = () =>
+  [
+    ...document.querySelectorAll(
+      '[data-uni-live-announcer] [aria-live="polite"] > *',
+    ),
+  ].map((message) => message.getAttribute('aria-labelledby'));
+
+it('announces an error shown on blur after focus has landed, not with it', async () => {
+  const { input, error, submit } = signup();
+  input.focus();
+  submit.focus();
+  await expect.poll(() => error.hidden).toBe(false);
+  const ids = `${document.querySelector('label')!.id} ${error.id}`;
+  expect(announced()).toEqual([]);
+  await expect.poll(announced).toEqual([ids]);
+});
+
+it("doesn't announce it when focus came back: the control reads its error", async () => {
+  const { input, error, submit } = signup();
+  input.focus();
+  submit.focus();
+  await expect.poll(() => error.hidden).toBe(false);
+  input.focus();
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  expect(announced()).toEqual([]);
+});
+
 it('focuses the first invalid field after a failed submit', async () => {
   let failed: unknown;
   const { input, submit } = signup({

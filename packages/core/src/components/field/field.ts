@@ -56,6 +56,14 @@ const PARTS: readonly FieldPart[] = [
 
 const NO_ERRORS: readonly unknown[] = Object.freeze([]);
 
+/**
+ * How long an error shown on blur waits before it is announced, in ms. The
+ * blur comes before focus lands: sent at once, VoiceOver read the error alone
+ * or not at all in 2 of 3 tries, and both in 6 of 6 after 100 or 300 ms (real
+ * VoiceOver, 2026-12-23).
+ */
+const BLUR_DELAY = 100;
+
 const flag = (isOn: boolean): string | undefined => (isOn ? '' : undefined);
 
 /** Ids joined for an `aria-*` reference; `undefined` when there are none. */
@@ -561,16 +569,23 @@ export const field = defineBehavior({
           );
         }
       });
+    let blurTimer: ReturnType<typeof setTimeout> | undefined;
+    ctx.effect(() => () => clearTimeout(blurTimer));
     ctx.watch(shownError, (error, previous) => {
       if (error === null || error === undefined) return;
       const cause = view()?.cause;
       const hasFocus = isFocusWithin();
-      // On blur, focus is on the next field already: the message names its
-      // own field, and waits for the reader to finish that one (#484). A
-      // blur the press on a submit button caused is the submit's, which
-      // moves focus to it.
+      // On blur, focus moves on to another field: the message names its own
+      // field, and comes once the reader has started on that one, politely, so
+      // it reads both (#484). A blur the press on a submit button caused is the
+      // submit's, which moves focus to it.
       if (cause === 'blur') {
-        if (!bound()?.api.isSubmitPressed()) say(true);
+        if (bound()?.api.isSubmitPressed()) return;
+        clearTimeout(blurTimer);
+        blurTimer = setTimeout(() => {
+          // Focus that came back reads the error with the control.
+          if ((shownError() ?? null) !== null && !isFocusWithin()) say(true);
+        }, BLUR_DELAY);
         return;
       }
       // New text while the control has focus: its description holds it.
