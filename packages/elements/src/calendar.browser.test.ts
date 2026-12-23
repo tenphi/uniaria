@@ -128,7 +128,9 @@ describe('properties and events', () => {
   });
 
   it('a cancelled change goes back, and a cancelled month keeps focus', async () => {
-    const { host, day, heading, selected } = render();
+    const { host, day, heading, selected } = render(
+      'today="2027-01-15" default-month="2026-12" locale="en-US"',
+    );
     for (const name of ['valuechange', 'monthchange']) {
       host.addEventListener(name, (event) => event.preventDefault());
     }
@@ -138,12 +140,10 @@ describe('properties and events', () => {
     await keyboard.press('ArrowRight');
     expect(heading()).toBe('December 2026');
     expect(document.activeElement).toBe(last);
-    // The date it was going to is forgotten.
+    // The date it was going to is forgotten: Tab's day takes focus.
     host.month = '2027-01';
     await settle();
-    expect(document.activeElement?.getAttribute('aria-label')).not.toBe(
-      'Friday, January 1, 2027',
-    );
+    expect(document.activeElement).toBe(day('Friday, January 15, 2027'));
   });
 });
 

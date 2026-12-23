@@ -524,6 +524,9 @@ never picks. Escape is left alone, so a dialog around the calendar closes.
 Tab lands on the day focused last while its month is shown, else on the picked
 day, else on today, else on the month's first day that can be focused.
 
+When the month changes while a day has focus, by an action or by your own
+`month`, focus goes to that same day. Focus elsewhere stays where it is.
+
 ## Accessibility
 
 - **A name.** Render a `label` part, or give the root an `aria-label`.

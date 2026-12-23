@@ -356,18 +356,27 @@ export const calendar = defineBehavior({
     // while its month is shown.
     const remembered = ctx.state<ISODate | null>(null);
 
+    /**
+     * Focuses a place once the cells are written: a reader reads the name
+     * they have when focus arrives. It is remembered here, since a cell that
+     * has focus already, now with another date, hears no `focusin`.
+     */
+    const focusPlace = (place: string) => {
+      remembered.set(dateAt(place));
+      ctx.afterFlush(() => roving.focus(place));
+    };
+
     // Before roving focus follows the same change: the places hold other
-    // dates now, so it forgets the place focused last.
+    // dates now, so it forgets the place focused last. Focus on a day goes to
+    // the date a key asked for, else to the day Tab lands on: never to
+    // whatever is in its cell now, which may be nothing.
     ctx.watch(layout, () => {
-      const place = placeOf(target?.date);
-      if (place !== null) {
-        forgetTarget();
-        // Once the cells are written: a reader reads the name they have when
-        // focus arrives.
-        ctx.afterFlush(() => roving.focus(place));
-      } else if (roving.focusedKey() === null) {
-        roving.setTabStop(null);
-      }
+      const asked = placeOf(target?.date);
+      if (asked !== null) forgetTarget();
+      else roving.setTabStop(null);
+      const place =
+        asked ?? (roving.focusedKey() === null ? null : roving.tabStop());
+      if (place !== null) focusPlace(place);
       ctx.invalidateItems();
     });
     // A value set from outside takes the tab stop, unless focus is on a day.
@@ -435,8 +444,8 @@ export const calendar = defineBehavior({
         // The key is taken; focus follows the month (above).
         return key;
       },
-      // The place that had focus is empty in this month: the day Tab would
-      // land on, rather than the next place.
+      // The day with focus is outside new limits: the day Tab lands on,
+      // rather than the next place.
       fallback() {
         roving.setTabStop(null);
         const stop = roving.tabStop();
@@ -653,7 +662,7 @@ export const calendar = defineBehavior({
         if (place === null) {
           if (isFocused) focusIn(shown, changeOf('action'));
           else requestMonth(monthOf(shown), changeOf('action'));
-        } else if (isFocused) roving.focus(place);
+        } else if (isFocused) focusPlace(place);
         else roving.setTabStop(null);
         return true;
       },

@@ -201,6 +201,9 @@ Unavailable days take focus and can't be picked.
   date, if its month is shown; else today; else the first day of the month that
   can take focus. A value set from outside makes it the selected date again.
 - **Previous and Next** keep focus, at a limit too.
+- **When the month changes under a day with focus,** other than by a key
+  (`next()`, `showDate()`, an agent, a controlled `month`), focus goes to the
+  day Tab lands on, so never to an empty cell. Focus elsewhere stays there.
 - **Paging with keys** moves focus to a day of the new month, often in another
   place. When it is in the same one, the cell that has focus only gets a new
   name, and both screen readers read it.
