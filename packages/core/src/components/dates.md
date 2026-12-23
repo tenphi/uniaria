@@ -1,6 +1,6 @@
 # Dates spec
 
-Status: draft
+Status: approved by @tenphi on 2026-12-23
 
 What Calendar, DateField, TimeField and DatePicker share: how a date is
 written, who renders the days, the names and the build steps. Each component
@@ -11,8 +11,8 @@ has a spec of its own:
   segments.
 - [DatePicker](./date-picker/spec.md): both together, with a popup.
 
-[Open questions](#open-questions) lists what the owner decides, each with a
-recommendation. The rest of the text describes the recommended answers.
+[Resolved questions](#resolved-questions) lists what the owner decided. The
+rest of the text describes it.
 
 ## The components
 
@@ -179,36 +179,37 @@ Later, each with a spec change of its own:
 | Calendar systems  | Gregorian               | Gregorian                    | 13                               | React Aria's                     |
 | Period pickers    | later                   | no                           | no                               | week, month, quarter, year       |
 
-## Open questions
+## Resolved questions
+
+Decided by @tenphi on 2026-12-23, each as recommended: the one marked ✅.
 
 1. **What is a value?**
-   - (a) An ISO string.
+   - ✅ (a) An ISO string.
    - (b) An `@internationalized/date` object, as React Aria and UI Kit have.
-   - Recommended: (a), for the reasons under
-     [How a date is written](#how-a-date-is-written). UI Kit would convert at
+   - Why: [How a date is written](#how-a-date-is-written). UI Kit converts at
      its boundary with `parseDate()` and `toString()`.
-2. **Which date math?** `@internationalized/date` is approved
+2. **Which date math?** `@internationalized/date` was approved
    ([Dependencies](../../../../harness/dev.harnesspm/rules/dependencies.md)),
-   but isn't used yet.
-   - (a) UniAria's own: about 1.4 kB, Gregorian only.
+   but never used.
+   - ✅ (a) UniAria's own: about 1.4 kB, Gregorian only.
    - (b) The library: about 6 kB, and other calendar systems from the start.
-   - Recommended: (a). With strings as values, little of the library is left
-     to use. If yes, it leaves the list of approved dependencies.
+   - Why: with strings as values, little of the library is left to use. It
+     left the list of approved dependencies.
 3. **Who renders the days and segments?**
-   - (a) The consumer renders fixed places, and UniAria writes the content.
+   - ✅ (a) The consumer renders fixed places, and UniAria writes the content.
    - (b) The consumer renders them from state, by date, on every change.
-   - Recommended: (a) ([Fixed places](#fixed-places)). It adds
+   - Why: [Fixed places](#fixed-places). It adds
      element-owned parts to the five there are: Calendar's `heading`,
      `gridHeading`, `weekday`, `dayNumber` and the options of its two selects,
      and the fields' `separator`.
 4. **Is a range a mode or a component?**
-   - (a) A mode: `selectionMode: 'range'`, with a pair as the value.
+   - ✅ (a) A mode: `selectionMode: 'range'`, with a pair as the value.
    - (b) Components of their own: RangeCalendar, DateRangePicker.
-   - Recommended: (a). Listbox and Slider already work this way.
+   - Why: Listbox and Slider already work this way.
 5. **What does the picker's text box hold?**
-   - (a) Segments, as DateField.
+   - ✅ (a) Segments, as DateField.
    - (b) Free text, parsed on Enter or when focus leaves.
-   - Recommended: (a). The format is never a guess, phones show a number pad,
+   - Why: the format is never a guess, phones show a number pad,
      and it is what UI Kit has.
-6. **Are the names and the build steps right?** Recommended: as above, with
-   periods later.
+6. **Are the names and the build steps right?** ✅ Yes, as above, with periods
+   later.

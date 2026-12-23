@@ -1,9 +1,9 @@
 # Calendar spec
 
-Status: draft
+Status: approved by @tenphi on 2026-12-23
 
 Read the [Dates spec](../dates.md) first: how a date is written, fixed places,
-and the questions for the owner.
+and what the owner decided.
 
 ## Summary
 
@@ -270,13 +270,13 @@ Kind `calendar`. State under UI SDK's names: `value`, `month`, `mode`. Actions:
 | Month and year selects | native selects, optional  | native selects, optional | CalendarMonthPicker, CalendarYearPicker                  | `hasMonthYearNavigation` |
 | Picking a week         | later                     | no                       | no                                                       | `pickerMode: 'week'`     |
 
-## Open questions
+## Resolved questions
 
-The shared ones are in the [Dates spec](../dates.md#open-questions). One is
-Calendar's own:
+The shared ones are in the [Dates spec](../dates.md#resolved-questions). One is
+Calendar's own, decided by @tenphi on 2026-12-23 as recommended (✅):
 
 1. **A range left half done.** Focus leaves the calendar after the first end is
    picked.
-   - (a) Drop it: the value stays as it was.
+   - ✅ (a) Drop it: the value stays as it was.
    - (b) Finish it with the day that had focus, React Aria's default.
-   - Recommended: (a). Nobody asked for the second end.
+   - Why: nobody asked for the second end.

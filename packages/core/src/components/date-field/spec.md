@@ -1,9 +1,9 @@
 # DateField and TimeField spec
 
-Status: draft
+Status: approved by @tenphi on 2026-12-23
 
 Read the [Dates spec](../dates.md) first: how a date is written, fixed places,
-and the questions for the owner.
+and what the owner decided.
 
 ## Summary
 
@@ -251,15 +251,15 @@ Kinds `date-input` and `time-input`, as UI SDK's. State: `value`. Actions:
 | Hours                        | the language's                  | the language's              | the language's           | 24 unless set        |
 | Names                        | DateField, TimeField            | DateInput, TimeInput        | DateField, TimeField     | DateInput, TimeInput |
 
-## Open questions
+## Resolved questions
 
-The shared ones are in the [Dates spec](../dates.md#open-questions). One is
-DateField's own:
+The shared ones are in the [Dates spec](../dates.md#resolved-questions). One is
+DateField's own, decided by @tenphi on 2026-12-23 as recommended (✅):
 
 1. **What does a half-cleared date report?** The value was a whole date, and the
    person empties its day.
-   - (a) `null`, as `<input type="date">` and UI SDK.
+   - ✅ (a) `null`, as `<input type="date">` and UI SDK.
    - (b) Nothing until it is whole again, or all empty: React Aria.
-   - Recommended: (a). A form must never submit a date that isn't on screen.
+   - Why: a form must never submit a date that isn't on screen.
      A digit typed over a selected segment replaces it without an empty moment,
      so `null` shows up only after Backspace or Delete.

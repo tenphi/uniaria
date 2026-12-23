@@ -1,9 +1,9 @@
 # DatePicker spec
 
-Status: draft
+Status: approved by @tenphi on 2026-12-23
 
 Read the [Dates spec](../dates.md) first: how a date is written, fixed places,
-and the questions for the owner. DatePicker puts
+and what the owner decided. DatePicker puts
 [DateField](../date-field/spec.md)'s segments and a
 [Calendar](../calendar/spec.md) together, so this spec has only what is new.
 
@@ -179,13 +179,13 @@ Kind `date-picker`. State: `value`, `open`. Actions: `setValue`, `clear`, `open`
 UI Kit's DateRangeSeparatedPicker, two boxes with a calendar each, is two
 DatePickers whose `minValue` and `maxValue` are each other's value.
 
-## Open questions
+## Resolved questions
 
-The shared ones are in the [Dates spec](../dates.md#open-questions). One is
-DatePicker's own:
+The shared ones are in the [Dates spec](../dates.md#resolved-questions). One is
+DatePicker's own, decided by @tenphi on 2026-12-23 as recommended (✅):
 
 1. **What opens the calendar?**
-   - (a) The button by default, and the field with `shouldOpenOnPress`.
+   - ✅ (a) The button by default, and the field with `shouldOpenOnPress`.
    - (b) The field by default, as UI Kit does without a trigger.
-   - Recommended: (a). It is the APG's way, and a calendar that opens on every
+   - Why: it is the APG's way, and a calendar that opens on every
      press covers what is below the field.
