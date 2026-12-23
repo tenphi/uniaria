@@ -2757,6 +2757,225 @@
       ]
     },
     {
+      "name": "uni-calendar",
+      "description": {
+        "kind": "markdown",
+        "value": "A month as a grid of days to pick one date or several from, with limits, unavailable dates and full keyboard navigation."
+      },
+      "attributes": [
+        {
+          "name": "selection-mode",
+          "description": {
+            "kind": "markdown",
+            "value": "One date, or several."
+          },
+          "values": [{ "name": "single" }, { "name": "multiple" }]
+        },
+        {
+          "name": "default-value",
+          "description": {
+            "kind": "markdown",
+            "value": "One date, or a list in multiple mode (JSON in the attribute). Changes come from `valueChange`."
+          }
+        },
+        {
+          "name": "default-month",
+          "description": {
+            "kind": "markdown",
+            "value": "The month shown, `YYYY-MM`. Changes come from `monthChange`."
+          }
+        },
+        {
+          "name": "min-value",
+          "description": {
+            "kind": "markdown",
+            "value": "The first and the last date that can be picked."
+          }
+        },
+        {
+          "name": "max-value",
+          "description": {
+            "kind": "markdown",
+            "value": "The first and the last date that can be picked."
+          }
+        },
+        {
+          "name": "unavailable-dates",
+          "description": {
+            "kind": "markdown",
+            "value": "Dates that can be focused and not picked."
+          }
+        },
+        {
+          "name": "allows-empty",
+          "description": {
+            "kind": "markdown",
+            "value": "Picking the picked date again clears it. Multiple mode always can."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "week-starts-on",
+          "description": {
+            "kind": "markdown",
+            "value": "The first day of the week, 0 (Sunday) to 6."
+          }
+        },
+        {
+          "name": "weekday-format",
+          "description": {
+            "kind": "markdown",
+            "value": "\"M\", \"Mon\" or \"Monday\"."
+          },
+          "values": [
+            { "name": "narrow" },
+            { "name": "short" },
+            { "name": "long" }
+          ]
+        },
+        {
+          "name": "has-adjacent-days",
+          "description": {
+            "kind": "markdown",
+            "value": "Fills the first and last weeks with the days of the months around. A press on one shows its month."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "has-fixed-weeks",
+          "description": {
+            "kind": "markdown",
+            "value": "Always shows 6 weeks, so the height never changes."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "today",
+          "description": {
+            "kind": "markdown",
+            "value": "For a server render, or a test."
+          }
+        },
+        {
+          "name": "time-zone",
+          "description": {
+            "kind": "markdown",
+            "value": "Decides which day is today, such as `'Asia/Tokyo'`."
+          }
+        },
+        {
+          "name": "locale",
+          "description": {
+            "kind": "markdown",
+            "value": "A BCP 47 tag, such as `de-DE`."
+          }
+        },
+        {
+          "name": "previous-label",
+          "description": {
+            "kind": "markdown",
+            "value": "The Previous button's name."
+          }
+        },
+        {
+          "name": "next-label",
+          "description": {
+            "kind": "markdown",
+            "value": "The Next button's name."
+          }
+        },
+        {
+          "name": "disabled",
+          "description": {
+            "kind": "markdown",
+            "value": "No focus, no picks and no other months."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "readonly",
+          "description": {
+            "kind": "markdown",
+            "value": "Nothing can be picked; the days take focus and the months change."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "required",
+          "description": {
+            "kind": "markdown",
+            "value": "A date must be picked, which a Form checks."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "invalid",
+          "description": {
+            "kind": "markdown",
+            "value": "Shows, links and announces the error. Unset in a Form, the form's errors decide it."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "labelled-by",
+          "description": {
+            "kind": "markdown",
+            "value": "More ids that name the calendar, after the label's."
+          }
+        },
+        {
+          "name": "described-by",
+          "description": {
+            "kind": "markdown",
+            "value": "More ids for `aria-describedby`, after the description and the error."
+          }
+        },
+        {
+          "name": "name",
+          "description": { "kind": "markdown", "value": "Sets `name`." }
+        },
+        {
+          "name": "validation-trigger",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `validationTrigger`."
+          }
+        },
+        {
+          "name": "validation-delay",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `validationDelay`."
+          }
+        },
+        {
+          "name": "depends-on",
+          "description": { "kind": "markdown", "value": "Sets `dependsOn`." }
+        },
+        {
+          "name": "preserve",
+          "description": {
+            "kind": "markdown",
+            "value": "Sets `shouldPreserve`."
+          },
+          "valueSet": "v"
+        },
+        {
+          "name": "form",
+          "description": {
+            "kind": "markdown",
+            "value": "The id of the element its `form` link names; an empty value means none."
+          }
+        }
+      ],
+      "references": [
+        {
+          "name": "UniAria",
+          "url": "https://uniaria.tenphi.me/components/calendar/"
+        }
+      ]
+    },
+    {
       "name": "uni-tag-field",
       "description": {
         "kind": "markdown",
@@ -3502,6 +3721,13 @@
           }
         },
         {
+          "name": "calendar",
+          "description": {
+            "kind": "markdown",
+            "value": "- The root of `<uni-calendar>`: The outermost element."
+          }
+        },
+        {
           "name": "checkbox",
           "description": {
             "kind": "markdown",
@@ -3940,6 +4166,20 @@
           }
         },
         {
+          "name": "Day",
+          "description": {
+            "kind": "markdown",
+            "value": "- `day` of `<uni-calendar>`, an item: give it a `data-key`: Takes focus and presses, so put no button in it."
+          }
+        },
+        {
+          "name": "DayNumber",
+          "description": {
+            "kind": "markdown",
+            "value": "- `dayNumber` of `<uni-calendar>`, an item: give it a `data-key`: Inside the day."
+          }
+        },
+        {
           "name": "Decrement",
           "description": {
             "kind": "markdown",
@@ -3950,7 +4190,7 @@
           "name": "Description",
           "description": {
             "kind": "markdown",
-            "value": "- `description` of `<uni-button>`: Optional.\n- `description` of `<uni-toggle-button>`: Optional.\n- `description` of `<uni-field>`: UniAria writes its `id` (unless it has one).\n- `description` of `<uni-fieldset>`: Optional.\n- `description` of `<uni-text-field>`: As Field's description.\n- `description` of `<uni-checkbox>`: Optional.\n- `description` of `<uni-checkbox-group>`: Optional.\n- `description` of `<uni-dialog>`: Optional.\n- `description` of `<uni-popover>`: Optional.\n- `description` of `<uni-number-field>`: As Field's description.\n- `description` of `<uni-listbox>`: Optional.\n- `description` of `<uni-select>`: Optional.\n- `description` of `<uni-autocomplete>`: Optional.\n- `description` of `<uni-combobox>`: Optional.\n- `description` of `<uni-slider>`: As Field's description.\n- `description` of `<uni-tag-group>`: Optional.\n- `description` of `<uni-tag-field>`: Optional.\n- `description` of `<uni-radio>`: Optional.\n- `description` of `<uni-radio-group>`: Optional.\n- `description` of `<uni-switch>`: Optional."
+            "value": "- `description` of `<uni-button>`: Optional.\n- `description` of `<uni-toggle-button>`: Optional.\n- `description` of `<uni-field>`: UniAria writes its `id` (unless it has one).\n- `description` of `<uni-fieldset>`: Optional.\n- `description` of `<uni-text-field>`: As Field's description.\n- `description` of `<uni-checkbox>`: Optional.\n- `description` of `<uni-checkbox-group>`: Optional.\n- `description` of `<uni-dialog>`: Optional.\n- `description` of `<uni-popover>`: Optional.\n- `description` of `<uni-number-field>`: As Field's description.\n- `description` of `<uni-listbox>`: Optional.\n- `description` of `<uni-select>`: Optional.\n- `description` of `<uni-autocomplete>`: Optional.\n- `description` of `<uni-combobox>`: Optional.\n- `description` of `<uni-slider>`: As Field's description.\n- `description` of `<uni-tag-group>`: Optional.\n- `description` of `<uni-calendar>`: As Field's description.\n- `description` of `<uni-tag-field>`: Optional.\n- `description` of `<uni-radio>`: Optional.\n- `description` of `<uni-radio-group>`: Optional.\n- `description` of `<uni-switch>`: Optional."
           }
         },
         {
@@ -3978,14 +4218,14 @@
           "name": "Error",
           "description": {
             "kind": "markdown",
-            "value": "- `error` of `<uni-field>`: UniAria writes its `id` (unless it has one), and `hidden` while the error isn't shown.\n- `error` of `<uni-text-field>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-checkbox>`: Optional.\n- `error` of `<uni-checkbox-group>`: Optional.\n- `error` of `<uni-number-field>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-listbox>`: Optional.\n- `error` of `<uni-select>`: Optional.\n- `error` of `<uni-autocomplete>`: Optional.\n- `error` of `<uni-combobox>`: Optional.\n- `error` of `<uni-form>`: Optional.\n- `error` of `<uni-slider>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-tag-group>`: Optional.\n- `error` of `<uni-tag-field>`: Optional.\n- `error` of `<uni-radio-group>`: Optional.\n- `error` of `<uni-switch>`: Optional."
+            "value": "- `error` of `<uni-field>`: UniAria writes its `id` (unless it has one), and `hidden` while the error isn't shown.\n- `error` of `<uni-text-field>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-checkbox>`: Optional.\n- `error` of `<uni-checkbox-group>`: Optional.\n- `error` of `<uni-number-field>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-listbox>`: Optional.\n- `error` of `<uni-select>`: Optional.\n- `error` of `<uni-autocomplete>`: Optional.\n- `error` of `<uni-combobox>`: Optional.\n- `error` of `<uni-form>`: Optional.\n- `error` of `<uni-slider>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-tag-group>`: Optional.\n- `error` of `<uni-calendar>`: As Field's error: hidden until `isInvalid`.\n- `error` of `<uni-tag-field>`: Optional.\n- `error` of `<uni-radio-group>`: Optional.\n- `error` of `<uni-switch>`: Optional."
           }
         },
         {
           "name": "ErrorText",
           "description": {
             "kind": "markdown",
-            "value": "- `errorText` of `<uni-field>`: Optional.\n- `errorText` of `<uni-text-field>`: Optional.\n- `errorText` of `<uni-checkbox>`: Optional.\n- `errorText` of `<uni-checkbox-group>`: Optional.\n- `errorText` of `<uni-number-field>`: Optional.\n- `errorText` of `<uni-select>`: Optional.\n- `errorText` of `<uni-autocomplete>`.\n- `errorText` of `<uni-combobox>`: Optional.\n- `errorText` of `<uni-slider>`: Optional.\n- `errorText` of `<uni-tag-field>`: Optional.\n- `errorText` of `<uni-radio-group>`: Optional.\n- `errorText` of `<uni-switch>`: Optional."
+            "value": "- `errorText` of `<uni-field>`: Optional.\n- `errorText` of `<uni-text-field>`: Optional.\n- `errorText` of `<uni-checkbox>`: Optional.\n- `errorText` of `<uni-checkbox-group>`: Optional.\n- `errorText` of `<uni-number-field>`: Optional.\n- `errorText` of `<uni-select>`: Optional.\n- `errorText` of `<uni-autocomplete>`.\n- `errorText` of `<uni-combobox>`: Optional.\n- `errorText` of `<uni-slider>`: Optional.\n- `errorText` of `<uni-calendar>`: Optional.\n- `errorText` of `<uni-tag-field>`: Optional.\n- `errorText` of `<uni-radio-group>`: Optional.\n- `errorText` of `<uni-switch>`: Optional."
           }
         },
         {
@@ -4000,6 +4240,13 @@
           "description": {
             "kind": "markdown",
             "value": "- `footer` of `<uni-menu>`: Optional, in the popup around the list."
+          }
+        },
+        {
+          "name": "Grid",
+          "description": {
+            "kind": "markdown",
+            "value": "- `grid` of `<uni-calendar>`, an item: give it a `data-key`: Gets `role=\"grid\"`, its name, `aria-multiselectable`, `aria-readonly` and `aria-disabled`."
           }
         },
         {
@@ -4028,6 +4275,13 @@
           "description": {
             "kind": "markdown",
             "value": "- `header` of `<uni-menu>`: Optional, in the popup around the list."
+          }
+        },
+        {
+          "name": "Heading",
+          "description": {
+            "kind": "markdown",
+            "value": "- `heading` of `<uni-calendar>`: UniAria writes the month: \"December 2026\"."
           }
         },
         {
@@ -4132,7 +4386,7 @@
           "name": "Label",
           "description": {
             "kind": "markdown",
-            "value": "- `label` of `<uni-button>`: Optional.\n- `label` of `<uni-toggle-button>`: Optional.\n- `label` of `<uni-field>`: You own the content.\n- `label` of `<uni-text-field>`: As Field's label.\n- `label` of `<uni-checkbox>`: Names the checkbox.\n- `label` of `<uni-checkbox-group>`: Names the group.\n- `label` of `<uni-number-field>`: As Field's label.\n- `label` of `<uni-listbox>`: Optional.\n- `label` of `<uni-select>`: Names the trigger and the list.\n- `label` of `<uni-autocomplete>`: Names the input and the list.\n- `label` of `<uni-combobox>`: Names the input and the list.\n- `label` of `<uni-tabs>`: Optional.\n- `label` of `<uni-slider>`: Names the group and the thumbs.\n- `label` of `<uni-tag-group>`: Optional.\n- `label` of `<uni-tag-field>`: Names the input, and through it the tags, their remove buttons and the list.\n- `label` of `<uni-radio>`: Names the radio.\n- `label` of `<uni-radio-group>`: Names the group.\n- `label` of `<uni-switch>`: Names the switch."
+            "value": "- `label` of `<uni-button>`: Optional.\n- `label` of `<uni-toggle-button>`: Optional.\n- `label` of `<uni-field>`: You own the content.\n- `label` of `<uni-text-field>`: As Field's label.\n- `label` of `<uni-checkbox>`: Names the checkbox.\n- `label` of `<uni-checkbox-group>`: Names the group.\n- `label` of `<uni-number-field>`: As Field's label.\n- `label` of `<uni-listbox>`: Optional.\n- `label` of `<uni-select>`: Names the trigger and the list.\n- `label` of `<uni-autocomplete>`: Names the input and the list.\n- `label` of `<uni-combobox>`: Names the input and the list.\n- `label` of `<uni-tabs>`: Optional.\n- `label` of `<uni-slider>`: Names the group and the thumbs.\n- `label` of `<uni-tag-group>`: Optional.\n- `label` of `<uni-calendar>`: Optional.\n- `label` of `<uni-tag-field>`: Names the input, and through it the tags, their remove buttons and the list.\n- `label` of `<uni-radio>`: Names the radio.\n- `label` of `<uni-radio-group>`: Names the group.\n- `label` of `<uni-switch>`: Names the switch."
           }
         },
         {
@@ -4147,6 +4401,13 @@
           "description": {
             "kind": "markdown",
             "value": "- `list` of `<uni-listbox>`: Holds the options and groups.\n- `list` of `<uni-select>`: Inside the popover.\n- `list` of `<uni-autocomplete>`: Always shown.\n- `list` of `<uni-combobox>`: Inside the popover.\n- `list` of `<uni-tabs>`: Holds the tabs, and nothing else that takes focus.\n- `list` of `<uni-menu>`: MenuList's root: `role=\"menu\"`, named by the trigger.\n- `list` of `<uni-tag-group>`: Holds the tags: `role=\"grid\"`, or `group` while empty.\n- `list` of `<uni-tag-field>`: With suggestions, inside the popover."
+          }
+        },
+        {
+          "name": "Next",
+          "description": {
+            "kind": "markdown",
+            "value": "- `next` of `<uni-calendar>`: Show the month before and after."
           }
         },
         {
@@ -4210,6 +4471,13 @@
           "description": {
             "kind": "markdown",
             "value": "- `popup` of `<uni-autocomplete>`."
+          }
+        },
+        {
+          "name": "Previous",
+          "description": {
+            "kind": "markdown",
+            "value": "- `previous` of `<uni-calendar>`: Show the month before and after."
           }
         },
         {
@@ -4371,6 +4639,20 @@
           "description": {
             "kind": "markdown",
             "value": "- `value` of `<uni-select>`: Optional, inside the trigger, left empty: UniAria writes the value text or the placeholder."
+          }
+        },
+        {
+          "name": "Week",
+          "description": {
+            "kind": "markdown",
+            "value": "- `week` of `<uni-calendar>`, an item: give it a `data-key`: Gets `role=\"row\"`, its days as a short name (\"20 – 26\"), and `hidden` while it has none."
+          }
+        },
+        {
+          "name": "Weekday",
+          "description": {
+            "kind": "markdown",
+            "value": "- `weekday` of `<uni-calendar>`, an item: give it a `data-key`: UniAria writes \"Mon\"."
           }
         },
         {

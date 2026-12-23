@@ -1,0 +1,205 @@
+/**
+ * `<uni-calendar>`: what only an element has (its attributes, properties and
+ * events), and what needs a real page: the clock, a change of the page's
+ * language, and focus on a day whose month goes away.
+ */
+
+import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import './calendar';
+import type { UniChangeEvent } from './define-element';
+
+afterEach(async () => {
+  await releaseInput();
+  document.body.replaceChildren();
+  document.documentElement.removeAttribute('lang');
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
+
+const cells = (length: number, cell: (key: number) => string) =>
+  Array.from({ length }, (_, key) => cell(key)).join('');
+
+function render(attributes = 'today="2026-12-23" locale="en-US"') {
+  const container = document.createElement('div');
+  container.innerHTML = `
+    <uni-calendar ${attributes}>
+      <div data-uni="calendar" aria-label="Departure">
+        <button data-element="Previous">‹</button>
+        <h2 data-element="Heading"></h2>
+        <button data-element="Next">›</button>
+        <table data-element="Grid" data-key="0">
+          <thead><tr>${cells(7, (key) => `<th data-element="Weekday" data-key="${key}"></th>`)}</tr></thead>
+          <tbody>${cells(
+            6,
+            (week) =>
+              `<tr data-element="Week" data-key="${week}">${cells(
+                7,
+                (at) =>
+                  `<td data-element="Day" data-key="${week * 7 + at}"><span data-element="DayNumber" data-key="${week * 7 + at}"></span></td>`,
+              )}</tr>`,
+          )}</tbody>
+        </table>
+      </div>
+    </uni-calendar>`;
+  document.body.append(container);
+  const host = container.querySelector('uni-calendar')!;
+  const day = (name: string) =>
+    host.querySelector<HTMLElement>(`[aria-label="${name}"]`)!;
+  const heading = () =>
+    host.querySelector('[data-element="Heading"]')!.textContent;
+  const next = host.querySelector<HTMLElement>('[data-element="Next"]')!;
+  const selected = () =>
+    [...host.querySelectorAll('[aria-selected="true"]')].map((each) =>
+      each.getAttribute('aria-label'),
+    );
+  return { host, day, heading, next, selected };
+}
+
+function record(host: Element) {
+  const changes: [name: string, value: unknown, reason: string][] = [];
+  for (const name of ['valuechange', 'monthchange']) {
+    host.addEventListener(name, (event) => {
+      const change = event as UniChangeEvent;
+      changes.push([name, change.detail, change.reason]);
+    });
+  }
+  return changes;
+}
+
+const settle = () => new Promise((resolve) => setTimeout(resolve));
+
+describe('attributes', () => {
+  it('take a date as plain text, and lists and matchers as JSON', async () => {
+    const one = render('locale="en-US" default-value="2026-12-10"');
+    expect(one.selected()).toEqual(['Thursday, December 10, 2026']);
+    expect(one.host.value).toBe('2026-12-10');
+    expect(one.host.month).toBe('2026-12');
+    const several = render(
+      `locale="en-US" selection-mode="multiple" default-value='["2026-12-10", "2026-12-03"]'
+       unavailable-dates='["2026-12-25", {"weekdays": [0]}]' week-starts-on="1" min-value="2026-12-02"`,
+    );
+    expect(several.host.value).toEqual(['2026-12-03', '2026-12-10']);
+    expect(several.day('Friday, December 25, 2026').dataset.unavailable).toBe(
+      '',
+    );
+    expect(several.day('Sunday, December 6, 2026').dataset.unavailable).toBe(
+      '',
+    );
+    expect(several.day('Tuesday, December 1, 2026').dataset.key).toBe('1');
+    expect(several.day('Tuesday, December 1, 2026').dataset.disabled).toBe('');
+  });
+
+  it('take limits, options and another month while they change', async () => {
+    const { host, heading } = render();
+    host.setAttribute('default-month', '2027-02');
+    await settle();
+    expect(heading()).toBe('February 2027');
+    host.setAttribute('has-fixed-weeks', '');
+    await settle();
+    expect(
+      host.querySelector<HTMLElement>('[data-element="Week"][data-key="5"]')!
+        .hidden,
+    ).toBe(false);
+  });
+});
+
+describe('properties and events', () => {
+  it('setting value controls it, and each change says why it came', async () => {
+    const { host, day, next, selected } = render();
+    const changes = record(host);
+    await pointer.click(day('Thursday, December 10, 2026'));
+    await pointer.click(next);
+    day('Sunday, January 31, 2027').focus();
+    await keyboard.press('ArrowRight');
+    host.previous();
+    expect(changes).toEqual([
+      ['valuechange', '2026-12-10', 'option'],
+      ['monthchange', '2027-01', 'step'],
+      ['monthchange', '2027-02', 'navigation'],
+      ['monthchange', '2027-01', 'action'],
+    ]);
+    host.value = '2027-01-05';
+    await settle();
+    await pointer.click(day('Wednesday, January 6, 2027'));
+    expect(changes.at(-1)).toEqual(['valuechange', '2027-01-06', 'option']);
+    expect(selected()).toEqual(['Tuesday, January 5, 2027']);
+  });
+
+  it('a cancelled change goes back, and a cancelled month keeps focus', async () => {
+    const { host, day, heading, selected } = render();
+    for (const name of ['valuechange', 'monthchange']) {
+      host.addEventListener(name, (event) => event.preventDefault());
+    }
+    const last = day('Thursday, December 31, 2026');
+    await pointer.click(last);
+    expect(selected()).toEqual([]);
+    await keyboard.press('ArrowRight');
+    expect(heading()).toBe('December 2026');
+    expect(document.activeElement).toBe(last);
+    // The date it was going to is forgotten.
+    host.month = '2027-01';
+    await settle();
+    expect(document.activeElement?.getAttribute('aria-label')).not.toBe(
+      'Friday, January 1, 2027',
+    );
+  });
+});
+
+describe('the page', () => {
+  it('changes the language of every name with lang', async () => {
+    document.documentElement.lang = 'en-US';
+    const { heading } = render('today="2026-12-23"');
+    expect(heading()).toBe('December 2026');
+    document.documentElement.lang = 'es';
+    await expect.poll(heading).toBe('diciembre de 2026');
+  });
+
+  it('reads the clock again as focus comes in, after midnight', async () => {
+    vi.useFakeTimers({
+      now: new Date(2026, 11, 23, 23, 59),
+      toFake: ['Date'],
+    });
+    const { host, day } = render('locale="en-US"');
+    const today = () =>
+      host.querySelector('[aria-current="date"]')?.getAttribute('aria-label');
+    expect(today()).toBe('Wednesday, December 23, 2026');
+    vi.setSystemTime(new Date(2026, 11, 24, 0, 1));
+    day('Wednesday, December 23, 2026').focus();
+    expect(today()).toBe('Thursday, December 24, 2026');
+  });
+
+  it('a new month at midnight does not turn the page under the user', async () => {
+    vi.useFakeTimers({
+      now: new Date(2026, 11, 31, 23, 59),
+      toFake: ['Date'],
+    });
+    const { day, heading } = render('locale="en-US"');
+    vi.setSystemTime(new Date(2027, 0, 1, 0, 1));
+    const last = day('Thursday, December 31, 2026');
+    last.focus();
+    expect(heading()).toBe('December 2026');
+    expect(document.activeElement).toBe(last);
+  });
+
+  it('focus on a day whose place is empty in the month set goes to the tab stop', async () => {
+    const { host, day } = render();
+    // Place 32: February has no day there.
+    day('Thursday, December 31, 2026').focus();
+    host.month = '2026-02';
+    await settle();
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(
+      'Sunday, February 1, 2026',
+    );
+  });
+
+  it('showDate() moves focus along while it is on a day', async () => {
+    const { host, day } = render();
+    day('Wednesday, December 23, 2026').focus();
+    host.showDate('2027-02-14');
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(
+      'Sunday, February 14, 2027',
+    );
+  });
+});

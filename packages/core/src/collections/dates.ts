@@ -201,7 +201,8 @@ export function todayIn(timeZone?: string): ISODate {
     month: 'numeric',
     day: 'numeric',
     timeZone,
-  }).formatToParts();
+    // Not left to `Intl`, so a test that sets the clock sets today too.
+  }).formatToParts(Date.now());
   const read = (type: string) =>
     Number(parts.find((part) => part.type === type)?.value);
   return toDate(read('year'), read('month'), read('day'));

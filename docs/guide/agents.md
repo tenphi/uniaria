@@ -266,35 +266,36 @@ const stop = observe(
 
 ## Components
 
-| Component     | Kind (`component`)                  | State                                              | Actions                                                                                         |
-| ------------- | ----------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Button        | `button`                            | —                                                  | `press`                                                                                         |
-| ToggleButton  | `toggle`                            | `pressed`                                          | `setPressed`                                                                                    |
-| TextField     | `input` or `textarea`               | `value`                                            | `setValue`, `clear`                                                                             |
-| NumberField   | `number-input`                      | `value`, `min`, `max`, `step`                      | `setValue`, `increment`, `decrement`, `clear`                                                   |
-| Checkbox      | `checkbox`                          | `checked`                                          | `setChecked`                                                                                    |
-| Switch        | `switch`                            | `checked`                                          | `setChecked`                                                                                    |
-| CheckboxGroup | `checkbox`                          | `value`, a list                                    | `setValue`, with its checkboxes as items                                                        |
-| RadioGroup    | `radio`                             | `value`                                            | `setValue`, with its radios as items                                                            |
-| Listbox       | `listbox`                           | `value`, `multiple`                                | `setValue`, `clear`                                                                             |
-| Select        | `select`                            | `open`, `value`, `multiple`                        | `setOpen`, `setValue`, `clear`                                                                  |
-| Combobox      | `combobox`                          | `open`, `value`, `query`                           | `setOpen`, `setValue`, `clear`, `setQuery`                                                      |
-| Autocomplete  | `autocomplete`                      | `open`, `value`                                    | `setOpen`, `setValue`, `clear`                                                                  |
-| Dialog        | `dialog` or `alert-dialog`          | `open`, `text`, `buttons`                          | `setOpen`, `press`                                                                              |
-| Popover       | `popover`                           | `open`, `text`, `buttons`                          | `setOpen`, `press`                                                                              |
-| Tooltip       | `tooltip`                           | `open`                                             | `setOpen`                                                                                       |
-| ToastRegion   | `toast-region`, while it has toasts | —                                                  | `close` for toasts the user may dismiss, `press` for a toast's action, with its toasts as items |
-| Tabs          | `tabs`                              | `value`, the tab shown                             | `setValue`, with its tabs as items                                                              |
-| Slider        | `slider`                            | `value` (a number per thumb), `min`, `max`, `step` | `setValue`                                                                                      |
-| Splitter      | `resizable`                         | `layout`, `collapsed`                              | `setLayout`, `collapse`, `expand`, with its panels as items                                     |
-| Toolbar       | `toolbar`                           | `buttons`                                          | `press`                                                                                         |
-| Disclosure    | `collapsible`                       | `open`                                             | `setOpen`                                                                                       |
-| MenuList      | `menu`                              | `value`, while an item can be checked              | `activate`, with its items                                                                      |
-| Menu          | `menu`                              | `open`, `value`, while an item can be checked      | `setOpen`, `activate`, with its items                                                           |
-| Tree          | `tree`                              | `expanded`, and `value` or `checked`               | `setExpanded`, `expand`, `collapse`, with its rows as items                                     |
-| TagGroup      | `tag-group`                         | `value`, `multiple`, while tags are selectable     | `setValue`, `clear` while selectable; `remove` while removable; with its tags                   |
-| TagField      | `tag-field`                         | `value`, `query` (the typed text)                  | `add`, `remove`, `setValue`, `clear`, `setQuery`, with its values                               |
-| Field         | `field`, while it shows errors      | `errors`                                           | —                                                                                               |
+| Component     | Kind (`component`)                  | State                                                         | Actions                                                                                         |
+| ------------- | ----------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Button        | `button`                            | —                                                             | `press`                                                                                         |
+| ToggleButton  | `toggle`                            | `pressed`                                                     | `setPressed`                                                                                    |
+| TextField     | `input` or `textarea`               | `value`                                                       | `setValue`, `clear`                                                                             |
+| NumberField   | `number-input`                      | `value`, `min`, `max`, `step`                                 | `setValue`, `increment`, `decrement`, `clear`                                                   |
+| Checkbox      | `checkbox`                          | `checked`                                                     | `setChecked`                                                                                    |
+| Switch        | `switch`                            | `checked`                                                     | `setChecked`                                                                                    |
+| CheckboxGroup | `checkbox`                          | `value`, a list                                               | `setValue`, with its checkboxes as items                                                        |
+| RadioGroup    | `radio`                             | `value`                                                       | `setValue`, with its radios as items                                                            |
+| Listbox       | `listbox`                           | `value`, `multiple`                                           | `setValue`, `clear`                                                                             |
+| Select        | `select`                            | `open`, `value`, `multiple`                                   | `setOpen`, `setValue`, `clear`                                                                  |
+| Combobox      | `combobox`                          | `open`, `value`, `query`                                      | `setOpen`, `setValue`, `clear`, `setQuery`                                                      |
+| Autocomplete  | `autocomplete`                      | `open`, `value`                                               | `setOpen`, `setValue`, `clear`                                                                  |
+| Dialog        | `dialog` or `alert-dialog`          | `open`, `text`, `buttons`                                     | `setOpen`, `press`                                                                              |
+| Popover       | `popover`                           | `open`, `text`, `buttons`                                     | `setOpen`, `press`                                                                              |
+| Tooltip       | `tooltip`                           | `open`                                                        | `setOpen`                                                                                       |
+| ToastRegion   | `toast-region`, while it has toasts | —                                                             | `close` for toasts the user may dismiss, `press` for a toast's action, with its toasts as items |
+| Tabs          | `tabs`                              | `value`, the tab shown                                        | `setValue`, with its tabs as items                                                              |
+| Slider        | `slider`                            | `value` (a number per thumb), `min`, `max`, `step`            | `setValue`                                                                                      |
+| Calendar      | `calendar`                          | `value`, `month` (`2026-12`), `mode` (`single` or `multiple`) | `setValue`, `setMonth`, `previous`, `next`                                                      |
+| Splitter      | `resizable`                         | `layout`, `collapsed`                                         | `setLayout`, `collapse`, `expand`, with its panels as items                                     |
+| Toolbar       | `toolbar`                           | `buttons`                                                     | `press`                                                                                         |
+| Disclosure    | `collapsible`                       | `open`                                                        | `setOpen`                                                                                       |
+| MenuList      | `menu`                              | `value`, while an item can be checked                         | `activate`, with its items                                                                      |
+| Menu          | `menu`                              | `open`, `value`, while an item can be checked                 | `setOpen`, `activate`, with its items                                                           |
+| Tree          | `tree`                              | `expanded`, and `value` or `checked`                          | `setExpanded`, `expand`, `collapse`, with its rows as items                                     |
+| TagGroup      | `tag-group`                         | `value`, `multiple`, while tags are selectable                | `setValue`, `clear` while selectable; `remove` while removable; with its tags                   |
+| TagField      | `tag-field`                         | `value`, `query` (the typed text)                             | `add`, `remove`, `setValue`, `clear`, `setQuery`, with its values                               |
+| Field         | `field`, while it shows errors      | `errors`                                                      | —                                                                                               |
 
 A radio is its group's item, and a checkbox in a group is listed on its own
 too. A tag group whose selection can't be empty (`allowsEmptySelection:

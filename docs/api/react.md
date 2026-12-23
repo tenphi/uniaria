@@ -98,6 +98,7 @@ const fruit = useSelect({
 | `@uniaria/react/form`           | `useForm`, `useFormState`                   | `form`          |
 | `@uniaria/react/tabs`           | `useTabs`, `useTabsState`                   | `tabs`          |
 | `@uniaria/react/slider`         | `useSlider`, `useSliderState`               | `slider`        |
+| `@uniaria/react/calendar`       | `useCalendar`, `useCalendarState`           | `calendar`      |
 | `@uniaria/react/splitter`       | `useSplitter`, `useSplitterState`           | `splitter`      |
 | `@uniaria/react/toolbar`        | `useToolbar`, `useToolbarState`             | `toolbar`       |
 | `@uniaria/react/menu-list`      | `useMenuList`, `useMenuListState`           | `menuList`      |

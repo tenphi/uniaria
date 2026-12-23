@@ -8,6 +8,7 @@ import type { Styles } from '@tenphi/tasty';
 import { partElement } from '@uniaria/core';
 import { autocomplete } from '@uniaria/core/autocomplete';
 import { button } from '@uniaria/core/button';
+import { calendar } from '@uniaria/core/calendar';
 import { checkbox } from '@uniaria/core/checkbox';
 import { checkboxGroup } from '@uniaria/core/checkbox-group';
 import { combobox } from '@uniaria/core/combobox';
@@ -80,6 +81,7 @@ const DEFINITIONS: Record<
   'tag-field': tagField,
   tree,
   'toast-region': toastRegion,
+  calendar,
 };
 
 /** Elements of the consumer's own that the styles expect, by component. */
@@ -123,6 +125,10 @@ const UNIARIA_STATES = new Set([
   'checkable',
   'current',
   'loading',
+  // A calendar's days (Calendar spec).
+  'today',
+  'unavailable',
+  'adjacent',
 ]);
 
 /** Attributes the consumer writes, which the styles read. */

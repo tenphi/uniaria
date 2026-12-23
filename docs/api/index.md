@@ -78,6 +78,7 @@ and field layouts that compose them.
 | `radio-group`      | `radioGroup`      | `<uni-radio-group>`      | [RadioGroup](../components/radio-group.mdx)                                          |
 | `radio`            | `radio`           | `<uni-radio>`            | [RadioGroup](../components/radio-group.mdx)                                          |
 | `slider`           | `slider`          | `<uni-slider>`           | [Slider](../components/slider.mdx)                                                   |
+| `calendar`         | `calendar`        | `<uni-calendar>`         | [Calendar](../components/calendar.mdx)                                               |
 | `splitter`         | `splitter`        | `<uni-splitter>`         | [Splitter](../components/splitter.mdx)                                               |
 | `toolbar`          | `toolbar`         | `<uni-toolbar>`          | [Toolbar](../components/toolbar.mdx)                                                 |
 | `disclosure`       | `disclosure`      | `<uni-disclosure>`       | [Disclosure](../components/disclosure.mdx)                                           |

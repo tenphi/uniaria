@@ -39,7 +39,7 @@ const ENTRIES = {
   menu: () => import('./menu'),
   'tag-group': () => import('./tag-group'),
   'toast-region': () => import('./toast-region'),
-  'calendar': () => import('./calendar'),
+  calendar: () => import('./calendar'),
   'tag-field': () => import('./tag-field'),
   tree: () => import('./tree'),
 };

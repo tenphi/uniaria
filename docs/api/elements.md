@@ -58,6 +58,7 @@ a `<uni-number-field>` without a label part is the number input.
 | `@uniaria/elements/form`           | `<uni-form>`           | `UniForm`          |
 | `@uniaria/elements/tabs`           | `<uni-tabs>`           | `UniTabs`          |
 | `@uniaria/elements/slider`         | `<uni-slider>`         | `UniSlider`        |
+| `@uniaria/elements/calendar`       | `<uni-calendar>`       | `UniCalendar`      |
 | `@uniaria/elements/splitter`       | `<uni-splitter>`       | `UniSplitter`      |
 | `@uniaria/elements/toolbar`        | `<uni-toolbar>`        | `UniToolbar`       |
 | `@uniaria/elements/menu-list`      | `<uni-menu-list>`      | `UniMenuList`      |
@@ -390,8 +391,9 @@ upgrade as usual.
   properties such as an input's `value`. A few parts you leave empty get
   their content from the component: Select's `value` part (the text) and
   its hidden `<select>` (the `<option>`s), Tooltip's `text` part, Field's
-  `errorText` part (the first error a form found) and Slider's `output`
-  part (the value text). The live announcer's region is
+  `errorText` part (the first error a form found), Slider's `output` part
+  (the value text) and Calendar's `heading`, `weekday` and `dayNumber`
+  parts (the month's names and numbers). The live announcer's region is
   created outside your tree, at the start of `<body>`, or inside an open
   modal dialog while one is open.
 - **The host is an ordinary element** with no role, no tab stop and no

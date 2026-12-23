@@ -83,7 +83,8 @@ paths:
   Autocomplete, Popover, Dialog, Tabs, Splitter, Toolbar, Disclosure (Button
   and a panel) and DisclosureGroup (owner, 2026-12-07, #234), MenuList and
   Menu (owner, 2026-12-07, the Menu spec), Tree (owner, 2026-12-07, the
-  Tree spec), TagGroup (owner, 2026-12-07, the TagGroup spec, #318).
+  Tree spec), TagGroup (owner, 2026-12-07, the TagGroup spec, #318),
+  Calendar (owner, 2026-12-23, the Calendar spec).
   Fields are Field around a control, with a form value: TextField (Field
   and TextInput), NumberField (Field and NumberInput), Select, Combobox,
   TagField (Autocomplete, Popover and TagGroup; owner, 2026-12-08, #362),
@@ -91,8 +92,8 @@ paths:
   thumbs; owner, 2026-12-06, #123), and the checkbox, switch and radio
   components. One Field per control: TextInput and NumberInput have no
   labelling (NumberInput's `labelledBy` points at a label its consumer
-  renders), Listbox, Autocomplete and TagGroup keep Field's parts as
-  optional parts, and a composite maps its control's Field instead of
+  renders), Listbox, Autocomplete, TagGroup and Calendar keep Field's parts
+  as optional parts, and a composite maps its control's Field instead of
   adding a second (Select leaves Listbox's out, Autocomplete labels its
   input and list with its own, Combobox and TagField map Autocomplete's,
   and TagField leaves TagGroup's out).
@@ -118,8 +119,8 @@ paths:
 - `actions` lists the members of `api` consumers may call, each run in a
   batch: `instance.actions`, the React and Vue handles' `actions`, and one method per
   action on the custom element (`element.open()`). Only the overlays,
-  Autocomplete, Form, Field, Splitter, Toolbar, Disclosure, Tree and
-  TagField have any:
+  Autocomplete, Form, Field, Splitter, Toolbar, Disclosure, Tree,
+  TagField and Calendar have any:
   `open` and `close` on Dialog, Popover, Tooltip, Select and Combobox
   (owner, 2026-10-19), and on Menu (owner, 2026-12-07, the Menu spec);
   `open`, `close`
@@ -133,7 +134,9 @@ paths:
   focus itself; Disclosure's `expand()` and `collapse()` (owner, 2026-12-07,
   the Disclosure spec); Tree's `expand(key)`, `collapse(key)`,
   `expandAll()` and `collapseAll()` (owner, 2026-12-07, the Tree spec);
-  TagField's `open`, `close` and `clear` (owner, 2026-12-08, #362).
+  TagField's `open`, `close` and `clear` (owner, 2026-12-08, #362);
+  Calendar's `previous()`, `next()` and `showDate(date)` (owner, 2026-12-23,
+  the Calendar spec).
   Dialog also has
   `openForResult()`, which opens it and returns a promise that settles with
   why it closed and its return value, which `close(returnValue)` gives

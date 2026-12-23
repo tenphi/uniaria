@@ -493,7 +493,12 @@ export const calendar = defineBehavior({
           if (!collection().isEnabled(key)) event.preventDefault();
         },
         focusin(_event, key) {
-          if (roving.focusedKey() === null) checkClock();
+          if (roving.focusedKey() === null) {
+            // A new day never turns the page under the user.
+            const shown = month();
+            checkClock();
+            if (month() !== shown) settled.set(shown);
+          }
           remembered.set(dateAt(key));
         },
       },

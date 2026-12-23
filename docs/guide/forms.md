@@ -104,6 +104,7 @@ and links the group's error to each.
 | Switch        | The input's `name` and `value` while on.                                                                      |
 | RadioGroup    | The selected radio's value, under the group's `name`, which UniAria writes to every radio.                    |
 | Slider        | Each thumb's value, under the slider's `name`, which UniAria writes to every thumb's range input.             |
+| Calendar      | Nothing natively. In UniAria's [Form](../components/form.mdx), its date or its list, under its `name`.        |
 | NumberField   | The number, unformatted (`1234.5`), from an optional `hiddenInput` part that carries your `name`.             |
 | Select        | The selected keys, from an optional `hiddenSelect` part: a hidden native `<select>` that also takes autofill. |
 | Combobox      | The selected key (or the custom text), from an optional `hiddenInput` part.                                   |

@@ -55,6 +55,7 @@ export { disclosureGroupStyles } from './components/disclosure-group';
 export { menuListStyles } from './components/menu-list';
 export { tagGroupStyles } from './components/tag-group';
 export { toastRegionStyles } from './components/toast-region';
+export { calendarStyles } from './components/calendar';
 export { tagFieldStyles } from './components/tag-field';
 export { menuStyles } from './components/menu';
 export { treeStyles } from './components/tree';
