@@ -698,6 +698,14 @@ the menu by the rules above.
   "menuitem, Rename, position 1, set size 5", and "busy, disabled" while
   its action is pending. See
   [MenuList](./menu-list.mdx#accessibility) for the items.
+- **What screen readers do on their own.** Heard in Chromium in December
+  2026, and the same in a menu of plain HTML:
+  - VoiceOver says that an item is checked as you reach it, but nothing at
+    the moment Space changes it.
+  - VoiceOver takes End to the last item of the group, not of the menu.
+  - NVDA says nothing when a menu opens on a checkable item and Space is the
+    first key. The item is checked all the same, and after any arrow key NVDA
+    reads each change.
 - **Submenus.** An item with a submenu reads "menuitem, Share, not
   expanded, has popup menu", and the submenu "menu, Share". The item is
   named by its text value too (`aria-label`), so the open submenu's items,

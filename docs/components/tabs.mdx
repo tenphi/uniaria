@@ -568,6 +568,10 @@ a press nothing scrolls.
   "1 control" is the tab's panel, while it is rendered. The panel shown reads
   "tabpanel, npm", then its content. A link tab reads the same: it is a tab
   that happens to follow a link.
+- **NVDA reads a tab twice** as an arrow selects it, in versions before
+  2027.2. It is [NVDA's bug](https://github.com/nvaccess/nvda/issues/21166),
+  fixed for that version: any tab whose `aria-controls` points at its panel,
+  as the APG asks, is read so. UniAria keeps the attribute.
 - **Disabled tabs** keep their place in the list with `aria-disabled`, never
   `disabled`, so browse mode still finds them.
 - **Agents.** The [agent bridge](../guide/agents.md#closed-sections-and-tabs)
