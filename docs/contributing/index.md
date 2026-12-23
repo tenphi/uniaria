@@ -191,8 +191,9 @@ and changeset), not one commit. The owner merges and releases.
    `minor` for a feature or a breaking change while versions are 0.x,
    `patch` for the rest. Tests, docs and tooling need none.
 4. `pnpm check`, and fix what it reports. It runs lint, the format check,
-   the type check, the DOM-free tests and `pnpm check:conformance` side by
-   side, then the browser tests the branch's changes reach, in Chromium
+   the type check, the DOM-free tests, `pnpm check:conformance` and the agent
+   harness's checks side by side, then the browser tests the branch's changes
+   reach, in Chromium
    (see [Testing](./testing.md#running-tests)). `pnpm check:conformance`
    fails when a commit on the branch touches both conformance and
    implementation: split it, since scenarios and implementation also go in

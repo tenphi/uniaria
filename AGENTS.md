@@ -296,7 +296,8 @@ At minimum:
 4. `pnpm check` (`scripts/check.mjs`) passes. Side by side, it runs lint,
    the format check and the type check (cached, so they re-check only what
    changed), the DOM-free tests, `pnpm check:conformance` on the branch's
-   commits and, when the branch changes the site, its checks; then the
+   commits, the agent harness's checks and, when the branch changes the
+   site, its checks; then the
    browser tests the branch's changes reach, in Chromium. Fix what it
    reports and commit again. For a change one engine may break, also run
    its tests there (`pnpm vitest run --project "browser (webkit)" <files>`).

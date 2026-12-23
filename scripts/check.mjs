@@ -6,9 +6,10 @@
  * 1. Side by side: lint (Oxlint, a second or two for the whole repository),
  *    the format check and the type check, which keep caches in
  *    `node_modules/.cache` and so re-check only what changed; the
- *    conformance separation check; and the documentation site's checks
- *    when the branch changes the site or its pages. Each prints its output
- *    only if it fails.
+ *    conformance separation check; the agent harness and the files
+ *    harnesspm generates from it; and the documentation site's checks when
+ *    the branch changes the site or its pages. Each prints its output only
+ *    if it fails.
  * 2. The DOM-free tests, on their own: beside the checks above they take
  *    four times as long, and a test's timeout runs out.
  * 3. The browser tests the branch's changes reach, in Chromium only:
@@ -81,6 +82,13 @@ const checks = await Promise.all([
   run('format', 'pnpm', ['-s', 'format:check']),
   run('types', 'pnpm', ['-s', 'typecheck']),
   run('conformance separation', 'pnpm', ['-s', 'check:conformance']),
+  run('agent harness', 'pnpm', ['-s', 'check:harness']),
+  run('generated harness files', 'pnpm', [
+    'exec',
+    'harnesspm',
+    'sync',
+    '--check',
+  ]),
   ...(isDocsChanged
     ? [run('documentation site', 'pnpm', ['-s', '-C', 'apps/docs', 'validate'])]
     : []),

@@ -64,8 +64,8 @@ pnpm vitest run --project "browser (webkit)" packages/react/src/conformance/chec
 `pnpm check` runs what CI would fail on, quickly enough to run before every
 push. Side by side, it runs lint, the format check and the type check, which
 keep caches in `node_modules/.cache` and so re-check only what changed, the
-DOM-free tests, the conformance separation check and, when the branch changes
-the site, its checks. Then it runs the browser tests the branch's changes
+DOM-free tests, the conformance separation check, the agent harness's checks
+and, when the branch changes the site, its checks. Then it runs the browser tests the branch's changes
 reach (`vitest --changed`, from where the branch left `main`, uncommitted
 files included) in Chromium, two files per core, since browser tests mostly
 wait rather than compute. `pnpm check --all` runs every browser test in
