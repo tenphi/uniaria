@@ -31,6 +31,14 @@
  * since VoiceOver otherwise reads how far the size is between its bounds
  * (#478).
  *
+ * Phase 41, the second step of the changes of 2026-12-08 (owner, #362): a
+ * press within a handle's hit area, 10 pixels across for a mouse and 24 for
+ * a touch, drags it and clicks nothing under it, unless the page prevented
+ * the press or something is laid over the splitter; where a nested
+ * splitter's handle meets its parent's, one press drags both; and the
+ * handle's cursor shows on the whole page while it is hovered or dragged,
+ * under any cursor of the consumer's.
+ *
  * Every scenario passes `panels`, which React needs and the element then
  * takes as set; reading panels from markup is the element's own test.
  *
@@ -43,7 +51,7 @@
 import { createAgent } from '@uniaria/core/agent';
 import type { ActResult, Agent, AgentComponent } from '@uniaria/core/agent';
 import type { ValueStorage } from '@uniaria/core/preferences';
-import { defineConformance, h, partSelector } from '@uniaria/testing';
+import { defineConformance, h, nested, partSelector } from '@uniaria/testing';
 import type {
   KeyboardInput,
   Mounted,
@@ -67,6 +75,9 @@ const TOUCH = { phase: 11, needs: ['touch'] } as const;
 const PHASE_30 = { phase: 30 } as const;
 /** A handle as a slider with its size as a percentage (#478, #480). */
 const PHASE_39 = { phase: 39 } as const;
+/** The hit area, handles that cross, the page's cursor (owner, #362). */
+const PHASE_41 = { phase: 41 } as const;
+const TOUCH_41 = { phase: 41, needs: ['touch'] } as const;
 
 const EVENTS = ['layoutChange', 'layoutCommit'];
 
@@ -115,7 +126,9 @@ const STYLE = h(
     ' margin: 0; padding: 0; border: 0; background: #888 }' +
     ' .sp-v > .sp-handle { width: auto; height: 2px }' +
     ' .sp-ruler { position: absolute; inset: 0; pointer-events: none }' +
-    ' .sp-mark { position: absolute; top: 0; left: 0; width: 2px; height: 2px }',
+    ' .sp-mark { position: absolute; top: 0; left: 0; width: 2px; height: 2px }' +
+    ' .sp-fill { display: block; box-sizing: border-box; width: 100%;' +
+    ' height: 100%; margin: 0; padding: 0; border: 0 }',
 );
 
 type Attrs = Readonly<Record<string, string>>;
@@ -138,6 +151,8 @@ interface SplitterOptions {
   readonly isNamed?: boolean;
   /** Where along the axis the marks a drag moves to are, in pixels. */
   readonly marks?: readonly number[];
+  /** Marks at a point of the root, `[x, y]` in pixels: `spot()`. */
+  readonly spots?: readonly (readonly [number, number])[];
   /** Text fields before and after, for Tab. */
   readonly isBetween?: boolean;
 }
@@ -155,6 +170,7 @@ function splitter({
   content = {},
   isNamed = true,
   marks = [],
+  spots = [],
   isBetween = false,
 }: SplitterOptions = {}): TemplateNode[] {
   const children: TemplateNode[] = [];
@@ -177,7 +193,7 @@ function splitter({
       }),
     );
   });
-  if (marks.length > 0) {
+  if (marks.length > 0 || spots.length > 0) {
     children.push(
       h(
         'div',
@@ -187,6 +203,13 @@ function splitter({
             id: `mark-${mark}`,
             class: 'sp-mark',
             style: `${isVertical ? 'top' : 'left'}: ${mark - 1}px`,
+          }),
+        ),
+        ...spots.map(([x, y]) =>
+          h('div', {
+            id: `spot-${x}-${y}`,
+            class: 'sp-mark',
+            style: `left: ${x - 1}px; top: ${y - 1}px`,
           }),
         ),
       ),
@@ -239,6 +262,18 @@ const handle = (mounted: MountedSplitter, key: string) =>
   itemPart(mounted, 'handle', key);
 const mark = (mounted: MountedSplitter, at: number) =>
   byId(mounted, `mark-${at}`);
+const spot = (mounted: MountedSplitter, x: number, y: number) =>
+  byId(mounted, `spot-${x}-${y}`);
+
+/** The cursor an element shows. */
+const cursor = (element: Element) => getComputedStyle(element).cursor;
+
+/** Counts the clicks that reach an element from now on. */
+function countClicks(element: HTMLElement): () => number {
+  let count = 0;
+  element.addEventListener('click', () => (count += 1));
+  return () => count;
+}
 
 /** The details of every recorded event of one name, in order. */
 function details(mounted: MountedSplitter, name: string): unknown[] {
@@ -2348,6 +2383,494 @@ export const splitterConformance = defineConformance<
         );
       },
       PHASE_39,
+    );
+  });
+
+  group('hit area', () => {
+    // A handle covers 200 to 202, so its 10 pixels go from 196 to 206.
+    const BUTTON = {
+      editor: [h('button', { id: 'content', class: 'sp-fill' }, 'Open')],
+    };
+
+    scenario(
+      'a press beside a handle drags it as a press on it does, and clicks nothing under it',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({ marks: [205, 245], content: BUTTON }),
+          props: { panels: TWO },
+          events: EVENTS,
+        });
+        const resizer = handle(mounted, 'files');
+        const content = byId(mounted, 'content');
+        const clicks = countClicks(content);
+        await pointer.down(mark(mounted, 205));
+        expect(activeElement(mounted)).toBe(resizer);
+        expect(resizer.hasAttribute('data-focus-visible')).toBe(false);
+        await pointer.move(mark(mounted, 245));
+        expect(resizer.hasAttribute('data-dragging')).toBe(true);
+        // Where it was pressed stays under the pointer: 40 pixels, 10%.
+        expectLayout(mounted.state().layout, { files: 60, editor: 40 });
+        await pointer.up();
+        expect(resizer.hasAttribute('data-dragging')).toBe(false);
+        expectLayouts(commits(mounted), [{ files: 60, editor: 40 }]);
+        expect(clicks()).toBe(0);
+        // A later click is the content's own.
+        await pointer.click(content);
+        expect(clicks()).toBe(1);
+      },
+      PHASE_41,
+    );
+
+    scenario(
+      'a press beside a handle that doesn’t move focuses it and clicks nothing',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({ marks: [197, 205], content: BUTTON }),
+          props: { panels: TWO },
+          events: EVENTS,
+        });
+        const clicks = countClicks(byId(mounted, 'content'));
+        for (const at of [205, 197]) {
+          byId(mounted, 'content').focus();
+          await pointer.click(mark(mounted, at));
+          expect(activeElement(mounted), `${at}`).toBe(
+            handle(mounted, 'files'),
+          );
+        }
+        expect(clicks()).toBe(0);
+        expect(mounted.events).toEqual([]);
+      },
+      PHASE_41,
+    );
+
+    scenario(
+      'a press past the hit area is the content’s',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({ marks: [209, 245], content: BUTTON }),
+          props: { panels: TWO },
+          events: EVENTS,
+        });
+        const clicks = countClicks(byId(mounted, 'content'));
+        await pointer.down(mark(mounted, 209));
+        await pointer.move(mark(mounted, 245));
+        expect(mounted.state().isDragging).toBe(false);
+        await pointer.up();
+        expect(activeElement(mounted)).not.toBe(handle(mounted, 'files'));
+        expect(clicks()).toBe(1);
+        expect(mounted.events).toEqual([]);
+      },
+      PHASE_41,
+    );
+
+    scenario(
+      'a press the page prevented starts no drag, beside the handle or on it',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({ marks: [205, 245], content: BUTTON }),
+          props: { panels: TWO },
+          events: EVENTS,
+        });
+        const resizer = handle(mounted, 'files');
+        const prevent = (event: Event) => event.preventDefault();
+        byId(mounted, 'content').addEventListener('pointerdown', prevent);
+        resizer.addEventListener('pointerdown', prevent);
+        for (const target of [mark(mounted, 205), resizer]) {
+          await pointer.down(target);
+          await pointer.move(mark(mounted, 245));
+          expect(mounted.state().isDragging).toBe(false);
+          await pointer.up();
+        }
+        expectLayout(mounted.state().layout, { files: 50, editor: 50 });
+        expect(mounted.events).toEqual([]);
+      },
+      PHASE_41,
+    );
+
+    scenario(
+      'what is laid over the splitter keeps its presses and its hover, even with its markup in a panel',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({
+            marks: [245],
+            content: {
+              editor: [
+                h('div', {
+                  id: 'over',
+                  popover: 'manual',
+                  style:
+                    'position: fixed; inset: auto; box-sizing: border-box;' +
+                    ' width: 60px; height: 60px; margin: 0; padding: 0; border: 0',
+                }),
+              ],
+            },
+          }),
+          props: { panels: TWO },
+          events: EVENTS,
+        });
+        const resizer = handle(mounted, 'files');
+        const over = byId(mounted, 'over');
+        const box = resizer.getBoundingClientRect();
+        over.showPopover();
+        over.style.left = `${box.left + 1 - 30}px`;
+        over.style.top = `${box.top + 10}px`;
+        const clicks = countClicks(over);
+        await pointer.move(over);
+        await pointer.down(over);
+        expect(resizer.hasAttribute('data-hovered')).toBe(false);
+        expect(activeElement(mounted)).not.toBe(resizer);
+        await pointer.up();
+        expect(clicks()).toBe(1);
+        await pointer.down(over);
+        await pointer.move(mark(mounted, 245));
+        expect(mounted.state().isDragging).toBe(false);
+        await pointer.up();
+        expect(mounted.events).toEqual([]);
+      },
+      PHASE_41,
+    );
+
+    scenario(
+      'of two handles that run the same way, only the nearer one drags',
+      async ({ mount, pointer }) => {
+        // Editor is 4 pixels wide: the handles cover 200 to 202 and 206 to
+        // 208, and both reach 205.
+        const mounted = await mount({
+          template: splitter({
+            keys: ['files', 'editor', 'preview'],
+            marks: [205, 245],
+          }),
+          props: {
+            panels: [{ key: 'files' }, { key: 'editor' }, { key: 'preview' }],
+            defaultLayout: { files: 50, editor: 1, preview: 49 },
+          },
+          events: EVENTS,
+        });
+        await pointer.down(mark(mounted, 205));
+        await pointer.move(mark(mounted, 245));
+        expect(handle(mounted, 'editor').hasAttribute('data-dragging')).toBe(
+          true,
+        );
+        expect(handle(mounted, 'files').hasAttribute('data-dragging')).toBe(
+          false,
+        );
+        await pointer.up();
+        expectLayouts(commits(mounted), [
+          { files: 50, editor: 11, preview: 39 },
+        ]);
+        expect(activeElement(mounted)).toBe(handle(mounted, 'editor'));
+      },
+      PHASE_41,
+    );
+
+    scenario(
+      'a disabled handle has no hit area: a press and a hover beside it are the content’s',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({ marks: [205, 245], content: BUTTON }),
+          props: { panels: TWO, disabledHandleKeys: ['files'] },
+          events: EVENTS,
+        });
+        const clicks = countClicks(byId(mounted, 'content'));
+        for (const props of [
+          {},
+          { disabledHandleKeys: [], isDisabled: true },
+        ] as Partial<SplitterProps>[]) {
+          await mounted.setProps(props);
+          await pointer.move(mark(mounted, 205));
+          await pointer.click(mark(mounted, 205));
+          expect(handle(mounted, 'files').hasAttribute('data-hovered')).toBe(
+            false,
+          );
+        }
+        expect(clicks()).toBe(2);
+        expect(mounted.events).toEqual([]);
+        expect(mounted.state().isDragging).toBe(false);
+      },
+      PHASE_41,
+    );
+
+    scenario(
+      'a touch takes 24 pixels, drags instead of scrolling what it landed on, and shows no cursor',
+      async ({ mount, touch }) => {
+        // A mouse at 211 is past the hit area; a touch isn't (191 to 213).
+        const mounted = await mount({
+          template: splitter({
+            marks: [211, 251],
+            panel: { editor: { style: 'overflow: auto' } },
+            content: {
+              editor: [h('div', { style: 'width: 2000px; height: 100px' })],
+            },
+          }),
+          props: { panels: TWO },
+          events: EVENTS,
+        });
+        const before = cursor(mounted.part());
+        await touch.down(mark(mounted, 211));
+        await touch.move(mark(mounted, 251));
+        expect(handle(mounted, 'files').hasAttribute('data-dragging')).toBe(
+          true,
+        );
+        expect(cursor(mounted.part())).toBe(before);
+        await touch.up();
+        expect(panel(mounted, 'editor').scrollLeft).toBe(0);
+        expectLayouts(commits(mounted), [{ files: 60, editor: 40 }]);
+        expect(handle(mounted, 'files').hasAttribute('data-hovered')).toBe(
+          false,
+        );
+      },
+      TOUCH_41,
+    );
+
+    scenario(
+      'hovering and dragging from beside a handle render nothing',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({ marks: [205, 245] }),
+          props: { panels: TWO },
+        });
+        const renders = mounted.renderCount();
+        await pointer.move(mark(mounted, 205));
+        await pointer.down(mark(mounted, 205));
+        await pointer.move(mark(mounted, 245));
+        await pointer.up();
+        expectLayout(mounted.state().layout, { files: 60, editor: 40 });
+        expect(mounted.renderCount()).toBe(renders);
+      },
+      PHASE_41,
+    );
+  });
+
+  group('the page’s cursor', () => {
+    scenario(
+      'a mouse within the hit area marks the handle data-hovered and shows its cursor on the whole page, under the consumer’s own',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: [
+            h('style', null, '.sp-link { cursor: pointer }'),
+            ...splitter({
+              marks: [205, 245],
+              content: {
+                files: [h('span', { id: 'link', class: 'sp-link' }, 'Link')],
+              },
+            }),
+          ],
+          props: { panels: TWO },
+        });
+        const resizer = handle(mounted, 'files');
+        const page = mounted.container.ownerDocument.body;
+        const before = cursor(page);
+        await pointer.move(mark(mounted, 205));
+        await expect
+          .poll(() => resizer.hasAttribute('data-hovered'))
+          .toBe(true);
+        expect(cursor(page)).toBe('col-resize');
+        expect(cursor(panel(mounted, 'editor'))).toBe('col-resize');
+        expect(cursor(resizer)).toBe('col-resize');
+        expect(cursor(byId(mounted, 'link'))).toBe('pointer');
+        await pointer.move(mark(mounted, 245));
+        await expect
+          .poll(() => resizer.hasAttribute('data-hovered'))
+          .toBe(false);
+        expect(cursor(page)).toBe(before);
+      },
+      PHASE_41,
+    );
+
+    scenario(
+      'at its smallest and its largest a handle’s cursor points the one way it can go',
+      async ({ mount, pointer, keyboard }) => {
+        for (const { isVertical = false, dir = 'ltr', cursors } of [
+          { cursors: ['col-resize', 'e-resize', 'w-resize'] },
+          { dir: 'rtl', cursors: ['col-resize', 'w-resize', 'e-resize'] },
+          {
+            isVertical: true,
+            cursors: ['row-resize', 's-resize', 'n-resize'],
+          },
+        ]) {
+          const mounted = await mount({
+            template: splitter({ isVertical, root: { dir } }),
+            props: {
+              panels: BOUNDED,
+              orientation: isVertical ? 'vertical' : 'horizontal',
+            },
+          });
+          const resizer = handle(mounted, 'files');
+          const page = mounted.container.ownerDocument.body;
+          const shown: string[] = [];
+          for (const key of [null, 'Home', 'End']) {
+            await pointer.moveOutside(mounted.part());
+            await expect
+              .poll(() => resizer.hasAttribute('data-hovered'))
+              .toBe(false);
+            if (key) {
+              resizer.focus();
+              await keyboard.press(key);
+            }
+            await pointer.move(resizer);
+            await expect
+              .poll(() => resizer.hasAttribute('data-hovered'))
+              .toBe(true);
+            shown.push(cursor(page));
+          }
+          expect(shown).toEqual(cursors);
+          await pointer.moveOutside(mounted.part());
+        }
+      },
+      PHASE_41,
+    );
+
+    scenario(
+      'the cursor stays on the page through a drag and goes with its release',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: splitter({ marks: [105, 145, 330] }),
+          props: { panels: BOUNDED },
+        });
+        const page = mounted.container.ownerDocument.body;
+        const before = cursor(page);
+        await pointer.down(mark(mounted, 105));
+        expect(cursor(page)).toBe('col-resize');
+        await pointer.move(mark(mounted, 145));
+        expect(cursor(page)).toBe('col-resize');
+        // The panel stops at 60, 240 pixels, and the pointer goes on.
+        await pointer.move(mark(mounted, 330));
+        expect(cursor(page)).toBe('w-resize');
+        await pointer.up();
+        await expect.poll(() => cursor(page)).toBe(before);
+        expect(handle(mounted, 'files').hasAttribute('data-hovered')).toBe(
+          false,
+        );
+      },
+      PHASE_41,
+    );
+  });
+
+  group('handles that cross', () => {
+    /**
+     * Files beside a splitter of its own, Code above Terminal, 118 pixels of
+     * panels: its handle covers 202 to 402 across and 59 to 61 down, and
+     * meets the outer one, 200 to 202 across.
+     */
+    const crossing = (
+      spots: readonly (readonly [number, number])[],
+    ): TemplateNode[] =>
+      splitter({
+        spots,
+        content: {
+          editor: [
+            nested(
+              'splitter',
+              {
+                panels: [{ key: 'code' }, { key: 'terminal' }],
+                orientation: 'vertical',
+              },
+              h(
+                'div',
+                { part: 'root', class: 'sp-fill sp-v' },
+                h('div', {
+                  part: 'panel',
+                  'data-key': 'code',
+                  class: 'sp-panel',
+                }),
+                h('div', {
+                  part: 'handle',
+                  'data-key': 'code',
+                  class: 'sp-handle',
+                  'aria-label': 'Code',
+                }),
+                h('div', {
+                  part: 'panel',
+                  'data-key': 'terminal',
+                  class: 'sp-panel',
+                }),
+              ),
+            ),
+          ],
+        },
+      });
+    const sizes = (mounted: MountedSplitter) =>
+      ['files', 'code'].map((key) =>
+        Number(handle(mounted, key).getAttribute('aria-valuenow')),
+      );
+
+    scenario(
+      'a press where two handles meet drags both, each along its own way, and focuses the nearer',
+      async ({ mount, pointer }) => {
+        const mounted = await mount({
+          template: crossing([
+            [204, 60],
+            [244, 72],
+            [240, 74],
+            [200, 60],
+          ]),
+          props: { panels: TWO },
+          events: EVENTS,
+        });
+        const files = handle(mounted, 'files');
+        const code = handle(mounted, 'code');
+        const page = mounted.container.ownerDocument.body;
+        const before = cursor(page);
+        await pointer.move(spot(mounted, 204, 60));
+        await expect.poll(() => cursor(page)).toBe('move');
+        expect(files.hasAttribute('data-hovered')).toBe(true);
+        expect(code.hasAttribute('data-hovered')).toBe(true);
+
+        await pointer.down(spot(mounted, 204, 60));
+        expect(activeElement(mounted)).toBe(code);
+        await pointer.move(spot(mounted, 244, 72));
+        expect(files.hasAttribute('data-dragging')).toBe(true);
+        expect(code.hasAttribute('data-dragging')).toBe(true);
+        expect(cursor(page)).toBe('move');
+        // 40 of 400 pixels across, and 12 of 118 down.
+        expect(sizes(mounted)).toEqual([60, 60]);
+        await pointer.up();
+        expect(files.hasAttribute('data-dragging')).toBe(false);
+        expect(code.hasAttribute('data-dragging')).toBe(false);
+        expect(sizes(mounted)).toEqual([60, 60]);
+        expectLayouts(commits(mounted), [{ files: 60, editor: 40 }]);
+
+        // Now on the outer handle, 240 to 242 across: it takes focus.
+        await pointer.down(spot(mounted, 240, 74));
+        expect(activeElement(mounted)).toBe(files);
+        await pointer.move(spot(mounted, 200, 60));
+        await pointer.up();
+        expect(sizes(mounted)[0]).toBe(50);
+        expect(sizes(mounted)[1]).toBeLessThan(50);
+        await pointer.moveOutside(mounted.parts('root')[0]!);
+        await expect.poll(() => cursor(page)).toBe(before);
+      },
+      PHASE_41,
+    );
+
+    scenario(
+      'away from the crossing only one handle drags, and Escape puts both back where they met',
+      async ({ mount, pointer, keyboard }) => {
+        const mounted = await mount({
+          template: crossing([
+            [300, 60],
+            [340, 72],
+            [204, 72],
+            [244, 84],
+          ]),
+          props: { panels: TWO },
+          events: EVENTS,
+        });
+        await pointer.down(spot(mounted, 300, 60));
+        await pointer.move(spot(mounted, 340, 72));
+        await pointer.up();
+        expect(sizes(mounted)).toEqual([50, 60]);
+        expect(mounted.events).toEqual([]);
+
+        await pointer.down(spot(mounted, 204, 72));
+        await pointer.move(spot(mounted, 244, 84));
+        expect(sizes(mounted)).toEqual([60, 70]);
+        await keyboard.press('Escape');
+        expect(sizes(mounted)).toEqual([50, 60]);
+        await pointer.up();
+        expect(commits(mounted)).toEqual([]);
+      },
+      PHASE_41,
     );
   });
 
