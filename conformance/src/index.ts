@@ -14,6 +14,10 @@ import { autocompleteConformance } from './autocomplete/autocomplete.conformance
 import { buttonConformance } from './button/button.conformance';
 import { buttonItemsConformance } from './button/items.conformance';
 import { buttonPendingConformance } from './button/pending.conformance';
+import {
+  calendarConformance,
+  calendarFormConformance,
+} from './calendar/calendar.conformance';
 import { checkboxConformance } from './checkbox/checkbox.conformance';
 import { checkboxGroupConformance } from './checkbox-group/checkbox-group.conformance';
 import { dialogConformance } from './dialog/dialog.conformance';
@@ -72,6 +76,8 @@ export {
   buttonConformance,
   buttonItemsConformance,
   buttonPendingConformance,
+  calendarConformance,
+  calendarFormConformance,
   checkboxConformance,
   checkboxGroupConformance,
   dialogConformance,
@@ -129,6 +135,12 @@ export type {
   ButtonState,
   PressEvent,
 } from './button/types';
+export type {
+  CalendarDateMatcher,
+  CalendarProps,
+  CalendarState,
+  CalendarValue,
+} from './calendar/types';
 export type { CheckboxProps, CheckboxState } from './checkbox/types';
 export type {
   CheckboxGroupProps,
@@ -323,4 +335,7 @@ export const suites = [
   // Step 2: swiping (phase 37). Step 3: stacks (phase 38).
   toastRegionSwipeConformance,
   toastRegionStackConformance,
+  // The Calendar spec, step 1: dates (phase 42), and in a Form.
+  calendarConformance,
+  calendarFormConformance,
 ];
