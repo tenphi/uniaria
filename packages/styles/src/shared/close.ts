@@ -1,6 +1,7 @@
 import type { Styles } from '@tenphi/tasty';
 
 import { buttonLookStyles } from '../components/button';
+import { toggleButtonLookStyles } from '../components/toggle-button';
 
 /** States of the page, not of any element: they stay as they are. */
 const MEDIA = new Set(['@uni-forced-colors', '@uni-reduced-motion']);
@@ -37,6 +38,12 @@ function asOwnPart(styles: Styles): Styles {
  * (`../components/button.ts`). A toast's action.
  */
 export const partButtonStyles: Styles = asOwnPart(buttonLookStyles);
+
+/**
+ * A part that is a button which stays pressed: ToggleButton's look, from its
+ * own state (`../components/toggle-button.ts`). A date picker's preset.
+ */
+export const partToggleStyles: Styles = asOwnPart(toggleButtonLookStyles);
 
 /**
  * An overlay's close part, Dialog's and Popover's: a Button at the end of

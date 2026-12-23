@@ -4,6 +4,10 @@
  * holds, there as the button gets focus or late.
  */
 
+import type {
+  DatePickerSelectionMode,
+  DatePickerValueOf,
+} from '@uniaria/core/date-picker';
 import { keyboard, pointer, releaseInput } from '@uniaria/testing/browser';
 import { StrictMode, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -14,14 +18,20 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { useDatePicker } from './date-picker';
 
-type Props = Parameters<typeof useDatePicker>[0];
+type Props<M extends DatePickerSelectionMode> = NonNullable<
+  Parameters<typeof useDatePicker<M>>[0]
+>;
 
 const range = (length: number) =>
   Array.from({ length }, (_, index) => String(index));
 
 let root: Root | undefined;
 
-function Due(props: Props) {
+/** With `end`, a range's end from that place on. */
+function Due<M extends DatePickerSelectionMode = 'single'>({
+  end,
+  ...props
+}: Props<M> & { end?: number }) {
   const { parts, getItemProps } = useDatePicker({
     today: '2026-12-23',
     ...props,
@@ -38,6 +48,16 @@ function Due(props: Props) {
             </span>
           ))}
         </span>
+        {end !== undefined && (
+          <span {...parts.endInput}>
+            {range(3).map((key) => (
+              <input
+                key={key}
+                {...getItemProps('segment', String(end + Number(key)))}
+              />
+            ))}
+          </span>
+        )}
         <button {...parts.trigger}>▾</button>
       </div>
       <div {...parts.popover}>
@@ -217,4 +237,52 @@ it('takes a value its owner stores 300 ms later, and types on meanwhile', async 
     ['11', '15', '2026'],
     segments[1],
   ]);
+});
+
+it('hydrates a range, and takes one its owner stores late', async () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  // Noted right before the owner stores it, however slow the runner is.
+  const before: string[][] = [];
+  function App() {
+    const [trip, setTrip] = useState<DatePickerValueOf<'range'>>([
+      '2026-12-15',
+      '2026-12-18',
+    ]);
+    return (
+      <Due
+        locale="en-US"
+        selectionMode="range"
+        end={3}
+        value={trip}
+        onValueChange={(next) =>
+          void setTimeout(() => {
+            before.push(texts());
+            setTrip(next);
+          }, 300)
+        }
+      />
+    );
+  }
+  const app = (
+    <StrictMode>
+      <App />
+    </StrictMode>
+  );
+  const container = server(app);
+  expect(texts()).toEqual(['12', '15', '2026', '12', '18', '2026']);
+  root = hydrateRoot(container, app);
+  await expect.poll(() => part('Separator').textContent).toBe('/');
+  part('Trigger').focus();
+  await keyboard.press('Enter');
+  await expect
+    .poll(() => document.activeElement?.ariaLabel)
+    .toMatch(/^Tuesday, December 15/);
+  await keyboard.press('Enter');
+  await keyboard.press('ArrowRight');
+  await keyboard.press('Enter');
+  await expect.poll(() => part('Popover').matches(':popover-open')).toBe(false);
+  await expect.poll(texts).toEqual(['12', '15', '2026', '12', '16', '2026']);
+  // The owner's range showed until it took the other.
+  expect(before).toEqual([['12', '15', '2026', '12', '18', '2026']]);
+  expect(error).not.toHaveBeenCalled();
 });

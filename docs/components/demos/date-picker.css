@@ -21,3 +21,10 @@ body {
 .row > uni-date-picker {
   inline-size: 13rem;
 }
+.row > #trip {
+  inline-size: 19rem;
+}
+.presets {
+  display: flex;
+  gap: 0.25rem;
+}

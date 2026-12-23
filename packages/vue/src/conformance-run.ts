@@ -24,9 +24,9 @@ const REACHED = 45;
  * scenario below them is waiting.
  */
 const AHEAD: ReadonlyMap<string, number> = new Map([
-  ['date-picker', 46],
+  ['date-picker', 47],
   ['dialog', 46],
-  ['form', 46],
+  ['form', 47],
 ]);
 
 /**

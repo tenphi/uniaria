@@ -22,6 +22,8 @@ export interface CalendarNames {
   year(year: number): string;
   /** "Wednesday, December 23, 2026" */
   day(date: ISODate): string;
+  /** Two days, the earlier first, as the language writes a range of them. */
+  days(first: ISODate, last: ISODate): string;
   /** "23" */
   number(date: ISODate): string;
   /** "Wed": a column's, from the first day of the week. */
@@ -80,6 +82,10 @@ export function calendarNames(locale: string): CalendarNames {
     year: (value) =>
       year().format(dateToTime(`${String(value).padStart(4, '0')}-07-01`)),
     day: (date) => day().format(dateToTime(date)),
+    days: (first, last) =>
+      day()
+        .formatRange(dateToTime(first), dateToTime(last))
+        .replace(/\u2009/g, ' '),
     number,
     weekday: (value, format) =>
       (weekdays[format] ?? weekdays.short)().format(
