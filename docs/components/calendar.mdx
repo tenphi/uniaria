@@ -1,6 +1,6 @@
 ---
 title: Calendar
-description: A month as a grid of days to pick one date or several from, with limits, unavailable dates and full keyboard navigation.
+description: A month, or several side by side, as grids of days to pick one date, several or a range from, with limits, unavailable dates and full keyboard navigation.
 ---
 
 import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
@@ -9,8 +9,8 @@ import css from './demos/calendar.css?raw';
 import html from './demos/calendar.html?raw';
 import javascript from './demos/calendar.js?raw';
 
-A calendar shows a month as a grid of days and lets the user pick one date, or
-several in multiple mode. It stays open on the page. There is no native element
+A calendar shows a month as a grid of days and lets the user pick one date,
+several, or a range. It can show several months side by side. It stays open on the page. There is no native element
 for it. UniAria gets the names of months and days from the browser, moves focus
 between the days, goes on into other months, and handles limits and dates that
 can't be picked.
@@ -204,7 +204,7 @@ There is no time zone in a value: it is the day the calendar on the wall says.
 Every month has the same 42 places, and a part's key is its place: `"0"` to
 `"41"` for days, `"0"` to `"5"` for weeks and `"0"` to `"6"` for weekdays. The
 grid's key is `"0"`. A place the month doesn't use is empty, and a week without
-any day is hidden.
+any day is hidden. With [several months](#several-months), the places go on.
 
 For content of your own in a day, such as a price, read `dates` from the state:
 the date in each place, `null` for an empty one. The component then renders once
@@ -265,6 +265,189 @@ attribute, the list is JSON: `default-value='["2026-12-03", "2026-12-17"]'`.
 
 In single mode, a press on the picked day keeps it. `allowsEmpty` lets it clear
 the value.
+
+### A range
+
+With `selectionMode: 'range'` (`selection-mode="range"`), the value is a pair,
+start first: `['2026-12-08', '2026-12-11']`, or `null`.
+
+```tsx
+const calendar = useCalendar({
+  selectionMode: 'range',
+  minDays: 2,
+  onValueChange: (range) => save(range),
+});
+```
+
+- **Two presses** pick it, in either order, or Enter on two days. The value
+  changes once, on the second.
+- **A mouse drag** from one day to another picks both ends at once. A drag from
+  an end of the range moves that end. A finger only taps, so it scrolls the
+  page.
+- **After the first press**, the days show the range as it would be. It follows
+  the pointer or the focused day, whichever moved last. `preview` in the state
+  has it, for a text such as "3 nights".
+- **Escape** drops the first end, and so does focus leaving the calendar. The
+  value stays as it was. Previous, Next and the selects are inside the calendar,
+  so they keep it.
+
+Rules for its length and its days:
+
+- **`minDays`, `maxDays`:** how many days it has, both ends counted.
+- **`allowsUnavailableInRange`:** a range can't run over an unavailable day
+  unless this is on. Its ends are never unavailable.
+
+Days that can't end the range get `data-disabled` and `aria-disabled` while one
+end is picked. They still take focus, so the arrows go past them.
+
+A pair you set is sorted. One that isn't two dates counts as `null`. One that
+breaks the rules is shown as it is.
+
+A press always starts a new range, so `allowsEmpty` does nothing here. To clear
+one, set the value to `null` from a button of your own.
+
+### Several months
+
+`visibleMonths` says how many months your markup has. Render a grid for each,
+and go on counting the keys: the second month's grid is `"1"`, its weekdays
+start at `"7"`, its weeks at `"6"` and its days at `"42"`. A `gridHeading` part
+names each grid with its month.
+
+<Tabs label="Several months">
+<Tab label="React">
+
+```tsx
+const { parts, getItemProps } = useCalendar({ visibleMonths: 2 });
+
+<div className="months">
+  {[0, 1].map((month) => (
+    <div key={month}>
+      <h3 {...getItemProps('gridHeading', String(month))} />
+      <table {...getItemProps('grid', String(month))}>
+        <thead>
+          <tr>
+            {DAYS.map((day) => (
+              <th
+                key={day}
+                {...getItemProps('weekday', String(month * 7 + day))}
+              />
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {WEEKS.map((week) => (
+            <tr key={week} {...getItemProps('week', String(month * 6 + week))}>
+              {DAYS.map((day) => {
+                const place = String(month * 42 + week * 7 + day);
+                return (
+                  <td key={place} {...getItemProps('day', place)}>
+                    <span {...getItemProps('dayNumber', place)} />
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  ))}
+</div>;
+```
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+const { parts, getItemProps } = useCalendar({ visibleMonths: 2 });
+/** The place of a day, counted on from month to month. */
+const place = (month: number, week: number, day: number) =>
+  String((month - 1) * 42 + (week - 1) * 7 + day - 1);
+</script>
+
+<template>
+  <div class="months">
+    <div v-for="month in 2" :key="month">
+      <h3 v-bind="getItemProps('gridHeading', String(month - 1))" />
+      <table v-bind="getItemProps('grid', String(month - 1))">
+        <tbody>
+          <tr
+            v-for="week in 6"
+            :key="week"
+            v-bind="getItemProps('week', String((month - 1) * 6 + week - 1))"
+          >
+            <td
+              v-for="day in 7"
+              :key="day"
+              v-bind="getItemProps('day', place(month, week, day))"
+            >
+              <span
+                v-bind="getItemProps('dayNumber', place(month, week, day))"
+              />
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</template>
+```
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-calendar visible-months="2">
+  <div data-uni="calendar" aria-label="Stay">
+    <button data-element="Previous">‹</button>
+    <h2 data-element="Heading"></h2>
+    <button data-element="Next">›</button>
+    <div class="months">
+      <div>
+        <h3 data-element="GridHeading" data-key="0"></h3>
+        <table data-element="Grid" data-key="0">
+          <!-- weekdays 0 to 6, weeks 0 to 5, days 0 to 41 -->
+        </table>
+      </div>
+      <div>
+        <h3 data-element="GridHeading" data-key="1"></h3>
+        <table data-element="Grid" data-key="1">
+          <!-- weekdays 7 to 13, weeks 6 to 11, days 42 to 83 -->
+        </table>
+      </div>
+    </div>
+  </div>
+</uni-calendar>
+```
+
+</Tab>
+</Tabs>
+
+- **`month`** is the first one shown. The heading says the first and the last:
+  "December 2026 – January 2027".
+- **Previous and Next** move by all the months shown, or by one with
+  `shouldPageByMonth`. They stop where the limits do, so no month wholly outside
+  them comes up.
+- **Keys** go from one grid to the next, and turn the page only for a date that
+  isn't shown. So does `showDate()`.
+- **`hasAdjacentDays`** fills only the outer ends, before the first month and
+  after the last, so a date is on the page once.
+
+### Month and year selects
+
+For dates far away, such as a birthday, render `monthSelect` and `yearSelect`:
+native selects, left empty. UniAria writes their options and shows the month
+chosen.
+
+```html
+<select data-element="MonthSelect"></select>
+<select data-element="YearSelect"></select>
+```
+
+Months outside the limits are disabled. The years run from `minValue` to
+`maxValue`, or 10 years from the one shown on a side without a limit. With
+several months, they set the first one. `monthLabel` and `yearLabel` translate
+their names.
 
 ### Dates that can't be picked
 
@@ -351,8 +534,8 @@ Names, the numerals and the first day of the week follow the page's language:
 the nearest `lang`, else the browser's. `locale` sets another one, and
 `weekStartsOn` another first day. The calendar is always the Gregorian one.
 
-The names of the two buttons are yours to translate: `previousLabel` and
-`nextLabel`.
+These are yours to translate: `previousLabel`, `nextLabel`, `monthLabel`,
+`yearLabel` and `rangeEndPrompt`.
 
 ### On the server
 
@@ -367,54 +550,63 @@ differs, and so does UniAria.
 
 ### In a form
 
-In a [Form](./form.mdx), the form holds the date, or the list, under the
-calendar's `name`, and resets it. A native form gets nothing from a calendar.
+In a [Form](./form.mdx), the form holds the date, the list or the pair under the
+calendar's `name`, and resets it. A required range is missing until it has both
+ends. A native form gets nothing from a calendar.
 
 ## Anatomy
 
 Parts with a key take it in `getItemProps(part, key)`, or as `data-key`.
 
-| Part               | Element             | Notes                                                                                                                                                   |
-| ------------------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `root`             | any; usually `div`  | The outermost element. Gets `role="group"`, `id` (unless it has one), `aria-labelledby` and `aria-describedby`.                                         |
-| `label`            | any; usually `span` | Optional. Names the calendar. Without it, give the root an `aria-label`.                                                                                |
-| `heading`          | any; usually `h2`   | UniAria writes the month: "December 2026". Leave it empty. Names the grid; without a heading, the grid gets the month as its `aria-label`.              |
-| `previous`, `next` | `button`            | Show the month before and after. Get `aria-label`, and `aria-disabled` at a limit, where they keep focus. Held down, they repeat.                       |
-| `grid` (key)       | `table`             | Gets `role="grid"`, its name, `aria-multiselectable`, `aria-readonly` and `aria-disabled`. Key `"0"`.                                                   |
-| `weekday` (key)    | `th`                | UniAria writes "Mon". Hidden from screen readers, since each day's name has its weekday.                                                                |
-| `week` (key)       | `tr`                | Gets `role="row"`, its days as a short name ("20 – 26"), and `hidden` while it has none.                                                                |
-| `day` (key)        | `td`                | Takes focus and presses, so put no button in it. Gets `role="gridcell"`, `tabindex`, the full date as `aria-label`, `aria-selected` and `aria-current`. |
-| `dayNumber` (key)  | any; usually `span` | Inside the day. UniAria writes "23".                                                                                                                    |
-| `description`      | any                 | As [Field](./field.mdx)'s description.                                                                                                                  |
-| `error`            | any                 | As Field's error: hidden until `isInvalid`.                                                                                                             |
-| `errorText`        | any, inside `error` | Optional. In a [Form](./form.mdx), UniAria writes the first error's text here.                                                                          |
+| Part                        | Element             | Notes                                                                                                                                                                            |
+| --------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `root`                      | any; usually `div`  | The outermost element. Gets `role="group"`, `id` (unless it has one), `aria-labelledby` and `aria-describedby`.                                                                  |
+| `label`                     | any; usually `span` | Optional. Names the calendar. Without it, give the root an `aria-label`.                                                                                                         |
+| `heading`                   | any; usually `h2`   | UniAria writes the month: "December 2026", or the first and the last of several. Leave it empty. Names the grid; without a heading, the grid gets the month as its `aria-label`. |
+| `gridHeading` (key)         | any; usually `h3`   | Optional, for several months. UniAria writes its grid's month, and it names the grid.                                                                                            |
+| `previous`, `next`          | `button`            | Show the month before and after. Get `aria-label`, and `aria-disabled` at a limit, where they keep focus. Held down, they repeat.                                                |
+| `monthSelect`, `yearSelect` | `select`            | Optional. Leave them empty: UniAria writes their options. Get `aria-label` and `disabled`.                                                                                       |
+| `grid` (key)                | `table`             | Gets `role="grid"`, its name, `aria-multiselectable`, `aria-readonly` and `aria-disabled`. Key `"0"`, and on for more months.                                                    |
+| `weekday` (key)             | `th`                | UniAria writes "Mon". Hidden from screen readers, since each day's name has its weekday.                                                                                         |
+| `week` (key)                | `tr`                | Gets `role="row"`, its days as a short name ("20 – 26"), and `hidden` while it has none.                                                                                         |
+| `day` (key)                 | `td`                | Takes focus and presses, so put no button in it. Gets `role="gridcell"`, `tabindex`, the full date as `aria-label`, `aria-selected` and `aria-current`.                          |
+| `dayNumber` (key)           | any; usually `span` | Inside the day. UniAria writes "23".                                                                                                                                             |
+| `description`               | any                 | As [Field](./field.mdx)'s description.                                                                                                                                           |
+| `error`                     | any                 | As Field's error: hidden until `isInvalid`.                                                                                                                                      |
+| `errorText`                 | any, inside `error` | Optional. In a [Form](./form.mdx), UniAria writes the first error's text here.                                                                                                   |
 
 ## Props
 
-| Prop                     | Attribute                                                 | Type                                                    | Default                   | Description                                                                                        |
-| ------------------------ | --------------------------------------------------------- | ------------------------------------------------------- | ------------------------- | -------------------------------------------------------------------------------------------------- |
-| `selectionMode`          | `selection-mode`                                          | `'single' \| 'multiple'`                                | `'single'`                | One date, or several.                                                                              |
-| `value` / `defaultValue` | `default-value`; the `value` property makes it controlled | `string \| readonly string[] \| null`                   | `null`                    | One date, or a list in multiple mode (JSON in the attribute). Changes come from `valueChange`.     |
-| `month` / `defaultMonth` | `default-month`; the `month` property makes it controlled | `string`                                                | the value's, else today's | The month shown, `YYYY-MM`. Changes come from `monthChange`.                                       |
-| `minValue`, `maxValue`   | `min-value`, `max-value`                                  | `string`                                                | —                         | The first and the last date that can be picked.                                                    |
-| `unavailableDates`       | `unavailable-dates` (JSON)                                | `readonly DateMatcher[] \| ((date: string) => boolean)` | —                         | Dates that can be focused and not picked.                                                          |
-| `allowsEmpty`            | `allows-empty`                                            | `boolean`                                               | `false`                   | Picking the picked date again clears it. Multiple mode always can.                                 |
-| `weekStartsOn`           | `week-starts-on`                                          | `number`                                                | the language's            | The first day of the week, 0 (Sunday) to 6.                                                        |
-| `weekdayFormat`          | `weekday-format`                                          | `'narrow' \| 'short' \| 'long'`                         | `'short'`                 | "M", "Mon" or "Monday".                                                                            |
-| `hasAdjacentDays`        | `has-adjacent-days`                                       | `boolean`                                               | `false`                   | Fills the first and last weeks with the days of the months around. A press on one shows its month. |
-| `hasFixedWeeks`          | `has-fixed-weeks`                                         | `boolean`                                               | `false`                   | Always shows 6 weeks, so the height never changes.                                                 |
-| `today`                  | `today`                                                   | `string`                                                | the current date          | For a server render, or a test.                                                                    |
-| `timeZone`               | `time-zone`                                               | `string`                                                | the browser's             | Decides which day is today, such as `'Asia/Tokyo'`.                                                |
-| `locale`                 | `locale`                                                  | `string`                                                | the root's language       | A BCP 47 tag, such as `de-DE`.                                                                     |
-| `previousLabel`          | `previous-label`                                          | `string`                                                | `'Previous'`              | The Previous button's name.                                                                        |
-| `nextLabel`              | `next-label`                                              | `string`                                                | `'Next'`                  | The Next button's name.                                                                            |
-| `isDisabled`             | `disabled`                                                | `boolean`                                               | `false`                   | No focus, no picks and no other months.                                                            |
-| `isReadOnly`             | `readonly`                                                | `boolean`                                               | `false`                   | Nothing can be picked; the days take focus and the months change.                                  |
-| `isRequired`             | `required`                                                | `boolean`                                               | `false`                   | A date must be picked, which a [Form](./form.mdx) checks.                                          |
-| `isInvalid`              | `invalid`                                                 | `boolean`                                               | —                         | Shows, links and announces the error. Unset in a Form, the form's errors decide it.                |
-| `labelElementType`       | — (read from the label's tag)                             | `string`                                                | `'span'`                  | The label's tag.                                                                                   |
-| `labelledBy`             | `labelled-by`                                             | `string`                                                | —                         | More ids that name the calendar, after the label's.                                                |
-| `describedBy`            | `described-by`                                            | `string`                                                | —                         | More ids for `aria-describedby`, after the description and the error.                              |
+| Prop                       | Attribute                                                 | Type                                                    | Default                   | Description                                                                                                          |
+| -------------------------- | --------------------------------------------------------- | ------------------------------------------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `selectionMode`            | `selection-mode`                                          | `'single' \| 'multiple' \| 'range'`                     | `'single'`                | One date, several, or a range.                                                                                       |
+| `value` / `defaultValue`   | `default-value`; the `value` property makes it controlled | `string \| readonly string[] \| null`                   | `null`                    | One date, a list in multiple mode, or a pair in range mode (JSON in the attribute). Changes come from `valueChange`. |
+| `month` / `defaultMonth`   | `default-month`; the `month` property makes it controlled | `string`                                                | the value's, else today's | The month shown, or the first of several, `YYYY-MM`. Changes come from `monthChange`.                                |
+| `visibleMonths`            | `visible-months`                                          | `number`                                                | `1`                       | How many months the markup has.                                                                                      |
+| `shouldPageByMonth`        | `page-by-month`                                           | `boolean`                                               | `false`                   | Previous and Next move one month, not all the ones shown.                                                            |
+| `minValue`, `maxValue`     | `min-value`, `max-value`                                  | `string`                                                | —                         | The first and the last date that can be picked.                                                                      |
+| `unavailableDates`         | `unavailable-dates` (JSON)                                | `readonly DateMatcher[] \| ((date: string) => boolean)` | —                         | Dates that can be focused and not picked.                                                                            |
+| `minDays`, `maxDays`       | `min-days`, `max-days`                                    | `number`                                                | —                         | How many days a range has, both ends counted.                                                                        |
+| `allowsUnavailableInRange` | `allows-unavailable-in-range`                             | `boolean`                                               | `false`                   | A range may run over unavailable days. Its ends never are.                                                           |
+| `allowsEmpty`              | `allows-empty`                                            | `boolean`                                               | `false`                   | Picking the picked date again clears it. Multiple mode always can. No effect on a range.                             |
+| `weekStartsOn`             | `week-starts-on`                                          | `number`                                                | the language's            | The first day of the week, 0 (Sunday) to 6.                                                                          |
+| `weekdayFormat`            | `weekday-format`                                          | `'narrow' \| 'short' \| 'long'`                         | `'short'`                 | "M", "Mon" or "Monday".                                                                                              |
+| `hasAdjacentDays`          | `has-adjacent-days`                                       | `boolean`                                               | `false`                   | Fills the first and last weeks with the days of the months around. A press on one shows its month.                   |
+| `hasFixedWeeks`            | `has-fixed-weeks`                                         | `boolean`                                               | `false`                   | Always shows 6 weeks, so the height never changes.                                                                   |
+| `today`                    | `today`                                                   | `string`                                                | the current date          | For a server render, or a test.                                                                                      |
+| `timeZone`                 | `time-zone`                                               | `string`                                                | the browser's             | Decides which day is today, such as `'Asia/Tokyo'`.                                                                  |
+| `locale`                   | `locale`                                                  | `string`                                                | the root's language       | A BCP 47 tag, such as `de-DE`.                                                                                       |
+| `previousLabel`            | `previous-label`                                          | `string`                                                | `'Previous'`              | The Previous button's name.                                                                                          |
+| `nextLabel`                | `next-label`                                              | `string`                                                | `'Next'`                  | The Next button's name.                                                                                              |
+| `monthLabel`, `yearLabel`  | `month-label`, `year-label`                               | `string`                                                | `'Month'`, `'Year'`       | The selects' names.                                                                                                  |
+| `rangeEndPrompt`           | `range-end-prompt`                                        | `string`                                                | `'Choose the end date'`   | Announced once a range has its first end.                                                                            |
+| `isDisabled`               | `disabled`                                                | `boolean`                                               | `false`                   | No focus, no picks and no other months.                                                                              |
+| `isReadOnly`               | `readonly`                                                | `boolean`                                               | `false`                   | Nothing can be picked; the days take focus and the months change.                                                    |
+| `isRequired`               | `required`                                                | `boolean`                                               | `false`                   | A date must be picked, which a [Form](./form.mdx) checks.                                                            |
+| `isInvalid`                | `invalid`                                                 | `boolean`                                               | —                         | Shows, links and announces the error. Unset in a Form, the form's errors decide it.                                  |
+| `labelElementType`         | — (read from the label's tag)                             | `string`                                                | `'span'`                  | The label's tag.                                                                                                     |
+| `labelledBy`               | `labelled-by`                                             | `string`                                                | —                         | More ids that name the calendar, after the label's.                                                                  |
+| `describedBy`              | `described-by`                                            | `string`                                                | —                         | More ids for `aria-describedby`, after the description and the error.                                                |
 
 In a [Form](./form.mdx), Calendar also takes `name`, `form`, `validate`,
 `validationTrigger`, `validationDelay`, `validationMessages`, `dependsOn`,
@@ -434,15 +626,15 @@ methods.
 
 ## Events
 
-| Event         | Callback prop   | Detail                                | When                                                                                                       |
-| ------------- | --------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `valuechange` | `onValueChange` | `string \| readonly string[] \| null` | A date is picked or taken back. Never for a value you set.                                                 |
-| `monthchange` | `onMonthChange` | `string`                              | Another month is asked for: Previous, Next, a key past the month's end, a day of another month, an action. |
+| Event         | Callback prop   | Detail                                | When                                                                                                                    |
+| ------------- | --------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `valuechange` | `onValueChange` | `string \| readonly string[] \| null` | A date is picked or taken back, or a range has both ends. Never for a value you set.                                    |
+| `monthchange` | `onMonthChange` | `string`                              | Another month is asked for: Previous, Next, a select, a key past the last day shown, a day of another month, an action. |
 
-Both callbacks get `(value, details)`. The value's reason is `option` (a pick),
+Both callbacks get `(value, details)`. The value's reason is `option` (a pick), `drag`,
 `reset` (a form's), `action`, or `clear` when an [agent](../guide/agents.md)
 clears it. The month's is `step` (Previous and Next), `navigation` (a key),
-`option` (a day of another month) or `action`. See [Why a value
+`option` (a day of another month, or a select), `drag` or `action`. See [Why a value
 changed](../guide/state.md#why-a-value-changed).
 
 The custom element dispatches each event on itself, bubbling, with the value in
@@ -451,17 +643,18 @@ The custom element dispatches each event on itself, bubbling, with the value in
 
 ## State
 
-| Field           | Type                                  | Meaning                                                           |
-| --------------- | ------------------------------------- | ----------------------------------------------------------------- |
-| `value`         | `string \| readonly string[] \| null` | One date or `null`, or a sorted list in multiple mode.            |
-| `month`         | `string`                              | The month shown, `YYYY-MM`.                                       |
-| `heading`       | `string`                              | The heading's text.                                               |
-| `dates`         | `readonly (string \| null)[]`         | The date in each of the 42 places, `null` for an empty one.       |
-| `canGoPrevious` | `boolean`                             | The month before isn't wholly outside the limits.                 |
-| `canGoNext`     | `boolean`                             | The month after isn't.                                            |
-| `isDisabled`    | `boolean`                             | The `isDisabled` prop, the form's, or a disabled fieldset around. |
-| `isReadOnly`    | `boolean`                             | The `isReadOnly` prop, or the form's.                             |
-| `isInvalid`     | `boolean`                             | The `isInvalid` prop, else in a form whether it holds errors.     |
+| Field           | Type                                  | Meaning                                                               |
+| --------------- | ------------------------------------- | --------------------------------------------------------------------- |
+| `value`         | `string \| readonly string[] \| null` | One date, a sorted list in multiple mode, or a pair; `null` for none. |
+| `month`         | `string`                              | The month shown, or the first of several, `YYYY-MM`.                  |
+| `heading`       | `string`                              | The heading's text.                                                   |
+| `dates`         | `readonly (string \| null)[]`         | The date in each place, 42 for a month, `null` for an empty one.      |
+| `preview`       | `readonly [string, string] \| null`   | The range as it would be if the hovered or focused day were picked.   |
+| `canGoPrevious` | `boolean`                             | The month before the first isn't wholly outside the limits.           |
+| `canGoNext`     | `boolean`                             | The month after the last isn't.                                       |
+| `isDisabled`    | `boolean`                             | The `isDisabled` prop, the form's, or a disabled fieldset around.     |
+| `isReadOnly`    | `boolean`                             | The `isReadOnly` prop, or the form's.                                 |
+| `isInvalid`     | `boolean`                             | The `isInvalid` prop, else in a form whether it holds errors.         |
 
 Picking, hovering, moving focus and going to another month never render your
 component. To render something from state in React or Vue, select it (in Vue, it
@@ -476,21 +669,25 @@ On the custom element, read `element.instance.getState()`. See
 
 ## Styling
 
-| Attribute                                          | On                                    | When                                                              |
-| -------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------- |
-| `data-uni="calendar"`                              | root                                  | Always.                                                           |
-| `data-element`                                     | every other part                      | Always.                                                           |
-| `data-selected`                                    | day, dayNumber                        | The date is picked.                                               |
-| `data-today`                                       | day, dayNumber                        | It is today.                                                      |
-| `data-unavailable`                                 | day, dayNumber                        | `unavailableDates` has it.                                        |
-| `data-adjacent`                                    | day, dayNumber                        | It is a day of the month before or after.                         |
-| `data-empty`                                       | day, dayNumber                        | The place has no date.                                            |
-| `data-hovered`, `data-pressed`                     | day, dayNumber                        | A mouse or a pen is over a day that can be picked; it is pressed. |
-| `data-focused`, `data-focus-visible`               | day, dayNumber                        | It has focus, and from the keyboard.                              |
-| `data-disabled`                                    | day, dayNumber                        | It is outside the limits, or the calendar is disabled.            |
-| `data-disabled`, `data-readonly`                   | root, grid, label, description, error | The calendar is.                                                  |
-| `data-invalid`, `data-required`                    | root, grid, label, description, error | As on every field.                                                |
-| `data-disabled`, `data-hovered`, `data-pressed`, … | previous, next                        | As on every [Button](./button.mdx).                               |
+| Attribute                                          | On                                    | When                                                                                        |
+| -------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `data-uni="calendar"`                              | root                                  | Always.                                                                                     |
+| `data-element`                                     | every other part                      | Always.                                                                                     |
+| `data-selected`                                    | day, dayNumber                        | The date is picked, or in the range.                                                        |
+| `data-in-range`                                    | day, dayNumber                        | It is in the range, or in its preview.                                                      |
+| `data-range-start`, `data-range-end`               | day, dayNumber                        | It is an end of the range, or of its preview.                                               |
+| `data-today`                                       | day, dayNumber                        | It is today.                                                                                |
+| `data-unavailable`                                 | day, dayNumber                        | `unavailableDates` has it.                                                                  |
+| `data-adjacent`                                    | day, dayNumber                        | It is a day of the month before or after.                                                   |
+| `data-empty`                                       | day, dayNumber                        | The place has no date.                                                                      |
+| `data-hovered`, `data-pressed`                     | day, dayNumber                        | A mouse or a pen is over a day that can be picked; it is pressed.                           |
+| `data-focused`, `data-focus-visible`               | day, dayNumber                        | It has focus, and from the keyboard.                                                        |
+| `data-disabled`                                    | day, dayNumber                        | It is outside the limits, it can't end the range being picked, or the calendar is disabled. |
+| `data-disabled`, `data-readonly`                   | root, grid, label, description, error | The calendar is.                                                                            |
+| `data-selecting`                                   | root                                  | A range has one end.                                                                        |
+| `data-invalid`, `data-required`                    | root, grid, label, description, error | As on every field.                                                                          |
+| `data-disabled`, `data-hovered`, `data-pressed`, … | previous, next                        | As on every [Button](./button.mdx).                                                         |
+| `data-disabled`                                    | monthSelect, yearSelect               | The calendar is disabled.                                                                   |
 
 State attributes are present or absent, never `"false"`. A day is two elements,
 so a cell can hold a background of its own behind the number's.
@@ -507,7 +704,10 @@ The styles key on the root, so wrap the parts in one (`data-uni="calendar"`
 inside `<uni-calendar>`). Previous, the month and Next share a row over the
 grid. A day is a 32-pixel square, lighter under the pointer. A picked day takes
 the accent fill, today is bold in the accent's color, an unavailable day is
-struck through, and the days of the months around are soft.
+struck through, and the days of the months around are soft. A range is a band behind
+the squares at its ends. The month and year selects take the heading's place in
+the row. For several months, lay your own box around the grids out, and let it
+span the row: `grid-column: 1 / -1`.
 
 ## Keyboard
 
@@ -521,10 +721,12 @@ Keys act on the focused day.
 | Home, End                | The first or the last day of the week, in the month before or after too.                 |
 | Page Up, Page Down       | The same day a month before or after, or that month's last day.                          |
 | Shift with Page Up, Down | A year before or after.                                                                  |
-| Enter, Space             | Picks the day.                                                                           |
+| Enter, Space             | Picks the day, or one end of a range.                                                    |
+| Escape                   | Drops a range's first end, also from Previous and Next.                                  |
 
 A key that would go past `minValue` or `maxValue` stops at it. Moving focus
-never picks. Escape is left alone, so a dialog around the calendar closes.
+never picks. Without a range half picked, Escape is left alone, so a
+dialog around the calendar closes.
 
 Tab lands on the day focused last while its month is shown, else on the picked
 day, else on today, else on the month's first day that can be focused.
@@ -543,8 +745,13 @@ When the month changes while a day has focus, by an action or by your own
 - **Each week has a short name**, "20 – 26". Without one, VoiceOver reads every
   date of the week when focus enters it.
 - **The picked day has `aria-selected="true"`, and the others have none**, so
-  NVDA doesn't say "not selected" on every day.
-- **Previous and Next announce the month**, politely: "January 2027". A button
+  NVDA doesn't say "not selected" on every day. VoiceOver in Chromium
+  leaves the state out: it reads the day alone, picked or not.
+- **In a range, every day in it is selected**, except unavailable ones. The
+  preview isn't, since nothing is picked yet.
+- **The first end of a range announces `rangeEndPrompt`**, politely: "Choose the
+  end date".
+- **Previous, Next and the selects announce the month**, politely: "January 2027". A button
   held down announces the month it stops at. They keep focus at a limit.
 - **Spoken output.** The grid reads "grid, December 2026", a week "row, 20 –
   26", and a picked day "gridcell, Thursday, December 24, 2026, selected".
@@ -554,6 +761,10 @@ When the month changes while a day has focus, by an action or by your own
 
 ## Compared with other libraries
 
+- **A range left half done is dropped.** React Aria finishes it with the focused
+  day, unless `commitBehavior` says otherwise.
+- **A drag picks a range with a mouse**, not in UI SDK. In React Aria, with touch
+  too.
 - **Going to another month renders nothing.** React Aria and UI SDK render the
   grid again.
 - **Dates are strings**, as in UI SDK. React Aria's are objects of

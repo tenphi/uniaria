@@ -32,7 +32,8 @@ paths: ['/packages/elements/**']
   owner, 2026-12-08, #362), Tooltip's `text`
   (the text it shows), Field's `errorText` (the first error a form
   found), Slider's `output` (the value text) and Calendar's `heading`,
-  `weekday` and `dayNumber` (the names and numbers of a month) are the eight
+  `gridHeading`, `weekday` and `dayNumber` (the names and numbers of a month)
+  and its `monthSelect` and `yearSelect` (their `<option>`s) are the eleven
   (Select spec, Resolved questions 10 and 11; the items spec, Resolved
   questions 5; the Form spec, Resolved questions 5; the Slider spec, Anatomy;
   the Dates spec, Fixed places).

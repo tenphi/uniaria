@@ -21,6 +21,7 @@ import { definitions } from './definitions.fixture';
 /** Maps, sets and observers each instance makes, for what pages have many of. */
 const LIMITS: Readonly<Record<string, number>> = {
   button: 3,
+  calendar: 19,
   checkbox: 4,
   disclosure: 4,
   field: 3,

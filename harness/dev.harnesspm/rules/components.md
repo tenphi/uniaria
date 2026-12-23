@@ -98,8 +98,9 @@ disabled `<fieldset>` around it, built in two steps. ToastRegion joined on
 `<uni-toast-region>`, showing the toasts of a queue (`createToastQueue`),
 built in the spec's three steps (toasts, swiping, stacks). Calendar joined
 on 2026-12-23 (owner, the Dates and Calendar specs), a control with its
-element `<uni-calendar>`: one date or several, in the first of its spec's two
-steps (dates, then ranges with several months).
+element `<uni-calendar>`: one date, several or a range, from a month or
+several, built in the spec's two steps (dates, then ranges with several
+months).
 
 Button also covers navigation (link mode with `href`); there is no separate
 Link component. Field plus a text control is `<Name>Field` (TextField,

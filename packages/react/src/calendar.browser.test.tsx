@@ -66,6 +66,44 @@ function Departure({
   );
 }
 
+function TwoMonths() {
+  const { parts, getItemProps } = useCalendar({
+    locale: 'en-US',
+    visibleMonths: 2,
+    maxValue: '2026-12-31',
+  });
+  return (
+    <div {...parts.root} aria-label="Stay">
+      <select {...parts.monthSelect} />
+      <select {...parts.yearSelect} />
+      {[0, 1].map((month) => (
+        <div key={month}>
+          <h3 {...getItemProps('gridHeading', String(month))} />
+          <table {...getItemProps('grid', String(month))}>
+            <tbody>
+              {WEEKS.map((week) => (
+                <tr
+                  key={week}
+                  {...getItemProps('week', String(month * 6 + week))}
+                >
+                  {DAYS.map((day) => {
+                    const place = String(month * 42 + week * 7 + day);
+                    return (
+                      <td key={day} {...getItemProps('day', place)}>
+                        <span {...getItemProps('dayNumber', place)} />
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 afterEach(async () => {
   await releaseInput();
   root?.unmount();
@@ -124,6 +162,29 @@ it('ends up right over a page built in another month, without today', async () =
   expect(days).toHaveLength(31);
   expect(days[0]).toBe('Tuesday, December 1, 2026');
   expect(container.querySelectorAll('td')[24]!.textContent).toBe('23');
+});
+
+it('two months end up right over a page built in another month, limits and all', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  vi.useFakeTimers({ now: new Date(2026, 9, 10, 12), toFake: ['Date'] });
+  const app = <TwoMonths />;
+  const container = document.createElement('div');
+  container.innerHTML = renderToString(app);
+  document.body.append(container);
+  vi.setSystemTime(new Date(2026, 11, 23, 12));
+  root = hydrateRoot(container, app);
+  const texts = (selector: string) =>
+    [...container.querySelectorAll(selector)].map((each) => each.textContent);
+  await expect
+    .poll(() => texts('h3'))
+    .toEqual(['November 2026', 'December 2026']);
+  await expect.poll(() => texts('td[aria-current]')).toEqual(['23']);
+  expect(texts('td[tabindex="0"]')).toEqual(['23']);
+  expect(texts('td[aria-label]')).toHaveLength(61);
+  const [month, year] = container.querySelectorAll('select');
+  expect(month!.value).toBe('11');
+  expect(year!.value).toBe('2026');
 });
 
 it('renders once a month for content that reads the dates', async () => {

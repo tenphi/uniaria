@@ -91,6 +91,23 @@ describe('attributes', () => {
     expect(several.day('Tuesday, December 1, 2026').dataset.disabled).toBe('');
   });
 
+  it('take a range as JSON, and its rules', async () => {
+    const { host, day, selected } = render(
+      `today="2026-12-23" locale="en-US" selection-mode="range" min-days="2"
+       default-value='["2026-12-10", "2026-12-11"]' allows-unavailable-in-range
+       unavailable-dates='["2026-12-15"]'`,
+    );
+    expect(host.value).toEqual(['2026-12-10', '2026-12-11']);
+    expect(selected()).toHaveLength(2);
+    const changes = record(host);
+    await pointer.click(day('Monday, December 14, 2026'));
+    await pointer.click(day('Monday, December 14, 2026'));
+    await pointer.click(day('Wednesday, December 16, 2026'));
+    expect(changes).toEqual([
+      ['valuechange', ['2026-12-14', '2026-12-16'], 'option'],
+    ]);
+  });
+
   it('take limits, options and another month while they change', async () => {
     const { host, heading } = render();
     host.setAttribute('default-month', '2027-02');
@@ -144,6 +161,65 @@ describe('properties and events', () => {
     host.month = '2027-01';
     await settle();
     expect(document.activeElement).toBe(day('Friday, January 15, 2027'));
+  });
+});
+
+describe('a range half picked', () => {
+  const RANGE = 'today="2026-12-23" locale="en-US" selection-mode="range"';
+  const isSelecting = (host: Element) =>
+    host.querySelector('[data-selecting]') !== null;
+
+  it('stays while the window has no focus', async () => {
+    const { host, day } = render(RANGE);
+    const cell = day('Thursday, December 10, 2026');
+    await pointer.click(cell);
+    // As a browser does when another window takes focus.
+    cell.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+    window.dispatchEvent(new Event('blur'));
+    await settle();
+    expect(isSelecting(host)).toBe(true);
+  });
+
+  it('stays for a press outside that leaves focus here, as on a toolbar', async () => {
+    const { host, day } = render(RANGE);
+    const button = document.createElement('button');
+    button.textContent = 'This week';
+    button.addEventListener('mousedown', (event) => event.preventDefault());
+    document.body.append(button);
+    await pointer.click(day('Thursday, December 10, 2026'));
+    await pointer.click(button);
+    await settle();
+    expect(isSelecting(host)).toBe(true);
+  });
+
+  it('is dropped as the element leaves the page during a drag', async () => {
+    const { host, day } = render(RANGE);
+    const changes = record(host);
+    await pointer.down(day('Thursday, December 10, 2026'));
+    await pointer.move(day('Friday, December 11, 2026'));
+    expect(isSelecting(host)).toBe(true);
+    host.remove();
+    await pointer.up();
+    expect(changes).toEqual([]);
+  });
+});
+
+describe('the selects', () => {
+  it('stay on the month shown when a form around them resets', async () => {
+    const { host } = render();
+    const select = document.createElement('select');
+    select.dataset.element = 'MonthSelect';
+    host.querySelector('[data-uni]')!.prepend(select);
+    const form = document.createElement('form');
+    host.before(form);
+    form.append(host);
+    await expect.poll(() => select.value).toBe('12');
+    host.next();
+    await settle();
+    expect(select.value).toBe('01');
+    form.reset();
+    await settle();
+    expect(select.value).toBe('01');
   });
 });
 

@@ -392,7 +392,8 @@ upgrade as usual.
   their content from the component: Select's `value` part (the text) and
   its hidden `<select>` (the `<option>`s), Tooltip's `text` part, Field's
   `errorText` part (the first error a form found), Slider's `output` part
-  (the value text) and Calendar's `heading`, `weekday` and `dayNumber`
+  (the value text) and Calendar's `heading`, `gridHeading`, `weekday`, `dayNumber`
+  and the options of its two selects
   parts (the month's names and numbers). The live announcer's region is
   created outside your tree, at the start of `<body>`, or inside an open
   modal dialog while one is open.

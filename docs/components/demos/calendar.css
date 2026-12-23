@@ -17,3 +17,10 @@ body {
   gap: 2rem;
   align-items: start;
 }
+/* The months of a stay, side by side in the calendar's full width. */
+.months {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  grid-column: 1 / -1;
+}

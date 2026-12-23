@@ -1,8 +1,7 @@
 /**
  * Calendar, from the approved spec (`./spec.md`) and the Dates spec
- * (`../dates.md`): a month as a grid of days to pick one date or several
- * from. Step 1 of its build: ranges, several months and the month and year
- * selects come next.
+ * (`../dates.md`): a month, or several side by side, as grids of days to pick
+ * one date, several, or a range from.
  *
  * - **Fixed places** (Dates spec, Fixed places). The consumer renders 42 day
  *   cells once, keyed `"0"` to `"41"`, and UniAria writes each one's date.
@@ -16,6 +15,10 @@
  *   decides when.
  * - **Previous and Next** are Button twice, repeating while held
  *   (`createRepeatPress`), as NumberInput's steppers.
+ * - **Several months** go on counting places: the second one's days start at
+ *   `"42"`. A date is in one place only.
+ * - **A range** is picked in `range.ts`, and the month and year selects are
+ *   written in `selects.ts`.
  * - Field gives the root its label, description, error and form binding.
  */
 
@@ -29,7 +32,9 @@ import {
   isUnavailable,
   lastDayOf,
   monthDates,
+  MONTH_PLACES,
   monthOf,
+  monthsBetween,
   shiftMonth,
   startOfWeek,
   todayIn,
@@ -50,7 +55,6 @@ import {
   createRepeatPress,
   createRovingFocus,
   elementEffect,
-  followItems,
   isDevelopmentMode,
   isRtl,
   localeOf,
@@ -62,7 +66,7 @@ import {
 import type { DomItemPartProps, DomPartProps, PressEvent } from '../../dom';
 import { focusedElementIn } from '../../dom/focusable';
 import type { ChangeOptions, ItemPartProps, PartProps } from '../../runtime';
-import { bindable, defineBehavior, prop } from '../../runtime';
+import { bindable, defineBehavior, itemId, prop } from '../../runtime';
 import { NO_ITEM_PARTS, button } from '../button/button';
 import { formFieldProps, readFormProps } from '../field/binding';
 import {
@@ -73,10 +77,16 @@ import {
 import { formLink } from '../form/link';
 import { calendarNames } from './names';
 import type { WeekdayFormat } from './names';
+import { createRangePicker } from './range';
+import type { DatePair } from './range';
+import { createMonthSelects } from './selects';
 
-export type CalendarSelectionMode = 'single' | 'multiple';
+export type CalendarSelectionMode = 'single' | 'multiple' | 'range';
 
-/** One date, a sorted list of them, or `null` for none. */
+/**
+ * One date, a sorted list of them, or a range's two ends, start first;
+ * `null` for none.
+ */
 export type CalendarValue = ISODate | readonly ISODate[] | null;
 
 type Direction = 1 | -1;
@@ -88,10 +98,21 @@ const WAIT = 1000;
 
 /** What a place shows. */
 interface Layout {
-  readonly month: ISOMonth;
+  /** The months shown, one per grid. */
+  readonly months: readonly ISOMonth[];
   readonly weekStart: number;
   readonly dates: readonly (ISODate | null)[];
 }
+
+const NO_KEYS: ReadonlySet<string> = new Set();
+
+/** What the value makes of a place, as flags added up. */
+const SELECTED = 1;
+const IN_RANGE = 2;
+const RANGE_START = 4;
+const RANGE_END = 8;
+/** It can't end the range whose first end is picked. */
+const REFUSED = 16;
 
 /** An item's key as an index; -1 for one that isn't a place. */
 const indexOf = (key: string): number =>
@@ -121,15 +142,17 @@ export const calendar = defineBehavior({
     'heading',
     'previous',
     'next',
+    'monthSelect',
+    'yearSelect',
     'description',
     'error',
     'errorText',
   ],
-  itemParts: ['grid', 'weekday', 'week', 'day', 'dayNumber'],
+  itemParts: ['grid', 'gridHeading', 'weekday', 'week', 'day', 'dayNumber'],
   links: [formLink],
   props: {
     selectionMode: prop<CalendarSelectionMode>('single'),
-    // A date as plain text in the attribute, a list as JSON.
+    // A date as plain text in the attribute, a list or a range as JSON.
     value: bindable<CalendarValue>(null, { type: 'string' }),
     // Unset, the value's month, else today's.
     month: bindable<ISOMonth | undefined>(undefined, { type: 'string' }),
@@ -138,6 +161,11 @@ export const calendar = defineBehavior({
     unavailableDates: prop<UnavailableDates | undefined>(undefined, {
       type: 'json',
     }),
+    visibleMonths: prop(1),
+    shouldPageByMonth: prop(false),
+    minDays: prop<number | undefined>(undefined, { type: 'number' }),
+    maxDays: prop<number | undefined>(undefined, { type: 'number' }),
+    allowsUnavailableInRange: prop(false),
     allowsEmpty: prop(false),
     weekStartsOn: prop<number | undefined>(undefined, { type: 'number' }),
     weekdayFormat: prop<WeekdayFormat>('short'),
@@ -148,6 +176,9 @@ export const calendar = defineBehavior({
     locale: prop<string | undefined>(undefined, { type: 'string' }),
     previousLabel: prop('Previous'),
     nextLabel: prop('Next'),
+    monthLabel: prop('Month'),
+    yearLabel: prop('Year'),
+    rangeEndPrompt: prop('Choose the end date'),
     isDisabled: prop(false),
     isReadOnly: prop(false, { attribute: 'readonly' }),
     ...validityProps,
@@ -167,6 +198,9 @@ export const calendar = defineBehavior({
     const isDisabled = () => field.isDisabled();
     const isReadOnly = () => field.isReadOnly();
     const isMultiple = () => props.selectionMode() === 'multiple';
+    const isRange = () => props.selectionMode() === 'range';
+    const visibleMonths = () =>
+      Math.max(1, Math.floor(props.visibleMonths()) || 1);
 
     const dayElement = (key: string) =>
       (ctx.itemElement('day', key) as HTMLElement | null) ?? null;
@@ -197,21 +231,32 @@ export const calendar = defineBehavior({
     const max = () => readDate('maxValue', props.maxValue());
 
     // The picked dates, sorted: the same list while they are the same, so a
-    // selector of the value renders only when it changes.
+    // selector of the value renders only when it changes. A range is its two
+    // ends, or nothing.
     let kept: readonly ISODate[] = [];
     const values = ctx.memo(
-      () => [props.value.get() as unknown, isMultiple()] as const,
-      (raw, isList): readonly ISODate[] => {
-        const dates = listOf(raw)
+      () => [props.value.get() as unknown, props.selectionMode()] as const,
+      (raw, mode): readonly ISODate[] => {
+        const given = listOf(raw);
+        const dates = given
           .map((date) => readDate('value', date))
           .filter((date) => date !== undefined);
-        const next = isList ? [...new Set(dates)].sort() : dates.slice(0, 1);
+        let next: readonly ISODate[];
+        if (mode === 'range') {
+          if (given.length > 0 && given.length !== 2) {
+            report('value', raw, 'a pair of dates');
+          }
+          next = given.length === 2 && dates.length === 2 ? dates.sort() : [];
+        } else if (mode === 'multiple') next = [...new Set(dates)].sort();
+        else next = dates.slice(0, 1);
         if (next.join() !== kept.join()) kept = next;
         return kept;
       },
     );
     const value = (): CalendarValue =>
-      isMultiple() ? values() : (values()[0] ?? null);
+      isMultiple() || (isRange() && values().length > 0)
+        ? values()
+        : (values()[0] ?? null);
 
     // The page's language, once an element says it. The server writes
     // `en-US`.
@@ -248,6 +293,21 @@ export const calendar = defineBehavior({
     ctx.watch(props.timeZone, checkClock);
     const today = () => readDate('today', props.today()) ?? clock.get();
 
+    /**
+     * A first month from which every month shown is within the limits, or as
+     * many as there are.
+     */
+    const fit = (first: ISOMonth): ISOMonth => {
+      const low = min();
+      const high = max();
+      const last = shiftMonth(
+        monthOf(high ?? '9999-12-31'),
+        1 - visibleMonths(),
+      );
+      const next = first > last ? last : first;
+      return low !== undefined && next < monthOf(low) ? monthOf(low) : next;
+    };
+
     // The month shown while `month` is unset: the value's, else today's, and
     // from the first page or pick on, the one shown then. Clearing the last
     // date doesn't leave the month a person is looking at.
@@ -256,63 +316,97 @@ export const calendar = defineBehavior({
       const given = props.month.get();
       if (isISOMonth(given)) return given;
       if (given) report('month', given, 'a month (YYYY-MM)');
-      return (
-        settled.get() ??
-        monthOf(values()[0] ?? clampDate(today(), min(), max()))
-      );
+      const kept = settled.get();
+      if (kept !== null) return kept;
+      const date = values()[0] ?? clampDate(today(), min(), max());
+      // A value outside the limits shows its month all the same.
+      return isOutside(date) ? monthOf(date) : fit(monthOf(date));
     };
 
     const layout = ctx.memo(
       () =>
         [
           month(),
+          visibleMonths(),
           weekStart(),
           props.hasAdjacentDays(),
           props.hasFixedWeeks(),
         ] as const,
-      (shown, first, hasAdjacentDays, hasFixedWeeks): Layout => ({
-        month: shown,
-        weekStart: first,
-        dates: monthDates(shown, {
+      (shown, count, first, hasAdjacentDays, hasFixedWeeks): Layout => {
+        const months = Array.from({ length: count }, (_, index) =>
+          shiftMonth(shown, index),
+        );
+        const start = `${shown}-01`;
+        const end = lastDayOf(months.at(-1)!);
+        return {
+          months,
           weekStart: first,
-          hasAdjacentDays,
-          hasFixedWeeks,
-        }),
-      }),
+          // A date is in one place: the days around are those before the
+          // first month and after the last one.
+          dates: months.flatMap((each) =>
+            monthDates(each, {
+              weekStart: first,
+              hasAdjacentDays,
+              hasFixedWeeks,
+            }).map((date) =>
+              date === null ||
+              monthOf(date) === each ||
+              (each === shown && date < start) ||
+              (each === months.at(-1) && date > end)
+                ? date
+                : null,
+            ),
+          ),
+        };
+      },
     );
     const dateAt = (key: string): ISODate | null =>
       layout().dates[indexOf(key)] ?? null;
-    /** The place of a date of the month shown, else `null`. */
+    /** The place of a date of a month shown, else `null`. */
     const placeOf = (date: ISODate | null | undefined): string | null => {
-      const { month: shown, dates } = layout();
-      return date && monthOf(date) === shown
+      const { months, dates } = layout();
+      return date && months.includes(monthOf(date))
         ? String(dates.indexOf(date))
         : null;
     };
     const isOutside = (date: ISODate) => clampDate(date, min(), max()) !== date;
+    // A matcher that names no date matches none: development says so.
+    const checkMatchers = (matchers: UnavailableDates | undefined) => {
+      if (!isDevelopmentMode || !Array.isArray(matchers)) return;
+      for (const matcher of matchers as readonly unknown[]) {
+        const { start, end, weekdays } = Object(matcher) as Record<
+          string,
+          unknown
+        >;
+        if (isISODate(matcher) || Array.isArray(weekdays)) continue;
+        if (isISODate(start) && isISODate(end)) continue;
+        report('unavailableDates', matcher, 'a date or a span of dates');
+      }
+    };
+    checkMatchers(props.unavailableDates());
+    ctx.watch(props.unavailableDates, checkMatchers);
     const isTaken = (date: ISODate) =>
       isUnavailable(date, props.unavailableDates());
+    /** Whether a date can be picked, once the calendar isn't read-only. */
+    const isFree = (date: ISODate | null): date is ISODate =>
+      date !== null && !isDisabled() && !isOutside(date) && !isTaken(date);
     /** Whether a person may pick a date now. */
     const canPick = (date: ISODate | null): date is ISODate =>
-      date !== null &&
-      !isDisabled() &&
-      !isReadOnly() &&
-      !isOutside(date) &&
-      !isTaken(date);
+      !isReadOnly() && isFree(date);
 
     // The places as a list, for roving focus: the days of the month within
     // the limits take focus. Unavailable ones do too, so a screen reader
     // user learns why they are skipped.
     const collection = ctx.memo(
       () => [layout(), min(), max(), isDisabled()] as const,
-      ({ month: shown, dates }, low, high, isOff) =>
+      ({ months, dates }, low, high, isOff) =>
         createListCollection(
           dates.map((date, index) => ({
             key: String(index),
             isDisabled:
               isOff ||
               date === null ||
-              monthOf(date) !== shown ||
+              monthOf(date) !== months[Math.floor(index / MONTH_PLACES)] ||
               clampDate(date, low, high) !== date,
           })),
         ),
@@ -320,14 +414,24 @@ export const calendar = defineBehavior({
 
     // Months.
     const canGo = (direction: Direction): boolean => {
-      const shown = month();
-      const other = shiftMonth(shown, direction);
-      if (other === shown) return false;
       const low = min();
       const high = max();
       return direction < 0
-        ? low === undefined || lastDayOf(other) >= low
-        : high === undefined || `${other}-01` <= high;
+        ? month() > monthOf(low ?? '0001-01-01')
+        : shiftMonth(month(), visibleMonths() - 1) <
+            monthOf(high ?? '9999-12-31');
+    };
+    /** The first month to show for a date: the one now while it is there. */
+    const monthFor = (date: ISODate): ISOMonth => {
+      const shown = month();
+      const count = visibleMonths();
+      if (placeOf(date) !== null) return shown;
+      const wanted = monthOf(date);
+      if (!props.shouldPageByMonth()) {
+        const pages = Math.floor(monthsBetween(shown, wanted) / count);
+        return fit(shiftMonth(shown, pages * count));
+      }
+      return fit(wanted < shown ? wanted : shiftMonth(wanted, 1 - count));
     };
     /** Keeps the month shown now, while the consumer names none. */
     const settle = () => settled.set(month());
@@ -362,12 +466,17 @@ export const calendar = defineBehavior({
         from: focusedElement(),
         timer: setTimeout(forgetTarget, WAIT),
       };
-      if (!requestMonth(monthOf(date), change)) forgetTarget();
+      if (!requestMonth(monthFor(date), change)) forgetTarget();
     };
 
     // The day focused last, or the one `showDate()` named: where Tab lands
     // while its month is shown.
     const remembered = ctx.state<ISODate | null>(null);
+    /** Focus is on a date, or about to be. */
+    const remember = (date: ISODate | null) => {
+      remembered.set(date);
+      range.aim(date);
+    };
 
     /**
      * Focuses a place once the cells are written: a reader reads the name
@@ -375,7 +484,7 @@ export const calendar = defineBehavior({
      * has focus already, now with another date, hears no `focusin`.
      */
     const focusPlace = (place: string) => {
-      remembered.set(dateAt(place));
+      remember(dateAt(place));
       ctx.afterFlush(() => roving.focus(place));
     };
 
@@ -394,7 +503,11 @@ export const calendar = defineBehavior({
       ctx.invalidateItems();
     });
     // A value set from outside takes the tab stop, unless focus is on a day.
-    ctx.watch(values, () => {
+    ctx.watch(values, (dates) => {
+      // It replaces a range half picked too, unless it is the one asked for
+      // before, which the consumer shows only now.
+      if (dates.join() !== asked) range.drop();
+      asked = null;
       if (roving.focusedKey() !== null) return;
       remembered.set(null);
       roving.setTabStop(null);
@@ -433,14 +546,15 @@ export const calendar = defineBehavior({
     const roving = createRovingFocus(ctx, {
       collection,
       element: dayElement,
-      root: () => ctx.itemElement('grid', '0') as HTMLElement | null,
+      root: calendarElement,
       initialKey: () => {
         const list = collection();
         const isStop = (key: string | null): key is string =>
           key !== null && list.isEnabled(key);
         return (
-          [remembered.get(), ...values(), today()].map(placeOf).find(isStop) ??
-          null
+          [remembered.get(), range.first(), ...values(), today()]
+            .map(placeOf)
+            .find(isStop) ?? null
         );
       },
       move(key, event) {
@@ -472,9 +586,65 @@ export const calendar = defineBehavior({
       isDisabled,
     });
 
+    // The range asked for last, until the value changes.
+    let asked: string | null = null;
+    const setRange = (pair: DatePair, change: ChangeOptions): boolean => {
+      if (pair.join() === values().join()) return true;
+      asked = pair.join();
+      settle();
+      const isTaken = props.value.set(pair, change);
+      if (isTaken) asked = null;
+      return isTaken;
+    };
+    const range = createRangePicker(ctx, {
+      isActive: () => isRange() && !isDisabled() && !isReadOnly(),
+      value: () => (isRange() ? values() : []),
+      canPick,
+      minDays: props.minDays,
+      maxDays: props.maxDays,
+      allowsUnavailable: props.allowsUnavailableInRange,
+      unavailableDates: props.unavailableDates,
+      root: calendarElement,
+      dayElement,
+      dateAt,
+      keyAt(x, y) {
+        const root = calendarElement()?.getRootNode() as Document | undefined;
+        const hit = root?.elementFromPoint(x, y);
+        if (!hit) return null;
+        return (
+          collection().keys.find((key) => dayElement(key)?.contains(hit)) ??
+          null
+        );
+      },
+      focusedDate: () => {
+        const key = roving.focusedKey();
+        return key === null ? null : dateAt(key);
+      },
+      pressHandlers: () => press.handlers,
+      onStart() {
+        settle();
+        const document = calendarElement()?.ownerDocument;
+        if (!document) return;
+        announce(props.rangeEndPrompt(), { document, politeness: 'polite' });
+      },
+      onPick: setRange,
+      onDrop: (date, change) => {
+        hover.setHovered(null);
+        const place = placeOf(date);
+        if (place === null) focusIn(date, change);
+        else focusPlace(place);
+      },
+    });
+    // A form's reset puts back a value that may be the one there is.
+    ctx.watch(() => field.view()?.epoch, range.drop);
+    /** Whether a press on a day does something now. */
+    const canPress = (date: ISODate | null): date is ISODate =>
+      canPick(date) && (!isRange() || range.canPress(date));
+
     /** Picks a date, or takes it back, as a press on it does. */
     const pick = (date: ISODate, change: ChangeOptions): boolean => {
       if (!canPick(date)) return false;
+      if (isRange()) return range.press(date, change);
       const current = values();
       const isPicked = current.includes(date);
       settle();
@@ -492,10 +662,10 @@ export const calendar = defineBehavior({
 
     const press = createItemPress(ctx, {
       part: 'day',
-      isDisabled: (key) => !canPick(dateAt(key)),
+      isDisabled: (key) => !canPress(dateAt(key)),
       onPress(key, event) {
         const date = dateAt(key);
-        if (!canPick(date)) return;
+        if (!canPress(date)) return;
         const change = changeOf('option', event);
         pick(date, change);
         // A day of the month before or after shows its month.
@@ -504,7 +674,11 @@ export const calendar = defineBehavior({
     });
     const hover = createItemHover(ctx, {
       part: 'day',
-      isDisabled: (key) => !canPick(dateAt(key)),
+      // Read-only days hover, as Listbox's options do.
+      isDisabled(key) {
+        const date = dateAt(key);
+        return !isFree(date) || (!isReadOnly() && !canPress(date));
+      },
       presses: [press],
     });
 
@@ -522,10 +696,12 @@ export const calendar = defineBehavior({
             checkClock();
             if (month() !== shown) settled.set(shown);
           }
-          remembered.set(dateAt(key));
+          remember(dateAt(key));
         },
       },
       hover.handlers,
+      // Before the press, which a drag takes over from.
+      range.dayHandlers,
       press.handlers,
       roving.handlers,
     );
@@ -541,6 +717,11 @@ export const calendar = defineBehavior({
       unsaid = null;
     };
     ctx.effect(() => forgetUnsaid);
+    /** The heading's text: the month shown, or the first and the last. */
+    const heading = () => {
+      const { months } = layout();
+      return names().months(months[0]!, months.at(-1)!);
+    };
     const say = () => {
       if (!unsaid || repeatPress.isHeld()) return;
       if (month() === unsaid.from) {
@@ -550,18 +731,32 @@ export const calendar = defineBehavior({
       forgetUnsaid();
       const document = calendarElement()?.ownerDocument;
       if (!document) return;
-      announce(names().month(month()), { document, politeness: 'polite' });
+      announce(heading(), { document, politeness: 'polite' });
     };
     ctx.watch(month, say);
 
-    const go = (direction: Direction, change: ChangeOptions): boolean => {
-      if (isDisabled() || !canGo(direction)) return false;
+    /** Turns to a month, and says so. */
+    const turnTo = (next: ISOMonth, change: ChangeOptions): boolean => {
       const from = month();
-      if (!requestMonth(shiftMonth(from, direction), change)) return false;
+      if (!requestMonth(next, change)) return false;
       unsaid ??= { from, timer: undefined };
       say();
       return true;
     };
+    const go = (direction: Direction, change: ChangeOptions): boolean => {
+      if (isDisabled() || !canGo(direction)) return false;
+      const step = props.shouldPageByMonth() ? 1 : visibleMonths();
+      return turnTo(fit(shiftMonth(month(), direction * step)), change);
+    };
+    const chooseMonth = createMonthSelects(ctx, {
+      month,
+      names,
+      min,
+      max,
+      onChoose(next, event) {
+        if (next !== month()) turnTo(next, changeOf('option', event));
+      },
+    });
 
     const repeatPress = createRepeatPress(ctx, {
       onStep: (event) =>
@@ -625,6 +820,20 @@ export const calendar = defineBehavior({
       },
     );
 
+    // So is a grid by its own heading, once there is one.
+    const headed = ctx.state<ReadonlySet<string>>(NO_KEYS);
+    ctx.itemEffect('gridHeading', (key) => {
+      const change = (isThere: boolean) =>
+        ctx.batch(() => {
+          const next = new Set(headed.get());
+          if (isThere) next.add(key);
+          else next.delete(key);
+          headed.set(next);
+        });
+      change(true);
+      return () => change(false);
+    });
+
     // What the items show besides props, whose changes write them all.
     for (const read of [
       names,
@@ -632,17 +841,63 @@ export const calendar = defineBehavior({
       isDisabled,
       isReadOnly,
       hasHeading.get,
+      headed.get,
     ] as (() => unknown)[]) {
       ctx.watch(read, () => ctx.invalidateItems());
     }
-    const picked = ctx.memo(
-      () => [values(), layout()] as const,
-      (dates, { dates: places }) =>
-        places.flatMap((date, index) =>
-          date !== null && dates.includes(date) ? [String(index)] : [],
-        ),
+    const marks = ctx.memo(
+      () => {
+        const [start, end] = range.shown() ?? [];
+        const isPair = isRange();
+        // What says which days can end a range, while one is being picked.
+        const rules =
+          range.first() === null
+            ? []
+            : [
+                props.minDays(),
+                props.maxDays(),
+                props.allowsUnavailableInRange(),
+                min(),
+                max(),
+              ];
+        return [
+          values(),
+          layout(),
+          isPair,
+          range.first(),
+          start,
+          end,
+          isPair ? props.unavailableDates() : undefined,
+          ...rules,
+        ] as const;
+      },
+      (dates, { dates: places }, isPair, first, start, end, ..._rules) =>
+        places.map((date): number => {
+          if (date === null) return 0;
+          if (!isPair) return dates.includes(date) ? SELECTED : 0;
+          const isEnd = date === start || date === end;
+          // While one end is picked, it alone is selected.
+          const isIn = start !== undefined && date >= start && date <= end!;
+          const isPicked =
+            first === null ? isIn && (isEnd || !isTaken(date)) : date === first;
+          return (
+            (isPicked ? SELECTED : 0) +
+            (isIn ? IN_RANGE : 0) +
+            (date === start ? RANGE_START : 0) +
+            (date === end ? RANGE_END : 0) +
+            (first !== null && date !== first && !range.canPress(date)
+              ? REFUSED
+              : 0)
+          );
+        }),
     );
-    followItems(ctx, picked);
+    ctx.watch(marks, (now, before) => {
+      ctx.invalidateItems(
+        now.flatMap((mark, index) =>
+          mark === before[index] ? [] : [String(index)],
+        ),
+      );
+    });
     ctx.watch(focusWithin.isFocusVisible, () => {
       const key = roving.focusedKey();
       if (key !== null) ctx.invalidateItems([key]);
@@ -652,15 +907,29 @@ export const calendar = defineBehavior({
       field: labelling,
       isDisabled,
       isReadOnly,
-      isMultiple,
+      mode: () => (isRange() ? 'range' : isMultiple() ? 'multiple' : 'single'),
+      /** `aria-multiselectable`: more than one date can be selected. */
+      hasSeveral: () => isMultiple() || isRange(),
       value,
       month,
+      heading,
       layout,
       names,
+      preview: range.preview,
+      isSelecting: () => range.first() !== null,
+      rootHandlers: range.rootHandlers,
+      chooseMonth,
       previousButton: previous,
       nextButton: next,
       pagerHandlers: repeatPress.handlers,
-      hasHeading: () => hasHeading.get(),
+      /** What names a month's grid: a heading, unless it has the month. */
+      gridHeading(key: string): string | undefined {
+        if (headed.get().has(key))
+          return itemId(ctx.ids.root, 'gridHeading', key);
+        return hasHeading.get() && visibleMonths() === 1
+          ? ctx.ids.heading
+          : undefined;
+      },
       canGo,
       /** What the Previous and Next buttons do. */
       previous: (): boolean => go(-1, changeOf('action')),
@@ -675,7 +944,7 @@ export const calendar = defineBehavior({
         const place = placeOf(shown);
         if (place === null) {
           if (isFocused) focusIn(shown, changeOf('action'));
-          else requestMonth(monthOf(shown), changeOf('action'));
+          else requestMonth(monthFor(shown), changeOf('action'));
         } else if (isFocused) focusPlace(place);
         else roving.setTabStop(null);
         return true;
@@ -683,11 +952,23 @@ export const calendar = defineBehavior({
       /** Sets the value as picks would: the agent bridge's path. */
       setValue(given: unknown): boolean {
         const dates = listOf(given);
+        if (given === undefined) return false;
         if (isDisabled() || isReadOnly()) return false;
-        if (!isMultiple() && dates.length > 1) return false;
+        if (!isMultiple() && !isRange() && dates.length > 1) return false;
         if (!dates.every((date) => isISODate(date) && canPick(date))) {
           return false;
         }
+        const [first, second] = dates as ISODate[];
+        if (isRange() && first !== undefined) {
+          if (second === undefined || dates.length > 2) return false;
+          if (!range.allows(first, second)) return false;
+          range.drop();
+          return setRange(
+            first < second ? [first, second] : [second, first],
+            changeOf('action'),
+          );
+        }
+        range.drop();
         const next = [...new Set(dates as ISODate[])].sort();
         settle();
         return props.value.set(
@@ -708,17 +989,24 @@ export const calendar = defineBehavior({
       /** A day's state, as its attributes say it. */
       day(key: string) {
         const date = dateAt(key);
+        const mark = marks()[indexOf(key)] ?? 0;
         const isOff = isDisabled();
         const isFocused = roving.focusedKey() === key;
         return {
           date,
           isFocusable: collection().isEnabled(key),
           isTabStop: roving.tabStop() === key,
-          isPicked: date !== null && values().includes(date),
+          isPicked: (mark & SELECTED) !== 0,
+          isInRange: (mark & IN_RANGE) !== 0,
+          isRangeStart: (mark & RANGE_START) !== 0,
+          isRangeEnd: (mark & RANGE_END) !== 0,
           isToday: date !== null && date === today(),
           isTaken: date !== null && isTaken(date),
-          isDisabled: isOff || (date !== null && isOutside(date)),
-          isAdjacent: date !== null && monthOf(date) !== month(),
+          isDisabled:
+            isOff ||
+            (date !== null && isOutside(date)) ||
+            (mark & REFUSED) !== 0,
+          isAdjacent: date !== null && !layout().months.includes(monthOf(date)),
           isHovered: hover.hoveredKey() === key,
           isPressed: press.pressedKey() === key,
           isFocused,
@@ -732,8 +1020,9 @@ export const calendar = defineBehavior({
     return {
       value: api.value(),
       month: api.month(),
-      heading: api.names().month(api.month()),
+      heading: api.heading(),
       dates: api.layout().dates,
+      preview: api.preview(),
       canGoPrevious: api.canGo(-1),
       canGoNext: api.canGo(1),
       isDisabled: api.isDisabled(),
@@ -743,6 +1032,15 @@ export const calendar = defineBehavior({
   },
   connect({ props, ids, api }) {
     const { root, control, ...parts } = api.field.connect();
+    const isDisabled = flag(api.isDisabled());
+    const select = (label: string): DomPartProps => ({
+      attrs: {
+        'aria-label': label,
+        disabled: isDisabled,
+        'data-disabled': isDisabled,
+      },
+      on: { change: api.chooseMonth },
+    });
     const state = { 'data-readonly': flag(api.isReadOnly()) };
     const withState = (part: PartProps): PartProps => ({
       ...part,
@@ -763,17 +1061,26 @@ export const calendar = defineBehavior({
     return {
       root: {
         ...control,
-        attrs: { ...root.attrs, ...control.attrs, ...state, role: 'group' },
+        attrs: {
+          ...root.attrs,
+          ...control.attrs,
+          ...state,
+          role: 'group',
+          'data-selecting': flag(api.isSelecting()),
+        },
+        on: mergeHandlers((control as DomPartProps).on ?? {}, api.rootHandlers),
       },
       // A group can't be labelled natively: no `for`, whatever the label's
       // tag.
       label: withState({ attrs: { ...parts.label.attrs, for: undefined } }),
       heading: {
         attrs: { id: ids.heading },
-        properties: { textContent: api.names().month(api.month()) },
+        properties: { textContent: api.heading() },
       },
       previous: pager(api.previousButton, props.previousLabel()),
       next: pager(api.nextButton, props.nextLabel()),
+      monthSelect: select(props.monthLabel()),
+      yearSelect: select(props.yearLabel()),
       description: withState(parts.description),
       error: withState(parts.error),
       errorText: withState(parts.errorText),
@@ -782,19 +1089,23 @@ export const calendar = defineBehavior({
   connectItem({ props, ids, api }, part, key) {
     const index = indexOf(key);
     const names = api.names();
-    const { month, dates, weekStart } = api.layout();
+    const { months, dates, weekStart } = api.layout();
+    const month = months[index];
     switch (part) {
       case 'grid': {
-        const hasHeading = api.hasHeading();
+        const heading = api.gridHeading(key);
         const field = api.field.api;
         const isReadOnly = api.isReadOnly();
         const isDisabled = api.isDisabled();
         return {
           attrs: {
             role: 'grid',
-            'aria-labelledby': hasHeading ? ids.heading : undefined,
-            'aria-label': hasHeading ? undefined : names.month(month),
-            'aria-multiselectable': api.isMultiple() ? 'true' : undefined,
+            'aria-labelledby': heading,
+            'aria-label':
+              heading === undefined && month !== undefined
+                ? names.month(month)
+                : undefined,
+            'aria-multiselectable': api.hasSeveral() ? 'true' : undefined,
             'aria-readonly': isReadOnly ? 'true' : undefined,
             'aria-disabled': isDisabled ? 'true' : undefined,
             'data-disabled': flag(isDisabled),
@@ -804,13 +1115,20 @@ export const calendar = defineBehavior({
           },
         };
       }
+      case 'gridHeading':
+        return {
+          attrs: { id: itemId(ids.root, part, key) },
+          properties: {
+            textContent: month === undefined ? '' : names.month(month),
+          },
+        };
       case 'weekday':
         return {
           // Each day's name has its weekday.
           attrs: { 'aria-hidden': 'true' },
           properties: {
             textContent:
-              index >= 0 && index < 7
+              index >= 0 && index < months.length * 7
                 ? names.weekday((weekStart + index) % 7, props.weekdayFormat())
                 : '',
           },
@@ -836,6 +1154,9 @@ export const calendar = defineBehavior({
     const { date } = day;
     const state = {
       'data-selected': flag(day.isPicked),
+      'data-in-range': flag(day.isInRange),
+      'data-range-start': flag(day.isRangeStart),
+      'data-range-end': flag(day.isRangeEnd),
       'data-today': flag(day.isToday),
       'data-unavailable': flag(day.isTaken),
       'data-adjacent': flag(day.isAdjacent),
@@ -874,10 +1195,12 @@ export const calendar = defineBehavior({
     state: {
       value: (state) => state.value,
       month: (state) => state.month,
-      mode: (_state, api) => (api.isMultiple() ? 'multiple' : 'single'),
+      mode: (_state, api) => api.mode(),
     },
     actions: {
-      setValue: { args: ['item'], run: (api, [value]) => api.setValue(value) },
+      // No `args`: the bridge knows one item or a list, and this takes either,
+      // by mode. `setValue()` checks the dates itself.
+      setValue: { run: (api, [value]) => api.setValue(value) },
       setMonth: { args: ['text'], run: (api, [month]) => api.setMonth(month) },
       previous: { run: (api) => api.previous() },
       next: { run: (api) => api.next() },

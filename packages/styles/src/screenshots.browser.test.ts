@@ -836,30 +836,51 @@ const splitter = (props: { isVertical?: boolean; isDisabled?: boolean }) => `
 // December 2026, with the clock set, so every day looks the same any day.
 const places = (length: number, cell: (place: number) => string) =>
   Array.from({ length }, (_, place) => cell(place)).join('');
+const calendarMonth = (month: number) => `
+      <table data-element="Grid" data-key="${month}">
+        <thead><tr>${places(7, (key) => `<th data-element="Weekday" data-key="${month * 7 + key}"></th>`)}</tr></thead>
+        <tbody>${places(
+          6,
+          (week) =>
+            `<tr data-element="Week" data-key="${month * 6 + week}">${places(
+              7,
+              (index) => {
+                const key = month * 42 + week * 7 + index;
+                return `<td data-element="Day" data-key="${key}"><span data-element="DayNumber" data-key="${key}"></span></td>`;
+              },
+            )}</tr>`,
+        )}</tbody>
+      </table>`;
+
 const calendar = (attributes: string, hasMessages = false) => `
   <uni-calendar locale="en-US" today="2026-12-23" ${attributes}>
     <div data-uni="calendar">
       <span data-element="Label">Departure</span>
       <button data-element="Previous">‹</button>
       <h2 data-element="Heading"></h2>
-      <button data-element="Next">›</button>
-      <table data-element="Grid" data-key="0">
-        <thead><tr>${places(7, (key) => `<th data-element="Weekday" data-key="${key}"></th>`)}</tr></thead>
-        <tbody>${places(
-          6,
-          (week) =>
-            `<tr data-element="Week" data-key="${week}">${places(7, (index) => {
-              const key = week * 7 + index;
-              return `<td data-element="Day" data-key="${key}"><span data-element="DayNumber" data-key="${key}"></span></td>`;
-            })}</tr>`,
-        )}</tbody>
-      </table>${
+      <button data-element="Next">›</button>${calendarMonth(0)}${
         hasMessages
           ? `
       <p data-element="Description">Flights leave on weekdays.</p>
       <p data-element="Error">Pick a date to see its flights</p>`
           : ''
       }
+    </div>
+  </uni-calendar>`;
+
+/** Two months side by side, with the selects, and one with a range. */
+const calendarRange = (attributes: string, months = 1) => `
+  <uni-calendar locale="en-US" today="2026-12-23" selection-mode="range" visible-months="${months}" ${attributes}>
+    <div data-uni="calendar" aria-label="Stay">
+      <button data-element="Previous">‹</button>
+      <select data-element="MonthSelect"></select>
+      <select data-element="YearSelect"></select>
+      <button data-element="Next">›</button>
+      <div style="grid-column: 1 / -1; display: flex; gap: 16px">${places(
+        months,
+        (month) =>
+          `<div>${months > 1 ? `<h3 data-element="GridHeading" data-key="${month}"></h3>` : ''}${calendarMonth(month)}</div>`,
+      )}</div>
     </div>
   </uni-calendar>`;
 
@@ -1331,6 +1352,22 @@ const GALLERIES: readonly Gallery[] = [
     html: [
       calendar('default-value="2026-12-10" invalid', true),
       calendar('default-value="2026-12-10" disabled'),
+    ].join(''),
+    columns: 2,
+  },
+  {
+    name: 'calendar-range',
+    html: calendarRange(`default-value='["2026-12-29","2027-01-06"]'`, 2),
+    columns: 1,
+    isFocused: true,
+  },
+  {
+    name: 'calendar-range-states',
+    html: [
+      calendarRange(
+        `default-value='["2026-12-08","2026-12-17"]' unavailable-dates='["2026-12-10"]'`,
+      ),
+      calendarRange(`default-value='["2026-12-08","2026-12-17"]' disabled`),
     ].join(''),
     columns: 2,
   },
