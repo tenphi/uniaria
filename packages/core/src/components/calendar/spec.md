@@ -67,7 +67,7 @@ Not part of Calendar:
 
 | Part                          | Element             | Attributes UniAria owns                                                                                            | Notes                                                                                                                                   |
 | ----------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| root                          | any; usually `div`  | `role="group"`, `aria-labelledby`, `aria-describedby`; state attributes                                            | No `aria-invalid` or `aria-required`, which a group doesn\'t take; the error describes it.                                              |
+| root                          | any; usually `div`  | `role="group"`, `aria-labelledby`, `aria-describedby`; state attributes                                            | No `aria-invalid` or `aria-required`, which a group doesn't take; the error describes it.                                               |
 | label, description, error     | any                 | as Field's                                                                                                         | Optional. Without a label, name the root with `aria-label`.                                                                             |
 | heading                       | any; usually `h2`   | `id` (unless it has one); **element-owned**: the shown month, "December 2026"                                      | With several months, the first and the last: "December 2026 – January 2027".                                                            |
 | previous, next                | `button`            | Button's; `aria-label`; `aria-disabled` at a limit                                                                 | They keep focus at a limit, as NumberField's buttons do. Held down, they repeat.                                                        |
@@ -203,7 +203,8 @@ Unavailable days take focus and can't be picked.
 - **Previous and Next** keep focus, at a limit too.
 - **When the month changes under a day with focus,** other than by a key
   (`next()`, `showDate()`, an agent, a controlled `month`), focus goes to the
-  day Tab lands on, so never to an empty cell. Focus elsewhere stays there.
+  day Tab lands on, so never to an empty cell. Focus elsewhere stays there, also
+  when it left while a controlled `month` was on its way.
 - **Paging with keys** moves focus to a day of the new month, often in another
   place. When it is in the same one, the cell that has focus only gets a new
   name, and both screen readers read it.

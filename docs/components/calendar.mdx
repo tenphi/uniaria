@@ -360,6 +360,11 @@ The server can't see `lang`, or the user's clock. Pass `locale` and `today`, so
 the browser renders what the server did. The text in the cells comes once the
 page runs, and the days have their names from the start.
 
+A page built ahead of time can't know the visitor's day, so leave `today` out
+there. The calendar shows the day of the build until the page runs, then the
+right month, today and tab stop. In development, React warns that the page
+differs, and so does UniAria.
+
 ### In a form
 
 In a [Form](./form.mdx), the form holds the date, or the list, under the

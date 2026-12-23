@@ -20,8 +20,18 @@ const PRICES: Readonly<Record<string, string>> = { '2027-01-01': '$90' };
 let root: Root | undefined;
 let renders = 0;
 
-function Departure({ hasPrices = false }: { readonly hasPrices?: boolean }) {
-  const calendar = useCalendar({ today: '2026-12-23', locale: 'en-US' });
+function Departure({
+  hasPrices = false,
+  today = '2026-12-23',
+}: {
+  readonly hasPrices?: boolean;
+  /** `null` leaves it to the clock. */
+  readonly today?: string | null;
+}) {
+  const calendar = useCalendar({
+    locale: 'en-US',
+    ...(today === null ? {} : { today }),
+  });
   const dates = useCalendarState(calendar, (state) =>
     hasPrices ? state.dates : null,
   );
@@ -63,6 +73,7 @@ afterEach(async () => {
   renders = 0;
   document.body.replaceChildren();
   vi.restoreAllMocks();
+  vi.useRealTimers();
 });
 
 it("hydrates over the server's empty cells without a warning, and fills them", async () => {
@@ -83,6 +94,36 @@ it("hydrates over the server's empty cells without a warning, and fills them", a
   await expect.poll(() => cell.textContent).toBe('23');
   expect(container.querySelector('h2')!.textContent).toBe('December 2026');
   expect(error).not.toHaveBeenCalled();
+});
+
+it('ends up right over a page built in another month, without today', async () => {
+  // React and UniAria both say in development that the page differs.
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  vi.useFakeTimers({ now: new Date(2026, 10, 10, 12), toFake: ['Date'] });
+  const container = document.createElement('div');
+  container.innerHTML = renderToString(<Departure today={null} />);
+  document.body.append(container);
+  expect(
+    container.querySelector('[aria-current]')!.getAttribute('aria-label'),
+  ).toBe('Tuesday, November 10, 2026');
+
+  vi.setSystemTime(new Date(2026, 11, 23, 12));
+  root = hydrateRoot(container, <Departure today={null} />);
+  await expect
+    .poll(() => container.querySelector('h2')!.textContent)
+    .toBe('December 2026');
+  const labels = (selector: string) =>
+    [...container.querySelectorAll(selector)].map((each) =>
+      each.getAttribute('aria-label'),
+    );
+  const today = ['Wednesday, December 23, 2026'];
+  await expect.poll(() => labels('[aria-current]')).toEqual(today);
+  expect(labels('td[tabindex="0"]')).toEqual(today);
+  const days = labels('td[aria-label]');
+  expect(days).toHaveLength(31);
+  expect(days[0]).toBe('Tuesday, December 1, 2026');
+  expect(container.querySelectorAll('td')[24]!.textContent).toBe('23');
 });
 
 it('renders once a month for content that reads the dates', async () => {

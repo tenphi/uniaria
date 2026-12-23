@@ -60,6 +60,7 @@ import {
   watchLanguage,
 } from '../../dom';
 import type { DomItemPartProps, DomPartProps, PressEvent } from '../../dom';
+import { focusedElementIn } from '../../dom/focusable';
 import type { ChangeOptions, ItemPartProps, PartProps } from '../../runtime';
 import { bindable, defineBehavior, prop } from '../../runtime';
 import { NO_ITEM_PARTS, button } from '../button/button';
@@ -336,9 +337,18 @@ export const calendar = defineBehavior({
       return props.month.set(next, change) || props.month.isControlled();
     };
 
-    // The date focus goes to once its month is shown.
-    let target: { date: ISODate; timer: ReturnType<typeof setTimeout> } | null =
-      null;
+    // The date focus goes to once its month is shown, and where focus was
+    // when it was asked for: a consumer may show the month much later, and
+    // focus that went elsewhere meanwhile stays there.
+    let target: {
+      readonly date: ISODate;
+      readonly from: Element | null;
+      readonly timer: ReturnType<typeof setTimeout>;
+    } | null = null;
+    const focusedElement = (): Element | null => {
+      const element = calendarElement();
+      return element && focusedElementIn(element);
+    };
     const forgetTarget = () => {
       if (target) clearTimeout(target.timer);
       target = null;
@@ -347,8 +357,11 @@ export const calendar = defineBehavior({
     /** Shows a date of another month, and moves focus to it. */
     const focusIn = (date: ISODate, change: ChangeOptions) => {
       forgetTarget();
-      const waiting = { date, timer: setTimeout(forgetTarget, WAIT) };
-      target = waiting;
+      target = {
+        date,
+        from: focusedElement(),
+        timer: setTimeout(forgetTarget, WAIT),
+      };
       if (!requestMonth(monthOf(date), change)) forgetTarget();
     };
 
@@ -371,9 +384,10 @@ export const calendar = defineBehavior({
     // the date a key asked for, else to the day Tab lands on: never to
     // whatever is in its cell now, which may be nothing.
     ctx.watch(layout, () => {
-      const asked = placeOf(target?.date);
-      if (asked !== null) forgetTarget();
-      else roving.setTabStop(null);
+      const isStill = target !== null && target.from === focusedElement();
+      const asked = isStill ? placeOf(target?.date) : null;
+      if (asked !== null || !isStill) forgetTarget();
+      if (asked === null) roving.setTabStop(null);
       const place =
         asked ?? (roving.focusedKey() === null ? null : roving.tabStop());
       if (place !== null) focusPlace(place);

@@ -194,6 +194,56 @@ describe('the page', () => {
     );
   });
 
+  describe('a controlled month shown late, as after a fetch', () => {
+    /** A calendar whose owner takes a while to show the month asked for. */
+    const slow = () => {
+      const calendar = render(
+        'today="2026-12-23" locale="en-US" has-adjacent-days',
+      );
+      calendar.host.month = '2026-12';
+      calendar.host.addEventListener('monthchange', (event) => {
+        const { detail } = event as UniChangeEvent;
+        setTimeout(() => (calendar.host.month = detail as string), 300);
+      });
+      const input = document.createElement('input');
+      document.body.append(input);
+      const shown = () => expect.poll(calendar.heading).toBe('January 2027');
+      return { ...calendar, input, shown };
+    };
+    const focusedDay = () => document.activeElement?.getAttribute('aria-label');
+
+    it('takes focus along when it stayed on the day', async () => {
+      const { day, shown } = slow();
+      day('Thursday, December 31, 2026').focus();
+      await keyboard.press('ArrowRight');
+      expect(focusedDay()).toBe('Thursday, December 31, 2026');
+      await shown();
+      expect(focusedDay()).toBe('Friday, January 1, 2027');
+    });
+
+    it('leaves focus that went elsewhere after a key', async () => {
+      const { day, input, shown } = slow();
+      day('Thursday, December 31, 2026').focus();
+      await keyboard.press('ArrowRight');
+      input.focus();
+      await shown();
+      expect(document.activeElement).toBe(input);
+    });
+
+    it('follows a press on a day of the next month, unless focus moved on', async () => {
+      const first = slow();
+      await pointer.click(first.day('Saturday, January 2, 2027'));
+      await first.shown();
+      expect(focusedDay()).toBe('Saturday, January 2, 2027');
+      document.body.replaceChildren();
+      const second = slow();
+      await pointer.click(second.day('Saturday, January 2, 2027'));
+      second.input.focus();
+      await second.shown();
+      expect(document.activeElement).toBe(second.input);
+    });
+  });
+
   it('showDate() moves focus along while it is on a day', async () => {
     const { host, day } = render();
     day('Wednesday, December 23, 2026').focus();
