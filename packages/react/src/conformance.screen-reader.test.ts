@@ -33,6 +33,7 @@ import { tabs } from '@uniaria/core/tabs';
 import { tagField } from '@uniaria/core/tag-field';
 import { tagGroup } from '@uniaria/core/tag-group';
 import { textField } from '@uniaria/core/text-field';
+import { timeField } from '@uniaria/core/time-field';
 import { createToastQueue, toastRegion } from '@uniaria/core/toast-region';
 import { toggleButton } from '@uniaria/core/toggle-button';
 import { toolbar } from '@uniaria/core/toolbar';
@@ -51,6 +52,7 @@ registerDefinitions([
   checkboxGroup,
   combobox,
   dateField,
+  timeField,
   dialog,
   disclosure,
   disclosureGroup,

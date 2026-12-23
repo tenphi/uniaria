@@ -60,6 +60,7 @@ a `<uni-number-field>` without a label part is the number input.
 | `@uniaria/elements/slider`         | `<uni-slider>`         | `UniSlider`        |
 | `@uniaria/elements/calendar`       | `<uni-calendar>`       | `UniCalendar`      |
 | `@uniaria/elements/date-field`     | `<uni-date-field>`     | `UniDateField`     |
+| `@uniaria/elements/time-field`     | `<uni-time-field>`     | `UniTimeField`     |
 | `@uniaria/elements/splitter`       | `<uni-splitter>`       | `UniSplitter`      |
 | `@uniaria/elements/toolbar`        | `<uni-toolbar>`        | `UniToolbar`       |
 | `@uniaria/elements/menu-list`      | `<uni-menu-list>`      | `UniMenuList`      |
@@ -395,7 +396,7 @@ upgrade as usual.
   `errorText` part (the first error a form found), Slider's `output` part
   (the value text), Calendar's `heading`, `gridHeading`, `weekday`, `dayNumber`
   and the options of its two selects (the month's names and numbers), and
-  DateField's `separator` parts (what the language puts between the segments).
+  DateField's and TimeField's `separator` parts (what the language puts between the segments).
   The live announcer's region is
   created outside your tree, at the start of `<body>`, or inside an open
   modal dialog while one is open.

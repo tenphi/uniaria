@@ -1,0 +1,301 @@
+---
+title: TimeField
+description: A time of day typed in segments, with 12 or 24 hours as the page's language has them, with limits and form support.
+---
+
+import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
+
+import css from './demos/time-field.css?raw';
+import html from './demos/time-field.html?raw';
+import javascript from './demos/time-field.js?raw';
+
+A time field is a time of day typed in segments: the hour, the minute and AM or
+PM are an input each, and so are the seconds when you ask for them. It stands in
+for `<input type="time">`, whose look a page can't change. It works as
+[DateField](./date-field.mdx) does, which also takes a [date with a
+time](./date-field.mdx#a-date-with-a-time).
+
+You render the segments once, whatever the language. UniAria writes which part of
+the time each one holds, and hides the one for AM and PM where a day has 24 hours.
+**Typing renders nothing.**
+
+It follows the WAI-ARIA [Spinbutton pattern](https://www.w3.org/WAI/ARIA/apg/patterns/spinbutton/),
+one per segment.
+
+<Preview
+  title="Time fields"
+  scripts={['/demo/time-field.js']}
+  html={html}
+  css={css}
+  javascript={javascript}
+/>
+
+## Usage
+
+<Tabs label="Usage">
+<Tab label="React">
+
+```tsx
+import { Fragment } from 'react';
+import { useTimeField } from '@uniaria/react/time-field';
+
+const PLACES = ['0', '1', '2'];
+
+export function StartTime(props: { onChange(time: string | null): void }) {
+  const { parts, getItemProps } = useTimeField({
+    name: 'start',
+    onValueChange: (time) => props.onChange(time),
+  });
+  return (
+    <div {...parts.root}>
+      <span {...parts.label}>Starts at</span>
+      <div {...parts.wrapper}>
+        {PLACES.map((place) => (
+          <Fragment key={place}>
+            <input {...getItemProps('segment', place)} />
+            <span {...getItemProps('separator', place)} />
+          </Fragment>
+        ))}
+      </div>
+      <input {...parts.hiddenInput} />
+    </div>
+  );
+}
+```
+
+</Tab>
+<Tab label="Vue">
+
+```vue
+<script setup lang="ts">
+import { useTimeField } from '@uniaria/vue/time-field';
+
+const emit = defineEmits<{ change: [time: string | null] }>();
+
+const { parts, getItemProps } = useTimeField({
+  name: 'start',
+  onValueChange: (time) => emit('change', time),
+});
+</script>
+
+<template>
+  <div v-bind="parts.root">
+    <span v-bind="parts.label">Starts at</span>
+    <div v-bind="parts.wrapper">
+      <template v-for="place in ['0', '1', '2']" :key="place">
+        <input v-bind="getItemProps('segment', place)" />
+        <span v-bind="getItemProps('separator', place)" />
+      </template>
+    </div>
+    <input v-bind="parts.hiddenInput" />
+  </div>
+</template>
+```
+
+</Tab>
+<Tab label="HTML">
+
+```html
+<uni-time-field id="start">
+  <div data-uni="time-field">
+    <span data-element="Label">Starts at</span>
+    <div data-element="Wrapper">
+      <input data-element="Segment" data-key="0" />
+      <span data-element="Separator" data-key="0"></span>
+      <input data-element="Segment" data-key="1" />
+      <span data-element="Separator" data-key="1"></span>
+      <input data-element="Segment" data-key="2" />
+      <span data-element="Separator" data-key="2"></span>
+    </div>
+    <input type="hidden" data-element="HiddenInput" name="start" />
+  </div>
+</uni-time-field>
+
+<script type="module">
+  import '@uniaria/elements/time-field';
+
+  const start = document.querySelector('#start');
+  start.addEventListener('valuechange', (event) => {
+    console.log('Starts at', event.detail);
+  });
+</script>
+```
+
+</Tab>
+</Tabs>
+
+Set the segments' width in CSS: `2ch`, and more where `data-type` is
+`dayPeriod`, since its words differ: "PM", "오후", "p. m.". The [default
+styles](#default-styles) do it.
+
+### How many segments
+
+Render as many as any language needs: **three, or four with seconds**. A place
+the language has no use for is `hidden`. With `hourCycle={24}` there is never an
+AM or PM, so one less is enough. Development builds warn about fewer.
+
+### Times are strings
+
+A time is `'14:30'`, or `'14:30:15'` with seconds, as in `<input type="time">`:
+always 24 hours, whatever the segments show. There is no date and no time zone in
+one. Text that isn't a time, such as `'24:00'` or `'9:30'`, counts as none, and
+development builds say so once.
+
+- **`granularity="second"`** adds a segment for the seconds, and the value has
+  them.
+- **Without it, seconds aren't shown.** A value that has them keeps them until
+  an edit, which reports a time without.
+- **`'14:30'` and `'14:30:00'` are the same time,** for the limits too.
+
+### 12 or 24 hours
+
+The language decides, and `hourCycle` sets one or the other. With 12 hours:
+
+- **AM and PM are typed** with `A` and `P`, from any segment, or with the
+  language's own letters.
+- **They are never guessed:** `2:30` alone isn't a time yet, and the value stays
+  `null`.
+- **Hours from `13` to `19`, and `00`,** become the ones they are: 13 is 1 PM.
+- **An hour that goes round changes them:** a step up from 11 AM is 12 PM.
+
+### Limits
+
+`minValue` and `maxValue` never block typing. A time outside them is kept, and
+the field is invalid. A `minValue` later than the `maxValue` goes over midnight:
+
+```tsx
+// From 22:00 to 06:00.
+const field = useTimeField({ minValue: '22:00', maxValue: '06:00' });
+```
+
+`problem` in the state says what is wrong. In a [Form](./form.mdx), the form
+decides when the field shows as invalid.
+
+### What it shares with DateField
+
+These work as on DateField's page:
+
+- [When the value changes](./date-field.mdx#when-the-value-changes): once a
+  segment is finished, and `null` while one is empty.
+- [A controlled value](./date-field.mdx#controlled-value) that is refused, or
+  comes late.
+- [The language](./date-field.mdx#language), and `segmentPlaceholders` and
+  `emptyLabel` in words of yours. In a right-to-left page a time goes left to
+  right, so the wrapper gets `dir="ltr"`, in Arabic too.
+- [The server](./date-field.mdx#on-the-server): pass `locale`.
+
+### In a form
+
+Add the `hiddenInput` part and a `name`, and a native form gets the time as
+`14:30`, or an empty text. In a [Form](./form.mdx), its message keys are:
+
+| What is wrong                     | Key                               | Message                                        |
+| --------------------------------- | --------------------------------- | ---------------------------------------------- |
+| Required, and every segment empty | `valueMissing`                    | The browser's.                                 |
+| Some segments empty               | `badInput`                        | "Enter a valid time".                          |
+| Outside the limits                | `rangeUnderflow`, `rangeOverflow` | The browser's, with the limit in its language. |
+
+A time outside limits that go over midnight is a `rangeUnderflow`.
+
+## Anatomy
+
+The parts are [DateField's](./date-field.mdx#anatomy): `root`, `label`,
+`wrapper`, `segment` and `separator` (each with a key, the place), `hiddenInput`,
+`description`, `error` and `errorText`. The `segment` for AM and PM has
+`inputmode="text"`, so a phone shows letters for it.
+
+## Props
+
+| Prop                     | Attribute                                                 | Type                                                                      | Default             | Description                                                                       |
+| ------------------------ | --------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------- | --------------------------------------------------------------------------------- |
+| `value` / `defaultValue` | `default-value`; the `value` property makes it controlled | `string \| null`                                                          | `null`              | The time, `HH:mm` or `HH:mm:ss`. Changes come from `valueChange`.                 |
+| `granularity`            | `granularity`                                             | `'minute' \| 'second'`                                                    | `'minute'`          | The smallest part.                                                                |
+| `hourCycle`              | `hour-cycle`                                              | `12 \| 24`                                                                | the language's      | 12 hours with AM and PM, or 24.                                                   |
+| `minValue`, `maxValue`   | `min-value`, `max-value`                                  | `string`                                                                  | —                   | The first and the last time that is valid.                                        |
+| `locale`                 | `locale`                                                  | `string`                                                                  | the page's language | A BCP 47 tag, such as `de-DE`.                                                    |
+| `segmentLabels`          | — (property only)                                         | `{ hour?: string; minute?: string; second?: string; dayPeriod?: string }` | the language's      | The segments' names.                                                              |
+| `segmentPlaceholders`    | — (property only)                                         | `{ hour?: string; minute?: string; second?: string; dayPeriod?: string }` | `––`                | What an empty segment shows.                                                      |
+| `emptyLabel`             | `empty-label`                                             | `string`                                                                  | `'Empty'`           | What an empty segment is read as.                                                 |
+| `isDisabled`             | `disabled`                                                | `boolean`                                                                 | `false`             | No focus and no changes, and nothing submits.                                     |
+| `isReadOnly`             | `readonly`                                                | `boolean`                                                                 | `false`             | Takes focus and copies, and nothing changes.                                      |
+| `isRequired`             | `required`                                                | `boolean`                                                                 | `false`             | A time must be typed.                                                             |
+| `isInvalid`              | `invalid`                                                 | `boolean`                                                                 | —                   | Unset, a time outside the limits is invalid. In a Form, the form's errors decide. |
+| `labelElementType`       | — (read from the label's tag)                             | `string`                                                                  | `'span'`            | The label's tag.                                                                  |
+| `labelledBy`             | `labelled-by`                                             | `string`                                                                  | —                   | More ids that name the group, after the label's.                                  |
+| `describedBy`            | `described-by`                                            | `string`                                                                  | —                   | More ids for `aria-describedby`, after the description and the error.             |
+
+In a [Form](./form.mdx), TimeField also takes `name`, `form`, `validate`,
+`validationTrigger`, `validationDelay`, `validationMessages`, `dependsOn`,
+`isEqual` and `shouldPreserve`: see [Field props for the
+form](./form.mdx#field-props-for-the-form). `name` works in a native form too.
+
+## Events
+
+| Event         | Callback prop   | Detail           | When                                                                             |
+| ------------- | --------------- | ---------------- | -------------------------------------------------------------------------------- |
+| `valuechange` | `onValueChange` | `string \| null` | A finished segment makes another time, or a whole time loses a segment (`null`). |
+
+The callback gets `(value, details)`, with [DateField's
+reasons](./date-field.mdx#events). The custom element's event is cancelable:
+`event.preventDefault()` puts the text back.
+
+## State
+
+| Field           | Type                                                          | Meaning                                                                               |
+| --------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `value`         | `string \| null`                                              | The time.                                                                             |
+| `segments`      | `readonly { type: string; text: string; isEmpty: boolean }[]` | What each place holds, in order. `type` is `hour`, `minute`, `second` or `dayPeriod`. |
+| `isPartial`     | `boolean`                                                     | Some segments are filled and some aren't.                                             |
+| `problem`       | `'badInput' \| 'rangeUnderflow' \| 'rangeOverflow' \| null`   | Why the time can't be accepted, whether it shows as invalid or not.                   |
+| `isDisabled`    | `boolean`                                                     | The `isDisabled` prop, the form's, or a disabled fieldset around.                     |
+| `isReadOnly`    | `boolean`                                                     | The `isReadOnly` prop, or the form's.                                                 |
+| `isInvalid`     | `boolean`                                                     | The `isInvalid` prop, else as its description says.                                   |
+| `isRequired`    | `boolean`                                                     | The `isRequired` prop.                                                                |
+| `isFocusWithin` | `boolean`                                                     | Focus is in a segment.                                                                |
+
+Read one value with `useTimeFieldState(field, (state) => state.isPartial)`, or
+`element.instance.getState()` on the custom element. See
+[State](../guide/state.md).
+
+## Styling
+
+The attributes are [DateField's](./date-field.mdx#styling), with
+`data-uni="time-field"` on the root. `data-type` on a segment is `hour`,
+`minute`, `second` or `dayPeriod`.
+
+### Default styles
+
+The optional [`@uniaria/styles`](../guide/default-styles.md) package gives it
+DateField's look, as in the demo above, whose CSS tab holds only the page's
+layout. The styles key on the root, so wrap the parts in one
+(`data-uni="time-field"` inside `<uni-time-field>`).
+
+## Keyboard
+
+| Key                   | Behavior                                                                                                                      |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| a digit               | Fills the segment. Focus moves on once no more digits fit: with 12 hours, `2` is a whole hour, and `1` waits for more.        |
+| `:` `.` Space         | Finishes a segment with something in it, and moves on. After focus moved on by itself, it does nothing.                       |
+| `A`, `P`              | AM or PM, from any segment.                                                                                                   |
+| ArrowUp, ArrowDown    | One more or less, round at the ends. An empty segment starts at its lowest or its highest. In AM/PM, it changes to the other. |
+| Page Up, Page Down    | 3 hours, 15 minutes or 15 seconds.                                                                                            |
+| Home, End             | The segment's lowest or highest value.                                                                                        |
+| ArrowLeft, ArrowRight | The segment beside it, as seen on screen.                                                                                     |
+| Tab                   | The next segment: each is a tab stop, as in `<input type="time">`.                                                            |
+| Backspace             | Takes away the last digit, then empties the segment, then moves back.                                                         |
+| Delete                | Empties the segment.                                                                                                          |
+| Enter                 | Submits the form.                                                                                                             |
+
+- **Paste** fills the time from `14:30`, `2:30 PM`, or as the language writes it.
+  An hour of two digits without AM or PM is one of 24 hours. After `2:30`, focus
+  goes to AM/PM when it is empty.
+- **Copy** takes the whole time as shown.
+
+## Accessibility
+
+- **A name.** Render a `label` part, or pass `labelledBy`.
+- **Each segment is named by the language**: "hour", "Stunde", "AM/PM".
+- **The hour is read with AM or PM** where a day has 12 hours: "2 PM".
+- **An hour that changes AM and PM is announced:** "12 PM". So is `A` or `P` typed
+  in another segment, since a screen reader doesn't look there.
+- The rest is as in [DateField](./date-field.mdx#accessibility).

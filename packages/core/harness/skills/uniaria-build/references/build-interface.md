@@ -15,6 +15,7 @@
 | Numbers dragged on a track: one, two or more  | Slider          | `slider`           | `<uni-slider>`                               |
 | Dates, or a range, picked from months         | Calendar        | `calendar`         | `<uni-calendar>`                             |
 | A date typed, as in `<input type="date">`     | DateField       | `date-field`       | `<uni-date-field>`                           |
+| A time typed, as in `<input type="time">`     | TimeField       | `time-field`       | `<uni-time-field>`                           |
 | A list to pick from, always shown             | Listbox         | `listbox`          | `<uni-listbox>`                              |
 | One choice from a list behind a button        | Select          | `select`           | `<uni-select>`                               |
 | A choice from a list you type to filter       | Combobox        | `combobox`         | `<uni-combobox>`                             |

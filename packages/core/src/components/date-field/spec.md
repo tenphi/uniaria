@@ -31,7 +31,7 @@ There are two levels, as with NumberField:
 Everything below is about both dates and times unless it says otherwise.
 
 Built in two steps: dates (Dates spec, step 3), then times and dates with a
-time (step 4). Dates are built. "Settled while building" marks
+time (step 4). Both are built. "Settled while building" marks
 the details added on 2026-12-23, with the implementation.
 
 Not part of DateField:
@@ -71,17 +71,20 @@ Not part of DateField:
 | hiddenInput                   | `input type="hidden"` | `name`, `disabled`, `form`; the `value` property                                                                                                                                                                                                                             | Optional. What a native form submits: `2026-12-23`.                                                        |
 | description, error, errorText | any                   | as Field's                                                                                                                                                                                                                                                                   |                                                                                                            |
 
-How many segments to render:
+How many segments to render: as many as any language needs. The ones the page's
+language has no use for are `hidden`, and development warns about fewer.
 
-| Value             | Segments                                  |
-| ----------------- | ----------------------------------------- |
-| a date            | 3                                         |
-| a time            | 2, 3 with seconds, and one more for AM/PM |
-| a date and a time | 5 or 6, and one more for AM/PM            |
+| Value             | Segments | With seconds | With `hourCycle={24}` |
+| ----------------- | -------- | ------------ | --------------------- |
+| a date            | 3        | –            | –                     |
+| a time            | 3        | 4            | one less              |
+| a date and a time | 6        | 7            | one less              |
 
-- **AM/PM** is a segment of its own where the language has 12 hours. Render its
-  place always: with 24 hours it is `hidden`.
-- **A place too many** is `hidden`. One too few is a development warning.
+- **AM/PM** is a segment of its own where the language has 12 hours. Its place is
+  rendered always: with 24 hours it is `hidden`. Only a field that sets
+  `hourCycle={24}` can leave it out.
+- **The places follow the language:** AM/PM comes before the hour in Korean, and
+  the time before the date in Vietnamese.
 
 ## Props
 
@@ -127,7 +130,27 @@ How many segments to render:
   Two that are as far (50 years): the earlier one. `00` is 2000, and three
   digits stay as they are (0202). "Today" is the device's clock.
 - **The time's part of a date** can be left alone: DatePicker fills it when a
-  day is picked (its spec).
+  day is picked (its spec). DateField fills nothing: a date without its time is
+  `null`, partial, and "Enter a valid date" in a form.
+
+Settled while building a time:
+
+- **A value of another precision.** Seconds under `'minute'` aren't shown, and
+  stay in the value until an edit reports one without them. A value without
+  seconds under `'second'` has `00`. A date without a time under `'minute'`, or a
+  date with one under `'day'`, isn't a value: it counts as none, and development
+  says so.
+- **`14:30` and `14:30:00` are one time,** for the limits and for an owner that
+  stores the seconds: neither is a change.
+- **A limit that is only a date** covers its whole day, for a date with a time:
+  the last second of `maxValue`'s day is inside. The browser's message then names
+  the day.
+- **A time whose `minValue` is later than its `maxValue`** goes over midnight, as
+  in `<input type="time">`: from 22:00 to 06:00. Outside it, `problem` is
+  `rangeUnderflow`, and the browser's message names both.
+- **`unavailableDates`** looks at the day only.
+- **A language that changes the hours** while a time is typed keeps what is
+  typed: 2 PM becomes 14.
 
 Settled while building:
 
@@ -184,6 +207,36 @@ form's `validationMessages` already has, as NumberField does:
 - Digits of other scripts (Arabic, Persian, Devanagari) are read, and shown
   where the language uses them.
 
+Settled while building a time:
+
+- **An hour that goes round changes AM/PM,** as in Chromium's
+  `<input type="time">`: Up from 11 AM is 12 PM, and from 11 PM is 12 AM. The
+  page keys do the same. While AM/PM is empty, the hour goes round from 1 to 12.
+  A minute or a second never changes the segment before it, and an hour never
+  changes the day.
+- **Hours of 24 typed with 12 hours** become the ones they are, as in Chromium:
+  `13` to `19` are 1 to 7 PM, and `00` is 12 AM. `2` to `9` are finished at once,
+  so "230p" is 2:30 PM. That is why `20` to `23` can't be typed there.
+- **The lowest and highest hour with 12 hours** are the numbers shown: 1 and 12,
+  for an empty hour, Home, End and `aria-valuemin` and `max`.
+- **AM/PM is never guessed.** 2:30 without it isn't a time yet. Every arrow and
+  page key changes one into the other. An empty one starts at AM going up and at
+  PM going down. Home is AM and End is PM.
+- **`A` and `P` from another segment** finish what is typed there, and focus
+  stays. In the AM/PM segment, focus moves on if another segment follows.
+- **The language's own letter** is the first one its two words don't share: 전 and
+  후 for 오전 and 오후. A whole word counts too, as an input method writes it. `A`
+  and `P` come first, so in Lithuanian, whose words both start with "p", `P` is
+  PM.
+- **Page keys add** 3 hours or 15 minutes and don't round: 22:50 goes to 22:05.
+- **A pasted time** is `14:30`, `2:30 PM`, or as the language writes it. Without
+  AM/PM, an hour of two digits is one of 24 (`02:30` is 2:30 AM), and `2:30`
+  leaves AM/PM as it is. An ISO date with a time gives its time. An offset or `Z`
+  is dropped, since a value has no time zone.
+- **Into a date with a time,** a date alone can be pasted, and leaves the time as
+  it is. A time alone changes nothing.
+- **A paste that leaves a segment empty** moves focus to the first one that is.
+
 Settled while building:
 
 - **Digits.** `0` then `4` is April, and `0` alone is nothing once focus leaves.
@@ -219,12 +272,25 @@ in them lays inputs out right to left, so the date would read 2026.04.05.
   (`@uniaria/styles`).
 - **Arrow Left and Right** go by what is on screen.
 
+Settled while building a time:
+
+- **A time goes left to right in each of these languages,** and in Arabic too:
+  a page would show 14:05 as 05:14. So a field with a time always gets
+  `dir="ltr"` in a language written right to left, with AM/PM after the minutes.
+- **An Arabic date beside a time is left to right as well,** though alone it goes
+  right to left. One `dir` can't do both, and the segments are inputs in a box
+  that may be a flex box, where direction marks, which React Aria uses, do
+  nothing. What is seen, the order of Tab and the arrow keys agree this way. The
+  month stays in the middle and the year has four digits, so it can't be misread.
+
 ## ARIA and state attributes per state
 
 | State             | Part      | Attributes                                                                                                                                |
 | ----------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | filled            | segment   | `aria-label="month"`, `aria-valuenow="12"`, `aria-valuetext="12 – December"`, `data-type="month"`                                         |
 | empty             | segment   | `aria-valuetext="Empty"`, no `aria-valuenow`, `data-empty`                                                                                |
+| an hour of 12     | segment   | With AM/PM filled, `aria-valuetext` is the hour as the language says it: "2 PM", "午後2時"                                                |
+| AM/PM             | segment   | `aria-label="AM/PM"`, `aria-valuenow` 0 or 1, `aria-valuetext="PM"`, `inputmode="text"`                                                   |
 | the first segment | segment   | `aria-describedby`: the description and the error                                                                                         |
 | invalid           | segment   | `aria-invalid="true"`, and `aria-describedby` on each of them                                                                             |
 | on iOS            | segment   | no `role`: VoiceOver there can't focus a spinbutton (React Aria). `aria-labelledby` adds the field's label, since it doesn't read groups. |
@@ -249,13 +315,17 @@ iOS come once the page runs.
 - **A segment that changes** while it has focus is announced assertively, as
   React Aria does: "11 – November". Without it VoiceOver reads only the digit
   that changed, and NVDA the number without the month's name.
-- NVDA reads a new number by itself, so outside Apple devices only a segment
-  that has a name (the month, AM/PM) is announced.
+- NVDA reads a segment's new text by itself, AM and PM too, so outside Apple
+  devices only the month is announced, with its name.
 - **Half a number is announced as it stands**, on Apple's devices only (settled
   while building): "1", then "20", "202". VoiceOver reads the digit that went
   away instead: "2" for a 1 typed over 12. It is never announced as a month,
   since "January" for the 1 of 12 would be wrong. NVDA reads each digit itself,
   so it gets nothing more. Each announcement replaces the one before it.
+- **What changes beside the segment is announced on every device,** since no
+  reader looks there (settled while building a time): an hour that changes AM/PM,
+  by a step or by typing `13`, as "12 PM" or "1 PM", and `A` or `P` from another
+  segment as "PM".
 - **Not tried on iOS:** VoiceOver there may read the typed key itself, and so
   say it twice.
 
@@ -318,6 +388,9 @@ From the virtual screen reader:
 | a filled segment | `spinbutton, month, max value 12, min value 1, current value 12 – December` |
 | an empty one     | `spinbutton, day, max value 31, min value 1, current value Empty`           |
 | Arrow Down       | `assertive: 11 – November`                                                  |
+| an hour of 12    | `spinbutton, hour, max value 12, min value 1, current value 2 PM`           |
+| AM/PM            | `spinbutton, AM/PM, max value 1, min value 0, current value PM`             |
+| Arrow Up at 11   | `assertive: 12 PM`                                                          |
 
 ## Agent bridge
 
@@ -332,16 +405,18 @@ Kinds `date-input` and `time-input`, as UI SDK's. State: `value`. Actions:
 
 ## Compared
 
-| Topic                        | UniAria                         | UI SDK                      | React Aria               | Cube UI Kit          |
-| ---------------------------- | ------------------------------- | --------------------------- | ------------------------ | -------------------- |
-| Segment                      | `<input role="spinbutton">`     | `<input role="spinbutton">` | `contenteditable`        | React Aria's         |
-| Order of segments            | the same markup in any language | rendered from state         | rendered from state      | rendered from state  |
-| Reported while typing a year | the finished year               | the finished year           | every digit              | React Aria's         |
-| Partial date                 | `null`, invalid in a form       | `null`, `badInput`          | the last whole value     | React Aria's         |
-| February 31                  | the last day, on leaving        | the last day                | the last day, on leaving | React Aria's         |
-| Outside the limits           | invalid                         | invalid                     | invalid                  | React Aria's         |
-| Hours                        | the language's                  | the language's              | the language's           | 24 unless set        |
-| Names                        | DateField, TimeField            | DateInput, TimeInput        | DateField, TimeField     | DateInput, TimeInput |
+| Topic                         | UniAria                         | UI SDK                      | React Aria               | Cube UI Kit          |
+| ----------------------------- | ------------------------------- | --------------------------- | ------------------------ | -------------------- |
+| Segment                       | `<input role="spinbutton">`     | `<input role="spinbutton">` | `contenteditable`        | React Aria's         |
+| Order of segments             | the same markup in any language | rendered from state         | rendered from state      | rendered from state  |
+| Reported while typing a year  | the finished year               | the finished year           | every digit              | React Aria's         |
+| Partial date                  | `null`, invalid in a form       | `null`, `badInput`          | the last whole value     | React Aria's         |
+| February 31                   | the last day, on leaving        | the last day                | the last day, on leaving | React Aria's         |
+| Outside the limits            | invalid                         | invalid                     | invalid                  | React Aria's         |
+| Hours                         | the language's                  | the language's              | the language's           | 24 unless set        |
+| An hour that goes round       | changes AM/PM, as in Chromium   | AM/PM stays                 | AM/PM stays              | React Aria's         |
+| A date as the limit of a time | covers its whole day            | covers its whole day        | midnight                 | React Aria's         |
+| Names                         | DateField, TimeField            | DateInput, TimeInput        | DateField, TimeField     | DateInput, TimeInput |
 
 ## Resolved questions
 

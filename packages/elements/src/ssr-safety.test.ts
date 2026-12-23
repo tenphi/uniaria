@@ -37,6 +37,7 @@ const entries = {
   '@uniaria/elements/toast-region': () => import('./toast-region'),
   '@uniaria/elements/calendar': () => import('./calendar'),
   '@uniaria/elements/date-field': () => import('./date-field'),
+  '@uniaria/elements/time-field': () => import('./time-field'),
   '@uniaria/elements/tag-field': () => import('./tag-field'),
   '@uniaria/elements/menu': () => import('./menu'),
   '@uniaria/elements/tree': () => import('./tree'),

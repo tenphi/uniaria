@@ -73,6 +73,8 @@ export default defineConfig({
     'calendar/index': 'src/components/calendar/index.ts',
     'date-input/index': 'src/components/date-input/index.ts',
     'date-field/index': 'src/components/date-field/index.ts',
+    'time-input/index': 'src/components/time-input/index.ts',
+    'time-field/index': 'src/components/time-field/index.ts',
     'tag-field/index': 'src/components/tag-field/index.ts',
     'tree/index': 'src/components/tree/index.ts',
     'virtual/index': 'src/virtual/index.ts',

@@ -2,18 +2,17 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { dateNames } from './names';
 import {
+  dateNames,
   dateOf,
-  digitOf,
   fieldsOf,
   limitsOf,
   numberFrom,
   parseDate,
   stepField,
-  typeDigit,
   withRealDay,
-} from './segments';
+} from './date-model';
+import { digitOf, typeDigit } from './segments';
 import type { Fields, SegmentType } from './segments';
 
 const TODAY = '2026-12-23';
@@ -23,7 +22,12 @@ describe('typing a digit', () => {
   const type = (segment: SegmentType, digits: string) => {
     let text = '';
     return [...digits].map((digit) => {
-      const typed = typeDigit(segment, text, Number(digit));
+      const typed = typeDigit(
+        segment,
+        text,
+        Number(digit),
+        limitsOf(segment, {}),
+      );
       text = typed.isFinished ? '' : typed.text;
       return typed.text + (typed.isFinished ? '!' : '');
     });

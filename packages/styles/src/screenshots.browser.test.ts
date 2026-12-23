@@ -15,6 +15,7 @@ import '@uniaria/elements/checkbox';
 import '@uniaria/elements/checkbox-group';
 import '@uniaria/elements/combobox';
 import '@uniaria/elements/date-field';
+import '@uniaria/elements/time-field';
 import '@uniaria/elements/dialog';
 import '@uniaria/elements/disclosure';
 import '@uniaria/elements/disclosure-group';
@@ -834,22 +835,43 @@ const splitter = (props: { isVertical?: boolean; isDisabled?: boolean }) => `
     </div>
   </uni-splitter>`;
 
+const segmentField = (
+  name: 'date' | 'time',
+  count: number,
+  attributes: string,
+  label: string,
+  messages: string,
+) => `
+  <uni-${name}-field ${attributes.includes('locale') ? '' : `locale="en-US"`} ${attributes}>
+    <div data-uni="${name}-field">
+      <span data-element="Label">${label}</span>
+      <div data-element="Wrapper">${Array.from(
+        { length: count },
+        (_, key) =>
+          `<input data-element="Segment" data-key="${key}" /><span data-element="Separator" data-key="${key}"></span>`,
+      ).join('')}</div>
+      ${messages}
+    </div>
+  </uni-${name}-field>`;
 const dateField = (
   attributes: string,
   { label = 'Due date', messages = '' } = {},
-) => `
-  <uni-date-field ${attributes.includes('locale') ? '' : `locale="en-US"`} ${attributes}>
-    <div data-uni="date-field">
-      <span data-element="Label">${label}</span>
-      <div data-element="Wrapper">${['0', '1', '2']
-        .map(
-          (key) =>
-            `<input data-element="Segment" data-key="${key}" /><span data-element="Separator" data-key="${key}"></span>`,
-        )
-        .join('')}</div>
-      ${messages}
-    </div>
-  </uni-date-field>`;
+) =>
+  segmentField(
+    'date',
+    attributes.includes('granularity') ? 6 : 3,
+    attributes,
+    label,
+    messages,
+  );
+const timeField = (attributes: string, label: string) =>
+  segmentField(
+    'time',
+    attributes.includes('second') ? 4 : 3,
+    attributes,
+    label,
+    '',
+  );
 const FILLED = 'default-value="2026-12-23"';
 
 // December 2026, with the clock set, so every day looks the same any day.
@@ -1375,6 +1397,25 @@ const GALLERIES: readonly Gallery[] = [
       // Both read from the right, and the numbers of the first don't.
       `<div dir="rtl">${dateField(`${FILLED} locale="he"`, { label: 'עברית' })}</div>`,
       `<div dir="rtl">${dateField(`${FILLED} locale="ar-EG"`, { label: 'العربية' })}</div>`,
+    ].join(''),
+    columns: 2,
+    isFocused: true,
+  },
+  {
+    name: 'time-field',
+    html: [
+      timeField('default-value="14:30"', 'Focused'),
+      timeField('', 'Empty'),
+      timeField('default-value="14:30" locale="en-GB"', '24 hours'),
+      timeField('default-value="14:30:05" granularity="second"', 'Seconds'),
+      timeField('default-value="14:30" min-value="15:00"', 'Invalid'),
+      timeField('default-value="14:30" disabled', 'Disabled'),
+      timeField('default-value="14:30" locale="ko"', 'Korean'),
+      timeField('default-value="14:30" locale="es-MX"', 'Spanish'),
+      dateField('default-value="2026-12-23T14:30" granularity="minute"', {
+        label: 'With a date',
+      }),
+      `<div dir="rtl">${timeField('default-value="14:30" locale="ar-EG"', 'العربية')}</div>`,
     ].join(''),
     columns: 2,
     isFocused: true,

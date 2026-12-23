@@ -37,6 +37,7 @@ export default defineConfig({
     'toast-region': 'src/components/toast-region.ts',
     calendar: 'src/components/calendar.ts',
     'date-field': 'src/components/date-field.ts',
+    'time-field': 'src/components/time-field.ts',
     'tag-field': 'src/components/tag-field.ts',
     tree: 'src/components/tree.ts',
     build: 'src/build.ts',

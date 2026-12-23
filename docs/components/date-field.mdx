@@ -1,6 +1,6 @@
 ---
 title: DateField
-description: A date typed in segments, in the order of the page's language, with limits, unavailable dates and form support.
+description: A date typed in segments, alone or with a time, in the order of the page's language, with limits, unavailable dates and form support.
 ---
 
 import { Preview, Tab, Tabs } from '@tenphi/cookbook/components';
@@ -21,7 +21,8 @@ nothing**, and the same plain HTML works in every language.
 It follows the WAI-ARIA [Spinbutton pattern](https://www.w3.org/WAI/ARIA/apg/patterns/spinbutton/),
 one per segment, as the APG's
 [date picker spin buttons](https://www.w3.org/WAI/ARIA/apg/patterns/spinbutton/examples/datepicker-spinbuttons/).
-For a month to pick from, use [Calendar](./calendar.mdx).
+For a month to pick from, use [Calendar](./calendar.mdx), and for a time alone,
+[TimeField](./time-field.mdx).
 
 <Preview
   title="Date fields"
@@ -167,6 +168,29 @@ const problem = useDateFieldState(field, (state) => state.problem);
 
 In a [Form](./form.mdx), the form decides when the field shows as invalid.
 
+### A date with a time
+
+`granularity="minute"` adds the hour, the minute, and AM or PM, and
+`granularity="second"` the seconds too. The value is then `'2026-12-23T14:30'`,
+or `'2026-12-23T14:30:15'`, as in `<input type="datetime-local">`.
+
+```tsx
+const field = useDateField({
+  granularity: 'minute',
+  minValue: '2026-12-23T09:00',
+  maxValue: '2026-12-31',
+});
+```
+
+- **Render six segments,** `"0"` to `"5"`, or seven with seconds. A place the
+  language has no use for is `hidden`: AM and PM where a day has 24 hours. With
+  `hourCycle={24}`, one less is enough.
+- **Both parts are needed.** A date without its time is `null`, and the field is
+  partial. A `value` that is only a date counts as none.
+- **A limit may be a day alone,** which covers all of it: the last minute of
+  December 31 is inside the limits above. `unavailableDates` looks at the day.
+- **The time's segments** work as [TimeField's](./time-field.mdx#12-or-24-hours).
+
 ### Controlled value
 
 <Tabs label="Controlled value">
@@ -228,7 +252,8 @@ useDateField({
 **In a right-to-left page,** Hebrew, Persian and Urdu still write the numbers of
 a date left to right: 05.04.2026. UniAria sets `dir="ltr"` on the wrapper there,
 unless it has a `dir` of yours. Other content you put in the wrapper follows that
-direction too. In Arabic the segments go right to left, as the page does.
+direction too. In Arabic the segments of a date go right to left, as the page
+does. With a time they go left to right there too, since hours and minutes do.
 
 ### On the server
 
@@ -263,7 +288,7 @@ A submit that fails moves focus to the first empty segment, else to the first.
 ## Anatomy
 
 Parts with a key take it in `getItemProps(part, key)`, or as `data-key`: the
-place, `"0"` to `"2"`.
+place, from `"0"`.
 
 | Part              | Element                 | Notes                                                                                                                                                                                                                  |
 | ----------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -277,19 +302,21 @@ place, `"0"` to `"2"`.
 | `error`           | any                     | As Field's error: hidden until the field is invalid.                                                                                                                                                                   |
 | `errorText`       | any, inside `error`     | Optional. In a [Form](./form.mdx), UniAria writes the first error's text here.                                                                                                                                         |
 
-Render three segments. Development builds warn about fewer, and one too many is
-`hidden`.
+Render three segments, or [more with a time](#a-date-with-a-time). Development
+builds warn about fewer, and one too many is `hidden`.
 
 ## Props
 
 | Prop                     | Attribute                                                 | Type                                                    | Default             | Description                                                                                       |
 | ------------------------ | --------------------------------------------------------- | ------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------- |
-| `value` / `defaultValue` | `default-value`; the `value` property makes it controlled | `string \| null`                                        | `null`              | The date, `YYYY-MM-DD`. Changes come from `valueChange`.                                          |
+| `value` / `defaultValue` | `default-value`; the `value` property makes it controlled | `string \| null`                                        | `null`              | The date, `YYYY-MM-DD`, or with a time, `YYYY-MM-DDTHH:mm`. Changes come from `valueChange`.      |
 | `minValue`, `maxValue`   | `min-value`, `max-value`                                  | `string`                                                | —                   | The first and the last date that is valid. An empty segment stepped with an arrow starts in them. |
+| `granularity`            | `granularity`                                             | `'day' \| 'minute' \| 'second'`                         | `'day'`             | The smallest part.                                                                                |
+| `hourCycle`              | `hour-cycle`                                              | `12 \| 24`                                              | the language's      | 12 hours with AM and PM, or 24.                                                                   |
 | `unavailableDates`       | `unavailable-dates` (JSON)                                | `readonly DateMatcher[] \| ((date: string) => boolean)` | —                   | Dates that aren't valid.                                                                          |
 | `locale`                 | `locale`                                                  | `string`                                                | the page's language | A BCP 47 tag, such as `de-DE`.                                                                    |
-| `segmentLabels`          | — (property only)                                         | `{ year?: string; month?: string; day?: string }`       | the language's      | The segments' names.                                                                              |
-| `segmentPlaceholders`    | — (property only)                                         | `{ year?: string; month?: string; day?: string }`       | `––`, `––––`        | What an empty segment shows.                                                                      |
+| `segmentLabels`          | — (property only)                                         | `Partial<Record<SegmentType, string>>`                  | the language's      | The segments' names.                                                                              |
+| `segmentPlaceholders`    | — (property only)                                         | `Partial<Record<SegmentType, string>>`                  | `––`, `––––`        | What an empty segment shows.                                                                      |
 | `emptyLabel`             | `empty-label`                                             | `string`                                                | `'Empty'`           | What an empty segment is read as.                                                                 |
 | `isDisabled`             | `disabled`                                                | `boolean`                                               | `false`             | No focus and no changes, and nothing submits.                                                     |
 | `isReadOnly`             | `readonly`                                                | `boolean`                                               | `false`             | Takes focus and copies, and nothing changes.                                                      |
@@ -322,17 +349,17 @@ The custom element dispatches the event on itself, bubbling, with the value in
 
 ## State
 
-| Field           | Type                                                                         | Meaning                                                              |
-| --------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| `value`         | `string \| null`                                                             | The date.                                                            |
-| `segments`      | `readonly { type: string; text: string; isEmpty: boolean }[]`                | What each place holds, in order. `type` is `year`, `month` or `day`. |
-| `isPartial`     | `boolean`                                                                    | Some segments are filled and some aren't.                            |
-| `problem`       | `'badInput' \| 'rangeUnderflow' \| 'rangeOverflow' \| 'unavailable' \| null` | Why the date can't be accepted, whether it shows as invalid or not.  |
-| `isDisabled`    | `boolean`                                                                    | The `isDisabled` prop, the form's, or a disabled fieldset around.    |
-| `isReadOnly`    | `boolean`                                                                    | The `isReadOnly` prop, or the form's.                                |
-| `isInvalid`     | `boolean`                                                                    | The `isInvalid` prop, else as its description says.                  |
-| `isRequired`    | `boolean`                                                                    | The `isRequired` prop.                                               |
-| `isFocusWithin` | `boolean`                                                                    | Focus is in a segment.                                               |
+| Field           | Type                                                                         | Meaning                                                                                                                         |
+| --------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `value`         | `string \| null`                                                             | The date.                                                                                                                       |
+| `segments`      | `readonly { type: string; text: string; isEmpty: boolean }[]`                | What each place holds, in order. `type` is `year`, `month` or `day`, and with a time `hour`, `minute`, `second` or `dayPeriod`. |
+| `isPartial`     | `boolean`                                                                    | Some segments are filled and some aren't.                                                                                       |
+| `problem`       | `'badInput' \| 'rangeUnderflow' \| 'rangeOverflow' \| 'unavailable' \| null` | Why the date can't be accepted, whether it shows as invalid or not.                                                             |
+| `isDisabled`    | `boolean`                                                                    | The `isDisabled` prop, the form's, or a disabled fieldset around.                                                               |
+| `isReadOnly`    | `boolean`                                                                    | The `isReadOnly` prop, or the form's.                                                                                           |
+| `isInvalid`     | `boolean`                                                                    | The `isInvalid` prop, else as its description says.                                                                             |
+| `isRequired`    | `boolean`                                                                    | The `isRequired` prop.                                                                                                          |
+| `isFocusWithin` | `boolean`                                                                    | Focus is in a segment.                                                                                                          |
 
 Typing, stepping, hovering and moving focus never render your component. To
 render something from state in React or Vue, select it (in Vue, it is a ref), and
@@ -347,15 +374,15 @@ On the custom element, read `element.instance.getState()`. See
 
 ## Styling
 
-| Attribute                                                         | On                 | When                                                                 |
-| ----------------------------------------------------------------- | ------------------ | -------------------------------------------------------------------- |
-| `data-uni="date-field"`                                           | root               | Always.                                                              |
-| `data-element`                                                    | every other part   | Always.                                                              |
-| `data-type`                                                       | segment            | Always: `year`, `month` or `day`.                                    |
-| `data-empty`                                                      | segment, separator | Nothing is typed. On a separator: the segment before it is empty.    |
-| `data-partial`                                                    | every part         | Some segments are filled and some aren't.                            |
-| `data-hovered`, `data-focused`, `data-focus-visible`              | every part         | On a segment, its own. On the others but the separator, the field's. |
-| `data-disabled`, `data-readonly`, `data-invalid`, `data-required` | every part         | As on every field.                                                   |
+| Attribute                                                         | On                 | When                                                                                         |
+| ----------------------------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------------- |
+| `data-uni="date-field"`                                           | root               | Always.                                                                                      |
+| `data-element`                                                    | every other part   | Always.                                                                                      |
+| `data-type`                                                       | segment            | Always: `year`, `month` or `day`, and with a time `hour`, `minute`, `second` or `dayPeriod`. |
+| `data-empty`                                                      | segment, separator | Nothing is typed. On a separator: the segment before it is empty.                            |
+| `data-partial`                                                    | every part         | Some segments are filled and some aren't.                                                    |
+| `data-hovered`, `data-focused`, `data-focus-visible`              | every part         | On a segment, its own. On the others but the separator, the field's.                         |
+| `data-disabled`, `data-readonly`, `data-invalid`, `data-required` | every part         | As on every field.                                                                           |
 
 State attributes are present or absent, never `"false"`. The whole text of the
 segment with focus is always selected, so style `data-focused` and `::selection`
@@ -385,8 +412,8 @@ start. The segment with focus takes the accent fill.
 | Enter                 | Submits the form.                                                                                            |
 
 - **Paste** fills the whole date, from `2026-12-23` or from numbers in the
-  language's order, such as `12/23/2026` or `12/23/26`. Other text changes
-  nothing.
+  language's order, such as `12/23/2026` or `12/23/26`. Where the field has a
+  time, both can be pasted, or the date alone. Other text changes nothing.
 - **Copy** takes the whole date as shown. Cut does too, and empties the segment.
 
 ## Accessibility

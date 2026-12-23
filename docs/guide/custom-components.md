@@ -374,7 +374,9 @@ compose them the same way:
 - **DateInput** (`@uniaria/core/date-input`) is [DateField](../components/date-field.mdx)
   without Field: the segments and the box around them, with no label,
   description, error or form value. `labelledBy` and `describedBy` point at
-  yours. DateField is Field and DateInput.
+  yours. DateField is Field and DateInput. **TimeInput**
+  (`@uniaria/core/time-input`) is the same for
+  [TimeField](../components/time-field.mdx).
 - **Autocomplete** (`@uniaria/core/autocomplete`) is a text input that
   filters a list and moves a highlight through it while focus stays in the
   input. It has its own label, description and error parts, and an element.

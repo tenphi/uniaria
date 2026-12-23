@@ -13,8 +13,12 @@ export type {
   DateProblem,
   DateSegment,
   SegmentTexts,
-} from '../date-input/date-input';
-export type { SegmentType } from '../date-input/segments';
+} from '../date-input/control';
+export type {
+  Granularity,
+  HourCycle,
+  SegmentType,
+} from '../date-input/segments';
 export type { DateMatcher, UnavailableDates } from '../../collections';
 
 export type DateFieldProps = PropsOf<typeof dateField>;

@@ -39,9 +39,11 @@
 
 [data-uni="date-field"] [data-element="Segment"]:where(:not([data-uni="date-field"] [data-uni]:not([data-uni="date-field"]) *))::selection { background-color: transparent; color: inherit; --current-color: inherit; }
 
-[data-uni="date-field"] [data-element="Segment"]:where(:not([data-uni="date-field"] [data-uni]:not([data-uni="date-field"]) *)) { margin: 0px; font-size: var(--uni-font-size); line-height: var(--uni-line-height); font-family: inherit; box-sizing: content-box; block-size: auto; min-block-size: max(24px, var(--uni-line-height)); max-block-size: initial; padding: 0 calc(2 * var(--uni-border-width)); border: 0 solid transparent; border-radius: calc(0.5 * var(--uni-radius)); text-align: center; caret-color: transparent; font-variant-numeric: tabular-nums; outline: 0 solid transparent; }
+[data-uni="date-field"] [data-element="Segment"]:where(:not([data-uni="date-field"] [data-uni]:not([data-uni="date-field"]) *)) { margin: 0px; font-size: var(--uni-font-size); line-height: var(--uni-line-height); font-family: inherit; box-sizing: content-box; block-size: auto; min-block-size: max(24px, var(--uni-line-height)); max-block-size: initial; padding: 0 calc(2 * var(--uni-border-width)); border: 0 solid transparent; border-radius: calc(0.5 * var(--uni-radius)); caret-color: transparent; font-variant-numeric: tabular-nums; outline: 0 solid transparent; }
 
-[data-uni="date-field"] [data-element="Segment"]:where(:not([data-uni="date-field"] [data-uni]:not([data-uni="date-field"]) *)):where(:not([data-type="year"])) { inline-size: 2ch; min-inline-size: 2ch; max-inline-size: 2ch; }
+[data-uni="date-field"] [data-element="Segment"]:where(:not([data-uni="date-field"] [data-uni]:not([data-uni="date-field"]) *)):where(:not([data-type="dayPeriod"]):not([data-type="year"])) { inline-size: 2ch; min-inline-size: 2ch; max-inline-size: 2ch; }
+
+[data-uni="date-field"] [data-element="Segment"]:where(:not([data-uni="date-field"] [data-uni]:not([data-uni="date-field"]) *)):where(:not([data-type="dayPeriod"])) { text-align: center; }
 
 [data-uni="date-field"] [data-element="Segment"]:where(:not([data-uni="date-field"] [data-uni]:not([data-uni="date-field"]) *)):where(:not([data-focused])) { background-color: transparent; }
 
@@ -98,6 +100,8 @@
 [data-uni="date-field"]:where([data-disabled]) [data-element="Wrapper"]:where(:not([data-uni="date-field"] [data-uni]:not([data-uni="date-field"]) *)) { cursor: default; }
 
 [data-uni="date-field"] [data-element="Segment"]:where(:not([data-uni="date-field"] [data-uni]:not([data-uni="date-field"]) *)):where([data-type="year"]) { inline-size: 4ch; min-inline-size: 4ch; max-inline-size: 4ch; }
+
+[data-uni="date-field"] [data-element="Segment"]:where(:not([data-uni="date-field"] [data-uni]:not([data-uni="date-field"]) *)):where([data-type="dayPeriod"]) { text-align: start; inline-size: 2.25em; min-inline-size: 2.25em; max-inline-size: 2.25em; }
 
 @media (not (forced-colors: active)) {
   [data-uni="date-field"] [data-element="Segment"]:where(:not([data-uni="date-field"] [data-uni]:not([data-uni="date-field"]) *)):where([data-focused]) { background-color: var(--uni-accent-fill-color); color: var(--uni-accent-fill-text-color); --current-color: var(--uni-accent-fill-text-color); }

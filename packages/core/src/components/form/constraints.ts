@@ -181,29 +181,48 @@ export function checkNumber(
   return null;
 }
 
-/** A date's limits, as DateField checks its own: ISO dates. */
+/** A date's or a time's limits, as DateField and TimeField check their own. */
 export interface DateRange {
   readonly min?: string | undefined;
   readonly max?: string | undefined;
 }
 
 /**
- * The limit a date is outside of, with the browser's message from a
- * detached `type="date"` input, which names the limit in its language, or
- * `null`.
+ * The limit a date, a time or a date with a time is outside of, with the
+ * browser's message from a detached input of its type, which names the limit
+ * in its language, or `null`.
  */
 export function checkDate(
   doc: Document,
   value: string,
   { min, max }: DateRange,
 ): Issue | null {
-  const copy = doc.createElement('input');
-  copy.type = 'date';
-  if (min !== undefined) copy.min = min;
-  if (max !== undefined) copy.max = max;
-  copy.value = value;
-  const { validity, validationMessage: message } = copy;
-  if (validity.rangeUnderflow) return { key: 'rangeUnderflow', message };
-  if (validity.rangeOverflow) return { key: 'rangeOverflow', message };
-  return null;
+  const issueFor = (type: string, own: string, range: DateRange) => {
+    const copy = doc.createElement('input');
+    copy.type = type;
+    // Seconds are no step of the default one.
+    copy.step = 'any';
+    if (range.min !== undefined) copy.min = range.min;
+    if (range.max !== undefined) copy.max = range.max;
+    copy.value = own;
+    const { validity, validationMessage: message } = copy;
+    if (validity.rangeUnderflow)
+      return { key: 'rangeUnderflow', message } as const;
+    if (validity.rangeOverflow)
+      return { key: 'rangeOverflow', message } as const;
+    return null;
+  };
+  // Together, since a time's limits may go over midnight.
+  if (!value.includes('-')) return issueFor('time', value, { min, max });
+  // One by one: a limit that is a day covers all of it, and is named as one.
+  const against = (limit: string | undefined, end: 'min' | 'max') => {
+    if (limit === undefined) return null;
+    const isMoment = limit.includes('T');
+    return issueFor(
+      isMoment ? 'datetime-local' : 'date',
+      isMoment ? value : value.slice(0, 10),
+      { [end]: limit },
+    );
+  };
+  return against(min, 'min') ?? against(max, 'max');
 }

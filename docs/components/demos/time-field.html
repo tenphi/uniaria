@@ -1,0 +1,72 @@
+<form id="meeting">
+  <div class="row">
+    <uni-time-field
+      id="start"
+      default-value="09:30"
+      min-value="09:00"
+      max-value="17:00"
+    >
+      <div data-uni="time-field">
+        <span data-element="Label">Starts at</span>
+        <div data-element="Wrapper">
+          <input data-element="Segment" data-key="0" />
+          <span data-element="Separator" data-key="0"></span>
+          <input data-element="Segment" data-key="1" />
+          <span data-element="Separator" data-key="1"></span>
+          <input data-element="Segment" data-key="2" />
+          <span data-element="Separator" data-key="2"></span>
+        </div>
+        <input type="hidden" data-element="HiddenInput" name="start" />
+        <p data-element="Description">Between 9:00 and 17:00.</p>
+        <p data-element="Error">Outside office hours.</p>
+      </div>
+    </uni-time-field>
+
+    <uni-time-field id="lap" locale="de-DE" granularity="second">
+      <div data-uni="time-field">
+        <span data-element="Label">Lap time</span>
+        <div data-element="Wrapper">
+          <input data-element="Segment" data-key="0" />
+          <span data-element="Separator" data-key="0"></span>
+          <input data-element="Segment" data-key="1" />
+          <span data-element="Separator" data-key="1"></span>
+          <input data-element="Segment" data-key="2" />
+          <span data-element="Separator" data-key="2"></span>
+          <input data-element="Segment" data-key="3" />
+          <span data-element="Separator" data-key="3"></span>
+        </div>
+        <input type="hidden" data-element="HiddenInput" name="lap" />
+        <p data-element="Description">
+          The same markup, in German, with seconds.
+        </p>
+      </div>
+    </uni-time-field>
+
+    <uni-date-field id="reminder" granularity="minute">
+      <div data-uni="date-field">
+        <span data-element="Label">Reminder</span>
+        <div data-element="Wrapper">
+          <input data-element="Segment" data-key="0" />
+          <span data-element="Separator" data-key="0"></span>
+          <input data-element="Segment" data-key="1" />
+          <span data-element="Separator" data-key="1"></span>
+          <input data-element="Segment" data-key="2" />
+          <span data-element="Separator" data-key="2"></span>
+          <input data-element="Segment" data-key="3" />
+          <span data-element="Separator" data-key="3"></span>
+          <input data-element="Segment" data-key="4" />
+          <span data-element="Separator" data-key="4"></span>
+          <input data-element="Segment" data-key="5" />
+          <span data-element="Separator" data-key="5"></span>
+        </div>
+        <input type="hidden" data-element="HiddenInput" name="reminder" />
+        <p data-element="Description">A date with a time.</p>
+      </div>
+    </uni-date-field>
+  </div>
+
+  <uni-button type="submit">
+    <button data-uni="button" data-variant="primary">Save</button>
+  </uni-button>
+</form>
+<output id="log">Type a time, or step a segment with the arrow keys.</output>

@@ -4,6 +4,7 @@ import '../calendar';
 import '../checkbox';
 import '../checkbox-group';
 import '../date-field';
+import '../time-field';
 import '../field';
 import '../form';
 import '../number-field';
