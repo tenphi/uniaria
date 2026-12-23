@@ -540,12 +540,12 @@ export const field = defineBehavior({
     // on why they changed (Form spec, Live announcements).
     const shownError = () =>
       isErrorShown() && view() && ownError() === null ? errors()[0] : null;
-    const say = (isLabelled: boolean) =>
+    const say = (isBlur: boolean) =>
       ctx.afterFlush(() => {
         const error = partElement(ctx, 'error');
         if (!error) return;
         spoken = textOf(error);
-        const ids = isLabelled
+        const ids = isBlur
           ? references(
               isRendered('label') ? ctx.ids.label : props.labelledBy(),
               ctx.ids.error,
@@ -554,7 +554,10 @@ export const field = defineBehavior({
         if (ids && spoken) {
           announce(
             { 'aria-labelledby': ids },
-            { document: error.ownerDocument },
+            {
+              document: error.ownerDocument,
+              politeness: isBlur ? 'polite' : 'assertive',
+            },
           );
         }
       });
@@ -562,8 +565,10 @@ export const field = defineBehavior({
       if (error === null || error === undefined) return;
       const cause = view()?.cause;
       const hasFocus = isFocusWithin();
-      // On blur, focus is on the next field already; a blur the press on a
-      // submit button caused is the submit's, which moves focus to it.
+      // On blur, focus is on the next field already: the message names its
+      // own field, and waits for the reader to finish that one (#484). A
+      // blur the press on a submit button caused is the submit's, which
+      // moves focus to it.
       if (cause === 'blur') {
         if (!bound()?.api.isSubmitPressed()) say(true);
         return;

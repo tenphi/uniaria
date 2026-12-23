@@ -1,6 +1,9 @@
 /**
  * Splitter (spec, `./spec.md`): panels side by side, or stacked, with a
  * handle between each pair that resizes them, the APG's window splitter.
+ * A handle is a slider, not the APG's separator: NVDA passes a slider the
+ * arrows on any page, and keeps them from a separator (owner, 2026-12-23,
+ * #480).
  * UI SDK's `resizable` is the model; Cube UI Kit's `LayoutPanel` adds sizes
  * in pixels that stay when the window resizes and a reset to the default
  * size.
@@ -59,11 +62,13 @@ import {
   isComposing,
   isDevelopmentMode,
   isRtl,
+  localeOf,
   mergeHandlers,
   modalityTrackerFor,
   partEffect,
   partElement,
   warn,
+  watchLanguage,
 } from '../../dom';
 import type { DomHandlers, DomPartProps, DragDetail } from '../../dom';
 import { focusedElementIn } from '../../dom/focusable';
@@ -215,6 +220,18 @@ export const splitter = defineBehavior({
     const rootStyleVersion = ctx.state(0);
 
     const focusWithin = createFocusWithin(ctx, { part: 'root' });
+
+    // The language a size is read in, once attached; `en-US` on the server.
+    const language = ctx.state('en-US');
+    partEffect(ctx, 'root', (root) => {
+      const read = () => language.set(localeOf(root) ?? 'en-US');
+      read();
+      return watchLanguage(root.ownerDocument, () => ctx.batch(read));
+    });
+    const percent = ctx.memo(
+      () => [language.get()] as const,
+      (locale) => new Intl.NumberFormat(locale, { style: 'percent' }),
+    );
 
     const panels = ctx.memo(
       () => [props.panels()] as const,
@@ -907,8 +924,9 @@ export const splitter = defineBehavior({
       });
     });
 
-    // Every item shows the layout, the drag and the focus: a splitter has
-    // a few, so all of them are written again.
+    // Every item shows the layout, the drag and the focus, and a handle its
+    // size in the page's language: a splitter has a few, so all of them are
+    // written again.
     const itemState = ctx.memo(
       () =>
         [
@@ -920,6 +938,7 @@ export const splitter = defineBehavior({
           hoveredKey.get(),
           focusWithin.isFocusVisible(),
           lockedHandles(),
+          percent(),
         ] as const,
       (...state) => state,
     );
@@ -1102,6 +1121,7 @@ export const splitter = defineBehavior({
       lockedHandles,
       isHandleLocked,
       indexOf,
+      percent,
       isDragging: () => draggingKey.get() !== null,
       draggingKey: () => draggingKey.get(),
       focusedKey: () => focusedKey.get(),
@@ -1277,16 +1297,20 @@ export const splitter = defineBehavior({
     const isOff = isDisabled || locked[index] === true;
     const handle: DomPartProps = {
       attrs: {
-        role: 'separator',
-        // A focusable separator needs a value, so none until the layout is
-        // known (ARIA and state attributes per state).
+        role: 'slider',
+        // A slider needs a value, so none until the layout is known (ARIA
+        // and state attributes per state).
         tabindex: isOff || !isKnown ? undefined : '0',
-        'aria-orientation':
-          orientation === 'vertical' ? 'horizontal' : 'vertical',
+        'aria-orientation': orientation,
         'aria-controls': itemId(api.base(), 'panel', key),
         'aria-valuenow': range ? String(Math.round(sizes[index]!)) : undefined,
         'aria-valuemin': range ? String(Math.round(range.min)) : undefined,
         'aria-valuemax': range ? String(Math.round(range.max)) : undefined,
+        // Without it VoiceOver reads how far the value is between its bounds
+        // (#478).
+        'aria-valuetext': range
+          ? api.percent().format(Math.round(sizes[index]!) / 100)
+          : undefined,
         'aria-disabled': isOff ? 'true' : undefined,
         ...state,
         'data-disabled': flag(isOff),

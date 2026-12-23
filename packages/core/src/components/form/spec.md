@@ -1,6 +1,8 @@
 # Form spec
 
-Status: approved by @tenphi on 2026-10-24
+Status: approved by @tenphi on 2026-10-24. Changed on 2026-12-23 (owner,
+#484): an error shown on blur is announced politely ([Live
+announcements](#live-announcements)).
 
 ## Summary
 
@@ -643,9 +645,11 @@ stays the field's: the form adds `aria-required` nowhere.
 Field announces a newly shown error today (Field spec, Announcing the
 error). With a form, the rules become:
 
-- **An error shown on blur** is announced assertively with the field's
-  label (the announcer's `aria-labelledby`, label then error), since focus
-  is already on the next field.
+- **An error shown on blur** is announced politely with the field's label
+  (the announcer's `aria-labelledby`, label then error), since focus is
+  already on the next field. Politely (owner, 2026-12-23, #484): an
+  assertive message cut off the reading of the control focus had moved to,
+  so with VoiceOver a person often didn't hear where they were.
 - **A shown error whose text changes while its control has focus** isn't
   announced again: with every change checking again, that would speak on
   every key. The control's description holds the new text.
@@ -690,7 +694,7 @@ and a submit button.
 | The form                                                 | `form, Sign up`                                       |
 | A press on Submit with Email empty: focus moves to Email | `textbox, Email, Enter your email, invalid, required` |
 | Enter in Email while empty: focus stays                  | `Email Enter your email`, assertively                 |
-| Email left with a bad value                              | `Email` and the error, assertively                    |
+| Email left with a bad value                              | `Email` and the error, politely                       |
 | `handleSubmit` threw                                     | the error part's text, assertively                    |
 
 ## Adapter surface

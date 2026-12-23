@@ -49,11 +49,11 @@ describe('<uni-splitter>', () => {
       files: 25,
       editor: 75,
     });
-    const separator = handle(host, 'files');
-    expect(separator.getAttribute('tabindex')).toBe('0');
+    const files = handle(host, 'files');
+    expect(files.getAttribute('tabindex')).toBe('0');
     // Files reaches 10 percent (40px of 400), and 70 before Editor's 30.
-    expect(separator.getAttribute('aria-valuemin')).toBe('0');
-    expect(separator.getAttribute('aria-valuemax')).toBe('70');
+    expect(files.getAttribute('aria-valuemin')).toBe('0');
+    expect(files.getAttribute('aria-valuemax')).toBe('70');
     expect(panel(host, 'files').hasAttribute('data-collapsible')).toBe(true);
     expect(panel(host, 'files').getBoundingClientRect().width).toBeCloseTo(
       100,
@@ -94,7 +94,7 @@ describe('<uni-splitter>', () => {
       'editor',
       'preview',
     ]);
-    expect(handle(host, 'editor').getAttribute('role')).toBe('separator');
+    expect(handle(host, 'editor').getAttribute('role')).toBe('slider');
   });
 
   it('takes the panels property over the markup', () => {
@@ -221,10 +221,10 @@ describe('<uni-splitter>', () => {
     expect(outer.layout).toEqual({ files: 50, code: 50 });
     expect(inner.layout).toEqual({ source: 75, terminal: 25 });
     expect(handle(inner, 'source').getAttribute('aria-orientation')).toBe(
-      'horizontal',
+      'vertical',
     );
     expect(handle(outer, 'files').getAttribute('aria-orientation')).toBe(
-      'vertical',
+      'horizontal',
     );
   });
 

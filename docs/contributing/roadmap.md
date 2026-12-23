@@ -59,7 +59,5 @@ that reacts needs a custom element or a script:
   is still larger. What real screen readers read is checked for every
   component, and that found problems still open: in Menu
   ([#481](https://github.com/tenphi/uniaria/issues/481),
-  [#482](https://github.com/tenphi/uniaria/issues/482)), Splitter
-  ([#478](https://github.com/tenphi/uniaria/issues/478),
-  [#480](https://github.com/tenphi/uniaria/issues/480)) and Tabs
+  [#482](https://github.com/tenphi/uniaria/issues/482)) and Tabs
   ([#479](https://github.com/tenphi/uniaria/issues/479)).

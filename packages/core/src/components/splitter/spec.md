@@ -4,7 +4,9 @@ Status: approved by @tenphi on 2026-12-06. Changed on 2026-12-08 (owner,
 #362): saved layouts, disabled handles, a hit area wider than the handle,
 handles that cross and the page's cursor ([Saving the
 layout](#saving-the-layout), [Disabled handles](#disabled-handles), [Hit
-area and cursor](#hit-area-and-cursor)).
+area and cursor](#hit-area-and-cursor)). Changed on 2026-12-23 (owner, #478
+and #480): a handle is a `slider`, with its size as a percentage as its
+value text ([Resolved questions](#resolved-questions) 14 and 15).
 
 ## Summary
 
@@ -30,8 +32,8 @@ working, though they are no longer needed.
 
 - **WAI-ARIA pattern:** [Window Splitter](https://www.w3.org/WAI/ARIA/apg/patterns/windowsplitter/)
   (`references/aria-practices/content/patterns/windowsplitter/`). Each
-  handle is a focusable `separator` whose value is the size of the panel
-  before it.
+  handle is a `slider` whose value is the size of the panel before it. The
+  APG's is a focusable `separator`: see [Deviations](#deviations-from-the-wai-aria-pattern).
 - **Builds on:** `createDrag` for the handles (pointer capture, Escape, the
   arrow keys), `createHover` and focus-visible from `dom/`. From
   2026-12-08 (owner, #362): `createPreference` and the storages of
@@ -93,11 +95,11 @@ Not part of Splitter:
 
 ## Anatomy
 
-| Part   | Element            | Attributes UniAria owns                                                                                                                                                                                                                          | Notes                                                                                                                                                                                                                                                               |
-| ------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| root   | any; usually `div` | `display: flex` and `flex-direction` inline (unless it has inline values); state attributes                                                                                                                                                      | The outermost element: holds the panels and the handles, in order: panel, handle, panel, …                                                                                                                                                                          |
-| panel  | any; usually `div` | item part, keyed by the panel's key; `id`; `flex: <size> 1 0px`, `min-width: 0` and `min-height: 0` inline (unless it has inline values); `inert` while collapsed to 0; state attributes                                                         | One per panel. Its content is the consumer's.                                                                                                                                                                                                                       |
-| handle | any; usually `div` | item part, keyed by the panel before it; `role="separator"`, `tabindex="0"`, `aria-orientation`, `aria-controls` (that panel), `aria-valuenow`, `aria-valuemin`, `aria-valuemax`, `aria-disabled`; `touch-action: none` inline; state attributes | Between two panels. It resizes the panel before it and the one after. Its name is the consumer's: `aria-label` or `aria-labelledby`, usually the panel's name. A press within its hit area, around its box, drags it ([Hit area and cursor](#hit-area-and-cursor)). |
+| Part   | Element            | Attributes UniAria owns                                                                                                                                                                                                                                         | Notes                                                                                                                                                                                                                                                               |
+| ------ | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| root   | any; usually `div` | `display: flex` and `flex-direction` inline (unless it has inline values); state attributes                                                                                                                                                                     | The outermost element: holds the panels and the handles, in order: panel, handle, panel, …                                                                                                                                                                          |
+| panel  | any; usually `div` | item part, keyed by the panel's key; `id`; `flex: <size> 1 0px`, `min-width: 0` and `min-height: 0` inline (unless it has inline values); `inert` while collapsed to 0; state attributes                                                                        | One per panel. Its content is the consumer's.                                                                                                                                                                                                                       |
+| handle | any; usually `div` | item part, keyed by the panel before it; `role="slider"`, `tabindex="0"`, `aria-orientation`, `aria-controls` (that panel), `aria-valuenow`, `aria-valuemin`, `aria-valuemax`, `aria-valuetext`, `aria-disabled`; `touch-action: none` inline; state attributes | Between two panels. It resizes the panel before it and the one after. Its name is the consumer's: `aria-label` or `aria-labelledby`, usually the panel's name. A press within its hit area, around its box, drags it ([Hit area and cursor](#hit-area-and-cursor)). |
 
 State attributes on every part: `data-orientation`, `data-disabled` and
 `data-dragging` (a handle is being dragged). On a handle, its own:
@@ -111,7 +113,11 @@ part's (Listbox spec, Resolved questions 1), so `aria-controls` always
 finds it.
 
 A development warning names a handle that has neither `aria-label` nor
-`aria-labelledby`: a separator without a name reads as "separator, 25".
+`aria-labelledby`: a handle without a name reads as "slider, 25%".
+
+UniAria writes no `aria-roledescription`: "slider" says that the arrow keys
+move it, and a word of UniAria's own would need translating. An
+`aria-roledescription` in the consumer's markup stays.
 
 ## Props
 
@@ -215,16 +221,16 @@ it isn't a tab stop.
 
 ## ARIA and state attributes per state
 
-| State                | Part   | Attributes                                                                                                                                                                                                                              |
-| -------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| any                  | handle | `role="separator"`, `aria-controls` the panel before, `aria-valuenow` its size, `aria-valuemin` and `aria-valuemax` the smallest and largest it can get by this handle (stopping at a disabled handle), each rounded to a whole percent |
-| horizontal           | handle | `aria-orientation="vertical"`: the handle runs across the panels; `data-orientation="horizontal"` on every part                                                                                                                         |
-| vertical             | handle | `aria-orientation="horizontal"`; `data-orientation="vertical"` on every part                                                                                                                                                            |
-| layout not yet known | handle | no `tabindex` and no values: a focusable separator needs `aria-valuenow`. Only on the server with sizes in `px` or `rem`, until the first measure                                                                                       |
-| collapsed            | panel  | `data-collapsed`; `inert` when its collapsed size is 0, so its content leaves the tab order and the accessibility tree (UI SDK)                                                                                                         |
-| disabled             | handle | `aria-disabled="true"`, no `tabindex`; `data-disabled` on every part                                                                                                                                                                    |
-| a disabled handle    | handle | `aria-disabled="true"`, no `tabindex` and `data-disabled` on that handle alone; its values stay, so a screen reader still reads the size (owner, 2026-12-08, #362)                                                                      |
-| dragging a handle    | handle | `data-dragging`; on the root and the panels too, so the consumer can set a cursor and stop transitions                                                                                                                                  |
+| State                | Part   | Attributes                                                                                                                                                                                                                                                                                                                                                  |
+| -------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| any                  | handle | `role="slider"`, `aria-controls` the panel before, `aria-valuenow` its size, `aria-valuemin` and `aria-valuemax` the smallest and largest it can get by this handle (stopping at a disabled handle), each rounded to a whole percent; `aria-valuetext` its size as a percentage in the splitter's language ("25%", "25 %" in German), `en-US` on the server |
+| horizontal           | handle | `aria-orientation="horizontal"`: the way the handle moves; `data-orientation="horizontal"` on every part                                                                                                                                                                                                                                                    |
+| vertical             | handle | `aria-orientation="vertical"`; `data-orientation="vertical"` on every part                                                                                                                                                                                                                                                                                  |
+| layout not yet known | handle | no `tabindex` and no values: a slider needs `aria-valuenow`. Only on the server with sizes in `px` or `rem`, until the first measure                                                                                                                                                                                                                        |
+| collapsed            | panel  | `data-collapsed`; `inert` when its collapsed size is 0, so its content leaves the tab order and the accessibility tree (UI SDK)                                                                                                                                                                                                                             |
+| disabled             | handle | `aria-disabled="true"`, no `tabindex`; `data-disabled` on every part                                                                                                                                                                                                                                                                                        |
+| a disabled handle    | handle | `aria-disabled="true"`, no `tabindex` and `data-disabled` on that handle alone; its values stay, so a screen reader still reads the size (owner, 2026-12-08, #362)                                                                                                                                                                                          |
+| dragging a handle    | handle | `data-dragging`; on the root and the panels too, so the consumer can set a cursor and stop transitions                                                                                                                                                                                                                                                      |
 
 ## Focus
 
@@ -472,10 +478,10 @@ As the virtual screen reader reads it in Chromium, browsing a horizontal
 splitter whose handle is labelled "Files", with the panel before at 25%,
 able to go from 10% to 60%:
 
-| What is read                                                                    | Phrase                                                                                         |
-| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| the handle                                                                      | `separator, Files, orientated vertically, max value 60, min value 10, 1 control, 25`           |
-| the handle, disabled on its own (`disabledHandleKeys`; owner, 2026-12-08, #362) | `separator, Files, orientated vertically, max value 60, min value 10, 1 control, disabled, 25` |
+| What is read                                                                    | Phrase                                                                                                       |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| the handle                                                                      | `slider, Files, orientated horizontally, max value 60, min value 10, 1 control, current value 25%`           |
+| the handle, disabled on its own (`disabledHandleKeys`; owner, 2026-12-08, #362) | `slider, Files, orientated horizontally, max value 60, min value 10, 1 control, disabled, current value 25%` |
 
 ## Adapter surface
 
@@ -602,7 +608,7 @@ as before.
 | Arrows: 10px, 50px with Shift; Home and End               | `step`, `pageStep` in percent; Home and End                                                           |
 | The handle's hint tooltip ("Drag to resize", …)           | The consumer's Tooltip on the handle                                                                  |
 | Closing through `onOpenChange(false)`                     | `collapse()`, `collapsedKeys`; the consumer can also stop rendering the panel                         |
-| `ResizablePanel` (a panel with a handle, no keyboard)     | A splitter with two panels; its handle is a focusable separator                                       |
+| `ResizablePanel` (a panel with a handle, no keyboard)     | A splitter with two panels; its handle is a slider                                                    |
 | `sizeStorageKey`, saving to `localStorage`                | `storageKey`, and `storage` for another place (owner, 2026-12-08, #362)                               |
 | `isDisabled`: the panel doesn't resize                    | `disabledHandleKeys` with the panel's key (owner, 2026-12-08, #362)                                   |
 | A handle 9px wide around its 1px line                     | The 1px line as the handle; the hit area takes presses around it (owner, 2026-12-08, #362)            |
@@ -626,11 +632,14 @@ React Aria has no splitter.
 | Saving              | `autoSaveId`, `storage`                   | `sizeStorageKey`, in `localStorage`              | —                     | `storageKey`, `storage` from `@uniaria/core/preferences` (owner, 2026-12-08, #362)                                                                                   | A remembered sidebar is what most apps want; a cookie renders it from the server (Resolved questions 5). The key is used as given, without UI SDK's prefix. The last eight sets of panels, where UI SDK keeps every one, so a cookie stays small; a key with a comma gets its own entry, where UI SDK's joined keys collide. Until 2026-12-08: `layoutCommit` and `defaultLayout` |
 | Disabling a handle  | The handle's `disabled`; moves stop at it | `isDisabled` disables the panel                  | —                     | `disabledHandleKeys`, UI SDK's rules (owner, 2026-12-08, #362)                                                                                                       | A pinned sidebar beside panels that still resize (Resolved questions 12 and 13)                                                                                                                                                                                                                                                                                                   |
 | A collapsed panel   | `inert` at size 0                         | Unmounted, or hidden with `hideOnClose`          | —                     | `inert` at size 0                                                                                                                                                    | Its content keeps its state                                                                                                                                                                                                                                                                                                                                                       |
-| Server HTML         | No `tabindex` or values                   | —                                                | —                     | Values when the sizes are in percent                                                                                                                                 | A focusable separator needs a value, and percent sizes are known on the server                                                                                                                                                                                                                                                                                                    |
+| Server HTML         | No `tabindex` or values                   | —                                                | —                     | Values when the sizes are in percent                                                                                                                                 | A slider needs a value, and percent sizes are known on the server                                                                                                                                                                                                                                                                                                                 |
 
 ## Deviations from the WAI-ARIA pattern
 
-- **More than two panels.** Each handle is the APG's separator for the
+- **A handle is a `slider`,** not a focusable `separator` (owner,
+  2026-12-23, #480; Resolved questions 14). Its `aria-orientation` is the
+  way it moves, as a slider's, where a separator's is the line it draws.
+- **More than two panels.** Each handle is the APG's splitter for the
   panel before it, with that panel as its primary pane.
 - **Shift with an arrow takes a page step,** as UI SDK and UI Kit do.
 - **A double-click** (Resolved questions 3). The APG has no pointer gestures.
@@ -774,3 +783,16 @@ Decided on 2026-12-08 (owner, #362), catching Splitter up with UI SDK's
     and `expand()`, a `layout` from props or the space changing: the app
     disabled the handle and knows what it moves. It keeps its values and
     reads as disabled, as the splitter's `isDisabled` does.
+14. **The handle's role** (owner, 2026-12-23, #480). (a) `slider`. (b) The
+    APG's focusable `separator`, as UI SDK, Zag and react-resizable-panels.
+    Decided: (a). NVDA has two modes: in browse mode, the one a page starts
+    in, it keeps the arrow keys to read with. It leaves that mode by itself
+    for a slider and not for a separator
+    ([nvaccess/nvda#17038](https://github.com/nvaccess/nvda/issues/17038),
+    open since 2024), so the arrows did nothing on a handle until a person
+    pressed NVDA+Space, and nothing told them to. React Aria resizes a
+    table's columns with a slider, and so does `createResize` here.
+15. **The value's text** (owner, 2026-12-23, #478). VoiceOver reads a value
+    as how far it is between its bounds: a panel at 26%, able to go from 10%
+    to 60%, was "32%". `aria-valuetext` says the size itself, "26%", in the
+    language of the splitter's nearest `lang`, as Slider's does.

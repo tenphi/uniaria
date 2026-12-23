@@ -43,8 +43,10 @@ for the rest. Tests, docs and tooling need none.
 Run `pnpm check`, after committing. Side by side, it runs lint, the format
 check, the type check, the DOM-free tests, `pnpm check:conformance` (which
 fails if a commit on the branch touches both `conformance/` and
-implementation under `packages/*/src/`: split that commit) and the site's
-checks when the branch changes the site; then the browser tests the
+implementation under `packages/*/src/`: split that commit), the agent
+harness's checks (after a failed `harnesspm sync --check`, run `pnpm exec
+harnesspm sync` and commit what it changes) and the site's checks when the
+branch changes the site; then the browser tests the
 branch's changes reach, in Chromium. Stop and fix failures, and commit
 again, before continuing. CI runs every test in all three engines.
 

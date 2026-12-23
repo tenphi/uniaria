@@ -223,13 +223,14 @@ describe('part props', () => {
     });
     const handle = instance.connectItem('handle', 'files');
     expect(handle.attrs).toMatchObject({
-      role: 'separator',
+      role: 'slider',
       tabindex: '0',
-      'aria-orientation': 'vertical',
+      'aria-orientation': 'horizontal',
       'aria-controls': `${instance.ids.root}-panel-files`,
       'aria-valuenow': '25',
       'aria-valuemin': '10',
       'aria-valuemax': '100',
+      'aria-valuetext': '25%',
     });
     expect(handle.style).toEqual({ 'touch-action': 'none' });
   });
@@ -274,12 +275,13 @@ describe('part props', () => {
       'flex-grow': '30',
     });
     const handle = instance.connectItem('handle', 'files').attrs;
-    expect(handle.role).toBe('separator');
+    expect(handle.role).toBe('slider');
     for (const name of [
       'tabindex',
       'aria-valuenow',
       'aria-valuemin',
       'aria-valuemax',
+      'aria-valuetext',
     ]) {
       expect(handle[name], name).toBeUndefined();
     }
@@ -371,12 +373,12 @@ describe('part props', () => {
     expect(instance.connect().root.attrs['data-disabled']).toBeUndefined();
   });
 
-  it('a vertical splitter stacks, its handles horizontal separators', () => {
+  it('a vertical splitter stacks, its handles vertical sliders', () => {
     const instance = install({ orientation: 'vertical' });
     expect(instance.connect().root.style?.['flex-direction']).toBe('column');
     expect(
       instance.connectItem('handle', 'files').attrs['aria-orientation'],
-    ).toBe('horizontal');
+    ).toBe('vertical');
   });
 });
 
