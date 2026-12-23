@@ -28,7 +28,6 @@ import {
   changeOf,
   createFocusWithin,
   createHover,
-  elementEffect,
   isComposing,
   isDevelopmentMode,
   mergeHandlers,
@@ -39,7 +38,6 @@ import {
 } from '../../dom';
 import type { DomPartProps, PositionArea } from '../../dom';
 import { focusedElementIn, isFocusable } from '../../dom/focusable';
-import { onFormReset } from '../../dom/form-reset';
 import type {
   ChangeDetails,
   ChangeOptions,
@@ -53,6 +51,7 @@ import type { CalendarValue } from '../calendar/calendar';
 import type { WeekdayFormat } from '../calendar/names';
 import { dateInput } from '../date-input/date-input';
 import type { DateProblem, SegmentTexts } from '../date-input/control';
+import { followForm } from '../date-input/form-events';
 import { formFieldProps, readFormProps } from '../field/binding';
 import type { field as fieldDefinition } from '../field/field';
 import {
@@ -619,44 +618,17 @@ export const datePicker = defineBehavior({
       isControlSubmitted: false,
     });
 
-    // Form reset goes back to the default, as DateField's does.
-    let initial: ISODate | null | undefined;
-    elementEffect(
-      ctx,
-      () => (ctx.itemElement('segment', '0') as HTMLElement | null) ?? null,
-      (element) => {
-        if (initial === undefined) initial = input.api.value();
-        const { form } = element as HTMLInputElement;
-        if (!form) return;
-        let again: ReturnType<typeof setTimeout> | undefined;
-        const stop = onFormReset(form, (event) => {
-          ctx.batch(() => {
-            input.api.forget();
-            props.value.reset({
-              change: changeOf('reset', event),
-              fallback: initial,
-              beforeReport: (value) =>
-                writeHidden(typeof value === 'string' ? value : null),
-            });
-            input.api.writeAgain();
-          });
-          // The native reset runs after this event and puts back the value
-          // attributes, so the segments are written again after it.
-          clearTimeout(again);
-          again = setTimeout(() => ctx.batch(input.api.writeAgain));
-        });
-        // A submit that leaves focus in a segment, such as code's: before
-        // anything on the form reads the date.
-        const settle = (event: Event) =>
-          ctx.batch(() => input.api.settle(event));
-        form.addEventListener('submit', settle, true);
-        return () => {
-          stop();
-          form.removeEventListener('submit', settle, true);
-          clearTimeout(again);
-        };
-      },
-    );
+    followForm(ctx, {
+      inputs: [input],
+      value: input.api.value,
+      reset: (change, fallback) =>
+        props.value.reset({
+          change,
+          fallback,
+          beforeReport: (value) =>
+            writeHidden(typeof value === 'string' ? value : null),
+        }),
+    });
 
     // A disabled fieldset disables the native controls itself (Field spec,
     // A disabled fieldset).
