@@ -375,6 +375,25 @@ Tried again on 2026-12-23 with the real component
 | the second digit, next segment empty  | "2. 12". The next segment's name in about one of three | "2. day, spin button, editable, ––, blank"    |
 | Delete                                | "Empty"                                                | "blank. Empty. selection removed" (the month) |
 
+A time, on 2026-12-23
+([run 5](https://github.com/tenphi/uniaria/actions/runs/51450368114),
+[run 6](https://github.com/tenphi/uniaria/actions/runs/51457966931)):
+
+| What happens                     | VoiceOver                                    | NVDA                                                            |
+| -------------------------------- | -------------------------------------------- | --------------------------------------------------------------- |
+| Tab into the hour                | "2 PM hour stepper Starts at group"          | "Starts at, grouping. hour, spin button, editable, selected 02" |
+| Tab into AM/PM                   | "PM AM/PM stepper"                           | "AM slash PM, spin button, editable, selected PM"               |
+| Arrow Up in the hour, from 9 AM  | "10 AM"                                      | "10"                                                            |
+| Arrow Up in the hour, from 11 AM | "12 PM"                                      | "12. 12 PM"                                                     |
+| Arrow Up in AM/PM                | "PM", sometimes after "selection replaced P" | "PM": nothing is announced                                      |
+| `13` typed in the hour           | "1 PM"                                       | "3. 1 PM. minute, spin button, editable, selected 30"           |
+| `P` typed in the hour            | "9 PM. PM"                                   | "p. PM"                                                         |
+
+**Heard twice, and left so:** NVDA reads the hour's new number itself before the
+announcement ("12. 12 PM"), as it does with a month. VoiceOver reads the hour's
+new text before the "PM" that `P` announces. Saying it twice costs less than a
+change of AM/PM nobody hears.
+
 **A gap:** VoiceOver names the next empty segment only in about a third of the
 moves. In run 4 it did in 5 of 16 with typed digits announced, and in 5 of 16
 with nothing announced while typing, so UniAria's message isn't the cause.
